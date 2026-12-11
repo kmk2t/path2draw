@@ -5,8 +5,6 @@
 Every public name of each import, with its parameters, return type and members, one line each, in the form `<import>:<name>[.<member>] <kind>[ readonly][ <name>][?][: <type>]`. The check of the release labels in CI compares this page between the base and the head of a pull request (CONTRIBUTING.md, Release labels). To read the API, see [the reference](README.md).
 
 ```text
-path2draw:rotateTool function
-path2draw:rotateTool() returns: Tool
 path2draw/ui:AppTool type: { readonly id: ToolName; readonly paints?: boolean; readonly selects?: boolean; readonly icon?: string | (() => SVGElement); readonly label?: string; readonly key?: string; readonly group?: string; make?(context: { readonly reach: (event: PointerEvent) => number; }): Tool; } | { readonly id: string & {}; readonly paints: boolean; readonly selects: boolean; readonly icon: string | (() => SVGElement); readonly label: string; readonly key?: string; readonly group?: string; make(context: { readonly reach: (event: PointerEvent) => number; }): Tool; }
 path2draw/ui:DrawingApp interface
 path2draw/ui:DrawingApp.destroy method
@@ -177,6 +175,7 @@ path2draw:DrawOptions.background property?: string
 path2draw:DrawOptions.beforeDraw method?
 path2draw:DrawOptions.beforeDraw() returns: void
 path2draw:DrawOptions.beforeDraw(1) param ctx: CanvasRenderingContext2D
+path2draw:DrawOptions.color property?: string
 path2draw:DrawOptions.data property?: DrawingData | undefined
 path2draw:DrawOptions.fill property?: string | null
 path2draw:DrawOptions.fit property?: "contain" | "width"
