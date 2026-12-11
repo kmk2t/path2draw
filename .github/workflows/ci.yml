@@ -2,17 +2,17 @@ name: CI
 
 on:
   pull_request:
-    # labeled: a person adds the label ci:full to run the browser jobs on a pull request, only when needed.
+    # labeled: the label ci:full runs the browser jobs on a pull request. It is an exception, only for a failure
+    # that shows up on CI alone; check on your machine and with the light CI first.
     types: [opened, synchronize, reopened, labeled]
   # Release passes full: true, so the browser jobs run before a tag is made.
+  # There is no run by hand, and no run on a push to main.
   workflow_call:
     inputs:
       full:
         description: Also run the browser tests and the pictures
         type: boolean
         default: false
-  # By hand it runs the checks only (no input: the browser jobs do not run).
-  workflow_dispatch:
 
 permissions:
   contents: read
