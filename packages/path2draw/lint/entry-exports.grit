@@ -1,0 +1,21 @@
+language js
+
+or {
+  JsExport(export_clause=$clause) as $export where {
+    or { $clause <: not JsExportNamedClause(), $clause <: r"(?s)^type\b.*" },
+    $clause <: not r"(?s)^type\s*\{[^}]*\}\s*from\s*[\"']\./publicInterface\.ts[\"'];?$",
+    register_diagnostic(span=$export, message="An entry exports in two forms only, which bun run typecheck compares with the public interface: export type { … } from \"./publicInterface.ts\", and export { <name> } of a value imported from the code, with a line <name> satisfies typeof Public.<name>;", severity="error")
+  },
+  JsExportNamedShorthandSpecifier(name=$name) as $specifier where {
+    $exported = text($name),
+    $line = join(list=["\n", $exported, " satisfies typeof Public.", $exported, ";"], separator=""),
+    $file = text($program),
+    $file <: not includes $line,
+    register_diagnostic(span=$specifier, message="Each value that an entry exports has a line <name> satisfies typeof Public.<name>; so that bun run typecheck compares it with the public interface (src/publicInterface.ts).", severity="error")
+  },
+  `import $_ from $source` as $import where {
+    $import <: r"(?s)^import\s+type\b.*|.*[{,]\s*type\s.*",
+    $source <: not r"^[\"']\./publicInterface\.ts[\"']$",
+    register_diagnostic(span=$source, message="The types of an entry come from the public interface (./publicInterface.ts), not from the code.", severity="error")
+  }
+}

@@ -1,0 +1,212 @@
+:root {
+  color-scheme: light dark;
+  --page: #f1f3f5;
+  --text: #1f2328;
+  --muted: #59636e;
+  --link: #1971c2;
+  --line: #d0d7de;
+  --surface: #ffffff;
+  --code: #e9ecef;
+  font-family: system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #15171a;
+    --text: #e6e8eb;
+    --muted: #a3acb5;
+    --link: #74c0fc;
+    --line: #3d444d;
+    --surface: #22262b;
+    --code: #1f2328;
+  }
+}
+
+/*
+ * On a phone, a browser scrolls, bounces and zooms a page under a moving finger, and selects
+ * text on a long press. path2draw turns that off for the canvas only (it sets `touch-action: none`
+ * on it).
+ */
+html {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+  background: var(--page);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 2px
+    max(12px, env(safe-area-inset-left));
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+nav {
+  order: 1;
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pitch {
+  order: 2;
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+@media (min-width: 760px) {
+  .pitch {
+    order: 0;
+    flex-basis: auto;
+  }
+}
+
+@media (max-width: 380px) {
+  .pitch {
+    gap: 4px 6px;
+    font-size: 0.75rem;
+  }
+
+  .snippet code {
+    font-size: 0.7rem;
+  }
+}
+
+.snippet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--code);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.snippet code {
+  font:
+    600 0.75rem / 1 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+.snippet-icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  color: var(--muted);
+}
+
+.snippet[data-copied] {
+  border-color: var(--link);
+}
+
+.snippet[data-copied] .snippet-icon {
+  color: var(--link);
+}
+
+:is(nav a, .snippet):hover {
+  border-color: var(--muted);
+}
+
+:is(nav a, .snippet):focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#app {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  body {
+    flex-direction: row;
+  }
+
+  header {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 10px;
+    padding: max(8px, env(safe-area-inset-top)) 0 max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
+
+  h1 {
+    font-size: 1rem;
+  }
+
+  .pitch {
+    display: none;
+  }
+
+  nav {
+    flex-direction: column;
+    margin-left: 0;
+  }
+
+  nav a {
+    justify-content: center;
+  }
+}

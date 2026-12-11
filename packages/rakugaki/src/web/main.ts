@@ -1,0 +1,248 @@
+import { type DrawingApp, mountDrawingApp } from "path2draw/ui";
+import { MAX_HEIGHT as PAPER_HEIGHT, MAX_WIDTH as PAPER_WIDTH } from "../svg.ts";
+import { appOptions, imageScale } from "./options.ts";
+import { qrSvg } from "./qr.ts";
+import { pickLang, TEXT, type Text } from "./text.ts";
+
+const SEND_TIMEOUT_MS = 20_000;
+
+function el<T extends HTMLElement>(id: string, type: new () => T): T {
+  const found = document.getElementById(id);
+  if (!(found instanceof type)) throw new Error(`#${id} is missing`);
+  return found;
+}
+
+const lang = pickLang(navigator.language);
+const text = TEXT[lang];
+document.documentElement.lang = lang;
+document.title = text.title;
+for (const node of document.querySelectorAll<HTMLElement>("[data-t]")) {
+  node.textContent = text[node.dataset.t as keyof Text];
+}
+
+const host = el("app", HTMLDivElement);
+const status = el("status", HTMLParagraphElement);
+const cancelBtn = el("cancel", HTMLButtonElement);
+const doneBtn = el("done", HTMLButtonElement);
+const confirmDialog = el("confirm", HTMLDialogElement);
+const confirmQuestion = el("confirm-question", HTMLParagraphElement);
+const confirmYes = el("confirm-yes", HTMLButtonElement);
+
+const token = new URLSearchParams(location.search).get("t") ?? "";
+const api = (path: string): string => `${path}?t=${encodeURIComponent(token)}`;
+
+type State = "idle" | "sending" | "failed" | "sent" | "cancelled";
+let state: State = "idle";
+let app: DrawingApp | undefined;
+let backgroundImage: ImageBitmap | undefined;
+
+const locked = (): boolean => state === "sending" || state === "sent" || state === "cancelled";
+const strokes = (): number => app?.drawing.paths.length ?? 0;
+
+function syncUi(): void {
+  document.body.dataset.state = state;
+  document.body.dataset.strokes = String(strokes());
+  if (app) app.disabled = locked();
+  cancelBtn.disabled = locked();
+  doneBtn.disabled = locked() || !app;
+  doneBtn.textContent = state === "sending" ? text.sending : text.done;
+  status.textContent =
+    state === "failed"
+      ? text.failed
+      : state === "sent"
+        ? text.sent
+        : state === "cancelled"
+          ? text.cancelled
+          : "";
+}
+
+function setState(next: State): void {
+  state = next;
+  syncUi();
+}
+
+let answer: ((yes: boolean) => void) | undefined;
+
+function ask(question: string, yes: string): Promise<boolean> {
+  confirmQuestion.textContent = question;
+  confirmYes.textContent = yes;
+  confirmDialog.showModal();
+  return new Promise((resolve) => {
+    answer = resolve;
+  });
+}
+
+function reply(yes: boolean): void {
+  const resolve = answer;
+  answer = undefined;
+  confirmDialog.close();
+  resolve?.(yes);
+}
+
+async function post(path: string, body: unknown): Promise<void> {
+  const res = await fetch(api(path), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(String(res.status));
+}
+
+async function renderPng(drawing: DrawingApp["drawing"], background?: ImageBitmap): Promise<Blob> {
+  if (!background) return drawing.toBlob({ type: "image/png" });
+  const lines = await createImageBitmap(await drawing.toBlob({ type: "image/png" }));
+  const canvas = document.createElement("canvas");
+  canvas.width = drawing.width;
+  canvas.height = drawing.height;
+  try {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("cannot get 2d context");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(background, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(lines, 0, 0);
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error("cannot encode png"))),
+        "image/png",
+      );
+    });
+  } finally {
+    lines.close();
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const chunks: string[] = [];
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    chunks.push(String.fromCharCode(...bytes.subarray(i, i + step)));
+  }
+  return btoa(chunks.join(""));
+}
+
+async function send(): Promise<void> {
+  if (!app || locked()) return;
+  const svg = app.drawing.toSVG();
+  setState("sending");
+  try {
+    const png = await blobToBase64(await renderPng(app.drawing, backgroundImage));
+    await post("/done", { svg, png });
+    setState("sent");
+  } catch {
+    setState("failed");
+  }
+}
+
+cancelBtn.addEventListener("click", () => {
+  if (locked()) return;
+  setState("sending");
+  post("/cancel", {}).then(
+    () => setState("cancelled"),
+    () => setState("failed"),
+  );
+});
+doneBtn.addEventListener("click", async () => {
+  if (!app || locked()) return;
+  if (strokes() === 0 && !(await ask(text.emptyQuestion, text.emptyYes))) return;
+  await send();
+});
+el("confirm-no", HTMLButtonElement).addEventListener("click", () => reply(false));
+confirmYes.addEventListener("click", () => reply(true));
+confirmDialog.addEventListener("click", (e) => {
+  if (e.target === confirmDialog) reply(false);
+});
+confirmDialog.addEventListener("cancel", (e) => {
+  e.preventDefault();
+  reply(false);
+});
+window.addEventListener(
+  "keydown",
+  (e) => {
+    if (confirmDialog.open) e.stopPropagation();
+  },
+  { capture: true },
+);
+
+const prevent = (e: Event): void => e.preventDefault();
+document.addEventListener("touchmove", prevent, { passive: false });
+document.addEventListener("gesturestart", prevent);
+document.addEventListener("dblclick", prevent);
+
+function likelyFit(width: number, height: number): "contain" | "width" {
+  const { clientWidth: w, clientHeight: h } = host;
+  if (!(w > 0 && h > 0)) return "contain";
+  return Math.min(w, (h * width) / height) < 0.45 * w ? "width" : "contain";
+}
+
+async function start(): Promise<void> {
+  syncUi();
+  const res = await fetch(api("/config"));
+  if (!res.ok) throw new Error(`config: ${res.status}`);
+  const config = (await res.json()) as {
+    width: number;
+    height: number;
+    image?: { width: number; height: number; type: string };
+    lanUrl?: string;
+    message?: string;
+    colors?: string[];
+  };
+  backgroundImage = undefined;
+  if (config.image) {
+    const image = await fetch(api("/image"));
+    if (!image.ok) throw new Error(`image: ${image.status}`);
+    backgroundImage = await createImageBitmap(await image.blob());
+  }
+  const request = config.message ?? (config.image ? text.markUp : undefined);
+  if (request) {
+    const note = el("message", HTMLParagraphElement);
+    note.textContent = request;
+    note.hidden = false;
+  }
+  if (config.lanUrl) {
+    el("qr", HTMLDivElement).replaceChildren(qrSvg(config.lanUrl));
+    el("lan-url", HTMLElement).textContent = config.lanUrl;
+    const copy = el("lan-copy", HTMLButtonElement);
+    const lanUrl = config.lanUrl;
+    copy.addEventListener("click", () => {
+      navigator.clipboard.writeText(lanUrl).then(
+        () => {
+          copy.textContent = text.copied;
+        },
+        () => {
+          const range = document.createRange();
+          range.selectNodeContents(el("lan-url", HTMLElement));
+          getSelection()?.removeAllRanges();
+          getSelection()?.addRange(range);
+        },
+      );
+    });
+    el("lan", HTMLDivElement).hidden = false;
+  }
+  const resized = config.width !== PAPER_WIDTH || config.height !== PAPER_HEIGHT;
+  const image =
+    backgroundImage || resized
+      ? {
+          scale: imageScale(config.width, config.height, likelyFit(config.width, config.height)),
+        }
+      : undefined;
+  app = mountDrawingApp(host, {
+    ...appOptions(text, lang, matchMedia("(pointer: coarse)").matches, image, config.colors),
+    ...(backgroundImage ? { backgroundImage, fit: "auto" as const } : {}),
+    width: config.width,
+    height: config.height,
+    onChange: () => {
+      if (state === "failed") state = "idle";
+      syncUi();
+    },
+  });
+  syncUi();
+}
+
+start().catch((e: unknown) => {
+  status.textContent = `Could not start (${e instanceof Error ? e.message : String(e)})`;
+});

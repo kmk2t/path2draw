@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Annotate an image · path2draw examples</title>
+    <meta
+      name="description"
+      content="Draw on a picture with path2draw, zoom in on it, and save the picture with the lines as one PNG."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      .notes {
+        max-width: 640px;
+        margin: 16px 0 0;
+        padding-left: 1.2em;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .notes li + li {
+        margin-top: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Annotate an image</h1>
+        <p class="lead">
+          The app on a picture: <code>backgroundImage</code> draws it under the lines, so it
+          zooms with them. PNG saves the picture with the lines as one file.
+        </p>
+        <p class="meta">
+          <code>path2draw/ui</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/examples/annotate-image">Source</a>
+        </p>
+      </header>
+      <main>
+        <div id="app" class="app"></div>
+        <ul class="notes">
+          <li>
+            The drawing is the size of the picture: one unit is one pixel of it. Zoom in with the
+            zoom bar, Ctrl or ⌘ + wheel, or a pinch; the lines stay where they were drawn.
+          </li>
+          <li>
+            PNG has every pixel of the picture, with the lines. SVG, <code>toSVG()</code>,
+            <code>toBlob()</code> and <code>toJSON()</code> have the lines only. Keep the address
+            of the picture next to the saved data yourself.
+          </li>
+          <li>The erasers change the lines, never the picture.</li>
+          <li>
+            A picture from another site needs CORS headers and
+            <code>&lt;img crossorigin="anonymous"&gt;</code>, or the browser refuses to save it.
+          </li>
+          <li>
+            Without the app, <code>draw</code> takes <code>beforeDraw</code>: draw the
+            picture there, and it zooms with the lines too.
+          </li>
+        </ul>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,71 @@
+import type { Editor } from "./editor.ts";
+import { mountRadios, shownStyle } from "./radios.ts";
+import type { Part } from "./toolbar.ts";
+
+export interface WidthsOptions {
+  custom?: boolean;
+}
+
+const WIDEST = 40;
+const text = (width: number) => String(Math.round(width * 10) / 10);
+
+/**
+ * Adds the line widths of the editor to the container: radio buttons, one for each width, that
+ * show a short line of that width. Pressing one calls `editor.setWidth`, also when it is the current
+ * width, so a selected shape is restyled again. While a shape is selected, the mark is on its
+ * width (no mark if the list has no such width), not on the width of the next shape.
+ */
+export function mountWidths(
+  container: HTMLElement,
+  editor: Editor,
+  options: WidthsOptions = {},
+): Part {
+  return mountRadios(container, editor, {
+    kind: "widths",
+    legend: editor.labels.widths,
+    choices: editor.widths,
+    isCurrent: (width) => width === shownStyle(editor).width,
+    pick: (width) => editor.setWidth(width),
+    paint: (face, width) => face.style.setProperty("--p2d-line", String(width)),
+    extra: options.custom
+      ? (fieldset) => {
+          const row = document.createElement("div");
+          row.className = "p2d-width-custom";
+          const input = document.createElement("input");
+          input.type = "range";
+          input.className = "p2d-width-range";
+          input.min = "1";
+          input.max = String(
+            Math.max(WIDEST, Math.ceil(2 * Math.max(0, ...editor.widths.map((w) => w.value)))),
+          );
+          input.step = "1";
+          input.title = editor.labels.customLineWidth;
+          input.setAttribute("aria-label", editor.labels.customLineWidth);
+          const sample = document.createElement("span");
+          sample.className = "p2d-width-sample";
+          sample.setAttribute("aria-hidden", "true");
+          const value = document.createElement("output");
+          value.className = "p2d-width-value";
+          row.append(input, sample, value);
+          fieldset.append(row);
+
+          const show = (width: number) => {
+            sample.style.setProperty("--p2d-line", String(width));
+            value.textContent = text(width);
+          };
+          const pick = () => editor.setWidth(Number(input.value));
+          input.addEventListener("input", () => {
+            show(Number(input.value));
+            if (!editor.drawing.selected) pick();
+          });
+          input.addEventListener("change", pick);
+          return () => {
+            const { width } = shownStyle(editor);
+            if (width === undefined) return;
+            if (Number(input.value) !== Math.round(width)) input.value = String(width);
+            show(width);
+          };
+        }
+      : undefined,
+  });
+}

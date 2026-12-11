@@ -1,0 +1,176 @@
+name: CI
+
+on:
+  pull_request:
+    # labeled: a person adds the label ci:full to run the browser jobs on a pull request, only when needed.
+    types: [opened, synchronize, reopened, labeled]
+  # Release passes full: true, so the browser jobs run before a tag is made.
+  workflow_call:
+    inputs:
+      full:
+        description: Also run the browser tests and the pictures
+        type: boolean
+        default: false
+  # By hand it runs the checks only (no input: the browser jobs do not run).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The job names are the required checks of main; on a pull request without ci:full the browser jobs
+  # are skipped, and the required one counts as passed.
+  check:
+    name: lint, typecheck, test, build, api:check, pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: ./.github/actions/setup-bun
+      - run: bun run lint
+      # rakugaki reads the built path2draw (dist/*.d.ts) and its tests run the built CLI.
+      - run: bun run build
+      - run: bun run typecheck
+      - run: bun run test
+      # In the folder of the package: bun run --filter puts the name of the package before each line,
+      # and GitHub reads a warning of the sizes (::warning) only at the start of a line.
+      - run: bun run docs:check
+        working-directory: packages/rakugaki
+      - run: bun run docs:check
+        working-directory: packages/path2draw
+      - run: bun run pack:check
+      - run: bun run demo:build
+
+  browser-path2draw:
+    name: browser tests of path2draw (${{ matrix.browser }})
+    if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # seconds-per-test: the time budget of each test (CONTRIBUTING.md, "The time of the browser tests")
+          - browser: chromium
+            install: chromium-headless-shell
+            seconds-per-test: 0.07
+          - browser: webkit
+            install: webkit
+            seconds-per-test: 0.24
+          - browser: firefox
+            install: firefox
+            seconds-per-test: 0.21
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: ./.github/actions/setup-bun
+      - uses: ./.github/actions/setup-playwright
+        with:
+          browsers: ${{ matrix.install }}
+      - name: The browser tests of path2draw
+        run: bun run --filter path2draw test:browser
+        env:
+          PATH2DRAW_BROWSERS: ${{ matrix.browser }}
+          E2E_BUDGET_FIXED_SECONDS: 10
+          E2E_BUDGET_SECONDS_PER_TEST: ${{ matrix.seconds-per-test }}
+          E2E_TEST_LIMIT_SECONDS: 6
+          E2E_FILE_LIMIT_SECONDS: 25
+        timeout-minutes: 5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-diff-${{ matrix.browser }}
+          path: packages/path2draw/__diff__
+          if-no-files-found: ignore
+
+  browser-rakugaki-examples:
+    name: browser tests of rakugaki, and the examples (Chromium, WebKit)
+    if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: ./.github/actions/setup-bun
+      - uses: ./.github/actions/setup-playwright
+        with:
+          browsers: chromium-headless-shell webkit
+      # rakugaki's end-to-end tests run the built CLI and page.
+      - run: bun run build
+      - name: The browser tests of rakugaki
+        run: bun run --filter rakugaki test:browser
+        env:
+          E2E_BUDGET_FIXED_SECONDS: 10
+          E2E_BUDGET_SECONDS_PER_TEST: 2.4
+          E2E_TEST_LIMIT_SECONDS: 15
+          E2E_FILE_LIMIT_SECONDS: 20
+        timeout-minutes: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-diff
+          path: packages/*/__diff__
+          if-no-files-found: ignore
+      - name: The check of the examples (the test:browser of demo), taking their pictures
+        if: success() || failure()
+        run: bun run --filter path2draw-demo examples:shots "$RUNNER_TEMP/shots"
+        timeout-minutes: 4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: examples-shots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The required check of main keeps its name
+  browser:
+    name: browser tests (Chromium, WebKit, Firefox)
+    needs: [browser-path2draw, browser-rakugaki-examples]
+    if: ${{ !cancelled() && (inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every browser job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != success ]; then exit 1; fi
+          done
+
+  demo-shots:
+    name: demo pictures (Chromium)
+    if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: ./.github/actions/setup-bun
+      - uses: ./.github/actions/setup-playwright
+        with:
+          browsers: chromium-headless-shell
+      - name: Use every control of the demo (the whole app), reload it, and take its pictures
+        run: bun run demo:shots --top "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: demo-shots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 14

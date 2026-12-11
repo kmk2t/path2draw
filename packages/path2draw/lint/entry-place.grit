@@ -1,0 +1,5 @@
+language js
+
+file(body=$body) where {
+  register_diagnostic(span=$body, message="The files directly in src/ are the entries (src/index.ts, src/ui.ts), the public interface (src/publicInterface.ts) and their tests. The code goes in a layer (src/core/, src/canvas/, src/pointer/, src/ui/). A new entry src/<name>.ts is an export ./<name> of package.json (tsdown.config.ts builds every export) and an entry in the includes of this rule in biome.json.", severity="error")
+}

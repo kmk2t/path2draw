@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>path2draw examples</title>
+    <meta
+      name="description"
+      content="Nine pages that each show one use of path2draw: your own toolbar, sign and send, save and restore, annotate an image, export and upload, open in a dialog, zoom and resize, pen pressure, Japanese and dark."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./page.css" />
+    <style>
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+        gap: 16px;
+        margin: 16px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .card {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border-radius: 12px;
+        background: var(--card);
+        box-shadow: 0 0 0 1px var(--line);
+      }
+      .card img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 8 / 5;
+        object-fit: cover;
+        object-position: top;
+        border-bottom: 1px solid var(--line);
+        background: var(--page);
+      }
+      .card div {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 4px;
+        padding: 10px 14px 12px;
+      }
+      .card h2 {
+        margin: 0;
+        font-size: 1.05rem;
+      }
+      .card h2 a {
+        color: inherit;
+        text-decoration: none;
+      }
+      .card h2 a::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+      }
+      .card {
+        position: relative;
+      }
+      .card:has(h2 a:hover) {
+        box-shadow: 0 0 0 2px var(--accent);
+      }
+      .card p {
+        flex: 1;
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .card .meta {
+        flex: none;
+        margin: 4px 0 0;
+      }
+      .card .meta a {
+        position: relative;
+        z-index: 1;
+      }
+      .more {
+        margin: 20px 0 0;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← The demo</a>
+        <h1>path2draw examples</h1>
+        <p class="lead">One use of path2draw on each page, in one short script.</p>
+      </header>
+      <main>
+        <ul class="cards">
+          <li class="card">
+            <img src="./own-toolbar/preview.png" alt="" width="640" height="400" />
+            <div>
+              <h2><a href="./own-toolbar/">Your own toolbar</a></h2>
+              <p>A plain canvas, with buttons of your own for the pen, the eraser, the color, Undo and Clear.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/own-toolbar">Source</a>
+              </p>
+            </div>
+          </li>
+          <li class="card">
+            <img src="./sign-and-send/preview.png" alt="" width="640" height="400" />
+            <div>
+              <h2><a href="./sign-and-send/">Sign and send</a></h2>
+              <p>A signature field with a pen and an eraser, and a Send button that sends the PNG.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/sign-and-send">Source</a>
+              </p>
+            </div>
+          </li>
+          <li class="card">
+            <img src="./save-and-restore/preview.png" alt="" width="640" height="400" />
+            <div>
+              <h2><a href="./save-and-restore/">Save and restore</a></h2>
+              <p>Save the drawing after every change, and go on from it the next time.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/save-and-restore">Source</a>
+              </p>
+            </div>
+          </li>
+          <li class="card">
+            <img src="./annotate-image/preview.png" alt="" width="640" height="400" />
+            <div>
+              <h2><a href="./annotate-image/">Annotate an image</a></h2>
+              <p>Draw on a picture, zoom in on it, and save the picture with the lines as one PNG.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/annotate-image">Source</a>
+              </p>
+            </div>
+          </li>
+          <li class="card">
+            <img src="./export-and-upload/preview.png" alt="" width="640" height="400" />
+            <div>
+              <h2><a href="./export-and-upload/">Export and upload</a></h2>
+              <p>Take the SVG or PNG file in <code>onExport</code> instead of the download.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/export-and-upload">Source</a>
+              </p>
+            </div>
+          </li>
+          <li class="card">
+            <img src="./open-in-dialog/preview.png" alt="" width="640" height="400" />
+            <div>
+              <h2><a href="./open-in-dialog/">Open in a dialog</a></h2>
+              <p>Two buttons open the app in a dialog, full screen or small next to the button, and give back the drawing.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/open-in-dialog">Source</a>
+              </p>
+            </div>
+          </li>
+          <li class="card">
+            <img src="./zoom-and-resize/preview.png" alt="" width="640" height="400" />
+            <div>
+              <h2><a href="./zoom-and-resize/">Zoom and resize</a></h2>
+              <p>Zoom with buttons of your own and a pinch, and resize a shape by its corners.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/zoom-and-resize">Source</a>
+              </p>
+            </div>
+          </li>
+          <li class="card">
+            <img src="./pen-pressure/preview.png" alt="" width="640" height="400" />
+            <div>
+              <h2><a href="./pen-pressure/">Pen pressure</a></h2>
+              <p>Ink that gets wider where the pen presses harder, with the outline of perfect-freehand.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/pen-pressure">Source</a>
+              </p>
+            </div>
+          </li>
+          <li class="card">
+            <img src="./japanese-dark/preview.png" alt="" width="640" height="400" />
+            <div>
+              <h2><a href="./japanese-dark/">Japanese and dark</a></h2>
+              <p>The app in Japanese and in dark colors, and <code>app.disabled</code> while a page is busy.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/japanese-dark">Source</a>
+              </p>
+            </div>
+          </li>
+        </ul>
+        <p class="more">
+          React: two components, without a page:
+          <a href="https://github.com/kmk2t/path2draw/tree/main/examples/react">examples/react</a>.
+          Shorter snippets:
+          <a href="https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/recipes.md">Recipes</a>.
+        </p>
+      </main>
+    </div>
+  </body>
+</html>

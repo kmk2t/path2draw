@@ -1,0 +1,102 @@
+{
+  "name": "path2draw",
+  "version": "0.0.0",
+  "description": "Draw on a canvas with a pen, an eraser and a few other tools, with undo and redo. Every shape is a standard Path2D. path2draw/ui is a whole drawing app in one call. Small, no dependencies, no framework.",
+  "keywords": [
+    "path2draw",
+    "path2d",
+    "canvas",
+    "drawing",
+    "draw",
+    "freehand",
+    "sketch",
+    "paint",
+    "pointer-events",
+    "pen",
+    "stylus",
+    "touch",
+    "eraser",
+    "undo",
+    "redo",
+    "hit-test",
+    "svg",
+    "drawing-app",
+    "whiteboard",
+    "typescript"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kmk2t/path2draw.git",
+    "directory": "packages/path2draw"
+  },
+  "bugs": {
+    "url": "https://github.com/kmk2t/path2draw/issues"
+  },
+  "homepage": "https://kmk2t.github.io/path2draw/",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./ui": {
+      "types": "./dist/ui.d.ts",
+      "default": "./dist/ui.js"
+    }
+  },
+  "bin": {
+    "p2d": "bin/p2d.js"
+  },
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "build:p2d": "bun run --filter rakugaki build && node scripts/p2d-copy.mjs",
+    "prepack": "node scripts/p2d-copy.mjs --check",
+    "lint": "biome check --error-on-warnings . && node scripts/check-no-deps.mjs && node scripts/readme-copy.mjs --check && node scripts/check-docs.mjs && node scripts/check-release.mjs",
+    "readme": "node scripts/readme-copy.mjs",
+    "format": "biome check --write .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:browser": "vitest run -c vitest.browser.config.ts",
+    "api": "bun run build && node scripts/api-report.mjs",
+    "api:check": "bun run build && node scripts/api-report.mjs --check",
+    "docs": "bun run build && node scripts/api-report.mjs && node scripts/size-check.mjs --docs && node scripts/readme-copy.mjs",
+    "docs:check": "bun run build && node scripts/api-report.mjs --check && node scripts/size-check.mjs --docs-check && node scripts/readme-copy.mjs --check",
+    "demo:sample": "node scripts/make-demo-sample.ts",
+    "pack:check": "node scripts/pack-check.mjs",
+    "size": "bun run build && node scripts/size-check.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@microsoft/api-extractor": "7.60.2",
+    "@types/node": "26.6.11",
+    "@vitest/browser-playwright": "5.1.2",
+    "axe-core": "4.14.1",
+    "fast-check": "4.11.0",
+    "lightningcss": "1.33.0",
+    "path2draw-testing": "workspace:*",
+    "playwright": "1.65.1",
+    "tsdown": "0.23.7",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  },
+  "sideEffects": false,
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=24",
+      "onFail": "warn"
+    }
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public",
+    "provenance": true
+  },
+  "packageManager": "bun@1.4.5"
+}

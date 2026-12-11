@@ -1,0 +1,133 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": { "includes": ["**", "!**/docs/reference", "!plugins/**/*.md"] },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "plugins": [
+    {
+      "path": "./lint/root-folder.grit",
+      "includes": [
+        "*/**/*",
+        "!.claude-plugin/**",
+        "!.github/**",
+        "!demo/**",
+        "!lint/**",
+        "!packages/**",
+        "!plugins/**",
+        "!testing/**"
+      ]
+    },
+    {
+      "path": "./lint/test-place.grit",
+      "includes": [
+        "**/test/**",
+        "**/tests/**",
+        "**/__tests__/**",
+        "**/__fixtures__/**",
+        "**/__golden__/**",
+        "**/__snapshots__/**",
+        "**/src/**/testing/**",
+        "**/src/**/fixtures/**",
+        "**/src/**/testing.*"
+      ]
+    },
+    {
+      "path": "./lint/docs-place.grit",
+      "includes": ["**/docs/**", "!**/docs/snippets/*.ts", "!**/docs/snippets/*.html"]
+    },
+    {
+      "path": "./lint/plugin-place.grit",
+      "includes": ["plugins/**", "!plugins/rakugaki/scripts/ensure-p2d.test.ts"]
+    },
+    {
+      "path": "./lint/json-place.grit",
+      "includes": [
+        "**/*/tsconfig*.json",
+        "!testing/tsconfig.json",
+        "plugins/**",
+        "!plugins/*/.claude-plugin/plugin.json",
+        "!plugins/*/hooks/*.json",
+        "**/test/**",
+        "**/tests/**",
+        "**/__tests__/**",
+        "**/__fixtures__/**",
+        "**/src/**/*.json",
+        "**/docs/**/*.json"
+      ]
+    },
+    { "path": "./lint/workspace-import.grit", "includes": ["**"] },
+    {
+      "path": "./lint/test-own.grit",
+      "includes": ["**/*.test.*", "**/*.test-d.*", "!**/*.browser.test.*", "!**/*.e2e*.test.*"]
+    }
+  ],
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "complexity": {
+        "noArguments": "error",
+        "noBannedTypes": "error",
+        "noCommaOperator": "error",
+        "noExtraBooleanCast": "error",
+        "noUselessCatchBinding": "error",
+        "noUselessReturn": "error",
+        "noUselessTypeConstraint": "error"
+      },
+      "correctness": {
+        "noConstantCondition": "error",
+        "noInvalidUseBeforeDeclaration": "error",
+        "noSwitchDeclarations": "error",
+        "noUndeclaredDependencies": "error",
+        "noUnreachable": "error",
+        "noUnusedFunctionParameters": "error",
+        "noUnusedImports": "error",
+        "noUnusedPrivateClassMembers": "error",
+        "noUnusedVariables": "error",
+        "noVoidTypeReturn": "error"
+      },
+      "nursery": {
+        "noConstantComparisons": "error",
+        "noDuplicateTypeConstituents": "error",
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error",
+        "useExhaustiveSwitchCases": "error"
+      },
+      "style": {
+        "noInferrableTypes": "error",
+        "noNonNullAssertion": "error",
+        "noParameterAssign": "error",
+        "useConst": "error",
+        "useExportType": "error",
+        "useImportType": "error"
+      },
+      "suspicious": {
+        "noConfusingVoidType": "error",
+        "noConstantBinaryExpressions": "error",
+        "noDoubleEquals": "error",
+        "noEvolvingTypes": "error",
+        "noExplicitAny": "error",
+        "noExtraNonNullAssertion": "error",
+        "noFallthroughSwitchClause": "error",
+        "noImplicitAnyLet": "error",
+        "noNonNullAssertedOptionalChain": "error",
+        "noReturnAssign": "error",
+        "noShadowRestrictedNames": "error",
+        "noTsIgnore": "error",
+        "noUnassignedVariables": "error",
+        "noUselessRegexBackrefs": "error",
+        "noVar": "error",
+        "noWith": "error",
+        "useDefaultSwitchClauseLast": "error",
+        "useGetterReturn": "error",
+        "useIterableCallbackReturn": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["plugins/rakugaki/scripts/ensure-p2d.test.ts"],
+      "linter": { "rules": { "correctness": { "noUndeclaredDependencies": "off" } } }
+    }
+  ]
+}

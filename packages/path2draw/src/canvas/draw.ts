@@ -1,0 +1,93 @@
+import { IDENTITY } from "../core/matrix.ts";
+import { sortedShapes } from "../core/patch.ts";
+import { traceStroke } from "../core/stroke.ts";
+import { resolveStyle } from "../core/style.ts";
+import { tracePath } from "../core/trace-path.ts";
+import type { Scene, Shape } from "../core/types.ts";
+
+export interface DrawSceneOptions {
+  /** Storage for each shape's Path2D. The Path2D of the same shape (the same object) is not rebuilt (used only when `Path2D` is available) */
+  cache?: { get(shape: Shape): Path2D | undefined; set(shape: Shape, path: Path2D): unknown };
+}
+
+/** Turns one shape into a standard `Path2D`. */
+export function shapePath(shape: Shape): Path2D {
+  if (shape.type === "path") return new Path2D(shape.d);
+  const path = new Path2D();
+  traceStroke(path, shape);
+  return path;
+}
+
+function traceShape(ctx: CanvasPath & { beginPath(): void }, shape: Shape): void {
+  ctx.beginPath();
+  if (shape.type === "path") tracePath(ctx, shape.d);
+  else traceStroke(ctx, shape);
+}
+
+/**
+ * Draws `scene` onto ctx. First clears everything, fills the background, then stacks the shapes in ascending order of `z`.
+ * If `globalThis.Path2D` is missing, does not build a path and draws each shape directly into ctx.
+ */
+export function drawScene(
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  scene: Scene,
+  options: DrawSceneOptions = {},
+): void {
+  clearScene(ctx, scene);
+  drawShapes(ctx, scene, options);
+}
+
+type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+export function clearScene(ctx: Context, scene: Scene): void {
+  ctx.clearRect(0, 0, scene.width, scene.height);
+  if (scene.background === undefined) return;
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = scene.background;
+  ctx.fillRect(0, 0, scene.width, scene.height);
+  ctx.restore();
+}
+
+export function drawShapes(ctx: Context, scene: Scene, options: DrawSceneOptions = {}): void {
+  const { cache } = options;
+  const hasPath2D = typeof globalThis.Path2D === "function";
+  for (const shape of sortedShapes(scene)) {
+    const { fill, stroke, alpha } = resolveStyle(shape.style);
+    if ((!fill && !stroke) || shape.hidden) continue;
+    let path: Path2D | undefined;
+    if (hasPath2D) {
+      path = cache?.get(shape);
+      if (!path) {
+        path = shapePath(shape);
+        cache?.set(shape, path);
+      }
+    }
+    ctx.save();
+    ctx.transform(...(shape.transform ?? IDENTITY));
+    ctx.globalAlpha = alpha;
+    if (fill) {
+      ctx.fillStyle = fill.color;
+      if (path) ctx.fill(path, fill.rule);
+      else {
+        traceShape(ctx, shape);
+        ctx.fill(fill.rule);
+      }
+    }
+    if (stroke) {
+      ctx.strokeStyle = stroke.color;
+      ctx.lineWidth = stroke.width;
+      ctx.lineCap = stroke.cap;
+      ctx.lineJoin = stroke.join;
+      ctx.miterLimit = stroke.miterLimit;
+      ctx.setLineDash([...stroke.dash]);
+      ctx.lineDashOffset = stroke.dashOffset;
+      if (path) ctx.stroke(path);
+      else {
+        traceShape(ctx, shape);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+}

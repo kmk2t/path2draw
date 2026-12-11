@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Lay the page out at the width of the device, not at a desktop width scaled down. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>path2draw</title>
+    <style>
+      /* A drag that reaches the edge of the page does not pull it (no pull-to-refresh, no bounce). */
+      html,
+      body {
+        overscroll-behavior: none;
+      }
+      /* The canvas follows the width of the screen and keeps the ratio of the drawing (800 × 600). */
+      #board {
+        display: block;
+        width: 100%;
+        max-width: 800px;
+        aspect-ratio: 4 / 3;
+        border: 1px solid #ccc;
+      }
+      /* A long press selects no text and opens no callout on the canvas or on the buttons. */
+      #board,
+      .tools {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
+      /* Large enough for a finger. Two quick taps on Undo are two taps, not a double-tap zoom. */
+      .tools button {
+        min-width: 44px;
+        min-height: 44px;
+        touch-action: manipulation;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="board"></canvas>
+    <p class="tools">
+      <button type="button" id="pen">Pen</button>
+      <button type="button" id="eraser">Eraser</button>
+      <button type="button" id="undo">Undo</button>
+      <button type="button" id="redo">Redo</button>
+      <button type="button" id="clear">Clear</button>
+    </p>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

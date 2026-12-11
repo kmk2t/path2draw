@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">
+  <title>A lake under mountains</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8ec5fc"/>
+      <stop offset="1" stop-color="#e0f0ff"/>
+    </linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4dabf7"/>
+      <stop offset="1" stop-color="#1864ab"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="640" fill="url(#sky)"/>
+  <circle cx="770" cy="130" r="56" fill="#ffd43b"/>
+  <path d="M120 120c20-18 52-18 70 0c26-10 54 6 54 30H96c-6-14 6-30 24-30z" fill="#fff" opacity=".9"/>
+  <path d="M520 90c16-14 42-14 56 0c22-8 44 4 44 24H500c-6-12 4-24 20-24z" fill="#fff" opacity=".85"/>
+  <path d="M0 420L170 210L300 360L430 170L620 420Z" fill="#748ffc"/>
+  <path d="M430 170L480 232L452 250L430 226L404 248L384 228Z" fill="#fff"/>
+  <path d="M360 420L600 230L760 340L860 280L960 360V420Z" fill="#5c7cfa"/>
+  <path d="M0 400C160 370 320 410 480 392S800 366 960 392V640H0Z" fill="#69db7c"/>
+  <path d="M120 470C280 440 520 452 700 470C780 478 800 520 720 536C540 572 260 566 140 540C60 522 60 482 120 470Z" fill="url(#lake)"/>
+  <g fill="#2b8a3e">
+    <path d="M820 470l-40 0l40-110l40 110z"/>
+    <path d="M880 500l-34 0l34-96l34 96z"/>
+    <path d="M60 560l-36 0l36-100l36 100z"/>
+  </g>
+  <g fill="#7c4a1e">
+    <rect x="814" y="470" width="12" height="26"/>
+    <rect x="875" y="500" width="10" height="22"/>
+    <rect x="54" y="560" width="12" height="26"/>
+  </g>
+  <g transform="translate(560 560)">
+    <path d="M0 0h120l-20 30H18z" fill="#e8590c"/>
+    <path d="M58 0V-70l44 60z" fill="#fff"/>
+    <path d="M58 -70V0" stroke="#495057" stroke-width="4"/>
+  </g>
+</svg>

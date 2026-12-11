@@ -1,0 +1,15 @@
+node_modules
+dist
+dist-web
+.env
+.env.*
+*.pem
+*.key
+*.log
+.DS_Store
+coverage
+__diff__
+test-results
+playwright-report
+.vitest
+*.tgz

@@ -1,0 +1,230 @@
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import sample from "../../testing/fixtures/drawing-schema-1.json" with { type: "json" };
+import { sampleScene } from "../../testing/scene.ts";
+import { validationError } from "../../testing/validation-error.ts";
+import { sceneFromData, sceneToData } from "./data.ts";
+
+type Scene = ReturnType<typeof sceneFromData>;
+type Shape = Scene["shapes"][string];
+type Style = Shape["style"];
+
+const issuePaths = (data: unknown): string[] => {
+  try {
+    sceneFromData(data);
+  } catch (error) {
+    expect(error).toEqual(validationError());
+    return (error as { issues: { path: string }[] }).issues.map((i) => i.path);
+  }
+  throw new Error("sceneFromData did not throw");
+};
+
+describe("sceneToData", () => {
+  it("is equal to the scene and shares nothing with it", () => {
+    const scene: Scene = sampleScene();
+    const data = sceneToData(scene);
+    expect(data).toEqual(scene);
+    expect(data).not.toBe(scene);
+    expect(data.shapes.a).not.toBe(scene.shapes.a);
+    expect(data.shapes.a?.style.lineDash).not.toBe(scene.shapes.a?.style.lineDash);
+    expect(data.shapes.a?.transform).not.toBe(scene.shapes.a?.transform);
+    const [stroke, original] = [data.shapes.b, scene.shapes.b];
+    if (stroke?.type !== "stroke" || original?.type !== "stroke") throw new Error("fixture");
+    expect(stroke.points).not.toBe(original.points);
+    expect(stroke.pressures).not.toBe(original.pressures);
+  });
+});
+
+describe("sceneFromData", () => {
+  it("reads what sceneToData wrote, through JSON text", () => {
+    const scene: Scene = sampleScene();
+    const read = sceneFromData(JSON.parse(JSON.stringify(sceneToData(scene))));
+    expect(read).toStrictEqual(scene);
+  });
+
+  it("reads hidden and locked shapes back", () => {
+    const scene: Scene = sampleScene();
+    scene.shapes.a = { ...(scene.shapes.a as Shape), hidden: true };
+    scene.shapes.b = { ...(scene.shapes.b as Shape), locked: true };
+    const text = JSON.stringify(sceneToData(scene));
+    const read = sceneFromData(JSON.parse(text));
+    expect(read).toEqual(scene);
+    expect(JSON.stringify(sceneToData(read))).toBe(text);
+  });
+
+  it("copies the value, so changing it afterwards does not change the scene", () => {
+    const data = sceneToData(sampleScene());
+    const read = sceneFromData(data);
+    expect(read).not.toBe(data);
+    data.width = 1;
+    (data.shapes.a as Shape).style.fillStyle = "#0f0";
+    expect(read).toEqual(sampleScene());
+  });
+
+  it("a value that is not an object is one issue at the root", () => {
+    for (const bad of [null, undefined, 1, "x", true, [], [sampleScene()], new Date(0)]) {
+      expect(issuePaths(bad), String(bad)).toEqual([""]);
+    }
+  });
+
+  it("a value that cannot be copied (it holds a function) is one issue at the root", () => {
+    expect(issuePaths({ ...sampleScene(), shapes: { a: () => {} } })).toEqual([""]);
+  });
+
+  it("the message never names an internal type", () => {
+    expect(() => sceneFromData(null)).toThrow(/^\(root\): the data must be an object/);
+  });
+
+  it("a wrong schema, a wrong size and a broken shape are reported with their place", () => {
+    expect(issuePaths({ ...sampleScene(), schema: 0 })).toEqual(["schema"]);
+    expect(issuePaths({ ...sampleScene(), schema: "1" })).toEqual(["schema"]);
+    const { schema: _schema, ...withoutSchema } = sampleScene();
+    expect(issuePaths(withoutSchema)).toEqual(["schema"]);
+    expect(issuePaths({ ...sampleScene(), width: 0 })).toEqual(["width"]);
+    const broken = JSON.parse(JSON.stringify(sampleScene()));
+    broken.shapes.b.points = [0, 0, 1, "1", 2, 1];
+    broken.shapes.a.style.lineCap = "pointy";
+    broken.extra = true;
+    expect(issuePaths(broken).sort()).toEqual([
+      "extra",
+      "shapes.a.style.lineCap",
+      "shapes.b.points",
+    ]);
+  });
+
+  it("data of a newer format says so, and reports nothing else", () => {
+    const newer = { schema: 2, somethingNew: [] };
+    expect(issuePaths(newer)).toEqual(["schema"]);
+    expect(() => sceneFromData(newer)).toThrow(/schema 2 is newer than this version of path2draw/);
+  });
+
+  it("a sparse array is rejected: its holes would not survive JSON", () => {
+    const scene: Scene = sampleScene();
+    const sparse: number[] = [];
+    sparse[1] = 2;
+    sparse.length = 4;
+    (scene.shapes.a as Shape).style.lineDash = sparse;
+    expect(issuePaths(scene)).toEqual(["shapes.a.style.lineDash"]);
+  });
+});
+
+describe("a drawing saved with schema 1 stays readable (drawing-schema-1.json is a saved file: never edit it to make this pass)", () => {
+  it("is read, with nothing dropped or changed", () => {
+    const scene = sceneFromData(sample);
+    expect(scene).toEqual(sample);
+    expect(scene.schema).toBe(1);
+    expect([scene.width, scene.height, scene.background]).toEqual([800, 600, "#fff"]);
+  });
+
+  it("holds every kind of shape and every style property", () => {
+    const shapes = Object.values(sceneFromData(sample).shapes);
+    expect(shapes.length).toBe(6);
+    expect(shapes.some((s) => s.type === "path")).toBe(true);
+    expect(shapes.some((s) => s.type === "stroke" && s.pressures !== undefined)).toBe(true);
+    expect(shapes.some((s) => s.type === "stroke" && s.pressures === undefined)).toBe(true);
+    expect(shapes.some((s) => s.transform !== undefined)).toBe(true);
+    const styleKeys = new Set(shapes.flatMap((s) => Object.keys(s.style)));
+    expect([...styleKeys].sort()).toEqual([
+      "fillRule",
+      "fillStyle",
+      "globalAlpha",
+      "lineCap",
+      "lineDash",
+      "lineDashOffset",
+      "lineJoin",
+      "lineWidth",
+      "miterLimit",
+      "strokeStyle",
+    ]);
+  });
+
+  it("is written back as the same JSON", () => {
+    const scene = sceneFromData(sample);
+    expect(JSON.parse(JSON.stringify(sceneToData(scene)))).toEqual(sample);
+  });
+});
+
+describe("any valid drawing survives the round trip", () => {
+  const num = fc.double({ min: -1e6, max: 1e6, noNaN: true });
+  const positive = fc.double({ min: 1e-3, max: 1e6, noNaN: true });
+  const unit = fc.double({ min: 0, max: 1, noNaN: true });
+  const text = fc.string({ unit: "binary", maxLength: 20 });
+  const style: fc.Arbitrary<Style> = fc.record(
+    {
+      fillStyle: text,
+      fillRule: fc.constantFrom("nonzero" as const, "evenodd" as const),
+      strokeStyle: text,
+      lineWidth: fc.double({ min: 1e-3, max: 1e3, noNaN: true }),
+      lineCap: fc.constantFrom("butt" as const, "round" as const, "square" as const),
+      lineJoin: fc.constantFrom("bevel" as const, "round" as const, "miter" as const),
+      miterLimit: positive,
+      lineDash: fc.array(fc.double({ min: 0, max: 100, noNaN: true }), { maxLength: 4 }),
+      lineDashOffset: num,
+      globalAlpha: unit,
+    },
+    { requiredKeys: [] },
+  );
+  const base = {
+    z: fc.stringMatching(/^[0-9A-Za-z]{0,3}[1-9A-Za-z]$/),
+    style,
+    transform: fc.tuple(num, num, num, num, num, num),
+    hidden: fc.constant(true as const),
+    locked: fc.constant(true as const),
+  };
+  const pathShape = fc.record(
+    { ...base, type: fc.constant("path" as const), d: text },
+    { requiredKeys: ["z", "style", "type", "d"] },
+  );
+  const strokeShape = fc
+    .tuple(
+      fc.record(
+        { ...base, type: fc.constant("stroke" as const) },
+        { requiredKeys: ["z", "style", "type"] },
+      ),
+      fc.array(fc.tuple(num, num, unit), { maxLength: 6 }),
+      fc.boolean(),
+    )
+    .map(([shape, points, withPressures]) => ({
+      ...shape,
+      points: points.flatMap((point) => [point[0], point[1]]),
+      ...(withPressures ? { pressures: points.map(([, , p]) => p) } : {}),
+    }));
+  const scene: fc.Arbitrary<Scene> = fc
+    .record(
+      {
+        width: positive,
+        height: positive,
+        background: text,
+        shapes: fc.dictionary(
+          fc.stringMatching(/^[A-Za-z0-9_-]{1,8}$/).filter((id) => validId(id)),
+          fc.oneof(pathShape, strokeShape),
+          { maxKeys: 6 },
+        ),
+      },
+      { requiredKeys: ["width", "height", "shapes"] },
+    )
+    .map(({ shapes, ...rest }) => ({
+      schema: 1 as const,
+      ...rest,
+      shapes: Object.fromEntries(
+        Object.entries(shapes).map(([id, shape]) => [id, { ...shape, id } as Shape]),
+      ),
+    }));
+
+  function validId(id: string): boolean {
+    return !["__proto__", "constructor", "prototype"].includes(id);
+  }
+
+  it("write → JSON text → read gives the same drawing (-0 is 0 in JSON) and the same JSON text", () => {
+    fc.assert(
+      fc.property(scene, (original) => {
+        expect(() => sceneFromData(original)).not.toThrow();
+        const text1 = JSON.stringify(sceneToData(original));
+        const read = sceneFromData(JSON.parse(text1));
+        expect(read).toStrictEqual(JSON.parse(JSON.stringify(original)));
+        expect(JSON.stringify(sceneToData(read))).toBe(text1);
+        expect(Object.keys(read.shapes).length).toBe(Object.keys(original.shapes).length);
+      }),
+    );
+  });
+});

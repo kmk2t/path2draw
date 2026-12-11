@@ -1,0 +1,5 @@
+language js
+
+file(body=$body) where {
+  register_diagnostic(span=$body, message="A test sits next to the code it checks and has its name (foo.ts, foo.test.ts, foo.browser.test.ts, foo.test-d.ts): there is no test/, tests/, __tests__/, __fixtures__/, __golden__/ or __snapshots__/ folder. What the tests share goes in packages/<package>/testing/ (data in testing/fixtures/), not in src/.", severity="error")
+}

@@ -1,0 +1,428 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { withFixedFont } from "path2draw-testing/fixed-font";
+import { type Browser, type BrowserContext, chromium, type Locator, type Page } from "playwright";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { launchOptions } from "../../testing/launch-options.mjs";
+
+const root = new URL("../..", import.meta.url).pathname;
+const shots = process.env.RAKUGAKI_SHOTS;
+
+interface Cli {
+  url: string;
+  out: string;
+  exit: Promise<number | null>;
+  stdout(): string;
+  stderr(): string;
+  child: ChildProcess;
+}
+
+async function startCli(): Promise<Cli> {
+  const cli = join(root, "dist/cli.js");
+  if (!existsSync(cli)) throw new Error("run `bun run build` first");
+  const out = await mkdtemp(join(tmpdir(), "rakugaki-screen-"));
+  const child = spawn(
+    process.execPath,
+    [cli, "--format", "both", "--save", join(out, "drawing"), "--timeout", "120"],
+    { stdio: "pipe" },
+  );
+  let stdout = "";
+  let stderr = "";
+  child.stdout?.on("data", (d) => {
+    stdout += String(d);
+  });
+  const exit = new Promise<number | null>((r) => child.on("exit", r));
+  const url = await new Promise<string>((resolve, reject) => {
+    child.stderr?.on("data", (d) => {
+      stderr += String(d);
+      const m = /^url=(.+)$/m.exec(stderr);
+      if (m) resolve(m[1] as string);
+    });
+    child.on("exit", () => reject(new Error(`exited early: ${stderr}`)));
+  });
+  return { url, out, exit, stdout: () => stdout, stderr: () => stderr, child };
+}
+
+type Point = readonly [number, number];
+
+interface Screen {
+  page: Page;
+  requests: string[];
+  stroke(points: readonly Point[]): Promise<void>;
+  press(name: string, role?: "button" | "radio"): Promise<void>;
+}
+
+const canvasOf = (page: Page, lang = "en") =>
+  page.getByLabel(lang === "ja" ? "絵" : "Drawing", { exact: true });
+
+async function openScreen(
+  browser: Browser,
+  cli: Cli,
+  options: Parameters<Browser["newContext"]>[0],
+): Promise<Screen & { context: BrowserContext }> {
+  const context = await browser.newContext(options);
+  const page = await context.newPage();
+  const requests: string[] = [];
+  page.on("request", (r) => {
+    requests.push(r.url());
+  });
+  await page.goto(cli.url);
+  const lang = options?.locale?.startsWith("ja") ? "ja" : "en";
+  const canvas = canvasOf(page, lang);
+  await canvas.waitFor();
+  await page.waitForFunction(() => document.body.dataset.strokes === "0");
+  const touch = options?.hasTouch === true;
+  const cdp = touch ? await context.newCDPSession(page) : undefined;
+
+  const box = async () =>
+    (await canvas.boundingBox()) as { x: number; y: number; width: number; height: number };
+
+  return {
+    context,
+    page,
+    requests,
+    async stroke(points) {
+      const b = await box();
+      const at = ([fx, fy]: Point) => ({ x: b.x + b.width * fx, y: b.y + b.height * fy });
+      const first = at(points[0] as Point);
+      if (cdp) {
+        const send = (
+          type: "touchStart" | "touchMove" | "touchEnd",
+          p: { x: number; y: number }[],
+        ) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: p });
+        await send("touchStart", [first]);
+        for (const p of points.slice(1)) await send("touchMove", [at(p)]);
+        await send("touchEnd", []);
+      } else {
+        await page.mouse.move(first.x, first.y);
+        await page.mouse.down();
+        for (const p of points.slice(1)) await page.mouse.move(at(p).x, at(p).y, { steps: 8 });
+        await page.mouse.up();
+      }
+    },
+    async press(name, role = "button") {
+      const tap = async (target: Locator) => {
+        const b = (await target.boundingBox()) as {
+          x: number;
+          y: number;
+          width: number;
+          height: number;
+        };
+        const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+        if (touch) await page.touchscreen.tap(at.x, at.y);
+        else await page.mouse.click(at.x, at.y);
+      };
+      const target = page.getByRole(role, { name, exact: true });
+      if (role !== "radio" || (await target.count()) > 0) return tap(target);
+      const paint = page.locator(".p2d-paint-button");
+      await tap(paint);
+      await tap(target);
+      await tap(paint);
+    },
+  };
+}
+
+async function strokeCount(page: Page): Promise<number> {
+  return Number(await page.evaluate(() => document.body.dataset.strokes));
+}
+
+async function waitForStatus(page: Page, start: string): Promise<void> {
+  await page.getByRole("status").filter({ hasText: start }).waitFor();
+}
+
+async function paint(page: Page, pngPath: string) {
+  const png = readFileSync(pngPath).toString("base64");
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext("2d") as CanvasRenderingContext2D;
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    const n = { red: 0, blue: 0, green: 0, black: 0 };
+    for (let i = 0; i < d.length; i += 4) {
+      const [r, g, b] = [d[i] as number, d[i + 1] as number, d[i + 2] as number];
+      if (r > 150 && g < 80 && b < 80) n.red++;
+      else if (b > 150 && r < 80 && g < 120) n.blue++;
+      else if (g > 90 && r < 60 && b < 90) n.green++;
+      else if (r < 60 && g < 60 && b < 60) n.black++;
+    }
+    return { ...n, width: img.width, height: img.height };
+  }, png);
+}
+
+let browser: Browser;
+const cleanup: (() => Promise<void> | void)[] = [];
+
+beforeAll(async () => {
+  browser = await chromium.launch(launchOptions);
+  return async () => {
+    await browser.close();
+  };
+});
+
+afterEach(async () => {
+  for (const f of cleanup.splice(0)) await f();
+});
+
+async function shot(page: Page, name: string): Promise<void> {
+  if (!shots) return;
+  await mkdir(shots, { recursive: true });
+  await page.screenshot({ path: join(shots, `${name}.png`) });
+}
+
+const profiles = {
+  desktop: { viewport: { width: 1280, height: 800 } },
+  mobile: {
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  },
+} as const;
+
+describe.each(Object.entries(profiles))("full flow on %s", (name, profile) => {
+  it("colour, width, eraser, undo, redo, clear and its undo, draw, Done keeps the strokes on the page", async () => {
+    const cli = await startCli();
+    cleanup.push(() => void cli.child.kill("SIGKILL"));
+    const s = await openScreen(browser, cli, { ...profile, locale: "en-US" });
+    cleanup.push(() => s.context.close());
+    const { page } = s;
+    const origin = new URL(cli.url).origin;
+
+    await s.press("Red", "radio");
+    await s.press("Thick", "radio");
+    await s.stroke([
+      [0.15, 0.3],
+      [0.35, 0.3],
+      [0.55, 0.3],
+    ]);
+    expect(await strokeCount(page)).toBe(1);
+
+    await s.press("Eraser", "radio");
+    await s.stroke([
+      [0.35, 0.15],
+      [0.35, 0.3],
+      [0.35, 0.45],
+    ]);
+    expect(await strokeCount(page)).toBe(0);
+
+    await s.press("Undo");
+    expect(await strokeCount(page)).toBe(1);
+    await s.press("Redo");
+    expect(await strokeCount(page)).toBe(0);
+
+    await s.press("Pen", "radio");
+    await s.press("Blue", "radio");
+    await s.stroke([
+      [0.15, 0.4],
+      [0.5, 0.45],
+    ]);
+    expect(await strokeCount(page)).toBe(1);
+    await shot(page, `${name}-drawn-en`);
+
+    const notice = page.locator(".p2d-notice-box");
+    await s.press("Clear");
+    await page.waitForFunction(() => document.body.dataset.strokes === "0");
+    expect(await page.getByRole("dialog").count()).toBe(0);
+    await notice.waitFor();
+    expect(await notice.textContent()).toContain("Everything cleared");
+    await shot(page, `${name}-cleared-en`);
+    await notice.getByRole("button", { name: "Undo" }).click();
+    await page.waitForFunction(() => document.body.dataset.strokes === "1");
+    expect(await notice.count()).toBe(0);
+    await s.press("Clear");
+    await page.waitForFunction(() => document.body.dataset.strokes === "0");
+
+    await s.press("Green", "radio");
+    await s.stroke([
+      [0.2, 0.55],
+      [0.4, 0.7],
+      [0.6, 0.55],
+    ]);
+    expect(await strokeCount(page)).toBe(1);
+    await s.press("Done");
+    await waitForStatus(page, "Sent");
+    await shot(page, `${name}-sent-en`);
+    expect(await cli.exit).toBe(0);
+    expect(await page.getByRole("button", { name: "Undo" }).isDisabled()).toBe(true);
+    expect(await page.getByRole("radio", { name: "Red", includeHidden: true }).isDisabled()).toBe(
+      true,
+    );
+    expect(await page.getByRole("button", { name: "Cancel" }).isDisabled()).toBe(true);
+
+    const svg = readFileSync(join(cli.out, "drawing.svg"), "utf8");
+    expect(svg.match(/<path\b/g)).toHaveLength(1);
+    expect(svg).toContain("#15803d");
+    const counts = await paint(page, join(cli.out, "drawing.png"));
+    expect(counts.width).toBe(1280);
+    expect(counts.height).toBe(960);
+    expect(counts.green).toBeGreaterThan(500);
+    expect(counts.red).toBe(0);
+    expect(counts.blue).toBe(0);
+    expect(counts.black).toBe(0);
+
+    const foreign = s.requests.filter(
+      (u) => !u.startsWith("data:") && !u.startsWith("about:") && new URL(u).origin !== origin,
+    );
+    expect(foreign).toEqual([]);
+  });
+});
+
+describe("other screen behaviour", () => {
+  it("Cancel ends the CLI with exit code 3 and stops the app", async () => {
+    const cli = await startCli();
+    cleanup.push(() => void cli.child.kill("SIGKILL"));
+    const s = await openScreen(browser, cli, { ...profiles.desktop, locale: "en-US" });
+    cleanup.push(() => s.context.close());
+    await s.press("Cancel");
+    await waitForStatus(s.page, "Cancelled");
+    expect(await cli.exit).toBe(3);
+    expect(cli.stdout()).toBe("");
+    expect(cli.stderr()).toContain("Cancelled by the user");
+    expect(await s.page.getByRole("button", { name: "Done" }).isDisabled()).toBe(true);
+    expect(await s.page.getByRole("radio", { name: "Eraser" }).isDisabled()).toBe(true);
+  });
+
+  it("Done with no strokes asks first", async () => {
+    const cli = await startCli();
+    cleanup.push(() => void cli.child.kill("SIGKILL"));
+    const s = await openScreen(browser, cli, { ...profiles.desktop, locale: "en-US" });
+    cleanup.push(() => s.context.close());
+    const { page } = s;
+    await s.press("Done");
+    await page.getByRole("dialog").waitFor();
+    await shot(page, "desktop-empty-done-en");
+    await page.getByRole("button", { name: "Back" }).click();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await s.press("Done");
+    await page.getByRole("button", { name: "Send" }).click();
+    expect(await cli.exit).toBe(0);
+    expect(cli.stdout()).toContain("strokes=0");
+  });
+
+  it("the keys of the app stay off while a question is open", async () => {
+    const cli = await startCli();
+    cleanup.push(() => void cli.child.kill("SIGKILL"));
+    const s = await openScreen(browser, cli, { ...profiles.desktop, locale: "en-US" });
+    cleanup.push(() => s.context.close());
+    const { page } = s;
+    await s.stroke([
+      [0.2, 0.3],
+      [0.5, 0.5],
+    ]);
+    await page.keyboard.press("ControlOrMeta+z");
+    expect(await strokeCount(page)).toBe(0);
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    expect(await strokeCount(page)).toBe(1);
+    await page.keyboard.press("ControlOrMeta+z");
+    expect(await strokeCount(page)).toBe(0);
+    await s.press("Done");
+    await page.getByRole("dialog").waitFor();
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    expect(await strokeCount(page)).toBe(0);
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    expect(await strokeCount(page)).toBe(0);
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    expect(await strokeCount(page)).toBe(1);
+  });
+
+  it("every control fits the screen of a phone and can be pressed, in portrait and landscape", async () => {
+    const cli = await startCli();
+    cleanup.push(() => void cli.child.kill("SIGKILL"));
+    const s = await openScreen(browser, cli, { ...profiles.mobile, locale: "en-US" });
+    cleanup.push(() => s.context.close());
+    const { page } = s;
+    const controls = [
+      ["button", "Done"],
+      ["button", "Cancel"],
+      ["button", "Undo"],
+      ["button", "Redo"],
+      ["button", "Clear"],
+      ["radio", "Pen"],
+      ["radio", "Eraser"],
+      ["button", "Color and width"],
+    ] as const;
+    const inThePanel = [
+      ["radio", "Black"],
+      ["radio", "Green"],
+      ["radio", "Thin"],
+      ["radio", "Thick"],
+    ] as const;
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+      { width: 667, height: 375 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.waitForTimeout(100);
+      const fits = async (list: readonly (readonly ["button" | "radio", string])[]) => {
+        for (const [role, name] of list) {
+          const shown = await page.getByRole(role, { name, exact: true }).evaluate((el) => {
+            const face = el instanceof HTMLInputElement ? (el.nextElementSibling ?? el) : el;
+            const r = face.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            const inside =
+              r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+            return inside && hit !== null && face.contains(hit);
+          });
+          expect(shown, `${name} at ${size.width}x${size.height}`).toBe(true);
+        }
+      };
+      await withFixedFont(page, async () => {
+        await fits(controls);
+        await s.press("Color and width");
+        await fits(inThePanel);
+        await s.press("Color and width");
+      });
+      for (const name of ["Green", "Thick"]) {
+        await s.press(name, "radio");
+        expect(
+          await page.getByRole("radio", { name, exact: true, includeHidden: true }).isChecked(),
+          name,
+        ).toBe(true);
+      }
+      const b = await canvasOf(page).boundingBox();
+      expect(b && Math.abs(b.width / b.height - 4 / 3) < 0.02).toBe(true);
+      expect(await page.getByText("Draw with your finger or pen").isVisible()).toBe(true);
+      await shot(page, `mobile-${size.width}x${size.height}`);
+    }
+  });
+
+  it.each([
+    ["ja-JP", "ja", "取り消し", "全消し", "マウスかペンで描いてください"],
+    ["en-US", "en", "Undo", "Clear", "Draw with your mouse or pen"],
+  ])("texts follow the language %s", async (locale, lang, undo, clear, hint) => {
+    const cli = await startCli();
+    cleanup.push(() => void cli.child.kill("SIGKILL"));
+    const s = await openScreen(browser, cli, { ...profiles.desktop, locale });
+    cleanup.push(() => s.context.close());
+    const { page } = s;
+    expect(await page.locator("html").getAttribute("lang")).toBe(lang);
+    expect(await page.getByRole("button", { name: undo, exact: true }).count()).toBe(1);
+    expect(await page.getByRole("button", { name: clear, exact: true }).count()).toBe(1);
+    expect(await page.getByText(hint, { exact: true }).isVisible()).toBe(true);
+    await shot(page, `desktop-${lang}`);
+    if (lang === "ja") {
+      await s.press("赤", "radio");
+      await s.stroke([
+        [0.2, 0.3],
+        [0.5, 0.5],
+      ]);
+      await s.press("Done");
+      await waitForStatus(page, "送りました");
+      await shot(page, "desktop-sent-ja");
+      expect((await page.locator("#status").textContent())?.trim()).toBe(
+        "送りました。閉じてよいです",
+      );
+      expect(await cli.exit).toBe(0);
+    }
+  });
+});

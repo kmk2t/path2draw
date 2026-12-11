@@ -1,0 +1,170 @@
+import type { Patch, Scene, ShapeId } from "../core/index.ts";
+import type { SceneStore } from "../core/store.ts";
+import type { Tool } from "../publicInterface.ts";
+import type { HitTester } from "./hit.ts";
+import type { Drag, PointerSample } from "./track.ts";
+
+export type { Tool };
+
+/** What a tool gets when a drag starts. */
+export interface ToolEnv {
+  store: SceneStore;
+  hit: HitTester;
+  /**
+   * Shows patches on top of the scene without writing them. Pass `[]` to clear.
+   * The draft is cleared when the drag ends or is cancelled.
+   */
+  setDraft(patches: readonly Patch[]): void;
+  /**
+   * Called by `moveTool` and `editTool` with the id of the picked shape, or `null` when the press
+   * hit nothing. Under `draw` it sets `drawing.selected`.
+   * Use it when you call a tool function yourself (without `draw`).
+   */
+  select?(id: ShapeId | null): void;
+  /**
+   * The id of the selected shape, or `null`. `editTool` reads it to know whose points to show and
+   * to grab; without it, it selects and moves shapes but never edits points.
+   * Under `draw` it can be the id of a shape that is not in the scene at the moment: a
+   * removed shape stays selected, so that an undo that brings it back brings the selection back.
+   */
+  selected?(): ShapeId | null;
+  /** How many drawing units one CSS pixel of the canvas covers. A tool uses it for sizes that are meant in pixels, such as a grab range. Without it, a tool takes 1 */
+  unitsPerPixel?(): number;
+  /** Asks for a redraw (at most one per frame), for when something the tool's `overlay` reads has changed */
+  redraw?(): void;
+  /** `drawing.color`, the color of a new line for a tool made without its own. Without it, a tool takes `"#000"` */
+  color?(): string;
+  /** `drawing.fill`, the fill color of a new shape for a tool made without its own, or `null` for no fill. Without it, a tool takes `null` */
+  fill?(): string | null;
+  /** `drawing.lineWidth`, the width of a new line for a tool made without its own. Without it, a tool takes 2 */
+  lineWidth?(): number;
+  /**
+   * The `Path2D` handle (`drawing.paths`) of a shape. Set by `draw` only.
+   * `moveTool` uses it to call `MoveToolOptions.onSelect` with a `Path2D`.
+   */
+  handleOf?(id: ShapeId): Path2D | undefined;
+}
+
+/** The function inside a `Tool`. It is called when the pointer is pressed, and returns the handlers for the rest of the drag, or `null` to ignore the press. */
+export type ToolFunction = (start: PointerSample, env: ToolEnv) => Drag | null;
+
+/** What a tool may have besides its function. */
+export interface ToolParts {
+  /**
+   * Draws what the tool shows on top of the drawing while it is the current tool, pressed or not
+   * (the handles of the selected shape, for example). `draw` calls it on every redraw,
+   * after the shapes and before `afterDraw`, with a context in drawing coordinates.
+   *
+   * @param scene The scene as the canvas shows it, with the draft of a drag in progress.
+   * @param env The selection and the size of a pixel, as the tool function gets them.
+   */
+  overlay?(
+    ctx: CanvasRenderingContext2D,
+    scene: Scene,
+    env: Pick<ToolEnv, "selected" | "unitsPerPixel">,
+  ): void;
+  /**
+   * Ends the shape the tool is still building, so that the next press starts a new one
+   * (`polylineTool` forgets the line it extends). It writes nothing: what was drawn is already in
+   * the scene. `drawing.finishTool()` calls it. Calling it is never required. It may return
+   * `false` when there was nothing to end, so that the app leaves the key to something else (the
+   * Escape that closes a dialog).
+   */
+  finish?(): boolean | undefined;
+}
+
+export const MAX_COLOR_LENGTH = 200;
+
+export function checkOptionalColor(owner: string, field: string, value: unknown): void {
+  if (value === undefined) return;
+  if (typeof value !== "string") throw new TypeError(`${owner}: ${field} must be a string`);
+  if (value.length > MAX_COLOR_LENGTH) {
+    throw new RangeError(`${owner}: ${field} must be at most ${MAX_COLOR_LENGTH} characters`);
+  }
+}
+
+export function checkOptionalFillColor(owner: string, field: string, value: unknown): void {
+  if (value !== null) checkOptionalColor(owner, field, value);
+}
+
+function checkNum(owner: string, field: string, value: unknown, positive: boolean): void {
+  if (value === undefined) return;
+  if (typeof value !== "number") throw new TypeError(`${owner}: ${field} must be a number`);
+  if (!Number.isFinite(value) || (positive ? value <= 0 : value < 0)) {
+    throw new RangeError(
+      `${owner}: ${field} must be a finite number ${positive ? "greater than 0" : "of 0 or more"}`,
+    );
+  }
+}
+
+export function checkOptionalPositive(owner: string, field: string, value: unknown): void {
+  checkNum(owner, field, value, true);
+}
+
+export function checkOptionalNonNegative(owner: string, field: string, value: unknown): void {
+  checkNum(owner, field, value, false);
+}
+
+export function checkOptionalLineCap(owner: string, value: unknown): void {
+  if (value !== undefined && value !== "butt" && value !== "round" && value !== "square") {
+    throw new TypeError(`${owner}: lineCap must be "butt", "round" or "square"`);
+  }
+}
+
+export function checkOptionalBoolean(owner: string, field: string, value: unknown): void {
+  if (value !== undefined && typeof value !== "boolean") {
+    throw new TypeError(`${owner}: ${field} must be a boolean`);
+  }
+}
+
+export function checkOptionalFunction(owner: string, field: string, value: unknown): void {
+  if (value !== undefined && typeof value !== "function") {
+    throw new TypeError(`${owner}: ${field} must be a function`);
+  }
+}
+
+export function checkOptionalNumberOrFunction(
+  owner: string,
+  field: string,
+  value: unknown,
+  positive: boolean,
+): void {
+  if (typeof value !== "function") checkNum(owner, field, value, positive);
+}
+
+export function resolvePositiveOption<A>(
+  owner: string,
+  field: string,
+  option: number | ((arg: A) => number) | undefined,
+  arg: A,
+  fallback: number,
+): number {
+  const value = typeof option === "function" ? option(arg) : (option ?? fallback);
+  if (typeof value !== "number") throw new TypeError(`${owner}: ${field} must be a number`);
+  checkNum(owner, field, value, true);
+  return value;
+}
+
+export function lineStyleOf(
+  options: { strokeStyle?: string; lineWidth?: number },
+  env: ToolEnv,
+): { strokeStyle: string; lineWidth: number } {
+  return {
+    strokeStyle: options.strokeStyle ?? env.color?.() ?? "#000",
+    lineWidth: options.lineWidth ?? env.lineWidth?.() ?? 2,
+  };
+}
+
+export function fillStyleOf(options: { fillStyle?: string | null }, env: ToolEnv): string | null {
+  return options.fillStyle === undefined ? (env.fill?.() ?? null) : options.fillStyle;
+}
+
+/** Makes a `Tool` from a function. `parts` are added to the function itself. */
+export function defineTool(fn: ToolFunction, parts?: ToolParts): Tool {
+  return Object.assign(fn, parts) as unknown as Tool;
+}
+
+/** The function inside a `Tool`, to call it yourself or to wrap it. It carries the `parts` the tool was defined with. */
+export function toolFunction(tool: Tool): ToolFunction & ToolParts {
+  return tool as unknown as ToolFunction & ToolParts;
+}

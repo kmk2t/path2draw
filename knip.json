@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "include": [
+    "dependencies",
+    "devDependencies",
+    "optionalPeerDependencies",
+    "unlisted",
+    "binaries",
+    "unresolved"
+  ],
+  "ignore": ["plugins/rakugaki/scripts/ensure-p2d.test.ts"],
+  "workspaces": {
+    ".": { "ignoreDependencies": ["path2draw"] }
+  }
+}

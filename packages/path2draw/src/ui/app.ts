@@ -1,0 +1,682 @@
+import {
+  type Drawing,
+  type DrawingData,
+  draw,
+  isValidationError,
+  type Tool,
+  zoomGestures,
+} from "../index.ts";
+import type { DrawingApp, DrawingAppOptions } from "../publicInterface.ts";
+import { mountClearNotice } from "./clear-notice.ts";
+import { createEditor, type Editor } from "./editor.ts";
+import { mountExport, paintPicture } from "./export.ts";
+import { mountHistory } from "./history.ts";
+import { injectStyle } from "./inject-style.ts";
+import { mountLayers } from "./layers.ts";
+import { isLowAndWide, layOut, type Slot, watchRoom } from "./layout.ts";
+import { mountPaintButton } from "./paint.ts";
+import { mountPalette } from "./palette.ts";
+import { activeElementOf } from "./popup.ts";
+import { mountScrollBar } from "./scroll-bar.ts";
+import { bindShortcuts } from "./shortcuts.ts";
+import css from "./style.css?inline";
+import { createSvgIcon } from "./svg.ts";
+import { mountToolbar, type Part } from "./toolbar.ts";
+import { resolveTools, TOOL_NAMES, type ToolDef, type ToolName } from "./tools.ts";
+import { mountWidths } from "./widths.ts";
+import { mountZoomBar } from "./zoom-bar.ts";
+
+export type { DrawingApp, DrawingAppOptions };
+
+const FALLBACK = { width: 800, height: 600 };
+
+export const SAVE_DELAY_MS = 300;
+
+const LAYERS_ICON = () => createSvgIcon("m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5");
+
+let apps = 0;
+
+function readSaved(key: string): DrawingData | undefined {
+  try {
+    const text = localStorage.getItem(key);
+    if (text === null) return undefined;
+    const parsed: unknown = JSON.parse(text);
+    return typeof parsed === "object" && parsed !== null ? (parsed as DrawingData) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function element<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  parent?: HTMLElement,
+): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  e.className = className;
+  parent?.append(e);
+  return e;
+}
+
+function checkTheme(value: unknown): "auto" | "light" | "dark" {
+  if (value !== "auto" && value !== "light" && value !== "dark") {
+    throw new TypeError('mountDrawingApp: theme must be "auto", "light" or "dark"');
+  }
+  return value;
+}
+
+function checkPositiveOpt(field: string, value: unknown): void {
+  if (value === undefined) return;
+  if (typeof value !== "number") throw new TypeError(`mountDrawingApp: ${field} must be a number`);
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new RangeError(`mountDrawingApp: ${field} must be a finite number greater than 0`);
+  }
+}
+
+function checkColorOpt(field: string, value: unknown): void {
+  if (value === undefined) return;
+  if (typeof value !== "string") throw new TypeError(`mountDrawingApp: ${field} must be a string`);
+  if (value.length > 200) {
+    throw new RangeError(`mountDrawingApp: ${field} must be at most 200 characters`);
+  }
+}
+
+export function validateAppOptions(options: DrawingAppOptions, tools: readonly ToolDef[]): void {
+  const { fit = "contain", theme = "auto", lang, shortcuts, export: exported } = options;
+  if (fit !== "contain" && fit !== "width" && fit !== "auto") {
+    throw new TypeError('mountDrawingApp: fit must be "contain", "width" or "auto"');
+  }
+  checkTheme(theme);
+  if (lang !== undefined && lang !== "en" && lang !== "ja") {
+    throw new TypeError('mountDrawingApp: lang must be "en" or "ja"');
+  }
+  if (shortcuts !== undefined && typeof shortcuts !== "boolean" && shortcuts !== "window") {
+    throw new TypeError('mountDrawingApp: shortcuts must be a boolean or "window"');
+  }
+  if (exported !== undefined && typeof exported !== "boolean") {
+    if (!Array.isArray(exported) || exported.some((f) => f !== "svg" && f !== "png")) {
+      throw new TypeError('mountDrawingApp: export must be a boolean or an array of "svg" / "png"');
+    }
+  }
+  if (options.colors !== undefined && options.colors !== false && !Array.isArray(options.colors)) {
+    throw new TypeError("mountDrawingApp: colors must be an array or false");
+  }
+  if (options.lineWidths !== undefined && options.lineWidths !== false) {
+    if (!Array.isArray(options.lineWidths)) {
+      throw new TypeError("mountDrawingApp: lineWidths must be an array or false");
+    }
+    for (const item of options.lineWidths) {
+      checkPositiveOpt("lineWidths", typeof item === "object" && item !== null ? item.value : item);
+    }
+  }
+  checkPositiveOpt("width", options.width);
+  checkPositiveOpt("height", options.height);
+  checkPositiveOpt("lineWidth", options.lineWidth);
+  checkColorOpt("color", options.color);
+  if (options.fill !== null) checkColorOpt("fill", options.fill);
+  checkColorOpt("background", options.background);
+  if (options.tool !== undefined) {
+    if (typeof options.tool !== "string" || !tools.some((t) => t.id === options.tool)) {
+      throw new TypeError(`mountDrawingApp: no tool has the id "${String(options.tool)}"`);
+    }
+  }
+}
+
+export function mountDrawingApp(container: Element, options: DrawingAppOptions = {}): DrawingApp {
+  const sized = withImageSize(options);
+  const tools = resolveTools(sized.tools ?? TOOL_NAMES);
+  validateAppOptions(sized, tools);
+  injectStyle(container, css);
+  return mount(container, sized, tools);
+}
+
+function loadedSize(image: CanvasImageSource): { width: number; height: number } | undefined {
+  const { width, height } =
+    image instanceof HTMLImageElement
+      ? { width: image.naturalWidth, height: image.naturalHeight }
+      : (image as { width: unknown; height: unknown });
+  const loaded = !(image instanceof HTMLImageElement) || image.complete;
+  return loaded &&
+    typeof width === "number" &&
+    typeof height === "number" &&
+    width > 0 &&
+    height > 0
+    ? { width, height }
+    : undefined;
+}
+
+export function withImageSize(options: DrawingAppOptions): DrawingAppOptions {
+  const image = options.backgroundImage;
+  if (image === undefined) return options;
+  const size = loadedSize(image);
+  if (!size) {
+    throw new TypeError(
+      "path2draw/ui: backgroundImage has not loaded; pass an <img> after `await img.decode()`, an ImageBitmap or a canvas",
+    );
+  }
+  const aspect = size.width / size.height;
+  const width =
+    options.width ?? (options.height === undefined ? size.width : options.height * aspect);
+  const height = options.height ?? width / aspect;
+  return { ...options, width, height };
+}
+
+const WIDTH_FITS_BELOW_THIS_SHARE_OF_THE_ROOM = 0.45;
+
+function autoFit(stage: HTMLElement, width: number, height: number): "contain" | "width" {
+  const { clientWidth: roomWidth, clientHeight: roomHeight } = stage;
+  if (!(roomWidth > 0 && roomHeight > 0)) return "contain";
+  const whole = Math.min(roomWidth, (roomHeight * width) / height);
+  return whole < WIDTH_FITS_BELOW_THIS_SHARE_OF_THE_ROOM * roomWidth ? "width" : "contain";
+}
+
+const EMPTY_PATHS: readonly Path2D[] = [];
+
+function createDeferredDrawing(
+  width: number,
+  height: number,
+  initialColor: string,
+  initialFill: string | null,
+  initialLineWidth: number,
+) {
+  let real: Drawing | undefined;
+  let pendingTool: Tool | null = null;
+  let pendingColor = initialColor;
+  let pendingFill = initialFill;
+  let pendingLineWidth = initialLineWidth;
+  const listeners: {
+    type: string;
+    listener: EventListenerOrEventListenerObject | null;
+    options: boolean | AddEventListenerOptions | undefined;
+  }[] = [];
+
+  const proxy = new Proxy({} as Drawing, {
+    get(_target, prop) {
+      if (real) {
+        const value = Reflect.get(real, prop, real);
+        return typeof value === "function" ? value.bind(real) : value;
+      }
+      switch (prop) {
+        case "tool":
+          return pendingTool;
+        case "color":
+          return pendingColor;
+        case "fill":
+          return pendingFill;
+        case "lineWidth":
+          return pendingLineWidth;
+        case "fit":
+          return "contain";
+        case "zoom":
+          return 1;
+        case "maxZoom":
+          return 8;
+        case "width":
+          return width;
+        case "height":
+          return height;
+        case "active":
+        case "canUndo":
+        case "canRedo":
+          return false;
+        case "paths":
+          return EMPTY_PATHS;
+        case "selected":
+          return null;
+        case "addEventListener":
+          return (
+            type: string,
+            listener: EventListenerOrEventListenerObject | null,
+            opts?: boolean | AddEventListenerOptions,
+          ) => {
+            listeners.push({ type, listener, options: opts });
+          };
+        case "removeEventListener":
+          return (
+            type: string,
+            listener: EventListenerOrEventListenerObject | null,
+            opts?: boolean | EventListenerOptions,
+          ) => {
+            const capture = typeof opts === "boolean" ? opts : (opts?.capture ?? false);
+            for (let i = listeners.length - 1; i >= 0; i--) {
+              const entry = listeners[i];
+              if (!entry) continue;
+              const entryCapture =
+                typeof entry.options === "boolean"
+                  ? entry.options
+                  : (entry.options?.capture ?? false);
+              if (entry.type === type && entry.listener === listener && entryCapture === capture) {
+                listeners.splice(i, 1);
+                break;
+              }
+            }
+          };
+        case "dispatchEvent":
+          return () => true;
+        case "toJSON":
+          return () => ({ schema: 1, width, height, shapes: {} });
+        default:
+          return undefined;
+      }
+    },
+    set(_target, prop, value) {
+      if (real) return Reflect.set(real, prop, value, real);
+      if (prop === "tool") pendingTool = value as Tool | null;
+      else if (prop === "color") pendingColor = value as string;
+      else if (prop === "fill") pendingFill = value as string | null;
+      else if (prop === "lineWidth") pendingLineWidth = value as number;
+      return true;
+    },
+  });
+
+  return {
+    proxy,
+    pending: () => ({
+      tool: pendingTool,
+      color: pendingColor,
+      fill: pendingFill,
+      lineWidth: pendingLineWidth,
+    }),
+    attach(drawing: Drawing) {
+      real = drawing;
+      for (const entry of listeners.splice(0)) {
+        drawing.addEventListener(entry.type, entry.listener, entry.options);
+      }
+    },
+  };
+}
+
+function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[]): DrawingApp {
+  const {
+    colors,
+    lineWidths,
+    undo = true,
+    clear = true,
+    layers = true,
+    export: exported = true,
+    shortcuts = true,
+    zoom = true,
+    paintPopover = true,
+    backgroundImage: image,
+    background = image ? undefined : "#fff",
+    storageKey,
+    onChange,
+    fit = "contain",
+  } = options;
+  let currentTheme: "auto" | "light" | "dark" = options.theme ?? "auto";
+  const formats = exported === true ? (["svg", "png"] as const) : exported || [];
+  const on: Record<Slot, boolean> = {
+    history: undo || clear,
+    export: formats.length > 0,
+    layersButton: layers,
+    toolbar: true,
+    palette: colors !== false,
+    widths: lineWidths !== false,
+    stage: true,
+    layers,
+  };
+  const id = `p2d-app-${++apps}`;
+
+  const root = element("div", "p2d-root p2d-app");
+  root.tabIndex = -1;
+  const applyTheme = (next: "auto" | "light" | "dark") => {
+    currentTheme = next;
+    if (next === "auto") delete root.dataset.p2dTheme;
+    else root.dataset.p2dTheme = next;
+  };
+  applyTheme(currentTheme);
+  const layout = layOut(root, "standard", (slot) => on[slot]);
+  const stage = layout.box("stage");
+  const canvas = element("canvas", "p2d-app-canvas", stage);
+  const hint = element("p", "p2d-app-hint", stage);
+  canvas.hidden = true;
+  hint.setAttribute("aria-hidden", "true");
+  container.append(root);
+
+  let drawing: Drawing | undefined;
+  let editor: Editor | undefined;
+  const stops: (() => void)[] = [];
+  const parts: Part[] = [];
+  let destroyed = false;
+  const destroy = () => {
+    if (destroyed) return;
+    destroyed = true;
+    for (const stop of stops.splice(0).reverse()) stop();
+    for (const part of parts.splice(0).reverse()) part.destroy();
+    editor?.destroy();
+    drawing?.destroy();
+    root.remove();
+  };
+
+  try {
+    let shown: Drawing | undefined;
+    const baseDrawOptions = {
+      background,
+      zoom: zoom ? zoomGestures() : null,
+      ...(image && {
+        beforeDraw(ctx: CanvasRenderingContext2D) {
+          if (shown) paintPicture(ctx, image, shown.width, shown.height);
+        },
+      }),
+    };
+
+    if (options.data !== undefined) {
+      drawing = draw(canvas, {
+        ...baseDrawOptions,
+        width: options.width ?? FALLBACK.width,
+        height: options.height ?? FALLBACK.height,
+        data: options.data,
+      });
+    } else if (storageKey !== undefined) {
+      const saved = readSaved(storageKey);
+      if (saved !== undefined) {
+        try {
+          drawing = draw(canvas, {
+            ...baseDrawOptions,
+            width: options.width ?? FALLBACK.width,
+            height: options.height ?? FALLBACK.height,
+            data: saved,
+          });
+        } catch (error) {
+          if (!isValidationError(error)) throw error;
+        }
+      }
+    }
+
+    if (!drawing && options.width !== undefined && options.height !== undefined) {
+      drawing = draw(canvas, {
+        ...baseDrawOptions,
+        width: options.width,
+        height: options.height,
+      });
+    }
+
+    const deferred = drawing
+      ? undefined
+      : createDeferredDrawing(
+          options.width ?? FALLBACK.width,
+          options.height ?? FALLBACK.height,
+          options.color ?? "#1f2328",
+          options.fill ?? null,
+          options.lineWidth ?? 5,
+        );
+    if (drawing && image) {
+      shown = drawing;
+      drawing.redraw();
+    }
+
+    const editorDrawing = drawing ?? (deferred?.proxy as Drawing);
+    const mountedEditor = createEditor(editorDrawing, {
+      tools,
+      colors: colors === false ? [] : colors,
+      widths: lineWidths === false ? [] : lineWidths,
+      tool: options.tool,
+      color: options.color,
+      fill: options.fill,
+      width: options.lineWidth,
+      lang: options.lang,
+      labels: options.labels,
+    });
+    editor = mountedEditor;
+    const { labels } = mountedEditor;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", labels.drawing);
+    hint.textContent = labels.drawHere;
+
+    const listen = (target: EventTarget, type: string, listener: (event: Event) => void) => {
+      target.addEventListener(type, listener);
+      stops.push(() => target.removeEventListener(type, listener));
+    };
+
+    const side = on.layers ? layout.box("layers") : undefined;
+    if (side) side.id = `${id}-layers`;
+    const toggle = element("button", "p2d-button p2d-app-toggle");
+    let closeSheet = () => {};
+    const mounters: Partial<Record<Slot, (box: HTMLElement) => Part>> = {
+      history: (box) =>
+        mountHistory(box, mountedEditor, {
+          undo,
+          clear,
+          confirmClear: options.confirmClear,
+          onClear: () => notice?.show(),
+        }),
+      export: (box) =>
+        mountExport(box, mountedEditor, {
+          formats: [...formats],
+          fileName: options.fileName,
+          onExport: options.onExport,
+          backgroundImage: image,
+        }),
+      layersButton: (box) => {
+        box.append(toggle);
+        return { element: toggle, destroy: () => toggle.remove() };
+      },
+      toolbar: (box) => mountToolbar(box, mountedEditor),
+      palette: (box) =>
+        mountPalette(paintBox(box), mountedEditor, {
+          custom: options.customColor ?? true,
+          fill: true,
+        }),
+      widths: (box) =>
+        mountWidths(paintBox(box), mountedEditor, { custom: options.customLineWidth ?? true }),
+      layers: (box) =>
+        mountLayers(box, mountedEditor, {
+          onClose: () => closeSheet(),
+          inspector: options.inspector,
+          customColor: options.customColor,
+        }),
+    };
+    let paint: ReturnType<typeof mountPaintButton> | undefined;
+    const paintBox = (box: HTMLElement) => {
+      if (!paintPopover) return box;
+      root.dataset.p2dPaint = "popover";
+      paint ??= mountPaintButton(box, mountedEditor);
+      return paint.panel;
+    };
+    const notice = on.history && clear ? mountClearNotice(stage, mountedEditor) : undefined;
+    if (notice) parts.push(notice);
+    for (const slot of layout.slots) {
+      const part = mounters[slot]?.(layout.box(slot));
+      if (part) parts.push(part);
+    }
+    if (paint) parts.push(paint);
+    if (zoom) parts.push(mountZoomBar(stage, mountedEditor));
+    const keys = shortcuts === false ? null : shortcuts === "window" ? window : root;
+
+    if (side) {
+      toggle.type = "button";
+      toggle.setAttribute("aria-label", labels.layers);
+      toggle.setAttribute("aria-controls", side.id);
+      toggle.title = labels.layers;
+      element("span", "p2d-icon", toggle).append(LAYERS_ICON());
+
+      const canLayOutWide =
+        typeof CSS !== "undefined" && CSS.supports("container-type: inline-size");
+      let wide: boolean | undefined;
+      const scrim = element("div", "p2d-app-scrim", layout.frame);
+      const behind = [...layout.frame.children].filter((part) => part !== side && part !== scrim);
+      const asDialog = {
+        role: "dialog",
+        "aria-modal": "true",
+        "aria-labelledby": side.querySelector(".p2d-layers-title")?.id ?? "",
+      };
+      const setOpen = (open: boolean) => {
+        side.hidden = !open;
+        scrim.hidden = !open;
+        toggle.setAttribute("aria-expanded", String(open));
+        const sheet = open && !wide;
+        for (const [name, value] of Object.entries(asDialog)) {
+          if (sheet) side.setAttribute(name, value);
+          else side.removeAttribute(name);
+        }
+        for (const part of behind) part.toggleAttribute("inert", sheet);
+      };
+      const closeButton = () => side.querySelector<HTMLElement>(".p2d-layers-close");
+      closeSheet = () => {
+        setOpen(false);
+        toggle.focus();
+      };
+      const followWidth = () => {
+        const now =
+          canLayOutWide && root.clientWidth >= layout.layersOpenFrom && !isLowAndWide(root);
+        if (now === wide) return;
+        wide = now;
+        setOpen(now);
+      };
+      followWidth();
+      const observer = new ResizeObserver(followWidth);
+      observer.observe(root);
+      stops.push(() => observer.disconnect());
+      listen(toggle, "click", () => {
+        setOpen(toggle.getAttribute("aria-expanded") !== "true");
+        if (!wide && !side.hidden) closeButton()?.focus();
+      });
+      listen(side, "keydown", (event) => {
+        if (!(event instanceof KeyboardEvent)) return;
+        if (event.key !== "Tab" || wide || side.hidden) return;
+        const stops = [
+          ...side.querySelectorAll<HTMLElement>(
+            "button, input, textarea, select, summary, [tabindex]",
+          ),
+        ].filter(
+          (el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.checkVisibility?.() !== false,
+        );
+        const [first, last] = [stops[0], stops.at(-1)];
+        if (event.target !== (event.shiftKey ? first : last)) return;
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      });
+      scrim.onclick = closeSheet;
+      listen(root, "keydown", (event) => {
+        if (!(event instanceof KeyboardEvent)) return;
+        if (event.key !== "Escape" || event.defaultPrevented || wide || side.hidden) return;
+        const inside =
+          event.target instanceof Node && (side.contains(event.target) || event.target === toggle);
+        if (!inside) return;
+        event.preventDefault();
+        closeSheet();
+      });
+    }
+
+    if (deferred) {
+      const room = stage.getBoundingClientRect();
+      const width = options.width ?? (Math.round(room.width) || FALLBACK.width);
+      const height = options.height ?? (Math.round(room.height) || FALLBACK.height);
+      const nextFit = fit === "auto" ? autoFit(stage, width, height) : fit;
+      stage.style.setProperty("--_p2d-aspect", String(width / height));
+      stage.style.setProperty("--_p2d-paper-max", `${width}px`);
+      stage.dataset.p2dFit = nextFit;
+      canvas.hidden = false;
+      const pending = deferred.pending();
+      const real = draw(canvas, {
+        ...baseDrawOptions,
+        width,
+        height,
+        fit: nextFit,
+        tool: pending.tool,
+        color: pending.color,
+        fill: pending.fill,
+        lineWidth: pending.lineWidth,
+      });
+      drawing = real;
+      if (image) {
+        shown = real;
+        real.redraw();
+      }
+      deferred.attach(real);
+    }
+
+    const mountedDrawing = drawing as Drawing;
+    const fitTheRoom = () => {
+      const next =
+        fit === "auto" ? autoFit(stage, mountedDrawing.width, mountedDrawing.height) : fit;
+      stage.dataset.p2dFit = next;
+      mountedDrawing.fit = next;
+    };
+    if (!deferred) {
+      stage.style.setProperty(
+        "--_p2d-aspect",
+        String(mountedDrawing.width / mountedDrawing.height),
+      );
+      stage.style.setProperty("--_p2d-paper-max", `${mountedDrawing.width}px`);
+      fitTheRoom();
+      canvas.hidden = false;
+    }
+
+    if (fit !== "contain") parts.push(mountScrollBar(stage, canvas, mountedEditor, keys));
+    if (fit === "auto") {
+      const observer = new ResizeObserver(fitTheRoom);
+      observer.observe(stage);
+      stops.push(() => observer.disconnect());
+    }
+    stops.push(watchRoom(root));
+
+    if (keys) stops.push(bindShortcuts(mountedEditor, keys, { undo, zoom }));
+
+    const update = () => {
+      hint.hidden = image !== undefined || mountedDrawing.paths.length > 0 || mountedDrawing.active;
+      canvas.dataset.tool = mountedEditor.tool;
+    };
+    stops.push(mountedEditor.watch(update));
+    for (const type of ["pointerdown", "pointerup", "pointercancel"]) listen(canvas, type, update);
+    listen(canvas, "pointerdown", () => {
+      if (!root.contains(activeElementOf(root))) root.focus({ preventScroll: true });
+    });
+
+    let saveTimer: ReturnType<typeof setTimeout> | undefined;
+    const flushPendingSave = () => {
+      if (saveTimer === undefined || storageKey === undefined) return;
+      clearTimeout(saveTimer);
+      saveTimer = undefined;
+      try {
+        if (mountedDrawing.paths.length === 0) localStorage.removeItem(storageKey);
+        else localStorage.setItem(storageKey, JSON.stringify(mountedDrawing));
+      } catch {
+        // localStorage throws where the browser blocks it or it is full: the drawing is not kept
+      }
+    };
+    if (storageKey !== undefined) {
+      listen(window, "pagehide", flushPendingSave);
+      listen(document, "visibilitychange", () => {
+        if (document.visibilityState === "hidden") flushPendingSave();
+      });
+      stops.push(flushPendingSave);
+    }
+    if (storageKey !== undefined || onChange) {
+      listen(mountedDrawing, "change", () => {
+        if (mountedDrawing.active) return;
+        if (storageKey !== undefined) {
+          clearTimeout(saveTimer);
+          saveTimer = setTimeout(flushPendingSave, SAVE_DELAY_MS);
+        }
+        onChange?.(mountedDrawing.toJSON());
+      });
+    }
+
+    return {
+      drawing: mountedDrawing,
+      get disabled() {
+        return mountedEditor.disabled;
+      },
+      set disabled(value: boolean) {
+        mountedEditor.disabled = Boolean(value);
+      },
+      get theme() {
+        return currentTheme;
+      },
+      set theme(value: "auto" | "light" | "dark") {
+        applyTheme(checkTheme(value));
+      },
+      get tool(): string {
+        return mountedEditor.tool;
+      },
+      set tool(id: ToolName | (string & {})) {
+        mountedEditor.setTool(id);
+      },
+      destroy,
+    };
+  } catch (error) {
+    destroy();
+    throw error;
+  }
+}

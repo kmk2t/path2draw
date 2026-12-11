@@ -1,0 +1,5 @@
+language js
+
+file(body=$body) where {
+  register_diagnostic(span=$body, message="Claude Code copies the whole folder of a plugin to the user: a plugin holds only .claude-plugin/plugin.json, README.md, LICENSE, hooks/*.json, scripts/*.sh and skills/. Code and its tests go in a package (packages/rakugaki/).", severity="error")
+}

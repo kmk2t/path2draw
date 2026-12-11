@@ -1,0 +1,363 @@
+import { describe, expect, it } from "vitest";
+// @ts-expect-error the script has no types
+import { checkRelease, nextTagStep } from "./check-release.mjs";
+
+type Input = {
+  release: string;
+  publish: string;
+  ci: string;
+  actions: string[];
+  packageJsons: Record<string, string>;
+  install: string;
+  changelog: string;
+};
+
+const PIN = "@0123456789abcdef0123456789abcdef01234567";
+const FULL = "inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full')";
+
+const NEXT_TAG = `set -euo pipefail
+gh api tags > "$RUNNER_TEMP/tags.txt"
+latest=$(cut -d ' ' -f 2 "$RUNNER_TEMP/tags.txt" | sort -V | tail -n 1)
+if [ -z "$latest" ]; then
+  tag=v0.0.1
+else
+  IFS=. read -r major minor patch <<< "\${latest#v}"
+  case "$BUMP" in
+    major) tag="v$((major + 1)).0.0" ;;
+    minor) tag="v\${major}.$((minor + 1)).0" ;;
+    patch) tag="v\${major}.\${minor}.$((patch + 1))" ;;
+    *) exit 1 ;;
+  esac
+fi
+existing=$(awk -v sha="$GITHUB_SHA" '$1 == sha { print $2 }' "$RUNNER_TEMP/tags.txt" | sort -V | tail -n 1)
+printf 'tag=%s\\nexisting=%s\\n' "$tag" "$existing" >> "$GITHUB_OUTPUT"`;
+
+const RELEASE = `name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      dry_run:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    if: github.ref != 'refs/heads/main' && !inputs.dry_run
+    runs-on: ubuntu-latest
+  ci:
+    needs: guard
+    uses: ./.github/workflows/ci.yml
+    with:
+      full: true
+    secrets: inherit
+  tag:
+    needs: ci
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout${PIN}
+      - name: Pick the next tag
+        run: |
+${NEXT_TAG.replace(/^/gm, "          ")}
+      - name: Make the tag, and start Publish on it
+        if: \${{ !inputs.dry_run }}
+        run: |
+          gh api repos/x/git/refs -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA"
+          gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+`;
+
+const CI = `name: CI
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-path2draw:
+    if: \${{ ${FULL} }}
+    runs-on: ubuntu-latest
+  browser-rakugaki-examples:
+    if: \${{ ${FULL} }}
+    runs-on: ubuntu-latest
+  browser:
+    if: \${{ !cancelled() && (${FULL}) }}
+    runs-on: ubuntu-latest
+  demo-shots:
+    if: \${{ ${FULL} }}
+    runs-on: ubuntu-latest
+`;
+
+const PUBLISH = `name: Publish
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      id-token: write
+    steps:
+      - run: |
+          [[ "$version" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]
+          npm version "$version" --no-git-tag-version --workspace packages/path2draw --no-workspaces-update
+      - run: bun run build
+      - run: npm pack
+      - uses: actions/upload-artifact${PIN}
+  release:
+    needs: publish
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact${PIN}
+      - run: |
+          gh release create "v\${{ needs.publish.outputs.version }}" --verify-tag
+          gh release upload "$TAG" x.tgz --clobber
+`;
+
+function input(): Input {
+  return {
+    release: RELEASE,
+    publish: PUBLISH,
+    ci: CI,
+    actions: [`runs:\n  steps:\n    - uses: oven-sh/setup-bun${PIN}\n`],
+    packageJsons: {
+      "packages/path2draw": '{ "version": "0.0.0" }',
+      "packages/rakugaki": '{ "version": "0.0.0" }',
+      demo: "{}",
+      ".": "{}",
+    },
+    install:
+      "pnpm add https://github.com/kmk2t/path2draw/releases/download/v0.0.2/path2draw-0.0.2.tgz\n",
+    changelog: "## [Unreleased]\n\n## [0.0.2] - 2026-01-02\n\n## [0.0.1] - 2026-01-01\n",
+  };
+}
+
+/** The problems after `field` of the input has `from` changed to `to`. */
+function problemsWith(field: "release" | "publish" | "ci" | "install", from: string, to: string) {
+  const changed = input();
+  if (!changed[field].includes(from)) throw new Error(`${field} has no ${from}`);
+  changed[field] = changed[field].replace(from, to);
+  return checkRelease(changed);
+}
+
+it("finds nothing wrong in workflows and versions that keep every rule", () => {
+  expect(checkRelease(input())).toEqual([]);
+});
+
+describe("the release workflow (release.yml)", () => {
+  it("is started by hand only, with bump (patch by default) and dry_run (false by default)", () => {
+    expect(problemsWith("release", "on:\n", "on:\n  push:\n")).toEqual([
+      "release.yml: is not started by hand only (workflow_dispatch)",
+    ]);
+    expect(problemsWith("release", "default: patch", "default: minor")).toEqual([
+      "release.yml: bump is not patch, minor or major with patch by default",
+    ]);
+    expect(problemsWith("release", "default: false", "default: true")).toEqual([
+      "release.yml: dry_run is not a boolean, false by default",
+    ]);
+  });
+
+  it("runs the checks of CI first, and a real release only from main", () => {
+    expect(problemsWith("release", "uses: ./.github/workflows/ci.yml", "runs-on: x")).toEqual([
+      "release.yml: the job ci does not run ci.yml",
+    ]);
+    expect(problemsWith("release", "github.ref != 'refs/heads/main' && ", "")).toEqual([
+      "release.yml: the job guard does not stop a real release that is not from main",
+    ]);
+    expect(problemsWith("release", "needs: ci", "needs: guard")).toEqual([
+      "release.yml: the job tag does not need ci",
+    ]);
+    expect(problemsWith("ci", "  workflow_call:\n", "  workflow_call: {}\n")).toEqual([
+      "release.yml: ci.yml cannot be called (workflow_call)",
+    ]);
+  });
+
+  it("runs the browser jobs of CI (full: true)", () => {
+    expect(problemsWith("release", "full: true", "full: false")).toEqual([
+      "release.yml: the job ci does not run the browser jobs of CI (full: true)",
+    ]);
+  });
+
+  it("makes the tag and starts Publish on it only when it is not a dry run", () => {
+    expect(problemsWith("release", `        if: \${{ !inputs.dry_run }}\n`, "")).toEqual([
+      "release.yml: the tag is made in a dry run too",
+    ]);
+    expect(
+      problemsWith(
+        "release",
+        'gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"',
+        "",
+      ),
+    ).toEqual(["release.yml: Publish is not started on the tag"]);
+  });
+
+  describe("the step that picks the next tag", () => {
+    it("is the script of the step, without its indent", () => {
+      expect(nextTagStep(RELEASE)).toBe(NEXT_TAG);
+    });
+
+    it("fails when the step no longer gives the next patch", () => {
+      expect(problemsWith("release", "$((patch + 1))", "$((patch))")).toEqual([
+        expect.stringContaining("no longer takes the next patch of the latest tag"),
+        expect.stringContaining("no longer gives v0.0.10 after v0.0.9"),
+        expect.stringContaining("no longer names the tag this commit has already"),
+      ]);
+    });
+
+    it("fails when the step sorts the tags by name", () => {
+      expect(
+        problemsWith(
+          "release",
+          '-f 2 "$RUNNER_TEMP/tags.txt" | sort -V',
+          '-f 2 "$RUNNER_TEMP/tags.txt" | sort',
+        ),
+      ).toEqual([
+        expect.stringContaining("no longer takes the next patch of the latest tag, by version"),
+        expect.stringContaining("no longer names the tag this commit has already"),
+      ]);
+    });
+
+    it("fails when the step takes a bump that is not patch, minor or major", () => {
+      expect(problemsWith("release", "*) exit 1 ;;", "*) tag=v9.9.9 ;;")).toEqual([
+        expect.stringContaining("no longer refuses a bump that is not patch, minor or major"),
+      ]);
+    });
+  });
+
+  it("gives write permissions to the tag job only: the tag, and starting Publish", () => {
+    expect(problemsWith("release", "  contents: read\n", "  contents: write\n")).toEqual([
+      "release.yml: gives write permissions to every job",
+      "release.yml: has write permissions other than those of the job tag",
+    ]);
+    expect(problemsWith("release", "      actions: write\n", "")).toEqual([
+      "release.yml: has write permissions other than those of the job tag",
+      "release.yml: the job tag cannot write the tag (contents) and start Publish (actions)",
+    ]);
+  });
+});
+
+describe("the CI workflow (ci.yml)", () => {
+  it("runs the browser jobs with full: true or on a pull request with ci:full, not on a run by hand", () => {
+    expect(problemsWith("ci", ", labeled]", "]")).toEqual([
+      "ci.yml: a pull request does not run it again when it gets a label (ci:full)",
+    ]);
+    expect(
+      problemsWith(
+        "ci",
+        "  workflow_dispatch:\n",
+        "  workflow_dispatch:\n    inputs:\n      full:\n",
+      ),
+    ).toEqual(["ci.yml: a run by hand can ask for the browser jobs (full)"]);
+    expect(
+      problemsWith("ci", `  demo-shots:\n    if: \${{ ${FULL} }}\n`, "  demo-shots:\n"),
+    ).toEqual(["ci.yml: the job demo-shots does not run only with full or the label ci:full"]);
+    expect(problemsWith("ci", "!cancelled() && ", "")).toEqual([
+      "ci.yml: the job browser does not run only with full or the label ci:full",
+    ]);
+  });
+});
+
+describe("the publish workflow (publish.yml)", () => {
+  it("is started on a tag only (by release.yml), and never by a push", () => {
+    expect(problemsWith("publish", "on:\n", "on:\n  push:\n")).toEqual([
+      "publish.yml: is started by something other than release.yml",
+    ]);
+    expect(problemsWith("publish", "    if: startsWith(github.ref, 'refs/tags/v')\n", "")).toEqual([
+      "publish.yml: the job publish runs on something other than a tag",
+    ]);
+  });
+
+  it("gives contents: write to the release job only, and id-token: write to the publish job only", () => {
+    expect(problemsWith("publish", "      id-token: write\n", "      contents: write\n")).toEqual([
+      "publish.yml: contents: write is given more than once",
+      "publish.yml: the job publish cannot publish with npm's trusted publishing (id-token: write)",
+      "publish.yml: the job publish has contents: write",
+      "publish.yml: id-token: write is given more than once",
+    ]);
+  });
+
+  it("publishes with npm's trusted publishing, not with a token or to GitHub Packages", () => {
+    expect(
+      problemsWith(
+        "publish",
+        "      id-token: write\n",
+        "      id-token: write\n      packages: write\n",
+      ),
+    ).toEqual(["publish.yml: has a packages permission (GitHub Packages)"]);
+    expect(
+      problemsWith(
+        "publish",
+        "      - run: npm pack\n",
+        "      - run: npm pack\n      - run: npm publish\n        env:\n          NODE_AUTH_TOKEN: x\n",
+      ),
+    ).toEqual(["publish.yml: publishes with a token, not with npm's trusted publishing"]);
+  });
+
+  it("makes the Release after the publish job, from the tarball that job packed", () => {
+    expect(problemsWith("publish", " --verify-tag", " --target main")).toEqual([
+      "publish.yml: the job release has no --verify-tag",
+      "publish.yml: the job release makes the Release with --target",
+    ]);
+  });
+
+  it("writes the version of the tag with npm version before the build", () => {
+    expect(problemsWith("publish", "      - run: bun run build\n", "")).toEqual([
+      "publish.yml: npm version does not come before the build",
+    ]);
+    expect(problemsWith("publish", '[[ "$version" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]', "")).toEqual([
+      expect.stringContaining("the version of the tag is not checked to be X.Y.Z"),
+    ]);
+  });
+});
+
+describe("the workflows", () => {
+  it("pin every action to a commit", () => {
+    expect(
+      problemsWith("publish", `actions/upload-artifact${PIN}`, "actions/upload-artifact@v4"),
+    ).toEqual(["actions/upload-artifact@v4 is not pinned to a commit"]);
+    const changed = input();
+    changed.actions = ["runs:\n  steps:\n    - uses: oven-sh/setup-bun@v2\n"];
+    expect(checkRelease(changed)).toEqual(["oven-sh/setup-bun@v2 is not pinned to a commit"]);
+  });
+});
+
+describe("the version in the repository", () => {
+  it("is 0.0.0 in the published packages and none elsewhere: a release's version comes from its tag", () => {
+    const changed = input();
+    changed.packageJsons["packages/path2draw"] = '{ "version": "0.0.3" }';
+    changed.packageJsons.demo = '{ "version": "0.0.0" }';
+    expect(checkRelease(changed)).toEqual([
+      "packages/path2draw/package.json has the version 0.0.3, not 0.0.0: a release's version comes from its tag",
+      "demo/package.json has the version 0.0.0, not undefined: a release's version comes from its tag",
+    ]);
+  });
+});
+
+describe("docs/install.md", () => {
+  it("has release-file URLs with the latest version of CHANGELOG.md, in the folder and in the file name", () => {
+    expect(problemsWith("install", "v0.0.2/", "v0.0.1/")).toEqual([
+      "docs/install.md: v0.0.1/path2draw-0.0.2.tgz is not of 0.0.2, the latest version of CHANGELOG.md",
+    ]);
+    expect(problemsWith("install", "https://github.com/", "")).toEqual([
+      "docs/install.md has no URL of a release file",
+    ]);
+  });
+});

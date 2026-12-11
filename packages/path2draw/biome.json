@@ -1,0 +1,314 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+  "root": false,
+  "extends": "//",
+  "plugins": [
+    {
+      "path": "../../lint/folder.grit",
+      "includes": [
+        "*/**/*",
+        "!bin/**",
+        "!docs/**",
+        "!lint/**",
+        "!scripts/**",
+        "!src/**",
+        "!testing/**"
+      ]
+    },
+    { "path": "../../lint/json-place.grit", "includes": ["tsconfig.*.json"] },
+    {
+      "path": "./lint/entry-place.grit",
+      "includes": [
+        "src/*",
+        "!src/index.ts",
+        "!src/ui.ts",
+        "!src/publicInterface.ts",
+        "!src/*.test.ts",
+        "!src/*.test-d.ts",
+        "!src/*.browser.test.ts"
+      ]
+    },
+    { "path": "./lint/entry-exports.grit", "includes": ["src/index.ts", "src/ui.ts"] }
+  ],
+  "overrides": [
+    {
+      "includes": ["src/**", "!**/*.test.ts", "!**/*.browser.test.ts", "!**/*.test-d.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUndeclaredDependencies": {
+              "level": "error",
+              "options": { "devDependencies": false }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["testing/browser-setup.ts"],
+      "linter": { "rules": { "correctness": { "noUndeclaredDependencies": "off" } } }
+    },
+    {
+      "includes": [
+        "src/core/**",
+        "testing/scene.ts",
+        "testing/fixtures/**",
+        "!**/*.test.ts",
+        "!**/*.browser.test.ts",
+        "!**/*.test-d.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": { "yjs": "the core of path2draw does not depend on Yjs" },
+                "patterns": [
+                  {
+                    "group": [
+                      "path2draw",
+                      "../index.ts",
+                      "../canvas/**",
+                      "../pointer/**",
+                      "../ui/**",
+                      "**/src/canvas/**",
+                      "**/src/pointer/**",
+                      "**/src/ui/**",
+                      "node:*"
+                    ],
+                    "message": "the core of path2draw (src/core) depends on no DOM, Node, Yjs or the browser entry (path2draw); of the public interface (../publicInterface.ts) it reads only types"
+                  }
+                ]
+              }
+            },
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "window": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "document": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "navigator": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "location": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "Path2D": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "DOMMatrix": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "DOMPoint": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "DOMRect": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "OffscreenCanvas": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "HTMLCanvasElement": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "HTMLElement": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "Element": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "Image": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "ImageData": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "createImageBitmap": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "requestAnimationFrame": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "getComputedStyle": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "matchMedia": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "process": "the core of path2draw uses no Node (it runs in the browser too)",
+                  "Buffer": "the core of path2draw uses no Node (it runs in the browser too)",
+                  "global": "the core of path2draw uses no Node (it runs in the browser too)",
+                  "require": "the core of path2draw uses no Node (it runs in the browser too)",
+                  "__dirname": "the core of path2draw uses no Node (it runs in the browser too)",
+                  "__filename": "the core of path2draw uses no Node (it runs in the browser too)",
+                  "setImmediate": "the core of path2draw uses no Node (it runs in the browser too)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/canvas/**",
+        "testing/canvas/**",
+        "!**/*.test.ts",
+        "!**/*.browser.test.ts",
+        "!**/*.test-d.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": { "yjs": "path2draw (canvas part) does not depend on Yjs" },
+                "patterns": [
+                  {
+                    "group": [
+                      "../pointer/**",
+                      "../ui/**",
+                      "**/src/pointer/**",
+                      "**/src/ui/**",
+                      "node:*"
+                    ],
+                    "message": "path2draw (canvas part) depends on no Node, pointer part or app"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/pointer/**", "!**/*.test.ts", "!**/*.browser.test.ts", "!**/*.test-d.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": { "yjs": "path2draw (pointer part) does not depend on Yjs" },
+                "patterns": [
+                  {
+                    "group": ["../ui/**", "**/src/ui/**", "node:*"],
+                    "message": "path2draw (pointer part) depends on no Node or app"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/pointer/**",
+        "src/index.ts",
+        "!**/*.test.ts",
+        "!**/*.browser.test.ts",
+        "!**/*.test-d.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "process": "path2draw runs in the browser: it uses no Node",
+                  "Buffer": "path2draw runs in the browser: it uses no Node",
+                  "global": "path2draw runs in the browser: it uses no Node",
+                  "require": "path2draw runs in the browser: it uses no Node",
+                  "__dirname": "path2draw runs in the browser: it uses no Node",
+                  "__filename": "path2draw runs in the browser: it uses no Node",
+                  "setImmediate": "path2draw runs in the browser: it uses no Node"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/index.ts"],
+      "linter": {
+        "rules": {
+          "performance": { "noReExportAll": "error" },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": { "yjs": "path2draw does not depend on Yjs" },
+                "patterns": [
+                  {
+                    "group": ["./ui/**", "./ui.ts", "node:*"],
+                    "message": "path2draw depends on no Node or Yjs, and only path2draw/ui has the app"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/ui/**", "!**/*.test.ts", "!**/*.browser.test.ts", "!**/*.test-d.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../core/**",
+                      "../canvas/**",
+                      "../pointer/**",
+                      "path2draw",
+                      "path2draw/*",
+                      "node:*"
+                    ],
+                    "message": "path2draw/ui uses only the main entry of path2draw (../index.ts) and the public interface (../publicInterface.ts), and no Node module"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/ui.ts"],
+      "linter": {
+        "rules": {
+          "performance": { "noReExportAll": "error" },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "./core/**",
+                      "./canvas/**",
+                      "./pointer/**",
+                      "path2draw",
+                      "path2draw/*",
+                      "node:*"
+                    ],
+                    "message": "path2draw/ui uses only the main entry of path2draw (./index.ts) and the public interface (./publicInterface.ts), and no Node module"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/publicInterface.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./**", "../**", "@*/**", "node:*"],
+                    "message": "the public interface declares the public API by itself: it imports nothing (no implementation, no entry, no package)"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/ui/**/*.browser.test.ts"],
+      "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } }
+    },
+    {
+      "includes": ["docs/snippets/**"],
+      "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } }
+    },
+    {
+      "includes": ["testing/render/**"],
+      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+    }
+  ]
+}

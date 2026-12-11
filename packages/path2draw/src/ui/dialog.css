@@ -1,0 +1,153 @@
+@layer path2draw-ui {
+  .p2d-dialog {
+    box-sizing: border-box;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: var(--_p2d-bg);
+    color: var(--_p2d-fg);
+  }
+
+  .p2d-dialog[open] {
+    display: flex;
+    flex-flow: column;
+  }
+
+  .p2d-dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  .p2d-dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .p2d-dialog[data-size="full"] {
+    inset: 0;
+    width: 100dvw;
+    height: 100dvh;
+    margin: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+    border-radius: 0;
+  }
+
+  .p2d-dialog[data-size="small"] {
+    inset: 0;
+    width: min(400px, 100vw - 32px);
+    height: min(480px, 100dvh - 32px);
+    margin: auto;
+    border-radius: calc(var(--_p2d-radius) + 4px);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--_p2d-fg) 14%, transparent),
+      0 12px 40px rgb(0 0 0 / 28%);
+  }
+
+  .p2d-dialog[data-size="small"][data-anchored] {
+    inset: auto;
+    top: var(--_p2d-y);
+    left: var(--_p2d-x);
+    margin: 0;
+  }
+
+  .p2d-dialog[data-size="small"]::backdrop {
+    background: rgb(0 0 0 / 22%);
+  }
+
+  @media (max-width: 639.98px) {
+    .p2d-dialog[data-size="small"],
+    .p2d-dialog[data-size="small"][data-anchored] {
+      inset: auto 0 0;
+      width: 100%;
+      height: min(480px, 100dvh - 48px);
+      margin: 0;
+      padding-bottom: env(safe-area-inset-bottom);
+      border-radius: calc(var(--_p2d-radius) + 4px) calc(var(--_p2d-radius) + 4px) 0 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .p2d-dialog[data-size="small"][open] {
+      animation: p2d-dialog-in 150ms ease-out;
+    }
+
+    @media (max-width: 639.98px) {
+      .p2d-dialog[data-size="small"][open] {
+        animation-name: p2d-sheet-in;
+      }
+    }
+  }
+
+  @keyframes p2d-dialog-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes p2d-sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  .p2d-dialog-bar {
+    display: grid;
+    flex: none;
+    grid-template-columns: 1fr minmax(0, max-content) 1fr;
+    place-items: center start;
+    gap: 8px;
+    padding: 6px 8px;
+    border-bottom: 1px solid color-mix(in srgb, var(--_p2d-fg) 14%, transparent);
+    background: var(--_p2d-surface);
+  }
+
+  .p2d-dialog-bar .p2d-button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px 14px;
+    font-size: 0.9375rem;
+  }
+
+  .p2d-dialog-bar .p2d-dialog-done {
+    justify-self: end;
+    border-color: var(--_p2d-accent);
+    background: var(--_p2d-accent);
+    color: var(--_p2d-accent-fg);
+  }
+
+  @media (hover: hover) {
+    .p2d-dialog-bar .p2d-dialog-done:not(:disabled, [aria-disabled="true"]):hover {
+      background: color-mix(in srgb, var(--_p2d-accent) 85%, var(--_p2d-fg));
+    }
+  }
+
+  .p2d-dialog-title {
+    margin: 0;
+    overflow: hidden;
+    font-size: 1rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .p2d-dialog-body {
+    display: grid;
+    flex: 1;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .p2d-dialog[data-size="small"] {
+      box-shadow:
+        0 0 0 1px var(--_p2d-border),
+        0 12px 40px rgb(0 0 0 / 28%);
+    }
+
+    .p2d-dialog-bar {
+      border-bottom-color: var(--_p2d-border);
+    }
+  }
+}

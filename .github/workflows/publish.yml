@@ -1,0 +1,117 @@
+name: Publish
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: check, build, publish
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    defaults:
+      run:
+        working-directory: packages/path2draw
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: npm can publish with a trusted publisher (11.5.1 or later)
+        run: |
+          have=$(npm --version)
+          if [ "$(printf '%s\n' 11.5.1 "$have" | sort -V | head -n 1)" != 11.5.1 ]; then
+            echo "::error::npm $have cannot publish with a trusted publisher; it needs 11.5.1 or later"
+            exit 1
+          fi
+      - uses: ./.github/actions/setup-bun
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun run test
+      - name: Write the version of the tag to package.json
+        id: version
+        working-directory: .
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "the tag $TAG is not a version like v1.2.3" >&2
+            exit 1
+          fi
+          npm version "$version" --no-git-tag-version --workspace packages/path2draw --no-workspaces-update
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: bun run build
+      - run: bun run build:p2d
+      - run: bun run api:check
+      - run: bun run pack:check
+      - run: bun run size
+      - name: Pack the tarball for the Release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/tarball"
+          npm pack --pack-destination "$RUNNER_TEMP/tarball"
+          test -f "$RUNNER_TEMP/tarball/path2draw-$VERSION.tgz"
+          test "$(ls "$RUNNER_TEMP/tarball" | wc -l)" -eq 1
+      - name: Keep the tarball before the publish, so that a failed publish leaves it
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarball
+          path: ${{ runner.temp }}/tarball/*.tgz
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish to npm, unless the version is there already
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$(npm view "path2draw@$VERSION" version 2> /dev/null)" = "$VERSION" ]; then
+            echo "::notice title=not published again::path2draw@$VERSION is on npm already"
+          else
+            npm publish
+          fi
+
+  release:
+    name: GitHub Release with the tarball
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarball
+          path: tarball
+      - name: Create the Release, or attach the file again to the one that is there
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          file="tarball/path2draw-$VERSION.tgz"
+          test -f "$file"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$file" --clobber
+          elif node packages/path2draw/scripts/changelog-section.mjs "$VERSION" > notes.md; then
+            gh release create "$TAG" "$file" --verify-tag --title "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" "$file" --verify-tag --title "$TAG" --generate-notes
+          fi

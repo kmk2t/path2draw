@@ -1,0 +1,11 @@
+language js
+
+file(body=$body) where {
+  $filename <: r"^.*/([^/.]+)(?:\.[^/]+)?\.(?:browser\.)?(?:test|test-d)\.[cm]?[jt]sx?$"($code),
+  $text = text($body),
+  $dot = join(list=["\"./", $code, "."], separator=""),
+  $plain = join(list=["\"./", $code, "\""], separator=""),
+  $text <: not includes $dot,
+  $text <: not includes $plain,
+  register_diagnostic(span=$body, message="A test sits next to the code of its name and imports it: foo.test.ts, foo.browser.test.ts and foo.<topic>.test.ts import ./foo.ts (or ./foo.mjs, ./foo.css …).", severity="error")
+}

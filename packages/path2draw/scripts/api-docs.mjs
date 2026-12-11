@@ -1,0 +1,256 @@
+const BLOCK_TAGS = new Set([
+  "param",
+  "returns",
+  "throws",
+  "remarks",
+  "example",
+  "deprecated",
+  "see",
+  "defaultValue",
+]);
+const SECTIONS = [
+  ["Functions", ["Function"]],
+  ["Types", ["Interface", "TypeAlias", "Class"]],
+  ["Constants", ["Variable"]],
+];
+
+const oneLine = (text) => text.replace(/\s+/g, " ").trim();
+const anchorOf = (name) => name.toLowerCase().replace(/[^a-z0-9_-]/g, "");
+
+function parseDoc(raw = "") {
+  const lines = raw
+    .replace(/^\s*\/\*\*/, "")
+    .replace(/\*\/\s*$/, "")
+    .split("\n")
+    .map((line) => line.replace(/^\s*\* ?/, ""));
+  const blocks = [{ tag: "summary", lines: [] }];
+  for (const line of lines) {
+    const tag = /^@(\w+)\s*(.*)$/.exec(line);
+    if (tag && BLOCK_TAGS.has(tag[1])) blocks.push({ tag: tag[1], lines: [tag[2]] });
+    else if (!tag) blocks.at(-1).lines.push(line);
+  }
+  const text = (block) => block.lines.join("\n").trim();
+  const all = (name) => blocks.filter((b) => b.tag === name).map(text);
+  return {
+    summary: text(blocks[0]),
+    params: all("param").map((p) => {
+      const [, name, rest] = /^(\S+)\s*(?:-\s*)?([\s\S]*)$/.exec(p) ?? [];
+      return { name, text: rest ?? "" };
+    }),
+    returns: all("returns")[0],
+    throws: all("throws"),
+    remarks: all("remarks"),
+    examples: all("example"),
+    deprecated: all("deprecated")[0],
+  };
+}
+
+const firstSentence = (text) => {
+  const paragraph = oneLine(text.split(/\n\s*\n/)[0] ?? "");
+  const end = /[.:](?=\s|$)/.exec(paragraph);
+  return end ? paragraph.slice(0, end.index + 1).replace(/:$/, ".") : paragraph;
+};
+
+const hasMemberHeadings = (item) =>
+  (item.members ?? []).some((member) => member.kind !== "PropertySignature");
+
+export function collectLinks(entries) {
+  const links = new Map();
+  for (const { page, model } of entries) {
+    for (const item of model.members[0].members) {
+      links.set(item.name, page);
+      if (hasMemberHeadings(item)) {
+        for (const member of item.members ?? []) {
+          links.set(`${item.name}.${member.name}`, page);
+        }
+      }
+    }
+  }
+  return links;
+}
+
+function prose(text, page, links) {
+  return text.replace(/\{@link\s+([^}|]+?)\s*(?:\|\s*([^}]+?)\s*)?\}/g, (_, target, label) => {
+    const normalized = target.replace("#", ".");
+    const [name] = target.split(/[.#]/);
+    const shown = `\`${label ?? target}\``;
+    const memberWhere = links.get(normalized);
+    if (memberWhere) {
+      return `[${shown}](${memberWhere === page ? "" : memberWhere}#${anchorOf(normalized)})`;
+    }
+    const where = links.get(name);
+    if (!where) return shown;
+    return `[${shown}](${where === page ? "" : where}#${anchorOf(name)})`;
+  });
+}
+
+const cell = (text) =>
+  text
+    .replace(/\|/g, "\\|")
+    .replace(/\n\s*\n/g, "<br><br>")
+    .replace(/\n/g, " ");
+
+const tokens = (item, range) =>
+  (range ? item.excerptTokens.slice(range.startIndex, range.endIndex) : item.excerptTokens)
+    .map((token) => token.text)
+    .join("");
+
+const declaration = (item) => {
+  const text = tokens(item)
+    .replace(/^export\s+/, "")
+    .replace(/^declare\s+/, "")
+    .trim();
+  return item.kind === "Variable" ? `const ${text};`.replace(/;;$/, ";") : text;
+};
+
+function details(doc, page, links, depth) {
+  const out = [];
+  const text = (t) => prose(t, page, links);
+  if (doc.deprecated !== undefined) out.push(`**Deprecated.** ${text(doc.deprecated)}`);
+  if (doc.summary) out.push(text(doc.summary));
+  for (const remark of doc.remarks) out.push(text(remark));
+  if (doc.params.length > 0) {
+    out.push(
+      ["| Parameter | |", "| --- | --- |"]
+        .concat(doc.params.map((p) => `| \`${p.name}\` | ${cell(text(p.text))} |`))
+        .join("\n"),
+    );
+  }
+  if (doc.returns) out.push(`**Returns:** ${text(doc.returns)}`);
+  if (doc.throws.length === 1) out.push(`**Throws:** ${text(doc.throws[0])}`);
+  if (doc.throws.length > 1) {
+    out.push(
+      ["**Throws:**", "", ...doc.throws.map((t) => `- ${text(t).replace(/\n/g, "\n  ")}`)].join(
+        "\n",
+      ),
+    );
+  }
+  for (const example of doc.examples) out.push(`${"#".repeat(depth)} Example\n\n${example}`);
+  return out;
+}
+
+function members(item, page, links) {
+  const list = item.members ?? [];
+  if (list.length === 0) return [];
+  if (!hasMemberHeadings(item)) {
+    const rows = list.map((member) => {
+      const name = `${member.name}${member.isOptional ? "?" : ""}`;
+      const type = oneLine(tokens(member, member.propertyTypeTokenRange));
+      const doc = parseDoc(member.docComment);
+      const text = [doc.summary, ...doc.remarks].filter(Boolean).join("\n\n");
+      return `| \`${name}\` | \`${cell(type)}\` | ${cell(prose(text, page, links))} |`;
+    });
+    return [["| Member | Type | |", "| --- | --- | --- |", ...rows].join("\n")];
+  }
+  const byName = new Map();
+  for (const member of list) {
+    if (!byName.has(member.name)) byName.set(member.name, []);
+    byName.get(member.name).push(member);
+  }
+  const out = [];
+  for (const [name, overloads] of byName) {
+    out.push(`#### \`${item.name}.${name}\``);
+    out.push(["```ts", ...overloads.map((member) => tokens(member).trim()), "```"].join("\n"));
+    for (const member of overloads)
+      out.push(...details(parseDoc(member.docComment), page, links, 5));
+  }
+  return out;
+}
+
+export function undocumented(model) {
+  const missing = [];
+  for (const item of model.members[0].members) {
+    if (!parseDoc(item.docComment).summary) missing.push(item.name);
+    for (const member of item.members ?? []) {
+      if (!parseDoc(member.docComment).summary) missing.push(`${item.name}.${member.name}`);
+    }
+  }
+  return missing;
+}
+
+export function renderEntry(entry, model, links) {
+  const items = model.members[0].members;
+  const { page, importName } = entry;
+  const out = [
+    `# \`${importName}\``,
+    "<!-- Made by `bun run api` from the public interface (src/publicInterface.ts). Do not edit: change it and run it again. -->",
+    prose(parseDoc(model.docComment).summary, page, links),
+    `\`\`\`ts\nimport { … } from "${importName}";\n\`\`\``,
+  ];
+  const sections = SECTIONS.map(([title, kinds]) => [
+    title,
+    items.filter((item) => kinds.includes(item.kind)),
+  ]).filter(([, list]) => list.length > 0);
+
+  for (const [title, list] of sections) {
+    const names = [...new Set(list.map((item) => item.name))];
+    const first = (name) => list.find((item) => item.name === name);
+    out.push(
+      [`| ${title} | |`, "| --- | --- |"]
+        .concat(
+          names.map(
+            (name) =>
+              `| [\`${name}\`](#${anchorOf(name)}) | ${cell(prose(firstSentence(parseDoc(first(name).docComment).summary), page, links))} |`,
+          ),
+        )
+        .join("\n"),
+    );
+  }
+  for (const [title, list] of sections) {
+    out.push(`## ${title}`);
+    const names = [...new Set(list.map((item) => item.name))];
+    for (const name of names) {
+      const overloads = list.filter((item) => item.name === name);
+      out.push(`### \`${name}\``);
+      const isInterface = overloads[0].kind === "Interface";
+      const head = isInterface
+        ? overloads.map(
+            (item) =>
+              `${tokens(item)
+                .replace(/^export\s+/, "")
+                .replace(/^declare\s+/, "")
+                .trim()} { … }`,
+          )
+        : overloads.map(declaration);
+      out.push(["```ts", ...head, "```"].join("\n"));
+      for (const item of overloads) {
+        out.push(...details(parseDoc(item.docComment), page, links, 4));
+        out.push(...members(item, page, links));
+      }
+    }
+  }
+  return `${out.filter(Boolean).join("\n\n")}\n`;
+}
+
+export function renderIndex(entries, links) {
+  const out = [
+    "# Every name of path2draw",
+    "<!-- Made by `bun run api` from the public interface (src/publicInterface.ts). Do not edit: change it and run it again. -->",
+    "The pages below list every function and type the package exports, with its signature and what its doc comment says. They are made from the public interface of the package (`src/publicInterface.ts`, with `bun run api`), and the checks fail when they are out of date (`bun run api:check`), so they are what the code has. To learn how to use the package, read [the drawing API](../api.md) and [the drawing app](../ui.md).",
+  ];
+  out.push(
+    ["| Import | Names | For |", "| --- | --- | --- |"]
+      .concat(
+        entries.map(({ importName, page, model }) => {
+          const count = new Set(model.members[0].members.map((item) => item.name)).size;
+          const what = firstSentence(parseDoc(model.docComment).summary);
+          return `| [\`${importName}\`](${page}) | ${count} | ${cell(prose(what, "README.md", links))} |`;
+        }),
+      )
+      .join("\n"),
+  );
+  for (const { importName, page, model } of entries) {
+    out.push(`## \`${importName}\``);
+    const items = model.members[0].members;
+    for (const [title, kinds] of SECTIONS) {
+      const names = [
+        ...new Set(items.filter((item) => kinds.includes(item.kind)).map((item) => item.name)),
+      ];
+      if (names.length === 0) continue;
+      out.push(
+        `${title}: ${names.map((name) => `[\`${name}\`](${page}#${anchorOf(name)})`).join(", ")}`,
+      );
+    }
+  }
+  return `${out.join("\n\n")}\n`;
+}

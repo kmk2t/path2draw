@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Sign and send · path2draw examples</title>
+    <meta
+      name="description"
+      content="A signature field made with path2draw/ui, with only a pen and an eraser, and a Send button that sends the PNG."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      form {
+        max-width: 640px;
+      }
+      .label {
+        display: block;
+        margin: 0 0 4px;
+        font-weight: 600;
+      }
+      #signature {
+        height: 360px;
+      }
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 10px;
+      }
+      .actions .status {
+        margin: 0;
+      }
+      #sent {
+        display: block;
+        width: 100%;
+        max-width: 320px;
+        margin-top: 8px;
+        border-radius: 8px;
+        box-shadow: 0 0 0 1px var(--line);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Sign and send</h1>
+        <p class="lead">
+          A signature field with a pen and an eraser only. While the PNG is sent,
+          <code>app.disabled</code> keeps the field still.
+        </p>
+        <p class="meta">
+          <code>path2draw/ui</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/examples/sign-and-send">Source</a>
+        </p>
+      </header>
+      <main>
+        <form id="form">
+          <p class="label">Your signature</p>
+          <div id="signature" class="app"></div>
+          <div class="actions">
+            <button class="button primary" type="submit">Send</button>
+            <p id="status" class="status" role="status"></p>
+          </div>
+          <img id="sent" alt="The signature that was sent" hidden />
+        </form>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

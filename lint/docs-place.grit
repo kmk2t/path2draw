@@ -1,0 +1,5 @@
+language js
+
+file(body=$body) where {
+  register_diagnostic(span=$body, message="The docs/ of a package holds the pages (<name>.md), reference/ (made by bun run api), images/ and snippets/, the code of the examples (snippets/<name>.ts or .html, and the test next to it). Other code goes in src/, scripts/ or testing/.", severity="error")
+}

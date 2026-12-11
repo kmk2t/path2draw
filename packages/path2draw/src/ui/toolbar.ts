@@ -1,0 +1,176 @@
+import type { Editor } from "./editor.ts";
+import { labelText } from "./labels.ts";
+import { bindMenuKeys, bindPopup, hidePopup } from "./popup.ts";
+import { setIcon } from "./svg.ts";
+import type { ToolDef } from "./tools.ts";
+
+/**
+ * What a part returns: the element it added to the container, and how to take it away.
+ */
+export interface Part {
+  /** The element the part added to the container. */
+  readonly element: HTMLElement;
+  /** Removes the element and stops following the editor. */
+  destroy(): void;
+}
+
+/**
+ * The options of {@link mountToolbar}.
+ */
+export interface ToolbarOptions {
+  /** How the buttons are laid out. The default is `"horizontal"`, which scrolls sideways when the tools do not fit. */
+  orientation?: "horizontal" | "vertical";
+  /** False shows the icons only; the names stay for screen readers and in the tooltips. The default is true. */
+  showLabels?: boolean;
+}
+
+interface Slot {
+  shownId: string;
+  readonly more: HTMLElement;
+  readonly menu: HTMLElement;
+}
+
+let toolbars = 0;
+
+const shortcutText = (key: string) =>
+  key
+    .split("+")
+    .map((k) => k.charAt(0).toUpperCase() + k.slice(1))
+    .join("+");
+
+/**
+ * Adds the tool buttons of the editor to the container: radio buttons that look like buttons,
+ * one for each tool, with its icon and its name. Tools with the same `group` (the shapes, the
+ * erasers, and the tools that select) share one button, which shows the one picked last, with a ▾
+ * button beside it that opens a menu of them. The ▾ button and the menu are named by the group: a
+ * key of the labels (`"shapes"`), or the text itself.
+ */
+export function mountToolbar(
+  container: HTMLElement,
+  editor: Editor,
+  options: ToolbarOptions = {},
+): Part {
+  const { orientation = "horizontal", showLabels = true } = options;
+  const name = `p2d-tool-${++toolbars}`;
+  const fieldset = document.createElement("fieldset");
+  fieldset.className = "p2d-root p2d-toolbar";
+  fieldset.dataset.orientation = orientation;
+  if (!showLabels) fieldset.dataset.labels = "hidden";
+
+  const legend = document.createElement("legend");
+  legend.className = "p2d-visually-hidden";
+  legend.textContent = editor.labels.tools;
+  fieldset.append(legend);
+
+  const radios = new Map<string, HTMLInputElement>();
+  const buttons = new Map<string, HTMLElement>();
+  const items = new Map<string, HTMLButtonElement>();
+  const slots = new Map<string, Slot>();
+  const sizes = new Map<string, number>();
+  for (const { group } of editor.tools) {
+    if (group) sizes.set(group, (sizes.get(group) ?? 0) + 1);
+  }
+
+  const makeSlot = (group: string, first: ToolDef) => {
+    const text = labelText(editor.labels, group);
+    const box = document.createElement("div");
+    box.className = "p2d-tool-slot";
+
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "p2d-tool-more";
+    more.title = text;
+    more.setAttribute("aria-label", text);
+    more.setAttribute("aria-haspopup", "menu");
+    more.textContent = "▾";
+
+    const menu = document.createElement("div");
+    menu.className = "p2d-menu p2d-tool-menu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", text);
+    box.append(more, menu);
+    fieldset.append(box);
+
+    const slot: Slot = { shownId: first.id, more, menu };
+    const enter = () => items.get(slot.shownId)?.focus();
+    bindPopup(more, menu, `${name}-${group}`, enter);
+    bindMenuKeys(more, menu, enter);
+    menu.addEventListener("click", (event) => {
+      const item = event.target instanceof Element ? event.target.closest("button") : null;
+      if (!item) return;
+      editor.setTool(item.value);
+      hidePopup(menu);
+      radios.get(item.value)?.focus();
+    });
+    slots.set(group, slot);
+    return slot;
+  };
+
+  for (const tool of editor.tools) {
+    const text = labelText(editor.labels, tool.label);
+    const label = document.createElement("label");
+    label.className = "p2d-tool";
+    label.dataset.tool = tool.id;
+    label.title = tool.key ? `${text} (${shortcutText(tool.key)})` : text;
+
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = name;
+    radio.value = tool.id;
+    radio.className = "p2d-radio";
+    radios.set(tool.id, radio);
+    buttons.set(tool.id, label);
+
+    const face = document.createElement("span");
+    face.className = "p2d-tool-face";
+    const icon = document.createElement("span");
+    icon.className = "p2d-icon";
+    setIcon(icon, tool.icon);
+    const caption = document.createElement("span");
+    caption.className = "p2d-tool-label";
+    caption.textContent = text;
+    face.append(icon, caption);
+
+    label.append(radio, face);
+    const group = tool.group;
+    if (group && (sizes.get(group) ?? 0) > 1) {
+      const slot = slots.get(group) ?? makeSlot(group, tool);
+      const item = document.createElement("button");
+      item.type = "button";
+      item.value = tool.id;
+      item.tabIndex = -1;
+      item.setAttribute("role", "menuitemradio");
+      item.append(icon.cloneNode(true), text);
+      slot.menu.append(item);
+      items.set(tool.id, item);
+      slot.more.before(label);
+    } else fieldset.append(label);
+  }
+
+  fieldset.addEventListener("change", (event) => {
+    const radio = event.target;
+    if (radio instanceof HTMLInputElement && radio.checked) editor.setTool(radio.value);
+  });
+
+  const stop = editor.watch(() => {
+    fieldset.disabled = editor.disabled;
+    for (const [id, radio] of radios) radio.checked = id === editor.tool;
+    for (const [id, item] of items) item.setAttribute("aria-checked", String(id === editor.tool));
+    for (const slot of slots.values()) {
+      if (slot.menu.contains(items.get(editor.tool) ?? null)) slot.shownId = editor.tool;
+      for (const [id, item] of items) {
+        const button = buttons.get(id);
+        if (button && slot.menu.contains(item)) button.hidden = id !== slot.shownId;
+      }
+    }
+  });
+
+  container.append(fieldset);
+  return {
+    element: fieldset,
+    destroy() {
+      stop();
+      fieldset.remove();
+    },
+  };
+}

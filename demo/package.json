@@ -1,0 +1,30 @@
+{
+  "name": "path2draw-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:lib": "bun run --filter path2draw build",
+    "demo": "bun run build:lib && vite",
+    "demo:build": "bun run build:lib && node scripts/build.mjs",
+    "demo:shots": "bun run build:lib && node scripts/shots.mjs",
+    "shots": "bun run build:lib && node scripts/shots.mjs && node scripts/examples-check.mjs --previews",
+    "examples:shots": "bun run build:lib && node scripts/examples-check.mjs --shots",
+    "examples:previews": "bun run build:lib && node scripts/examples-check.mjs --previews",
+    "test:browser": "bun run build:lib && node scripts/examples-check.mjs",
+    "lint": "biome check --error-on-warnings .",
+    "format": "biome check --write .",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "path2draw": "workspace:*",
+    "perfect-freehand": "1.2.3"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/node": "26.6.11",
+    "path2draw-testing": "workspace:*",
+    "playwright": "1.65.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
+  }
+}

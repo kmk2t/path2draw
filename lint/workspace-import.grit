@@ -1,0 +1,20 @@
+language js
+
+or {
+  `import $_ from $source`,
+  `import $source`,
+  `export $_ from $source`,
+  `import($source)`
+} where {
+  $filename <: r"^.*?/(?:packages/[^/]+|demo|testing)/(.+)$"($inside),
+  or {
+    and { $inside <: r"^[^/]+$", $source <: r"^[\"'](?:\.\./){1}.*" },
+    and { $inside <: r"^(?:[^/]+/){1}[^/]+$", $source <: r"^[\"'](?:\.\./){2}.*" },
+    and { $inside <: r"^(?:[^/]+/){2}[^/]+$", $source <: r"^[\"'](?:\.\./){3}.*" },
+    and { $inside <: r"^(?:[^/]+/){3}[^/]+$", $source <: r"^[\"'](?:\.\./){4}.*" },
+    and { $inside <: r"^(?:[^/]+/){4}[^/]+$", $source <: r"^[\"'](?:\.\./){5}.*" },
+    and { $inside <: r"^(?:[^/]+/){5}[^/]+$", $source <: r"^[\"'](?:\.\./){6}.*" },
+    and { $inside <: r"^(?:[^/]+/){6}[^/]+$", $source <: r"^[\"'](?:\.\./){7}.*" }
+  },
+  register_diagnostic(span=$source, message="This import leaves the workspace of the file (packages/<package>/, demo/ or testing/). A workspace imports another one by its name, declared in its package.json (path2draw, path2draw/ui, path2draw-testing), never with a relative path; what more than one workspace needs goes in a package of its own (testing/).", severity="error")
+}

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+  "root": false,
+  "extends": "//",
+  "files": { "includes": ["**", "!sample/*.json"] },
+  "plugins": [
+    {
+      "path": "../lint/folder.grit",
+      "includes": [
+        "*/**/*",
+        "!examples/**",
+        "!sample/**",
+        "!scripts/**",
+        "!types/**",
+        "examples/*/*/**/*"
+      ]
+    },
+    { "path": "../lint/json-place.grit", "includes": ["tsconfig.*.json"] }
+  ],
+  "overrides": [
+    {
+      "includes": ["examples/**"],
+      "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } }
+    },
+    {
+      "includes": ["examples/react/**"],
+      "linter": { "rules": { "correctness": { "noUndeclaredDependencies": "off" } } }
+    }
+  ]
+}

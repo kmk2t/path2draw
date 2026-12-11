@@ -1,0 +1,167 @@
+import type { Drawing } from "../index.ts";
+import type { Editor } from "./editor.ts";
+import { ZOOM_STEP } from "./zoom-bar.ts";
+
+const NOT_TEXT = new Set([
+  "button",
+  "checkbox",
+  "color",
+  "file",
+  "image",
+  "radio",
+  "range",
+  "reset",
+  "submit",
+]);
+
+export function takesText(target: EventTarget | undefined): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target instanceof HTMLInputElement) return !NOT_TEXT.has(target.type);
+  return (
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    target.isContentEditable
+  );
+}
+
+const RESIZE_STEP = 1.1;
+const SMALLEST_SIDE = 4;
+const NUDGE = 1;
+const NUDGE_FAR = 10;
+const PAN = 50;
+const PAN_FAR = 200;
+
+const ARROWS: Record<string, readonly [number, number]> = {
+  arrowleft: [-1, 0],
+  arrowright: [1, 0],
+  arrowup: [0, -1],
+  arrowdown: [0, 1],
+};
+
+function resize(drawing: Drawing, path: Path2D, factor: number): void {
+  const now = drawing.get(path);
+  const box = now?.bounds;
+  const at = now?.transform;
+  if (!box || !at) return;
+  if (factor < 1 && Math.max(box.width, box.height) * factor < SMALLEST_SIDE) return;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  drawing.update(path, {
+    transform: new DOMMatrix().translate(x, y).scale(factor).translate(-x, -y).multiply(at),
+  });
+}
+
+function nudge(drawing: Drawing, path: Path2D, dx: number, dy: number): void {
+  const at = drawing.get(path)?.transform;
+  if (at) drawing.update(path, { transform: new DOMMatrix().translate(dx, dy).multiply(at) });
+}
+
+export function onTheView(target: HTMLElement | Window, origin: EventTarget | undefined): boolean {
+  return (
+    origin === target ||
+    origin === document.body ||
+    origin === document.documentElement ||
+    origin instanceof HTMLCanvasElement ||
+    (origin instanceof HTMLElement && origin.classList.contains("p2d-root"))
+  );
+}
+
+export function scrolled(drawing: Drawing, scroll: () => void): boolean {
+  let moved = false;
+  const mark = () => {
+    moved = true;
+  };
+  drawing.addEventListener("zoom", mark);
+  try {
+    scroll();
+  } finally {
+    drawing.removeEventListener("zoom", mark);
+  }
+  return moved;
+}
+
+function matches(event: KeyboardEvent, shortcut: string): boolean {
+  const parts = shortcut.toLowerCase().split("+");
+  const key = parts.pop();
+  return (
+    event.key.toLowerCase() === key &&
+    event.shiftKey === parts.includes("shift") &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey
+  );
+}
+
+/**
+ * Binds the keyboard to the editor: Ctrl or Cmd+Z undoes, Ctrl or Cmd+Shift+Z and Ctrl or Cmd+Y
+ * redo, Delete and Backspace remove the selected shape, Escape clears the selection, and the `key`
+ * of a tool switches to it. While the tool is one that builds a shape in several presses (the line),
+ * Escape, and Enter on the canvas or the page, end the shape it is building (Escape then does not
+ * clear the selection). `+` or `=`, `-` and `0` zoom in, zoom out and reset the zoom (`zoom:
+ * false` leaves them out). With a shape selected, `]` and `[` make it 1.1 times bigger or smaller
+ * around its center, and the arrow keys move it 1 drawing unit (10 with Shift), each as one undo
+ * step; with nothing selected the arrow keys scroll the view while it shows part of the drawing.
+ * The arrow keys work only while the focus is on the target itself, the canvas or the page, not in
+ * a list or a group of buttons. Keys do nothing while a text field, a select or an editable element
+ * has the focus (a radio button or a button of the parts does not count), and while the editor is
+ * disabled. `undo: false` leaves out the keys of Undo and Redo, and Delete and Escape work only
+ * when the editor has a tool that selects. Returns a function that unbinds them.
+ *
+ * The keys are heard on `target`, which gets them while it or an element inside it has the focus;
+ * the default is the whole window. Put it on the element of your editor so that the keys of the rest
+ * of the page stay as they are.
+ */
+export function bindShortcuts(
+  editor: Editor,
+  target: HTMLElement | Window = window,
+  options: { undo?: boolean; zoom?: boolean } = {},
+): () => void {
+  const { undo = true, zoom = true } = options;
+  const selects = editor.tools.some((t) => t.selects);
+  const onKeyDown = (event: Event) => {
+    if (!(event instanceof KeyboardEvent)) return;
+    if (event.defaultPrevented || event.isComposing || editor.disabled) return;
+    const origin = event.composedPath()[0];
+    if (takesText(origin)) return;
+    const { drawing } = editor;
+    const key = event.key.toLowerCase();
+    const selected = selects ? drawing.selected : null;
+    const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
+    const onView = onTheView(target, origin);
+    const arrow = plain && onView ? ARROWS[key] : undefined;
+    const finishes = plain && (key === "escape" || (key === "enter" && onView));
+    if (finishes && drawing.finishTool()) {
+      event.preventDefault();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y")) {
+      if (!undo) return;
+      if (key === "y" || event.shiftKey) drawing.redo();
+      else drawing.undo();
+    } else if ((key === "delete" || key === "backspace") && selected) {
+      drawing.remove(selected);
+    } else if (key === "escape" && selected) {
+      drawing.select(null);
+    } else if (plain && selected && (key === "[" || key === "]")) {
+      resize(drawing, selected, key === "]" ? RESIZE_STEP : 1 / RESIZE_STEP);
+    } else if (arrow && selected) {
+      const step = event.shiftKey ? NUDGE_FAR : NUDGE;
+      nudge(drawing, selected, arrow[0] * step, arrow[1] * step);
+    } else if (arrow) {
+      const step = event.shiftKey ? PAN_FAR : PAN;
+      const moved = scrolled(drawing, () => drawing.panBy(arrow[0] * step, arrow[1] * step));
+      if (!moved && drawing.zoom <= 1) return;
+    } else if (zoom && plain && (key === "+" || key === "=" || key === "-" || key === "0")) {
+      if (key === "0") drawing.zoom = 1;
+      else if (key === "-") drawing.zoom /= ZOOM_STEP;
+      else drawing.zoom *= ZOOM_STEP;
+    } else {
+      const tool = editor.tools.find((t) => t.key && matches(event, t.key));
+      if (!tool) return;
+      editor.setTool(tool.id);
+    }
+    event.preventDefault();
+  };
+  target.addEventListener("keydown", onKeyDown);
+  return () => target.removeEventListener("keydown", onKeyDown);
+}

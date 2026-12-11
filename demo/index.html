@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- For phones. text-scale: Chrome 146+ only, others ignore it. viewport-fit=cover: the page may reach under the notch, and the app keeps clear of it with env(safe-area-inset-*) -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="text-scale" content="scale" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f3f5" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#15171a" />
+    <title>path2draw: draw and edit on a canvas</title>
+    <meta
+      name="description"
+      content="Draw, erase and edit shapes on a canvas. The drawing app on this page is one call of path2draw: mountDrawingApp(el)."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <header>
+      <h1>path2draw</h1>
+      <p class="pitch">
+        <span>Draw and edit on a canvas:</span>
+        <button class="snippet" type="button" title="Copy the import and the call">
+          <code>mountDrawingApp(el)</code>
+          <svg class="snippet-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+            <path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2" />
+          </svg>
+        </button>
+        <span class="copied visually-hidden" role="status"></span>
+      </p>
+      <nav aria-label="Links">
+        <a href="https://github.com/kmk2t/path2draw#readme">Docs</a>
+        <a href="./examples/">Examples</a>
+        <a href="https://github.com/kmk2t/path2draw">GitHub</a>
+      </nav>
+    </header>
+    <main id="app"></main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

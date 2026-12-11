@@ -1,0 +1,63 @@
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "vite";
+import { examplePages } from "../vite.config.ts";
+
+const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const out = resolve(demo, "dist");
+const mainEntry = fileURLToPath(import.meta.resolve("path2draw"));
+const singleFile = resolve(out, "path2draw.js");
+if (!existsSync(mainEntry)) {
+  console.error(`NG ${mainEntry} is not there: run bun run build first`);
+  process.exit(1);
+}
+
+await build({ configFile: resolve(demo, "vite.config.ts"), logLevel: "warn" });
+
+await build({
+  root: demo,
+  configFile: false,
+  logLevel: "warn",
+  publicDir: false,
+  build: {
+    lib: { entry: mainEntry, formats: ["es"], fileName: () => "path2draw.js" },
+    outDir: out,
+    emptyOutDir: false,
+    target: "es2023",
+    minify: true,
+  },
+});
+
+const exportsOf = async (file) => Object.keys(await import(pathToFileURL(file).href)).sort();
+const importsAnotherFile = /^\s*(import|export)\b[^;]*\bfrom\b/m.test(
+  readFileSync(singleFile, "utf8"),
+);
+const expected = await exportsOf(mainEntry);
+const built = await exportsOf(singleFile);
+
+const PAGES = [
+  "index.html",
+  "examples.html",
+  "examples/index.html",
+  ...examplePages.map((name) => `examples/${name}/index.html`),
+];
+
+const problems = [];
+for (const page of PAGES) {
+  if (!existsSync(resolve(out, page))) problems.push(`${page} is missing from demo/dist`);
+}
+if (!readFileSync(resolve(out, "examples.html"), "utf8").includes('url=./examples/"')) {
+  problems.push("examples.html does not send the old address to examples/");
+}
+if (importsAnotherFile) problems.push("path2draw.js imports another file");
+if (built.join() !== expected.join()) {
+  problems.push(
+    `path2draw.js exports ${built.join(", ")}; the package exports${expected.join(", ")}`,
+  );
+}
+if (problems.length > 0) {
+  for (const p of problems) console.error(`NG ${p}`);
+  process.exit(1);
+}
+console.log(`OK demo/dist (${PAGES.length} pages, path2draw.js: ${built.length} exports)`);

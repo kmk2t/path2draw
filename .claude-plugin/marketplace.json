@@ -1,0 +1,14 @@
+{
+  "name": "path2draw",
+  "owner": { "name": "kmk2t" },
+  "metadata": {
+    "description": "Claude Code plugins of path2draw."
+  },
+  "plugins": [
+    {
+      "name": "rakugaki",
+      "source": "./plugins/rakugaki",
+      "description": "Let Claude ask you for a quick sketch when words fall short. Draw in the browser, on your phone or your computer; Claude reads it as a PNG. Runs locally, uploads nothing."
+    }
+  ]
+}

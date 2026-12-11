@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Export and upload · path2draw examples</title>
+    <meta
+      name="description"
+      content="path2draw/ui gives the SVG or PNG file to onExport instead of downloading it, for your page to upload."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      #files {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      #files li {
+        width: min(100%, 220px);
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      #files img {
+        display: block;
+        width: 100%;
+        border-radius: 8px;
+        background: #fff;
+        box-shadow: 0 0 0 1px var(--line);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Export and upload</h1>
+        <p class="lead">
+          The Download menu gives the file to <code>onExport</code> instead of downloading
+          it. This page shows it below; yours would upload it.
+        </p>
+        <p class="meta">
+          <code>path2draw/ui</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/examples/export-and-upload">Source</a>
+        </p>
+      </header>
+      <main>
+        <div id="app" class="app"></div>
+        <p id="status" class="status" role="status">Draw, then open Download and choose SVG or PNG.</p>
+        <ul id="files"></ul>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

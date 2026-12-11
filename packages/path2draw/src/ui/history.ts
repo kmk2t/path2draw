@@ -1,0 +1,83 @@
+import { mountButtons, shortcutHint } from "./buttons.ts";
+import type { Editor } from "./editor.ts";
+import { createSvgIcon } from "./svg.ts";
+import type { Part } from "./toolbar.ts";
+
+/**
+ * The options of {@link mountHistory}.
+ */
+export interface HistoryOptions {
+  undo?: boolean;
+  /** False leaves out the button that removes every shape. The default is true. */
+  clear?: boolean;
+  /**
+   * Asked before every shape is removed. Return false (or a promise of false) to keep the
+   * drawing. Without it, the button removes every shape at once.
+   */
+  confirmClear?: () => boolean | Promise<boolean>;
+  /** Called after the button removed every shape (not when `confirmClear` said no). */
+  onClear?: () => void;
+}
+
+const svg = (d: string) => () => createSvgIcon(d);
+
+/**
+ * Adds undo, redo and clear buttons to the container. A button is disabled when there is nothing
+ * to undo or redo, when there is no shape to clear, and while the editor is disabled. Clearing is
+ * one step of the history, so Undo brings every shape back.
+ */
+export function mountHistory(
+  container: HTMLElement,
+  editor: Editor,
+  options: HistoryOptions = {},
+): Part {
+  const { undo = true, clear = true, confirmClear, onClear } = options;
+  const { drawing, labels } = editor;
+  let destroyed = false;
+  const part = mountButtons(container, editor, {
+    kind: "history",
+    legend: labels.history,
+    buttons: [
+      ...(undo
+        ? [
+            {
+              name: labels.undo,
+              title: shortcutHint(labels.undo, "Z"),
+              icon: svg("M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"),
+              disabled: () => !drawing.canUndo,
+              click: () => drawing.undo(),
+            },
+            {
+              name: labels.redo,
+              title: shortcutHint(labels.redo, "Shift+Z"),
+              icon: svg("m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"),
+              disabled: () => !drawing.canRedo,
+              click: () => drawing.redo(),
+            },
+          ]
+        : []),
+      ...(clear
+        ? [
+            {
+              name: labels.clear,
+              icon: svg("M4 7h16M10 3h4M6 7l1 13h10l1-13M10 11v5M14 11v5"),
+              disabled: () => drawing.paths.length === 0,
+              click: async () => {
+                if (confirmClear && !(await confirmClear())) return;
+                if (destroyed || editor.disabled) return;
+                drawing.clear();
+                onClear?.();
+              },
+            },
+          ]
+        : []),
+    ],
+  });
+  return {
+    element: part.element,
+    destroy() {
+      destroyed = true;
+      part.destroy();
+    },
+  };
+}

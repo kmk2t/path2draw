@@ -1,0 +1,329 @@
+import type { Drawing } from "../index.ts";
+import { sameColor } from "./color.ts";
+import { type Labels, resolveLabels } from "./labels.ts";
+import type { ToolContext, ToolDef } from "./tools.ts";
+
+/**
+ * A color or a width with the name the parts show for it.
+ */
+export interface Choice<T> {
+  /** The color or the width itself. */
+  readonly value: T;
+  /** Its name, which screen readers read and tooltips show. */
+  readonly label: string;
+}
+
+/**
+ * The options of {@link createEditor}.
+ */
+export interface EditorOptions {
+  /** The tools, in the order of the toolbar. Only the tools listed here are in your bundle. */
+  tools: readonly ToolDef[];
+  /** The colors to pick from. The default is black, red, orange, green and blue. */
+  colors?: readonly (string | Choice<string>)[];
+  /** The line widths to pick from. The default is 2, 5 and 12 (thin, medium and thick). */
+  widths?: readonly (number | Choice<number>)[];
+  /** The id of the first tool. The default is the first tool. */
+  tool?: string;
+  /** The first color. The default is the first color. */
+  color?: string;
+  /** The first fill color, or `null` for no fill. The default is `null`. */
+  fill?: string | null;
+  /** The first width. The default is the width in the middle of the list. */
+  width?: number;
+  /** The language of the words: `"en"` (the default) or `"ja"`. */
+  lang?: "en" | "ja";
+  /** The words to change, over those of `lang`. */
+  labels?: Partial<Labels>;
+}
+
+/**
+ * The state the parts share: the tool, the color and the width, and the rules that tie them to a
+ * drawing. It makes no DOM, so your own buttons can call it too.
+ */
+export interface Editor extends EventTarget {
+  /** The drawing the editor works on. */
+  readonly drawing: Drawing;
+  /** The tools, in the order of the toolbar. */
+  readonly tools: readonly ToolDef[];
+  /** The colors to pick from. */
+  readonly colors: readonly Choice<string>[];
+  /** The line widths to pick from. */
+  readonly widths: readonly Choice<number>[];
+  /** The words of the parts. */
+  readonly labels: Labels;
+  /** The id of the current tool. */
+  readonly tool: string;
+  /** The current color. */
+  readonly color: string;
+  /** The current fill color, or `null` for no fill. */
+  readonly fill: string | null;
+  /** The current line width. */
+  readonly width: number;
+  /**
+   * The colors picked last that are not in `colors`, the newest first: at most six, none twice.
+   * A color is added when `setColor` or `setFill` gets it, unless the call is `live`. It lasts as
+   * long as the editor.
+   */
+  readonly recentColors: readonly string[];
+  /**
+   * True stops drawing (the drawing has no tool) and disables every part. While it is true,
+   * `setTool`, `setColor`, `setFill` and `setWidth` do nothing.
+   */
+  disabled: boolean;
+  /** Switches to the tool with this id. Switching to a tool that does not select clears the selection. */
+  setTool(id: string): void;
+  /**
+   * Changes the color of the selected shape if there is one (the current color stays). Otherwise
+   * changes the current color, and switches to the first tool that paints if the current tool does not.
+   * `live: true` is for a color that still changes (a slider that is dragged): it is applied, but
+   * not added to `recentColors`.
+   */
+  setColor(color: string, options?: { readonly live?: boolean }): void;
+  /**
+   * Like `setColor`, for the fill color. `null` means no fill. While a shape is selected, the fill
+   * of the shape changes (one step of Undo) and `editor.fill` does not. Otherwise it changes the
+   * current fill, and switches to a shape tool if the current tool does not paint. `live` is the
+   * same as in `setColor`.
+   */
+  setFill(fill: string | null, options?: { readonly live?: boolean }): void;
+  /** Like `setColor`, for the line width. */
+  setWidth(width: number): void;
+  /**
+   * Calls the listener now, and after every change of the editor and every `"change"` and
+   * `"select"` of the drawing. Returns a function that stops it.
+   */
+  watch(listener: () => void): () => void;
+  /** Stops every `watch`. The drawing stays as it is: it belongs to the code that made it. */
+  destroy(): void;
+  /** `"change"` fires after the tool, the color, the width or `disabled` changed. */
+  addEventListener(
+    type: "change",
+    listener: (event: Event) => void,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  /** Any other event. */
+  addEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  /** Removes a `"change"` listener. */
+  removeEventListener(
+    type: "change",
+    listener: (event: Event) => void,
+    options?: boolean | EventListenerOptions,
+  ): void;
+  /** Any other event. */
+  removeEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | EventListenerOptions,
+  ): void;
+}
+
+const defaultColors = (labels: Labels): Choice<string>[] => [
+  { value: "#1f2328", label: labels.black },
+  { value: "#e03131", label: labels.red },
+  { value: "#f08c00", label: labels.orange },
+  { value: "#2f9e44", label: labels.green },
+  { value: "#1c7ed6", label: labels.blue },
+];
+
+const defaultWidths = (labels: Labels): Choice<number>[] => [
+  { value: 2, label: labels.thin },
+  { value: 5, label: labels.medium },
+  { value: 12, label: labels.thick },
+];
+
+const RECENT_COLORS = 6;
+const MOUSE_REACH = 8;
+const FINGER_REACH = 16;
+const reach = (event: PointerEvent) => (event.pointerType === "touch" ? FINGER_REACH : MOUSE_REACH);
+
+const isChoice = <T>(c: T | Choice<T>): c is Choice<T> => typeof c === "object" && c !== null;
+
+const choices = <T>(list: readonly (T | Choice<T>)[]): Choice<T>[] =>
+  list.map((c) => (isChoice(c) ? c : { value: c, label: String(c) }));
+
+class DrawingEditor extends EventTarget implements Editor {
+  readonly drawing: Drawing;
+  readonly tools: readonly ToolDef[];
+  readonly colors: readonly Choice<string>[];
+  readonly widths: readonly Choice<number>[];
+  readonly labels: Labels;
+  #tool: ToolDef;
+  #disabled = false;
+  #destroyed = false;
+  #recent: readonly string[] = [];
+  readonly #stops = new Set<() => void>();
+
+  constructor(drawing: Drawing, options: EditorOptions) {
+    super();
+    this.drawing = drawing;
+    this.tools = [...options.tools];
+    if (this.tools.length === 0) throw new TypeError("mountDrawingApp: `tools` has no tool");
+    const ids = new Set(this.tools.map((t) => t.id));
+    if (ids.size !== this.tools.length) {
+      throw new TypeError("mountDrawingApp: two tools have the same id");
+    }
+    this.labels = resolveLabels(options.lang, options.labels);
+    this.colors = choices(options.colors ?? defaultColors(this.labels));
+    this.widths = choices(options.widths ?? defaultWidths(this.labels));
+    const first = this.tools[0];
+    if (!first) throw new TypeError("mountDrawingApp: `tools` has no tool");
+    this.#tool = this.#find(options.tool ?? first.id);
+    drawing.color = options.color ?? this.colors[0]?.value ?? "#1f2328";
+    drawing.fill = options.fill ?? null;
+    drawing.lineWidth =
+      options.width ?? this.widths[Math.floor((this.widths.length - 1) / 2)]?.value ?? 5;
+    this.#makeTool();
+  }
+
+  get tool(): string {
+    return this.#tool.id;
+  }
+
+  get color(): string {
+    return this.drawing.color;
+  }
+
+  get fill(): string | null {
+    return this.drawing.fill;
+  }
+
+  get width(): number {
+    return this.drawing.lineWidth;
+  }
+
+  get recentColors(): readonly string[] {
+    return this.#recent;
+  }
+
+  get disabled(): boolean {
+    return this.#disabled;
+  }
+
+  set disabled(value: boolean) {
+    if (this.#destroyed || value === this.#disabled) return;
+    this.#disabled = value;
+    if (value) this.drawing.tool = null;
+    else this.#makeTool();
+    this.#changed();
+  }
+
+  setTool(id: string): void {
+    if (this.#destroyed || this.#disabled) return;
+    const next = this.#find(id);
+    if (next === this.#tool) return;
+    this.#tool = next;
+    if (!next.selects) this.drawing.select(null);
+    this.#makeTool();
+    this.#changed();
+  }
+
+  setColor(color: string, options?: { readonly live?: boolean }): void {
+    this.#setStyle({ strokeStyle: color }, () => {
+      this.drawing.color = color;
+    });
+    this.#remember(color, options);
+  }
+
+  setFill(fill: string | null, options?: { readonly live?: boolean }): void {
+    this.#setStyle(
+      { fillStyle: fill ?? undefined },
+      () => {
+        this.drawing.fill = fill;
+      },
+      () =>
+        this.tools.find(
+          (t) => t.paints && (t.id === "rect" || t.id === "roundRect" || t.id === "ellipse"),
+        ) ?? this.tools.find((t) => t.paints),
+    );
+    if (fill !== null) this.#remember(fill, options);
+  }
+
+  setWidth(width: number): void {
+    this.#setStyle({ lineWidth: width }, () => {
+      this.drawing.lineWidth = width;
+    });
+  }
+
+  watch(listener: () => void): () => void {
+    const call = () => listener();
+    this.addEventListener("change", call);
+    this.drawing.addEventListener("change", call);
+    this.drawing.addEventListener("select", call);
+    const stop = () => {
+      this.removeEventListener("change", call);
+      this.drawing.removeEventListener("change", call);
+      this.drawing.removeEventListener("select", call);
+      this.#stops.delete(stop);
+    };
+    this.#stops.add(stop);
+    listener();
+    return stop;
+  }
+
+  destroy(): void {
+    this.#destroyed = true;
+    for (const stop of [...this.#stops]) stop();
+  }
+
+  #remember(color: string, options?: { readonly live?: boolean }): void {
+    if (
+      this.#destroyed ||
+      this.#disabled ||
+      options?.live ||
+      this.colors.some((c) => sameColor(c.value, color))
+    ) {
+      return;
+    }
+    const rest = this.#recent.filter((c) => !sameColor(c, color));
+    this.#recent = [color, ...rest].slice(0, RECENT_COLORS);
+    this.#changed();
+  }
+
+  #setStyle(
+    style: { strokeStyle?: string; fillStyle?: string; lineWidth?: number },
+    setCurrent: () => void,
+    pickPainter = () => this.tools.find((t) => t.paints),
+  ): void {
+    if (this.#destroyed || this.#disabled) return;
+    const selected = this.drawing.selected;
+    if (selected) {
+      this.drawing.update(selected, { style });
+      return;
+    }
+    setCurrent();
+    const painter = this.#tool.paints ? undefined : pickPainter();
+    if (painter) {
+      this.#tool = painter;
+      this.#makeTool();
+    }
+    this.#changed();
+  }
+
+  #find(id: string): ToolDef {
+    const tool = this.tools.find((t) => t.id === id);
+    if (!tool) throw new TypeError(`mountDrawingApp: no tool has the id "${id}"`);
+    return tool;
+  }
+
+  #makeTool(): void {
+    if (this.#disabled) return;
+    const context: ToolContext = { reach };
+    this.drawing.tool = this.#tool.make(context);
+  }
+
+  #changed(): void {
+    this.dispatchEvent(new Event("change"));
+  }
+}
+
+/**
+ * Makes an editor for a drawing of path2draw, and gives the drawing the first tool.
+ */
+export function createEditor(drawing: Drawing, options: EditorOptions): Editor {
+  return new DrawingEditor(drawing, options);
+}

@@ -1,0 +1,124 @@
+:root {
+  color-scheme: light dark;
+  --page: #f1f3f5;
+  --card: #fff;
+  --text: #1f2328;
+  --muted: #59636e;
+  --line: #d0d7de;
+  --link: #1971c2;
+  --accent: #1c7ed6;
+  --code: #e6e9ec;
+  font-family: system-ui, sans-serif;
+  font-size: 15px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #15171a;
+    --card: #1d2024;
+    --text: #e6e8eb;
+    --muted: #a3acb5;
+    --line: #3b424a;
+    --link: #74c0fc;
+    --accent: #4dabf7;
+    --code: #22262b;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.page > header {
+  margin-bottom: 12px;
+}
+
+.back {
+  font-size: 0.9rem;
+}
+
+h1 {
+  margin: 4px 0 2px;
+  font-size: 1.35rem;
+  letter-spacing: -0.01em;
+}
+
+.lead {
+  margin: 0;
+  color: var(--muted);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+}
+
+a {
+  color: var(--link);
+}
+
+code {
+  padding: 0 0.25em;
+  border-radius: 4px;
+  background: var(--code);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.button[aria-pressed="true"],
+.button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* The box that mountDrawingApp fills */
+.app {
+  height: clamp(360px, calc(100dvh - 200px), 640px);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.status {
+  min-height: 1.5em;
+  margin: 8px 0;
+  color: var(--muted);
+}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Zoom and resize · path2draw examples</title>
+    <meta
+      name="description"
+      content="path2draw with a zoom of your own (buttons, pinch, Ctrl and wheel) and corner handles that resize a shape."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .toolbar #reset {
+        min-width: 4.5em;
+      }
+      #board {
+        display: block;
+        width: min(100%, calc((100dvh - 230px) * 4 / 3));
+        min-width: 280px;
+        aspect-ratio: 4 / 3;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--line);
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Zoom and resize</h1>
+        <p class="lead">
+          Zoom with buttons of your own, a pinch or Ctrl or ⌘ and the wheel. With the Move tool, press a shape and drag a
+          corner to resize it.
+        </p>
+        <p class="meta">
+          <code>path2draw</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/examples/zoom-and-resize">Source</a>
+        </p>
+      </header>
+      <main>
+        <div class="toolbar">
+          <button class="button" type="button" id="pen" aria-pressed="true">Pen</button>
+          <button class="button" type="button" id="move" aria-pressed="false">Move</button>
+          <button class="button" type="button" id="zoom-out" aria-label="Zoom out">−</button>
+          <button class="button" type="button" id="reset" title="Back to 100%">100%</button>
+          <button class="button" type="button" id="zoom-in" aria-label="Zoom in">+</button>
+          <button class="button" type="button" id="undo">Undo</button>
+        </div>
+        <canvas id="board"></canvas>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

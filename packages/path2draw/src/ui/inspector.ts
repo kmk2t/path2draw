@@ -1,0 +1,914 @@
+import { isValidationError, type PathStyle } from "../index.ts";
+import { createColorControl } from "./color-control.ts";
+import type { Editor } from "./editor.ts";
+import {
+  buildBoxPath,
+  type Cmd,
+  canToggleClosed,
+  detectBoxShape,
+  moveAnchor,
+  moveControl,
+  parsePath,
+  scalePath,
+  serializePath,
+  toggleClosedPath,
+} from "./path-geometry.ts";
+import { createSvgIcon, type SvgChild } from "./svg.ts";
+
+interface Shape {
+  readonly path: Path2D;
+  readonly style: PathStyle;
+  readonly d: string | undefined;
+  readonly transform: DOMMatrix;
+  readonly bounds: DOMRectReadOnly | null;
+}
+
+interface Section {
+  readonly element: HTMLElement;
+  fitsKindOf?(shape: Shape): boolean;
+  fill(shape: Shape): void;
+  reset?(): void;
+  stop?(): void;
+}
+
+interface Env {
+  readonly editor: Editor;
+  readonly id: string;
+  readonly colors: WeakMap<Path2D, { strokeStyle?: string; fillStyle?: string }>;
+  readonly advancedColor: boolean;
+  shape(): Shape | null;
+  restyle(style: PathStyle): void;
+}
+
+export interface Inspector {
+  readonly element: HTMLElement;
+  update(name: string): void;
+  destroy(): void;
+}
+
+const CHECK_AFTER = 150;
+let inspectors = 0;
+
+const el = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string,
+): HTMLElementTagNameMap[K] => {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+
+const row = (...children: HTMLElement[]) => {
+  const div = el("div", "p2d-inspector-row");
+  div.append(...children);
+  return div;
+};
+
+function textField<K extends "input" | "textarea">(tag: K, id: string) {
+  const field = el(tag);
+  field.spellcheck = false;
+  field.setAttribute("autocapitalize", "off");
+  const line = el("p", "p2d-inspector-error");
+  line.id = id;
+  line.setAttribute("aria-live", "polite");
+  const say = (message: string | null) => {
+    line.textContent = message;
+    for (const [name, value] of [
+      ["aria-invalid", "true"],
+      ["aria-describedby", id],
+    ] as const) {
+      if (message === null) field.removeAttribute(name);
+      else field.setAttribute(name, value);
+    }
+  };
+  return { field, line, say };
+}
+
+type ColorKey = "strokeStyle" | "fillStyle";
+
+const OTHER: Record<ColorKey, ColorKey> = { strokeStyle: "fillStyle", fillStyle: "strokeStyle" };
+
+function colorSection(env: Env, key: ColorKey): Section {
+  const { editor, id } = env;
+  const { labels } = editor;
+  const other = OTHER[key];
+  const name = el("span", "", key === "fillStyle" ? labels.fill : labels.lineColor);
+  name.id = `${id}-${key}`;
+
+  const none = el("input");
+  none.type = "checkbox";
+  const noneLabel = el("label", "p2d-inspector-none");
+  noneLabel.append(none, labels.none);
+
+  const restore = (shape: Shape) =>
+    env.colors.get(shape.path)?.[key] ?? shape.style[other] ?? editor.color;
+
+  const control = createColorControl({
+    id: `${id}-${key}-color`,
+    label: key === "fillStyle" ? labels.fill : labels.lineColor,
+    labels,
+    mode: "field",
+    editor,
+    advanced: env.advancedColor,
+    onCommit: (color) => {
+      if (!env.shape() || editor.disabled) return;
+      if (key === "fillStyle") editor.setFill(color);
+      else editor.setColor(color);
+    },
+    onClear() {
+      if (env.shape()?.style[other] === undefined) control.setError(labels.needStrokeOrFill);
+      else env.restyle({ [key]: undefined });
+    },
+  });
+  none.onchange = () => {
+    const shape = env.shape();
+    if (shape) env.restyle({ [key]: none.checked ? undefined : restore(shape) });
+  };
+
+  const line1 = row(name, noneLabel, control.element);
+  line1.setAttribute("role", "group");
+  line1.setAttribute("aria-labelledby", name.id);
+
+  return {
+    element: line1,
+    fill(shape) {
+      const value = shape.style[key];
+      if (value !== undefined) {
+        env.colors.set(shape.path, { ...env.colors.get(shape.path), [key]: value });
+      }
+      control.sync(value, restore(shape), false);
+      none.checked = value === undefined;
+      const last = value !== undefined && shape.style[other] === undefined;
+      none.disabled = last;
+      none.title = noneLabel.title = last ? labels.needStrokeOrFill : "";
+    },
+  };
+}
+
+type NumberKey = "lineWidth" | "lineDashOffset" | "miterLimit";
+
+const NUMBERS: Record<NumberKey, { fallback: number; min: string | null }> = {
+  lineWidth: { fallback: 1, min: "0" },
+  lineDashOffset: { fallback: 0, min: null },
+  miterLimit: { fallback: 10, min: "0.1" },
+};
+
+function numberSection(
+  env: Env,
+  key: NumberKey,
+  label: string,
+  off: (style: PathStyle) => boolean,
+): Section {
+  const { fallback, min } = NUMBERS[key];
+  const input = el("input");
+  input.type = "number";
+  if (min !== null) input.min = min;
+  input.step = "any";
+  input.id = `${env.id}-${key}`;
+  const name = el("label", "", label);
+  name.htmlFor = input.id;
+  let shown = "";
+  const commit = () => {
+    const value = Number(input.value);
+    if (input.value === shown) return;
+    const fits =
+      key === "lineDashOffset" ? Math.abs(value) < Infinity : value > 0 && value < Infinity;
+    if (input.value.trim() !== "" && fits) {
+      env.restyle({ [key]: key !== "lineWidth" && value === fallback ? undefined : value });
+    } else input.value = shown;
+  };
+  input.onchange = commit;
+  input.onkeydown = (event) => {
+    if (event.key === "Enter") commit();
+  };
+  return {
+    element: row(name, input),
+    fill({ style }) {
+      shown = String(Math.round((style[key] ?? fallback) * 100) / 100);
+      input.value = shown;
+      input.disabled = off(style);
+    },
+  };
+}
+
+const strokeOff = ({ strokeStyle }: PathStyle) => strokeStyle === undefined;
+
+const PRESETS = {
+  solid: [],
+  dashed: [8, 4],
+  dotted: [2, 4],
+  dashDot: [10, 4, 2, 4],
+} as const;
+
+const same = (a: readonly number[], b: readonly number[]) =>
+  a.length === b.length && a.every((n, i) => n === b[i]);
+
+function dashSection(env: Env): Section {
+  const { labels } = env.editor;
+  const select = el("select");
+  select.id = `${env.id}-dash`;
+  const name = el("label", "", labels.dash);
+  name.htmlFor = select.id;
+  const choices: [string, string][] = [
+    ["solid", labels.dashSolid],
+    ["dashed", labels.dashDashed],
+    ["dotted", labels.dashDotted],
+    ["dashDot", labels.dashDot],
+    ["custom", labels.dashCustom],
+  ];
+  for (const [value, text] of choices) select.append(new Option(text, value));
+  const { field: text, line, say } = textField("input", `${env.id}-dash-error`);
+  text.setAttribute("aria-label", `${labels.dash}: ${labels.dashCustom}`);
+  text.placeholder = "8, 4";
+
+  let current: readonly number[] = [];
+  const setDash = (dash: readonly number[]) =>
+    env.restyle(
+      dash.length ? { lineDash: dash } : { lineDash: undefined, lineDashOffset: undefined },
+    );
+  const commit = () => {
+    const parts = text.value.split(/[\s,]+/).filter(Boolean);
+    const dash = parts.map(Number);
+    if (!dash.every((n) => n >= 0 && n < Infinity)) return say(labels.invalidDash);
+    say(null);
+    if (same(dash, current)) text.value = current.join(", ");
+    else setDash(dash);
+  };
+  const revert = () => {
+    text.value = current.join(", ");
+    say(null);
+  };
+  select.onchange = () => {
+    const preset = PRESETS[select.value as keyof typeof PRESETS];
+    if (preset) setDash(preset);
+    else text.focus();
+  };
+  text.onchange = commit;
+  text.onkeydown = (event) => {
+    if (event.isComposing) return;
+    if (event.key === "Enter") commit();
+    else if (event.key === "Escape") revert();
+    else return;
+    event.preventDefault();
+  };
+
+  const wrap = el("div");
+  wrap.append(row(name, select, text), line);
+  return {
+    element: wrap,
+    fill({ style }) {
+      current = style.lineDash ?? [];
+      const preset = Object.entries(PRESETS).find(([, dash]) => same(dash, current));
+      select.value = preset?.[0] ?? "custom";
+      revert();
+      select.disabled = text.disabled = strokeOff(style);
+    },
+  };
+}
+
+const capIcon = (cap: string): SvgChild[] => [
+  ["path", { d: "M7 12h10", "stroke-width": "7", "stroke-linecap": cap }],
+  ["path", { d: "M7 5v14M17 5v14", "stroke-width": "1", opacity: "0.6" }],
+];
+
+const joinIcon = (join: string): SvgChild[] => [
+  [
+    "path",
+    {
+      d: "M5 20 12 5l7 15",
+      "stroke-width": "4.5",
+      "stroke-linecap": "butt",
+      "stroke-linejoin": join,
+    },
+  ],
+];
+
+const ruleIcon = (rule: string): SvgChild[] => [
+  [
+    "path",
+    { d: "M3 3h18v18H3zM8 8h8v8H8z", fill: "currentColor", "fill-rule": rule, stroke: "none" },
+  ],
+];
+
+type SegKey = "lineCap" | "lineJoin" | "fillRule";
+
+function segmentSection(
+  env: Env,
+  key: SegKey,
+  label: string,
+  choices: readonly (readonly [value: string, name: string, icon: SvgChild[]])[],
+  off: (style: PathStyle) => boolean,
+): Section {
+  const name = el("span", "", label);
+  name.id = `${env.id}-${key}`;
+  const group = el("div", "p2d-seg");
+  const radios = choices.map(([value, text, icon], i) => {
+    const item = el("label", "p2d-seg-item");
+    const radio = el("input", "p2d-radio");
+    radio.type = "radio";
+    radio.name = name.id;
+    radio.value = value;
+    radio.onchange = () => env.restyle({ [key]: i ? value : undefined } as PathStyle);
+    const face = el("span", "p2d-seg-face");
+    face.append(createSvgIcon(...icon), text);
+    item.append(radio, face);
+    group.append(item);
+    return radio;
+  });
+  const line = row(name, group);
+  line.setAttribute("role", "radiogroup");
+  line.setAttribute("aria-labelledby", name.id);
+  return {
+    element: line,
+    fill({ style }) {
+      const value = style[key] ?? (choices[0] as (typeof choices)[number])[0];
+      for (const radio of radios) {
+        radio.checked = radio.value === value;
+        radio.disabled = off(style);
+      }
+    },
+  };
+}
+
+function styleDetailsSection(env: Env): Section {
+  const { labels } = env.editor;
+  const element = el("details", "p2d-inspector-details");
+  element.dataset.section = "style";
+  const body = el("div", "p2d-inspector-body");
+  const sections: Section[] = [
+    dashSection(env),
+    numberSection(
+      env,
+      "lineDashOffset",
+      labels.dashOffset,
+      (s) => strokeOff(s) || !s.lineDash?.length,
+    ),
+    segmentSection(
+      env,
+      "lineCap",
+      labels.lineCap,
+      [
+        ["butt", labels.capButt, capIcon("butt")],
+        ["round", labels.capRound, capIcon("round")],
+        ["square", labels.capSquare, capIcon("square")],
+      ],
+      strokeOff,
+    ),
+    segmentSection(
+      env,
+      "lineJoin",
+      labels.lineJoin,
+      [
+        ["miter", labels.joinMiter, joinIcon("miter")],
+        ["round", labels.joinRound, joinIcon("round")],
+        ["bevel", labels.joinBevel, joinIcon("bevel")],
+      ],
+      strokeOff,
+    ),
+    numberSection(
+      env,
+      "miterLimit",
+      labels.miterLimit,
+      (s) => strokeOff(s) || (s.lineJoin ?? "miter") !== "miter",
+    ),
+    segmentSection(
+      env,
+      "fillRule",
+      labels.fillRule,
+      [
+        ["nonzero", labels.fillNonzero, ruleIcon("nonzero")],
+        ["evenodd", labels.fillEvenodd, ruleIcon("evenodd")],
+      ],
+      ({ fillStyle }) => fillStyle === undefined,
+    ),
+  ];
+  body.append(...sections.map((section) => section.element));
+  element.append(el("summary", "", labels.styleDetails), body);
+  return {
+    element,
+    fill(shape) {
+      for (const section of sections) section.fill(shape);
+    },
+  };
+}
+
+function opacitySection(env: Env): Section {
+  const input = el("input", "p2d-inspector-range");
+  input.type = "range";
+  input.min = "0";
+  input.max = "100";
+  input.step = "1";
+  input.id = `${env.id}-opacity`;
+  const name = el("label", "", env.editor.labels.opacity);
+  name.htmlFor = input.id;
+  const output = el("output", "p2d-inspector-value");
+  output.htmlFor = input.id;
+  let shown = 100;
+  const show = (percent: number) => {
+    output.value = `${percent}%`;
+    input.setAttribute("aria-valuetext", output.value);
+  };
+  input.oninput = () => show(Math.round(Number(input.value)));
+  input.onchange = () => {
+    const percent = Math.round(Number(input.value));
+    if (percent === shown) return;
+    env.restyle({ globalAlpha: percent === 100 ? undefined : percent / 100 });
+  };
+  return {
+    element: row(name, input, output),
+    fill({ style }) {
+      shown = Math.round((style.globalAlpha ?? 1) * 100);
+      input.value = String(shown);
+      show(shown);
+    },
+  };
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+const LINK_ICON: SvgChild[] = [
+  "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1",
+  "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+];
+
+function numberCell(
+  id: string,
+  name: string,
+  valid: (value: number) => boolean,
+  apply: (value: number) => void,
+  min?: string,
+) {
+  const input = el("input");
+  input.type = "number";
+  input.step = "any";
+  input.id = id;
+  if (min) input.min = min;
+  const label = el("label", "", name);
+  label.htmlFor = id;
+  const cell = el("div", "p2d-inspector-cell");
+  cell.append(label, input);
+  const commit = () => {
+    const text = input.value;
+    if (text === input.defaultValue) return;
+    const value = Number(text);
+    if (text.trim() !== "" && Number.isFinite(value) && valid(value)) apply(value);
+    input.value = input.defaultValue;
+  };
+  input.onchange = commit;
+  input.onkeydown = (event) => {
+    if (event.key === "Enter") commit();
+  };
+  const show = (value: number) => {
+    input.defaultValue = String(round2(value));
+    input.value = input.defaultValue;
+  };
+  return { cell, input, show };
+}
+
+function openShape(env: Env) {
+  const shape = env.shape();
+  const commands = shape?.d === undefined ? null : parsePath(shape.d);
+  return shape && commands && !env.editor.disabled ? { shape, commands } : null;
+}
+
+type GeometryKey = "x" | "y" | "width" | "height" | "radius";
+
+function geometrySection(env: Env): Section {
+  const { editor, id } = env;
+  const { drawing, labels } = editor;
+  const element = el("details", "p2d-inspector-details");
+  element.dataset.section = "geometry";
+  const body = el("div", "p2d-inspector-body p2d-inspector-geometry");
+  element.append(el("summary", "", labels.positionAndSize), body);
+
+  const fields = {} as Record<GeometryKey, HTMLInputElement>;
+  const cells = {} as Record<GeometryKey, HTMLElement>;
+  const shows = {} as Record<GeometryKey, (value: number) => void>;
+  const lock = el("button", "p2d-button p2d-lock");
+  lock.type = "button";
+  lock.setAttribute("aria-pressed", "true");
+  lock.setAttribute("aria-label", labels.lockAspect);
+  lock.title = labels.lockAspect;
+  const icon = el("span", "p2d-icon");
+  icon.append(createSvgIcon(...LINK_ICON));
+  lock.append(icon);
+  lock.onclick = () =>
+    lock.setAttribute("aria-pressed", String(lock.getAttribute("aria-pressed") !== "true"));
+
+  const open = () => {
+    const found = openShape(env);
+    return found?.shape.bounds ? { ...found, bounds: found.shape.bounds } : null;
+  };
+  const move = (axis: "x" | "y") => (value: number) => {
+    const found = open();
+    if (!found) return;
+    const by = value - found.bounds[axis];
+    const [dx, dy] = axis === "x" ? [by, 0] : [0, by];
+    drawing.update(found.shape.path, {
+      transform: new DOMMatrix().translate(dx, dy).multiply(found.shape.transform),
+    });
+  };
+  const resize = (axis: "width" | "height") => (value: number) => {
+    const found = open();
+    if (!found) return;
+    const { bounds, commands, shape } = found;
+    let [width, height] = [bounds.width, bounds.height];
+    if (lock.getAttribute("aria-pressed") === "true" && width > 0 && height > 0) {
+      const scale = Math.max(value / bounds[axis], 1 / width, 1 / height);
+      [width, height] = [width * scale, height * scale];
+    } else if (axis === "width") width = value;
+    else height = value;
+    const box = detectBoxShape(commands);
+    const next = box
+      ? buildBoxPath(box.kind, bounds.x, bounds.y, width, height, box.radius)
+      : scalePath(
+          commands,
+          bounds.x,
+          bounds.y,
+          bounds.width > 0 ? width / bounds.width : 1,
+          bounds.height > 0 ? height / bounds.height : 1,
+        );
+    drawing.update(shape.path, { shape: serializePath(next) });
+  };
+  const round = (value: number) => {
+    const found = open();
+    const box = found && detectBoxShape(found.commands);
+    if (!found || !box || box.kind === "ellipse") return;
+    const { x, y, width, height } = box;
+    const kind = value > 0 ? "roundRect" : "rect";
+    drawing.update(found.shape.path, {
+      shape: serializePath(buildBoxPath(kind, x, y, width, height, value)),
+    });
+  };
+
+  const make = (
+    key: GeometryKey,
+    name: string,
+    valid: (value: number) => boolean,
+    apply: (value: number) => void,
+  ) => {
+    const min = key === "x" || key === "y" ? undefined : key === "radius" ? "0" : "1";
+    const { cell, input, show } = numberCell(`${id}-${key}`, name, valid, apply, min);
+    fields[key] = input;
+    cells[key] = cell;
+    shows[key] = show;
+    return cell;
+  };
+  const any = () => true;
+  const atLeast1 = (value: number) => value >= 1;
+  const row2 = (...children: HTMLElement[]) => {
+    const div = el("div", "p2d-inspector-pair");
+    div.append(...children);
+    return div;
+  };
+  body.append(
+    row2(make("x", "X", any, move("x")), make("y", "Y", any, move("y"))),
+    row2(
+      make("width", "W", atLeast1, resize("width")),
+      make("height", "H", atLeast1, resize("height")),
+      lock,
+    ),
+    make("radius", labels.cornerRadius, (value) => value >= 0, round),
+  );
+
+  const show = (key: GeometryKey, value: number) => shows[key](value);
+  return {
+    element,
+    fitsKindOf: ({ bounds }) => bounds !== null,
+    fill({ bounds, d }) {
+      if (!bounds) return;
+      show("x", bounds.x);
+      show("y", bounds.y);
+      show("width", bounds.width);
+      show("height", bounds.height);
+      fields.width.disabled = bounds.width <= 0;
+      fields.height.disabled = bounds.height <= 0;
+      lock.disabled = fields.width.disabled || fields.height.disabled;
+      const commands = d === undefined ? null : parsePath(d);
+      const box = commands && detectBoxShape(commands);
+      const rounds = box?.kind === "rect" || box?.kind === "roundRect";
+      cells.radius.hidden = !rounds;
+      if (box && rounds) show("radius", box.radius);
+    },
+  };
+}
+
+const MAX_POINTS = 30;
+
+interface PointPair {
+  readonly names: readonly [string, string];
+  readonly at: number;
+  readonly edit: (commands: readonly Cmd[], index: number, x: number, y: number) => Cmd[] | null;
+}
+
+const anchor: PointPair = { names: ["X", "Y"], at: -2, edit: moveAnchor };
+const control = (names: PointPair["names"], which: 1 | 2): PointPair => ({
+  names,
+  at: which * 2 - 1,
+  edit: (commands, index, x, y) => moveControl(commands, index, which, x, y),
+});
+
+const PAIRS: Readonly<Record<string, readonly PointPair[]>> = {
+  M: [anchor],
+  L: [anchor],
+  Q: [anchor, control(["Q X", "Q Y"], 1)],
+  C: [anchor, control(["C1 X", "C1 Y"], 1), control(["C2 X", "C2 Y"], 2)],
+  A: [anchor, control(["RX", "RY"], 1)],
+};
+
+function pointsSection(env: Env) {
+  const { editor, id } = env;
+  const { drawing, labels } = editor;
+  const element = el("details", "p2d-inspector-details");
+  element.dataset.section = "points";
+  const list = el("div", "p2d-points");
+  const more = el("button", "p2d-button p2d-points-all");
+  more.type = "button";
+  element.append(el("summary", "", labels.points), list, more);
+
+  let all = false;
+  let key = "";
+  let commands: readonly Cmd[] = [];
+  let syncs: { index: number; sync(cmd: Cmd): void }[] = [];
+
+  const rowOf = (index: number, n: number) => {
+    const cmd = commands[index] as Cmd;
+    const group = el("div", "p2d-point");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", `${cmd[0]} ${n + 1}`);
+    const badge = el("span", "p2d-point-kind", cmd[0]);
+    badge.setAttribute("aria-hidden", "true");
+    const grid = el("div", "p2d-point-grid");
+    group.append(badge, grid);
+    const shows: ((cmd: Cmd) => void)[] = [];
+    for (const [p, { names, at, edit }] of (PAIRS[cmd[0]] ?? []).entries()) {
+      for (const axis of [0, 1] as const) {
+        const radius = cmd[0] === "A" && p > 0;
+        const { cell, show } = numberCell(
+          `${id}-pt${index}-${p}-${axis}`,
+          names[axis],
+          (value) => !radius || value > 0,
+          (value) => {
+            const found = openShape(env);
+            const now = found?.commands[index];
+            if (!found || !now) return;
+            const start = at < 0 ? now.length + at : at;
+            const pair = [now[start] as number, now[start + 1] as number];
+            pair[axis] = value;
+            const next = edit(found.commands, index, pair[0] as number, pair[1] as number);
+            const d = next && serializePath(next);
+            if (d && d !== found.shape.d) drawing.update(found.shape.path, { shape: d });
+          },
+          radius ? "0.01" : undefined,
+        );
+        grid.append(cell);
+        shows.push((now) => show(now[(at < 0 ? now.length + at : at) + axis] as number));
+      }
+    }
+    syncs.push({
+      index,
+      sync(now) {
+        for (const show of shows) show(now);
+      },
+    });
+    return group;
+  };
+
+  const render = (focusRow?: number) => {
+    const draws = commands.flatMap(([letter], i) => (letter === "Z" ? [] : [i]));
+    const shown = all ? draws : draws.slice(0, MAX_POINTS);
+    const next = `${all}${commands.map(([letter]) => letter).join("")}`;
+    if (next !== key) {
+      key = next;
+      syncs = [];
+      list.replaceChildren(...shown.map((index, n) => rowOf(index, n)));
+    }
+    for (const { index, sync } of syncs) sync(commands[index] as Cmd);
+    more.hidden = all || draws.length <= MAX_POINTS;
+    more.textContent = labels.showAllPoints.replace("{count}", String(draws.length));
+    if (focusRow !== undefined) list.children[focusRow]?.querySelector("input")?.focus();
+  };
+  more.onclick = () => {
+    all = true;
+    render(MAX_POINTS);
+  };
+
+  return {
+    element,
+    reset() {
+      all = false;
+    },
+    fill(next: readonly Cmd[]) {
+      commands = next;
+      render();
+    },
+  };
+}
+
+interface Problem {
+  readonly index: number;
+  readonly message: string;
+}
+
+function problemOf(
+  issue: { readonly offset?: number; readonly message: string } | undefined,
+): Problem {
+  if (!issue) return { index: 0, message: "" };
+  return { index: issue.offset ?? 0, message: issue.message };
+}
+
+function pathSection(env: Env): Section {
+  const { editor, id } = env;
+  const { drawing, labels } = editor;
+  const element = el("details");
+  element.dataset.section = "path";
+  const { field: text, line, say } = textField("textarea", `${id}-d-error`);
+  text.rows = 4;
+  text.setAttribute("aria-label", labels.pathData);
+  const actions = el("div", "p2d-inspector-actions");
+  const points = pointsSection(env);
+  const quick = el("div", "p2d-inspector-actions");
+  const toggle = el("button", "p2d-button");
+  const edit = el("button", "p2d-button p2d-edit-points", labels.editPoints);
+  edit.hidden = !editor.tools.some((t) => t.id === "edit");
+  quick.append(toggle, edit);
+  toggle.type = edit.type = "button";
+  toggle.onclick = () => {
+    const found = openShape(env);
+    const next = found && toggleClosedPath(found.commands);
+    if (found && next) drawing.update(found.shape.path, { shape: serializePath(next) });
+  };
+  edit.onclick = () => editor.setTool("edit");
+  const unwatch = editor.watch(() => {
+    edit.setAttribute("aria-pressed", String(editor.tool === "edit"));
+  });
+  element.append(el("summary", "", labels.pathData), quick, points.element, text, line, actions);
+
+  let shown = "";
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const problem = (d: string): Problem | null => {
+    if (!d.trim()) return { index: 0, message: "path data must start with M or m" };
+    try {
+      drawing.preview(d);
+      drawing.preview(null);
+      return null;
+    } catch (e) {
+      if (!isValidationError(e)) throw e;
+      return problemOf(e.issues[0]);
+    }
+  };
+  const report = (found: Problem | null) =>
+    say(
+      found &&
+        labels.invalidPath
+          .replace("{at}", String(found.index + 1))
+          .replace("{reason}", found.message),
+    );
+  const check = () => {
+    clearTimeout(timer);
+    const found = problem(text.value);
+    report(found);
+    return found;
+  };
+  const apply = (fromKey?: boolean) => {
+    const shape = env.shape();
+    const found = check();
+    if (found && fromKey) text.setSelectionRange(found.index, found.index);
+    if (found || !shape || text.value === shown || editor.disabled) return;
+    try {
+      drawing.update(shape.path, { shape: text.value });
+    } catch (e) {
+      if (!isValidationError(e)) throw e;
+      report(problemOf(e.issues[0]));
+    }
+  };
+  const revert = () => {
+    clearTimeout(timer);
+    text.value = shown;
+    say(null);
+  };
+
+  text.oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(check, CHECK_AFTER);
+  };
+  text.onchange = () => apply();
+  text.onkeydown = (event) => {
+    if (event.isComposing) return;
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) apply(true);
+    else if (event.key === "Escape") revert();
+    else return;
+    event.preventDefault();
+  };
+  for (const [name, act] of [
+    [labels.apply, () => apply(true)],
+    [labels.revert, revert],
+  ] as const) {
+    const b = el("button", "p2d-button", name);
+    b.type = "button";
+    b.onmousedown = (event) => event.preventDefault();
+    b.onclick = act;
+    actions.append(b);
+  }
+
+  return {
+    element,
+    fitsKindOf: ({ d }) => d !== undefined,
+    fill({ d }) {
+      shown = d ?? "";
+      revert();
+      const commands = d === undefined ? null : parsePath(d);
+      points.fill(commands ?? []);
+      points.element.hidden = !commands;
+      const closable = commands !== null && canToggleClosed(commands);
+      toggle.hidden = !closable;
+      if (closable)
+        toggle.textContent = commands.at(-1)?.[0] === "Z" ? labels.openPath : labels.closePath;
+      quick.hidden = toggle.hidden && edit.hidden;
+    },
+    reset: points.reset,
+    stop() {
+      clearTimeout(timer);
+      unwatch();
+    },
+  };
+}
+
+export function makeInspector(editor: Editor, advancedColor = true): Inspector {
+  const { drawing } = editor;
+  const id = `p2d-inspector-${++inspectors}`;
+  const element = el("fieldset", "p2d-inspector");
+  const title = el("legend");
+  element.append(title);
+  element.hidden = true;
+
+  let shape: Shape | null = null;
+  let seen = "";
+  let named = "";
+  const showAll = (on: Shape) => {
+    for (const section of sections) {
+      const fits = section.fitsKindOf?.(on) ?? true;
+      section.element.hidden = !fits;
+      if (fits) section.fill(on);
+    }
+  };
+  const env: Env = {
+    editor,
+    id,
+    colors: new WeakMap(),
+    advancedColor,
+    shape: () => shape,
+    restyle(style) {
+      if (!shape || editor.disabled) return;
+      try {
+        drawing.update(shape.path, { style });
+      } catch (e) {
+        if (!isValidationError(e)) throw e;
+        showAll(shape);
+      }
+    },
+  };
+  const sections: Section[] = [
+    colorSection(env, "strokeStyle"),
+    colorSection(env, "fillStyle"),
+    numberSection(env, "lineWidth", env.editor.labels.width, strokeOff),
+    opacitySection(env),
+    styleDetailsSection(env),
+    geometrySection(env),
+    pathSection(env),
+  ];
+  for (const section of sections) element.append(section.element);
+
+  return {
+    element,
+    update(name) {
+      const path = drawing.selected;
+      const now = path && drawing.get(path);
+      element.disabled = editor.disabled;
+      element.hidden = !now;
+      if (!path || !now) {
+        shape = null;
+        named = "";
+        return;
+      }
+      title.textContent = name;
+      const { style, d, transform, bounds } = now;
+      const key = JSON.stringify([style, d, transform.toString(), bounds]);
+      if (path === shape?.path && key === seen) return;
+      shape = { path, style, d, transform, bounds };
+      seen = key;
+      if (name !== named) {
+        named = name;
+        for (const section of sections) section.reset?.();
+      }
+      showAll(shape);
+    },
+    destroy() {
+      for (const section of sections) section.stop?.();
+      element.remove();
+    },
+  };
+}

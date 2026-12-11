@@ -1,0 +1,31 @@
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vite";
+
+const root = fileURLToPath(new URL(".", import.meta.url));
+const examples = join(root, "examples");
+
+export const examplePages = readdirSync(examples, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && existsSync(join(examples, entry.name, "index.html")))
+  .map((entry) => entry.name)
+  .sort();
+
+export default defineConfig({
+  root,
+  // Relative URLs, so the built page works under any path (GitHub Pages serves it under /path2draw/)
+  base: "./",
+  build: {
+    target: "es2023",
+    rollupOptions: {
+      input: {
+        index: join(root, "index.html"),
+        examples: join(root, "examples.html"),
+        "examples/index": join(examples, "index.html"),
+        ...Object.fromEntries(
+          examplePages.map((name) => [`examples/${name}`, join(examples, name, "index.html")]),
+        ),
+      },
+    },
+  },
+});

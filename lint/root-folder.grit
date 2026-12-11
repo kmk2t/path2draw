@@ -1,0 +1,8 @@
+language js
+
+// biome.json of a workspace inherits this plugin and matches its includes from the workspace,
+// so the files of packages/<package>/ and demo/ are left to the folder rule of their own biome.json.
+file(body=$body) where {
+  $filename <: not r"^.*?/(?:packages/[^/]+|demo)/.*$",
+  register_diagnostic(span=$body, message="This file is out of the folders of the root (CONTRIBUTING.md, Layout): .claude-plugin/, .github/, demo/, lint/, packages/, plugins/ and testing/. A script or a test helper of one package goes in that package.", severity="error")
+}

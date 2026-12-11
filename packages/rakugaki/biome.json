@@ -1,0 +1,21 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+  "root": false,
+  "extends": "//",
+  "files": { "includes": ["**", "!docs/example.svg"] },
+  "plugins": [
+    {
+      "path": "../../lint/folder.grit",
+      "includes": [
+        "*/**/*",
+        "!bin/**",
+        "!docs/**",
+        "!lint/**",
+        "!scripts/**",
+        "!src/**",
+        "!testing/**"
+      ]
+    },
+    { "path": "../../lint/json-place.grit", "includes": ["tsconfig.*.json"] }
+  ]
+}
