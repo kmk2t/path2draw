@@ -1,15 +1,17 @@
 // Shows what a release would ship, for the maintainer who picks the bump (patch, minor or major)
 // of the Release workflow: the pull requests merged into main since the latest tag, grouped by
-// the labels new-feature and breaking-change, the tag each bump makes, and whether CHANGELOG.md
-// names that version yet. It only reads (git and gh); it makes no tag and runs no workflow.
+// the labels new-feature and breaking-change that CI set on them, what changed for users between
+// the latest tag and main (compared as the check of the labels does), the tag each bump makes,
+// and whether CHANGELOG.md names that version yet. It points to no bump: the maintainer picks it.
+// It only reads (git and gh); it makes no tag and runs no workflow.
 //   git fetch origin main --tags
 //   node packages/path2draw/scripts/release-summary.mjs [--json]
 // The next tag is worked out as the step "Pick the next tag" of release.yml does.
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { LABEL_BREAKING, LABEL_FEATURE, readCommit, releaseLabels } from "./release-labels.mjs";
 
-export const LABEL_FEATURE = "new-feature";
-export const LABEL_BREAKING = "breaking-change";
+export { LABEL_BREAKING, LABEL_FEATURE };
 export const BUMPS = ["patch", "minor", "major"];
 const TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
 const WATCHED = [".github/workflows/release.yml", ".github/workflows/publish.yml"];
@@ -69,24 +71,16 @@ export function classify(commits, prs) {
   return groups;
 }
 
-/**
- * The bump the labels point to. It is a hint for the maintainer, who decides.
- * @returns {{ bump: string | undefined, why: string }}
- */
-export function suggest(groups) {
-  if (groups.breaking.length > 0) {
-    return {
-      bump: "major",
-      why: `${groups.breaking.length} pull request(s) are ${LABEL_BREAKING}`,
-    };
-  }
-  if (groups.feature.length > 0) {
-    return { bump: "minor", why: `${groups.feature.length} pull request(s) are ${LABEL_FEATURE}` };
-  }
-  if (groups.other.length > 0 || groups.direct.length > 0) {
-    return { bump: "patch", why: `no pull request is ${LABEL_FEATURE} or ${LABEL_BREAKING}` };
-  }
-  return { bump: undefined, why: "nothing was merged since the latest tag" };
+/** How many pull requests and commits came in, by label. It points to no bump. */
+export function counts(groups) {
+  const total = Object.values(groups).reduce((sum, list) => sum + list.length, 0);
+  if (total === 0) return "nothing was merged since the latest tag";
+  return [
+    `${groups.breaking.length} ${LABEL_BREAKING}`,
+    `${groups.feature.length} ${LABEL_FEATURE}`,
+    `${groups.other.length} with no release label`,
+    `${groups.direct.length} commit(s) of no pull request`,
+  ].join(", ");
 }
 
 /**
@@ -108,16 +102,16 @@ export function readChangelog(changelog) {
 /**
  * @param {{ repo: string, commit: string, latest: string | undefined,
  *   next: Record<string, string>, groups: ReturnType<typeof classify>,
- *   changelog: ReturnType<typeof readChangelog>, workflows: Record<string, string[]> }} result
+ *   changelog: ReturnType<typeof readChangelog>, workflows: Record<string, string[]>,
+ *   compared?: ReturnType<typeof releaseLabels> }} result
  */
 export function render(result) {
   const { groups, next, changelog } = result;
-  const { bump, why } = suggest(groups);
   const out = [
     `${result.repo}, origin/main at ${result.commit.slice(0, 7)}`,
     `latest tag: ${result.latest ?? "none (the first release)"}`,
     `next tag: ${BUMPS.map((b) => `${b} → ${next[b]}`).join(", ")}`,
-    `labels point to: ${bump ?? "nothing to release"} (${why}). The maintainer picks the bump.`,
+    `came in: ${counts(groups)}. The maintainer picks the bump.`,
   ];
   const named = BUMPS.find((b) => next[b] === `v${changelog.latest}`);
   out.push(
@@ -149,6 +143,15 @@ export function render(result) {
       const tail = others.length > 0 ? ` [${others.join(", ")}]` : "";
       out.push(`- #${item.number} ${item.title}${also}${tail}`, `  ${item.url}`);
     }
+  }
+  const compared = result.compared;
+  if (compared) {
+    out.push("", `## What changed for users since ${result.latest}, compared directly`);
+    for (const change of compared.changes) {
+      out.push(`- ${change.label ? `[${change.label}] ` : ""}${change.text}`);
+    }
+    if (compared.changes.length === 0) out.push("- nothing that the check of the labels compares");
+    for (const note of compared.notes) out.push(`- note: ${note}`);
   }
   return `${out.join("\n")}\n`;
 }
@@ -216,6 +219,7 @@ function summarize() {
     groups: classify(commits, prs),
     changelog: readChangelog(run("git", ["show", `${ref}:packages/path2draw/CHANGELOG.md`])),
     workflows,
+    compared: latest ? releaseLabels(readCommit(tagSha.get(latest)), readCommit(ref)) : undefined,
   };
 }
 

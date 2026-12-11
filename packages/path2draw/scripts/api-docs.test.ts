@@ -182,11 +182,11 @@ describe("docs/reference/", () => {
     JSON.parse(readFileSync(join(library, "package.json"), "utf8")).exports,
   );
 
-  it("has an index and one page for each entry of package.json, and nothing else", () => {
+  it("has an index, one page for each entry of package.json and the surface, and nothing else", () => {
     const pages = exportsOf.map((path) =>
       path === "." ? "path2draw.md" : `path2draw-${path.slice(2)}.md`,
     );
-    expect(readdirSync(dir).sort()).toEqual(["README.md", ...pages].sort());
+    expect(readdirSync(dir).sort()).toEqual(["README.md", "surface.md", ...pages].sort());
   });
 
   it("links only to headings and pages that are there", () => {

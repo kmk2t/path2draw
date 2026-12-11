@@ -1,12 +1,12 @@
 ---
 name: release
-description: Release path2draw for the maintainer. Lists the pull requests merged into main since the latest tag, grouped by the labels new-feature and breaking-change with their URLs, has the maintainer pick patch, minor or major, names that version in CHANGELOG.md, runs the Release workflow with that bump and checks the tag, npm and the GitHub Release. Use when asked to release, publish a new version, or "what would the next release ship?".
+description: Release path2draw for the maintainer. Lists what came in since the latest tag (the pull requests by the labels new-feature and breaking-change that CI set, and what changed for users between the tag and main), explains it, has the maintainer pick patch, minor or major without suggesting one, names that version in CHANGELOG.md, runs the Release workflow with that bump and checks the tag, npm and the GitHub Release. Use when asked to release, publish a new version, or "what would the next release ship?".
 allowed-tools: Bash, Read, Edit, AskUserQuestion
 ---
 
 # Release path2draw
 
-**The maintainer picks the version, not you and not CI.** The labels of the pull requests (`new-feature`, `breaking-change`) are hints: this skill shows them and suggests a bump, and the maintainer decides. Never run the Release with a bump the maintainer did not choose, even the suggested one. Which pull request gets which label: [CONTRIBUTING.md, Release labels](../../../CONTRIBUTING.md#release-labels). How a release works (Release → tag → Publish → npm and a GitHub Release): [CONTRIBUTING.md, Releasing](../../../CONTRIBUTING.md#releasing).
+**The maintainer judges and picks the version, not you and not CI.** CI sets the labels of the pull requests (`new-feature`, `breaking-change`) from what changed in what path2draw ships; your part is to see what came in and explain it. Do not suggest a version, do not rank the bumps, and never run the Release with a bump the maintainer did not choose. Do not add or remove the labels either: they are what the check found. What the labels mean and what the check sees: [CONTRIBUTING.md, Release labels](../../../CONTRIBUTING.md#release-labels). How a release works (Release → tag → Publish → npm and a GitHub Release): [CONTRIBUTING.md, Releasing](../../../CONTRIBUTING.md#releasing).
 
 Run every command from the root of the repository.
 
@@ -20,26 +20,40 @@ node packages/path2draw/scripts/release-summary.mjs
 It only reads (git and `gh`). It prints:
 
 - the latest tag and the tag each bump makes (`patch → v0.0.3, minor → v0.1.0, major → v1.0.0`), worked out as the step "Pick the next tag" of `release.yml` does;
-- the bump the labels point to: `major` if a pull request is `breaking-change`, `minor` if one is `new-feature`, else `patch`; "nothing to release" when nothing was merged since the latest tag (then say so and stop);
+- how many pull requests came in by label; "nothing was merged since the latest tag" when nothing was (then say so and stop);
 - whether `CHANGELOG.md` on `main` already names one of those versions;
 - `release.yml` or `publish.yml` when they changed since the latest tag (read what changed before the release; do not start a dry run of Release for it, it runs the full CI);
-- the pull requests by label, one per line with its URL, and the commits that came in without a pull request.
+- the pull requests by label, one per line with its URL, and the commits that came in without a pull request;
+- "What changed for users since <tag>, compared directly": the latest tag and `main` compared as the check of the labels does, each change with the label it points to. A pull request whose label was missed (from a fork, or a commit of no pull request) shows up here. When the tag is older than the public surface page, the library is not compared, and a note says so.
 
 `--json` prints the same as JSON.
 
-## 2. Check the labels
+## 2. See what came in
 
-Labels are added by hand and are sometimes missed. In "Other pull requests" and "Commits of no pull request", read the titles, and for one that may add something users can newly do or break what they do now, read it (`gh pr view <number>`, `git show --stat <sha>`). Adding an optional argument, option or accepted value to what exists is patch and needs no label. If one was missed, add it (`gh pr edit <number> --add-label new-feature`; a merged pull request can take a label too) and run step 1 again, or tell the maintainer in step 3.
+The check of the labels sees only the names and types of the public API, the imports, the commands and the options and exit codes of `p2d`. Read what it does not see:
+
+- For each pull request, read its title and description (`gh pr view <number>`), and for a commit of no pull request `git show --stat <sha>`. Read the diff (`gh pr diff <number>`) where the title does not say what changed for users.
+- Note what changes for users but has no line in the summary: behaviour, defaults, the output of `p2d` (`png=`, `svg=`, `strokes=`), what the app of `path2draw/ui` shows or lets users do, errors that are thrown, and fixes users will notice.
+- Note where a label and the direct comparison do not agree (a change in step 1 that no labeled pull request explains, a label whose change is gone from `main`).
+- Read `## [Unreleased]` of `packages/path2draw/CHANGELOG.md` and note what it misses.
+
+Do not decide from this what the version should be. You explain; the maintainer decides.
 
 ## 3. Have the maintainer pick the bump
 
-First write the list in your reply: the pull requests by label, one short line each with the URL (for more than ten unlabeled ones, the count and the main ones), and what you found in step 2. Then ask, with AskUserQuestion when you have it:
+First write in your reply what came in:
 
-- Question: "Release path2draw after <latest tag>: which version? (<n> new features, <m> breaking changes)".
-- Options: patch, minor and major, each with the tag it makes in the label and when it fits in the description (patch: fixes, improvements, a new optional argument or option; minor: a new feature; major: existing code stops working). The bump the labels point to goes first, with "(suggested)" at the end of its label. A fourth option: "Not now".
+- the pull requests by label, one short line each with the URL and what it changes for users (for more than ten unlabeled ones, the count and the ones that change something for users);
+- the changes of "compared directly" in step 1, in plain words;
+- what you noted in step 2 (what the check does not see, where the labels and the comparison disagree, what CHANGELOG.md misses).
+
+Then ask, with AskUserQuestion when you have it:
+
+- Question: "Release path2draw after <latest tag>: which version?".
+- Options: patch, minor and major, in that order, each with the tag it makes in the label and what the bump means in the description (patch: fixes and improvements, existing code keeps working; minor: something new users can use; major: existing code may stop working). Mark none of them as suggested or recommended. A fourth option: "Not now".
 - While the version is 0.x, say in the description of major that it makes `v1.0.0`, the first stable version.
 
-On "Not now", or without an answer, stop: do not release.
+On "Not now", or without an answer, stop: do not release. When the maintainer asks what you think, answer with the facts of step 2 (what changes for users, what may break), not with a version.
 
 ## 4. Name the version in CHANGELOG.md
 

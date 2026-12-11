@@ -10,6 +10,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Extractor, ExtractorConfig } from "@microsoft/api-extractor";
 import { collectLinks, renderEntry, renderIndex, undocumented } from "./api-docs.mjs";
+import { renderSurface, SURFACE_PAGE } from "./api-surface.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
@@ -152,6 +153,7 @@ if (failed) process.exit(1);
 const links = collectLinks(targets);
 const pages = new Map(targets.map((t) => [t.page, renderEntry(t, t.model, links)]));
 pages.set("README.md", renderIndex(targets, links));
+pages.set(SURFACE_PAGE, renderSurface(targets));
 
 const onDisk = readdirSync(pagesDir).filter((file) => file.endsWith(".md"));
 for (const [file, text] of pages) {
