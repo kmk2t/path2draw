@@ -60,12 +60,14 @@ jobs:
       - run: bun run api:check
       - run: bun run pack:check
       - run: bun run size
-      - name: Pack the tarball for the Release
+      # pack:check packs with the same script: its package.json has nothing that only the
+      # repository uses (scripts, devDependencies, packageManager, devEngines).
+      - name: Pack the tarball that is published and attached to the Release
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir -p "$RUNNER_TEMP/tarball"
-          npm pack --pack-destination "$RUNNER_TEMP/tarball"
+          node scripts/pack-publish.mjs "$RUNNER_TEMP/tarball"
           test -f "$RUNNER_TEMP/tarball/path2draw-$VERSION.tgz"
           test "$(ls "$RUNNER_TEMP/tarball" | wc -l)" -eq 1
       - name: Keep the tarball before the publish, so that a failed publish leaves it
@@ -75,14 +77,14 @@ jobs:
           path: ${{ runner.temp }}/tarball/*.tgz
           if-no-files-found: error
           retention-days: 14
-      - name: Publish to npm, unless the version is there already
+      - name: Publish the tarball to npm, unless the version is there already
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           if [ "$(npm view "path2draw@$VERSION" version 2> /dev/null)" = "$VERSION" ]; then
             echo "::notice title=not published again::path2draw@$VERSION is on npm already"
           else
-            npm publish
+            npm publish "$RUNNER_TEMP/tarball/path2draw-$VERSION.tgz"
           fi
 
   release:

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   checkPackageLicense,
+  checkPublishedManifest,
   checkTarballBinaries,
   checkTarballTests,
   checkThirdPartyLicenses,
+  publishedManifest,
 } from "./pack-policy.mjs";
 
 const encode = (text: string) => new TextEncoder().encode(text);
@@ -135,5 +137,41 @@ describe("checkPackageLicense", () => {
     expect(checkPackageLicense("Apache-2.0")).toEqual([]);
     expect(checkPackageLicense("MPL-2.0")).toHaveLength(1);
     expect(checkPackageLicense(undefined)).toHaveLength(1);
+  });
+});
+
+describe("publishedManifest and checkPublishedManifest", () => {
+  const repository = {
+    name: "path2draw",
+    version: "0.0.0",
+    exports: { ".": "./dist/index.js" },
+    bin: { p2d: "bin/p2d.js" },
+    scripts: { prepack: "node scripts/p2d-copy.mjs --check" },
+    devDependencies: { "path2draw-testing": "workspace:*", vitest: "5.1.2" },
+    devEngines: { runtime: { name: "node", version: ">=24" } },
+    publishConfig: { access: "public", provenance: true },
+    packageManager: "bun@1.4.5",
+  };
+
+  it("drops what only the repository uses and keeps the rest in its order", () => {
+    const published = publishedManifest(repository);
+    expect(Object.keys(published)).toEqual(["name", "version", "exports", "bin", "publishConfig"]);
+    expect(checkPublishedManifest(published)).toEqual([]);
+  });
+
+  it("rejects the package.json of the repository", () => {
+    expect(checkPublishedManifest(repository)).toEqual([
+      "package.json in tarball has scripts, which only the repository uses",
+      "package.json in tarball has devDependencies, which only the repository uses",
+      "package.json in tarball has packageManager, which only the repository uses",
+      "package.json in tarball has devEngines, which only the repository uses",
+      "package.json in tarball has a workspace: version",
+    ]);
+  });
+
+  it("rejects a workspace: version in any field", () => {
+    expect(checkPublishedManifest({ name: "x", peerDependencies: { y: "workspace:^" } })).toEqual([
+      "package.json in tarball has a workspace: version",
+    ]);
   });
 });

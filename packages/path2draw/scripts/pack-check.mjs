@@ -1,4 +1,5 @@
-// Packs the package, installs the tarball in an empty folder outside the repo, and imports the entries.
+// Packs the package as it is published (scripts/pack-publish.mjs), checks the tarball and its
+// package.json, installs the tarball in an empty folder outside the repo, and imports the entries.
 //   node scripts/pack-check.mjs [<work folder (empty or missing)>]
 // Without an argument it uses a new temporary folder.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -17,10 +18,12 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   checkPackageLicense,
+  checkPublishedManifest,
   checkTarballBinaries,
   checkTarballTests,
   checkThirdPartyLicenses,
 } from "./pack-policy.mjs";
+import { packForPublish } from "./pack-publish.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const work = process.argv[2]
@@ -38,8 +41,7 @@ mkdirSync(consumer, { recursive: true });
 const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, encoding: "utf8" });
 let ok = true;
 
-run("npm", ["pack", "--pack-destination", packs], root);
-const tgz = resolve(packs, readdirSync(packs).find((f) => f.endsWith(".tgz")) ?? "");
+const tgz = packForPublish(root, packs);
 const files = run("tar", ["-tzf", tgz]).split("\n").filter(Boolean);
 const allowed = /^package\/(dist\/.+|bin\/p2d\.js|README\.md|LICENSE|package\.json)$/;
 const P2D_FILES = ["cli.js", "index.html", "THIRD-PARTY-LICENSES"];
@@ -109,10 +111,14 @@ if (existsSync(thirdPartyPath)) {
   }
 }
 const packedPkg = JSON.parse(readFileSync(resolve(unpacked, "package/package.json"), "utf8"));
-for (const problem of checkPackageLicense(packedPkg.license)) {
+for (const problem of [
+  ...checkPackageLicense(packedPkg.license),
+  ...checkPublishedManifest(packedPkg),
+]) {
   ok = false;
   console.error(`NG ${problem}`);
 }
+console.log(`package.json in the tarball: ${Object.keys(packedPkg).join(", ")}`);
 for (const { path: p, bytes } of unpackedEntries) {
   const text = bytes.toString("utf8");
   if (text.includes(home) || absolute.test(text)) {
