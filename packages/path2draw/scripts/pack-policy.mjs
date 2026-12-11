@@ -90,3 +90,28 @@ export function checkTarballTests(entries) {
   }
   return errors;
 }
+
+/** The fields of package.json that only the repository uses: the published package.json has none. */
+export const REPOSITORY_ONLY_FIELDS = [
+  "scripts",
+  "devDependencies",
+  "packageManager",
+  "devEngines",
+];
+
+/** The package.json to publish: the one of the repository without REPOSITORY_ONLY_FIELDS. */
+export function publishedManifest(pkg) {
+  return Object.fromEntries(
+    Object.entries(pkg).filter(([field]) => !REPOSITORY_ONLY_FIELDS.includes(field)),
+  );
+}
+
+export function checkPublishedManifest(pkg) {
+  const errors = REPOSITORY_ONLY_FIELDS.filter((field) => field in pkg).map(
+    (field) => `package.json in tarball has ${field}, which only the repository uses`,
+  );
+  if (JSON.stringify(pkg).includes('"workspace:')) {
+    errors.push("package.json in tarball has a workspace: version");
+  }
+  return errors;
+}

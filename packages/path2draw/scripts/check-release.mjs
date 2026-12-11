@@ -261,9 +261,19 @@ function checkPublishWorkflow({ publish }, problems) {
   );
   need(!/: write/.test(publish.split("\njobs:\n")[0]), "gives write permissions to every job");
 
-  for (const text of ["npm pack", "upload-artifact"]) {
+  for (const text of ["upload-artifact"]) {
     need(steps.includes(text), `the job publish has no ${text}`);
   }
+  need(
+    steps.includes('node scripts/pack-publish.mjs "$RUNNER_TEMP/tarball"') &&
+      !/npm pack/.test(steps),
+    "the job publish packs the tarball with something other than scripts/pack-publish.mjs",
+  );
+  need(
+    steps.includes('npm publish "$RUNNER_TEMP/tarball/path2draw-$VERSION.tgz"') &&
+      !/npm publish\s*$/m.test(steps),
+    "the job publish publishes something other than the tarball of scripts/pack-publish.mjs",
+  );
   for (const text of [
     "download-artifact",
     "gh release create",

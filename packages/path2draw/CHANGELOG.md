@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+- The `package.json` in the package has only what a user needs: no `scripts`, `devDependencies` (0.0.1 had one with a `workspace:*` version), `packageManager` or `devEngines`.
+
 ## [0.0.1]
 
 The first version on npm.

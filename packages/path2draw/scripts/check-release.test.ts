@@ -102,6 +102,8 @@ jobs:
     runs-on: ubuntu-latest
 `;
 
+const PUBLISH_STEP = '      - run: npm publish "$RUNNER_TEMP/tarball/path2draw-$VERSION.tgz"\n';
+
 const PUBLISH = `name: Publish
 on:
   workflow_dispatch:
@@ -119,9 +121,9 @@ jobs:
           [[ "$version" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]
           npm version "$version" --no-git-tag-version --workspace packages/path2draw --no-workspaces-update
       - run: bun run build
-      - run: npm pack
+      - run: node scripts/pack-publish.mjs "$RUNNER_TEMP/tarball"
       - uses: actions/upload-artifact${PIN}
-  release:
+${PUBLISH_STEP}  release:
     needs: publish
     permissions:
       contents: write
@@ -305,10 +307,25 @@ describe("the publish workflow (publish.yml)", () => {
     expect(
       problemsWith(
         "publish",
-        "      - run: npm pack\n",
-        "      - run: npm pack\n      - run: npm publish\n        env:\n          NODE_AUTH_TOKEN: x\n",
+        PUBLISH_STEP,
+        `${PUBLISH_STEP}        env:\n          NODE_AUTH_TOKEN: x\n`,
       ),
     ).toEqual(["publish.yml: publishes with a token, not with npm's trusted publishing"]);
+  });
+
+  it("publishes the tarball of scripts/pack-publish.mjs, whose package.json has only what a user needs", () => {
+    expect(
+      problemsWith(
+        "publish",
+        'node scripts/pack-publish.mjs "$RUNNER_TEMP/tarball"',
+        'npm pack --pack-destination "$RUNNER_TEMP/tarball"',
+      ),
+    ).toEqual([
+      "publish.yml: the job publish packs the tarball with something other than scripts/pack-publish.mjs",
+    ]);
+    expect(problemsWith("publish", PUBLISH_STEP, "      - run: npm publish\n")).toEqual([
+      "publish.yml: the job publish publishes something other than the tarball of scripts/pack-publish.mjs",
+    ]);
   });
 
   it("makes the Release after the publish job, from the tarball that job packed", () => {
