@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { pngHeader } from "../testing/images.ts";
-import { createHandler, MAX_BODY_BYTES, newToken, type Req, tokenMatches } from "./handler.ts";
+import {
+  createHandler,
+  type HandlerOptions,
+  MAX_BODY_BYTES,
+  newToken,
+  type Req,
+  tokenMatches,
+} from "./handler.ts";
 
 const TOKEN = "tok_123";
 const HOST = "127.0.0.1:5000";
-const SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="960" viewBox="0 0 1280 960"><path d="M0 0L9 9" fill="none" stroke="#000"/></svg>';
+const svgOf = (width: number, height: number, viewBox = `0 0 ${width} ${height}`) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${viewBox}"><path d="M0 0L9 9" fill="none" stroke="#000"/></svg>`;
+const SVG = svgOf(1280, 960);
 const PNG = pngHeader(1280, 960).toString("base64");
 
-function setup(extra: { requirePng?: boolean } = {}) {
+function setup(extra: Pick<HandlerOptions, "requirePng" | "size"> = {}) {
   const accepted: { svg: string; strokes: number; png?: Uint8Array }[] = [];
   const cancelled = { count: 0 };
   const handler = createHandler({
@@ -49,7 +57,11 @@ describe("GET", () => {
     expect(page.body).toBe("<html>screen</html>");
     expect(page.headers?.["cache-control"]).toBe("no-store");
     const config = await handler.handle(get(`/config?t=${TOKEN}`));
-    expect(JSON.parse(String(config.body ?? ""))).toEqual({ width: 1280, height: 960 });
+    expect(JSON.parse(String(config.body ?? ""))).toEqual({
+      width: 1280,
+      height: 960,
+      size: { min: 100, max: 4000 },
+    });
   });
 
   it("/config has the colors of --colors", async () => {
@@ -65,6 +77,7 @@ describe("GET", () => {
     expect(JSON.parse(String(config.body ?? ""))).toEqual({
       width: 1280,
       height: 960,
+      size: { min: 100, max: 4000 },
       colors: ["#111111", "#c81e1e"],
     });
   });
@@ -95,6 +108,43 @@ describe("GET", () => {
 });
 
 describe("POST /done", () => {
+  it.each([
+    [960, 1280],
+    [2000, 3000],
+    [100, 100],
+    [4000, 4000],
+  ])("accepts matching SVG and PNG at %i×%i", async (width, height) => {
+    const { handler } = setup();
+    const body = { svg: svgOf(width, height), png: pngHeader(width, height).toString("base64") };
+    expect((await handler.handle(post({}, body))).status).toBe(200);
+  });
+
+  it.each([
+    [99, 100],
+    [4001, 100],
+    [100, 100.5],
+  ])("rejects a paper size of %i×%s", async (width, height) => {
+    const { handler } = setup();
+    const res = await handler.handle(post({}, { svg: svgOf(width, height), png: PNG }));
+    expect(res).toMatchObject({ status: 400, body: "size must be from 100 to 4000 on each side" });
+  });
+
+  it("rejects a viewBox that differs from the selected paper size", async () => {
+    const { handler } = setup();
+    const res = await handler.handle(post({}, { svg: svgOf(1280, 960, "0 0 960 960"), png: PNG }));
+    expect(res.status).toBe(400);
+  });
+
+  it("only accepts the configured size with --size", async () => {
+    const size = { width: 800, height: 600 };
+    const { handler } = setup({ size });
+    const config = await handler.handle(get(`/config?t=${TOKEN}`));
+    expect(JSON.parse(String(config.body))).toEqual(size);
+    expect((await handler.handle(post())).status).toBe(400);
+    const body = { svg: svgOf(800, 600), png: pngHeader(800, 600).toString("base64") };
+    expect((await handler.handle(post({}, body))).status).toBe(200);
+  });
+
   it("accepts a valid SVG and PNG once", async () => {
     const { handler, accepted } = setup();
     const res = await handler.handle(post());

@@ -1,5 +1,8 @@
+import { MAX_SIZE, MIN_SIZE } from "./options.ts";
+
 export const MAX_WIDTH = 1280;
 export const MAX_HEIGHT = 960;
+export const SVG_SIZE_ERROR = `size must be from ${MIN_SIZE} to ${MAX_SIZE} on each side`;
 
 export type SvgCheck = { ok: true; strokes: number } | { ok: false; reason: string };
 
@@ -110,27 +113,21 @@ export function validateSvg(
   const width = Number(root.attrs.get("width"));
   const height = Number(root.attrs.get("height"));
   if (!(width > 0 && height > 0)) return fail("width and height are required");
-  const vb = VIEWBOX_RE.exec(root.attrs.get("viewBox") ?? "");
-  if (requiredSize) {
-    const box = vb?.slice(1).map(Number);
-    const expected = [0, 0, requiredSize.width, requiredSize.height];
-    if (
-      width !== requiredSize.width ||
-      height !== requiredSize.height ||
-      !box ||
-      box.some((v, i) => v !== expected[i])
-    ) {
-      return fail(
-        `size must be ${requiredSize.width}x${requiredSize.height} with viewBox="0 0 ${requiredSize.width} ${requiredSize.height}"`,
-      );
-    }
-  } else if (width > MAX_WIDTH || height > MAX_HEIGHT) {
-    return fail(`size must be within ${MAX_WIDTH}x${MAX_HEIGHT}`);
-  } else if (vb) {
-    const [x, y, w, h] = vb.slice(1).map(Number) as [number, number, number, number];
-    if (x !== 0 || y !== 0 || !(w > 0 && w <= MAX_WIDTH) || !(h > 0 && h <= MAX_HEIGHT)) {
-      return fail("viewBox is out of range");
-    }
+  const size = requiredSize ?? paperSize(width, height);
+  if (!size) return fail(SVG_SIZE_ERROR);
+  const box = VIEWBOX_RE.exec(root.attrs.get("viewBox") ?? "")
+    ?.slice(1)
+    .map(Number);
+  const expected = [0, 0, size.width, size.height];
+  if (
+    width !== size.width ||
+    height !== size.height ||
+    !box ||
+    box.some((v, i) => v !== expected[i])
+  ) {
+    return fail(
+      `size must be ${size.width}x${size.height} with viewBox="0 0 ${size.width} ${size.height}"`,
+    );
   }
 
   let pos = root.end;
@@ -161,10 +158,12 @@ export function validateSvg(
 export function svgSize(svg: string): { width: number; height: number } | undefined {
   const root = readTag(svg, 0);
   if (typeof root === "string" || root.name !== "svg") return undefined;
-  const width = Number(root.attrs.get("width"));
-  const height = Number(root.attrs.get("height"));
-  if (!(width > 0 && height > 0 && Number.isInteger(width) && Number.isInteger(height))) {
-    return undefined;
+  return paperSize(Number(root.attrs.get("width")), Number(root.attrs.get("height")));
+}
+
+function paperSize(width: number, height: number): { width: number; height: number } | undefined {
+  if ([width, height].every((n) => Number.isInteger(n) && n >= MIN_SIZE && n <= MAX_SIZE)) {
+    return { width, height };
   }
-  return { width, height };
+  return undefined;
 }

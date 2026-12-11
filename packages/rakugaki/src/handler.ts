@@ -1,7 +1,8 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { ImageFile } from "./image.ts";
+import { MAX_SIZE, MIN_SIZE } from "./options.ts";
 import { decodeBase64Png, MAX_PNG_BYTES, validatePng } from "./png.ts";
-import { MAX_HEIGHT, MAX_WIDTH, svgSize, validateSvg } from "./svg.ts";
+import { MAX_HEIGHT, MAX_WIDTH, SVG_SIZE_ERROR, svgSize, validateSvg } from "./svg.ts";
 
 export const MAX_BODY_BYTES = 5 * 1024 * 1024;
 export const MAX_IMAGE_BODY_BYTES = Math.ceil((MAX_PNG_BYTES * 4) / 3) + MAX_BODY_BYTES;
@@ -108,6 +109,7 @@ export function createHandler(options: HandlerOptions): Handler {
           return json({
             width: fixedSize?.width ?? MAX_WIDTH,
             height: fixedSize?.height ?? MAX_HEIGHT,
+            ...(!fixedSize ? { size: { min: MIN_SIZE, max: MAX_SIZE } } : {}),
             ...(image
               ? { image: { width: image.width, height: image.height, type: image.type } }
               : {}),
@@ -156,7 +158,9 @@ export function createHandler(options: HandlerOptions): Handler {
         return text(400, "json");
       }
       if (typeof svg !== "string") return text(400, "svg is required");
-      const checked = validateSvg(svg, fixedSize);
+      const expectedSize = fixedSize ?? svgSize(svg);
+      if (!expectedSize) return text(400, SVG_SIZE_ERROR);
+      const checked = validateSvg(svg, expectedSize);
       if (!checked.ok) return text(400, checked.reason);
 
       let pngBytes: Uint8Array | undefined;
@@ -167,7 +171,7 @@ export function createHandler(options: HandlerOptions): Handler {
         pngBytes = decodeBase64Png(png);
         if (!pngBytes) return text(400, "invalid base64 png");
         const checkedPng = validatePng(pngBytes, {
-          expectedSize: fixedSize ?? svgSize(svg),
+          expectedSize,
           maxBytes: options.image ? MAX_PNG_BYTES : MAX_BODY_BYTES,
         });
         if (!checkedPng.ok) return text(400, checkedPng.reason);

@@ -1,11 +1,12 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { withFixedFont } from "path2draw-testing/fixed-font";
 import { type Browser, type BrowserContext, chromium, type Locator, type Page } from "playwright";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { makePng } from "../../testing/images.ts";
 import { launchOptions } from "../../testing/launch-options.mjs";
 
 const root = new URL("../..", import.meta.url).pathname;
@@ -20,22 +21,13 @@ interface Cli {
   child: ChildProcess;
 }
 
-async function startCli(size?: string): Promise<Cli> {
+async function startCli(...args: string[]): Promise<Cli> {
   const cli = join(root, "dist/cli.js");
   if (!existsSync(cli)) throw new Error("run `bun run build` first");
   const out = await mkdtemp(join(tmpdir(), "rakugaki-screen-"));
   const child = spawn(
     process.execPath,
-    [
-      cli,
-      "--format",
-      "both",
-      "--save",
-      join(out, "drawing"),
-      "--timeout",
-      "120",
-      ...(size ? ["--size", size] : []),
-    ],
+    [cli, "--format", "both", "--save", join(out, "drawing"), "--timeout", "120", ...args],
     { stdio: "pipe" },
   );
   let stdout = "";
@@ -75,6 +67,7 @@ async function openScreen(
 ): Promise<Screen & { context: BrowserContext }> {
   const context = await browser.newContext(options);
   const page = await context.newPage();
+  page.setDefaultTimeout(5_000);
   const requests: string[] = [];
   page.on("request", (r) => {
     requests.push(r.url());
@@ -337,7 +330,7 @@ async function scrollToEnd(page: Page, touch: boolean, axes: readonly ("x" | "y"
 
 describe("paper size", () => {
   it("pans with two fingers and exports the line drawn at the lower right on a phone", async () => {
-    const cli = await startCli("2000x3000");
+    const cli = await startCli("--size", "2000x3000");
     cleanup.push(() => void cli.child.kill("SIGKILL"));
     const s = await openScreen(browser, cli, { ...profiles.mobile, locale: "en-US" });
     cleanup.push(() => s.context.close());
@@ -400,7 +393,7 @@ describe("paper size", () => {
       ["2000x3000", false],
       ["4000x3000", true],
     ] as const) {
-      const cli = await startCli(size);
+      const cli = await startCli("--size", size);
       cleanup.push(() => void cli.child.kill("SIGKILL"));
       const s = await openScreen(browser, cli, { ...profiles.desktop, locale: "en-US" });
       cleanup.push(() => s.context.close());
@@ -437,7 +430,7 @@ describe("paper size", () => {
       ["960x1280", 3 / 4],
       ["800x600", 4 / 3],
     ] as const) {
-      const cli = await startCli(size);
+      const cli = await startCli("--size", size);
       cleanup.push(() => void cli.child.kill("SIGKILL"));
       for (const profile of Object.values(profiles)) {
         const s = await openScreen(browser, cli, { ...profile, locale: "en-US" });
@@ -446,8 +439,159 @@ describe("paper size", () => {
         if (!box) throw new Error("Missing canvas");
         expect(box.width / box.height).toBeCloseTo(aspect);
         expect(await s.page.locator(".p2d-scroll:visible").count()).toBe(0);
+        expect(
+          await s.page.locator("#paper-swap, #paper-size").filter({ visible: true }).count(),
+        ).toBe(0);
       }
     }
+  });
+});
+
+describe("changing the paper", () => {
+  it("swaps and resizes the paper on a phone, keeping strokes and paint settings in the export", async () => {
+    const cli = await startCli();
+    cleanup.push(() => void cli.child.kill("SIGKILL"));
+    const s = await openScreen(browser, cli, { ...profiles.mobile, locale: "en-US" });
+    cleanup.push(() => s.context.close());
+    const { page } = s;
+    const paperSize = page.locator("#paper-size");
+    expect(await paperSize.textContent()).toBe("1280×960");
+    await s.press("Swap width and height");
+    expect(await paperSize.textContent()).toBe("960×1280");
+    const box = await canvasOf(page).boundingBox();
+    expect(Math.abs((box?.width ?? 0) - 374)).toBeLessThanOrEqual(1);
+    expect(Math.abs((box?.height ?? 0) - 499)).toBeLessThanOrEqual(1);
+    await s.stroke([
+      [0.25, 0.3],
+      [0.55, 0.5],
+    ]);
+
+    await page.keyboard.press("r");
+    const rectangle = page.getByRole("radio", { name: "Rect", exact: true });
+    expect(await rectangle.isChecked()).toBe(true);
+    await s.press("Color and width");
+    await s.press("Red", "radio");
+    await s.press("Thick", "radio");
+    await s.press("Fill", "radio");
+    await s.press("Blue", "radio");
+    await s.press("Color and width");
+
+    const changeSize = async (width: string, height: string) => {
+      await paperSize.tap();
+      await page.getByLabel("Width", { exact: true }).fill(width);
+      await page.getByLabel("Height", { exact: true }).fill(height);
+      await s.press("Apply");
+    };
+    await changeSize("100", "100");
+    expect(await page.locator("#paper-swap").isDisabled()).toBe(true);
+    expect(await strokeCount(page)).toBe(1);
+    expect(await page.getByRole("button", { name: "Undo", exact: true }).isDisabled()).toBe(true);
+    await changeSize("2000", "3000");
+    expect(await paperSize.textContent()).toBe("2000×3000");
+    expect(await strokeCount(page)).toBe(1);
+    expect(await scrollBar(page, "x").isVisible()).toBe(true);
+    expect(await scrollBar(page, "y").isVisible()).toBe(true);
+    expect(await rectangle.isChecked()).toBe(true);
+    await s.press("Color and width");
+    expect(await page.getByRole("radio", { name: "Red", exact: true }).isChecked()).toBe(true);
+    expect(await page.getByRole("radio", { name: "Thick", exact: true }).isChecked()).toBe(true);
+    await s.press("Fill", "radio");
+    expect(await page.getByRole("radio", { name: "Blue", exact: true }).isChecked()).toBe(true);
+    await s.press("Color and width");
+
+    await s.press("Done");
+    await waitForStatus(page, "Sent");
+    expect(await cli.exit).toBe(0);
+    expect(await paperSize.isDisabled()).toBe(true);
+    const svg = readFileSync(join(cli.out, "drawing.svg"), "utf8");
+    expect(svg).toContain('viewBox="0 0 2000 3000"');
+    expect(svg.match(/<path\b/g)).toHaveLength(1);
+    const png = readFileSync(join(cli.out, "drawing.png"));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([2000, 3000]);
+    expect(cli.stdout().trim().split("\n")).toEqual([
+      `png=${join(cli.out, "drawing.png")}`,
+      `svg=${join(cli.out, "drawing.svg")}`,
+      "strokes=1",
+    ]);
+  });
+
+  it("validates both fields, isolates drawing shortcuts and restores keyboard focus", async () => {
+    const cli = await startCli();
+    cleanup.push(() => void cli.child.kill("SIGKILL"));
+    const s = await openScreen(browser, cli, { ...profiles.desktop, locale: "en-US" });
+    cleanup.push(() => s.context.close());
+    const { page } = s;
+    const paperSize = page.locator("#paper-size");
+    const dialog = page.getByRole("dialog", { name: "Paper size" });
+    const width = dialog.getByLabel("Width", { exact: true });
+    const height = dialog.getByLabel("Height", { exact: true });
+    const apply = dialog.getByRole("button", { name: "Apply" });
+    await s.stroke([
+      [0.2, 0.3],
+      [0.5, 0.5],
+    ]);
+    await page.keyboard.press("r");
+    await page.locator("#paper-swap").focus();
+    await page.keyboard.press("Tab");
+    expect(await paperSize.evaluate((button) => button.matches(":focus-visible"))).toBe(true);
+    await page.keyboard.press("Enter");
+    expect(await width.evaluate((field) => document.activeElement === field)).toBe(true);
+    await page.keyboard.type("50");
+    expect(await width.inputValue()).toBe("50");
+    for (const value of ["50", "4001", "100.5", ""]) {
+      await height.fill(value);
+      await width.fill("4000");
+      expect(await apply.isDisabled()).toBe(true);
+      expect(await dialog.getByRole("alert").textContent()).toBe(
+        "Enter whole numbers from 100 to 4000",
+      );
+    }
+    await height.fill("3000");
+    expect(await apply.isEnabled()).toBe(true);
+    await page.keyboard.press("p");
+    await page.keyboard.press("Control+z");
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    expect(await paperSize.textContent()).toBe("1280×960");
+    expect(await paperSize.evaluate((button) => document.activeElement === button)).toBe(true);
+    expect(await page.getByRole("radio", { name: "Rect", exact: true }).isChecked()).toBe(true);
+    expect(await strokeCount(page)).toBe(1);
+
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await dialog.waitFor({ state: "hidden" });
+    expect(await page.getByRole("button", { name: "Undo", exact: true }).isEnabled()).toBe(true);
+    await page.keyboard.press("Enter");
+    await dialog.click({ position: { x: 10, y: 20 } });
+    expect(await dialog.isVisible()).toBe(true);
+    await page.mouse.click(10, 10);
+    await dialog.waitFor({ state: "hidden" });
+    expect(await paperSize.textContent()).toBe("1280×960");
+
+    await page.keyboard.press("Enter");
+    await width.fill("4000");
+    await height.fill("3000");
+    await page.keyboard.press("Enter");
+    await dialog.waitFor({ state: "hidden" });
+    expect(await paperSize.textContent()).toBe("4000×3000");
+    expect(await scrollBar(page, "x").isVisible()).toBe(true);
+    expect(await scrollBar(page, "y").isVisible()).toBe(true);
+  });
+
+  it("hides the paper controls when marking up an image", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "rakugaki-paper-image-"));
+    const image = join(dir, "image.png");
+    await writeFile(
+      image,
+      makePng(800, 600, () => [255, 255, 255, 255]),
+    );
+    const cli = await startCli("--image", image);
+    cleanup.push(() => void cli.child.kill("SIGKILL"));
+    const s = await openScreen(browser, cli, { ...profiles.desktop, locale: "en-US" });
+    cleanup.push(() => s.context.close());
+    expect(await s.page.locator("#paper-swap, #paper-size").filter({ visible: true }).count()).toBe(
+      0,
+    );
   });
 });
 
@@ -511,12 +655,14 @@ describe("other screen behaviour", () => {
   });
 
   it("every control fits the screen of a phone and can be pressed, in portrait and landscape", async () => {
-    const cli = await startCli();
+    const cli = await startCli("--description", "Sketch the layout.  ".repeat(10));
     cleanup.push(() => void cli.child.kill("SIGKILL"));
     const s = await openScreen(browser, cli, { ...profiles.mobile, locale: "en-US" });
     cleanup.push(() => s.context.close());
     const { page } = s;
     const controls = [
+      ["button", "Swap width and height"],
+      ["button", "Paper size 1280×960"],
       ["button", "Done"],
       ["button", "Cancel"],
       ["button", "Undo"],
@@ -533,23 +679,41 @@ describe("other screen behaviour", () => {
       ["radio", "Thick"],
     ] as const;
     for (const size of [
+      { width: 320, height: 568 },
       { width: 390, height: 844 },
       { width: 844, height: 390 },
       { width: 667, height: 375 },
     ]) {
       await page.setViewportSize(size);
-      await page.waitForTimeout(100);
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBe(size.width);
+      const message = await page.locator("#message").boundingBox();
+      const swap = await page.locator("#paper-swap").boundingBox();
+      if (!message || !swap) throw new Error("Missing description or paper controls");
+      expect([swap.width, swap.height]).toEqual([44, 44]);
+      expect(
+        await page.locator("#done").evaluate((button) => button.scrollWidth <= button.clientWidth),
+      ).toBe(true);
+      expect(message.x + message.width <= swap.x || message.y + message.height <= swap.y).toBe(
+        true,
+      );
       const fits = async (list: readonly (readonly ["button" | "radio", string])[]) => {
         for (const [role, name] of list) {
-          const shown = await page.getByRole(role, { name, exact: true }).evaluate((el) => {
-            const face = el instanceof HTMLInputElement ? (el.nextElementSibling ?? el) : el;
-            const r = face.getBoundingClientRect();
-            const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-            const inside =
-              r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
-            return inside && hit !== null && face.contains(hit);
-          });
-          expect(shown, `${name} at ${size.width}x${size.height}`).toBe(true);
+          await expect
+            .poll(
+              () =>
+                page.getByRole(role, { name, exact: true }).evaluate((el) => {
+                  const face = el instanceof HTMLInputElement ? (el.nextElementSibling ?? el) : el;
+                  const r = face.getBoundingClientRect();
+                  const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+                  const inside =
+                    r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+                  return inside && hit !== null && face.contains(hit);
+                }),
+              { message: `${name} at ${size.width}x${size.height}` },
+            )
+            .toBe(true);
         }
       };
       await withFixedFont(page, async () => {

@@ -51,14 +51,15 @@ export const OPTIONS: readonly OptionText[] = [
     names: ["--size"],
     value: "<WxH>",
     helpLines: [
-      `Size of the drawing, such as 1280x960 (default), from ${MIN_SIZE} to ${MAX_SIZE} on each side`,
-      "(not with --image)",
+      `Size of the drawing, such as 1280x960, from ${MIN_SIZE} to ${MAX_SIZE} on each side`,
+      "(not with --image). Without it, the paper starts at 1280x960 and the person can",
+      "swap its sides or type another size on the page; png= has the size they chose.",
       "A size bigger than 1280x960 (960x1280 when it is taller than wide)",
       "is not shrunk to fit: it scrolls, up and down and sideways.",
     ],
     readme: {
-      en: `Choose ${MIN_SIZE}–${MAX_SIZE} per side (default \`1280x960\`). Lines and erasers scale to the size. The output must match it. Above 1280x960 (960x1280 if taller), the page scrolls both ways without shrinking.`,
-      ja: `絵の大きさ。\`1280x960\`（既定）のように指定し、各辺 ${MIN_SIZE}〜${MAX_SIZE}。線と消しゴムはこの大きさに合わせて拡大縮小される（上限は基準の紙の大きさ）。ちょうどこの大きさの絵だけを受け取る。1280x960（縦長なら 960x1280）より大きいと、縮めずに縦横にスクロールする。`,
+      en: `Fixes the size: ${MIN_SIZE}–${MAX_SIZE} per side, such as \`1280x960\`. Otherwise the person can change it on the page. Lines and erasers scale to it. Above 1280x960 (960x1280 if taller), the page scrolls both ways.`,
+      ja: `絵の大きさを固定する。\`1280x960\` のように指定し、各辺 ${MIN_SIZE}〜${MAX_SIZE}。指定しないと紙は 1280x960 で始まり、描く人が画面で変えられる。線と消しゴムはこの大きさに合わせて拡大縮小される（上限は基準の紙の大きさ）。1280x960（縦長なら 960x1280）より大きいと、縮めずに縦横にスクロールする。`,
     },
   },
   {

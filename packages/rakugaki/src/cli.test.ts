@@ -153,7 +153,11 @@ describe("--description and --size", () => {
       const { io, url } = makeIO();
       const done = main([flag, "Draw the login", "--save", join(dir, "d")], io);
       const full = await url;
-      expect(await config(full)).toEqual({ width: 1280, height: 960, message: "Draw the login" });
+      expect(await config(full)).toMatchObject({
+        width: 1280,
+        height: 960,
+        message: "Draw the login",
+      });
       await post(full);
       expect(await done).toBe(0);
     }

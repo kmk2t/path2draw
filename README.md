@@ -71,6 +71,8 @@ npm install -g path2draw   # or: pnpm add -g path2draw
 p2d --description "Sketch the login screen"
 ```
 
+The paper starts at 1280×960. The buttons at the top of the page swap its width and height or let you enter dimensions from 100 to 4000 pixels per side. The PNG uses the selected dimensions. With `--size` or `--image`, the paper size is fixed.
+
 To get feedback on a screen, pass a screenshot: `p2d --open --image shot.png` shows it under the pen, and `png=` is the screenshot with the marks on it (the picture is on your local network while the page is open, like the page itself).
 
 More about installing it: [Install](packages/path2draw/docs/install.md#the-p2d-command).
@@ -83,7 +85,7 @@ More about installing it: [Install](packages/path2draw/docs/install.md#the-p2d-c
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `--description <text>` | Text shown at the top of the drawing page, such as what to draw (up to 200 characters; longer text is rejected with exit code 2). The older name `--message` still works.                              |
 | `--image <file>`       | A PNG or JPEG to draw on, such as a screenshot. The drawing gets its size, and `png=` has the picture under the marks. Not with `--size` (exit code 2).                                                |
-| `--size <WxH>`         | Choose 100–4000 per side (default `1280x960`). Lines and erasers scale to the size. The output must match it. Above 1280x960 (960x1280 if taller), the page scrolls both ways without shrinking.       |
+| `--size <WxH>`         | Fixes the size: 100–4000 per side, such as `1280x960`. Otherwise the person can change it on the page. Lines and erasers scale to it. Above 1280x960 (960x1280 if taller), the page scrolls both ways. |
 | `--colors <list>`      | The colors to pick from (1 to 8), as `#rgb` or `#rrggbb` with commas between them: `"#111111,#c81e1e,#1d4ed8"`. Lines start in the first. Default: black, red, blue, green (red first with `--image`). |
 | `--format <f>`         | `png` (the default), `svg` or `both`: which files to write. Standard output lists the files that were written.                                                                                         |
 | `--save <path>`        | Where to write: the folder and the file name in one, without the extension (`--save ./out/login` writes `./out/login.png`). The folders are made. Default: `$TMPDIR/p2d/<yyyyMMdd-HHmmss>/drawing`.    |
