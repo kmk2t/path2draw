@@ -370,13 +370,14 @@ function checkLineWidth(width: unknown): number {
   return width;
 }
 
-type Fit = "contain" | "width";
+type Fit = Drawing["fit"];
 
 function checkFit(member: string, fit: unknown): Fit {
-  if (fit !== "contain" && fit !== "width") {
-    throw new TypeError(`${member}: pass "contain" or "width"`);
+  if (fit === "contain" || fit === "width") return fit;
+  if (typeof fit === "object" && fit !== null && "width" in fit) {
+    return { width: checkPositive(`${member}.width`, fit.width) };
   }
-  return fit;
+  throw new TypeError(`${member}: pass "contain", "width" or { width }`);
 }
 
 function checkZoom(member: string, zoom: unknown): void {
@@ -592,24 +593,34 @@ export function attachDrawingToStore(
   let zoomed: View = { zoom: 1, x: 0, y: 0 };
   let fit = checkFit("draw: fit", options.fit ?? "contain");
   let gestures: ZoomGesturesParts | null = null;
-  const viewWithFit = (): View => (fit === "width" ? { ...zoomed, fit } : zoomed);
+  const baseWidth = (width: number): number | undefined =>
+    fit === "contain" ? undefined : fit === "width" ? width : fit.width;
+  const viewWithFit = (): View =>
+    fit === "contain" ? zoomed : { ...zoomed, baseWidth: baseWidth(store.getScene().width) };
   const unitsPerPixel = (): { x: number; y: number } => {
     const { width, height } = contentBox(canvas);
     const scene = store.getScene();
-    const x = scene.width / (width * zoomed.zoom);
-    return { x, y: fit === "width" ? x : scene.height / (height * zoomed.zoom) };
+    const base = baseWidth(scene.width);
+    const x = (base ?? scene.width) / (width * zoomed.zoom);
+    return { x, y: base === undefined ? scene.height / (height * zoomed.zoom) : x };
   };
   const shown = (zoom = zoomed.zoom): { width: number; height: number } => {
     const scene = store.getScene();
-    const width = scene.width / zoom;
-    if (fit === "contain") return { width, height: scene.height / zoom };
+    const base = baseWidth(scene.width);
+    const width = (base ?? scene.width) / zoom;
+    if (base === undefined) return { width, height: scene.height / zoom };
     const box = contentBox(canvas);
     return {
       width,
       height: box.width > 0 ? (width * box.height) / box.width : scene.height / zoom,
     };
   };
-  const scrollable = (): boolean => zoomed.zoom > 1 || shown().height < store.getScene().height;
+  const scrollable = (): boolean => {
+    if (zoomed.zoom > 1) return true;
+    const scene = store.getScene();
+    const area = shown();
+    return area.width < scene.width || area.height < scene.height;
+  };
 
   const view = (): Scene => {
     const base = store.getScene();
@@ -630,14 +641,15 @@ export function attachDrawingToStore(
     if (destroyed || canvas.width === 0 || canvas.height === 0) return;
     const scene = view();
     const { zoom, x, y } = zoomed;
-    const sx = (canvas.width / scene.width) * zoom;
-    const sy = fit === "width" ? sx : (canvas.height / scene.height) * zoom;
+    const base = baseWidth(scene.width);
+    const sx = (canvas.width / (base ?? scene.width)) * zoom;
+    const sy = base === undefined ? (canvas.height / scene.height) * zoom : sx;
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
     try {
       ctx.setTransform(sx, 0, 0, sy, -x * sx, -y * sy);
-      if (fit === "width") {
+      if (base !== undefined) {
         ctx.beginPath();
         ctx.rect(0, 0, scene.width, scene.height);
         ctx.clip();
@@ -725,7 +737,7 @@ export function attachDrawingToStore(
 
   let warnedAspect = false;
   const warnAspect = (scene: Scene): void => {
-    if (warnedAspect || fit === "width") return;
+    if (warnedAspect || fit !== "contain") return;
     const { width: shownWidth, height: shownHeight } = contentSize(canvas);
     const expected = (shownWidth * scene.height) / scene.width;
     if (Math.abs(shownHeight - expected) <= Math.max(ASPECT_SLACK_PX, expected * ASPECT_SLACK)) {
@@ -759,10 +771,11 @@ export function attachDrawingToStore(
   const setView = (zoom: number, x: number, y: number, force = false): void => {
     if (destroyed) return;
     const { width, height } = store.getScene();
+    const area = shown(zoom);
     const next = {
       zoom,
-      x: Math.min(width - width / zoom, Math.max(0, x)),
-      y: Math.max(0, Math.min(height - shown(zoom).height, y)),
+      x: Math.max(0, Math.min(width - area.width, x)),
+      y: Math.max(0, Math.min(height - area.height, y)),
     };
     const same = next.zoom === zoomed.zoom && next.x === zoomed.x && next.y === zoomed.y;
     if (same && !force) return;
@@ -839,7 +852,12 @@ export function attachDrawingToStore(
     shown: () => shown(),
     getFit: () => fit,
     setFit(next) {
-      if (destroyed || next === fit) return;
+      if (
+        destroyed ||
+        next === fit ||
+        (typeof next === "object" && typeof fit === "object" && next.width === fit.width)
+      )
+        return;
       fit = next;
       setView(zoomed.zoom, zoomed.x, zoomed.y, true);
       warnAspect(store.getScene());

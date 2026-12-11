@@ -22,6 +22,8 @@ import {
   draw,
   type PathStyle,
 } from "./attach.ts";
+// colocation-ignore: verify that draw enables the real wheel gestures for a horizontally scrollable view
+import { zoomGestures } from "./zoom.ts";
 
 type Tool = NonNullable<Drawing["tool"]>;
 type Store = Parameters<typeof attachDrawingToStore>[1];
@@ -5325,9 +5327,9 @@ describe("fit", () => {
 
   const at = (x: number, y: number) => ({ clientX: LEFT + x, clientY: TOP + y });
 
-  function setup(options: DrawOptions = {}) {
+  function setup(options: DrawOptions = {}, { width = CSS_WIDTH, height = CSS_HEIGHT } = {}) {
     const canvas = document.createElement("canvas");
-    canvas.style.cssText = `position:fixed;left:${LEFT}px;top:${TOP}px;width:${CSS_WIDTH}px;height:${CSS_HEIGHT}px`;
+    canvas.style.cssText = `position:fixed;left:${LEFT}px;top:${TOP}px;width:${width}px;height:${height}px`;
     document.body.append(canvas);
     cleanup.push(() => canvas.remove());
     const drawing = draw(canvas, { ...TALL, fit: "width", ...options });
@@ -5439,6 +5441,103 @@ describe("fit", () => {
       const wheel = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 120 });
       canvas.dispatchEvent(wheel);
       expect(wheel.defaultPrevented).toBe(false);
+    });
+  });
+
+  describe("fit: { width }", () => {
+    const size = { width: 400, height: 300 };
+    const fit = { width: 1000 };
+
+    it('matches "width" in coordinates and rendered pixels when given the drawing width', async () => {
+      const take = async (fit: DrawOptions["fit"]) => {
+        const { canvas, drawing, pointAt } = setup({ fit, background: "#fff" });
+        drawing.panBy(0, 200);
+        drawing.zoom = 2;
+        const point = pointAt(at(100, 100));
+        drawing.add(`M${point.x - 20} ${point.y}h40`, { strokeStyle: "#e03131", lineWidth: 6 });
+        await new Promise((r) => requestAnimationFrame(r));
+        const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
+        const x = Math.floor((100 * canvas.width) / CSS_WIDTH);
+        const y = Math.floor((100 * canvas.height) / CSS_HEIGHT);
+        return { point, pixel: [...ctx.getImageData(x, y, 1, 1).data] };
+      };
+      const standard = await take("width");
+      expect(standard.pixel).toEqual([224, 49, 49, 255]);
+      expect(await take({ width: TALL.width })).toEqual(standard);
+    });
+
+    it("pans on both axes, clamps at the edges, and draws in scene coordinates", () => {
+      const { drawing, pointAt, pointer, events } = setup(
+        { width: 2000, height: 3000, fit, tool: asTool(strokeTool()) },
+        size,
+      );
+      expect(drawing.fit).toEqual(fit);
+      drawing.fit = { width: 1000 };
+      expect(events).toEqual([]);
+      expect(pointAt(at(0, 0))).toEqual(near(0, 0));
+      expect(pointAt(at(400, 300))).toEqual(near(1000, 750));
+      drawing.panBy(400, 300);
+      expect(pointAt(at(0, 0))).toEqual(near(1000, 750));
+      drawing.panBy(9999, 9999);
+      expect(pointAt(at(0, 0))).toEqual(near(1000, 2250));
+      const middle = pointAt(at(200, 150));
+      drawing.zoom = 2;
+      expect(pointAt(at(200, 150))).toEqual(near(middle.x, middle.y));
+      drawing.zoom = 1;
+      pointer("pointerdown", at(300, 200));
+      pointer("pointermove", at(350, 220));
+      pointer("pointerup", at(380, 240));
+      const { shapes } = drawing.toJSON() as unknown as {
+        shapes: Record<string, { points: number[] }>;
+      };
+      expect(Object.values(shapes)).toMatchObject([
+        { points: [1750, 2750, 1875, 2800, 1950, 2850] },
+      ]);
+    });
+
+    it("scrolls horizontally at zoom 1 with wheel deltaX and Shift + wheel", () => {
+      const { canvas, pointAt } = setup(
+        { width: 2000, height: 300, fit, zoom: zoomGestures() },
+        size,
+      );
+      for (const init of [{ deltaX: 40 }, { deltaY: 40, shiftKey: true }]) {
+        const wheel = new WheelEvent("wheel", { cancelable: true, ...at(100, 100), ...init });
+        canvas.dispatchEvent(wheel);
+        expect(wheel.defaultPrevented).toBe(true);
+      }
+      expect(pointAt(at(0, 0))).toEqual(near(200, 0));
+    });
+
+    it("keeps a smaller drawing at the top left with empty space outside it", async () => {
+      const { canvas, drawing, events, pointAt } = setup(
+        { width: 500, height: 300, fit, background: "#e03131" },
+        size,
+      );
+      drawing.panBy(400, 300);
+      expect(events).toEqual([]);
+      expect(pointAt(at(0, 0))).toEqual(near(0, 0));
+      await new Promise((r) => requestAnimationFrame(r));
+      const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
+      const pixel = (x: number, y: number) => [
+        ...ctx.getImageData(Math.floor(canvas.width * x), Math.floor(canvas.height * y), 1, 1).data,
+      ];
+      expect(pixel(0.25, 0.2)).toEqual([224, 49, 49, 255]);
+      expect(pixel(0.75, 0.2)).toEqual([0, 0, 0, 0]);
+      expect(pixel(0.25, 0.6)).toEqual([0, 0, 0, 0]);
+    });
+
+    it("rejects non-positive and non-finite widths, and wrong shapes", () => {
+      const { drawing } = setup({ fit });
+      for (const width of [0, NaN, Infinity]) {
+        expect(() => {
+          drawing.fit = { width };
+        }).toThrow(RangeError);
+        expect(() => setup({ fit: { width } })).toThrow(RangeError);
+      }
+      for (const invalid of [{}, { width: "1000" }, "cover"]) {
+        expect(() => setup({ fit: invalid as DrawOptions["fit"] })).toThrow(TypeError);
+      }
+      expect(drawing.fit).toEqual(fit);
     });
   });
 

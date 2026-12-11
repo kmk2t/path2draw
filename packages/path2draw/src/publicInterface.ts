@@ -68,9 +68,9 @@ export interface ZoomGestures {
  * `draw(canvas, { zoom: zoomGestures() })`.
  *
  * - Ctrl or ⌘ + wheel, and a pinch on a trackpad, zoom in and out around the pointer.
- * - While the view shows part of the drawing (zoomed in, or a drawing taller than the canvas with
- *   `fit: "width"`), the wheel scrolls the view (Shift + wheel sideways). Otherwise the wheel
- *   scrolls the page as usual.
+ * - While the view shows part of the drawing (zoomed in, or the drawing extends beyond the canvas
+ *   with `fit: "width"` or `fit: { width }`), the wheel scrolls the view (Shift + wheel sideways).
+ *   Otherwise the wheel scrolls the page as usual.
  * - Dragging with the middle button, or with Space held down, scrolls the view. Space is taken
  *   only while the pointer is over the canvas or the canvas has focus.
  * - Two fingers pinch to zoom and move to scroll. A line the first finger started is cancelled,
@@ -239,7 +239,7 @@ export interface DrawOptions {
    */
   maxZoom?: number;
   /** How the drawing fits the canvas at zoom 1, as for {@link Drawing.fit}. Default `"contain"` */
-  fit?: "contain" | "width";
+  fit?: "contain" | "width" | { readonly width: number };
   /** Upper limit for `devicePixelRatio` when sizing the canvas bitmap (a positive finite number). Default 3 */
   maxPixelRatio?: number;
   /**
@@ -297,21 +297,24 @@ export interface Drawing extends EventTarget {
    *
    * - `"contain"` (the default): the whole drawing fills the canvas. Give the canvas the aspect
    *   ratio of the drawing, or it looks stretched (`draw` warns once).
-   * - `"width"`: the width of the drawing fills the width of the canvas, at the same scale down,
-   *   so the canvas may have any aspect ratio. A drawing taller than the canvas scrolls up and
-   *   down with `panBy` (and the wheel and two fingers of `zoomGestures`); one shorter than the
-   *   canvas sits at the top, with nothing below it. Use it for a long page, such as a full-page
-   *   screenshot, on a canvas of the size of the screen.
+   * - `{ width }`: the canvas shows this many drawing units across, with the same scale in both
+   *   directions. Scroll any part that extends beyond the canvas with `panBy` (or the wheel and two
+   *   fingers of `zoomGestures`). A smaller drawing sits at the left or top on that axis, with
+   *   nothing drawn outside it.
+   * - `"width"`: shorthand for `{ width: drawing.width }`. Use it for a long page, such as a
+   *   full-page screenshot, on a canvas of the size of the screen.
    *
    * It is only the view, like {@link Drawing.zoom}: setting it keeps the zoom and the shapes,
-   * keeps the view inside the drawing, and fires a `"zoom"` event.
+   * clamps the scroll position, and fires a `"zoom"` event if the fit changed. The getter keeps the
+   * form used to set it, and setting another object with the same width leaves the view as it is.
    *
-   * @throws `TypeError` when set to anything else
+   * @throws `TypeError` for another fit or a non-numeric width
+   * @throws `RangeError` for a width that is not finite and greater than zero
    */
-  fit: "contain" | "width";
+  fit: "contain" | "width" | { readonly width: number };
   /**
-   * How much the canvas is zoomed in: 1 (the default) shows the whole drawing (its width with
-   * `fit: "width"`), up to {@link Drawing.maxZoom} (8 by default). A finite number out of that
+   * How much the canvas is zoomed in: 1 (the default) uses the scale of {@link Drawing.fit},
+   * up to {@link Drawing.maxZoom} (8 by default). A finite number out of that
    * range goes to the nearest end. Setting it zooms around the middle of the view.
    * It is only the view: it is not in `toJSON`, `toSVG` or `toBlob`, and makes no undo step and
    * no `"change"` event (a `"zoom"` event instead). Lines keep their width in drawing units, so
@@ -333,8 +336,8 @@ export interface Drawing extends EventTarget {
   zoomAt(zoom: number, x: number, y: number): void;
   /**
    * Scrolls the view by CSS pixels, as `window.scrollBy` does: a positive `dx` shows more of the
-   * right side. It stops at the edges of the drawing, so it does nothing at zoom 1, unless
-   * `fit` is `"width"` and the drawing is taller than the canvas.
+   * right side. It stops at the edges of the drawing. At zoom 1, it scrolls on any axis where the
+   * drawing extends beyond the view set by {@link Drawing.fit}.
    *
    * @throws `TypeError` if `dx` or `dy` is not a number
    * @throws `RangeError` if `dx` or `dy` is not a finite number
@@ -1297,6 +1300,15 @@ export interface DrawingAppOptions {
    * 100% on the zoom bar is the drawing as it fits.
    */
   fit?: "contain" | "width" | "auto";
+  /**
+   * The reference size, in drawing units, for scrolling at 100%. If the drawing would need a
+   * smaller scale than this reference size to fit the room, the app keeps the reference scale
+   * and lets you scroll the drawing on any overflowing axis. It recalculates when the room
+   * resizes, keeping the drawing, Undo and zoom.
+   *
+   * Both dimensions must be finite numbers greater than zero. Use with the default `fit: "contain"`.
+   */
+  scrollBeyond?: { width: number; height: number };
   /** The drawing to start from, what `drawing.toJSON()` returned. It wins over the saved drawing of `storageKey`. */
   data?: DrawingData;
   /**

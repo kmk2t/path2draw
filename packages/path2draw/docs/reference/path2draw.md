@@ -281,9 +281,9 @@ Zooming and scrolling by hand, for the `zoom` option of `draw`:
 `draw(canvas, { zoom: zoomGestures() })`.
 
 - Ctrl or ⌘ + wheel, and a pinch on a trackpad, zoom in and out around the pointer.
-- While the view shows part of the drawing (zoomed in, or a drawing taller than the canvas with
- `fit: "width"`), the wheel scrolls the view (Shift + wheel sideways). Otherwise the wheel
- scrolls the page as usual.
+- While the view shows part of the drawing (zoomed in, or the drawing extends beyond the canvas
+ with `fit: "width"` or `fit: { width }`), the wheel scrolls the view (Shift + wheel sideways).
+ Otherwise the wheel scrolls the page as usual.
 - Dragging with the middle button, or with Space held down, scrolls the view. Space is taken
  only while the pointer is over the canvas or the canvas has focus.
 - Two fingers pinch to zoom and move to scroll. A line the first finger started is cancelled,
@@ -449,23 +449,30 @@ in the drawing.
 #### `Drawing.fit`
 
 ```ts
-fit: "contain" | "width";
+fit: "contain" | "width" | {
+    readonly width: number;
+  };
 ```
 
 How the drawing fits the canvas at zoom 1.
 
 - `"contain"` (the default): the whole drawing fills the canvas. Give the canvas the aspect
  ratio of the drawing, or it looks stretched (`draw` warns once).
-- `"width"`: the width of the drawing fills the width of the canvas, at the same scale down,
- so the canvas may have any aspect ratio. A drawing taller than the canvas scrolls up and
- down with `panBy` (and the wheel and two fingers of `zoomGestures`); one shorter than the
- canvas sits at the top, with nothing below it. Use it for a long page, such as a full-page
- screenshot, on a canvas of the size of the screen.
+- `{ width }`: the canvas shows this many drawing units across, with the same scale in both
+ directions. Scroll any part that extends beyond the canvas with `panBy` (or the wheel and two
+ fingers of `zoomGestures`). A smaller drawing sits at the left or top on that axis, with
+ nothing drawn outside it.
+- `"width"`: shorthand for `{ width: drawing.width }`. Use it for a long page, such as a
+ full-page screenshot, on a canvas of the size of the screen.
 
 It is only the view, like [`Drawing.zoom`](#drawingzoom): setting it keeps the zoom and the shapes,
-keeps the view inside the drawing, and fires a `"zoom"` event.
+clamps the scroll position, and fires a `"zoom"` event if the fit changed. The getter keeps the
+form used to set it, and setting another object with the same width leaves the view as it is.
 
-**Throws:** `TypeError` when set to anything else
+**Throws:**
+
+- `TypeError` for another fit or a non-numeric width
+- `RangeError` for a width that is not finite and greater than zero
 
 #### `Drawing.get`
 
@@ -533,8 +540,8 @@ panBy(dx: number, dy: number): void;
 ```
 
 Scrolls the view by CSS pixels, as `window.scrollBy` does: a positive `dx` shows more of the
-right side. It stops at the edges of the drawing, so it does nothing at zoom 1, unless
-`fit` is `"width"` and the drawing is taller than the canvas.
+right side. It stops at the edges of the drawing. At zoom 1, it scrolls on any axis where the
+drawing extends beyond the view set by [`Drawing.fit`](#drawingfit).
 
 **Throws:**
 
@@ -813,8 +820,8 @@ The width of the drawing, in drawing units
 zoom: number;
 ```
 
-How much the canvas is zoomed in: 1 (the default) shows the whole drawing (its width with
-`fit: "width"`), up to [`Drawing.maxZoom`](#drawingmaxzoom) (8 by default). A finite number out of that
+How much the canvas is zoomed in: 1 (the default) uses the scale of [`Drawing.fit`](#drawingfit),
+up to [`Drawing.maxZoom`](#drawingmaxzoom) (8 by default). A finite number out of that
 range goes to the nearest end. Setting it zooms around the middle of the view.
 It is only the view: it is not in `toJSON`, `toSVG` or `toBlob`, and makes no undo step and
 no `"change"` event (a `"zoom"` event instead). Lines keep their width in drawing units, so
@@ -931,7 +938,9 @@ The fill color of the next shape, as for [`Drawing.fill`](#drawingfill). Default
 #### `DrawOptions.fit`
 
 ```ts
-fit?: "contain" | "width";
+fit?: "contain" | "width" | {
+    readonly width: number;
+  };
 ```
 
 How the drawing fits the canvas at zoom 1, as for [`Drawing.fit`](#drawingfit). Default `"contain"`

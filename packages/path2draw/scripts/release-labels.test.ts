@@ -16,6 +16,8 @@ const surface = read("../docs/reference/surface.md");
 const pkg = read("../package.json");
 const readme = read("../../../README.md");
 const now = { surface, pkg, readme };
+const fitOption =
+  'path2draw:DrawOptions.fit property?: "contain" | "width" | { readonly width: number; }';
 
 type Change = { label: string | undefined; text: string };
 type Result = { labels: string[]; changes: Change[]; notes: string[] };
@@ -95,8 +97,8 @@ describe("the library", () => {
     const reordered = labelsOf({
       surface: edit(
         surface,
-        '-path2draw:DrawOptions.fit property?: "contain" | "width"',
-        'path2draw:DrawOptions.fit property?: "width" | "contain"',
+        `-${fitOption}`,
+        'path2draw:DrawOptions.fit property?: "width" | { readonly width: number; } | "contain"',
       ),
     });
     expect(reordered.changes).toEqual([]);
@@ -107,8 +109,8 @@ describe("the library", () => {
       surface: edit(
         surface,
         "path2draw:DrawOptions.smooth property?: boolean",
-        '-path2draw:DrawOptions.fit property?: "contain" | "width"',
-        'path2draw:DrawOptions.fit property?: "contain" | "width" | "height"',
+        `-${fitOption}`,
+        `${fitOption} | "height"`,
         "path2draw:Drawing.toSVG(2) param pretty?: boolean",
         "path2draw/ui:Labels.rotate property readonly: string",
       ),
@@ -153,10 +155,7 @@ describe("the library", () => {
         "path2draw:draw(2) param options: DrawOptions",
       ],
       ["path2draw:draw(3) param mode: string"],
-      [
-        '-path2draw:DrawOptions.fit property?: "contain" | "width"',
-        'path2draw:DrawOptions.fit property?: "contain"',
-      ],
+      [`-${fitOption}`, 'path2draw:DrawOptions.fit property?: "contain"'],
       [
         "-path2draw:PathInfo.hidden property readonly: boolean",
         'path2draw:PathInfo.hidden property readonly: boolean | "partly"',

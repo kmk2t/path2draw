@@ -49,6 +49,7 @@ path2draw/ui:DrawingAppOptions.lineWidths property?: readonly (number | { readon
 path2draw/ui:DrawingAppOptions.onChange property?: (data: DrawingData) => void
 path2draw/ui:DrawingAppOptions.onExport property?: (file: ExportedFile) => void | Promise<void>
 path2draw/ui:DrawingAppOptions.paintPopover property?: boolean
+path2draw/ui:DrawingAppOptions.scrollBeyond property?: { width: number; height: number; }
 path2draw/ui:DrawingAppOptions.shortcuts property?: boolean | "window"
 path2draw/ui:DrawingAppOptions.storageKey property?: string
 path2draw/ui:DrawingAppOptions.theme property?: "auto" | "light" | "dark"
@@ -178,7 +179,7 @@ path2draw:DrawOptions.beforeDraw(1) param ctx: CanvasRenderingContext2D
 path2draw:DrawOptions.color property?: string
 path2draw:DrawOptions.data property?: DrawingData | undefined
 path2draw:DrawOptions.fill property?: string | null
-path2draw:DrawOptions.fit property?: "contain" | "width"
+path2draw:DrawOptions.fit property?: "contain" | "width" | { readonly width: number; }
 path2draw:DrawOptions.height property?: number
 path2draw:DrawOptions.historyLimit property?: number
 path2draw:DrawOptions.lineWidth property?: number
@@ -225,7 +226,7 @@ path2draw:Drawing.destroy() returns: void
 path2draw:Drawing.fill property: string | null
 path2draw:Drawing.finishTool method
 path2draw:Drawing.finishTool() returns: boolean
-path2draw:Drawing.fit property: "contain" | "width"
+path2draw:Drawing.fit property: "contain" | "width" | { readonly width: number; }
 path2draw:Drawing.get method
 path2draw:Drawing.get() returns: PathInfo | undefined
 path2draw:Drawing.get(1) param path: Path2D
