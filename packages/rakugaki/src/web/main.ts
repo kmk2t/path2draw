@@ -212,6 +212,7 @@ function setupPaperControls(
   };
   paperSwap.setAttribute("aria-label", text.paperSwap);
   paperSwap.title = text.paperSwap;
+  paperSize.title = text.paperSize;
   paperSwap.hidden = false;
   paperSize.hidden = false;
   paperSwap.addEventListener("click", () => {

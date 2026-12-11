@@ -238,6 +238,10 @@
       #paper-range, #paper-error { margin-top: 12px; font-size: 14px; }
       #paper-error { color: #991b1b; }
       #paper-error:empty { margin: 0; }
+      /* Near the top, the fields and Apply stay above the on-screen keyboard. */
+      @media (pointer: coarse) {
+        #paper-dialog:modal { margin-block: max(16px, 8vh) auto; }
+      }
     </style>
   </head>
   <body data-state="idle">
