@@ -1,11 +1,7 @@
 name: Release labels
 
-# Sets the labels new-feature and breaking-change of a pull request from what changed in what
-# path2draw ships (CONTRIBUTING.md, Release labels). They are a hint for the release; the
-# maintainer picks the version. It reads only git, so it takes seconds; CI (ci.yml) is apart.
 on:
   pull_request:
-    # Not labeled or unlabeled: a label it sets does not run it again.
     types: [opened, synchronize, reopened]
 
 permissions: {}
@@ -15,7 +11,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Runs the code of the pull request, so it can only read.
   detect:
     name: find what changed for users
     runs-on: ubuntu-latest
@@ -41,7 +36,6 @@ jobs:
           base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
           node packages/path2draw/scripts/release-labels.mjs "$base" "$HEAD_SHA" --github
 
-  # Runs no code of the pull request: it only adds and removes the two labels.
   # A pull request from a fork has no token that can write, so it is left as it is.
   label:
     name: set the release labels

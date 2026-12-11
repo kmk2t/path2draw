@@ -71,7 +71,6 @@ export function classify(commits, prs) {
   return groups;
 }
 
-/** How many pull requests and commits came in, by label. It points to no bump. */
 export function counts(groups) {
   const total = Object.values(groups).reduce((sum, list) => sum + list.length, 0);
   if (total === 0) return "nothing was merged since the latest tag";

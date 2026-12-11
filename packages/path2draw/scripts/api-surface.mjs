@@ -1,15 +1,3 @@
-// The public surface of path2draw: every public name, parameter, return type and member of each
-// entry, one line each, made from the doc models of API Extractor (with the reference pages, by
-// `bun run api`). The release labels of CI (release-labels.mjs) compare it between two commits.
-//
-// A line is `<key> <kind>[ readonly][ <name>][?][: <type>]`:
-//   path2draw:draw function
-//   path2draw:draw(2) param options?: DrawOptions
-//   path2draw:draw() returns: Drawing
-//   path2draw:DrawOptions.background property?: string
-// The key is `<import>:<name>[.<member>][#<overload>]`, then `(<n>)` for the n-th parameter, `()`
-// for the return type, `<>` for the type parameters and `[extends]`, `[implements]` for the heritage.
-
 export const SURFACE_PAGE = "surface.md";
 const BLOCK = "```text";
 
@@ -125,7 +113,6 @@ export function surfaceLines(entries) {
   return out.sort();
 }
 
-/** The page docs/reference/surface.md. */
 export function renderSurface(entries) {
   return [
     "# The public surface of path2draw",

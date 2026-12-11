@@ -5,7 +5,6 @@ import { parseSurface, renderSurface, surfaceLines } from "./api-surface.mjs";
 
 const text = (t: string) => ({ kind: "Content", text: t });
 
-/** A doc model of API Extractor with a function, an interface and a class. */
 const model = {
   members: [
     {

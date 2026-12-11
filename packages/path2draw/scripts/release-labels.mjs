@@ -5,8 +5,6 @@
 // options and exit codes of p2d (the tables of the README, made from rakugaki's options.ts and
 // kept up to date by its docs:check). It only reads git: no install, no build.
 //   node packages/path2draw/scripts/release-labels.mjs <base> <head> [--github]
-// The labels are a hint for the release: the maintainer picks the version (CONTRIBUTING.md,
-// Release labels). It never fails on what it finds; it fails only when it cannot read a file.
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -25,12 +23,10 @@ const FILES = {
 
 const IN = "in";
 const OUT = "out";
-/** Given only as `Partial<T>`: the members of T may be left out, so a new one breaks nothing. */
 const PARTIAL = "in?";
 const TYPE_KINDS = new Set(["interface", "type", "class", "enum"]);
 const BOTH = new Set([IN, OUT]);
 
-/** The parts of a key: `<import>:<name>[.<member>][#<n>]` and one suffix. */
 export function keyParts(key) {
   const m =
     /^(?<item>[^(<[]+?)(?:\((?<param>\d+)\)|(?<returns>\(\))|(?<types><>)|\[(?<heritage>\w+)\])?$/.exec(
@@ -53,7 +49,6 @@ export function keyParts(key) {
   };
 }
 
-/** Splits a type at its top-level `|`, sorted, so that `a | b` and `b | a` are the same. */
 export function unionOf(type = "") {
   const parts = [];
   let depth = 0;
@@ -76,17 +71,16 @@ export function unionOf(type = "") {
   return [...new Set(parts.map((p) => p.trim()).filter(Boolean))].sort();
 }
 
-/** The exported type names a type mentions, and whether each one is only given as Partial<…>. */
-function references(type, names) {
-  const found = new Map();
+function onlyAsPartialByName(type, names) {
+  const onlyAsPartial = new Map();
   for (const m of (type ?? "").matchAll(/[A-Za-z_$][\w$]*/g)) {
     if (!names.has(m[0])) continue;
     const name = m[0];
     const all = type.match(new RegExp(`(?<![\\w$])${name}(?![\\w$])`, "g"))?.length ?? 0;
     const partial = type.match(new RegExp(`Partial<${name}>`, "g"))?.length ?? 0;
-    found.set(name, all === partial);
+    onlyAsPartial.set(name, all === partial);
   }
-  return found;
+  return onlyAsPartial;
 }
 
 const flip = (dirs) => new Set([...dirs].map((d) => (d === OUT ? IN : OUT)));
@@ -100,7 +94,6 @@ const plain = (dirs) => new Set([...dirs].map((d) => (d === PARTIAL ? IN : d)));
  * @returns {Map<string, Set<string>>} the ways of each top-level key
  */
 export function directions(records) {
-  /** @type {Map<string, string[]>} the keys of each exported type name */
   const byName = new Map();
   for (const r of records.values()) {
     const { item, owner, overload } = keyParts(r.key);
@@ -111,8 +104,8 @@ export function directions(records) {
   const ways = new Map();
   let changed = true;
   const give = (type, dirs) => {
-    for (const [name, partial] of references(type, byName)) {
-      const add = partial ? new Set([...dirs].map((d) => (d === IN ? PARTIAL : d))) : dirs;
+    for (const [name, onlyAsPartial] of onlyAsPartialByName(type, byName)) {
+      const add = onlyAsPartial ? new Set([...dirs].map((d) => (d === IN ? PARTIAL : d))) : dirs;
       for (const key of byName.get(name) ?? []) {
         const set = ways.get(key) ?? new Set();
         for (const d of add) {
@@ -174,19 +167,18 @@ export function readP2d(readme) {
       .slice(2)
       .map((line) => line.split("|")[1]?.trim() ?? "");
   };
-  /** @type {Map<string, boolean>} each name of an option, and whether it takes a value */
-  const options = new Map();
+  const takesValueByOption = new Map();
   for (const cell of table("p2d-options")) {
-    for (const m of cell.matchAll(/`(-[\w-]+)( [^`]+)?`/g)) options.set(m[1], m[2] !== undefined);
+    for (const m of cell.matchAll(/`(-[\w-]+)( [^`]+)?`/g))
+      takesValueByOption.set(m[1], m[2] !== undefined);
   }
   const exitCodes = new Set(table("p2d-exit-codes").map(Number));
-  return { options, exitCodes };
+  return { options: takesValueByOption, exitCodes };
 }
 
 const has = (dirs, ...ways) => ways.some((w) => dirs.has(w));
 const label = (labels, name, text) => labels.push({ label: name, text });
 
-/** How the type of a part changed, given which way the part goes. */
 function typeChange(where, before, after, dirs, out) {
   const [a, b] = [unionOf(before), unionOf(after)];
   const removed = a.filter((t) => !b.includes(t));
@@ -201,7 +193,6 @@ function typeChange(where, before, after, dirs, out) {
   }
 }
 
-/** The ways of a part: a member, a parameter or a return type. */
 function waysOf(key, records, ways) {
   const parts = keyParts(key);
   const of = (k) => (ways.get(k)?.size ? ways.get(k) : BOTH);
@@ -230,7 +221,6 @@ export function compareSurface(before, after) {
   const waysBefore = directions(before);
   const waysAfter = directions(after);
   const keys = [...new Set([...before.keys(), ...after.keys()])].sort();
-  /** Whether the item of a part (a parameter, a return type) is in both, of the same kind. */
   const kept = (item) =>
     before.get(item)?.kind !== undefined && before.get(item)?.kind === after.get(item)?.kind;
   for (const key of keys) {
@@ -238,7 +228,6 @@ export function compareSurface(before, after) {
     const parts = keyParts(key);
     const where = `\`${key}\``;
     const part = parts.item !== key;
-    // A part of what was added, removed or changed its kind is told with it.
     if (part && !kept(parts.item)) continue;
     if (!part && parts.owner && !(before.has(parts.owner) && after.has(parts.owner))) continue;
     if (a === undefined && b !== undefined) {
@@ -376,7 +365,6 @@ export function releaseLabels(before, after) {
   return { labels, changes, notes };
 }
 
-/** The text of the result, for a person (and the job summary of GitHub, as Markdown). */
 export function render({ labels, changes, notes }, title) {
   const out = [`### ${title}`, "", `Labels: ${labels.length > 0 ? labels.join(", ") : "none"}`];
   for (const name of [LABEL_BREAKING, LABEL_FEATURE, undefined]) {
@@ -395,7 +383,6 @@ export function render({ labels, changes, notes }, title) {
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-/** The texts of the files at a commit; a file that is not there is undefined. */
 export function readCommit(rev) {
   const show = (path) => {
     try {

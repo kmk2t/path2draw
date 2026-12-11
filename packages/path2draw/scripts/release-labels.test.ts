@@ -20,7 +20,6 @@ const now = { surface, pkg, readme };
 type Change = { label: string | undefined; text: string };
 type Result = { labels: string[]; changes: Change[]; notes: string[] };
 
-/** The surface with lines added (a line) or removed (a line with "-" before it). */
 function edit(text: string, ...lines: string[]) {
   let out = text;
   for (const line of lines) {
