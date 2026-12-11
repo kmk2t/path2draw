@@ -660,11 +660,14 @@ describe("other screen behaviour", () => {
     const s = await openScreen(browser, cli, { ...profiles.mobile, locale: "en-US" });
     cleanup.push(() => s.context.close());
     const { page } = s;
-    const controls = [
+    const actions = [
       ["button", "Swap width and height"],
       ["button", "Paper size 1280×960"],
       ["button", "Done"],
       ["button", "Cancel"],
+    ] as const;
+    const controls = [
+      ...actions,
       ["button", "Undo"],
       ["button", "Redo"],
       ["button", "Clear"],
@@ -692,9 +695,22 @@ describe("other screen behaviour", () => {
       const swap = await page.locator("#paper-swap").boundingBox();
       if (!message || !swap) throw new Error("Missing description or paper controls");
       expect([swap.width, swap.height]).toEqual([44, 44]);
-      expect(
-        await page.locator("#done").evaluate((button) => button.scrollWidth <= button.clientWidth),
-      ).toBe(true);
+      const labelsFit = async (font: string) => {
+        const widths = await page.locator("#actions button").evaluateAll((buttons) =>
+          buttons.map(({ id, clientWidth, scrollWidth }) => ({
+            id,
+            clientWidth,
+            scrollWidth,
+          })),
+        );
+        for (const { id, clientWidth, scrollWidth } of widths) {
+          expect(
+            scrollWidth,
+            `${id} at ${size.width}x${size.height} (${font})`,
+          ).toBeLessThanOrEqual(clientWidth);
+        }
+      };
+      await labelsFit("system font");
       expect(message.x + message.width <= swap.x || message.y + message.height <= swap.y).toBe(
         true,
       );
@@ -721,6 +737,17 @@ describe("other screen behaviour", () => {
         await s.press("Color and width");
         await fits(inThePanel);
         await s.press("Color and width");
+        const widerLetters = await page.addStyleTag({
+          content: "#actions button { letter-spacing: 2px; }",
+        });
+        try {
+          await labelsFit("wider letters");
+          await fits(actions);
+        } finally {
+          await widerLetters.evaluate((style) => {
+            style.parentNode?.removeChild(style);
+          });
+        }
       });
       for (const name of ["Green", "Thick"]) {
         await s.press(name, "radio");
