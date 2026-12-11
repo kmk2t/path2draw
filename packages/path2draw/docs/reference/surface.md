@@ -177,7 +177,6 @@ path2draw:DrawOptions.background property?: string
 path2draw:DrawOptions.beforeDraw method?
 path2draw:DrawOptions.beforeDraw() returns: void
 path2draw:DrawOptions.beforeDraw(1) param ctx: CanvasRenderingContext2D
-path2draw:DrawOptions.color property?: string
 path2draw:DrawOptions.data property?: DrawingData | undefined
 path2draw:DrawOptions.fill property?: string | null
 path2draw:DrawOptions.fit property?: "contain" | "width"
