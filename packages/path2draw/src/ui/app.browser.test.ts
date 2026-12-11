@@ -2684,6 +2684,112 @@ describe("mountDrawingApp with fit", () => {
     });
   });
 
+  describe("mountDrawingApp with scrollBeyond", () => {
+    const scrollBeyond = { width: 800, height: 600 };
+
+    async function withRoom(width: number, height: number) {
+      const room = await setup({ width, height, scrollBeyond });
+      room.stage.style.width = "600px";
+      room.stage.style.height = "400px";
+      await frames();
+      const vertical = room.stage.querySelector<HTMLElement>('.p2d-scroll[data-axis="y"]')!;
+      const horizontal = room.stage.querySelector<HTMLElement>('.p2d-scroll[data-axis="x"]')!;
+      return { ...room, vertical, horizontal };
+    }
+
+    it("contains a drawing the size of the reference without showing either scroll bar", async () => {
+      const { drawing, stage, box, vertical, horizontal } = await withRoom(800, 600);
+      expect(stage.dataset.p2dFit).toBe("contain");
+      expect(drawing.fit).toBe("contain");
+      expect(box().width).toBeCloseTo(800 * (400 / 600), 0);
+      expect(box().height).toBeCloseTo(400, 0);
+      expect(vertical.hidden).toBe(true);
+      expect(horizontal.hidden).toBe(true);
+    });
+
+    it("fills the room at 100% and pans when either thumb is dragged", async () => {
+      const { drawing, stage, canvas, box, shown, vertical, horizontal, fire } = await withRoom(
+        1600,
+        1200,
+      );
+      expect(stage.dataset.p2dFit).toBe("scroll");
+      expect(drawing.fit).toEqual({ width: 900 });
+      expect(box().width).toBeCloseTo(600, 0);
+      expect(box().height).toBeCloseTo(400, 0);
+      expect(stage.querySelector(".p2d-zoom-button[data-zoom]")?.getAttribute("data-zoom")).toBe(
+        "100%",
+      );
+
+      for (const [bar, dx, dy] of [
+        [vertical, 0, 40],
+        [horizontal, 40, 0],
+      ] as const) {
+        expect(bar.hidden).toBe(false);
+        const thumb = bar.firstElementChild!.getBoundingClientRect();
+        const grab = { clientX: thumb.left + 5, clientY: thumb.top + 5 };
+        const move = { clientX: grab.clientX + dx, clientY: grab.clientY + dy };
+        fire("pointerdown", grab, bar);
+        fire("pointermove", move, bar);
+        fire("pointerup", move, bar);
+      }
+      expect(shown().x).toBeGreaterThan(0);
+      expect(shown().y).toBeGreaterThan(0);
+      canvas.focus();
+      expect(document.activeElement).toBe(canvas);
+      expect(key(canvas, { key: "ArrowLeft" }).defaultPrevented).toBe(true);
+      expect(key(canvas, { key: "End" }).defaultPrevented).toBe(true);
+      expect(shown().bottom).toBeCloseTo(drawing.height, 0);
+    });
+
+    it("shows only the vertical scroll bar when the drawing's width fits", async () => {
+      const { box, stage, vertical, horizontal } = await withRoom(800, 2400);
+      expect(stage.dataset.p2dFit).toBe("scroll");
+      expect(box().width).toBeCloseTo(800 * (400 / 600), 0);
+      expect(box().height).toBeCloseTo(400, 0);
+      expect(vertical.hidden).toBe(false);
+      expect(horizontal.hidden).toBe(true);
+    });
+
+    it("fits the resized room and keeps the drawing, Undo and zoom", async () => {
+      const { box, stage, drawing, drawThrough } = await withRoom(1600, 1200);
+      drawThrough([100, 100], [200, 200]);
+      drawing.zoom = 2;
+      stage.style.width = "300px";
+      await frames();
+      expect(box().width).toBeCloseTo(300, 0);
+      expect(box().height).toBeCloseTo(400, 0);
+      expect(drawing.fit).toEqual({ width: 800 });
+      expect(drawing.zoom).toBe(2);
+      expect(drawing.paths).toHaveLength(1);
+      drawing.undo();
+      expect(drawing.paths).toHaveLength(0);
+    });
+
+    it("rejects other fit modes and invalid reference dimensions", () => {
+      const container = document.createElement("div");
+      for (const fit of ["width", "auto"] as const) {
+        expect(() => mountDrawingApp(container, { fit, scrollBeyond })).toThrow(TypeError);
+      }
+      expect(() =>
+        mountDrawingApp(container, {
+          scrollBeyond: { height: 600 } as typeof scrollBeyond,
+        }),
+      ).toThrow(TypeError);
+      expect(() =>
+        mountDrawingApp(container, {
+          scrollBeyond: { width: 800, height: Infinity },
+        }),
+      ).toThrow(RangeError);
+    });
+
+    it("passes axe with both scroll bars visible", async () => {
+      const { root, vertical, horizontal } = await withRoom(1600, 1200);
+      expect(vertical.hidden).toBe(false);
+      expect(horizontal.hidden).toBe(false);
+      expect(await axeViolations(root)).toEqual([]);
+    });
+  });
+
   describe('mountDrawingApp with fit: "width"', () => {
     it("draws a line at the same drawing points zoomed in 2 times as at 100%", async () => {
       const { drawing, drawThrough } = await setup({ ...TALL, fit: "width" });

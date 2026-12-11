@@ -558,7 +558,7 @@ For `data`, the `path` of each issue says where the problem is: `"schema"`, `"sh
 | `lineWidth`     | number           | `2`                     | The first `drawing.lineWidth`                                                 |
 | `zoom`          | `ZoomGestures`   | none                    | `zoomGestures()` to zoom and scroll by hand ([Zoom](#zoom))                   |
 | `maxZoom`       | number           | `8`                     | The largest zoom allowed (≥ 1; defaults to `zoomGestures({ max })` if larger) |
-| `fit`           | string           | `"contain"`             | `"width"` for a tall drawing that scrolls ([Zoom](#zoom))                     |
+| `fit`           | string or object | `"contain"`             | `"width"` or `{ width }` for a drawing that scrolls ([Zoom](#zoom))           |
 | `historyLimit`  | number           | `200`                   | The undo steps kept (integer ≥ 0)                                             |
 | `maxPixelRatio` | number           | `3`                     | The largest `devicePixelRatio` used for the bitmap (> 0)                      |
 | `beforeDraw`    | function         | none                    | `(ctx) => …` before the shapes, in drawing coordinates                        |
@@ -614,18 +614,20 @@ document.querySelector("#fit")!.addEventListener("click", () => {
 | Two fingers                       | Pinch to zoom, move to scroll                                          |
 | Two fingers on the selected shape | Under `moveTool` or `editTool`: pinch to resize the shape              |
 
-| Member or option        | Meaning                                                                                         |
-| ----------------------- | ----------------------------------------------------------------------------------------------- |
-| `zoom`                  | From `1` (the drawing as it fits) to `maxZoom` (default `8`). Only the view: not saved/exported |
-| `maxZoom`               | Largest zoom allowed (option of `draw` and read-only on `Drawing`). Default `8`                 |
-| `fit`                   | `"contain"` (the whole drawing at zoom 1) or `"width"` (its width; see below)                   |
-| `zoomAt(zoom, x, y)`    | Zooms so that the drawing point (`x`, `y`) stays in its place on the canvas                     |
-| `panBy(dx, dy)`         | Scrolls the view by CSS pixels. It never goes outside the drawing                               |
-| `"zoom"` event          | After `zoom`, `fit` or the scrolled place changed                                               |
-| `max`                   | Of `zoomGestures`: the largest zoom of the gestures. Default `drawing.maxZoom`                  |
-| `pinchResizesSelection` | Of `zoomGestures`: `false` makes two fingers always zoom. Default `true`                        |
+| Member or option        | Meaning                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| `zoom`                  | From `1` (the drawing as it fits) to `maxZoom` (default `8`). Only the view: not saved/exported         |
+| `maxZoom`               | Largest zoom allowed (option of `draw` and read-only on `Drawing`). Default `8`                         |
+| `fit`                   | `"contain"` (the whole drawing), `"width"` (its width), or `{ width }` (a fixed width in drawing units) |
+| `zoomAt(zoom, x, y)`    | Zooms so that the drawing point (`x`, `y`) stays in its place on the canvas                             |
+| `panBy(dx, dy)`         | Scrolls the view by CSS pixels. It never goes outside the drawing                                       |
+| `"zoom"` event          | After `zoom`, `fit` or the scrolled place changed                                                       |
+| `max`                   | Of `zoomGestures`: the largest zoom of the gestures. Default `drawing.maxZoom`                          |
+| `pinchResizesSelection` | Of `zoomGestures`: `false` makes two fingers always zoom. Default `true`                                |
 
 A long drawing, such as a screenshot of a whole page, is a thin strip when all of it fits the canvas. With `fit: "width"`, zoom 1 is the width of the drawing across the canvas, at the same scale down, so the canvas can be the size of the screen and the drawing scrolls up and down (`panBy`, and the wheel and two fingers of `zoomGestures`). A drawing shorter than the canvas sits at the top, with nothing below it. `drawing.fit` changes it at any time: the shapes, the undo history and the zoom stay. For example `draw(canvas, { width: 1280, height: 5000, fit: "width", zoom: zoomGestures() })`, then `drawing.panBy(0, 400)` shows 400 CSS pixels further down.
+
+With `fit: { width: 1000 }`, zoom 1 shows 1000 drawing units across the canvas, at the same scale vertically. The canvas can have any aspect ratio. A drawing that extends beyond the view scrolls on that axis. A smaller drawing sits at the left or top, with empty space beyond it. The width must be finite and greater than zero. `"width"` has the same effect as `{ width: drawing.width }`.
 
 To draw on a picture, paint it in `beforeDraw`: it runs on every redraw after the background and before the shapes, with the same zoom and scroll as the shapes, so the picture and the lines stay together. `beforeDraw(ctx) { ctx.drawImage(picture, 0, 0, 800, 600) }` covers an 800 × 600 drawing. It is on the screen only, like `afterDraw`: `toJSON`, `toSVG` and `toBlob` have the lines only. To have the picture in the image too, pass the same function to `toBlob`: `drawing.toBlob({ beforeDraw })` calls it after the background and before the shapes, as the screen does, with the context in drawing units. The app does this for you with [`backgroundImage`](ui.md#draw-on-a-picture).
 
@@ -647,8 +649,8 @@ path2draw needs a browser (`Path2D`, `PointerEvent`, `ResizeObserver`, `canvas`)
 | ------------------------------------------------------ | -------- | ----- |
 | `draw`, `penTool`, `eraserTool`                        | 55 kB    | 21 kB |
 | All seven tools                                        | 74 kB    | 28 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 190 kB   | 64 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 196 kB   | 66 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 193 kB   | 65 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 199 kB   | 66 kB |
 
 <!-- /generated:size-pages -->
 
@@ -661,7 +663,7 @@ The numbers are made from the code by `bun run docs`. 1 kB is 1000 bytes. Each t
 | `lineTool`     | the pen and the eraser                          | +0.3 kB |
 | `polylineTool` | the pen and the eraser                          | +0.7 kB |
 | `zoomGestures` | the pen and the eraser                          | +1.6 kB |
-| `editTool`     | the pen, the eraser, `moveTool` and `shapeTool` | +4.6 kB |
+| `editTool`     | the pen, the eraser, `moveTool` and `shapeTool` | +4.5 kB |
 
 <!-- /generated:size-tools -->
 

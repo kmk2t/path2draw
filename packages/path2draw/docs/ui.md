@@ -204,14 +204,15 @@ While the promise of `onExport` is pending, the buttons are disabled. Clear does
 
 ### The drawing
 
-| Option            | Type              | Default                               | Meaning                                                     |
-| ----------------- | ----------------- | ------------------------------------- | ----------------------------------------------------------- |
-| `width`, `height` | number            | the room the canvas has               | The size of a blank drawing, in drawing units               |
-| `background`      | string            | `"#fff"`; none with `backgroundImage` | The color behind the shapes, also in the files              |
-| `backgroundImage` | CanvasImageSource | none                                  | A [picture under the lines](#draw-on-a-picture), loaded     |
-| `fit`             | string            | `"contain"`                           | `"width"` or `"auto"` for a [long drawing](#a-long-drawing) |
-| `data`            | DrawingData       | none                                  | A drawing to start from (`drawing.toJSON()`)                |
-| `storageKey`      | string            | none                                  | Keeps the drawing in `localStorage` under this key          |
+| Option            | Type              | Default                               | Meaning                                                      |
+| ----------------- | ----------------- | ------------------------------------- | ------------------------------------------------------------ |
+| `width`, `height` | number            | the room the canvas has               | The size of a blank drawing, in drawing units                |
+| `background`      | string            | `"#fff"`; none with `backgroundImage` | The color behind the shapes, also in the files               |
+| `backgroundImage` | CanvasImageSource | none                                  | A [picture under the lines](#draw-on-a-picture), loaded      |
+| `fit`             | string            | `"contain"`                           | `"width"` or `"auto"` for a [long drawing](#a-long-drawing)  |
+| `scrollBeyond`    | { width, height } | none                                  | Reference size for scrolling [a big drawing](#a-big-drawing) |
+| `data`            | DrawingData       | none                                  | A drawing to start from (`drawing.toJSON()`)                 |
+| `storageKey`      | string            | none                                  | Keeps the drawing in `localStorage` under this key           |
 
 `data` wins over the saved drawing of `storageKey`. A saved drawing that cannot be read is left out. A blank drawing is as big as the room the canvas has when the app starts, or as the `backgroundImage`; a saved drawing keeps its own size.
 
@@ -310,19 +311,19 @@ A name that is not a tool, two tools with the same id, an empty list, or a new t
 
 ## Keys
 
-| Key                                      | Does                                                                       |
-| ---------------------------------------- | -------------------------------------------------------------------------- |
-| Ctrl or Cmd + Z                          | Undo                                                                       |
-| Ctrl or Cmd + Shift + Z, Ctrl or Cmd + Y | Redo                                                                       |
-| Delete, Backspace                        | Remove the selected shape                                                  |
-| Escape                                   | End the line being drawn; clear the selection; close the sheet of shapes   |
-| Enter (on the canvas or the page)        | End the line being drawn                                                   |
-| P, L, R, Shift + R, O                    | Pen, Line, Rect, Rounded rect, Ellipse                                     |
-| E, Shift + E, V, A                       | Eraser, Part eraser, Move, Edit                                            |
-| `+` or `=`, `-`, `0`                     | Zoom in, zoom out (1.25 times each), back to 100%                          |
-| `]`, `[`                                 | Selected shape 1.1 times bigger, smaller (around its center)               |
-| ← ↑ → ↓ (Shift: 10 times as far)         | Selected shape moves 1 unit; with nothing selected, scrolls the view 50px  |
-| PageUp, PageDown, Home, End              | With `fit` `"width"` or `"auto"`: scroll [a long drawing](#a-long-drawing) |
+| Key                                      | Does                                                                                               |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Ctrl or Cmd + Z                          | Undo                                                                                               |
+| Ctrl or Cmd + Shift + Z, Ctrl or Cmd + Y | Redo                                                                                               |
+| Delete, Backspace                        | Remove the selected shape                                                                          |
+| Escape                                   | End the line being drawn; clear the selection; close the sheet of shapes                           |
+| Enter (on the canvas or the page)        | End the line being drawn                                                                           |
+| P, L, R, Shift + R, O                    | Pen, Line, Rect, Rounded rect, Ellipse                                                             |
+| E, Shift + E, V, A                       | Eraser, Part eraser, Move, Edit                                                                    |
+| `+` or `=`, `-`, `0`                     | Zoom in, zoom out (1.25 times each), back to 100%                                                  |
+| `]`, `[`                                 | Selected shape 1.1 times bigger, smaller (around its center)                                       |
+| ← ↑ → ↓ (Shift: 10 times as far)         | Selected shape moves 1 unit; with nothing selected, scrolls the view 50px                          |
+| PageUp, PageDown, Home, End              | Scroll vertically while showing part of a [long](#a-long-drawing) or [big drawing](#a-big-drawing) |
 
 The keys do nothing while a text field, a select or an editable element has the focus, and while `app.disabled` is true. Each press of `]`, `[` or an arrow is one step of Undo. The arrow keys and Enter work while the focus is on the canvas, the app or the page, not on a button or in the list of shapes (Enter on a button still presses it). Escape ends a line that is being drawn wherever the focus is; with no line to end it clears the selection, closes the sheet of shapes or, in a dialog, cancels, as before. `zoom: false` leaves out `+`, `-` and `0`; the rest stay. In the list of shapes, ↑ and ↓ move the focus, Alt + ↑ and Alt + ↓ move the shape, Enter and Space select it, Delete removes it, H hides it and L locks it. In the path data of the selected shape, Ctrl or Cmd + Enter applies it and Escape puts it back.
 
@@ -363,6 +364,14 @@ A tall drawing, such as a screenshot of a whole page, is a thin strip when all o
 
 The scroll bar and the page keys work with `zoom: false` too; the wheel and two fingers come with `zoom`.
 
+### A big drawing
+
+Set `scrollBeyond` to a reference size in drawing units, for example `{ width: 960, height: 1280 }`. If the whole drawing fits at the scale of the reference size, the app shows the whole drawing as usual. If it needs a smaller scale to fit, the app uses the reference scale at 100% zoom and lets you scroll on any axis where the drawing extends past the canvas.
+
+Drag the scroll bars at the right and bottom of the paper, use the wheel (Shift + wheel goes sideways), or move two fingers on the canvas. One finger on the canvas draws. With the canvas or app focused, use the arrow keys with no shape selected, or PageUp, PageDown, Home and End to scroll vertically. The bars and page keys also work with `zoom: false`.
+
+Both dimensions must be finite numbers greater than zero. Use `scrollBeyond` with the default `fit: "contain"`. The app chooses the scale again when the room changes size and keeps the drawing, Undo and zoom.
+
 ## Layout
 
 The layout follows the width of the container, not of the window (a container query), so the app fits a column of your page too:
@@ -383,6 +392,7 @@ The canvas keeps the aspect ratio of the drawing inside the room it has. "Draw h
 - The sheet of the list of shapes on a narrow screen is a dialog while it is open: `role="dialog"` and `aria-modal`, named by the title of the list. The focus moves to its close button and goes round inside it with Tab, the rest of the app is `inert` (a browser before Chrome 102, Firefox 112 and Safari 15.5 ignores `inert`), and Escape or the close button gives the focus back to the button that opened it. Beside the canvas it is a plain column, as before.
 - In forced colors (Windows high contrast), the tool that is picked is filled with `Highlight`, the color swatches keep their colors, the width samples are drawn, the color or width that is picked has a ring, and so has the button of the list of shapes while the list is open.
 - The canvas is an image (`role="img"`) named "Drawing". The list of shapes reads where a moved shape went (`aria-live`). The zoom bar has named buttons (the one that puts the zoom back is "Reset zoom 125%", with the percentage it shows, so voice control finds it by its text), and the zoom is read aloud (`aria-live`) when it changes.
+- The scroll bars have 32px-wide touch targets on a coarse pointer and stay 12px thick visually. The bars are hidden from assistive technology. When `scrollBeyond` shows part of a drawing, Tab can focus the canvas for [keyboard scrolling](#keys).
 - The folded Color details are a `<details>` (the summary is a button the keyboard opens with Enter or Space). The slider is named "Color opacity" and reads its value (`aria-valuetext`, "50%"), the list is "Color format", the numbers are named by their letter (R, G, B or H, S, L), the recent colors are a group named "Recent colors" of buttons named by their color, and a wrong HEX is `aria-invalid` with its message read. In forced colors the swatches keep their colors without the checkerboard, and the recent colors keep a frame. The touch screen has 44px targets and 16px text in the fields.
 - Every field of the details of the selected shape has a name. A color, a dash or path data that is wrong is `aria-invalid`, and its message is read (`aria-describedby`, `aria-live`). The style details are a `<details>` whose summary has no heading; the line cap, corners and fill rule are `radiogroup`s of native radio buttons (arrow keys move), and the one that is picked is filled and bold, and `Highlight` in forced colors.
 - The tests run axe-core on the app, light and dark, and find no violation.

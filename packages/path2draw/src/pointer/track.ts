@@ -16,14 +16,14 @@ export interface Drag {
 
 /**
  * The part of the drawing an element shows: `zoom` times larger, from the drawing point (`x`, `y`)
- * at its top left. With `fit: "width"`, zoom 1 is the width of the drawing across the element, at
- * the same scale down; without it, zoom 1 is the whole drawing in the element.
+ * at its top left. With `baseWidth`, zoom 1 shows that many drawing units across the element,
+ * at the same scale down. Otherwise, zoom 1 shows the whole drawing.
  */
 export interface View {
   zoom: number;
   x: number;
   y: number;
-  fit?: "contain" | "width";
+  baseWidth?: number;
 }
 
 export interface TrackPointerOptions {
@@ -75,11 +75,12 @@ export function toScenePoint(
   size: { width: number; height: number },
   clientX: number,
   clientY: number,
-  { zoom, x, y, fit }: View = { zoom: 1, x: 0, y: 0 },
+  { zoom, x, y, baseWidth }: View = { zoom: 1, x: 0, y: 0 },
 ): { x: number; y: number } {
-  const [units, pixels] = fit === "width" ? [size.width, rect.width] : [size.height, rect.height];
+  const [units, pixels] =
+    baseWidth === undefined ? [size.height, rect.height] : [baseWidth, rect.width];
   return {
-    x: x + ((clientX - rect.left) * size.width) / (rect.width * zoom),
+    x: x + ((clientX - rect.left) * (baseWidth ?? size.width)) / (rect.width * zoom),
     y: y + ((clientY - rect.top) * units) / (pixels * zoom),
   };
 }

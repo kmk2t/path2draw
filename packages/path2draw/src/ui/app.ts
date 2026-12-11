@@ -82,9 +82,26 @@ function checkColorOpt(field: string, value: unknown): void {
 }
 
 export function validateAppOptions(options: DrawingAppOptions, tools: readonly ToolDef[]): void {
-  const { fit = "contain", theme = "auto", lang, shortcuts, export: exported } = options;
+  const {
+    fit = "contain",
+    scrollBeyond,
+    theme = "auto",
+    lang,
+    shortcuts,
+    export: exported,
+  } = options;
   if (fit !== "contain" && fit !== "width" && fit !== "auto") {
     throw new TypeError('mountDrawingApp: fit must be "contain", "width" or "auto"');
+  }
+  if (scrollBeyond !== undefined) {
+    if (fit !== "contain") {
+      throw new TypeError('mountDrawingApp: scrollBeyond requires fit: "contain"');
+    }
+    if (typeof scrollBeyond !== "object" || scrollBeyond === null) {
+      throw new TypeError("mountDrawingApp: scrollBeyond must be an object with width and height");
+    }
+    checkPositiveOpt("scrollBeyond.width", scrollBeyond.width ?? null);
+    checkPositiveOpt("scrollBeyond.height", scrollBeyond.height ?? null);
   }
   checkTheme(theme);
   if (lang !== undefined && lang !== "en" && lang !== "ja") {
@@ -168,6 +185,23 @@ function autoFit(stage: HTMLElement, width: number, height: number): "contain" |
   if (!(roomWidth > 0 && roomHeight > 0)) return "contain";
   const whole = Math.min(roomWidth, (roomHeight * width) / height);
   return whole < WIDTH_FITS_BELOW_THIS_SHARE_OF_THE_ROOM * roomWidth ? "width" : "contain";
+}
+
+function fitBeyond(
+  stage: HTMLElement,
+  width: number,
+  height: number,
+  page: NonNullable<DrawingAppOptions["scrollBeyond"]>,
+): Drawing["fit"] {
+  const { clientWidth: roomWidth, clientHeight: roomHeight } = stage;
+  if (!(roomWidth > 0 && roomHeight > 0)) return "contain";
+  const scale = Math.min(roomWidth / page.width, roomHeight / page.height);
+  if (Math.min(roomWidth / width, roomHeight / height) >= scale) return "contain";
+  const boxWidth = Math.min(roomWidth, width * scale);
+  const boxHeight = Math.min(roomHeight, height * scale);
+  stage.style.setProperty("--_p2d-box-width", `${boxWidth}px`);
+  stage.style.setProperty("--_p2d-box-height", `${boxHeight}px`);
+  return { width: boxWidth / scale };
 }
 
 const EMPTY_PATHS: readonly Path2D[] = [];
@@ -302,6 +336,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     storageKey,
     onChange,
     fit = "contain",
+    scrollBeyond,
   } = options;
   let currentTheme: "auto" | "light" | "dark" = options.theme ?? "auto";
   const formats = exported === true ? (["svg", "png"] as const) : exported || [];
@@ -558,14 +593,28 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       });
     }
 
+    const fitTheRoom = (width: number, height: number): Drawing["fit"] => {
+      const next = scrollBeyond
+        ? fitBeyond(stage, width, height, scrollBeyond)
+        : fit === "auto"
+          ? autoFit(stage, width, height)
+          : fit;
+      const scrolling = typeof next === "object";
+      stage.dataset.p2dFit = scrolling ? "scroll" : next;
+      if (scrollBeyond && keys) {
+        if (scrolling) canvas.tabIndex = 0;
+        else canvas.removeAttribute("tabindex");
+      }
+      return next;
+    };
+
     if (deferred) {
       const room = stage.getBoundingClientRect();
       const width = options.width ?? (Math.round(room.width) || FALLBACK.width);
       const height = options.height ?? (Math.round(room.height) || FALLBACK.height);
-      const nextFit = fit === "auto" ? autoFit(stage, width, height) : fit;
       stage.style.setProperty("--_p2d-aspect", String(width / height));
       stage.style.setProperty("--_p2d-paper-max", `${width}px`);
-      stage.dataset.p2dFit = nextFit;
+      const nextFit = fitTheRoom(width, height);
       canvas.hidden = false;
       const pending = deferred.pending();
       const real = draw(canvas, {
@@ -587,11 +636,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     }
 
     const mountedDrawing = drawing as Drawing;
-    const fitTheRoom = () => {
-      const next =
-        fit === "auto" ? autoFit(stage, mountedDrawing.width, mountedDrawing.height) : fit;
-      stage.dataset.p2dFit = next;
-      mountedDrawing.fit = next;
+    const followRoom = () => {
+      mountedDrawing.fit = fitTheRoom(mountedDrawing.width, mountedDrawing.height);
     };
     if (!deferred) {
       stage.style.setProperty(
@@ -599,13 +645,16 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         String(mountedDrawing.width / mountedDrawing.height),
       );
       stage.style.setProperty("--_p2d-paper-max", `${mountedDrawing.width}px`);
-      fitTheRoom();
+      followRoom();
       canvas.hidden = false;
     }
 
-    if (fit !== "contain") parts.push(mountScrollBar(stage, canvas, mountedEditor, keys));
-    if (fit === "auto") {
-      const observer = new ResizeObserver(fitTheRoom);
+    if (fit !== "contain" || scrollBeyond) {
+      parts.push(mountScrollBar(stage, canvas, mountedEditor, "y", keys));
+    }
+    if (scrollBeyond) parts.push(mountScrollBar(stage, canvas, mountedEditor, "x", null));
+    if (fit === "auto" || scrollBeyond) {
+      const observer = new ResizeObserver(followRoom);
       observer.observe(stage);
       stops.push(() => observer.disconnect());
     }
