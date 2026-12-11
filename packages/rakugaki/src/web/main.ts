@@ -1,6 +1,6 @@
 import { type DrawingApp, mountDrawingApp } from "path2draw/ui";
-import { MAX_HEIGHT as PAPER_HEIGHT, MAX_WIDTH as PAPER_WIDTH } from "../svg.ts";
-import { appOptions, imageScale } from "./options.ts";
+import { beyondPage, PAGE_LANDSCAPE, pageOf } from "../paper.ts";
+import { appOptions, imageScale, paperScale } from "./options.ts";
 import { qrSvg } from "./qr.ts";
 import { pickLang, TEXT, type Text } from "./text.ts";
 
@@ -223,18 +223,28 @@ async function start(): Promise<void> {
     });
     el("lan", HTMLDivElement).hidden = false;
   }
-  const resized = config.width !== PAPER_WIDTH || config.height !== PAPER_HEIGHT;
-  const image =
-    backgroundImage || resized
-      ? {
-          scale: imageScale(config.width, config.height, likelyFit(config.width, config.height)),
-        }
+  const { width, height } = config;
+  const resized = width !== PAGE_LANDSCAPE.width || height !== PAGE_LANDSCAPE.height;
+  const image = backgroundImage
+    ? { scale: imageScale(width, height, likelyFit(width, height)) }
+    : resized
+      ? { scale: paperScale(width, height) }
       : undefined;
+  const scrolls = !backgroundImage && beyondPage(width, height);
   app = mountDrawingApp(host, {
-    ...appOptions(text, lang, matchMedia("(pointer: coarse)").matches, image, config.colors),
-    ...(backgroundImage ? { backgroundImage, fit: "auto" as const } : {}),
-    width: config.width,
-    height: config.height,
+    ...appOptions(
+      text,
+      lang,
+      matchMedia("(pointer: coarse)").matches,
+      scrolls,
+      image,
+      config.colors,
+    ),
+    ...(backgroundImage
+      ? { backgroundImage, fit: "auto" as const }
+      : { fit: "contain" as const, scrollBeyond: pageOf(width, height) }),
+    width,
+    height,
     onChange: () => {
       if (state === "failed") state = "idle";
       syncUi();

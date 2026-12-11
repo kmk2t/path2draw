@@ -1,7 +1,7 @@
 import { type DrawingApp, mountDrawingApp } from "path2draw/ui";
 import { afterEach, describe, expect, it } from "vitest";
 import { validateSvg } from "../svg.ts";
-import { appOptions } from "./options.ts";
+import { appOptions, paperScale } from "./options.ts";
 import { TEXT } from "./text.ts";
 
 const cleanup: (() => void)[] = [];
@@ -9,12 +9,22 @@ afterEach(() => {
   for (const f of cleanup.splice(0)) f();
 });
 
+it.each([
+  [1280, 960, 1],
+  [960, 1280, 4 / 3],
+  [800, 600, 0.625],
+  [2560, 1920, 1],
+  [2000, 3000, 4 / 3],
+])("scales the tools on %i × %i paper by %f", (width, height, scale) => {
+  expect(paperScale(width, height)).toBe(scale);
+});
+
 function mount(lang: "en" | "ja" = "en"): { app: DrawingApp; host: HTMLElement } {
   const host = document.createElement("div");
   host.style.cssText = "position:fixed;inset:0;width:800px;height:700px";
   document.body.append(host);
   const app = mountDrawingApp(host, {
-    ...appOptions(TEXT[lang], lang, false),
+    ...appOptions(TEXT[lang], lang, false, false),
     width: 800,
     height: 600,
   });
@@ -167,7 +177,7 @@ it("shows the colors of --colors instead of its own, starts in the first one, an
   host.style.cssText = "position:fixed;inset:0;width:800px;height:700px";
   document.body.append(host);
   const app = mountDrawingApp(host, {
-    ...appOptions(TEXT.en, "en", false, { scale: 1 }, ["#0ca678", "#7048e8"]),
+    ...appOptions(TEXT.en, "en", false, false, { scale: 1 }, ["#0ca678", "#7048e8"]),
     width: 800,
     height: 600,
   });

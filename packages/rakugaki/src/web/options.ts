@@ -1,6 +1,6 @@
 import { eraserTool } from "path2draw";
 import type { DrawingAppOptions } from "path2draw/ui";
-import { MAX_HEIGHT as PAPER_HEIGHT, MAX_WIDTH as PAPER_WIDTH } from "../svg.ts";
+import { PAGE_LANDSCAPE, pageOf } from "../paper.ts";
 import type { Lang, Text } from "./text.ts";
 
 const ERASER_RADIUS = 20;
@@ -9,9 +9,15 @@ const RED = "#c81e1e";
 const MIN_SCALE = 0.5;
 
 export function imageScale(width: number, height: number, fit: "contain" | "width"): number {
+  const { width: paperWidth, height: paperHeight } = PAGE_LANDSCAPE;
   const k =
-    fit === "width" ? width / PAPER_WIDTH : Math.max(width / PAPER_WIDTH, height / PAPER_HEIGHT);
+    fit === "width" ? width / paperWidth : Math.max(width / paperWidth, height / paperHeight);
   return Math.max(MIN_SCALE, k);
+}
+
+export function paperScale(width: number, height: number): number {
+  const page = pageOf(width, height);
+  return imageScale(Math.min(width, page.width), Math.min(height, page.height), "contain");
 }
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
@@ -20,6 +26,7 @@ export function appOptions(
   text: Text,
   lang: Lang,
   coarse: boolean,
+  scrolls: boolean,
   image?: { scale: number },
   colors?: readonly string[],
 ): DrawingAppOptions {
@@ -69,7 +76,13 @@ export function appOptions(
       undo: text.undo,
       redo: text.redo,
       clear: text.clear,
-      drawHere: coarse ? text.hint : text.hintMouse,
+      drawHere: coarse
+        ? scrolls
+          ? text.hintScroll
+          : text.hint
+        : scrolls
+          ? text.hintScrollMouse
+          : text.hintMouse,
     },
   };
 }

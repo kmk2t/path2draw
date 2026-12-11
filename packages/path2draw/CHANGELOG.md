@@ -8,6 +8,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 - `path2draw`: `fit` also takes `{ width: n }` to show a fixed number of drawing units across the canvas at 100% and scroll on either axis. **Breaking (TypeScript):** the type of `drawing.fit` now includes this object, so code that expects a string needs to narrow the type.
 - `path2draw/ui`: `scrollBeyond` keeps large drawings at a reference scale with horizontal and vertical scroll bars. Scroll bars are easier to grab on touch screens.
+- `p2d`: a `--size` bigger than 1280×960 (960×1280 when it is taller than wide) is no longer shrunk to fit the screen: it is shown at the scale of that size and scrolls both ways (two fingers, the wheel or the scroll bars).
 - The `package.json` in the package has only what a user needs: no `scripts`, `devDependencies` (0.0.1 had one with a `workspace:*` version), `packageManager` or `devEngines`.
 
 ## [0.0.1]

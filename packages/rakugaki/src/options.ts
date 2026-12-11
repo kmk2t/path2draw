@@ -53,10 +53,12 @@ export const OPTIONS: readonly OptionText[] = [
     helpLines: [
       `Size of the drawing, such as 1280x960 (default), from ${MIN_SIZE} to ${MAX_SIZE} on each side`,
       "(not with --image)",
+      "A size bigger than 1280x960 (960x1280 when it is taller than wide)",
+      "is not shrunk to fit: it scrolls, up and down and sideways.",
     ],
     readme: {
-      en: `The size of the drawing, such as \`1280x960\` (the default); each side from ${MIN_SIZE} to ${MAX_SIZE}. The lines and the erasers are scaled to it. Only a drawing of exactly this size is accepted.`,
-      ja: `絵の大きさ。\`1280x960\`（既定）のように指定し、各辺 ${MIN_SIZE}〜${MAX_SIZE}。線と消しゴムはこの大きさに合わせて拡大縮小される。ちょうどこの大きさの絵だけを受け取る。`,
+      en: `Drawing size, ${MIN_SIZE}–${MAX_SIZE} per side (default: \`1280x960\`). Output matches it. A size bigger than 1280x960 (960x1280 when it is taller than wide) is not shrunk to fit: it scrolls, up and down and sideways.`,
+      ja: `絵の大きさ。各辺 ${MIN_SIZE}〜${MAX_SIZE}、既定は \`1280x960\`。出力は指定した大きさになる。1280x960（縦長なら 960x1280）より大きいと、縮めずに縦横にスクロールする。`,
     },
   },
   {

@@ -20,13 +20,22 @@ interface Cli {
   child: ChildProcess;
 }
 
-async function startCli(): Promise<Cli> {
+async function startCli(size?: string): Promise<Cli> {
   const cli = join(root, "dist/cli.js");
   if (!existsSync(cli)) throw new Error("run `bun run build` first");
   const out = await mkdtemp(join(tmpdir(), "rakugaki-screen-"));
   const child = spawn(
     process.execPath,
-    [cli, "--format", "both", "--save", join(out, "drawing"), "--timeout", "120"],
+    [
+      cli,
+      "--format",
+      "both",
+      "--save",
+      join(out, "drawing"),
+      "--timeout",
+      "120",
+      ...(size ? ["--size", size] : []),
+    ],
     { stdio: "pipe" },
   );
   let stdout = "";
@@ -52,6 +61,7 @@ interface Screen {
   page: Page;
   requests: string[];
   stroke(points: readonly Point[]): Promise<void>;
+  touchGesture(start: readonly Point[], end: readonly Point[]): Promise<void>;
   press(name: string, role?: "button" | "radio"): Promise<void>;
 }
 
@@ -79,27 +89,38 @@ async function openScreen(
 
   const box = async () =>
     (await canvas.boundingBox()) as { x: number; y: number; width: number; height: number };
+  const sendTouch = async (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    points: readonly Point[],
+  ) => {
+    if (!cdp) throw new Error("Touch input requires a touch context");
+    await cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: points.map(([x, y]) => ({ x, y })),
+    });
+  };
 
   return {
     context,
     page,
     requests,
+    async touchGesture(start, end) {
+      await sendTouch("touchStart", start);
+      await sendTouch("touchMove", end);
+      await sendTouch("touchEnd", []);
+    },
     async stroke(points) {
       const b = await box();
-      const at = ([fx, fy]: Point) => ({ x: b.x + b.width * fx, y: b.y + b.height * fy });
+      const at = ([fx, fy]: Point): Point => [b.x + b.width * fx, b.y + b.height * fy];
       const first = at(points[0] as Point);
       if (cdp) {
-        const send = (
-          type: "touchStart" | "touchMove" | "touchEnd",
-          p: { x: number; y: number }[],
-        ) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: p });
-        await send("touchStart", [first]);
-        for (const p of points.slice(1)) await send("touchMove", [at(p)]);
-        await send("touchEnd", []);
+        await sendTouch("touchStart", [first]);
+        for (const p of points.slice(1)) await sendTouch("touchMove", [at(p)]);
+        await sendTouch("touchEnd", []);
       } else {
-        await page.mouse.move(first.x, first.y);
+        await page.mouse.move(...first);
         await page.mouse.down();
-        for (const p of points.slice(1)) await page.mouse.move(at(p).x, at(p).y, { steps: 8 });
+        for (const p of points.slice(1)) await page.mouse.move(...at(p), { steps: 8 });
         await page.mouse.up();
       }
     },
@@ -145,13 +166,19 @@ async function paint(page: Page, pngPath: string) {
     const ctx = c.getContext("2d") as CanvasRenderingContext2D;
     ctx.drawImage(img, 0, 0);
     const d = ctx.getImageData(0, 0, c.width, c.height).data;
-    const n = { red: 0, blue: 0, green: 0, black: 0 };
+    const n = { red: 0, blue: 0, green: 0, black: 0, blackBottomRight: 0 };
     for (let i = 0; i < d.length; i += 4) {
       const [r, g, b] = [d[i] as number, d[i + 1] as number, d[i + 2] as number];
       if (r > 150 && g < 80 && b < 80) n.red++;
       else if (b > 150 && r < 80 && g < 120) n.blue++;
       else if (g > 90 && r < 60 && b < 90) n.green++;
-      else if (r < 60 && g < 60 && b < 60) n.black++;
+      else if (r < 60 && g < 60 && b < 60) {
+        n.black++;
+        const pixel = i / 4;
+        if (pixel % c.width > c.width / 2 && Math.floor(pixel / c.width) > c.height / 2) {
+          n.blackBottomRight++;
+        }
+      }
     }
     return { ...n, width: img.width, height: img.height };
   }, png);
@@ -195,6 +222,11 @@ describe.each(Object.entries(profiles))("full flow on %s", (name, profile) => {
     cleanup.push(() => s.context.close());
     const { page } = s;
     const origin = new URL(cli.url).origin;
+    const box = await canvasOf(page).boundingBox();
+    const [width, height] = name === "mobile" ? [374, 281] : [905, 679];
+    expect(Math.abs((box?.width ?? 0) - width)).toBeLessThanOrEqual(1);
+    expect(Math.abs((box?.height ?? 0) - height)).toBeLessThanOrEqual(1);
+    expect(await page.locator(".p2d-scroll:visible").count()).toBe(0);
 
     await s.press("Red", "radio");
     await s.press("Thick", "radio");
@@ -272,6 +304,150 @@ describe.each(Object.entries(profiles))("full flow on %s", (name, profile) => {
       (u) => !u.startsWith("data:") && !u.startsWith("about:") && new URL(u).origin !== origin,
     );
     expect(foreign).toEqual([]);
+  });
+});
+
+const scrollBar = (page: Page, axis: "x" | "y") => page.locator(`.p2d-scroll[data-axis="${axis}"]`);
+const thumbPosition = (page: Page, axis: "x" | "y") =>
+  scrollBar(page, axis)
+    .locator(".p2d-scroll-thumb")
+    .evaluate((thumb, axis) => {
+      const bounds = thumb.getBoundingClientRect();
+      return axis === "x" ? bounds.x : bounds.y;
+    }, axis);
+
+async function scrollToEnd(page: Page, touch: boolean, axes: readonly ("x" | "y")[] = ["x", "y"]) {
+  for (const axis of axes) {
+    const bar = scrollBar(page, axis);
+    const b = await bar.boundingBox();
+    if (!b) throw new Error(`Missing ${axis} scrollbar`);
+    const x = b.x + (axis === "x" ? b.width - 1 : b.width / 2);
+    const y = b.y + (axis === "y" ? b.height - 1 : b.height / 2);
+    if (touch) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+    const thumb = await bar.locator(".p2d-scroll-thumb").boundingBox();
+    if (!thumb) throw new Error(`Missing ${axis} scrollbar thumb`);
+    const gap =
+      axis === "x"
+        ? b.x + b.width - thumb.x - thumb.width
+        : b.y + b.height - thumb.y - thumb.height;
+    expect(Math.abs(gap)).toBeLessThanOrEqual(1);
+  }
+}
+
+describe("paper size", () => {
+  it("pans with two fingers and exports the line drawn at the lower right on a phone", async () => {
+    const cli = await startCli("2000x3000");
+    cleanup.push(() => void cli.child.kill("SIGKILL"));
+    const s = await openScreen(browser, cli, { ...profiles.mobile, locale: "en-US" });
+    cleanup.push(() => s.context.close());
+    const { page } = s;
+    const hint = page.getByText("Draw with your finger or pen. Scroll with two fingers.", {
+      exact: true,
+    });
+    expect(await hint.isVisible()).toBe(true);
+    const box = await canvasOf(page).boundingBox();
+    const label = await hint.boundingBox();
+    if (!box || !label) throw new Error("Missing canvas or hint");
+    expect(box.width).toBeGreaterThanOrEqual(370);
+    expect(label.x).toBeGreaterThanOrEqual(box.x);
+    expect(label.x + label.width).toBeLessThanOrEqual(box.x + box.width);
+    expect(await scrollBar(page, "x").isVisible()).toBe(true);
+    expect(await scrollBar(page, "y").isVisible()).toBe(true);
+    const left = await thumbPosition(page, "x");
+    const top = await thumbPosition(page, "y");
+    const start = [
+      [box.x + 225, box.y + 300],
+      [box.x + 270, box.y + 355],
+    ] as const;
+    await s.touchGesture(
+      start,
+      start.map(([x, y]) => [x - 200, y - 200]),
+    );
+    await expect.poll(() => thumbPosition(page, "x")).toBeGreaterThan(left);
+    await expect.poll(() => thumbPosition(page, "y")).toBeGreaterThan(top);
+    expect(await strokeCount(page)).toBe(0);
+
+    await scrollToEnd(page, true);
+    await s.press("Black", "radio");
+    await s.stroke([
+      [0.6, 0.7],
+      [0.7, 0.8],
+      [0.8, 0.7],
+    ]);
+    expect(await strokeCount(page)).toBe(1);
+    await s.press("Done");
+    await waitForStatus(page, "Sent");
+    expect(await cli.exit).toBe(0);
+
+    const pngPath = join(cli.out, "drawing.png");
+    const png = readFileSync(pngPath);
+    expect(png.toString("ascii", 12, 16)).toBe("IHDR");
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([2000, 3000]);
+    const counts = await paint(page, pngPath);
+    expect(counts.blackBottomRight).toBeGreaterThan(0);
+    expect(counts.black).toBe(counts.blackBottomRight);
+
+    const svg = readFileSync(join(cli.out, "drawing.svg"), "utf8");
+    expect(svg).toContain('viewBox="0 0 2000 3000"');
+    const startOfLine = /<path\b[^>]*\bd="M\s*([\d.]+)[ ,]+([\d.]+)/.exec(svg);
+    expect(Number(startOfLine?.[1])).toBeGreaterThan(1000);
+    expect(Number(startOfLine?.[2])).toBeGreaterThan(1500);
+  });
+
+  it("scrolls the overflowing axes with the wheel, Shift and the scrollbars on a PC", async () => {
+    for (const [size, scrollsHorizontally] of [
+      ["2000x3000", false],
+      ["4000x3000", true],
+    ] as const) {
+      const cli = await startCli(size);
+      cleanup.push(() => void cli.child.kill("SIGKILL"));
+      const s = await openScreen(browser, cli, { ...profiles.desktop, locale: "en-US" });
+      cleanup.push(() => s.context.close());
+      const { page } = s;
+      expect(
+        await page
+          .getByText("Draw with your mouse or pen. Scroll with the wheel.", { exact: true })
+          .isVisible(),
+      ).toBe(true);
+      await scrollBar(page, "y").waitFor();
+      expect(await scrollBar(page, "x").isVisible()).toBe(scrollsHorizontally);
+      const top = await thumbPosition(page, "y");
+      const left = await thumbPosition(page, "x");
+      await canvasOf(page).hover();
+      await page.mouse.wheel(0, 100);
+      await expect.poll(() => thumbPosition(page, "y")).toBeGreaterThan(top);
+      expect(await thumbPosition(page, "x")).toBe(left);
+
+      await page.keyboard.down("Shift");
+      await page.mouse.wheel(0, 100);
+      await page.keyboard.up("Shift");
+      if (scrollsHorizontally) {
+        await expect.poll(() => thumbPosition(page, "x")).toBeGreaterThan(left);
+      } else {
+        expect(await scrollBar(page, "x").isVisible()).toBe(false);
+      }
+      await scrollToEnd(page, false, scrollsHorizontally ? ["x", "y"] : ["y"]);
+      expect(await strokeCount(page)).toBe(0);
+    }
+  });
+
+  it("shows the whole page when the size is within its reference dimensions", async () => {
+    for (const [size, aspect] of [
+      ["960x1280", 3 / 4],
+      ["800x600", 4 / 3],
+    ] as const) {
+      const cli = await startCli(size);
+      cleanup.push(() => void cli.child.kill("SIGKILL"));
+      for (const profile of Object.values(profiles)) {
+        const s = await openScreen(browser, cli, { ...profile, locale: "en-US" });
+        cleanup.push(() => s.context.close());
+        const box = await canvasOf(s.page).boundingBox();
+        if (!box) throw new Error("Missing canvas");
+        expect(box.width / box.height).toBeCloseTo(aspect);
+        expect(await s.page.locator(".p2d-scroll:visible").count()).toBe(0);
+      }
+    }
   });
 });
 
