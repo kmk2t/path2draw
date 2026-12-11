@@ -57,8 +57,8 @@ export const OPTIONS: readonly OptionText[] = [
       "is not shrunk to fit: it scrolls, up and down and sideways.",
     ],
     readme: {
-      en: `Drawing size, ${MIN_SIZE}–${MAX_SIZE} per side (default: \`1280x960\`). Output matches it. A size bigger than 1280x960 (960x1280 when it is taller than wide) is not shrunk to fit: it scrolls, up and down and sideways.`,
-      ja: `絵の大きさ。各辺 ${MIN_SIZE}〜${MAX_SIZE}、既定は \`1280x960\`。出力は指定した大きさになる。1280x960（縦長なら 960x1280）より大きいと、縮めずに縦横にスクロールする。`,
+      en: `${MIN_SIZE}–${MAX_SIZE}/side (default 1280x960). Exact output. Lines and erasers scale. A size bigger than 1280x960 (960x1280 when it is taller than wide) is not shrunk to fit: it scrolls, up and down and sideways.`,
+      ja: `絵の大きさ。\`1280x960\`（既定）のように指定し、各辺 ${MIN_SIZE}〜${MAX_SIZE}。線と消しゴムはこの大きさに合わせて拡大縮小される（上限は基準の紙の大きさ）。ちょうどこの大きさの絵だけを受け取る。1280x960（縦長なら 960x1280）より大きいと、縮めずに縦横にスクロールする。`,
     },
   },
   {

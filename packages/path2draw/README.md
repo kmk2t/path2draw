@@ -81,19 +81,19 @@ More about installing it: [Install](https://github.com/kmk2t/path2draw/blob/main
 
 <!-- generated:p2d-options -->
 
-| Option                 | Meaning                                                                                                                                                                                                  |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--description <text>` | Text shown at the top of the drawing page, such as what to draw (up to 200 characters; longer text is rejected with exit code 2). The older name `--message` still works.                                |
-| `--image <file>`       | A PNG or JPEG to draw on, such as a screenshot. The drawing gets its size, and `png=` has the picture under the marks. Not with `--size` (exit code 2).                                                  |
-| `--size <WxH>`         | Drawing size, 100–4000 per side (default: `1280x960`). Output matches it. A size bigger than 1280x960 (960x1280 when it is taller than wide) is not shrunk to fit: it scrolls, up and down and sideways. |
-| `--colors <list>`      | The colors to pick from (1 to 8), as `#rgb` or `#rrggbb` with commas between them: `"#111111,#c81e1e,#1d4ed8"`. Lines start in the first. Default: black, red, blue, green (red first with `--image`).   |
-| `--format <f>`         | `png` (the default), `svg` or `both`: which files to write. Standard output lists the files that were written.                                                                                           |
-| `--save <path>`        | Where to write: the folder and the file name in one, without the extension (`--save ./out/login` writes `./out/login.png`). The folders are made. Default: `$TMPDIR/p2d/<yyyyMMdd-HHmmss>/drawing`.      |
-| `--open`               | Open the page in this computer's default browser.                                                                                                                                                        |
-| `--port <n>`           | The port to listen on (default: any free port).                                                                                                                                                          |
-| `--timeout <sec>`      | How long to wait for the drawing (default 600, maximum 86400). Exits with code 124 when time runs out.                                                                                                   |
-| `-h`, `--help`         | Show the help.                                                                                                                                                                                           |
-| `-v`, `--version`      | Show the version.                                                                                                                                                                                        |
+| Option                 | Meaning                                                                                                                                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--description <text>` | Text shown at the top of the drawing page, such as what to draw (up to 200 characters; longer text is rejected with exit code 2). The older name `--message` still works.                               |
+| `--image <file>`       | A PNG or JPEG to draw on, such as a screenshot. The drawing gets its size, and `png=` has the picture under the marks. Not with `--size` (exit code 2).                                                 |
+| `--size <WxH>`         | 100–4000/side (default 1280x960). Exact output. Lines and erasers scale. A size bigger than 1280x960 (960x1280 when it is taller than wide) is not shrunk to fit: it scrolls, up and down and sideways. |
+| `--colors <list>`      | The colors to pick from (1 to 8), as `#rgb` or `#rrggbb` with commas between them: `"#111111,#c81e1e,#1d4ed8"`. Lines start in the first. Default: black, red, blue, green (red first with `--image`).  |
+| `--format <f>`         | `png` (the default), `svg` or `both`: which files to write. Standard output lists the files that were written.                                                                                          |
+| `--save <path>`        | Where to write: the folder and the file name in one, without the extension (`--save ./out/login` writes `./out/login.png`). The folders are made. Default: `$TMPDIR/p2d/<yyyyMMdd-HHmmss>/drawing`.     |
+| `--open`               | Open the page in this computer's default browser.                                                                                                                                                       |
+| `--port <n>`           | The port to listen on (default: any free port).                                                                                                                                                         |
+| `--timeout <sec>`      | How long to wait for the drawing (default 600, maximum 86400). Exits with code 124 when time runs out.                                                                                                  |
+| `-h`, `--help`         | Show the help.                                                                                                                                                                                          |
+| `-v`, `--version`      | Show the version.                                                                                                                                                                                       |
 
 <!-- /generated:p2d-options -->
 
