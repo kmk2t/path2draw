@@ -140,7 +140,7 @@ async function hero(browser) {
   const caption = (n, text) => stage.evaluate(([a, b]) => window.caption(a, b), [n, text]);
   const term = (html) => stage.evaluate((h) => window.term(h), html);
 
-  const shown = `p2d --description "${MESSAGE}"`;
+  const shown = `p2d --format both --description "${MESSAGE}"`;
   const prompt = (typed, caret) =>
     `<span class="dim">$</span> ${escapeHtml(typed)}${caret ? '<span class="caret"></span>' : ""}`;
   await caption("1", "Your agent asks you for a sketch");
@@ -150,7 +150,7 @@ async function hero(browser) {
     await term(prompt(shown.slice(0, i), true));
     await frame();
   }
-  const cli = startCli(["--description", MESSAGE], {
+  const cli = startCli(["--format", "both", "--description", MESSAGE], {
     ...SHORT_OUTPUT_PATHS_WITHOUT_USER_NAME,
     P2D_LAN_ADDRESS: HOST_FROM_README_EXAMPLE,
   });
@@ -276,6 +276,13 @@ async function phone(browser) {
       locale: "en-US",
     })
   ).newPage();
+  await pc.route("**/config?*", async (route) => {
+    const response = await route.fetch();
+    const config = await response.json();
+    const demoUrl = new URL(config.lanUrl);
+    demoUrl.searchParams.set("t", "example");
+    await route.fulfill({ response, json: { ...config, lanUrl: demoUrl.href } });
+  });
   await pc.goto(url);
   await pc.locator("#lan svg").waitFor();
   const pcShot = await pc.screenshot();

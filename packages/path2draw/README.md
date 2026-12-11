@@ -73,6 +73,8 @@ npm install -g path2draw   # or: pnpm add -g path2draw
 p2d --description "Sketch the login screen"
 ```
 
+The paper starts at 1280×960. The buttons at the top of the page swap its width and height or let you enter dimensions from 100 to 4000 pixels per side. The PNG uses the selected dimensions. With `--size` or `--image`, the paper size is fixed.
+
 To get feedback on a screen, pass a screenshot: `p2d --open --image shot.png` shows it under the pen, and `png=` is the screenshot with the marks on it (the picture is on your local network while the page is open, like the page itself).
 
 More about installing it: [Install](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/install.md#the-p2d-command).

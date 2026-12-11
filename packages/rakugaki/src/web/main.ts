@@ -27,6 +27,9 @@ const doneBtn = el("done", HTMLButtonElement);
 const confirmDialog = el("confirm", HTMLDialogElement);
 const confirmQuestion = el("confirm-question", HTMLParagraphElement);
 const confirmYes = el("confirm-yes", HTMLButtonElement);
+const paperSwap = el("paper-swap", HTMLButtonElement);
+const paperSize = el("paper-size", HTMLButtonElement);
+const paperDialog = el("paper-dialog", HTMLDialogElement);
 
 const token = new URLSearchParams(location.search).get("t") ?? "";
 const api = (path: string): string => `${path}?t=${encodeURIComponent(token)}`;
@@ -45,6 +48,8 @@ function syncUi(): void {
   if (app) app.disabled = locked();
   cancelBtn.disabled = locked();
   doneBtn.disabled = locked() || !app;
+  paperSize.disabled = doneBtn.disabled;
+  paperSwap.disabled = paperSize.disabled || app?.drawing.width === app?.drawing.height;
   doneBtn.textContent = state === "sending" ? text.sending : text.done;
   status.textContent =
     state === "failed"
@@ -163,7 +168,7 @@ confirmDialog.addEventListener("cancel", (e) => {
 window.addEventListener(
   "keydown",
   (e) => {
-    if (confirmDialog.open) e.stopPropagation();
+    if (confirmDialog.open || paperDialog.open) e.stopPropagation();
   },
   { capture: true },
 );
@@ -179,6 +184,70 @@ function likelyFit(width: number, height: number): "contain" | "width" {
   return Math.min(w, (h * width) / height) < 0.45 * w ? "width" : "contain";
 }
 
+function setupPaperControls(
+  { min, max }: { min: number; max: number },
+  mount: (width: number, height: number) => void,
+): void {
+  const form = el("paper-form", HTMLFormElement);
+  const width = el("paper-width", HTMLInputElement);
+  const height = el("paper-height", HTMLInputElement);
+  const range = el("paper-range", HTMLParagraphElement);
+  const error = el("paper-error", HTMLParagraphElement);
+  const apply = el("paper-apply", HTMLButtonElement);
+  const rangeText = text.paperRange.replace("{min}", String(min)).replace("{max}", String(max));
+  range.textContent = rangeText;
+  for (const field of [width, height]) {
+    field.min = String(min);
+    field.max = String(max);
+  }
+  const syncValidation = () => {
+    for (const field of [width, height]) {
+      if (field.validity.valid) field.removeAttribute("aria-invalid");
+      else field.setAttribute("aria-invalid", "true");
+    }
+    apply.disabled = !width.validity.valid || !height.validity.valid;
+    range.hidden = apply.disabled;
+    const message = apply.disabled ? rangeText : "";
+    if (error.textContent !== message) error.textContent = message;
+  };
+  paperSwap.setAttribute("aria-label", text.paperSwap);
+  paperSwap.title = text.paperSwap;
+  paperSwap.hidden = false;
+  paperSize.hidden = false;
+  paperSwap.addEventListener("click", () => {
+    if (!app || paperSwap.disabled) return;
+    mount(app.drawing.height, app.drawing.width);
+  });
+  paperSize.addEventListener("click", () => {
+    if (!app || paperSize.disabled) return;
+    width.value = String(app.drawing.width);
+    height.value = String(app.drawing.height);
+    syncValidation();
+    paperSize.focus();
+    paperDialog.showModal();
+    width.select();
+  });
+  form.addEventListener("input", syncValidation);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!app || locked() || !form.checkValidity()) return;
+    paperDialog.close();
+    const nextWidth = width.valueAsNumber;
+    const nextHeight = height.valueAsNumber;
+    if (nextWidth !== app.drawing.width || nextHeight !== app.drawing.height) {
+      mount(nextWidth, nextHeight);
+    }
+  });
+  el("paper-back", HTMLButtonElement).addEventListener("click", () => paperDialog.close());
+  paperDialog.addEventListener("click", (e) => {
+    if (e.target !== paperDialog) return;
+    const { left, top, right, bottom } = paperDialog.getBoundingClientRect();
+    if (e.clientX < left || e.clientX >= right || e.clientY < top || e.clientY >= bottom) {
+      paperDialog.close();
+    }
+  });
+}
+
 async function start(): Promise<void> {
   syncUi();
   const res = await fetch(api("/config"));
@@ -186,6 +255,7 @@ async function start(): Promise<void> {
   const config = (await res.json()) as {
     width: number;
     height: number;
+    size?: { min: number; max: number };
     image?: { width: number; height: number; type: string };
     lanUrl?: string;
     message?: string;
@@ -223,33 +293,59 @@ async function start(): Promise<void> {
     });
     el("lan", HTMLDivElement).hidden = false;
   }
-  const { width, height } = config;
-  const resized = width !== PAGE_LANDSCAPE.width || height !== PAGE_LANDSCAPE.height;
-  const image = backgroundImage
-    ? { scale: imageScale(width, height, likelyFit(width, height)) }
-    : resized
-      ? { scale: paperScale(width, height) }
-      : undefined;
-  const scrolls = !backgroundImage && beyondPage(width, height);
-  app = mountDrawingApp(host, {
-    ...appOptions(
+  let thickWidth: number | undefined;
+  function mount(width: number, height: number): void {
+    const resized = width !== PAGE_LANDSCAPE.width || height !== PAGE_LANDSCAPE.height;
+    const scale = backgroundImage
+      ? { scale: imageScale(width, height, likelyFit(width, height)) }
+      : resized
+        ? { scale: paperScale(width, height) }
+        : undefined;
+    const scrolls = !backgroundImage && beyondPage(width, height);
+    const options = appOptions(
       text,
       lang,
       matchMedia("(pointer: coarse)").matches,
       scrolls,
-      image,
+      scale,
       config.colors,
-    ),
-    ...(backgroundImage
-      ? { backgroundImage, fit: "auto" as const }
-      : { fit: "contain" as const, scrollBeyond: pageOf(width, height) }),
-    width,
-    height,
-    onChange: () => {
-      if (state === "failed") state = "idle";
-      syncUi();
-    },
-  });
+    );
+    const drawing = app?.drawing;
+    const carried =
+      app && drawing
+        ? {
+            tool: app.tool,
+            color: drawing.color,
+            fill: drawing.fill,
+            lineWidth:
+              drawing.lineWidth === thickWidth ? options.lineWidths[1].value : options.lineWidth,
+            ...(drawing.paths.length ? { data: { ...drawing.toJSON(), width, height } } : {}),
+          }
+        : undefined;
+    app?.destroy();
+    app = mountDrawingApp(host, {
+      ...options,
+      ...carried,
+      ...(backgroundImage
+        ? { backgroundImage, fit: "auto" }
+        : { fit: "contain", scrollBeyond: pageOf(width, height) }),
+      width,
+      height,
+      onChange: syncDrawing,
+    });
+    thickWidth = options.lineWidths[1].value;
+    const label = `${width}×${height}`;
+    paperSize.textContent = label;
+    paperSize.setAttribute("aria-label", `${text.paperSize} ${label}`);
+    syncDrawing();
+  }
+
+  if (config.size) setupPaperControls(config.size, mount);
+  mount(config.width, config.height);
+}
+
+function syncDrawing(): void {
+  if (state === "failed") state = "idle";
   syncUi();
 }
 

@@ -83,6 +83,8 @@ Good moments to draw instead of type:
 
    (The folder is under your system's temporary directory, so the real path differs by system.)
 
+The paper starts at 1280×960. Use the buttons at the top of the page to swap its width and height or enter your own dimensions (100–4000 pixels per side). Above 1280×960 (960×1280 for taller paper), scroll in either direction with two fingers, the wheel or the scroll bars. Resizing keeps the strokes in place and starts a new Undo history. The file printed as `png=` uses the selected dimensions. With `--size` or `--image`, the paper size is fixed.
+
 ## Draw on your phone
 
 <p align="center">

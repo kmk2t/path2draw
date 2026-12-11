@@ -29,7 +29,7 @@ export function appOptions(
   scrolls: boolean,
   image?: { scale: number },
   colors?: readonly string[],
-): DrawingAppOptions {
+) {
   const k = image?.scale ?? 1;
   const thin = round1(5 * k);
   return {
@@ -65,7 +65,7 @@ export function appOptions(
     lineWidths: [
       { value: thin, label: text.thin },
       { value: round1(14 * k), label: text.thick },
-    ],
+    ] as const,
     lineWidth: thin,
     layers: false,
     export: false,
@@ -84,5 +84,5 @@ export function appOptions(
           ? text.hintScrollMouse
           : text.hintMouse,
     },
-  };
+  } satisfies DrawingAppOptions;
 }
