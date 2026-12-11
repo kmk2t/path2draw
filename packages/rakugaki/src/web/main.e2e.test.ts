@@ -691,6 +691,10 @@ describe("other screen behaviour", () => {
       const message = await page.locator("#message").boundingBox();
       const swap = await page.locator("#paper-swap").boundingBox();
       if (!message || !swap) throw new Error("Missing description or paper controls");
+      expect([swap.width, swap.height]).toEqual([44, 44]);
+      expect(
+        await page.locator("#done").evaluate((button) => button.scrollWidth <= button.clientWidth),
+      ).toBe(true);
       expect(message.x + message.width <= swap.x || message.y + message.height <= swap.y).toBe(
         true,
       );
