@@ -1,4 +1,4 @@
-// Checks the release: the shape of the release, publish and CI workflows, the step that picks the
+// Checks the release: the shape of the release, publish, CI and release-labels workflows, the step that picks the
 // next tag (run with a fake gh), the version in the repository (0.0.0: a release's version comes
 // from its tag) and the version of the release files in docs/install.md.
 //   node scripts/check-release.mjs
@@ -226,6 +226,50 @@ function checkCiWorkflow({ ci }, problems) {
   );
 }
 
+function checkLabelsWorkflow({ labels }, problems) {
+  const need = (ok, what) => {
+    if (!ok) problems.push(`release-labels.yml: ${what}`);
+  };
+  const on = triggers(labels);
+  need(
+    /^ {2}pull_request:\n/.test(on) &&
+      on.includes("    types: [opened, synchronize, reopened]\n") &&
+      !/^ {2}(?!pull_request:)[\w-]+:/m.test(on),
+    "is not started by a pull request only (opened, synchronize, reopened)",
+  );
+  need(
+    /\npermissions: \{\}\n/.test(labels.split("\njobs:\n")[0]),
+    "gives permissions to every job",
+  );
+  const detect = job(labels, "detect");
+  const label = job(labels, "label");
+  need(
+    /permissions:\n {6}contents: read\n {4}\w/.test(detect),
+    "the job detect, which runs the code of the pull request, can do more than read",
+  );
+  need(
+    detect.includes("persist-credentials: false"),
+    "the job detect keeps the token in the checkout",
+  );
+  need(
+    detect.includes("node packages/path2draw/scripts/release-labels.mjs"),
+    "the job detect does not run scripts/release-labels.mjs",
+  );
+  need(
+    /permissions:\n {6}pull-requests: write\n {4}\w/.test(label),
+    "the job label can do more than set the labels (pull-requests: write)",
+  );
+  need(
+    !label.includes("uses:"),
+    "the job label checks out or runs an action: it must run no code of the pull request",
+  );
+  need(
+    label.includes("github.event.pull_request.head.repo.full_name == github.repository"),
+    "the job label runs on a pull request from a fork",
+  );
+  need(count(labels, /: write/g) === 1, "has write permissions other than those of the job label");
+}
+
 function checkPublishWorkflow({ publish }, problems) {
   const need = (ok, what) => {
     if (!ok) problems.push(`publish.yml: ${what}`);
@@ -301,8 +345,8 @@ function checkPublishWorkflow({ publish }, problems) {
   );
 }
 
-function checkPins({ publish, release, ci, actions }, problems) {
-  for (const m of [publish, release, ci, ...actions].join("\n").matchAll(/uses: (\S+)/g)) {
+function checkPins({ publish, release, ci, labels, actions }, problems) {
+  for (const m of [publish, release, ci, labels, ...actions].join("\n").matchAll(/uses: (\S+)/g)) {
     if (LOCAL_ACTIONS.includes(m[1]) || m[1] === "./.github/workflows/ci.yml") continue;
     if (!/@[0-9a-f]{40}$/.test(m[1])) problems.push(`${m[1]} is not pinned to a commit`);
   }
@@ -332,7 +376,7 @@ function checkVersions({ packageJsons, install, changelog }, problems) {
 }
 
 /**
- * @param {{ release: string, publish: string, ci: string, actions: string[],
+ * @param {{ release: string, publish: string, ci: string, labels: string, actions: string[],
  *   packageJsons: Record<string, string>, install: string, changelog: string }} input the texts of
  *   the workflows, of the local actions, of the package.json of each folder, of docs/install.md and
  *   of CHANGELOG.md
@@ -342,6 +386,7 @@ export function checkRelease(input) {
   const problems = [];
   checkReleaseWorkflow(input, problems);
   checkCiWorkflow(input, problems);
+  checkLabelsWorkflow(input, problems);
   checkPublishWorkflow(input, problems);
   checkPins(input, problems);
   checkVersions(input, problems);
@@ -356,6 +401,7 @@ function readRepository() {
     release: read(`${WORKFLOWS}/release.yml`),
     publish: read(`${WORKFLOWS}/publish.yml`),
     ci: read(`${WORKFLOWS}/ci.yml`),
+    labels: read(`${WORKFLOWS}/release-labels.yml`),
     actions: LOCAL_ACTIONS.map((path) => read(join(path, "action.yml"))),
     packageJsons: Object.fromEntries(
       Object.keys(VERSIONS).map((path) => [path, read(join(path, "package.json"))]),

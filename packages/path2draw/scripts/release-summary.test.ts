@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   classify,
+  counts,
   latestTag,
   nextTag,
   readChangelog,
   render,
-  suggest,
+
   // @ts-expect-error the script has no types
 } from "./release-summary.mjs";
 
@@ -35,7 +36,7 @@ describe("nextTag", () => {
   });
 });
 
-describe("classify and suggest", () => {
+describe("classify and counts", () => {
   const commits = [
     { sha: "a1", subject: "change 1 (#1)" },
     { sha: "b2", subject: "change 2 (#2)" },
@@ -57,11 +58,11 @@ describe("classify and suggest", () => {
     expect(groups.direct).toEqual([{ sha: "d4", title: "a commit pushed without a pull request" }]);
   });
 
-  it("points to the highest bump the labels ask for", () => {
-    expect(suggest(classify(commits, prs)).bump).toBe("major");
-    expect(suggest(classify(commits.slice(0, 1), prs)).bump).toBe("minor");
-    expect(suggest(classify(commits.slice(2), prs)).bump).toBe("patch");
-    expect(suggest(classify([], prs)).bump).toBeUndefined();
+  it("counts them by label, and points to no bump", () => {
+    expect(counts(classify(commits, prs))).toBe(
+      "1 breaking-change, 1 new-feature, 1 with no release label, 1 commit(s) of no pull request",
+    );
+    expect(counts(classify([], prs))).toBe("nothing was merged since the latest tag");
   });
 });
 
@@ -89,7 +90,10 @@ describe("render", () => {
       groups: classify([{ sha: "a1", subject: "x" }], [pr(1, "a1", ["new-feature", "bug"])]),
       changelog: { latest: "0.0.1", unreleased: true },
     });
-    expect(text).toContain("labels point to: minor");
+    expect(text).toContain(
+      "came in: 0 breaking-change, 1 new-feature, 0 with no release label, 0 commit(s) of no pull request. The maintainer picks the bump.",
+    );
+    expect(text).not.toMatch(/suggest|point to/);
     expect(text).toContain("## New features (new-feature): 1\n- #1 change 1 [bug]\n");
     expect(text).toContain("https://github.com/kmk2t/path2draw/pull/1");
     expect(text).toContain("name the chosen version there before the release");
@@ -102,6 +106,30 @@ describe("render", () => {
       changelog: { latest: "0.1.0", unreleased: false },
     });
     expect(text).toContain("[0.1.0] is ready for bump=minor");
-    expect(text).toContain("labels point to: nothing to release");
+    expect(text).toContain("came in: nothing was merged since the latest tag");
+  });
+
+  it("lists what changed for users between the latest tag and main, with the label of each", () => {
+    const text = render({
+      ...base,
+      groups: classify([], []),
+      changelog: { latest: "0.0.2", unreleased: true },
+      compared: {
+        labels: ["new-feature"],
+        changes: [
+          { label: "new-feature", text: "`path2draw:rotateTool`: a new function" },
+          { label: undefined, text: "`p2d --quiet`: a new option (no label)" },
+        ],
+        notes: ["the library was not compared: the base has no surface.md"],
+      },
+    });
+    expect(text).toContain(
+      [
+        "## What changed for users since v0.0.2, compared directly",
+        "- [new-feature] `path2draw:rotateTool`: a new function",
+        "- `p2d --quiet`: a new option (no label)",
+        "- note: the library was not compared: the base has no surface.md",
+      ].join("\n"),
+    );
   });
 });

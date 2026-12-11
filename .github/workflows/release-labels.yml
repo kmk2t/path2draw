@@ -1,0 +1,70 @@
+name: Release labels
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  detect:
+    name: find what changed for users
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      labels: ${{ steps.compare.outputs.labels }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Compare the head with where it left the base
+        id: compare
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+          node packages/path2draw/scripts/release-labels.mjs "$base" "$HEAD_SHA" --github
+
+  # A pull request from a fork has no token that can write, so it is left as it is.
+  label:
+    name: set the release labels
+    needs: detect
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (needs.detect.outputs.labels != '' || contains(github.event.pull_request.labels.*.name, 'new-feature') ||
+      contains(github.event.pull_request.labels.*.name, 'breaking-change'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Add the labels it found and remove the others
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          FOUND: ${{ needs.detect.outputs.labels }}
+          HAS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          for name in new-feature breaking-change; do
+            if [[ ",$FOUND," == *",$name,"* ]]; then
+              if [[ ",$HAS," != *",$name,"* ]]; then
+                gh api --method POST "repos/$REPO/issues/$NUMBER/labels" -f "labels[]=$name" --silent
+                echo "added $name"
+              fi
+            elif [[ ",$HAS," == *",$name,"* ]]; then
+              gh api --method DELETE "repos/$REPO/issues/$NUMBER/labels/$name" --silent
+              echo "removed $name"
+            fi
+          done

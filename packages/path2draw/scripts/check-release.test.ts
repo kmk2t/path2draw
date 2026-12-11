@@ -6,6 +6,7 @@ type Input = {
   release: string;
   publish: string;
   ci: string;
+  labels: string;
   actions: string[];
   packageJsons: Record<string, string>;
   install: string;
@@ -102,6 +103,31 @@ jobs:
     runs-on: ubuntu-latest
 `;
 
+const LABELS = `name: Release labels
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  detect:
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout${PIN}
+        with:
+          persist-credentials: false
+      - run: node packages/path2draw/scripts/release-labels.mjs "$base" "$HEAD_SHA" --github
+  label:
+    needs: detect
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      pull-requests: write
+    steps:
+      - run: gh api --method POST "repos/$REPO/issues/$NUMBER/labels" -f "labels[]=$name"
+`;
+
 const PUBLISH_STEP = '      - run: npm publish "$RUNNER_TEMP/tarball/path2draw-$VERSION.tgz"\n';
 
 const PUBLISH = `name: Publish
@@ -139,6 +165,7 @@ function input(): Input {
     release: RELEASE,
     publish: PUBLISH,
     ci: CI,
+    labels: LABELS,
     actions: [`runs:\n  steps:\n    - uses: oven-sh/setup-bun${PIN}\n`],
     packageJsons: {
       "packages/path2draw": '{ "version": "0.0.0" }',
@@ -153,7 +180,11 @@ function input(): Input {
 }
 
 /** The problems after `field` of the input has `from` changed to `to`. */
-function problemsWith(field: "release" | "publish" | "ci" | "install", from: string, to: string) {
+function problemsWith(
+  field: "release" | "publish" | "ci" | "labels" | "install",
+  from: string,
+  to: string,
+) {
   const changed = input();
   if (!changed[field].includes(from)) throw new Error(`${field} has no ${from}`);
   changed[field] = changed[field].replace(from, to);
@@ -274,6 +305,65 @@ describe("the CI workflow (ci.yml)", () => {
     expect(problemsWith("ci", "!cancelled() && ", "")).toEqual([
       "ci.yml: the job browser does not run only with full or the label ci:full",
     ]);
+  });
+});
+
+describe("the release-labels workflow (release-labels.yml)", () => {
+  it("runs on a pull request only, not when it gets a label, and never with pull_request_target", () => {
+    expect(problemsWith("labels", "reopened]", "reopened, labeled]")).toEqual([
+      "release-labels.yml: is not started by a pull request only (opened, synchronize, reopened)",
+    ]);
+    expect(problemsWith("labels", "  pull_request:\n", "  pull_request_target:\n")).toEqual([
+      "release-labels.yml: is not started by a pull request only (opened, synchronize, reopened)",
+    ]);
+  });
+
+  it("lets the job that runs the code of the pull request only read", () => {
+    expect(problemsWith("labels", "permissions: {}\n", "permissions:\n  contents: read\n")).toEqual(
+      ["release-labels.yml: gives permissions to every job"],
+    );
+    expect(
+      problemsWith(
+        "labels",
+        "      contents: read\n",
+        "      contents: read\n      issues: write\n",
+      ),
+    ).toEqual([
+      "release-labels.yml: the job detect, which runs the code of the pull request, can do more than read",
+      "release-labels.yml: has write permissions other than those of the job label",
+    ]);
+    expect(problemsWith("labels", "          persist-credentials: false\n", "")).toEqual([
+      "release-labels.yml: the job detect keeps the token in the checkout",
+    ]);
+  });
+
+  it("lets the job that writes the labels run no code of the pull request, and not on a fork", () => {
+    expect(
+      problemsWith(
+        "labels",
+        "      - run: gh api",
+        `      - uses: actions/checkout${PIN}\n      - run: gh api`,
+      ),
+    ).toEqual([
+      "release-labels.yml: the job label checks out or runs an action: it must run no code of the pull request",
+    ]);
+    expect(
+      problemsWith(
+        "labels",
+        "      pull-requests: write\n",
+        "      pull-requests: write\n      contents: write\n",
+      ),
+    ).toEqual([
+      "release-labels.yml: the job label can do more than set the labels (pull-requests: write)",
+      "release-labels.yml: has write permissions other than those of the job label",
+    ]);
+    expect(
+      problemsWith(
+        "labels",
+        "    if: github.event.pull_request.head.repo.full_name == github.repository\n",
+        "",
+      ),
+    ).toEqual(["release-labels.yml: the job label runs on a pull request from a fork"]);
   });
 });
 
