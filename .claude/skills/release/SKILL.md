@@ -30,10 +30,10 @@ It only reads (git and `gh`). It prints:
 
 ## 2. See what came in
 
-The check of the labels sees only the names and types of the public API, the imports, the commands and the options and exit codes of `p2d`. Read what it does not see:
+The check of the labels sees only the names and types of the public API, the imports and the commands. Read what it does not see:
 
 - For each pull request, read its title and description (`gh pr view <number>`), and for a commit of no pull request `git show --stat <sha>`. Read the diff (`gh pr diff <number>`) where the title does not say what changed for users.
-- Note what changes for users but has no line in the summary: behaviour, defaults, the output of `p2d` (`png=`, `svg=`, `strokes=`), what the app of `path2draw/ui` shows or lets users do, errors that are thrown, and fixes users will notice.
+- Note what changes for users but has no line in the summary: behaviour, defaults, what the app of `path2draw/ui` shows or lets users do, errors that are thrown, and fixes users will notice.
 - Note where a label and the direct comparison do not agree (a change in step 1 that no labeled pull request explains, a label whose change is gone from `main`).
 - Read `## [Unreleased]` of `packages/path2draw/CHANGELOG.md` and note what it misses.
 

@@ -1,5 +1,5 @@
 language json
 
 file(body=$body) where {
-  register_diagnostic(span=$body, message="This JSON file is out of its place (CONTRIBUTING.md, Layout). A workspace has one tsconfig.json, next to its package.json (packages/path2draw has a second one, tsconfig.cli.json, for the command p2d in cli/): keep the layers apart with biome.json, not with a tsconfig of their own. A plugin holds only .claude-plugin/plugin.json and hooks/*.json. Test data goes in packages/<package>/testing/fixtures/.", severity="error")
+  register_diagnostic(span=$body, message="This JSON file is out of its place (CONTRIBUTING.md, Layout). A workspace has one tsconfig.json, next to its package.json: keep the layers apart with biome.json, not with a tsconfig of their own. Test data goes in packages/<package>/testing/fixtures/.", severity="error")
 }

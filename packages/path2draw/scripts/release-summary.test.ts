@@ -20,7 +20,7 @@ const pr = (number: number, sha: string, labels: string[] = []) => ({
 
 describe("nextTag", () => {
   it("raises the latest tag by version, not by name, as release.yml does", () => {
-    const tags = ["v0.0.2", "v0.0.10", "v0.0.9", "rakugaki-v1.0.0", "v0.1.0-rc.1"];
+    const tags = ["v0.0.2", "v0.0.10", "v0.0.9", "other-v1.0.0", "v0.1.0-rc.1"];
     expect(latestTag(tags)).toBe("v0.0.10");
     expect(nextTag(tags, "patch")).toBe("v0.0.11");
     expect(nextTag(tags, "minor")).toBe("v0.1.0");
@@ -118,7 +118,10 @@ describe("render", () => {
         labels: ["new-feature"],
         changes: [
           { label: "new-feature", text: "`path2draw:rotateTool`: a new function" },
-          { label: undefined, text: "`p2d --quiet`: a new option (no label)" },
+          {
+            label: undefined,
+            text: "`path2draw:DrawOptions.width`: a new optional property (no label)",
+          },
         ],
         notes: ["the library was not compared: the base has no surface.md"],
       },
@@ -127,7 +130,7 @@ describe("render", () => {
       [
         "## What changed for users since v0.0.2, compared directly",
         "- [new-feature] `path2draw:rotateTool`: a new function",
-        "- `p2d --quiet`: a new option (no label)",
+        "- `path2draw:DrawOptions.width`: a new optional property (no label)",
         "- note: the library was not compared: the base has no surface.md",
       ].join("\n"),
     );

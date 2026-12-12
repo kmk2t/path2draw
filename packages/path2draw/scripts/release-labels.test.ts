@@ -4,7 +4,6 @@ import {
   comparePackage,
   directions,
   keyParts,
-  readP2d,
   releaseLabels,
   render,
   unionOf,
@@ -14,8 +13,7 @@ import {
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const surface = read("../docs/reference/surface.md");
 const pkg = read("../package.json");
-const readme = read("../../../README.md");
-const now = { surface, pkg, readme };
+const now = { surface, pkg };
 const fitOption =
   'path2draw:DrawOptions.fit property?: "contain" | "width" | { readonly width: number; }';
 
@@ -203,22 +201,11 @@ describe("the library", () => {
   });
 });
 
-describe("the package and p2d", () => {
-  it("reads the options and exit codes of p2d from the README", () => {
-    const { options, exitCodes } = readP2d(readme);
-    expect(options.get("--description")).toBe(true);
-    expect(options.get("--open")).toBe(false);
-    expect(options.get("-h")).toBe(false);
-    expect([...exitCodes]).toEqual([0, 1, 2, 3, 124, 130]);
-  });
-
-  const side = (
-    change: (p: { name: string; exports: object; bin: object }) => void,
-    text = readme,
-  ) => {
+describe("the package", () => {
+  const side = (change: (p: { name: string; exports: object; bin?: object }) => void) => {
     const p = JSON.parse(pkg);
     change(p);
-    return { pkg: p, p2d: readP2d(text) };
+    return { pkg: p };
   };
   const base = side(() => {});
 
@@ -235,38 +222,16 @@ describe("the package and p2d", () => {
       { label: "new-feature", text: "`p2s`: a new command" },
     ]);
     const removed = comparePackage(
-      base,
+      side((p) => {
+        p.bin = { p2s: "bin/p2s.js" };
+      }),
       side((p) => {
         p.exports = { ".": {} };
-        p.bin = {};
       }),
     );
-    expect(removed.map((c: Change) => c.label)).toEqual(["breaking-change", "breaking-change"]);
-  });
-
-  it("adds no label for a new option of p2d, and breaking-change for a removed one or an exit code", () => {
-    const newOption = readme.replace("| `--open`  ", "| `--quiet`, `--open`  ");
-    expect(
-      comparePackage(
-        base,
-        side(() => {}, newOption),
-      ),
-    ).toEqual([{ label: undefined, text: "`p2d --quiet`: a new option (no label)" }]);
-    const changed = readme
-      .replace("`--open`", "`--open <browser>`")
-      .replace("| `--port <n>`  ", "| `--listen <n>`")
-      .replace("| 124  |", "| 125  |");
-    expect(
-      comparePackage(
-        base,
-        side(() => {}, changed),
-      ),
-    ).toEqual([
-      { label: undefined, text: "`p2d --listen`: a new option (no label)" },
-      { label: "breaking-change", text: "`p2d --port`: the option was removed" },
-      { label: "breaking-change", text: "`p2d --open`: takes a value now" },
-      { label: "breaking-change", text: "`p2d`: a new exit code 125" },
-      { label: "breaking-change", text: "`p2d`: the exit code 124 was removed" },
+    expect(removed).toEqual([
+      { label: "breaking-change", text: "`path2draw/ui`: the import was removed" },
+      { label: "breaking-change", text: "`p2s`: the command was removed" },
     ]);
   });
 });
@@ -278,7 +243,10 @@ describe("render", () => {
         labels: ["new-feature"],
         changes: [
           { label: "new-feature", text: "`path2draw:rotateTool`: a new function" },
-          { label: undefined, text: "`p2d --quiet`: a new option (no label)" },
+          {
+            label: undefined,
+            text: "`path2draw:DrawOptions.width`: a new optional property (no label)",
+          },
         ],
         notes: [],
       },
@@ -287,6 +255,8 @@ describe("render", () => {
     expect(text).toContain(
       "Labels: new-feature\n\nnew-feature:\n- `path2draw:rotateTool`: a new function",
     );
-    expect(text).toContain("No label:\n- `p2d --quiet`: a new option (no label)");
+    expect(text).toContain(
+      "No label:\n- `path2draw:DrawOptions.width`: a new optional property (no label)",
+    );
   });
 });

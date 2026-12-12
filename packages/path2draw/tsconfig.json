@@ -35,5 +35,5 @@
     "vitest.browser.config.ts",
     "docs/snippets"
   ],
-  "exclude": ["scripts/pack-policy.test.ts", "testing/p2d-images.ts"]
+  "exclude": ["scripts/pack-policy.test.ts"]
 }

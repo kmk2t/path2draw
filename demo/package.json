@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:lib": "bun run --filter path2draw build:lib",
+    "build:lib": "bun run --filter path2draw build",
     "demo": "bun run build:lib && vite",
     "demo:build": "bun run build:lib && node scripts/build.mjs",
     "demo:shots": "bun run build:lib && node scripts/shots.mjs",

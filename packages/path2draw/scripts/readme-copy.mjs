@@ -56,8 +56,7 @@ function alignTables(text) {
 }
 
 function copyOf(text) {
-  const withoutDevelopment = text.replace(/^## Development\n[\s\S]*?(?=^## |(?![\s\S]))/m, "");
-  const outsideCode = withoutDevelopment.split(/(^```[\s\S]*?^```$)/m);
+  const outsideCode = text.split(/(^```[\s\S]*?^```$)/m);
   const moved = outsideCode.map((part, i) =>
     i % 2 === 1
       ? part

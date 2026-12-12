@@ -52,11 +52,9 @@ const README_SECTIONS = [
   "## Just drawing, with your own UI",
   "## The full drawing app",
   "## Examples",
-  "## Command line: `p2d`",
   "## Entry points",
   "## Docs",
   "## License",
-  "## Development",
 ];
 const README_MAX_LINES = 190;
 const README_HEAD_LINES = 40;
