@@ -1,88 +1,20 @@
+import { mountDrawingApp, openDrawingAppDialog } from "path2draw/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page, server, userEvent } from "vitest/browser";
+import { server, userEvent } from "vitest/browser";
+import { drawLine } from "../../testing/app-pages.ts";
 import { type Encoded, stubEncoder } from "../../testing/encoder.ts";
-import { axeViolations, later } from "../../testing/ui.ts";
-// colocation-ignore: the dialog opens the app, and has the parts that the app has without options
-import { mountDrawingApp } from "./app.ts";
-import { type DrawingAppDialogOptions, openDrawingAppDialog } from "./dialog.ts";
+import {
+  isClosed,
+  open,
+  pageButton,
+  resetViewport,
+  shapes,
+  theDialog,
+} from "../../testing/open-in-dialog-helpers.ts";
+import { later } from "../../testing/ui.ts";
 
-const dialogs = () => [...document.querySelectorAll<HTMLDialogElement>("dialog.p2d-dialog")];
-
-function theDialog(): HTMLDialogElement {
-  const [dialog, ...more] = dialogs();
-  expect(more).toHaveLength(0);
-  if (!dialog) throw new Error("no dialog is open");
-  return dialog;
-}
-
-async function open(options: DrawingAppDialogOptions = {}) {
-  const result = openDrawingAppDialog(options);
-  const dialog = theDialog();
-  // the box is measured where the opening animation ends ("opens with an animation" checks that it runs)
-  for (const animation of dialog.getAnimations()) animation.finish();
-  const canvas = dialog.querySelector<HTMLCanvasElement>(".p2d-app-canvas")!;
-  canvas.setPointerCapture = () => {}; // synthetic pointers cannot be captured
-  const bar = (name: "cancel" | "done") =>
-    dialog.querySelector<HTMLButtonElement>(`.p2d-dialog-${name}`)!;
-  later(() => {
-    if (dialog.isConnected) bar("cancel").click();
-  });
-  return { result, dialog, canvas, cancel: bar("cancel"), done: bar("done") };
-}
-
-function fire(canvas: HTMLCanvasElement, type: string, [x, y]: [number, number]): void {
-  const box = canvas.getBoundingClientRect();
-  canvas.dispatchEvent(
-    new PointerEvent(type, {
-      bubbles: true,
-      cancelable: true,
-      pointerId: 1,
-      isPrimary: true,
-      pointerType: "mouse",
-      button: 0,
-      buttons: type === "pointerup" ? 0 : 1,
-      clientX: box.left + box.width * x,
-      clientY: box.top + box.height * y,
-    }),
-  );
-}
-
-function drawLine(canvas: HTMLCanvasElement): void {
-  fire(canvas, "pointerdown", [0.2, 0.2]);
-  fire(canvas, "pointermove", [0.4, 0.3]);
-  fire(canvas, "pointermove", [0.6, 0.6]);
-  fire(canvas, "pointerup", [0.6, 0.6]);
-}
-
-function pointAt(target: Element, type: string, x: number, y: number): void {
-  const init = { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y };
-  target.dispatchEvent(
-    type === "click"
-      ? new MouseEvent(type, init)
-      : new PointerEvent(type, { ...init, isPrimary: true }),
-  );
-}
-
-const shapes = (dialog: HTMLDialogElement) => dialog.querySelectorAll(".p2d-layer-row").length;
-
-function button(text: string, style: string): HTMLButtonElement {
-  const b = document.createElement("button");
-  b.textContent = text;
-  b.style.cssText = `position:fixed;${style}`;
-  document.body.append(b);
-  later(() => b.remove());
-  return b;
-}
-
-const isClosed = () => dialogs().length === 0;
-
-beforeEach(async () => {
-  await page.viewport(1280, 800);
-});
-
-afterEach(async () => {
-  await page.viewport(414, 896);
-});
+beforeEach(resetViewport);
+afterEach(resetViewport);
 
 describe("openDrawingAppDialog", () => {
   it("opens the app in a modal dialog, and Done resolves with the drawing, its PNG and its SVG", async () => {
@@ -101,7 +33,7 @@ describe("openDrawingAppDialog", () => {
     expect(r?.svg.startsWith("<svg")).toBe(true);
     expect(isClosed()).toBe(true);
 
-    const again = await open({ data: r!.data });
+    const again = await open({ data: r?.data });
     expect(shapes(again.dialog)).toBe(1);
   });
 
@@ -119,17 +51,23 @@ describe("openDrawingAppDialog", () => {
     await result;
   });
 
-  it("is empty after Done without a shape", async () => {
-    const { result, done } = await open();
-    done.click();
-    expect((await result)?.empty).toBe(true);
+  it("is empty after Done without a shape, and not empty after a line", async () => {
+    stubEncoder();
+    const blank = await open();
+    blank.done.click();
+    expect((await blank.result)?.empty).toBe(true);
+    const drawn = await open();
+    drawLine(drawn.canvas);
+    drawn.done.click();
+    expect((await drawn.result)?.empty).toBe(false);
   });
 
   it("continues a drawing of the small dialog in the full one", async () => {
+    stubEncoder();
     const small = await open({ size: "small" });
     drawLine(small.canvas);
     small.done.click();
-    const { data } = (await small.result)!;
+    const data = (await small.result)?.data;
     const full = await open({ data });
     expect(shapes(full.dialog)).toBe(1);
   });
@@ -163,18 +101,18 @@ describe("openDrawingAppDialog", () => {
 
   it("takes the title and the language, and export: false leaves the Download button out as in the app", async () => {
     const { dialog, cancel, done } = await open({ title: "Sign here", lang: "ja", export: false });
-    const heading = document.getElementById(dialog.getAttribute("aria-labelledby")!)!;
-    expect(heading.textContent).toBe("Sign here");
+    const heading = document.getElementById(dialog.getAttribute("aria-labelledby") ?? "");
+    expect(heading?.textContent).toBe("Sign here");
     expect(cancel.textContent).toBe("やめる");
     expect(done.textContent).toBe("完了");
     expect(dialog.querySelector(".p2d-export")).toBeNull();
   });
 
-  it("names the dialog Drawing by default", async () => {
+  it("is named Drawing by default, by a level-1 heading", async () => {
     const { dialog } = await open();
-    expect(document.getElementById(dialog.getAttribute("aria-labelledby")!)?.textContent).toBe(
-      "Drawing",
-    );
+    const heading = dialog.querySelector("h1");
+    expect(heading?.textContent).toBe("Drawing");
+    expect(dialog.getAttribute("aria-labelledby")).toBe(heading?.id);
   });
 
   describe("resolves with null", () => {
@@ -220,7 +158,7 @@ describe("openDrawingAppDialog", () => {
   it("clears the selection on Escape first, and closes on the next Escape", async () => {
     const { result, dialog, canvas } = await open();
     drawLine(canvas);
-    await userEvent.click(dialog.querySelector(".p2d-layer-name")!);
+    await userEvent.click(dialog.querySelector(".p2d-layer-name") as HTMLElement);
     expect(dialog.querySelector('.p2d-layer-row[aria-current="true"]')).not.toBeNull();
     await userEvent.keyboard("{Escape}");
     expect(dialog.isConnected).toBe(true);
@@ -235,7 +173,7 @@ describe("openDrawingAppDialog", () => {
       [".p2d-paint-button", ".p2d-paint-panel"],
       [".p2d-tool-more", ".p2d-tool-menu"],
     ] as const) {
-      const trigger = dialog.querySelector<HTMLButtonElement>(button)!;
+      const trigger = dialog.querySelector<HTMLButtonElement>(button) as HTMLButtonElement;
       trigger.focus();
       await userEvent.keyboard("{Enter}");
       expect(dialog.querySelector(popup)?.matches(":popover-open")).toBe(true);
@@ -270,7 +208,7 @@ describe("openDrawingAppDialog", () => {
       const confirmCancel = vi.fn(async () => false);
       const { result, dialog, canvas, cancel } = await open({ confirmCancel });
       drawLine(canvas);
-      const tool = dialog.querySelector<HTMLInputElement>(".p2d-radio:checked")!;
+      const tool = dialog.querySelector<HTMLInputElement>(".p2d-radio:checked") as HTMLInputElement;
       tool.focus();
       await userEvent.keyboard("{Escape}");
       await vi.waitFor(() => expect(confirmCancel).toHaveBeenCalledTimes(1));
@@ -295,7 +233,7 @@ describe("openDrawingAppDialog", () => {
     const first = await open();
     const second = openDrawingAppDialog({ size: "small" });
     expect(second).toBe(first.result);
-    expect(dialogs()).toHaveLength(1);
+    expect(document.querySelectorAll("dialog.p2d-dialog")).toHaveLength(1);
     first.cancel.click();
     expect(await second).toBeNull();
     const third = await open();
@@ -303,7 +241,7 @@ describe("openDrawingAppDialog", () => {
   });
 
   it("gives the focus to the tool in use, where the keys of the app work, and back to the button that had it", async () => {
-    const b = button("Draw", "left:20px;top:20px");
+    const b = pageButton("Draw", "left:20px;top:20px");
     b.focus();
     const { result, dialog, canvas, cancel } = await open();
     const tool = dialog.querySelector<HTMLInputElement>(".p2d-toolbar .p2d-radio:checked");
@@ -327,17 +265,10 @@ describe("openDrawingAppDialog", () => {
       const hovered = getComputedStyle(done).backgroundColor;
       expect(hovered).not.toBe(accent);
       expect(hovered).not.toBe(
-        getComputedStyle(dialog.querySelector(".p2d-dialog-bar")!).backgroundColor,
+        getComputedStyle(dialog.querySelector(".p2d-dialog-bar") as Element).backgroundColor,
       );
     },
   );
-
-  it("is named by a level-1 heading", async () => {
-    const { dialog } = await open({ title: "Sign here" });
-    const heading = dialog.querySelector("h1");
-    expect(heading?.textContent).toBe("Sign here");
-    expect(dialog.getAttribute("aria-labelledby")).toBe(heading?.id);
-  });
 
   it("keeps the scroll in the dialog with CSS, not by changing the page, and leaves nothing but its CSS after", async () => {
     const children = [...document.body.children];
@@ -357,129 +288,6 @@ describe("openDrawingAppDialog", () => {
     expect(document.documentElement.style.overflow).toBe("");
   });
 
-  describe('size: "full"', () => {
-    for (const [width, height] of [
-      [1280, 800],
-      [390, 844],
-    ] as const) {
-      it(`fills the viewport of ${width}×${height}`, async () => {
-        await page.viewport(width, height);
-        const { dialog, done } = await open();
-        const box = dialog.getBoundingClientRect();
-        expect([box.left, box.top, box.width, box.height]).toEqual([0, 0, width, height]);
-        const bar = done.getBoundingClientRect();
-        expect(bar.right).toBeLessThanOrEqual(width);
-        expect(bar.height).toBeGreaterThanOrEqual(44);
-      });
-    }
-  });
-
-  describe('size: "small"', () => {
-    it("opens with an animation: a fade, and a sheet from the bottom on a screen 390px wide", async () => {
-      for (const [width, height, name] of [
-        [1280, 800, "p2d-dialog-in"],
-        [390, 844, "p2d-sheet-in"],
-      ] as const) {
-        await page.viewport(width, height);
-        const result = openDrawingAppDialog({ size: "small" });
-        const animations = theDialog().getAnimations();
-        expect(animations.map((a) => (a as CSSAnimation).animationName)).toEqual([name]);
-        await Promise.all(animations.map((a) => a.finished));
-        theDialog().querySelector<HTMLButtonElement>(".p2d-dialog-cancel")!.click();
-        expect(await result).toBeNull();
-      }
-    });
-
-    it("is a box of 400 × 480 in the middle without an anchor", async () => {
-      const { dialog } = await open({ size: "small" });
-      const box = dialog.getBoundingClientRect();
-      expect([box.width, box.height]).toEqual([400, 480]);
-      expect(box.left).toBeCloseTo((1280 - 400) / 2, 0);
-      expect(box.top).toBeCloseTo((800 - 480) / 2, 0);
-    });
-
-    it("opens under the anchor", async () => {
-      const anchor = button("Sign", "left:100px;top:40px;width:80px;height:40px");
-      const { dialog } = await open({ size: "small", anchor });
-      const box = dialog.getBoundingClientRect();
-      expect(box.top).toBe(88);
-      expect(box.left).toBe(100);
-    });
-
-    it("opens over an anchor at the bottom of the screen", async () => {
-      const anchor = button("Sign", "left:100px;bottom:20px;width:80px;height:40px");
-      const { dialog } = await open({ size: "small", anchor });
-      const box = dialog.getBoundingClientRect();
-      expect(box.bottom).toBe(anchor.getBoundingClientRect().top - 8);
-    });
-
-    it("stays inside the screen with an anchor at the right edge, and follows a resize", async () => {
-      const anchor = button("Sign", "right:4px;top:40px;width:80px;height:40px");
-      const { dialog } = await open({ size: "small", anchor });
-      expect(dialog.getBoundingClientRect().right).toBe(1280 - 16);
-      await page.viewport(1000, 800);
-      await vi.waitFor(() => expect(dialog.getBoundingClientRect().right).toBe(1000 - 16));
-    });
-
-    it("is a sheet from the bottom on a screen 390px wide", async () => {
-      await page.viewport(390, 844);
-      const anchor = button("Sign", "left:100px;top:40px;width:80px;height:40px");
-      const { dialog } = await open({ size: "small", anchor });
-      const box = dialog.getBoundingClientRect();
-      expect([box.left, box.width, box.bottom, box.height]).toEqual([0, 390, 844, 480]);
-    });
-
-    it("closes on a click outside", async () => {
-      const { result, dialog } = await open({ size: "small" });
-      pointAt(dialog, "pointerdown", 10, 10);
-      pointAt(dialog, "click", 10, 10);
-      expect(await result).toBeNull();
-    });
-
-    it("stays open when a press inside ends outside", async () => {
-      const { dialog } = await open({ size: "small" });
-      const box = dialog.getBoundingClientRect();
-      pointAt(dialog, "pointerdown", box.left + 20, box.top + 100);
-      pointAt(dialog, "click", 10, 10);
-      await new Promise((r) => setTimeout(r));
-      expect(dialog.isConnected).toBe(true);
-    });
-
-    it("asks confirmCancel before a click outside closes a changed drawing", async () => {
-      const confirmCancel = vi.fn(() => false);
-      const { result, dialog, canvas, cancel } = await open({ size: "small", confirmCancel });
-      drawLine(canvas);
-      pointAt(dialog, "pointerdown", 10, 10);
-      pointAt(dialog, "click", 10, 10);
-      await vi.waitFor(() => expect(confirmCancel).toHaveBeenCalledTimes(1));
-      expect(dialog.isConnected).toBe(true);
-      confirmCancel.mockReturnValue(true);
-      cancel.click();
-      expect(await result).toBeNull();
-    });
-  });
-
-  describe("axe-core finds no violation", () => {
-    type Case = readonly ["full" | "small", "light" | "dark", "en" | "ja"];
-    const everyCase: Case[] = (["full", "small"] as const).flatMap((size) =>
-      (["light", "dark"] as const).flatMap((theme) =>
-        (["en", "ja"] as const).map((labels): Case => [size, theme, labels]),
-      ),
-    );
-    const eachSizeThemeAndLanguageOnce: Case[] = [
-      ["full", "light", "en"],
-      ["small", "dark", "ja"],
-    ];
-    const cases = server.browser === "chromium" ? everyCase : eachSizeThemeAndLanguageOnce;
-    for (const [size, theme, labels] of cases) {
-      it(`${size}, ${theme}, ${labels}`, async () => {
-        const { dialog, canvas } = await open({ size, theme, lang: labels });
-        drawLine(canvas);
-        expect(await axeViolations(dialog)).toEqual([]);
-      });
-    }
-  });
-
   describe("error handling and Shadow DOM", () => {
     it("rejects asynchronously without throwing synchronously when backgroundImage is not loaded", async () => {
       const unloaded = new Image();
@@ -491,11 +299,11 @@ describe("openDrawingAppDialog", () => {
         syncThrew = true;
       }
       expect(syncThrew).toBe(false);
-      await expect(promise!).rejects.toThrow(TypeError);
+      await expect(promise).rejects.toThrow(TypeError);
       expect(isClosed()).toBe(true);
     });
 
-    it("closes and rejects without unhandledrejection when PNG encoding fails in complete()", async () => {
+    it("closes and rejects without unhandledrejection when PNG encoding fails in Done", async () => {
       const unhandled: unknown[] = [];
       const onUnhandled = (e: PromiseRejectionEvent) => unhandled.push(e.reason);
       window.addEventListener("unhandledrejection", onUnhandled);
@@ -553,11 +361,12 @@ describe("openDrawingAppDialog", () => {
 
       anchor.focus();
       const promise = openDrawingAppDialog({ size: "small", anchor });
-      const dialog = shadow.querySelector<HTMLDialogElement>("dialog.p2d-dialog")!;
+      const dialog = shadow.querySelector<HTMLDialogElement>("dialog.p2d-dialog");
       expect(dialog).not.toBeNull();
+      if (!dialog) return;
       expect(getComputedStyle(dialog).backgroundColor).toBe("rgb(12, 34, 56)");
 
-      dialog.querySelector<HTMLButtonElement>(".p2d-dialog-cancel")!.click();
+      (dialog.querySelector(".p2d-dialog-cancel") as HTMLButtonElement).click();
       expect(await promise).toBeNull();
       expect(shadow.activeElement).toBe(anchor);
     });
@@ -599,7 +408,7 @@ describe("openDrawingAppDialog", () => {
       const result = openDrawingAppDialog({ backgroundImage: await loadedImage() });
       const dialog = theDialog();
       const encoded = stubEncoder();
-      dialog.querySelector<HTMLButtonElement>(".p2d-dialog-done")!.click();
+      (dialog.querySelector(".p2d-dialog-done") as HTMLButtonElement).click();
       const done = await result;
       expect(done?.svg).not.toMatch(/<rect|<image/);
       // encoded once: the lines are not made into a PNG of their own first

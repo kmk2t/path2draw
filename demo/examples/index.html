@@ -81,6 +81,30 @@
         position: relative;
         z-index: 1;
       }
+      .tier {
+        margin: 28px 0 0;
+        font-size: 1.15rem;
+      }
+      .tier:first-child {
+        margin-top: 8px;
+      }
+      .features {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+        gap: 8px 16px;
+        margin: 12px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .features li {
+        font-weight: 600;
+      }
+      .features span {
+        display: block;
+        font-weight: 400;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
       .more {
         margin: 20px 0 0;
         color: var(--muted);
@@ -95,6 +119,7 @@
         <p class="lead">One use of path2draw on each page, in one short script.</p>
       </header>
       <main>
+        <h2 class="tier" id="uses">Uses</h2>
         <ul class="cards">
           <li class="card">
             <img src="./own-toolbar/preview.png" alt="" width="640" height="400" />
@@ -184,6 +209,10 @@
               </p>
             </div>
           </li>
+        </ul>
+        <h2 class="tier" id="features">Each feature</h2>
+        <p class="lead">One feature on each page, with the code that uses it.</p>
+        <ul class="features">
         </ul>
         <p class="more">
           React: two components, without a page:

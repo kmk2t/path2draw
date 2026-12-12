@@ -23,5 +23,5 @@
     "resolveJsonModule": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["*.ts", "examples", "types", "scripts/*.ts"]
+  "include": ["*.ts", "examples", "types", "scripts/*.ts", "testing"]
 }

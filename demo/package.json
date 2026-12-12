@@ -10,10 +10,11 @@
     "shots": "bun run build:lib && node scripts/shots.mjs && node scripts/examples-check.mjs --previews",
     "examples:shots": "bun run build:lib && node scripts/examples-check.mjs --shots",
     "examples:previews": "bun run build:lib && node scripts/examples-check.mjs --previews",
-    "test:browser": "bun run build:lib && node scripts/examples-check.mjs",
+    "test:browser": "bun run test:pages && node scripts/examples-check.mjs",
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test:pages": "bun run build:lib && vitest run -c vitest.browser.config.ts"
   },
   "dependencies": {
     "path2draw": "workspace:*"
@@ -21,8 +22,11 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@types/node": "26.6.11",
+    "@vitest/browser-playwright": "5.1.2",
+    "axe-core": "4.14.1",
     "playwright": "1.65.2",
     "typescript": "7.0.2",
-    "vite": "8.4.1"
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
   }
 }

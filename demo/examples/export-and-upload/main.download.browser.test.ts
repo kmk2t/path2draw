@@ -1,38 +1,19 @@
+import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { drawLine, mountApp } from "../../testing/app-pages.ts";
 import { stubEncoder } from "../../testing/encoder.ts";
-import { axeViolations, box, drag, later, setupDrawing } from "../../testing/ui.ts";
-// colocation-ignore: the files are made from a real drawing (its SVG, PNG and JSON)
-import { draw } from "../index.ts";
-// colocation-ignore: the button follows the disabled state of a real editor
-import { createEditor, type EditorOptions } from "./editor.ts";
-import { mountExport } from "./export.ts";
-// colocation-ignore: the editor needs the real tools to draw the lines that are exported
-import { allTools } from "./tools.ts";
-
-const LINE: [number, number][] = [
-  [100, 100],
-  [200, 150],
-  [300, 300],
-];
+import "../../testing/page.ts";
+import { axeViolations, later } from "../../testing/ui.ts";
 
 interface Download {
   name: string;
   blob: Blob;
 }
 
-function setup(
-  options: Partial<EditorOptions> = {},
-  partOptions: Parameters<typeof mountExport>[2] = {},
-) {
-  const { canvas, drawing } = setupDrawing(draw);
-  const editor = createEditor(drawing, { tools: allTools(), ...options });
-  const container = box();
-  const part = mountExport(container, editor, partOptions);
-  later(() => {
-    part.destroy();
-    editor.destroy();
-  });
+function setup(options: DrawingAppOptions = {}) {
+  const mounted = mountApp(options);
+  const part = mounted.container.querySelector<HTMLElement>(".p2d-export") as HTMLElement;
 
   const downloads: Download[] = [];
   const blobs = new Map<string, Blob>();
@@ -53,21 +34,21 @@ function setup(
     click.mockRestore();
   });
 
-  const buttons = () => [...part.element.querySelectorAll("button")];
+  const buttons = () => [...part.querySelectorAll("button")];
   const button = (name: string) =>
-    buttons().find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name)!;
-  const trigger = () => button(editor.labels.download);
-  const menu = () => part.element.querySelector<HTMLElement>(".p2d-menu")!;
+    buttons().find(
+      (b) => (b.getAttribute("aria-label") ?? b.textContent) === name,
+    ) as HTMLButtonElement;
+  const trigger = () => button("Download");
+  const menu = () => part.querySelector<HTMLElement>(".p2d-menu") as HTMLElement;
   const items = () => [...menu().querySelectorAll("button")];
   const pick = async (name: string) => {
     await userEvent.click(trigger());
     await userEvent.click(button(name));
   };
+  const drawOne = () => drawLine(mounted.canvas);
   return {
-    canvas,
-    drawing,
-    editor,
-    container,
+    ...mounted,
     part,
     button,
     trigger,
@@ -76,16 +57,17 @@ function setup(
     pick,
     downloads,
     revokeObjectURL,
+    drawOne,
   };
 }
 
-describe("mountExport", () => {
-  it("adds one Download button that opens a menu of SVG and PNG, disabled while there is no shape", () => {
+describe("the Download control of the app", () => {
+  it("is one Download button that opens a menu of SVG and PNG, disabled while there is no shape", () => {
     const { container, part, trigger, menu, items } = setup();
-    expect(part.element.parentElement).toBe(container);
-    expect(part.element.getAttribute("role")).toBe("group");
-    expect(part.element.getAttribute("aria-label")).toBe("Download");
-    expect(part.element.querySelectorAll(":scope > button")).toHaveLength(1);
+    expect(container.contains(part)).toBe(true);
+    expect(part.getAttribute("role")).toBe("group");
+    expect(part.getAttribute("aria-label")).toBe("Download");
+    expect(part.querySelectorAll(":scope > button")).toHaveLength(1);
     expect(trigger().title).toBe("Download");
     expect(trigger().getAttribute("aria-haspopup")).toBe("menu");
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
@@ -100,20 +82,20 @@ describe("mountExport", () => {
     ]);
   });
 
-  it("is enabled by a shape, and disabled again when the drawing is empty or the editor is disabled", () => {
-    const { canvas, drawing, editor, trigger } = setup();
-    drag(canvas, LINE);
+  it("is enabled by a shape, and disabled again when the drawing is empty or the app is disabled", () => {
+    const { app, drawOne, trigger } = setup();
+    drawOne();
     expect(trigger().disabled).toBe(false);
-    editor.disabled = true;
+    app.disabled = true;
     expect(trigger().disabled).toBe(true);
-    editor.disabled = false;
-    drawing.clear();
+    app.disabled = false;
+    app.drawing.clear();
     expect(trigger().disabled).toBe(true);
   });
 
   it("opens the menu on a press, and a press on a format downloads, closes it and gives the focus back", async () => {
-    const { canvas, trigger, menu, button, downloads } = setup();
-    drag(canvas, LINE);
+    const { drawOne, trigger, menu, button, downloads } = setup();
+    drawOne();
 
     await userEvent.click(trigger());
     expect(menu().matches(":popover-open")).toBe(true);
@@ -128,8 +110,8 @@ describe("mountExport", () => {
   });
 
   it("moves in the menu with the arrow keys, Home and End, and Escape closes it", async () => {
-    const { canvas, trigger, menu, button, downloads } = setup();
-    drag(canvas, LINE);
+    const { drawOne, trigger, menu, button, downloads } = setup();
+    drawOne();
     trigger().focus();
 
     await userEvent.keyboard("{ArrowDown}");
@@ -151,20 +133,20 @@ describe("mountExport", () => {
   });
 
   it("downloads an SVG file named drawing.svg", async () => {
-    const { canvas, drawing, pick, downloads } = setup();
-    drag(canvas, LINE);
+    const { app, drawOne, pick, downloads } = setup();
+    drawOne();
 
     await pick("Download as SVG");
 
     expect(downloads).toHaveLength(1);
     expect(downloads[0]?.name).toBe("drawing.svg");
     expect(downloads[0]?.blob.type).toBe("image/svg+xml");
-    expect(await downloads[0]?.blob.text()).toBe(drawing.toSVG({ precision: 2 }));
+    expect(await downloads[0]?.blob.text()).toBe(app.drawing.toSVG({ precision: 2 }));
   });
 
   it("downloads a PNG file named drawing.png with twice the pixels of the drawing", async () => {
-    const { canvas, drawing, pick, downloads } = setup();
-    drag(canvas, LINE);
+    const { app, drawOne, pick, downloads } = setup();
+    drawOne();
     const encoded = stubEncoder();
 
     await pick("Download as PNG");
@@ -174,19 +156,19 @@ describe("mountExport", () => {
     const [png] = encoded;
     expect([png?.type, png?.raster.width, png?.raster.height]).toEqual([
       "image/png",
-      drawing.width * 2,
-      drawing.height * 2,
+      app.drawing.width * 2,
+      app.drawing.height * 2,
     ]);
     expect(downloads[0]?.blob).toBe(png?.blob);
   });
 
   it("takes the file name and the formats from the options: one format is a button that downloads at once", async () => {
-    const { canvas, part, button, downloads } = setup({}, { fileName: "my-art", formats: ["svg"] });
-    expect([...part.element.querySelectorAll("button")]).toHaveLength(1);
+    const { part, drawOne, button, downloads } = setup({ fileName: "my-art", export: ["svg"] });
+    expect(part.querySelectorAll("button")).toHaveLength(1);
     expect(button("Download as SVG").textContent).toBe("SVG");
     expect(button("Download as SVG").hasAttribute("aria-haspopup")).toBe(false);
-    expect(part.element.querySelector(".p2d-menu")).toBeNull();
-    drag(canvas, LINE);
+    expect(part.querySelector(".p2d-menu")).toBeNull();
+    drawOne();
 
     await userEvent.click(button("Download as SVG"));
 
@@ -194,15 +176,20 @@ describe("mountExport", () => {
   });
 
   it("gives PNG first in the menu when the formats say so", () => {
-    const { items } = setup({}, { formats: ["png", "svg"] });
+    const { items } = setup({ export: ["png", "svg"] });
     expect(items().map((b) => b.textContent)).toEqual(["Download as PNG", "Download as SVG"]);
+  });
+
+  it("leaves the control out with export: false", () => {
+    const { container } = mountApp({ export: false });
+    expect(container.querySelector(".p2d-export")).toBeNull();
   });
 
   it("revokes the object URL a second after the download", () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     try {
-      const { canvas, button, revokeObjectURL } = setup();
-      drag(canvas, LINE);
+      const { drawOne, button, revokeObjectURL } = setup();
+      drawOne();
       button("Download as SVG").click();
       expect(revokeObjectURL).not.toHaveBeenCalled();
       vi.advanceTimersByTime(999);
@@ -214,27 +201,27 @@ describe("mountExport", () => {
     }
   });
 
-  it("uses the words of the editor", () => {
-    const { part, trigger, items } = setup({ lang: "ja" });
-    expect(part.element.getAttribute("aria-label")).toBe("書き出し");
-    expect(trigger().title).toBe("書き出し");
+  it("uses the words of the language", () => {
+    const { part, items } = setup({ lang: "ja" });
+    expect(part.getAttribute("aria-label")).toBe("書き出し");
+    expect(part.querySelector("button")?.title).toBe("書き出し");
     expect(items().map((b) => b.textContent)).toEqual(["SVG で書き出す", "PNG で書き出す"]);
   });
 
-  it("has no accessibility problems that axe-core finds, light or dark, enabled or disabled", async () => {
-    for (const theme of ["light", "dark"]) {
-      const { canvas, editor, container, trigger } = setup();
-      drag(canvas, LINE);
-      container.dataset.p2dTheme = theme;
+  it.each(["light", "dark"] as const)(
+    "has no accessibility problems that axe-core finds, %s, enabled, open or disabled",
+    async (theme) => {
+      const { app, container, part, drawOne, trigger } = setup({ theme });
+      drawOne();
       container.style.background = theme === "dark" ? "#15171a" : "#ffffff";
-      expect(await axeViolations(container)).toEqual([]);
+      expect(await axeViolations(part)).toEqual([]);
       await userEvent.click(trigger());
-      expect(await axeViolations(container)).toEqual([]);
+      expect(await axeViolations(part)).toEqual([]);
       await userEvent.keyboard("{Escape}");
-      editor.disabled = true;
-      expect(await axeViolations(container)).toEqual([]);
-    }
-  });
+      app.disabled = true;
+      expect(await axeViolations(part)).toEqual([]);
+    },
+  );
 
   it("restores button state without unhandledrejection when onExport or PNG encoding fails", async () => {
     const unhandled: unknown[] = [];
@@ -245,12 +232,13 @@ describe("mountExport", () => {
       const onExport = vi.fn(async () => {
         throw new Error("upload failed");
       });
-      const menuCase = setup({}, { onExport });
-      drag(menuCase.canvas, LINE);
+      const menuCase = setup({ onExport });
+      menuCase.drawOne();
       await menuCase.pick("Download as SVG");
       await vi.waitFor(() => expect(onExport).toHaveBeenCalledTimes(1));
       await vi.waitFor(() => expect(menuCase.trigger().disabled).toBe(false));
       expect(unhandled).toEqual([]);
+      menuCase.container.remove(); // the second app is in its place
 
       const offscreen = vi
         .spyOn(OffscreenCanvas.prototype, "convertToBlob")
@@ -259,8 +247,8 @@ describe("mountExport", () => {
         .spyOn(HTMLCanvasElement.prototype, "toBlob")
         .mockImplementation((cb) => queueMicrotask(() => cb(null)));
       try {
-        const singleCase = setup({}, { formats: ["png"] });
-        drag(singleCase.canvas, LINE);
+        const singleCase = setup({ export: ["png"] });
+        singleCase.drawOne();
         const pngBtn = singleCase.button("Download as PNG");
         await userEvent.click(pngBtn);
         await vi.waitFor(() => expect(pngBtn.disabled).toBe(false));

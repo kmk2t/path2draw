@@ -1,8 +1,8 @@
 //   node scripts/examples-check.mjs                  the check (bun run test:browser)
 //   node scripts/examples-check.mjs --shots <folder> the check, and the pictures of Chromium: list-390x844.png, own-toolbar-1280x800.png…
-//   node scripts/examples-check.mjs --previews       writes examples/<name>/preview.png, the pictures of the list
+//   node scripts/examples-check.mjs --previews       writes examples/<name>/preview.png, the pictures of the first part of the list
 // PATH2DRAW_BROWSERS=chromium narrows the browsers, as in packages/path2draw.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, webkit } from "playwright";
@@ -42,6 +42,10 @@ const HELLO_SIZE = { width: 252, height: 104 };
 const PICTURE_SVG_SIZE = "960x640"; // examples/annotate-image/picture.svg
 const RED_PIXELS_OF_A_STROKE = 500;
 const CARD_RATIO = 8 / 5; // aspect-ratio of .card img in examples/index.html
+// The pages of the first part of the list ("Uses"), with a picture each; the others are the features.
+const usagePages = examplePages.filter((name) =>
+  existsSync(resolve(examples, name, "preview.png")),
+);
 
 const frames = (page) =>
   page.evaluate(
@@ -354,7 +358,7 @@ async function checkPage(browser, base, name, size) {
     } else {
       await page.waitForLoadState("load");
       const cards = await page
-        .locator(".card h2 a")
+        .locator(".card h2 a, .features a")
         .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
       const expected = examplePages.map((page) => `./${page}/`).sort();
       if (cards.toSorted().join() !== expected.join())
@@ -442,7 +446,7 @@ try {
     );
     try {
       if (mode === "--previews") {
-        for (const name of examplePages) await writePreview(browser, base, name);
+        for (const name of usagePages) await writePreview(browser, base, name);
         continue;
       }
       for (const name of ["", ...examplePages]) {
