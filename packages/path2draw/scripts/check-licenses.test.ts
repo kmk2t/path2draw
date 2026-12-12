@@ -71,6 +71,26 @@ describe("licenseProblems", () => {
     );
   });
 
+  it("passes the packages that an exception ending with -* names by their start", () => {
+    const binaries = {
+      allow: ["MIT"],
+      exceptions: [{ name: "tool-*", license: "MPL-2.0", reason: "the binaries of a build tool" }],
+    };
+    expect(
+      licenseProblems(binaries, {
+        "MPL-2.0": [
+          pkg("tool-linux-x64-gnu"),
+          pkg("tool-linux-x64-musl"),
+          pkg("tool"),
+          pkg("toolbox"),
+        ],
+      }).problems,
+    ).toEqual([
+      "tool@1.0.0: MPL-2.0 is not on the allowlist",
+      "toolbox@1.0.0: MPL-2.0 is not on the allowlist",
+    ]);
+  });
+
   it("fails an exception without a reason", () => {
     expect(
       licenseProblems({ allow: ["MIT"], exceptions: [{ name: "a", license: "MPL-2.0" }] }, {})

@@ -25,14 +25,9 @@
       "reason": "Only the build of the CSS of path2draw/ui runs it; its code is not shipped."
     },
     {
-      "name": "lightningcss-darwin-arm64",
+      "name": "lightningcss-*",
       "license": "MPL-2.0",
-      "reason": "The binary of lightningcss on macOS (Apple silicon), as above."
-    },
-    {
-      "name": "lightningcss-linux-x64-gnu",
-      "license": "MPL-2.0",
-      "reason": "The binary of lightningcss on CI (Linux x64), as above."
+      "reason": "The binaries of lightningcss for each platform (which ones are installed depends on the machine), as above."
     }
   ]
 }
