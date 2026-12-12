@@ -10,7 +10,6 @@ export default defineConfig({
   platform: "node",
   target: "node22",
   dts: false,
-  // tsconfig.cli.json is for the typecheck; the build needs none of it
   tsconfig: false,
   fixedExtension: false,
   clean: true,

@@ -34,7 +34,6 @@ const parts = new Map([
   [resolve(root, "docs/p2d.ja.md"), forLang("ja")],
 ]);
 
-// The settings.json of Claude Code that installs the plugin rakugaki, which runs p2d
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const marketplace = readJson(resolve(repo, ".claude-plugin/marketplace.json"));
 const githubRepo = /github\.com\/([^/]+\/[^/.]+)/.exec(

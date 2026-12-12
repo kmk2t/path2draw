@@ -1,6 +1,3 @@
-// Checks that the license of every installed package that path2draw brings in (from its package.json, directly
-// or not) is on the allowlist (license-allowlist.json), or is an exception with a reason. The other workspaces
-// check their own.
 //   node scripts/check-licenses.mjs
 // The name of an exception that ends with "-*" stands for every package whose name starts with what is before the
 // "*": the binaries of a package for each platform, of which a machine installs only some.
@@ -33,7 +30,6 @@ export function licenseProblems({ allow, exceptions = [] }, licenses) {
   return { problems, total };
 }
 
-/** The names of the installed packages that the package.json in `dir` brings in, directly or not. */
 export function installedFrom(dir) {
   const names = new Set();
   const installed = (name, from) => {
