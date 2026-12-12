@@ -161,4 +161,4 @@ There is no other: `package.json` exports only these two import paths, so no oth
 
 ## License
 
-[MIT](LICENSE). The `p2d` command bundles other software (uqr under MIT); its license is in `dist/p2d/THIRD-PARTY-LICENSES` of the package.
+[MIT](LICENSE).

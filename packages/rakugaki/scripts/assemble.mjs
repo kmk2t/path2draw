@@ -24,10 +24,7 @@ writeFileSync(
   readFileSync(cliPath, "utf8").replace(/^\/\/ [^\n]*node_modules\/[^\n]*\n/gm, ""),
 );
 
-const licenses = [
-  ["path2draw (MIT)", "node_modules/path2draw/LICENSE"],
-  ["uqr (MIT)", "node_modules/uqr/LICENSE"],
-];
+const licenses = [["path2draw (MIT)", "node_modules/path2draw/LICENSE"]];
 let text = "This package bundles the following software.\n";
 for (const [name, file] of licenses) {
   const body = readFileSync(join(root, file), "utf8").trimEnd();
