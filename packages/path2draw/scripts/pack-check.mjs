@@ -58,6 +58,12 @@ for (const must of [
     console.error(`NG ${must} is missing from the tarball`);
   }
 }
+if (files.includes("package/dist/THIRD-PARTY-LICENSES")) {
+  ok = false;
+  console.error(
+    "NG package/dist/THIRD-PARTY-LICENSES: the build of the library bundled another package (see the file)",
+  );
+}
 const stray = files.filter((p) => !allowed.test(p));
 if (stray.length > 0) {
   ok = false;

@@ -4,7 +4,9 @@ import { licenseProblems } from "./check-licenses.mjs";
 
 const allowlist = {
   allow: ["MIT", "Apache-2.0"],
-  exceptions: [{ name: "tool", license: "MPL-2.0", reason: "only a build tool" }],
+  exceptions: [
+    { name: "tool", license: "MPL-2.0", distribute: false, reason: "only a build tool" },
+  ],
 };
 const pkg = (name: string) => ({ name, versions: ["1.0.0"] });
 
@@ -74,7 +76,14 @@ describe("licenseProblems", () => {
   it("passes the packages that an exception ending with -* names by their start", () => {
     const binaries = {
       allow: ["MIT"],
-      exceptions: [{ name: "tool-*", license: "MPL-2.0", reason: "the binaries of a build tool" }],
+      exceptions: [
+        {
+          name: "tool-*",
+          license: "MPL-2.0",
+          distribute: false,
+          reason: "the binaries of a build tool",
+        },
+      ],
     };
     expect(
       licenseProblems(binaries, {
@@ -91,12 +100,21 @@ describe("licenseProblems", () => {
     ]);
   });
 
-  it("fails an exception without a reason", () => {
+  it("fails an exception without a reason, or without distribute", () => {
     expect(
-      licenseProblems({ allow: ["MIT"], exceptions: [{ name: "a", license: "MPL-2.0" }] }, {})
-        .problems,
+      licenseProblems(
+        {
+          allow: ["MIT"],
+          exceptions: [
+            { name: "a", license: "MPL-2.0", distribute: false },
+            { name: "b", license: "MPL-2.0", reason: "a build tool" },
+          ],
+        },
+        {},
+      ).problems,
     ).toEqual([
-      'an exception needs a name, a license and a reason: {"name":"a","license":"MPL-2.0"}',
+      'an exception needs a name, a license, a reason and distribute (true or false): {"name":"a","license":"MPL-2.0","distribute":false}',
+      'an exception needs a name, a license, a reason and distribute (true or false): {"name":"b","license":"MPL-2.0","reason":"a build tool"}',
     ]);
   });
 });

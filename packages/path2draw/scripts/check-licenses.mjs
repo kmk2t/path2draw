@@ -7,61 +7,15 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-
-function namesMatch(pattern, name) {
-  return pattern.endsWith("-*") ? name.startsWith(pattern.slice(0, -1)) : pattern === name;
-}
-
-// An SPDX expression: AND binds tighter than OR, and parentheses group. "<id> WITH <exception>" is allowed
-// only when the allowlist has it whole. An expression that does not parse is not allowed.
-function isAllowed(expression, allowed) {
-  const tokens = expression.match(/\(|\)|[^\s()]+/g) ?? [];
-  let at = 0;
-  const atom = () => {
-    const token = tokens[at++];
-    if (token === "(") {
-      const value = or();
-      if (tokens[at++] !== ")") throw new Error("no )");
-      return value;
-    }
-    if (token === undefined || token === ")" || token === "AND" || token === "OR") {
-      throw new Error(`unexpected ${token}`);
-    }
-    if (tokens[at] === "WITH") {
-      at += 1;
-      return allowed.has(`${token} WITH ${tokens[at++]}`);
-    }
-    return allowed.has(token);
-  };
-  const and = () => {
-    let value = atom();
-    while (tokens[at] === "AND") {
-      at += 1;
-      value = atom() && value;
-    }
-    return value;
-  };
-  const or = () => {
-    let value = and();
-    while (tokens[at] === "OR") {
-      at += 1;
-      value = and() || value;
-    }
-    return value;
-  };
-  try {
-    const value = or();
-    return at === tokens.length && value;
-  } catch {
-    return false;
-  }
-}
+import { isAllowed, namesMatch } from "./bundle-licenses.mjs";
 
 export function licenseProblems({ allow, exceptions = [] }, licenses) {
   const problems = [];
   for (const e of exceptions) {
-    if (!e.name || !e.license || !e.reason) {
-      problems.push(`an exception needs a name, a license and a reason: ${JSON.stringify(e)}`);
+    if (!e.name || !e.license || !e.reason || typeof e.distribute !== "boolean") {
+      problems.push(
+        `an exception needs a name, a license, a reason and distribute (true or false): ${JSON.stringify(e)}`,
+      );
     }
   }
   const allowed = new Set(allow);
@@ -89,7 +43,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (problems.length > 0) {
     for (const p of problems) console.error(`NG ${p}`);
     console.error(
-      "Add the license to allow in license-allowlist.json, or the package to exceptions with a reason.",
+      'Add the license to allow in license-allowlist.json, or the package to exceptions with a reason and "distribute" (false when it only builds or tests and must not be bundled).',
     );
     process.exit(1);
   }
