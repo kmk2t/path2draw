@@ -20,11 +20,11 @@
     "perfect-freehand": "1.2.3"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@types/node": "26.6.11",
     "path2draw-testing": "workspace:*",
-    "playwright": "1.65.1",
+    "playwright": "1.65.2",
     "typescript": "7.0.2",
-    "vite": "8.4.0"
+    "vite": "8.4.1"
   }
 }
