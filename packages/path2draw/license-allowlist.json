@@ -1,0 +1,38 @@
+{
+  "allow": [
+    "0BSD",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BlueOak-1.0.0",
+    "CC-BY-3.0",
+    "CC-BY-4.0",
+    "CC0-1.0",
+    "ISC",
+    "MIT",
+    "Python-2.0",
+    "Unlicense"
+  ],
+  "exceptions": [
+    {
+      "name": "axe-core",
+      "license": "MPL-2.0",
+      "reason": "Only the browser tests of the accessibility use it; it is not shipped or bundled."
+    },
+    {
+      "name": "lightningcss",
+      "license": "MPL-2.0",
+      "reason": "Only the build of the CSS of path2draw/ui runs it; its code is not shipped."
+    },
+    {
+      "name": "lightningcss-darwin-arm64",
+      "license": "MPL-2.0",
+      "reason": "The binary of lightningcss on macOS (Apple silicon), as above."
+    },
+    {
+      "name": "lightningcss-linux-x64-gnu",
+      "license": "MPL-2.0",
+      "reason": "The binary of lightningcss on CI (Linux x64), as above."
+    }
+  ]
+}

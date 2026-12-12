@@ -81,7 +81,7 @@ Do not pass `dry_run` (a dry run runs the full CI only to show the tag; step 1 s
 2. Release starts Publish on the new tag. Wait for that run the same way (`--workflow publish.yml`).
 3. Check what it made: `gh release view vX.Y.Z` (the tarball `path2draw-X.Y.Z.tgz` is attached, the description is the section of CHANGELOG.md), `npm view path2draw version` (`X.Y.Z`), and the install check at the end of [Releasing](../../../CONTRIBUTING.md#releasing).
 
-If a run fails, read the log first (`gh run view <id> --log-failed`). Release that fails makes nothing: fix the cause and run step 5 again with the same bump. A failure from a dependency that Dependabot merged without CI is fixed on `main` by a pull request (fix the code, or pin the dependency back), as [Releasing](../../../CONTRIBUTING.md#releasing) says. Publish that fails keeps its tag: follow [Releasing](../../../CONTRIBUTING.md#releasing) (re-run it, or `gh workflow run publish.yml --ref vX.Y.Z`); do not move or delete the tag.
+If a run fails, read the log first (`gh run view <id> --log-failed`). Release that fails makes nothing: fix the cause and run step 5 again with the same bump. A failure from a dependency that Dependabot merged with no CI but the licenses is fixed on `main` by a pull request (fix the code, or pin the dependency back), as [Releasing](../../../CONTRIBUTING.md#releasing) says. Publish that fails keeps its tag: follow [Releasing](../../../CONTRIBUTING.md#releasing) (re-run it, or `gh workflow run publish.yml --ref vX.Y.Z`); do not move or delete the tag.
 
 ## 7. Report
 

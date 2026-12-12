@@ -19,6 +19,7 @@
     "docs": "bun run --filter rakugaki docs && bun run --filter path2draw docs",
     "docs:check": "bun run --filter rakugaki docs:check && bun run --filter path2draw docs:check",
     "pack:check": "bun run --filter './packages/*' pack:check",
+    "licenses:check": "bun run --filter path2draw licenses:check",
     "readme": "bun run --filter path2draw readme",
     "size": "bun run --filter './packages/*' size",
     "check": "bun run lint && bun run build && bun run typecheck && bun run test && bun run docs:check && bun run pack:check && bun run demo:build",

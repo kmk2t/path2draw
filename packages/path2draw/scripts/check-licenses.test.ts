@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+// @ts-expect-error the script has no types
+import { licenseProblems } from "./check-licenses.mjs";
+
+const allowlist = {
+  allow: ["MIT", "Apache-2.0"],
+  exceptions: [{ name: "tool", license: "MPL-2.0", reason: "only a build tool" }],
+};
+const pkg = (name: string) => ({ name, versions: ["1.0.0"] });
+
+describe("licenseProblems", () => {
+  it("passes the allowed licenses and counts every package", () => {
+    expect(
+      licenseProblems(allowlist, { MIT: [pkg("a"), pkg("b")], "Apache-2.0": [pkg("c")] }),
+    ).toEqual({ problems: [], total: 3 });
+  });
+
+  it("passes an expression when one choice of OR has only allowed licenses", () => {
+    expect(
+      licenseProblems(allowlist, {
+        "MIT OR GPL-3.0": [pkg("a")],
+        "(MIT AND Apache-2.0)": [pkg("b")],
+      }).problems,
+    ).toEqual([]);
+  });
+
+  it("fails a license out of the allowlist, and an AND with one of them", () => {
+    expect(
+      licenseProblems(allowlist, { "GPL-3.0": [pkg("a")], "MIT AND GPL-3.0": [pkg("b")] }).problems,
+    ).toEqual([
+      "a@1.0.0: GPL-3.0 is not on the allowlist",
+      "b@1.0.0: MIT AND GPL-3.0 is not on the allowlist",
+    ]);
+  });
+
+  it("passes an exception only for its name and license", () => {
+    expect(licenseProblems(allowlist, { "MPL-2.0": [pkg("tool"), pkg("other")] }).problems).toEqual(
+      ["other@1.0.0: MPL-2.0 is not on the allowlist"],
+    );
+  });
+
+  it("fails an exception without a reason", () => {
+    expect(
+      licenseProblems({ allow: ["MIT"], exceptions: [{ name: "a", license: "MPL-2.0" }] }, {})
+        .problems,
+    ).toEqual([
+      'an exception needs a name, a license and a reason: {"name":"a","license":"MPL-2.0"}',
+    ]);
+  });
+});

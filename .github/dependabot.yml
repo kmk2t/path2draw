@@ -1,6 +1,6 @@
-# Dependency updates. Their pull requests do not run CI (the jobs of ci.yml skip when Dependabot is the actor),
-# and dependabot-auto-merge.yml merges the patch and minor ones. Release runs the full CI, so a dependency that
-# breaks something is found there at the latest (CONTRIBUTING.md, "Dependencies").
+# Dependency updates. Their pull requests run only the license check of ci.yml, and dependabot-auto-merge.yml
+# merges the patch and minor ones. Release runs the full CI, so a dependency that breaks something is found there
+# at the latest (CONTRIBUTING.md, "Dependencies").
 version: 2
 updates:
   # The root bun.lock covers every workspace.
