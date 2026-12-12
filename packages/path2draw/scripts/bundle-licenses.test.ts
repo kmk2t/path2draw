@@ -167,6 +167,33 @@ describe.each([
     expect(text).not.toContain("notice.js");
   });
 
+  it("writes the source as an https URL without a user name", async () => {
+    const repositories = {
+      "src-ssh": "git+ssh://git@github.com/o/ssh.git",
+      "src-scp": "git@github.com:o/scp.git",
+      "src-user": "https://git@github.com/o/user.git",
+      "src-short": "github:o/short",
+      "src-bare": "o/bare",
+    };
+    for (const [name, repository] of Object.entries(repositories)) {
+      fakePackage(name);
+      const path = `node_modules/${name}/package.json`;
+      write(path, JSON.stringify({ ...JSON.parse(read(path)), repository }));
+    }
+    appImports(...Object.keys(repositories));
+    await buildWith();
+    const sources = [...read("dist/THIRD-PARTY-LICENSES").matchAll(/^Source: (.+)$/gm)].map(
+      (m) => m[1],
+    );
+    expect(sources).toEqual([
+      "https://github.com/o/bare",
+      "https://github.com/o/scp",
+      "https://github.com/o/short",
+      "https://github.com/o/ssh",
+      "https://github.com/o/user",
+    ]);
+  });
+
   it("takes the license file of a package that has none from the option licenseFiles", async () => {
     fakePackage("no-file", { licenseFile: false });
     write("licenses/no-file.txt", "Copyright (c) 2026 written by hand\n");

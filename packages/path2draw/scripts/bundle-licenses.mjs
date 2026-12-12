@@ -118,7 +118,14 @@ function sourceOf(manifest) {
   const repository =
     typeof manifest.repository === "string" ? manifest.repository : manifest.repository?.url;
   const url = repository ?? manifest.homepage;
-  return typeof url === "string" ? url.replace(/^git\+/, "").replace(/\.git$/, "") : undefined;
+  if (typeof url !== "string") return undefined;
+  return url
+    .replace(/^git\+/, "")
+    .replace(/^git@([^:/]+):/, "https://$1/")
+    .replace(/^(?:github:)?([\w.-]+\/[\w.-]+)$/, "https://github.com/$1")
+    .replace(/^([a-z][a-z+.-]*:\/\/)[^/@]*@/i, "$1")
+    .replace(/^(?:git|ssh):\/\//, "https://")
+    .replace(/\.git$/, "");
 }
 
 /** Finds the package of a file: the nearest package.json with a name, from the folder of the file up. */
