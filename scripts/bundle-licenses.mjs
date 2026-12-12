@@ -2,7 +2,7 @@
 // Rolldown) that lists the third-party packages a build bundles, fails the build when one of them breaks the
 // license policy, and writes the full text of their licenses next to the output.
 //
-//   import { bundleLicenses } from "./bundle-licenses.mjs";
+//   import { bundleLicenses } from "../../scripts/bundle-licenses.mjs";
 //   plugins: [bundleLicenses({ allowlist: "license-allowlist.json" })]
 //
 // A third-party package is the package (the nearest package.json with a "name") of a module in the output

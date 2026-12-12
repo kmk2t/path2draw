@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
-import { bundleLicenses } from "./scripts/bundle-licenses.mjs";
+import { bundleLicenses } from "../scripts/bundle-licenses.mjs";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const examples = join(root, "examples");

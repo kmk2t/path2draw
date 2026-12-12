@@ -15,7 +15,8 @@
         "!demo/**",
         "!lint/**",
         "!packages/**",
-        "!media/**"
+        "!media/**",
+        "!scripts/**"
       ]
     },
     {

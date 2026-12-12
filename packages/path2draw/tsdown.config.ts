@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { transform } from "lightningcss";
 import { defineConfig, type Rolldown, type UserConfig } from "tsdown";
+import { bundleLicenses } from "../../scripts/bundle-licenses.mjs";
 import manifest from "./package.json" with { type: "json" };
-import { bundleLicenses } from "./scripts/bundle-licenses.mjs";
 
 const INLINE = /\.css\?inline$/;
 const ENTRIES = Object.fromEntries(

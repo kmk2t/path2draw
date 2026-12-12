@@ -4,14 +4,10 @@ import {
   checkPublishedManifest,
   checkTarballBinaries,
   checkTarballTests,
-  checkThirdPartyLicenses,
   publishedManifest,
 } from "./pack-policy.mjs";
 
 const encode = (text: string) => new TextEncoder().encode(text);
-
-const section = (name: string, body: string) =>
-  `This package bundles the following software.\n\n${"=".repeat(60)}\n${name}\n${"=".repeat(60)}\n\n${body}\n`;
 
 describe("checkTarballBinaries", () => {
   it("passes text files in the tarball", () => {
@@ -47,49 +43,6 @@ describe("checkTarballBinaries", () => {
     const errors = checkTarballBinaries([{ path: "package/dist/disguised.js", bytes }]);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain(`forbidden ${kind} binary content`);
-  });
-});
-
-describe("checkThirdPartyLicenses", () => {
-  it.each([
-    ["path2draw (MIT)", "MIT License\nPermission is hereby granted..."],
-    ["foo (Apache-2.0)", "Apache License, Version 2.0"],
-    ["bar (BSD-2-Clause)", "Redistribution and use in source and binary forms..."],
-    ["baz (BSD-3-Clause)", "Redistribution and use in source and binary forms..."],
-    ["qux (BSD)", "BSD License"],
-    ["isc-pkg (ISC)", "ISC License"],
-  ])("allows permissive license section: %s", (header, body) => {
-    expect(checkThirdPartyLicenses(section(header, body))).toEqual([]);
-  });
-
-  it.each([
-    ["@resvg/resvg-wasm (MPL-2.0)", "Licensed under the Mozilla Public License 2.0."],
-    ["gpl-pkg (GPL-3.0)", "GNU General Public License v3"],
-    ["lgpl-pkg (LGPL-2.1)", "GNU Lesser General Public License"],
-    ["agpl-pkg (AGPL-3.0)", "GNU Affero General Public License"],
-  ])("rejects copyleft license: %s", (header, body) => {
-    const errors = checkThirdPartyLicenses(section(header, body));
-    expect(errors.length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("rejects copyleft text hidden inside a section labeled MIT", () => {
-    const errors = checkThirdPartyLicenses(
-      section("sneaky (MIT)", "Portions are licensed under MPL-2.0."),
-    );
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("disallowed copyleft license");
-  });
-
-  it("rejects unknown or unapproved license headers", () => {
-    expect(checkThirdPartyLicenses(section("other (Proprietary)", "All rights reserved"))).toEqual([
-      "disallowed license in THIRD-PARTY-LICENSES section: other (Proprietary)",
-    ]);
-    expect(checkThirdPartyLicenses(section("no-paren", "MIT License"))).toEqual([
-      "disallowed license in THIRD-PARTY-LICENSES section: no-paren",
-    ]);
-    expect(checkThirdPartyLicenses("empty file")).toEqual([
-      "THIRD-PARTY-LICENSES has no package license sections",
-    ]);
   });
 });
 

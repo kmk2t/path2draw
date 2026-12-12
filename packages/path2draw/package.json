@@ -62,7 +62,6 @@
     "docs:check": "bun run build && node scripts/api-report.mjs --check && node scripts/size-check.mjs --docs-check && node scripts/readme-copy.mjs --check",
     "demo:sample": "node scripts/make-demo-sample.ts",
     "pack:check": "node scripts/pack-check.mjs",
-    "licenses:check": "node scripts/check-licenses.mjs",
     "size": "bun run build && node scripts/size-check.mjs"
   },
   "devDependencies": {

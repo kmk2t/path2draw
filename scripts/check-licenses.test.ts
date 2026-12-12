@@ -1,6 +1,15 @@
-import { describe, expect, it } from "vitest";
-// @ts-expect-error the script has no types
-import { installedFrom, licenseProblems } from "./check-licenses.mjs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  checkWorkspaces,
+  installedFrom,
+  licenseProblems,
+  workspaceFolders,
+  // @ts-expect-error the script has no types
+} from "./check-licenses.mjs";
 
 const allowlist = {
   allow: ["MIT", "Apache-2.0"],
@@ -125,9 +134,12 @@ describe("licenseProblems", () => {
   });
 });
 
+const repository = fileURLToPath(new URL("..", import.meta.url));
+const library = join(repository, "packages/path2draw");
+
 describe("installedFrom", () => {
   it("lists what the package.json of path2draw brings in, not what another workspace does", () => {
-    const names: Set<string> = installedFrom(new URL("..", import.meta.url).pathname);
+    const names: Set<string> = installedFrom(library);
     expect(names.has("vitest")).toBe(true);
     expect(names.has("playwright-core")).toBe(true);
     expect(names.has("knip")).toBe(false);
@@ -135,7 +147,76 @@ describe("installedFrom", () => {
 
   it("follows each installed version of a package, not only the first one it meets", () => {
     // typescript 7 (a devDependency) brings its binary for the platform; API Extractor brings typescript 6
-    const names: Set<string> = installedFrom(new URL("..", import.meta.url).pathname);
+    const names: Set<string> = installedFrom(library);
     expect([...names].some((name) => name.startsWith("@typescript/typescript-"))).toBe(true);
+  });
+});
+
+describe("workspaceFolders", () => {
+  it("lists the library and the demo of this repository", () => {
+    expect(workspaceFolders(repository)).toEqual(["demo", "packages/path2draw"]);
+  });
+});
+
+describe("checkWorkspaces", () => {
+  let root: string;
+
+  const write = (path: string, data: unknown) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), JSON.stringify(data));
+  };
+  const fakePackage = (name: string) =>
+    write(`node_modules/${name}/package.json`, { name, version: "1.0.0" });
+
+  beforeEach(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), "check-licenses-")));
+    write("package.json", { name: "root", private: true, workspaces: ["packages/*", "site"] });
+    write("packages/lib/package.json", { name: "lib", dependencies: { "dep-mit": "1.0.0" } });
+    write("packages/lib/license-allowlist.json", { allow: ["MIT"] });
+    write("site/package.json", { name: "site", devDependencies: { "dep-gpl": "1.0.0" } });
+    write("site/license-allowlist.json", { allow: ["MIT"] });
+    fakePackage("dep-mit");
+    fakePackage("dep-gpl");
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  const licenses = { MIT: [pkg("dep-mit")], "GPL-3.0": [pkg("dep-gpl")] };
+
+  it("checks each workspace with its own allowlist, only for what it brings in", () => {
+    expect(workspaceFolders(root)).toEqual(["packages/lib", "site"]);
+    expect(checkWorkspaces(root, licenses)).toEqual([
+      { workspace: "packages/lib", problems: [], total: 1 },
+      {
+        workspace: "site",
+        problems: ["dep-gpl@1.0.0: GPL-3.0 is not on the allowlist"],
+        total: 1,
+      },
+    ]);
+  });
+
+  it("passes the license once the allowlist of that workspace allows it", () => {
+    write("site/license-allowlist.json", { allow: ["MIT", "GPL-3.0"] });
+    expect(checkWorkspaces(root, licenses)).toEqual([
+      { workspace: "packages/lib", problems: [], total: 1 },
+      { workspace: "site", problems: [], total: 1 },
+    ]);
+  });
+
+  it("fails a pattern of the workspaces that matches no workspace", () => {
+    write("package.json", { name: "root", private: true, workspaces: ["packages/*", "sitee"] });
+    expect(() => workspaceFolders(root)).toThrow(
+      'the workspaces of the package.json of the root: "sitee" matches no folder with a package.json',
+    );
+  });
+
+  it("fails a workspace that has no allowlist", () => {
+    rmSync(join(root, "site/license-allowlist.json"));
+    expect(checkWorkspaces(root, licenses)[1]).toEqual({
+      workspace: "site",
+      problems: [
+        "it has no license-allowlist.json, so the licenses of what it brings in are not checked",
+      ],
+      total: 0,
+    });
   });
 });
