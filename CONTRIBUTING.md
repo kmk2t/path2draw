@@ -120,7 +120,7 @@ Each `package.json` declares only what the files of its own workspace use, and t
 
 - `packages/path2draw/`: what builds, tests and checks the library (`tsdown`, `vitest`, Playwright, `fast-check`, `axe-core`, `lightningcss` for the CSS of `/ui`), and API Extractor, which only makes the reference of the API. It has no runtime dependencies (`scripts/check-no-deps.mjs`), and the shipped code of `src/` imports none of its devDependencies (Biome).
 - `packages/rakugaki/`: what builds and tests the `p2d` command, and Playwright for its scripts. `p2d` bundles only `path2draw`.
-- `demo/`: the site and the examples, and what its scripts use (Playwright, `path2draw-testing`). A package that an example shows how to use with path2draw (`perfect-freehand` in `examples/pen-pressure/`) is a dependency of `demo/`.
+- `demo/`: the site and the examples, and what its scripts use (Playwright, `path2draw-testing`).
 - `testing/`: only Biome and TypeScript, which check its files (the workspaces that import it declare it).
 - The root: Biome, which lints the whole repository, and `path2draw` and `path2draw-testing` (`workspace:*`) for `packages/path2draw/`. `overrides` are in the root, as Bun reads them only there.
 
