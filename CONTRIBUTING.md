@@ -101,7 +101,7 @@ In the repository:
 
 Each `package.json` declares what the files of its own workspace use, and nothing else; no workspace depends on another one but `demo` on `path2draw`. Add a package to the workspace whose files import it or run its command (`bun add -d <name>` in that folder), not to the root and not to a workspace that is handy.
 
-- `packages/path2draw/`: no runtime dependencies (`scripts/check-no-deps.mjs`); its shipped code (`src/`) imports none of its devDependencies (Biome). Its devDependencies build, test and check the library: `tsdown`, Vite, Vitest and `@vitest/browser-playwright`, Playwright, `fast-check`, `axe-core`, `lightningcss` (the CSS of `/ui`), API Extractor (the reference of the API), TypeScript, `@types/node` and Biome.
+- `packages/path2draw/`: no runtime dependencies (`scripts/check-no-deps.mjs`); its shipped code (`src/`) imports none of its devDependencies (Biome). Its devDependencies build, test and check the library: `tsdown`, Vite (including its built-in CSS minification for `/ui`), Vitest and `@vitest/browser-playwright`, Playwright, `fast-check`, `axe-core`, API Extractor (the reference of the API), TypeScript, `@types/node` and Biome.
 - `demo/`: `path2draw` (`workspace:*`), the dependency of the site and the examples; its devDependencies are Vite, Playwright (its scripts), TypeScript, `@types/node` and Biome.
 - The root: Biome and knip, which check the whole repository, and what the tests of `scripts/` at the root use: Vitest, `tsdown`, Vite, TypeScript and `@types/node`, at the versions of the workspaces. `overrides` are in the root, as Bun reads them only there.
 
