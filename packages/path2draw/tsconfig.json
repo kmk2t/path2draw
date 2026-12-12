@@ -26,6 +26,14 @@
       "vitest": ["./node_modules/vitest"]
     }
   },
-  "include": ["src", "testing", "scripts/*.ts", "*.config.ts", "docs/snippets"],
-  "exclude": ["scripts/pack-policy.test.ts"]
+  "include": [
+    "src",
+    "testing",
+    "scripts/*.ts",
+    "tsdown.config.ts",
+    "vitest.config.ts",
+    "vitest.browser.config.ts",
+    "docs/snippets"
+  ],
+  "exclude": ["scripts/pack-policy.test.ts", "testing/p2d-images.ts"]
 }

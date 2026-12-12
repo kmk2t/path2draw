@@ -1,12 +1,13 @@
-// Checks that the license of every installed package of the workspace is on the allowlist
-// (license-allowlist.json), or is an exception with a reason.
+// Checks the licenses of the installed packages that path2draw brings in (its package.json, directly or not)
+// against license-allowlist.json; the other workspaces check their own.
 //   node scripts/check-licenses.mjs
 // The name of an exception that ends with "-*" stands for every package whose name starts with what is before the
 // "*": the binaries of a package for each platform, of which a machine installs only some.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { findPackageJSON } from "node:module";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { isAllowed, namesMatch } from "./bundle-licenses.mjs";
 
 export function licenseProblems({ allow, exceptions = [] }, licenses) {
@@ -31,6 +32,41 @@ export function licenseProblems({ allow, exceptions = [] }, licenses) {
   return { problems, total };
 }
 
+export function installedFrom(dir) {
+  const names = new Set();
+  const visited = new Set();
+  const installed = (name, from) => {
+    try {
+      const found = findPackageJSON(name, from);
+      return found && realpathSync(found);
+    } catch (error) {
+      // an optional or peer dependency that is not installed (an optional one for another platform)
+      if (error?.code === "ERR_MODULE_NOT_FOUND") return undefined;
+      throw error;
+    }
+  };
+  const visit = (packageJson, own) => {
+    const manifest = JSON.parse(readFileSync(packageJson, "utf8"));
+    const from = pathToFileURL(packageJson);
+    for (const name of Object.keys({
+      ...manifest.dependencies,
+      ...manifest.optionalDependencies,
+      ...manifest.peerDependencies,
+      ...(own ? manifest.devDependencies : {}),
+    })) {
+      const found = installed(name, from);
+      if (found === undefined) continue;
+      names.add(name);
+      // Each version of a package is a folder of its own, with dependencies of its own
+      if (visited.has(found)) continue;
+      visited.add(found);
+      visit(found, false);
+    }
+  };
+  visit(resolve(dir, "package.json"), true);
+  return names;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const pkg = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   const allowlist = JSON.parse(readFileSync(resolve(pkg, "license-allowlist.json"), "utf8"));
@@ -39,7 +75,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   });
-  const { problems, total } = licenseProblems(allowlist, JSON.parse(output));
+  const ours = installedFrom(pkg);
+  const licenses = Object.fromEntries(
+    Object.entries(JSON.parse(output))
+      .map(([license, packages]) => [license, packages.filter((p) => ours.has(p.name))])
+      .filter(([, packages]) => packages.length > 0),
+  );
+  const { problems, total } = licenseProblems(allowlist, licenses);
   if (problems.length > 0) {
     for (const p of problems) console.error(`NG ${p}`);
     console.error(

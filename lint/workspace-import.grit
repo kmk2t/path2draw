@@ -6,7 +6,7 @@ or {
   `export $_ from $source`,
   `import($source)`
 } where {
-  $filename <: r"^.*?/(?:packages/[^/]+|demo|testing)/(.+)$"($inside),
+  $filename <: r"^.*?/(?:packages/[^/]+|demo)/(.+)$"($inside),
   or {
     and { $inside <: r"^[^/]+$", $source <: r"^[\"'](?:\.\./){1}.*" },
     and { $inside <: r"^(?:[^/]+/){1}[^/]+$", $source <: r"^[\"'](?:\.\./){2}.*" },
@@ -16,5 +16,5 @@ or {
     and { $inside <: r"^(?:[^/]+/){5}[^/]+$", $source <: r"^[\"'](?:\.\./){6}.*" },
     and { $inside <: r"^(?:[^/]+/){6}[^/]+$", $source <: r"^[\"'](?:\.\./){7}.*" }
   },
-  register_diagnostic(span=$source, message="This import leaves the workspace of the file (packages/<package>/, demo/ or testing/). A workspace imports another one by its name, declared in its package.json (path2draw, path2draw/ui, path2draw-testing), never with a relative path; what more than one workspace needs goes in a package of its own (testing/).", severity="error")
+  register_diagnostic(span=$source, message="This import leaves the workspace of the file (packages/<package>/ or demo/). A workspace imports another one by its name, declared in its package.json (path2draw, path2draw/ui), never with a relative path; a helper that two workspaces need is copied into each, so that each package.json shows all it depends on.", severity="error")
 }

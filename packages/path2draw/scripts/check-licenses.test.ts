@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error the script has no types
-import { licenseProblems } from "./check-licenses.mjs";
+import { installedFrom, licenseProblems } from "./check-licenses.mjs";
 
 const allowlist = {
   allow: ["MIT", "Apache-2.0"],
@@ -122,5 +122,20 @@ describe("licenseProblems", () => {
       'an exception needs a name, a license, a reason and distribute (true or false): {"name":"a","license":"MPL-2.0","distribute":false}',
       'an exception needs a name, a license, a reason and distribute (true or false): {"name":"b","license":"MPL-2.0","reason":"a build tool"}',
     ]);
+  });
+});
+
+describe("installedFrom", () => {
+  it("lists what the package.json of path2draw brings in, not what another workspace does", () => {
+    const names: Set<string> = installedFrom(new URL("..", import.meta.url).pathname);
+    expect(names.has("vitest")).toBe(true);
+    expect(names.has("playwright-core")).toBe(true);
+    expect(names.has("knip")).toBe(false);
+  });
+
+  it("follows each installed version of a package, not only the first one it meets", () => {
+    // typescript 7 (a devDependency) brings its binary for the platform; API Extractor brings typescript 6
+    const names: Set<string> = installedFrom(new URL("..", import.meta.url).pathname);
+    expect([...names].some((name) => name.startsWith("@typescript/typescript-"))).toBe(true);
   });
 });

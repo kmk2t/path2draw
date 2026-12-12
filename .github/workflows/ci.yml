@@ -51,8 +51,8 @@ jobs:
             exit 0
           fi
           files=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)')
-          deps='^(bun\.lock|package\.json|(packages/[^/]+|demo|testing)/package\.json)$'
-          licenses='^(bun\.lock|(.+/)?package\.json|packages/path2draw/(license-allowlist\.json|scripts/(check|bundle)-licenses\.mjs)|\.github/workflows/ci\.yml|\.github/actions/setup-bun/.+)$'
+          deps='^(bun\.lock|package\.json|(packages/[^/]+|demo)/package\.json)$'
+          licenses='^(bun\.lock|(.+/)?package\.json|packages/path2draw/(license-allowlist\.json|scripts/(check|bundle)-licenses\.mjs)|demo/(license-allowlist\.json|scripts/bundle-licenses\.mjs)|\.github/workflows/ci\.yml|\.github/actions/setup-bun/.+)$'
           if [ "$AUTHOR" = "dependabot[bot]" ] && [ -n "$files" ] && ! grep -v -E "$deps" <<< "$files" > /dev/null; then
             echo "An update of Dependabot of the dependencies only: only the licenses are checked"
             echo "full=false" >> "$GITHUB_OUTPUT"
@@ -75,6 +75,9 @@ jobs:
         run: bun run licenses:check
       - if: steps.changes.outputs.full == 'true'
         run: bun run lint
+      # The check of the Claude Code plugin runs here only, not in the lint of path2draw, which Publish runs.
+      - if: steps.changes.outputs.full == 'true'
+        run: node packages/path2draw/scripts/plugin-check.mjs
       - if: steps.changes.outputs.full == 'true'
         run: bun run build
       - if: steps.changes.outputs.full == 'true'
@@ -83,9 +86,6 @@ jobs:
         run: bun run test
       # In the folder of the package: bun run --filter puts the name of the package before each line,
       # and GitHub reads a warning of the sizes (::warning) only at the start of a line.
-      - if: steps.changes.outputs.full == 'true'
-        run: bun run docs:check
-        working-directory: packages/rakugaki
       - if: steps.changes.outputs.full == 'true'
         run: bun run docs:check
         working-directory: packages/path2draw
@@ -139,7 +139,7 @@ jobs:
           if-no-files-found: ignore
 
   browser-p2d-examples:
-    name: end-to-end tests of p2d, and the examples (Chromium, WebKit)
+    name: browser and end-to-end tests of p2d, and the examples (Chromium, WebKit)
     if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -153,8 +153,8 @@ jobs:
         with:
           browsers: chromium-headless-shell webkit
       - run: bun run build
-      - name: The end-to-end tests of p2d
-        run: bun run --filter path2draw test:e2e
+      - name: The browser and end-to-end tests of p2d
+        run: bun run --filter path2draw test:cli:browser
         env:
           E2E_BUDGET_FIXED_SECONDS: 10
           E2E_BUDGET_SECONDS_PER_TEST: 2.4

@@ -4,20 +4,19 @@
   "type": "module",
   "workspaces": [
     "packages/*",
-    "demo",
-    "testing"
+    "demo"
   ],
   "scripts": {
-    "lint": "biome check --error-on-warnings . && knip --no-progress && bun run --filter './packages/*' --filter path2draw-demo --filter path2draw-testing lint",
+    "lint": "biome check --error-on-warnings . && knip --no-progress && bun run --filter './packages/*' --filter path2draw-demo lint",
     "format": "biome check --write .",
-    "typecheck": "bun run --filter './packages/*' --filter path2draw-demo --filter path2draw-testing typecheck",
+    "typecheck": "bun run --filter './packages/*' --filter path2draw-demo typecheck",
     "test": "bun run --filter './packages/*' test",
-    "test:browser": "bun run --workspaces --if-present test:browser && bun run --filter path2draw test:e2e",
+    "test:browser": "bun run --workspaces --if-present test:browser && bun run --filter path2draw test:cli:browser",
     "build": "bun run --filter path2draw build",
     "api": "bun run --filter path2draw api",
     "api:check": "bun run --filter path2draw api:check",
-    "docs": "bun run --filter rakugaki docs && bun run --filter path2draw docs",
-    "docs:check": "bun run --filter rakugaki docs:check && bun run --filter path2draw docs:check",
+    "docs": "bun run --filter path2draw docs",
+    "docs:check": "bun run --filter path2draw docs:check",
     "pack:check": "bun run --filter './packages/*' pack:check",
     "licenses:check": "bun run --filter path2draw licenses:check",
     "readme": "bun run --filter path2draw readme",
@@ -40,7 +39,6 @@
   "packageManager": "bun@1.4.5",
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
-    "path2draw": "workspace:*",
     "knip": "6.51.1"
   },
   "overrides": {

@@ -1,7 +1,9 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**", "!**/docs/reference", "!plugins/**/*.md", "!.claude/**/*.md"] },
+  "files": {
+    "includes": ["**", "!**/docs/reference", "!plugins/**/*.md", "!.claude/**/*.md", "!media"]
+  },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "plugins": [
     {
@@ -15,7 +17,7 @@
         "!lint/**",
         "!packages/**",
         "!plugins/**",
-        "!testing/**"
+        "!media/**"
       ]
     },
     {
@@ -29,7 +31,10 @@
         "**/__snapshots__/**",
         "**/src/**/testing/**",
         "**/src/**/fixtures/**",
-        "**/src/**/testing.*"
+        "**/src/**/testing.*",
+        "**/cli/**/testing/**",
+        "**/cli/**/fixtures/**",
+        "**/cli/**/testing.*"
       ]
     },
     {
@@ -44,7 +49,6 @@
       "path": "./lint/json-place.grit",
       "includes": [
         "**/*/tsconfig*.json",
-        "!testing/tsconfig.json",
         "plugins/**",
         "!plugins/*/.claude-plugin/plugin.json",
         "!plugins/*/hooks/*.json",

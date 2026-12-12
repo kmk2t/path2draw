@@ -13,8 +13,8 @@ mountDrawingApp(document.querySelector("#app")!);
 ```
 
 <p align="center">
-  <a href="https://kmk2t.github.io/path2draw/"><img src="images/demo.webp" width="480" alt="The drawing app on a desktop: the pen, the rounded rectangle (filled with pale blue), the move and edit tools, a color, and the trim tool, with the layers on the right"></a>
-  <a href="https://kmk2t.github.io/path2draw/"><img src="images/demo.png" width="150" alt="The drawing app on a phone: the tools and one button for the color and the width are under the paper, and the selected house shows its points as handles"></a>
+  <a href="https://kmk2t.github.io/path2draw/"><img src="../../../media/demo.webp" width="480" alt="The drawing app on a desktop: the pen, the rounded rectangle (filled with pale blue), the move and edit tools, a color, and the trim tool, with the layers on the right"></a>
+  <a href="https://kmk2t.github.io/path2draw/"><img src="../../../media/demo.png" width="150" alt="The drawing app on a phone: the tools and one button for the color and the width are under the paper, and the selected house shows its points as handles"></a>
 </p>
 
 The app fills its container, so give the container a height (without one it gets 320px). For `100dvh`, also set `body { margin: 0 }`. **[Try the demo](https://kmk2t.github.io/path2draw/)**, or see [the examples](https://kmk2t.github.io/path2draw/examples/).

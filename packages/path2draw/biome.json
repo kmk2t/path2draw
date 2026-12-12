@@ -8,6 +8,7 @@
       "includes": [
         "*/**/*",
         "!bin/**",
+        "!cli/**",
         "!docs/**",
         "!lint/**",
         "!scripts/**",
@@ -15,7 +16,9 @@
         "!testing/**"
       ]
     },
-    { "path": "../../lint/json-place.grit", "includes": ["tsconfig.*.json"] },
+    { "path": "../../lint/json-place.grit", "includes": ["tsconfig.*.json", "!tsconfig.cli.json"] },
+    { "path": "./lint/library-no-cli.grit", "includes": ["src/**"] },
+    { "path": "./lint/cli-uses-entries.grit", "includes": ["cli/**"] },
     {
       "path": "./lint/entry-place.grit",
       "includes": [
@@ -32,7 +35,7 @@
   ],
   "overrides": [
     {
-      "includes": ["src/**", "!**/*.test.ts", "!**/*.browser.test.ts", "!**/*.test-d.ts"],
+      "includes": ["src/**", "cli/**", "!**/*.test.ts", "!**/*.browser.test.ts", "!**/*.test-d.ts"],
       "linter": {
         "rules": {
           "correctness": {
@@ -43,10 +46,6 @@
           }
         }
       }
-    },
-    {
-      "includes": ["testing/browser-setup.ts"],
-      "linter": { "rules": { "correctness": { "noUndeclaredDependencies": "off" } } }
     },
     {
       "includes": [

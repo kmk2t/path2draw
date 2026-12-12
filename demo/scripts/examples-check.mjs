@@ -5,10 +5,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { withFixedFont } from "path2draw-testing/fixed-font";
 import { chromium, webkit } from "playwright";
 import { createServer } from "vite";
 import { examplePages } from "../vite.config.ts";
+import { withFixedFont } from "./fixed-font.ts";
 
 const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const examples = resolve(demo, "examples");
