@@ -54,6 +54,9 @@ jobs:
     runs-on: ubuntu-latest
   ci:
     needs: guard
+    permissions:
+      contents: read
+      pull-requests: read
     uses: ./.github/workflows/ci.yml
     with:
       full: true
@@ -89,6 +92,11 @@ permissions:
   contents: read
 
 jobs:
+  check:
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
   browser-path2draw:
     if: \${{ ${FULL} }}
     runs-on: ubuntu-latest
@@ -272,6 +280,46 @@ describe("the release workflow (release.yml)", () => {
         expect.stringContaining("no longer refuses a bump that is not patch, minor or major"),
       ]);
     });
+  });
+
+  it("gives the job that runs ci.yml every permission a job of ci.yml asks for", () => {
+    const missing =
+      "release.yml: the job ci does not give pull-requests: read, which ci.yml asks for: Release would not start";
+    expect(
+      problemsWith(
+        "release",
+        "      contents: read\n      pull-requests: read\n    uses:",
+        "      contents: read\n    uses:",
+      ),
+    ).toEqual([missing]);
+    // Without its own permissions, the job has those of release.yml (contents: read).
+    expect(
+      problemsWith(
+        "release",
+        "    permissions:\n      contents: read\n      pull-requests: read\n    uses:",
+        "    uses:",
+      ),
+    ).toEqual([missing]);
+    expect(
+      problemsWith(
+        "release",
+        "    permissions:\n      contents: read\n      pull-requests: read\n    uses:",
+        "    permissions: {}\n    uses:",
+      ),
+    ).toEqual([
+      "release.yml: the job ci does not give contents: read, which ci.yml asks for: Release would not start",
+      missing,
+    ]);
+    expect(
+      problemsWith("ci", "      pull-requests: read\n", "      pull-requests: write\n"),
+    ).toEqual([
+      "release.yml: the job ci does not give pull-requests: write, which ci.yml asks for: Release would not start",
+    ]);
+    expect(
+      problemsWith("ci", "permissions:\n  contents: read\n", "permissions:\n  actions: read\n"),
+    ).toEqual([
+      "release.yml: the job ci does not give actions: read, which ci.yml asks for: Release would not start",
+    ]);
   });
 
   it("gives write permissions to the tag job only: the tag, and starting Publish", () => {
