@@ -31,7 +31,10 @@
         "**/__snapshots__/**",
         "**/src/**/testing/**",
         "**/src/**/fixtures/**",
-        "**/src/**/testing.*"
+        "**/src/**/testing.*",
+        "**/cli/**/testing/**",
+        "**/cli/**/fixtures/**",
+        "**/cli/**/testing.*"
       ]
     },
     {

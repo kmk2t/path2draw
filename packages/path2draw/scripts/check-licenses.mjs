@@ -1,3 +1,5 @@
+// Checks the licenses of the installed packages that path2draw brings in (its package.json, directly or not)
+// against license-allowlist.json; the other workspaces check their own.
 //   node scripts/check-licenses.mjs
 // The name of an exception that ends with "-*" stands for every package whose name starts with what is before the
 // "*": the binaries of a package for each platform, of which a machine installs only some.
@@ -32,12 +34,15 @@ export function licenseProblems({ allow, exceptions = [] }, licenses) {
 
 export function installedFrom(dir) {
   const names = new Set();
+  const visited = new Set();
   const installed = (name, from) => {
     try {
       const found = findPackageJSON(name, from);
       return found && realpathSync(found);
-    } catch {
-      return undefined; // an optional dependency for another platform
+    } catch (error) {
+      // an optional or peer dependency that is not installed (an optional one for another platform)
+      if (error?.code === "ERR_MODULE_NOT_FOUND") return undefined;
+      throw error;
     }
   };
   const visit = (packageJson, own) => {
@@ -46,12 +51,15 @@ export function installedFrom(dir) {
     for (const name of Object.keys({
       ...manifest.dependencies,
       ...manifest.optionalDependencies,
+      ...manifest.peerDependencies,
       ...(own ? manifest.devDependencies : {}),
     })) {
-      if (names.has(name)) continue;
       const found = installed(name, from);
       if (found === undefined) continue;
       names.add(name);
+      // Each version of a package is a folder of its own, with dependencies of its own
+      if (visited.has(found)) continue;
+      visited.add(found);
       visit(found, false);
     }
   };

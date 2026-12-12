@@ -51,7 +51,7 @@ jobs:
             exit 0
           fi
           files=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)')
-          deps='^(bun\.lock|package\.json|(packages/[^/]+|demo|testing)/package\.json)$'
+          deps='^(bun\.lock|package\.json|(packages/[^/]+|demo)/package\.json)$'
           licenses='^(bun\.lock|(.+/)?package\.json|packages/path2draw/(license-allowlist\.json|scripts/(check|bundle)-licenses\.mjs)|demo/(license-allowlist\.json|scripts/bundle-licenses\.mjs)|\.github/workflows/ci\.yml|\.github/actions/setup-bun/.+)$'
           if [ "$AUTHOR" = "dependabot[bot]" ] && [ -n "$files" ] && ! grep -v -E "$deps" <<< "$files" > /dev/null; then
             echo "An update of Dependabot of the dependencies only: only the licenses are checked"
@@ -136,7 +136,7 @@ jobs:
           if-no-files-found: ignore
 
   browser-p2d-examples:
-    name: end-to-end tests of p2d, and the examples (Chromium, WebKit)
+    name: browser and end-to-end tests of p2d, and the examples (Chromium, WebKit)
     if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

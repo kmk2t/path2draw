@@ -132,4 +132,10 @@ describe("installedFrom", () => {
     expect(names.has("playwright-core")).toBe(true);
     expect(names.has("knip")).toBe(false);
   });
+
+  it("follows each installed version of a package, not only the first one it meets", () => {
+    // typescript 7 (a devDependency) brings its binary for the platform; API Extractor brings typescript 6
+    const names: Set<string> = installedFrom(new URL("..", import.meta.url).pathname);
+    expect([...names].some((name) => name.startsWith("@typescript/typescript-"))).toBe(true);
+  });
 });

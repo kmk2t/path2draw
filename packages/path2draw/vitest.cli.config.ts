@@ -26,7 +26,6 @@ export default defineConfig({
           environment: "node",
           include: ["cli/**/*.test.ts", "../../plugins/rakugaki/scripts/*.test.ts"],
           exclude: [...configDefaults.exclude, e2e, browser],
-          fileParallelism: false,
           testTimeout: 30_000,
         },
       },
@@ -35,6 +34,7 @@ export default defineConfig({
         test: {
           name: "browser",
           include: [browser],
+          setupFiles: ["./testing/browser-setup.ts"],
           browser: {
             enabled: true,
             headless: true,
