@@ -47,7 +47,6 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 export const LICENSE_FILE_NAME = "THIRD-PARTY-LICENSES";
 const LICENSE_FILE_RE = /^(?:licen[cs]e|copying)(?:[-._].*)?$/i;
 const NOTICE_FILE_RE = /^notice(?:\..*)?$/i;
-// Files that are named like a license but hold data or code, such as license-allowlist.json.
 const NOT_TEXT_FILE_RE = /\.(?:json|[cm]?[jt]sx?|map|ya?ml|toml)$/i;
 const RULE = "=".repeat(60);
 const HEADER_RE = new RegExp(`^${RULE}\\n([^\\n]+)\\n${RULE}\\n`, "gm");
