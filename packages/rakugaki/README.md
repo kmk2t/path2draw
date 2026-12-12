@@ -3,7 +3,7 @@
 <p align="center">
   <b>Let your coding agent ask you for a sketch.</b><br>
   Some things are easier to draw than to describe. rakugaki opens a small drawing page on your phone or your computer,<br>
-  and hands what you drew back to the agent as a PNG and an SVG.
+  and hands what you drew back to the agent as a PNG, with SVG available on request.
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 <p align="center"><a href="README.ja.md">日本語</a></p>
 
 <p align="center">
-  <img src="./docs/demo.gif" width="900" alt="The agent runs rakugaki, the user draws a rough dashboard layout in the browser and presses Done, and the command prints the paths of the PNG and the SVG">
+  <img src="./docs/demo.gif" width="900" alt="The agent runs p2d, the user sketches a dashboard in the browser and presses Done, and p2d prints the PNG path">
 </p>
 
 ## Try it
@@ -43,7 +43,7 @@ p2d --open --description "Sketch the dashboard layout"
 - **A sketch beats a paragraph.** Where the sidebar goes, how big the chart is, which card matters: ten seconds of drawing says what three rounds of text cannot.
 - **Phone or computer.** Open one URL on your phone and draw with your finger, or open it on the machine you are working on and draw with the mouse.
 - **It stays on your machine.** The page is served from your computer and talks only to the command. Nothing is uploaded, and there is no telemetry.
-- **Made for agents.** One command, `key=value` output, clear exit codes. The agent gets a PNG to look at and an SVG with one `<path>` per stroke.
+- **Made for agents.** One command, `key=value` output, clear exit codes. By default the agent gets a PNG. Request SVG for one `<path>` per stroke.
 - **Nothing to set up.** No runtime dependencies, no server to keep running. It takes one drawing and exits.
 
 ## What it looks like
@@ -61,7 +61,7 @@ Claude  I see a sidebar with four menu items on the left, three cards in a row a
   <img src="./docs/example.png" width="520" alt="A rough dashboard layout drawn in rakugaki: a sidebar, three cards, a chart, and a red circle around the third card">
 </p>
 
-That picture is the PNG the agent reads. Next to it the command writes [an SVG](./docs/example.svg) with the same strokes as data, for when positions and sizes matter.
+That picture is the PNG the agent reads. Use `--format both` to also write [an SVG](./docs/example.svg) with the same strokes as data, for when positions and sizes matter.
 
 Good moments to draw instead of type:
 
@@ -74,14 +74,14 @@ Good moments to draw instead of type:
 
 1. **The agent runs one command.** `p2d --description "Sketch the dashboard layout"` starts a small page on your machine and prints its URL.
 2. **You draw.** Pen, lines, boxes, two erasers, move and edit, four colors and any color you pick, two widths and a width slider, undo and redo. Press **Done** when it looks right.
-3. **The agent gets the files.** The command prints where it saved them and exits (a PNG by default; `--format svg` or `--format both` also or only write the SVG):
+3. **The agent gets the PNG.** The command prints its path and the stroke count, then exits. Use `--format svg` for SVG alone or `--format both` for both files.
 
    ```text
    png=/tmp/p2d/20261206-022530/drawing.png
    strokes=12
    ```
 
-   (The folder is under your system's temporary directory, so the real path differs by system.)
+   The default location is `$TMPDIR/p2d/<yyyyMMdd-HHmmss>/drawing.png`. The temporary directory varies by system.
 
 The paper starts at 1280×960. Use the buttons at the top of the page to swap its width and height or enter your own dimensions (100–4000 pixels per side). Above 1280×960 (960×1280 for taller paper), scroll in either direction with two fingers, the wheel or the scroll bars. Resizing keeps the strokes in place and starts a new Undo history. The file printed as `png=` uses the selected dimensions. With `--size` or `--image`, the paper size is fixed.
 
@@ -163,7 +163,7 @@ p2d --open --description "Draw the login screen"
 
 `--open` opens the page in this computer's default browser. To draw on your phone, open the `url=` there (see [Draw on your phone](#draw-on-your-phone)). Without `--open` the command only prints the URL.
 
-rakugaki is a plain command, so any agent that can run a shell command and look at an image file can use it. The command waits until you press **Done**, so the agent must run it in the background (or with a long tool timeout) and then read the `png=` file. Something like this in your `AGENTS.md`, or wherever your agent keeps its instructions, is enough:
+Any agent that can run a shell command and look at an image file can use `p2d`. The command waits until you press **Done**, so the agent must run it in the background (or with a long tool timeout) and then read the `png=` file. Something like this in your `AGENTS.md`, or wherever your agent keeps its instructions, is enough:
 
 ```md
 ## Sketches

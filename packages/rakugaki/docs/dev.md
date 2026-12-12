@@ -49,10 +49,11 @@ The scripts of rakugaki are in `packages/rakugaki/scripts/`, next to the `packag
 
 ## Demo material for the README
 
-The pictures in the README are recorded from the built CLI and the real drawing page, so record them again after the page or the output changes. Both scripts need `bun run build` first, open one headless Chromium and close it when done.
+The pictures in the README are recorded from the built CLI and the real drawing page, so record them again after the page or the output changes. Run `bun run build` first. The scripts use headless Chromium and close the browser session when done.
 
 - `node scripts/demo-record.mjs [hero] [phone] [social]` (no argument: all three). It draws the sketch in `scripts/demo-sketch.mjs`.
-  - `hero` writes `docs/demo.gif`, plus `docs/example.png` and `docs/example.svg` (the files the CLI wrote in that run). The left pane shows the command's real output; only the token is hidden. It needs `ffmpeg`, and it runs the CLI with `TMPDIR=/tmp` so the paths in the picture are short; delete `/tmp/p2d/` afterwards.
+  - `hero` writes `docs/demo.gif` with `ffmpeg`. It shows `p2d --description` and the default PNG output. The CLI runs with `TMPDIR=/tmp` for a short save path. The terminal redacts the session token, and the browser's QR code uses an example token.
+  - Run `node scripts/demo-record.mjs hero` to record just the GIF. If `PW_TEST_CONNECT_WS_ENDPOINT` is set, this invocation connects to a Playwright Chromium server on the same machine. Set `TMPDIR` for the recorder to choose where it puts the intermediate frames.
   - `phone` writes `docs/phone.png`: the QR code on the PC's page, and the page on a phone-sized touch screen. It sets `P2D_LAN_ADDRESS=192.168.0.12` so the QR code does not carry a real address (the browser maps that host to `127.0.0.1`). `P2D_LAN_ADDRESS` is read by the built command (`src/cli-bin.ts`) and sets the address that `url=` shows; it is for this, and for a computer whose first address is the wrong one.
   - `social` writes `docs/social-preview.png` (1280×640), a picture for a social preview.
 - `node scripts/page-shots.mjs <folder> [en|ja]` takes screenshots of the page in its main states (empty, drawn, the notice with Undo after Clear, sent) on a desktop (1280×800) and on a touch phone (390×844), for comparing before and after a change.

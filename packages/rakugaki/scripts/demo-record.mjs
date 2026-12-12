@@ -39,6 +39,16 @@ const dataUrl = (buffer) => `data:image/png;base64,${buffer.toString("base64")}`
 const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const hideToken = (s) => s.replace(/\?t=[\w-]+/g, "?t=<token>");
 
+function useExampleQrCode(page) {
+  return page.route("**/config?*", async (route) => {
+    const response = await route.fetch();
+    const config = await response.json();
+    const demoUrl = new URL(config.lanUrl);
+    demoUrl.searchParams.set("t", "example");
+    await route.fulfill({ response, json: { ...config, lanUrl: demoUrl.href } });
+  });
+}
+
 const WINDOW_CSS = `
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -140,7 +150,7 @@ async function hero(browser) {
   const caption = (n, text) => stage.evaluate(([a, b]) => window.caption(a, b), [n, text]);
   const term = (html) => stage.evaluate((h) => window.term(h), html);
 
-  const shown = `p2d --format both --description "${MESSAGE}"`;
+  const shown = `p2d --description "${MESSAGE}"`;
   const prompt = (typed, caret) =>
     `<span class="dim">$</span> ${escapeHtml(typed)}${caret ? '<span class="caret"></span>' : ""}`;
   await caption("1", "Your agent asks you for a sketch");
@@ -150,7 +160,7 @@ async function hero(browser) {
     await term(prompt(shown.slice(0, i), true));
     await frame();
   }
-  const cli = startCli(["--format", "both", "--description", MESSAGE], {
+  const cli = startCli(["--description", MESSAGE], {
     ...SHORT_OUTPUT_PATHS_WITHOUT_USER_NAME,
     P2D_LAN_ADDRESS: HOST_FROM_README_EXAMPLE,
   });
@@ -159,7 +169,10 @@ async function hero(browser) {
   await term(`${prompt(shown, false)}\n${errLines()}`);
   await frame(seconds(0.9));
 
-  await draw.goto(url);
+  const onThisPc = new URL(url);
+  onThisPc.hostname = "127.0.0.1";
+  await useExampleQrCode(draw);
+  await draw.goto(onThisPc.href);
   await draw.getByLabel("Drawing", { exact: true }).waitFor();
   opened = true;
   await stage.evaluate((a) => window.addr(a), new URL(url).host);
@@ -205,18 +218,15 @@ async function hero(browser) {
   if (code !== 0) throw new Error(`exit ${code}: ${cli.io.stderr}`);
   cursor = undefined;
   await draw.waitForTimeout(300);
-  await caption("3", "The agent gets it as a PNG and an SVG");
+  await caption("3", "The agent gets it as a PNG");
   await term(
     `${prompt(shown, false)}\n${errLines()}\n<span class="out">${escapeHtml(cli.io.stdout.trim())}</span>`,
   );
   await frame(seconds(0.9));
   const png = /^png=(.+)$/m.exec(cli.io.stdout)?.[1];
-  const svg = /^svg=(.+)$/m.exec(cli.io.stdout)?.[1];
   await stage.evaluate((src) => window.preview(src), dataUrl(readFileSync(png)));
   await frame(seconds(3.2));
 
-  copyFileSync(png, join(docs, "example.png"));
-  copyFileSync(svg, join(docs, "example.svg"));
   const palette = join(work, "palette.png");
   const input = ["-framerate", String(FPS), "-i", join(frames, "%04d.png")];
   const run = (args) => {
@@ -234,7 +244,7 @@ async function hero(browser) {
     "0",
     join(docs, "demo.gif"),
   ]);
-  console.log(`wrote docs/demo.gif (${count} frames), docs/example.png, docs/example.svg`);
+  console.log(`wrote docs/demo.gif (${count} frames)`);
   console.log(cli.io.stdout.trim());
 }
 
@@ -276,13 +286,7 @@ async function phone(browser) {
       locale: "en-US",
     })
   ).newPage();
-  await pc.route("**/config?*", async (route) => {
-    const response = await route.fetch();
-    const config = await response.json();
-    const demoUrl = new URL(config.lanUrl);
-    demoUrl.searchParams.set("t", "example");
-    await route.fulfill({ response, json: { ...config, lanUrl: demoUrl.href } });
-  });
+  await useExampleQrCode(pc);
   await pc.goto(url);
   await pc.locator("#lan svg").waitFor();
   const pcShot = await pc.screenshot();
@@ -369,12 +373,16 @@ async function social(browser) {
   console.log("wrote docs/social-preview.png");
 }
 
-const browser = await chromium.launch({
-  args: [
-    ...(launchOptions.args ?? []),
-    `--host-resolver-rules=MAP ${HOST_FROM_README_EXAMPLE} 127.0.0.1`,
-  ],
-});
+const wsEndpoint =
+  wanted.length === 1 && want("hero") ? process.env.PW_TEST_CONNECT_WS_ENDPOINT : undefined;
+const browser = wsEndpoint
+  ? await chromium.connect(wsEndpoint, { timeout: 15000 })
+  : await chromium.launch({
+      args: [
+        ...(launchOptions.args ?? []),
+        `--host-resolver-rules=MAP ${HOST_FROM_README_EXAMPLE} 127.0.0.1`,
+      ],
+    });
 try {
   if (want("hero")) await hero(browser);
   if (want("phone")) await phone(browser);
