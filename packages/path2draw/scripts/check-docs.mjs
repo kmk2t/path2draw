@@ -55,7 +55,6 @@ const README_SECTIONS = [
   "## Entry points",
   "## Docs",
   "## License",
-  "## Development",
 ];
 const README_MAX_LINES = 190;
 const README_HEAD_LINES = 40;

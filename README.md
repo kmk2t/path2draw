@@ -83,24 +83,3 @@ There is no other: `package.json` exports only these two import paths, so no oth
 ## License
 
 [MIT](LICENSE).
-
-## Development
-
-| Folder                                     | What it is                                                                                                                                                       |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`packages/path2draw`](packages/path2draw) | The package `path2draw`: the library (`src`) and its docs (`docs`: the pages and the code of the examples). Its README is a copy of this one (`bun run readme`). |
-| [`media`](media)                           | The pictures of the READMEs. Not published.                                                                                                                      |
-| [`demo`](demo)                             | The site on GitHub Pages: the demo page, and the example pages in [`demo/examples`](demo/examples). Not published.                                               |
-| [`lint`](lint)                             | Where each file goes and what it may import, as plugins of Biome ([What the lint checks](CONTRIBUTING.md#what-the-lint-checks)). Not published.                  |
-
-The repository is a Bun workspace. You need Node 24 or newer and Bun (the version is pinned in `package.json`). From the root of the repository:
-
-```sh
-bun install --frozen-lockfile
-bun run check           # lint, typecheck, test, build, docs check (API report, sizes, README copy), pack check, demo build
-bun run check:browser   # the tests in real browsers (CI runs them only in Release)
-bun run demo            # builds path2draw and serves the demo, and the examples under /examples/
-bun run docs            # makes the parts of the docs that come from the code, and the copy of this README
-```
-
-Issues are welcome; pull requests from outside contributors are not accepted. See [CONTRIBUTING.md](CONTRIBUTING.md) for the details and for releasing.

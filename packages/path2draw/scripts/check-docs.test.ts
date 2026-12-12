@@ -37,8 +37,6 @@ See [the site](https://kmk2t.github.io/path2draw/) and [install](packages/path2d
 [UI](packages/path2draw/docs/ui.md#options-you-will-want-first)
 
 ## License
-
-## Development
 `;
 
 const UI = `# The app
@@ -219,7 +217,7 @@ describe("the README", () => {
     ]);
     expect(
       problems((r) =>
-        edit(r, "../../README.md", "## Development\n", `## Development\n${"\n".repeat(200)}`),
+        edit(r, "../../README.md", "## License\n", `## License\n${"\n".repeat(200)}`),
       ),
     ).toEqual([expect.stringMatching(/^\.\.\/\.\.\/README\.md: \d+ lines, more than 190$/)]);
   });
