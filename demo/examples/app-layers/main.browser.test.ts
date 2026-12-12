@@ -1,85 +1,40 @@
-// colocation-ignore: the rows are sized, scrolled and dragged with the app's stylesheet
-import "./style.css";
+import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { dragOn, mountApp, press, theme } from "../../testing/app-layers-mount.ts";
+import { $, frames, openPage } from "../../testing/page.ts";
 import { bestOfRounds, ROWS_UPDATE_LIMITS } from "../../testing/speed.ts";
-import { axeViolations, box, drag, later, setupDrawing } from "../../testing/ui.ts";
-// colocation-ignore: the list shows, orders, hides and removes the shapes of a real drawing
-import { draw } from "../index.ts";
-// colocation-ignore: the list follows the selection and the disabled state of a real editor
-import { createEditor } from "./editor.ts";
-import { mountLayers } from "./layers.ts";
-// colocation-ignore: the editor needs the real tools to draw the shapes of the list
-import { allTools } from "./tools.ts";
-
-type Shortcuts = Parameters<typeof mountLayers>[1];
-
-/**
- * Stands in for the shortcuts of the app (bindShortcuts): acts on the keys that reach the window
- * and that no part took (`defaultPrevented`), as Delete, Escape and the key of the line tool.
- */
-function shortcuts(editor: Shortcuts): () => void {
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.defaultPrevented) return;
-    const { drawing } = editor;
-    const selected = drawing.selected;
-    if ((event.key === "Delete" || event.key === "Backspace") && selected) drawing.remove(selected);
-    else if (event.key === "Escape" && selected) drawing.select(null);
-    else if (event.key === "l") editor.setTool("line");
-    else return;
-    event.preventDefault();
-  };
-  addEventListener("keydown", onKeyDown);
-  return () => removeEventListener("keydown", onKeyDown);
-}
+import { axeViolations, later } from "../../testing/ui.ts";
+import html from "./index.html?raw";
 
 const COLORS = ["#1f2328", "#e03131", "#f08c00", "#2f9e44", "#1c7ed6"];
 
-const curve = (x: number) => (p: CanvasPath) => {
-  p.moveTo(x, x);
-  p.quadraticCurveTo(x + 30, x, x + 60, x + 40);
-};
+// A curve and a line: a path that is none of the kinds the list names, so it is "Shape"
+const curveD = (x: number) => `M${x} ${x}Q${x + 30} ${x} ${x + 60} ${x + 40}`;
 
-function setup(
-  shapes = 5,
-  options: Parameters<typeof mountLayers>[2] = {},
-  labels?: "ja",
-  height?: number,
-) {
-  const { canvas, drawing } = setupDrawing(draw);
-  const editor = createEditor(drawing, { tools: allTools(), lang: labels });
+function setup(shapes = 5, options: DrawingAppOptions = {}) {
+  const parts = mountApp(options);
+  const { drawing, root } = parts;
   for (let i = 0; i < shapes; i++) {
-    drawing.add(curve(40 + i * 8), {
+    drawing.add(curveD(40 + i * 8), {
       strokeStyle: COLORS[i % COLORS.length] as string,
       lineWidth: 5,
     });
   }
-  const container = box();
-  container.style.width = "320px";
-  if (height) container.style.height = `${height}px`;
-  container.style.display = "flex";
-  container.style.flexDirection = "column";
-  const layers = mountLayers(container, editor, options);
-  later(() => {
-    layers.destroy();
-    editor.destroy();
-  });
-  const rows = () => [...layers.element.querySelectorAll<HTMLLIElement>(".p2d-layer-row")];
+  const layers = root.querySelector<HTMLElement>(".p2d-layers") as HTMLElement;
+  const rows = () => [...layers.querySelectorAll<HTMLLIElement>(".p2d-layer-row")];
   const names = () => rows().map((r) => r.querySelector(".p2d-layer-name")?.textContent);
-  const row = (name: string) => rows().find((r) => r.getAttribute("aria-label") === name)!;
+  const row = (name: string) =>
+    rows().find((r) => r.getAttribute("aria-label") === name) as HTMLLIElement;
   const button = (name: string, label: string) =>
-    row(name).querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
-  const status = () => layers.element.querySelector("[aria-live]")?.textContent;
-  return { canvas, drawing, editor, container, layers, rows, names, row, button, status };
+    row(name).querySelector<HTMLButtonElement>(
+      `button[aria-label="${label}"]`,
+    ) as HTMLButtonElement;
+  const status = () => layers.querySelector("[aria-live]")?.textContent;
+  return { ...parts, layers, rows, names, row, button, status };
 }
 
-function pointer(
-  target: Element,
-  type: string,
-  clientY: number,
-  pointerType: string,
-  clientX = target.getBoundingClientRect().left + 4,
-): void {
+function pointer(target: Element, type: string, clientY: number, pointerType: string) {
   target.dispatchEvent(
     new PointerEvent(type, {
       bubbles: true,
@@ -89,7 +44,7 @@ function pointer(
       pointerType,
       button: 0,
       buttons: type === "pointerup" ? 0 : 1,
-      clientX,
+      clientX: target.getBoundingClientRect().left + 4,
       clientY,
     }),
   );
@@ -101,7 +56,7 @@ const middle = (element: Element) => {
 };
 
 function startDrag(rowElement: Element, pointerType: string): Element {
-  const grip = rowElement.querySelector(".p2d-layer-grip")!;
+  const grip = rowElement.querySelector(".p2d-layer-grip") as Element;
   pointer(grip, "pointerdown", middle(grip), pointerType);
   return grip;
 }
@@ -116,28 +71,36 @@ function dragRow(rowElement: Element, toY: number, pointerType: string): void {
 
 const focused = () => document.activeElement?.getAttribute("aria-label");
 
-describe("mountLayers", () => {
+const thumbOf = (row: Element) =>
+  row.querySelector<HTMLCanvasElement>("canvas.p2d-layer-thumb") as HTMLCanvasElement;
+
+describe("the list of shapes of the app", () => {
   it("shows one row for each shape, the top one first, named from the bottom", () => {
-    const { container, layers, rows, names, drawing } = setup(3);
-    expect(layers.element.parentElement).toBe(container);
-    expect(layers.element.querySelector(".p2d-layers-title")?.textContent).toBe("Layers");
+    const { layers, rows, names, drawing, container } = setup(3);
+    expect(layers.closest(".p2d-app-side")?.closest(".p2d-app")?.parentElement).toBe(container);
+    expect(layers.querySelector(".p2d-layers-title")?.textContent).toBe("Layers");
     // Safari drops the list role of a list with `list-style: none` unless it is written
-    expect(layers.element.querySelector("ul")?.getAttribute("role")).toBe("list");
+    expect(layers.querySelector("ul")?.getAttribute("role")).toBe("list");
     expect(names()).toEqual(["Shape 3", "Shape 2", "Shape 1"]);
     expect(rows().map((r) => r.querySelectorAll("button").length)).toEqual([3, 3, 3]);
 
-    drawing.add(curve(0), { strokeStyle: "#000" });
+    drawing.add(curveD(0), { strokeStyle: "#000" });
     expect(names()).toEqual(["Shape 4", "Shape 3", "Shape 2", "Shape 1"]);
   });
 
   it("draws a 32 by 32 picture of each shape for the pixel ratio of the screen", () => {
     const { rows } = setup(2);
     for (const r of rows()) {
-      const thumb = r.querySelector<HTMLCanvasElement>("canvas.p2d-layer-thumb")!;
+      const thumb = thumbOf(r);
       expect(thumb.getBoundingClientRect().width).toBe(32);
       expect(thumb.getBoundingClientRect().height).toBe(32);
       expect(thumb.width).toBe(Math.round(32 * devicePixelRatio));
-      const pixels = thumb.getContext("2d")!.getImageData(0, 0, thumb.width, thumb.height).data;
+      const pixels = (thumb.getContext("2d") as CanvasRenderingContext2D).getImageData(
+        0,
+        0,
+        thumb.width,
+        thumb.height,
+      ).data;
       let colored = 0;
       for (let i = 0; i < pixels.length; i += 4) {
         if ((pixels[i] as number) < 200 || (pixels[i + 1] as number) < 200) colored++;
@@ -158,8 +121,13 @@ describe("mountLayers", () => {
     });
     drawing.add(line, { strokeStyle: "#000", lineWidth: 60 });
     const inked = rows().map((r) => {
-      const thumb = r.querySelector<HTMLCanvasElement>("canvas.p2d-layer-thumb")!;
-      const { data } = thumb.getContext("2d")!.getImageData(0, 0, thumb.width, thumb.height);
+      const thumb = thumbOf(r);
+      const { data } = (thumb.getContext("2d") as CanvasRenderingContext2D).getImageData(
+        0,
+        0,
+        thumb.width,
+        thumb.height,
+      );
       let count = 0;
       for (let i = 0; i < data.length; i += 4) {
         if ((data[i + 3] as number) > 200 && (data[i] as number) < 100) count++;
@@ -172,17 +140,12 @@ describe("mountLayers", () => {
     expect(top).toBe(bottom);
   });
 
-  it("leaves out the pictures with `thumbnails: false`", () => {
-    const { layers } = setup(2, { thumbnails: false });
-    expect(layers.element.querySelector("canvas")).toBeNull();
-  });
-
   it('says "No shapes yet" while there is no shape', () => {
     const { layers, drawing, rows } = setup(0);
-    const empty = layers.element.querySelector<HTMLElement>(".p2d-layers-empty")!;
+    const empty = layers.querySelector<HTMLElement>(".p2d-layers-empty") as HTMLElement;
     expect(empty.hidden).toBe(false);
     expect(empty.textContent).toBe("No shapes yet");
-    drawing.add(curve(0), { strokeStyle: "#000" });
+    drawing.add(curveD(0), { strokeStyle: "#000" });
     expect(empty.hidden).toBe(true);
     expect(rows()).toHaveLength(1);
     drawing.undo();
@@ -192,7 +155,7 @@ describe("mountLayers", () => {
 
   it("selects the shape of a pressed row, and marks the row of the selected shape", async () => {
     const { drawing, row } = setup();
-    await userEvent.click(row("Shape 2").querySelector(".p2d-layer-name")!);
+    await userEvent.click(row("Shape 2").querySelector(".p2d-layer-name") as Element);
     expect(drawing.selected).toBe(drawing.paths[1]);
     expect(row("Shape 2").getAttribute("aria-current")).toBe("true");
 
@@ -241,9 +204,9 @@ describe("mountLayers", () => {
     const { drawing, row } = setup();
     drawing.update(drawing.paths[1] as Path2D, { hidden: true });
     drawing.update(drawing.paths[2] as Path2D, { locked: true });
-    await userEvent.click(row("Shape 2").querySelector(".p2d-layer-name")!);
+    await userEvent.click(row("Shape 2").querySelector(".p2d-layer-name") as Element);
     expect(drawing.selected).toBeNull();
-    await userEvent.click(row("Shape 3").querySelector(".p2d-layer-name")!);
+    await userEvent.click(row("Shape 3").querySelector(".p2d-layer-name") as Element);
     expect(drawing.selected).toBeNull();
     expect(getComputedStyle(row("Shape 3")).cursor).toBe("default");
     expect(getComputedStyle(row("Shape 4")).cursor).toBe("pointer");
@@ -261,15 +224,19 @@ describe("mountLayers", () => {
   });
 
   it("lets Tab into the list once, at one row, and moves the focus with ↑, ↓, Home and End", async () => {
-    const { rows, row } = setup();
-    const before = document.createElement("button");
-    before.textContent = "before";
-    document.body.prepend(before);
-    later(() => before.remove());
+    const { root, rows, row } = setup();
+    // The control before the list in the tab order
+    const tabbable = [
+      ...root.querySelectorAll<HTMLElement>("button, input, select, textarea, [tabindex]"),
+    ].filter((e) => e.tabIndex >= 0 && !e.matches(":disabled") && e.checkVisibility());
+    const firstRow = rows().find((r) => r.tabIndex === 0) as HTMLElement;
+    const before = tabbable[tabbable.indexOf(firstRow) - 1] as HTMLElement;
 
     expect(rows().filter((r) => r.tabIndex === 0)).toHaveLength(1);
     before.focus();
     await userEvent.tab();
+    expect(focused()).toBe(firstRow.getAttribute("aria-label"));
+    await userEvent.keyboard("{Home}");
     expect(focused()).toBe("Shape 5");
 
     await userEvent.keyboard("{ArrowDown}");
@@ -287,8 +254,10 @@ describe("mountLayers", () => {
 
     row("Shape 3").focus();
     expect(rows().filter((r) => r.tabIndex === 0)).toEqual([row("Shape 3")]);
-    const tabbable = [...row("Shape 3").querySelectorAll("button")].every((b) => b.tabIndex === 0);
-    expect(tabbable).toBe(true);
+    const tabbableButtons = [...row("Shape 3").querySelectorAll("button")].every(
+      (b) => b.tabIndex === 0,
+    );
+    expect(tabbableButtons).toBe(true);
     const others = [...row("Shape 4").querySelectorAll("button")].every((b) => b.tabIndex === -1);
     expect(others).toBe(true);
   });
@@ -350,10 +319,8 @@ describe("mountLayers", () => {
     expect(focused()).toBe("Shape 1");
   });
 
-  it("takes its keys away from bindShortcuts, so Delete on a row removes only that shape", async () => {
-    const { drawing, editor, row } = setup();
-    const unbind = shortcuts(editor);
-    later(unbind);
+  it("takes its keys from the keys of the app, so Delete on a row removes only that shape", async () => {
+    const { app, drawing, row } = setup();
     const selected = drawing.paths[4] as Path2D;
     drawing.select(selected);
     row("Shape 2").focus();
@@ -361,7 +328,7 @@ describe("mountLayers", () => {
     expect(drawing.paths).toHaveLength(4);
     expect(drawing.paths).toContain(selected);
     await userEvent.keyboard("l");
-    expect(editor.tool).toBe("pen");
+    expect(app.tool).toBe("pen");
   });
 
   for (const pointerType of ["mouse", "touch"]) {
@@ -372,7 +339,7 @@ describe("mountLayers", () => {
       const grip = startDrag(top, pointerType);
       const y = middle(row("Shape 2")) + 4;
       pointer(grip, "pointermove", y, pointerType);
-      const drop = layers.element.querySelector<HTMLElement>(".p2d-layer-drop")!;
+      const drop = layers.querySelector<HTMLElement>(".p2d-layer-drop") as HTMLElement;
       expect(drop.hidden).toBe(false);
       expect(top.hasAttribute("data-dragging")).toBe(true);
       pointer(grip, "pointerup", y, pointerType);
@@ -389,34 +356,30 @@ describe("mountLayers", () => {
   it("does not select the shape when its handle is pressed or dragged", async () => {
     const { drawing, row } = setup();
     dragRow(row("Shape 1"), middle(row("Shape 1")), "mouse");
-    await userEvent.click(row("Shape 1").querySelector(".p2d-layer-grip")!);
+    await userEvent.click(row("Shape 1").querySelector(".p2d-layer-grip") as Element);
     expect(drawing.selected).toBeNull();
     expect(drawing.canUndo).toBe(true);
     drawing.undo();
     expect(drawing.paths).toHaveLength(4);
   });
 
-  it("cancels a drag with Escape, and keeps the order", () => {
-    const { drawing, row, editor, layers } = setup();
-    const unbind = shortcuts(editor);
-    later(unbind);
+  it("cancels a drag with Escape, and keeps the order and the selection", () => {
+    const { drawing, row, layers } = setup();
     drawing.select(drawing.paths[0] as Path2D);
     const before = [...drawing.paths];
     const grip = startDrag(row("Shape 5"), "touch");
     const y = middle(row("Shape 1"));
     pointer(grip, "pointermove", y, "touch");
-    document.body.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
-    );
-    expect(layers.element.querySelector<HTMLElement>(".p2d-layer-drop")!.hidden).toBe(true);
+    press(document.body, "Escape");
+    expect(layers.querySelector<HTMLElement>(".p2d-layer-drop")?.hidden).toBe(true);
     pointer(grip, "pointerup", y, "touch");
     expect(drawing.paths).toEqual(before);
     expect(drawing.selected).toBe(drawing.paths[0]);
   });
 
   it("scrolls the list while a row is dragged to its edge", async () => {
-    const { layers, row } = setup(20, {}, undefined, 200);
-    const list = layers.element.querySelector<HTMLElement>(".p2d-layer-list")!;
+    const { layers, row } = setup(20);
+    const list = layers.querySelector<HTMLElement>(".p2d-layer-list") as HTMLElement;
     expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
     const grip = startDrag(row("Shape 20"), "touch");
     pointer(grip, "pointermove", list.getBoundingClientRect().bottom - 4, "touch");
@@ -427,45 +390,32 @@ describe("mountLayers", () => {
   it("keeps the handle for dragging and lets the rest of the list scroll with a finger", () => {
     const { row } = setup(2);
     const first = row("Shape 2");
-    expect(getComputedStyle(first.querySelector(".p2d-layer-grip")!).touchAction).toBe("none");
+    expect(getComputedStyle(first.querySelector(".p2d-layer-grip") as Element).touchAction).toBe(
+      "none",
+    );
     expect(getComputedStyle(first).touchAction).toBe("auto");
   });
 
   it("updates the rows of 100 shapes in less than 16 ms after one change, without repainting the other pictures", () => {
-    const { drawing } = setupDrawing(draw);
-    const ed = createEditor(drawing, { tools: allTools() });
+    const { drawing, layers } = setup(0);
     for (let i = 0; i < 100; i++) {
       drawing.add(`M${i * 7} ${i * 5} L${i * 7 + 60} ${i * 5 + 40}`, {
         strokeStyle: COLORS[i % 5] as string,
         lineWidth: 3,
       });
     }
-    let start = 0;
-    const times: number[] = [];
-    drawing.addEventListener("change", () => {
-      start = performance.now();
-    });
-    const container = box();
-    container.style.height = "300px";
-    container.style.display = "flex";
-    const layers = mountLayers(container, ed);
-    later(() => {
-      layers.destroy();
-      ed.destroy();
-    });
-    drawing.addEventListener("change", () => times.push(performance.now() - start));
-
-    const rows = [...layers.element.querySelectorAll(".p2d-layer-row")];
+    const rows = [...layers.querySelectorAll(".p2d-layer-row")];
     const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
     later(() => getContext.mockRestore());
+    // The change events run their listeners (the list among them) inside update
     const tenChanges = (): number[] => {
-      times.length = 0;
+      const times: number[] = [];
       for (let i = 0; i < 10; i++) {
+        const start = performance.now();
         drawing.update(drawing.paths[50] as Path2D, {
-          style: {
-            strokeStyle: COLORS[i % 2 ? 1 : 4] as string,
-          },
+          style: { strokeStyle: COLORS[i % 2 ? 1 : 4] as string },
         });
+        times.push(performance.now() - start);
       }
       return times;
     };
@@ -475,18 +425,18 @@ describe("mountLayers", () => {
     );
     expect(thumbs).toHaveLength(10);
     expect(new Set(thumbs).size).toBe(1);
-    expect([...layers.element.querySelectorAll(".p2d-layer-row")]).toEqual(rows);
+    expect([...layers.querySelectorAll(".p2d-layer-row")]).toEqual(rows);
     const { median, report } = bestOfRounds("dom", 3, ROWS_UPDATE_LIMITS, tenChanges);
     console.log(`layers update: ${report}`);
     expect(median).toBeLessThan(ROWS_UPDATE_LIMITS.median);
   });
 
-  it("is disabled while the editor is", async () => {
-    const { drawing, editor, layers, row } = setup();
-    editor.disabled = true;
-    const buttons = [...layers.element.querySelectorAll("button")];
+  it("is disabled while the app is", async () => {
+    const { app, drawing, layers, row } = setup();
+    app.disabled = true;
+    const buttons = [...layers.querySelectorAll("li button")];
     expect(buttons.every((b) => b.matches(":disabled"))).toBe(true);
-    await userEvent.click(row("Shape 2").querySelector(".p2d-layer-name")!);
+    await userEvent.click(row("Shape 2").querySelector(".p2d-layer-name") as Element);
     expect(drawing.selected).toBeNull();
     row("Shape 2").focus();
     await userEvent.keyboard("h{Delete}{Alt>}{ArrowUp}{/Alt}");
@@ -497,13 +447,13 @@ describe("mountLayers", () => {
     dragRow(row("Shape 5"), middle(row("Shape 1")), "mouse");
     expect(drawing.paths).toEqual(before);
 
-    editor.disabled = false;
+    app.disabled = false;
     expect(buttons.every((b) => !b.matches(":disabled"))).toBe(true);
   });
 
-  it("uses the words of the editor", () => {
-    const { layers, names, button, drawing, row } = setup(2, {}, "ja");
-    expect(layers.element.querySelector(".p2d-layers-title")?.textContent).toBe("レイヤー");
+  it("uses the words of lang", () => {
+    const { layers, names, button, drawing, row } = setup(2, { lang: "ja" });
+    expect(layers.querySelector(".p2d-layers-title")?.textContent).toBe("レイヤー");
     expect(names()).toEqual(["図形 2", "図形 1"]);
     expect(button("図形 2", "隠す")).not.toBeNull();
     expect(button("図形 2", "ロック")).not.toBeNull();
@@ -514,46 +464,41 @@ describe("mountLayers", () => {
     expect(row("図形 1")).toBeDefined();
   });
 
-  it("shows the inspector of the selected shape under the list, titled with the name of its row", () => {
-    const { drawing, layers, row } = setup(2);
-    const inspector = layers.element.querySelector<HTMLFieldSetElement>(".p2d-inspector")!;
-    expect(inspector.hidden).toBe(true);
-    drawing.select(drawing.paths[1] as Path2D);
-    expect(inspector.hidden).toBe(false);
-    expect(inspector.querySelector("legend")?.textContent).toBe(
-      row("Shape 2").querySelector(".p2d-layer-name")?.textContent,
-    );
-    drawing.select(null);
-    expect(inspector.hidden).toBe(true);
-  });
-
-  it("leaves the inspector out with inspector: false", () => {
-    const { drawing, layers } = setup(2, { inspector: false });
+  it("leaves the details of the selected shape out with inspector: false", () => {
+    const { drawing, root } = setup(2, { inspector: false });
     drawing.select(drawing.paths[0] as Path2D);
-    expect(layers.element.querySelector(".p2d-inspector")).toBeNull();
+    expect(root.querySelector(".p2d-inspector")).toBeNull();
   });
 
-  it("stops following the drawing on destroy", () => {
-    const { drawing, layers, rows } = setup(2);
-    layers.destroy();
-    expect(layers.element.isConnected).toBe(false);
+  it("leaves the list and its button out with layers: false", () => {
+    const { root } = setup(2, { layers: false });
+    expect(root.querySelector(".p2d-layers")).toBeNull();
+    expect(root.querySelector(".p2d-app-toggle")).toBeNull();
+  });
+
+  it("stops following the drawing, and leaves the container as it was, on destroy", () => {
+    const { app, container, drawing, rows } = setup(2);
+    const kept = rows();
+    app.destroy();
+    expect(container.childElementCount).toBe(0);
     drawing.add("M0 0 L10 10", { strokeStyle: "#000" });
-    expect(rows()).toHaveLength(2);
+    expect(kept.every((r) => !r.isConnected)).toBe(true);
+    expect(kept).toHaveLength(2);
   });
 
   describe("the names", () => {
     const drawn = (...kinds: ("pen" | "line" | "rect" | "curve")[]) => {
       const parts = setup(0);
-      const { drawing, editor } = parts;
+      const { app, drawing, canvas } = parts;
       kinds.forEach((kind, i) => {
         const x = 40 + i * 30;
-        const a: [number, number] = [x, 100];
-        const b: [number, number] = [x + 60, 140];
-        const c: [number, number] = [x + 120, 180];
-        if (kind === "curve") drawing.add(curve(x), { strokeStyle: "#000" });
+        const a = [x, 100] as const;
+        const b = [x + 60, 140] as const;
+        const c = [x + 120, 180] as const;
+        if (kind === "curve") drawing.add(curveD(x), { strokeStyle: "#000" });
         else {
-          editor.setTool(kind);
-          drag(parts.canvas, kind === "pen" ? [a, b, c] : [a, c]);
+          app.tool = kind;
+          dragOn(canvas, kind === "pen" ? [a, b, c] : [a, c]);
         }
       });
       return parts;
@@ -602,39 +547,46 @@ describe("mountLayers", () => {
 
     it("names the shapes of a saved drawing, in Japanese too", () => {
       const data = drawn("pen", "rect", "pen").drawing.toJSON();
-      const canvas = document.createElement("canvas");
-      canvas.style.cssText = "position:fixed;left:0;top:0;width:200px;height:150px";
-      document.body.append(canvas);
-      const view = draw(canvas, { data });
-      const editor = createEditor(view, { tools: allTools(), lang: "ja" });
-      const layers = mountLayers(box(), editor);
-      later(() => {
-        layers.destroy();
-        editor.destroy();
-        view.destroy();
-        canvas.remove();
-      });
-      const names = [...layers.element.querySelectorAll(".p2d-layer-name")].map(
-        (n) => n.textContent,
-      );
-      expect(names).toEqual(["ペン 2", "四角", "ペン 1"]);
+      const { names } = setup(0, { data, lang: "ja" });
+      expect(names()).toEqual(["ペン 2", "四角", "ペン 1"]);
     });
   });
 
   it("has no accessibility problems that axe-core finds, light or dark, enabled or disabled, empty or not", async () => {
-    for (const theme of ["light", "dark"]) {
-      const { drawing, editor, container } = setup();
+    for (const name of ["light", "dark"] as const) {
+      const { app, drawing, container } = setup(5, { theme: name });
       drawing.update(drawing.paths[1] as Path2D, { hidden: true });
       drawing.update(drawing.paths[2] as Path2D, { locked: true });
       drawing.select(drawing.paths[3] as Path2D);
-      container.dataset.p2dTheme = theme;
-      container.style.background = theme === "dark" ? "#15171a" : "#ffffff";
+      theme(container, name);
+      await frames();
       expect(await axeViolations(container)).toEqual([]);
-      editor.disabled = true;
+      app.disabled = true;
       expect(await axeViolations(container)).toEqual([]);
-      editor.disabled = false;
+      app.disabled = false;
       drawing.clear();
       expect(await axeViolations(container)).toEqual([]);
     }
+  });
+});
+
+// The page is last: its app stays on the page after the test, and the tests of the parts do not need it
+describe("the page app-layers", () => {
+  it("lists the shapes of the page, and its buttons hide, lock and delete them", async () => {
+    openPage(html);
+    await import("./main.ts");
+    const rows = () => [...document.querySelectorAll<HTMLElement>(".p2d-layer-row")];
+    expect(rows().map((r) => r.getAttribute("aria-label"))).toEqual(["Line", "Shape", "Pen"]);
+    const inRow = (index: number, label: string) =>
+      rows()[index]?.querySelector<HTMLButtonElement>(
+        `button[aria-label="${label}"]`,
+      ) as HTMLButtonElement;
+    await userEvent.click(inRow(1, "Hide"));
+    expect(rows()[1]?.hasAttribute("data-hidden")).toBe(true);
+    await userEvent.click(inRow(0, "Lock"));
+    expect(rows()[0]?.hasAttribute("data-locked")).toBe(true);
+    await userEvent.click(inRow(2, "Delete"));
+    expect(rows().map((r) => r.getAttribute("aria-label"))).toEqual(["Line", "Shape"]);
+    expect($(".p2d-app").querySelector(".p2d-layers-title")?.textContent).toBe("Layers");
   });
 });

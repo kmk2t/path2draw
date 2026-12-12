@@ -1,0 +1,435 @@
+import { penTool } from "path2draw";
+import { describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
+import { inApp, LINE, stroke, THEMES } from "../../testing/app-toolbar-app.ts";
+import { $, frames, openPage, pixel } from "../../testing/page.ts";
+import { axeViolations } from "../../testing/ui.ts";
+import html from "./index.html?raw";
+
+const TOOLS = [
+  "pen",
+  "line",
+  "rect",
+  "roundRect",
+  "ellipse",
+  "eraser",
+  "partEraser",
+  "move",
+  "edit",
+];
+
+// The parts of the toolbar of a mounted app
+const radio = (root: Element, id: string) =>
+  root.querySelector<HTMLInputElement>(`.p2d-toolbar input[value="${id}"]`)!;
+const face = (root: Element, id: string) =>
+  root.querySelector<HTMLElement>(`.p2d-toolbar [data-tool="${id}"] .p2d-tool-face`)!;
+const visible = (root: Element) =>
+  [...root.querySelectorAll<HTMLInputElement>(".p2d-toolbar input[type=radio]")]
+    .filter((r) => r.checkVisibility())
+    .map((r) => r.value);
+const mores = (root: Element) => [...root.querySelectorAll<HTMLButtonElement>(".p2d-tool-more")];
+const menuOf = (more: HTMLButtonElement) => more.nextElementSibling as HTMLElement;
+const itemOf = (more: HTMLButtonElement, id: string) =>
+  menuOf(more).querySelector<HTMLButtonElement>(`[value="${id}"]`)!;
+const itemsOf = (more: HTMLButtonElement) =>
+  [...menuOf(more).querySelectorAll("button")].map((b) => [b.value, b.textContent]);
+const isOpen = (more: HTMLButtonElement) => menuOf(more).matches(":popover-open");
+
+describe("the page app-toolbar", () => {
+  it("shows the tools, the named colors and the widths of its options, and draws with the ones pressed", async () => {
+    const canvas = openPage(html);
+    expect(canvas).toBeNull();
+    await import("./main.ts");
+    const root = $(".p2d-app");
+    const appCanvas = $<HTMLCanvasElement>(".p2d-app-canvas", root);
+    appCanvas.setPointerCapture = () => {};
+    expect(
+      [...root.querySelectorAll<HTMLInputElement>(".p2d-toolbar input")].map((r) => r.value),
+    ).toEqual(["pen", "line", "rect", "ellipse", "eraser", "move"]);
+    expect(
+      [...root.querySelectorAll(".p2d-palette-swatches input[type=radio]")].map((r) =>
+        r.getAttribute("aria-label"),
+      ),
+    ).toEqual(["#1f2328", "Signal red", "#1c7ed6"]);
+    expect(
+      [...root.querySelectorAll(".p2d-widths input[type=radio]")].map(
+        (r) => (r as HTMLInputElement).value,
+      ),
+    ).toEqual(["2", "5", "12"]);
+    expect(root.querySelector(".p2d-paint-button")).toBeNull();
+
+    const swatch = $<HTMLElement>('input[aria-label="Signal red"] + .p2d-chip-face', root);
+    await userEvent.click(swatch);
+    await userEvent.click($<HTMLElement>('input[value="12"] + .p2d-chip-face', root));
+    await stroke(appCanvas, LINE);
+    const [r, g, b, a] = pixel(appCanvas, 0.2, 0.2);
+    expect([r > 180, g < 90, b < 90, a]).toEqual([true, true, true, 255]);
+  });
+});
+
+describe("the tools of the app", () => {
+  it("has one radio button for each tool, in a group named Tool, with the pen checked", () => {
+    const { root } = inApp();
+    const toolbar = root.querySelector<HTMLFieldSetElement>(".p2d-toolbar")!;
+    expect(toolbar.tagName).toBe("FIELDSET");
+    expect(toolbar.querySelector("legend")?.textContent).toBe("Tool");
+    const radios = [...toolbar.querySelectorAll<HTMLInputElement>("input[type=radio]")];
+    expect(radios.map((r) => r.value)).toEqual(TOOLS);
+    expect(new Set(radios.map((r) => r.name)).size).toBe(1);
+    expect(radio(root, "pen").checked).toBe(true);
+    expect(radio(root, "pen").labels?.[0]?.textContent).toBe("Pen");
+    expect(radio(root, "partEraser").labels?.[0]?.title).toBe("Trim (Shift+E)");
+  });
+
+  it("switches the tool of the app and the drawing when a button is pressed", async () => {
+    const { app, root } = inApp();
+    const before = app.drawing.tool;
+
+    await userEvent.click(face(root, "eraser"));
+
+    expect(app.tool).toBe("eraser");
+    expect(radio(root, "eraser").checked).toBe(true);
+    expect(app.drawing.tool).not.toBe(before);
+    expect(app.drawing.tool).not.toBeNull();
+  });
+
+  it("keeps the buttons in reach of the keyboard: the arrow keys switch the tool", async () => {
+    const { app, root } = inApp();
+    radio(root, "pen").focus();
+    expect(document.activeElement).toBe(radio(root, "pen"));
+
+    await userEvent.keyboard("{ArrowRight}");
+
+    expect(document.activeElement).toBe(radio(root, "line"));
+    expect(app.tool).toBe("line");
+  });
+
+  it("follows app.tool, and starts with the tool of the tool option", () => {
+    const { app, root } = inApp();
+    app.tool = "move";
+    expect(radio(root, "move").checked).toBe(true);
+    expect(radio(root, "pen").checked).toBe(false);
+    expect(radio(inApp({ tool: "rect" }).root, "rect").checked).toBe(true);
+    expect(() => {
+      app.tool = "nope";
+    }).toThrow(TypeError);
+  });
+
+  it("is disabled while the app is, and the drawing has no tool", async () => {
+    const { app, root } = inApp();
+    app.disabled = true;
+
+    expect(app.drawing.tool).toBeNull();
+    expect(root.querySelector<HTMLFieldSetElement>(".p2d-toolbar")!.disabled).toBe(true);
+    expect(radio(root, "rect").matches(":disabled")).toBe(true);
+    await userEvent.click(face(root, "rect"), { force: true });
+    expect(app.tool).toBe("pen");
+    expect(app.drawing.tool).toBeNull();
+
+    app.disabled = false;
+    expect(root.querySelector<HTMLFieldSetElement>(".p2d-toolbar")!.disabled).toBe(false);
+    expect(app.drawing.tool).not.toBeNull();
+  });
+
+  it("is a column beside a wide canvas, and keeps the names of the tools for screen readers", async () => {
+    const { root } = inApp({}, 1000, 640);
+    await frames();
+    const pen = face(root, "pen").getBoundingClientRect();
+    const line = face(root, "line").getBoundingClientRect();
+    expect(line.top).toBeGreaterThan(pen.top);
+    expect(line.left).toBe(pen.left);
+    expect(radio(root, "pen").labels?.[0]?.textContent).toBe("Pen");
+  });
+
+  it("is a row under a narrow canvas", async () => {
+    const { root } = inApp({}, 390, 640);
+    await frames();
+    const tops = visible(root).map((id) => Math.round(face(root, id).getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(1);
+  });
+
+  it("uses the words of lang", () => {
+    const { root } = inApp({ lang: "ja" });
+    expect(root.querySelector(".p2d-toolbar legend")?.textContent).toBe("道具");
+    expect(radio(root, "eraser").labels?.[0]?.textContent).toBe("消しゴム");
+  });
+
+  it("has only the tools of the tools option, and gives each app its own radio group", () => {
+    const one = inApp({ tools: ["pen", "eraser"] });
+    const two = inApp({ tools: ["pen", "eraser"] });
+    const names = [one, two].map((a) =>
+      a.root.querySelector(".p2d-toolbar input")?.getAttribute("name"),
+    );
+    expect(names[0]).not.toBe(names[1]);
+    expect(one.root.querySelectorAll(".p2d-toolbar input")).toHaveLength(2);
+    one.app.tool = "eraser";
+    expect(one.root.querySelector<HTMLInputElement>(".p2d-toolbar input:checked")?.value).toBe(
+      "eraser",
+    );
+    expect(two.root.querySelector<HTMLInputElement>(".p2d-toolbar input:checked")?.value).toBe(
+      "pen",
+    );
+  });
+
+  it("is taken away with the app, and the container is as it was", () => {
+    const { app, container } = inApp();
+    app.destroy();
+    expect(container.children).toHaveLength(0);
+  });
+
+  it("has no accessibility problems that axe-core finds, light or dark, enabled or disabled", async () => {
+    for (const theme of THEMES) {
+      const { app, container } = inApp({ theme });
+      expect(await axeViolations(container)).toEqual([]);
+      app.disabled = true;
+      expect(await axeViolations(container)).toEqual([]);
+    }
+  });
+
+  it("opens, closes on an outside press, and closes on Escape when the Popover API is unavailable", () => {
+    const popoverDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "popover");
+    const showDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "showPopover");
+    try {
+      Object.defineProperty(HTMLElement.prototype, "popover", {
+        configurable: true,
+        get: () => undefined,
+      });
+      Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+      const { root } = inApp();
+      const more = mores(root)[0]!;
+      const menu = menuOf(more);
+      expect(more.getAttribute("aria-expanded")).toBe("false");
+      expect(menu.hidden).toBe(true);
+
+      more.click();
+      expect(more.getAttribute("aria-expanded")).toBe("true");
+      expect(menu.hasAttribute("data-p2d-open")).toBe(true);
+      expect(menu.hidden).toBe(false);
+
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      expect(more.getAttribute("aria-expanded")).toBe("false");
+      expect(menu.hidden).toBe(true);
+
+      more.click();
+      expect(menu.hidden).toBe(false);
+      menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      expect(menu.hidden).toBe(true);
+      expect(document.activeElement).toBe(more);
+    } finally {
+      if (popoverDesc) Object.defineProperty(HTMLElement.prototype, "popover", popoverDesc);
+      if (showDesc) Object.defineProperty(HTMLElement.prototype, "showPopover", showDesc);
+    }
+  });
+});
+
+describe("the slot of the shapes in the toolbar", () => {
+  it("puts the rectangle, the rounded rectangle and the ellipse in one slot that shows only the first", () => {
+    const { root } = inApp();
+    const more = mores(root)[0]!;
+    expect(visible(root)).toEqual(["pen", "line", "rect", "eraser", "move"]);
+    expect(
+      root.querySelector(".p2d-tool-slot")!.querySelectorAll("input[type=radio]"),
+    ).toHaveLength(3);
+    expect(more.getAttribute("aria-label")).toBe("More shapes");
+    expect(more.getAttribute("aria-haspopup")).toBe("menu");
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(isOpen(more)).toBe(false);
+    expect(menuOf(more).getAttribute("role")).toBe("menu");
+    expect(itemsOf(more)).toEqual([
+      ["rect", "Rect"],
+      ["roundRect", "Rounded"],
+      ["ellipse", "Ellipse"],
+    ]);
+  });
+
+  it("is a group of one radio button each: the slot shows the one picked last, by any way", () => {
+    const { app, root } = inApp();
+    app.tool = "ellipse";
+    expect(visible(root)).toContain("ellipse");
+    expect(visible(root)).not.toContain("rect");
+    app.tool = "pen";
+    expect(visible(root)).toContain("ellipse");
+    app.tool = "roundRect";
+    expect(visible(root)).toContain("roundRect");
+    expect(visible(root)).toHaveLength(5);
+  });
+
+  it("opens the menu with the ▾ button, focuses the one that is showing, and picks a shape", async () => {
+    const { app, root } = inApp();
+    const more = mores(root)[0]!;
+    await userEvent.click(more);
+    expect(isOpen(more)).toBe(true);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(itemOf(more, "rect"));
+    expect(itemOf(more, "rect").getAttribute("aria-checked")).toBe("false");
+
+    await userEvent.click(itemOf(more, "ellipse"));
+
+    expect(app.tool).toBe("ellipse");
+    expect(isOpen(more)).toBe(false);
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(visible(root)).toContain("ellipse");
+    expect(radio(root, "ellipse").checked).toBe(true);
+    expect(document.activeElement).toBe(radio(root, "ellipse"));
+    await userEvent.click(more);
+    expect(itemOf(more, "ellipse").getAttribute("aria-checked")).toBe("true");
+    expect(document.activeElement).toBe(itemOf(more, "ellipse"));
+  });
+
+  it("is reached from the keyboard: ArrowDown opens it, the arrows, Home and End move, Enter picks", async () => {
+    const { app, root } = inApp();
+    const more = mores(root)[0]!;
+    more.focus();
+
+    await userEvent.keyboard("{ArrowDown}");
+    expect(isOpen(more)).toBe(true);
+    expect(document.activeElement).toBe(itemOf(more, "rect"));
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(itemOf(more, "roundRect"));
+    await userEvent.keyboard("{End}");
+    expect(document.activeElement).toBe(itemOf(more, "ellipse"));
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(itemOf(more, "rect"));
+    await userEvent.keyboard("{ArrowUp}");
+    expect(document.activeElement).toBe(itemOf(more, "ellipse"));
+    await userEvent.keyboard("{Home}");
+    expect(document.activeElement).toBe(itemOf(more, "rect"));
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+
+    expect(app.tool).toBe("roundRect");
+    expect(isOpen(more)).toBe(false);
+    expect(document.activeElement).toBe(radio(root, "roundRect"));
+  });
+
+  it("opens with Enter and Space, and Escape closes it and gives the focus back to ▾", async () => {
+    const { app, root } = inApp();
+    const more = mores(root)[0]!;
+    more.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(isOpen(more)).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    expect(isOpen(more)).toBe(false);
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(more);
+    await userEvent.keyboard(" ");
+    expect(isOpen(more)).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    expect(document.activeElement).toBe(more);
+    expect(app.tool).toBe("pen");
+  });
+
+  it("is one tab stop in the radio group: the arrows of the group skip the hidden shapes", async () => {
+    const { app, root } = inApp();
+    radio(root, "line").focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(app.tool).toBe("rect");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(app.tool).toBe("eraser");
+  });
+
+  it("is an ordinary button when the app has one shape, with no ▾", () => {
+    const { root } = inApp({ tools: ["pen", "rect"] });
+    expect(root.querySelector(".p2d-tool-slot")).toBeNull();
+    expect(root.querySelector(".p2d-tool-more")).toBeNull();
+    expect(visible(root)).toEqual(["pen", "rect"]);
+    expect(radio(root, "rect").checkVisibility()).toBe(true);
+  });
+
+  it("uses the words of lang", () => {
+    const { root } = inApp({ lang: "ja" });
+    const more = mores(root)[0]!;
+    expect(more.getAttribute("aria-label")).toBe("ほかの図形");
+    expect(itemOf(more, "ellipse").textContent).toBe("楕円");
+  });
+
+  it("is disabled with the app", () => {
+    const { app, root } = inApp();
+    app.disabled = true;
+    expect(mores(root)[0]!.matches(":disabled")).toBe(true);
+  });
+
+  it("has no accessibility problems that axe-core finds, shut or open, light or dark", async () => {
+    for (const theme of THEMES) {
+      const { container, root } = inApp({ theme });
+      const more = mores(root)[0]!;
+      expect(await axeViolations(container)).toEqual([]);
+      await userEvent.click(more);
+      expect(isOpen(more)).toBe(true);
+      expect(await axeViolations(container)).toEqual([]);
+      await userEvent.keyboard("{Escape}");
+    }
+  });
+});
+
+describe("the slots of the erasers and of the tools that select", () => {
+  it("puts the eraser and the part eraser in one slot, and move and edit in another, each named by its group", () => {
+    const { root } = inApp();
+    const [, erasers, selection] = mores(root) as [
+      HTMLButtonElement,
+      HTMLButtonElement,
+      HTMLButtonElement,
+    ];
+    expect(mores(root).map((more) => more.getAttribute("aria-label"))).toEqual([
+      "More shapes",
+      "More erasers",
+      "More ways to select",
+    ]);
+    expect(itemsOf(erasers)).toEqual([
+      ["eraser", "Eraser"],
+      ["partEraser", "Trim"],
+    ]);
+    expect(itemsOf(selection)).toEqual([
+      ["move", "Move"],
+      ["edit", "Edit"],
+    ]);
+    expect(menuOf(erasers).getAttribute("aria-label")).toBe("More erasers");
+  });
+
+  it("names them in Japanese", () => {
+    const { root } = inApp({ lang: "ja" });
+    expect(mores(root).map((more) => more.title)).toEqual([
+      "ほかの図形",
+      "ほかの消しゴム",
+      "ほかの選び方",
+    ]);
+  });
+
+  it("picks the part eraser and the edit tool from their menus, and the slots keep them as their faces", async () => {
+    const { app, root } = inApp();
+    const [, erasers, selection] = mores(root) as [
+      HTMLButtonElement,
+      HTMLButtonElement,
+      HTMLButtonElement,
+    ];
+    const pick = async (more: HTMLButtonElement, id: string) => {
+      await userEvent.click(more);
+      await userEvent.click(itemOf(more, id));
+    };
+
+    await pick(erasers, "partEraser");
+    expect(app.tool).toBe("partEraser");
+    expect(document.activeElement).toBe(radio(root, "partEraser"));
+    await pick(selection, "edit");
+    expect(app.tool).toBe("edit");
+    expect(visible(root)).toEqual(["pen", "line", "rect", "partEraser", "edit"]);
+
+    app.tool = "pen";
+    expect(visible(root)).toEqual(["pen", "line", "rect", "partEraser", "edit"]);
+    app.tool = "eraser";
+    expect(visible(root)).toEqual(["pen", "line", "rect", "eraser", "edit"]);
+  });
+
+  it("names the ▾ of a group of your own by the text of the group", () => {
+    const stamp = (id: string) => ({
+      id,
+      group: "Stamps",
+      paints: true,
+      selects: false,
+      icon: "<svg viewBox='0 0 24 24'></svg>",
+      label: id,
+      make: () => penTool(),
+    });
+    const { root } = inApp({ tools: ["pen", stamp("star"), stamp("heart")] });
+    expect(mores(root).map((more) => more.getAttribute("aria-label"))).toEqual(["Stamps"]);
+  });
+});

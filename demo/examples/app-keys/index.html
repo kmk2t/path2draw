@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Keys, undo and redo · path2draw examples</title>
+    <meta
+      name="description"
+      content="The keys of path2draw/ui: undo, redo, delete, the keys of the tools, zoom, and resizing and moving the selected shape."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      .keys {
+        width: 100%;
+        margin: 12px 0 0;
+        border-collapse: collapse;
+        font-size: 0.9rem;
+      }
+      .keys th,
+      .keys td {
+        padding: 4px 8px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Keys, undo and redo</h1>
+        <p class="lead">
+          With <code>shortcuts: "window"</code> the keys work wherever the focus is on the page. Draw a few lines and
+          try them.
+        </p>
+        <p class="meta">
+          <code>path2draw/ui</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/app-keys">Source</a>
+        </p>
+      </header>
+      <main>
+        <div id="app" class="app"></div>
+        <table class="keys">
+          <tbody>
+            <tr>
+              <th scope="row">Ctrl or ⌘ + Z</th>
+              <td>Undo (with Shift, or Ctrl or ⌘ + Y, redo)</td>
+            </tr>
+            <tr>
+              <th scope="row">Delete, Esc</th>
+              <td>Remove the selected shape, or let it go</td>
+            </tr>
+            <tr>
+              <th scope="row">P L R O E V A</th>
+              <td>The tools: pen, line, rectangle, ellipse, eraser, move, edit (Shift + R and Shift + E for two more)</td>
+            </tr>
+            <tr>
+              <th scope="row">+ − 0</th>
+              <td>Zoom in, zoom out, back to 100%</td>
+            </tr>
+            <tr>
+              <th scope="row">[ ] and arrows</th>
+              <td>Resize and move the selected shape; the arrows scroll a zoomed view when nothing is selected</td>
+            </tr>
+          </tbody>
+        </table>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
