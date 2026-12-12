@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-12
+
 - **Breaking:** the `p2d` command and the Claude Code plugin rakugaki are no longer part of path2draw. `p2d` is still in 0.0.3 on npm (`npm i -g path2draw@0.0.3`).
 
 ## [0.0.3] - 2026-12-12
