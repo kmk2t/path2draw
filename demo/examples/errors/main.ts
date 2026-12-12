@@ -1,10 +1,10 @@
-import { draw, isValidationError } from "path2draw";
+import { draw, isValidationError, penTool } from "path2draw";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#board")!;
 const input = document.querySelector<HTMLInputElement>("#d")!;
 const status = document.querySelector<HTMLElement>("#status")!;
 
-const drawing = draw(canvas, { width: 800, height: 600, background: "#fff" });
+const drawing = draw(canvas, { width: 800, height: 600, background: "#fff", tool: penTool() });
 
 document.querySelector("#form")!.addEventListener("submit", (event) => {
   event.preventDefault();

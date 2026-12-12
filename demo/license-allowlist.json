@@ -15,6 +15,12 @@
   ],
   "exceptions": [
     {
+      "name": "axe-core",
+      "license": "MPL-2.0",
+      "distribute": false,
+      "reason": "Only the browser tests of the accessibility of the example pages use it; it is not on the site or bundled."
+    },
+    {
       "name": "lightningcss",
       "license": "MPL-2.0",
       "distribute": false,

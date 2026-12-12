@@ -1,10 +1,10 @@
-import { draw } from "path2draw";
+import { draw, penTool } from "path2draw";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#board")!;
 const button = (id: string) => document.querySelector<HTMLButtonElement>(`#${id}`)!;
 const status = document.querySelector<HTMLElement>("#status")!;
 
-const drawing = draw(canvas, { width: 800, height: 600, background: "#fff" });
+const drawing = draw(canvas, { width: 800, height: 600, background: "#fff", tool: penTool() });
 
 // Add a shape. The argument is SVG path data (a string) or a function that draws on a CanvasPath.
 // add returns the Path2D it created: the handle of the shape, for get, update and remove.

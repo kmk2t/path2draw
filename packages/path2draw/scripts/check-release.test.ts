@@ -97,7 +97,7 @@ jobs:
       contents: read
       pull-requests: read
     runs-on: ubuntu-latest
-  browser-path2draw:
+  browser-demo:
     if: \${{ ${FULL} }}
     runs-on: ubuntu-latest
   browser-examples:

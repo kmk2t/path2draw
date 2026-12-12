@@ -11,7 +11,7 @@
     "format": "biome check --write .",
     "typecheck": "tsc -p tsconfig.json && bun run --filter './packages/*' --filter path2draw-demo typecheck",
     "test": "vitest run && bun run --filter './packages/*' test",
-    "test:browser": "bun run --workspaces --if-present test:browser",
+    "test:browser": "bun run --filter path2draw-demo test:browser",
     "build": "bun run --filter path2draw build",
     "api": "bun run build && node scripts/api-report.mjs",
     "api:check": "bun run build && node scripts/api-report.mjs --check",

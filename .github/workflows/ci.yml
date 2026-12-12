@@ -88,50 +88,6 @@ jobs:
       - if: steps.changes.outputs.full == 'true'
         run: bun run demo:build
 
-  browser-path2draw:
-    name: browser tests of path2draw (${{ matrix.browser }})
-    if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # seconds-per-test: the time budget of each test (CONTRIBUTING.md, "The time of the browser tests")
-          - browser: chromium
-            install: chromium-headless-shell
-            seconds-per-test: 0.07
-          - browser: webkit
-            install: webkit
-            seconds-per-test: 0.24
-          - browser: firefox
-            install: firefox
-            seconds-per-test: 0.21
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-      - uses: ./.github/actions/setup-bun
-      - uses: ./.github/actions/setup-playwright
-        with:
-          browsers: ${{ matrix.install }}
-      - name: The browser tests of path2draw
-        run: bun run --filter path2draw test:browser
-        env:
-          PATH2DRAW_BROWSERS: ${{ matrix.browser }}
-          E2E_BUDGET_FIXED_SECONDS: 10
-          E2E_BUDGET_SECONDS_PER_TEST: ${{ matrix.seconds-per-test }}
-          E2E_TEST_LIMIT_SECONDS: 6
-          E2E_FILE_LIMIT_SECONDS: 25
-        timeout-minutes: 5
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: browser-diff-${{ matrix.browser }}
-          path: packages/path2draw/__diff__
-          if-no-files-found: ignore
-
   browser-demo:
     name: browser tests of the example pages (${{ matrix.browser }})
     if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
@@ -204,7 +160,7 @@ jobs:
   # The required check of main keeps its name
   browser:
     name: browser tests (Chromium, WebKit, Firefox)
-    needs: [browser-path2draw, browser-demo, browser-examples]
+    needs: [browser-demo, browser-examples]
     if: ${{ !cancelled() && (inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
