@@ -27,7 +27,6 @@ import {
 const SQUARE = "M100 100L300 100L300 300L100 300Z";
 const TRIANGLE = "M100 100L300 100L200 300Z";
 
-/** A board that starts from saved data: what a drawing of an earlier version, or a hand-written one, holds */
 function boardWith(...shapes: Record<string, unknown>[]): Board {
   const data = {
     schema: 1,

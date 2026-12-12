@@ -55,7 +55,6 @@ describe("draw: the README quick start and the tool", () => {
     expect(b.drawing.paths).toHaveLength(0);
     expect(b.drawing.canUndo).toBe(false);
 
-    // The rest of the old drag does nothing
     b.fire("pointermove", [300, 150]);
     b.fire("pointerup", [300, 150]);
     expect(b.drawing.paths).toHaveLength(0);
@@ -247,7 +246,6 @@ describe("draw with width and height", () => {
     expect(p).toBeInstanceOf(DOMPoint);
     expect([p.x, p.y]).toEqual([200, 150]);
     expect(b.canvas.clientWidth).toBe(400);
-    // a plain { clientX, clientY } object works as well
     const q = b.drawing.pointOf({ clientX: LEFT + 100, clientY: 30 + 75 });
     expect([q.x, q.y]).toEqual([200, 150]);
   });

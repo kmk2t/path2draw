@@ -1,4 +1,3 @@
-// Mounts the whole app of path2draw/ui in a box of a size, for the tests of the toolbar, the colors, the widths and the zoom bar.
 import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
 import { afterEach } from "vitest";
 import { frames } from "./page.ts";
@@ -12,7 +11,6 @@ export function later(f: () => void): void {
   cleanups.push(f);
 }
 
-/** Mounts the app in a box of `width` by `height` px at the top left of the window. */
 export function inApp(options: DrawingAppOptions = {}, width = 1000, height = 640) {
   const container = document.createElement("div");
   container.style.cssText = `position:fixed;left:0;top:0;width:${width}px;height:${height}px`;
@@ -29,7 +27,6 @@ export function inApp(options: DrawingAppOptions = {}, width = 1000, height = 64
   return { container, app, root, canvas };
 }
 
-/** The pointer events of one stroke through `points`, in fractions of the width and of the height of the canvas. */
 export async function stroke(
   canvas: HTMLCanvasElement,
   points: readonly (readonly [number, number])[],
@@ -62,11 +59,9 @@ export const LINE = [
   [0.6, 0.6],
 ] as const;
 
-/** The style of the shape drawn last. */
 export function lastStyle(app: ReturnType<typeof inApp>["app"]) {
   const path = app.drawing.paths.at(-1);
   return path && app.drawing.get(path)?.style;
 }
 
-/** Dark or light fields, as the old tests did: the theme of the box and the page behind it. */
 export const THEMES = ["light", "dark"] as const;

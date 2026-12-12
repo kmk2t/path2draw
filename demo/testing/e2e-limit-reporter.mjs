@@ -1,9 +1,3 @@
-// The time budget of the browser tests on CI, in proportion to the number of tests, so that new tests
-// raise it and slower tests do not:
-//   E2E_BUDGET_FIXED_SECONDS + E2E_BUDGET_SECONDS_PER_TEST × (the tests collected so far, not skipped)
-// The run fails when it is over the budget (the files that did not finish are listed), when one test takes
-// longer than E2E_TEST_LIMIT_SECONDS, or when one file takes longer than E2E_FILE_LIMIT_SECONDS
-// (those are listed by name). Locally none is set and there is no limit.
 // vitest.cancelCurrentRun() is not used: in browser mode it does not stop files that are already dispatched.
 import { appendFileSync } from "node:fs";
 import { relative } from "node:path";

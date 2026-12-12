@@ -33,7 +33,6 @@ function wcag2ContrastRatio(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-/** The colors the app of a theme is painted with, read from the app on the page. */
 function themeColors(theme: "light" | "dark") {
   const { app, root, canvas } = setup({ theme });
   drawLine(canvas);

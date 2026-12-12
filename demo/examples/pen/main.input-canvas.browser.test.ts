@@ -172,7 +172,6 @@ describe("a canvas with a border and padding", () => {
     fire(canvas, "pointerup", clientX, clientY);
   }
 
-  /** Where each line the pen tool drew starts: the first two numbers of its path data */
   function startsOf(drawing: Drawing): number[][] {
     return drawing.paths.map((p) =>
       (drawing.get(p)?.d?.match(/-?\d+(\.\d+)?/g) ?? []).slice(0, 2).map(Number),

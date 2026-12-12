@@ -13,7 +13,6 @@ const setup = () =>
     draw(canvas, { ...options, tool: penTool({ strokeStyle: INK, lineWidth: LINE_WIDTH }) }),
   );
 
-// setupDrawing shows the 800 by 600 drawing at 400 by 300, from (20, 30)
 function tap(canvas: HTMLCanvasElement, x: number, y: number): void {
   for (const type of ["pointerdown", "pointerup"]) {
     canvas.dispatchEvent(

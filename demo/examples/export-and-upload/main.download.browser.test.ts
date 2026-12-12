@@ -238,7 +238,7 @@ describe("the Download control of the app", () => {
       await vi.waitFor(() => expect(onExport).toHaveBeenCalledTimes(1));
       await vi.waitFor(() => expect(menuCase.trigger().disabled).toBe(false));
       expect(unhandled).toEqual([]);
-      menuCase.container.remove(); // the second app is in its place
+      menuCase.container.remove();
 
       const offscreen = vi
         .spyOn(OffscreenCanvas.prototype, "convertToBlob")

@@ -3,8 +3,6 @@ import { dragOn, LINE, press } from "../../testing/app-layers-mount.ts";
 import { appCanvas, frames, openPage } from "../../testing/page.ts";
 import html from "./index.html?raw";
 
-// The page hears the keys on the window and keeps doing so: the other tests of the keys are in
-// main.shortcuts.browser.test.ts, so that this page is not open in them.
 describe("the page app-keys", () => {
   it("hears the keys on the whole page: undo, redo and the key of a tool", async () => {
     openPage(html);

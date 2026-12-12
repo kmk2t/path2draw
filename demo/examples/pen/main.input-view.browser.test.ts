@@ -23,7 +23,6 @@ function setup(options: DrawOptions = {}) {
     const { x, y } = b.drawing.pointOf(new MouseEvent("pointermove", at));
     return { x, y };
   };
-  /** A pointer event at a client position (not at a point of the drawing at zoom 1) */
   const pointer = (type: string, at: { clientX: number; clientY: number }, init = {}) =>
     canvas.dispatchEvent(
       new PointerEvent(type, {
@@ -169,7 +168,6 @@ describe("drawing.zoom", () => {
       });
       b.drawing.zoomAt(zoom, 400, 300);
       b.drawing.select(rect);
-      // where the corner (300, 200) is on screen, 4 CSS pixels to the upper left of it
       const centerX = LEFT + CSS_WIDTH / 2;
       const centerY = TOP + CSS_HEIGHT / 2;
       const corner = {

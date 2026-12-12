@@ -1,11 +1,9 @@
-// What the pointer does on a canvas of `draw`: which presses start a stroke, where it is, and how it ends.
 import { draw, lineTool, penTool, type Tool } from "path2draw";
 import { describe, expect, it } from "vitest";
 import { frames } from "../../testing/page.ts";
 import { inkAt, shapesOf } from "../../testing/pen-pixels.ts";
 import { setupDrawing } from "../../testing/ui.ts";
 
-// setupDrawing shows the 800 by 600 drawing at 400 by 300, from (20, 30): 2 drawing units per CSS pixel
 const setup = (tool: Tool | null) =>
   setupDrawing((canvas, options) =>
     draw(canvas, { ...options, lineWidth: 8, color: "#e00000", tool }),
@@ -85,7 +83,6 @@ describe("the pointer on a drawing", () => {
     fire(canvas, "pointerup", [600, 300]);
     expect(drawing.paths).toHaveLength(1);
     await frames();
-    // the apex is on none of the points of the events themselves
     expect(inkAt(canvas, 400, 100, 6)).toBeGreaterThan(0);
   });
 

@@ -7,7 +7,6 @@ import { axeViolations } from "../../testing/ui.ts";
 const RED = "#e03131";
 const BLUE = "#1c7ed6";
 
-/** The app with the colors and the widths behind one button, and its parts. */
 function setup(options: DrawingAppOptions = {}, width = 1000, height = 640) {
   const made = inApp(options, width, height);
   const { root } = made;

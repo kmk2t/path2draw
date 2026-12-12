@@ -1,9 +1,7 @@
-// A shape added with a function is drawn as the same picture as the same commands on a canvas or a Path2D.
 import { draw } from "path2draw";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { ARC_BAD_RATIO_LIMIT, compare, newCanvas, readRaster } from "../../testing/pixels.ts";
 
-/** The part of the path commands shared by Path2D, CanvasRenderingContext2D and the object `add` gives to a function */
 interface PathOps {
   moveTo(x: number, y: number): void;
   lineTo(x: number, y: number): void;
@@ -126,7 +124,7 @@ function drawDirect(fn: (p: PathOps) => void) {
   const { ctx } = newCanvas(SIZE, SIZE);
   strokeAndFill(ctx, (op) => {
     ctx.beginPath();
-    fn(ctx); // the real ctx.arc / ctx.ellipse / ctx.arcTo / ctx.roundRect
+    fn(ctx);
     ctx[op]();
   });
   return readRaster(ctx, SIZE, SIZE);
@@ -157,7 +155,7 @@ function drawViaAdd(fn: (p: PathOps) => void) {
     lineWidth: 3,
     lineJoin: "round",
   });
-  drawing.redraw(); // now, not in the next frame
+  drawing.redraw();
   return readRaster(canvas.getContext("2d") as CanvasRenderingContext2D, SIZE, SIZE);
 }
 
@@ -172,7 +170,6 @@ describe("a function given to add draws the same picture as the real ctx and Pat
         ARC_BAD_RATIO_LIMIT,
       );
       expect(r.ratio, r.message).toBeLessThan(ARC_BAD_RATIO_LIMIT);
-      // also matches the real Path2D given the same commands
       const r2 = await compare(
         `path-data.${name}.vs-path2d`,
         drawViaRealPath2D(fn),

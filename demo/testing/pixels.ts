@@ -25,7 +25,6 @@ export function readRaster(ctx: CanvasRenderingContext2D, width: number, height:
   return toRaster(width, height, ctx.getImageData(0, 0, width, height).data);
 }
 
-/** Decodes a PNG (URL) in the browser and turns it into a Raster. */
 export async function loadRaster(url: string): Promise<Raster> {
   const blob = await (await fetch(url)).blob();
   const bmp = await createImageBitmap(blob, { colorSpaceConversion: "none" });
@@ -49,12 +48,10 @@ declare module "vitest" {
   }
 }
 
-/** Writes a canvas as a PNG to `file` (a path from the folder of the package). */
 export async function writePng(file: string, canvas: HTMLCanvasElement): Promise<void> {
   await commands.writeFile(file, canvas.toDataURL("image/png").split(",")[1] as string, "base64");
 }
 
-/** Checks the difference. If it exceeds the threshold, writes a diff image to `__diff__/` and returns a string for the message. */
 export async function compare(
   name: string,
   a: Raster,

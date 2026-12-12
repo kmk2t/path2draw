@@ -1,5 +1,3 @@
-// Twelve small pictures as saved drawings (the `data` option of `draw`). The golden images in
-// testing/golden/ have the same names: what the canvas, the PNG and the SVG have to look like.
 import { type DrawingData, draw } from "path2draw";
 import { onTestFinished } from "vitest";
 
@@ -31,7 +29,6 @@ function scene<T extends { id: string }>(shapes: T[], background: string | undef
   };
 }
 
-// A five-pointed star (self-intersecting; the center is knocked out with evenodd)
 const star = "M60 70 L72.9 109.8 L39.1 85.2 L80.9 85.2 L47.1 109.8 Z";
 
 const sceneOf = {
@@ -192,7 +189,6 @@ const sceneOf = {
     undefined,
   ),
   "z-order": scene([
-    // Insertion order and drawing order are reversed (the larger z is on top)
     path("top", "V", "M30 30 H90 V90 H30 Z", {
       fillStyle: "#f5b700",
       strokeStyle: "#333333",
@@ -209,10 +205,8 @@ const sceneOf = {
  */
 export const GOLDEN_RATIO_LIMIT = navigator.userAgent.includes("Chrome") ? 0.005 : 0.01;
 
-/** Every picture by its name. */
 export const fixtures = sceneOf as unknown as Record<keyof typeof sceneOf, DrawingData>;
 
-/** A drawing of `scene` on a canvas of 120 by 120 pixels (a pixel ratio of 1, whatever the screen has). */
 export function drawScene(scene: DrawingData) {
   const canvas = document.createElement("canvas");
   canvas.style.cssText = `display:block;width:${SIZE}px;aspect-ratio:1`;

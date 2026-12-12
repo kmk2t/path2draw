@@ -13,7 +13,6 @@ const drawing = draw(canvas, {
   tool: moveTool({
     frame: false,
     onSelect(path) {
-      // Show the color of the pressed shape in the picker
       if (path) color.value = drawing.get(path)?.style.fillStyle ?? color.value;
     },
   }),

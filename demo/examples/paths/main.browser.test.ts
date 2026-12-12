@@ -8,7 +8,6 @@ const red = ([r, g, b, a]: Rgba) => r > 150 && g < 100 && b < 100 && a > 200;
 const blue = ([r, , b, a]: Rgba) => r < 100 && b > 150 && a > 200;
 const green = ([r, g, b, a]: Rgba) => r < 100 && g > 120 && b < 100 && a > 200;
 
-/** Double-clicks the canvas at a point of the drawing (800 by 600 units). */
 function doubleClick(canvas: HTMLCanvasElement, x: number, y: number) {
   const rect = canvas.getBoundingClientRect();
   canvas.dispatchEvent(
@@ -25,7 +24,6 @@ describe("the page paths", () => {
     const canvas = openPage(html) as HTMLCanvasElement;
     await import("./main.ts");
     await frames();
-    // (260, 120) is on the red ring and inside the blue triangle
     expect(around(canvas, 260, 120).some(red)).toBe(true);
     expect(around(canvas, 260, 120).some(blue)).toBe(true);
     expect($("#status").textContent).toBe(
@@ -34,13 +32,12 @@ describe("the page paths", () => {
 
     doubleClick(canvas, 260, 120);
     await frames();
-    expect(around(canvas, 260, 120).some(blue)).toBe(true); // the ring is gone; the triangle shows
+    expect(around(canvas, 260, 120).some(blue)).toBe(true);
     expect(around(canvas, 260, 120).some(red)).toBe(false);
     expect($("#status").textContent).toMatch(
       /^1 shapes\. The top one: style \{"fillStyle":"#36c"\}/,
     );
 
-    // Nothing is under the pointer: nothing is removed
     doubleClick(canvas, 700, 550);
     expect($("#status").textContent).toMatch(/^1 shapes/);
 
@@ -59,7 +56,6 @@ describe("the page paths", () => {
     expect($("#status").textContent).toMatch(
       /^4 shapes\. The top one: style \{"strokeStyle":"#e8590c"/,
     );
-    // The triangle of the page is at x = 550 to 670 (60 to 160 high), the circle of the page at x = 600
     expect(around(canvas, 610, 100).some(green)).toBe(true);
 
     button("clear").click();
@@ -109,14 +105,14 @@ describe("the shapes of a drawing", () => {
     expect(drawing.pathAt(300, 300)).toBeUndefined();
 
     expect(drawing.remove(triangle)).toBe(true);
-    expect(drawing.remove(triangle)).toBe(false); // it is not in the drawing any more
+    expect(drawing.remove(triangle)).toBe(false);
     expect(drawing.paths).toEqual([circle]);
     drawing.undo();
     expect(drawing.paths).toEqual([triangle, circle]);
 
     drawing.clear();
     expect(drawing.paths).toEqual([]);
-    drawing.undo(); // both are back, as the same Path2D objects
+    drawing.undo();
     expect(drawing.paths).toEqual([triangle, circle]);
     expect(drawing.paths.includes(circle)).toBe(true);
   });

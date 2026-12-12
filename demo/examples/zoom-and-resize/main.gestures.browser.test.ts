@@ -6,12 +6,11 @@ const LEFT = 20;
 const TOP = 30;
 const CSS_WIDTH = 400;
 const CSS_HEIGHT = 300;
-const UNITS_PER_CSS_PX_AT_ZOOM_1 = 2; // a drawing of 800 by 600 on a canvas of 400 by 300
+const UNITS_PER_CSS_PX_AT_ZOOM_1 = 2;
 
 type Options = NonNullable<Parameters<typeof draw>[1]>;
 type At = { clientX: number; clientY: number };
 
-/** The client point of the drawing point (x, y) at zoom 1 */
 const clientOf = (x: number, y: number): At => ({
   clientX: LEFT + x / UNITS_PER_CSS_PX_AT_ZOOM_1,
   clientY: TOP + y / UNITS_PER_CSS_PX_AT_ZOOM_1,
@@ -52,7 +51,6 @@ function setup(options: Options = {}) {
         ...init,
       }),
     );
-  /** Returns whether the page keeps the wheel (the gestures did not take it) */
   const wheel = (at: At, init: WheelEventInit) =>
     canvas.dispatchEvent(
       new WheelEvent("wheel", { bubbles: true, cancelable: true, ...at, ...init }),
@@ -99,7 +97,6 @@ describe("zoomGestures", () => {
   });
 
   it("scrolls the view by the wheel when the drawing is scrollable even at zoom 1", () => {
-    // fit: "width" makes the drawing 600 CSS pixels tall on a canvas of 300
     const { drawing, wheel, pointAt } = setup({ height: 1200, fit: "width" });
     const at = clientOf(0, 0);
     expect(drawing.zoom).toBe(1);
@@ -181,7 +178,6 @@ describe("zoomGestures", () => {
     pointer("pointerup", { clientX: 190, clientY: 200 }, middle);
     expect(drawing.paths).toHaveLength(0);
     expect(pointAt(clientOf(0, 0))).toMatchObject(near({ x: 30, y: 10 }));
-    // Space is let go: the press draws again
     pointer("pointerdown", { clientX: 200, clientY: 200 });
     pointer("pointermove", { clientX: 260, clientY: 200 });
     pointer("pointerup", { clientX: 260, clientY: 200 });

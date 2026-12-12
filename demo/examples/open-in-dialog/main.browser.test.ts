@@ -30,7 +30,6 @@ describe("the page open-in-dialog", () => {
     expect($("#empty").hidden).toBe(true);
     expect(document.querySelector("dialog")).toBeNull();
 
-    // the small one goes on from the drawing of the full one
     await openDialog("#small");
     expect(document.querySelector("dialog")?.dataset.size).toBe("small");
     expect(rows()).toBe(1);

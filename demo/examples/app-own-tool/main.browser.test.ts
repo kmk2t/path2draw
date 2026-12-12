@@ -9,7 +9,6 @@ import html from "./index.html?raw";
 const toolsOf = () =>
   [...document.querySelectorAll<HTMLInputElement>("#app .p2d-toolbar input")].map((r) => r.value);
 
-/** Draws a line across the middle of the canvas. */
 async function lineAcross(canvas: HTMLCanvasElement) {
   fire(canvas, "pointerdown", [0.2, 0.5]);
   fire(canvas, "pointermove", [0.5, 0.5]);
@@ -17,7 +16,6 @@ async function lineAcross(canvas: HTMLCanvasElement) {
   await frames();
 }
 
-/** A point of the canvas that many CSS pixels (as many units of a blank drawing) under the middle. */
 const below = (canvas: HTMLCanvasElement, pixels: number): [number, number] => [
   0.5,
   0.5 + pixels / canvas.getBoundingClientRect().height,

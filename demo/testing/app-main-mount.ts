@@ -1,4 +1,3 @@
-// Mounts the app of path2draw/ui in a box of a size the test chooses, and drives it through its DOM.
 import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
 import { later } from "./ui.ts";
 
@@ -6,7 +5,6 @@ export const KEY = "path2draw-app-test";
 export const frames = () =>
   new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
-/** The delay of `storageKey` that docs/ui.md states. */
 export const SAVE_DELAY_MS = 300;
 
 export function frame(
@@ -44,7 +42,6 @@ export function setup(
   return { container, app, root, canvas, part, button, toggle, side, tools };
 }
 
-/** A pointer event at a fraction of the width and of the height of the canvas. */
 export function fire(
   canvas: HTMLCanvasElement,
   type: string,

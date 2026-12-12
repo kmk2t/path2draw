@@ -3,8 +3,6 @@ import { defineConfig } from "vitest/config";
 import { pickBrowsers } from "./testing/browsers.ts";
 
 const testsOf = (pages: string[]) => pages.map((page) => `examples/${page}/*.browser.test.ts`);
-// The tests of these example pages run in WebKit and Firefox too: what the browsers do differently with
-// the pointer, the keys and the layout of the app.
 const webkitAndFirefox = testsOf([
   "zoom-and-resize",
   "open-in-dialog",
@@ -18,7 +16,6 @@ const webkitAndFirefox = testsOf([
   "app-keys",
   "app-zoom",
 ]);
-// These in WebKit too (Safari draws and hit-tests on its own); the others only in Chromium.
 const webkitOnly = testsOf([
   "save-and-restore",
   "annotate-image",
@@ -53,7 +50,6 @@ const chromium = {
   ),
 };
 
-// path2draw and path2draw/ui are the built package (dist/), through the workspace, as the site uses them.
 export default defineConfig({
   test: {
     include: ["examples/**/*.browser.test.ts"],
@@ -64,7 +60,6 @@ export default defineConfig({
     browser: {
       enabled: true,
       headless: true,
-      // The example pages are laid out for a window of a laptop
       viewport: { width: 1280, height: 800 },
       provider: playwright(),
       instances: wsEndpoint

@@ -1,6 +1,3 @@
-// A drawing with editTool on a canvas of the page, driven by synthetic pointer events, for the tests of
-// the edit example page: what the tool does is read back through the public entry (the path data and the
-// transform of the shapes, the saved drawing, the undo history, the pixels of the canvas).
 import { type Drawing, draw, type EditToolOptions, editTool, type PathStyle } from "path2draw";
 import { afterEach, expect } from "vitest";
 import { absoluteD, readD } from "./path-d.ts";
@@ -26,7 +23,6 @@ export const RECT_STYLE: PathStyle = { strokeStyle: "#111111", lineWidth: 4, fil
 export type Spec =
   | { d: string; style?: PathStyle; transform?: Matrix }
   | {
-      /** The points of a pen stroke saved by an earlier version: x, y, x, y, ... */
       points: number[];
       pressures?: number[];
       style?: PathStyle;
@@ -53,12 +49,9 @@ afterEach(() => {
 });
 
 export interface BoardOptions {
-  /** Drawing units per CSS pixel: 2 shows the 800 wide drawing 400 pixels wide */
   unitsPerPixel?: number;
   tool?: EditToolOptions;
-  /** The index of the shape to select from the start */
   selected?: number;
-  /** A saved drawing to start from, instead of `shapes` */
   data?: unknown;
 }
 
@@ -163,7 +156,6 @@ export function editBoard(shapes: readonly Spec[], options: BoardOptions = {}) {
     return [m.a, m.b, m.c, m.d, m.e, m.f];
   };
   const isMoved = (i = 0): boolean => matrix(i).some((n, k) => n !== IDENTITY[k]);
-  /** The shapes of the saved drawing (the points of a stroke are only there) */
   const saved = (i = 0) => {
     const all = JSON.parse(JSON.stringify(drawing.toJSON())).shapes as Record<
       string,
@@ -174,7 +166,6 @@ export function editBoard(shapes: readonly Spec[], options: BoardOptions = {}) {
   };
   const selected = (): number | null =>
     drawing.selected ? drawing.paths.indexOf(drawing.selected) : null;
-  /** How many undo steps there are (undoes them all and redoes them) */
   const steps = (): number => {
     let count = 0;
     while (drawing.canUndo) {
@@ -209,7 +200,6 @@ export function editBoard(shapes: readonly Spec[], options: BoardOptions = {}) {
     }
     return false;
   };
-  /** A handle is a white disc with a ring in the color of the tool */
   const handleAt = (x: number, y: number, ring = bluish, radiusPx = 5, repaint = true): boolean => {
     if (repaint) paint();
     if (!white(pixelAt(x, y))) return false;
@@ -219,7 +209,6 @@ export function editBoard(shapes: readonly Spec[], options: BoardOptions = {}) {
       return anyPixelAround(x + r * Math.cos(angle), y + r * Math.sin(angle), ring);
     });
   };
-  /** The chosen point is filled with the color */
   const chosenHandleAt = (x: number, y: number): boolean => {
     paint();
     return bluish(pixelAt(x, y));
@@ -235,7 +224,6 @@ export function editBoard(shapes: readonly Spec[], options: BoardOptions = {}) {
     }
     return inColor / (samples + 1);
   };
-  /** Whether the dashed frame is on the four sides of `box`; throws when it is on some sides only */
   const dashedFrameAround = (
     box: { left: number; top: number; right: number; bottom: number },
     color = bluish,
@@ -266,7 +254,6 @@ export function editBoard(shapes: readonly Spec[], options: BoardOptions = {}) {
     if (!dashedOnEverySide && !onNoSide) throw new Error(`a frame on some sides only: ${shares}`);
     return dashedOnEverySide;
   };
-  /** The radii of the circles the tool draws at a redraw: the handles (5 pixels) and the control points (3.5) */
   const handleCounts = (): { nodes: number; controls: number } => {
     const radii: number[] = [];
     const arc = ctx.arc;
@@ -315,14 +302,12 @@ export function editBoard(shapes: readonly Spec[], options: BoardOptions = {}) {
 
 export type Board = ReturnType<typeof editBoard>;
 
-/** The path data `d` of a shape that has the transform `m`, as the canvas shows it (no arcs) */
 function shownWith(d: string, m: readonly number[]): string {
   const [a, b, c, dd, e, f] = m as [number, number, number, number, number, number];
   if (m.every((n, k) => n === IDENTITY[k])) return d;
   return readD(d)
     .map(([letter, ...n]) => {
       if (letter === "A") {
-        // Only a move and a scale: the radii scale, the flags stay
         const [rx, ry, turn, large, sweep, x, y] = n as [
           number,
           number,
@@ -343,15 +328,9 @@ function shownWith(d: string, m: readonly number[]): string {
     .join("");
 }
 
-/**
- * The path data of shape `i` is `expected`, written in any way: both are read as absolute commands.
- * `d` of a shape that was moved is as the canvas shows it, so `expected` (in the shape's own
- * coordinates) gets the transform of the shape first.
- */
 export const sameD = (b: Board, expected: string, i = 0): void =>
   expect(absoluteD(b.d(i))).toBe(absoluteD(shownWith(expected, b.matrix(i))));
 
-/** The commands of path data, one per string, in absolute form */
 export const tokensOf = (d: string): string[] => d.match(/[a-zA-Z][^a-zA-Z]*/g) ?? [];
 export const lettersOf = (d: string): string =>
   tokensOf(d)
@@ -361,12 +340,6 @@ export const numbersOf = (token: string): number[] => token.slice(1).split(" ").
 export const changedTokens = (before: string, after: string): number[] =>
   tokensOf(after).flatMap((t, i) => (t === tokensOf(before)[i] ? [] : [i]));
 
-/**
- * Which points of a pen stroke saved by an earlier version are its handles, by the rule in the
- * reference: the points that keep its shape (Ramer-Douglas-Peucker, tolerance of half the line
- * width, at least 2), every point for a short stroke that is not dense, and 40 at most. The tests
- * look for a handle at each of them on the canvas.
- */
 export function handlePointsOf(points: readonly number[], lineWidth: number): number[] {
   const count = points.length / 2;
   const everyPoint = Array.from({ length: count }, (_, i) => i);
@@ -418,7 +391,6 @@ export function handlePointsOf(points: readonly number[], lineWidth: number): nu
   return kept;
 }
 
-/** A line of 200 points as a mouse draws it, a wave over the drawing */
 export function wave(count: number): number[] {
   const points: number[] = [];
   for (let i = 0; i < count; i++) {

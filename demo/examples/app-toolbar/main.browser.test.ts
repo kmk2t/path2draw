@@ -18,7 +18,6 @@ const TOOLS = [
   "edit",
 ];
 
-// The parts of the toolbar of a mounted app
 const radio = (root: Element, id: string) =>
   root.querySelector<HTMLInputElement>(`.p2d-toolbar input[value="${id}"]`)!;
 const face = (root: Element, id: string) =>

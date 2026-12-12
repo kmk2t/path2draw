@@ -178,7 +178,6 @@ const examples = exampleUses(
     ),
 );
 const pages = new Map(targets.map((t) => [t.page, renderEntry(t, t.model, links, examples)]));
-// The sizes in the index are written by size-check.mjs (bun run docs): keep what is there.
 const indexNow = existsSync(resolve(pagesDir, "README.md"))
   ? readFileSync(resolve(pagesDir, "README.md"), "utf8")
   : "";

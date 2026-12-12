@@ -15,7 +15,6 @@ drawing.add((path) => path.arc(260, 220, 100, 0, Math.PI * 2), {
 });
 // drawing.paths lists every shape, bottom to top.
 
-// More shapes, each in a new place
 const place = () => 450 + (drawing.paths.length % 5) * 50;
 button("add-triangle").addEventListener("click", () => {
   const x = place();

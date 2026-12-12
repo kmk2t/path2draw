@@ -6,7 +6,6 @@ import { axeViolations } from "../../testing/ui.ts";
 
 const BLUE = "#1c7ed6";
 
-/** The app with the widths beside the tools, and its parts. */
 function setup(options: DrawingAppOptions = {}) {
   const made = inApp({ paintPopover: false, ...options });
   const widths = made.root.querySelector<HTMLElement>(".p2d-widths")!;

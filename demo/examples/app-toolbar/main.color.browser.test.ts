@@ -10,7 +10,6 @@ const PURPLE = "#7048e8";
 const BLACK = "#1f2328";
 const MORE = ".p2d-color-more";
 
-/** The app with the colors beside the tools, and its parts. */
 function setup(options: DrawingAppOptions = {}, width = 1000, height = 640) {
   const made = inApp({ paintPopover: false, ...options }, width, height);
   const { root } = made;
@@ -611,7 +610,6 @@ describe("the details of a color", () => {
   });
 
   it("is disabled with the app, and has no accessibility problems that axe-core finds, unfolded, light or dark, in English or Japanese", async () => {
-    // every theme and language in Chromium; in WebKit and Firefox each theme and each language once
     const cases =
       server.browser === "chromium"
         ? ([

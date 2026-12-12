@@ -1,13 +1,9 @@
-// Pixel comparison that depends on neither Node nor the browser.
-
 export const CHANNEL_THRESHOLD = 32;
-/** Counts as a match if the fraction of pixels with a difference > 32 is below this (0.5%) */
 export const BAD_RATIO_LIMIT = 0.005;
 
 export interface Raster {
   width: number;
   height: number;
-  /** RGBA. Composited over white (so that color differences of transparent pixels are not compared) */
   data: Uint8ClampedArray;
 }
 
@@ -31,7 +27,6 @@ export interface RawDiff {
   total: number;
   ratio: number;
   maxDelta: number;
-  /** RGBA with differing pixels in red and everything else faded */
   mask: Uint8ClampedArray;
 }
 

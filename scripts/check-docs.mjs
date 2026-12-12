@@ -1,6 +1,3 @@
-// Checks that every relative link of the Markdown files goes to a file, and to a heading, that exist.
-//   node scripts/check-docs.mjs
-// checkLinks takes the texts of the Markdown files and the list of the files, and returns the problems.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, posix, resolve } from "node:path";
@@ -22,11 +19,6 @@ function anchors(text) {
   return ids;
 }
 
-/**
- * @param {{ texts: Record<string, string>, files: string[] }} input the texts of the Markdown files
- *   and every file of the repository, by their path from the root
- * @returns {string[]} the problems
- */
 export function checkLinks({ texts, files }) {
   const problems = [];
   const exists = (path) =>

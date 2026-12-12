@@ -148,7 +148,6 @@ describe("the details of the selected shape", () => {
     expect([noneOf(0).disabled, noneOf(1).disabled]).toEqual([false, false]);
     expect(width().disabled).toBe(true);
     await userEvent.click(noneOf(1));
-    // The color of the app: the first of its colors
     expect(drawing.get(ghost)?.style.fillStyle).toBe("#1f2328");
     expect(noneOf(1).disabled).toBe(true);
     expect(text(1).value).toBe("#1f2328");
@@ -345,7 +344,6 @@ describe("the details of a color", () => {
   it("lists the recent colors of the app, and one press puts it on the line", () => {
     const { drawing, line, root, inspector, text } = setup({ paintPopover: false });
     drawing.select(line);
-    // The colors picked with the custom color of the palette
     const custom = root.querySelector<HTMLInputElement>(
       ".p2d-palette .p2d-custom-color",
     ) as HTMLInputElement;
@@ -373,7 +371,6 @@ describe("the details of a color", () => {
   });
 });
 
-// The page is last: its app stays on the page after the test, and the tests of the parts do not need it
 describe("the page app-inspector", () => {
   it("shows the details of the shape it selects, and a color typed there recolors the shape", async () => {
     openPage(html);
@@ -389,7 +386,6 @@ describe("the page app-inspector", () => {
     expect(field.value).toBe("#1c7ed6");
     await typeInto(field, "#2f9e44{Enter}");
     expect(field.value).toBe("#2f9e44");
-    // Pressing the other row selects that shape
     await userEvent.click(document.querySelectorAll(".p2d-layer-name")[1] as Element);
     expect(inspector.querySelector("legend")?.textContent).toBe("Pen");
   });

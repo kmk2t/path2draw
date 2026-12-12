@@ -1,5 +1,3 @@
-// A pen stroke saved by an earlier version is a list of points (the pen of this version writes curves),
-// so these tests start from a saved drawing.
 import { describe, expect, it } from "vitest";
 import {
   type Board,
@@ -349,7 +347,6 @@ describe("editTool: a pen stroke saved by an earlier version keeps its points", 
 });
 
 describe("editTool: a hand-drawn pen stroke saved by an earlier version keeps its points", () => {
-  // A wave of 140 points with a little noise, as a hand draws it
   let seed = 7;
   const noise = () => {
     seed = (seed * 1664525 + 1013904223) % 4294967296;

@@ -411,10 +411,8 @@ describe("openDrawingAppDialog", () => {
       (dialog.querySelector(".p2d-dialog-done") as HTMLButtonElement).click();
       const done = await result;
       expect(done?.svg).not.toMatch(/<rect|<image/);
-      // encoded once: the lines are not made into a PNG of their own first
       expect(encoded).toHaveLength(1);
       const [given] = encoded as [Encoded];
-      // no type is a PNG
       expect(given.type ?? "image/png").toBe("image/png");
       expect(done?.png).toBe(given.blob);
       expect([given.raster.width, given.raster.height]).toEqual([WIDTH, HEIGHT]);

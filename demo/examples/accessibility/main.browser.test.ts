@@ -16,7 +16,7 @@ describe("the page accessibility", () => {
 
     fire(canvas, "pointerdown", 100, 150);
     fire(canvas, "pointermove", 200, 150);
-    expect(status.textContent).toBe("The drawing is empty."); // unchanged in the middle of the stroke
+    expect(status.textContent).toBe("The drawing is empty.");
     fire(canvas, "pointermove", 300, 150);
     fire(canvas, "pointerup", 300, 150);
     await frames();

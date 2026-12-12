@@ -1,24 +1,16 @@
 import { onTestFinished, vi } from "vitest";
 import { type Raster, toRaster } from "./render/diff.ts";
 
-/** What our code handed to the browser's image encoder. */
 export interface Encoded {
   kind: "offscreen" | "dom";
   type: string | undefined;
   quality: number | undefined;
-  /** The canvas as it was when it was handed over, over white */
   raster: Raster;
-  /** One pixel of that canvas, RGBA as it is (a transparent pixel is [0, 0, 0, 0]) */
   pixel(x: number, y: number): number[];
-  /** What the stub gave back */
   blob: Blob;
 }
 
 /**
- * Stands in for OffscreenCanvas.convertToBlob and HTMLCanvasElement.toBlob until the end of the test.
- * PNG and JPEG encoding is the browser's (and its OS's); the tests check what reaches it.
- * The Blob it gives is empty, with the type that was asked for.
- *
  * A test must not wait for the real encoder: Chromium encodes a PNG or a JPEG in the idle time of the
  * page, and gives up waiting for idle time only after 1 s (to start) and 5.7 s more (to finish). A
  * headless page that draws no frame may get no idle time at all, so the same PNG takes 10 ms, 1 s or 6.7 s.

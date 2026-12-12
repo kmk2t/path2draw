@@ -29,7 +29,6 @@ const EMPTY_PLACE: XY = [400, 500];
 
 const blank = () => board({ background: "#fff" });
 
-/** Draws a picture of every kind of shape the tools make, and returns the two shapes `add` made */
 function drawPicture(b: ReturnType<typeof board>) {
   const { drawing } = b;
   drawing.tool = penTool({ strokeStyle: "#111", lineWidth: 4 });
@@ -109,7 +108,6 @@ describe("saving and loading", () => {
     expect(second.drawing.get(dashedLine)?.style).toEqual(first.drawing.get(dashed)?.style);
     expect(second.drawing.get(dashedLine)?.style.lineDash).toEqual([12, 6]);
 
-    // the width of a line drawn with a pen follows the pressure; the line is saved as it was drawn
     expect(second.drawing.get(penLine)?.style).toEqual(
       first.drawing.get(first.drawing.paths[0] as Path2D)?.style,
     );

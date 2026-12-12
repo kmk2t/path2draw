@@ -59,7 +59,6 @@ describe("the page export", () => {
     const [item] = written[0] as [ClipboardItem];
     expect(item.types).toEqual(["image/png"]);
     expect(await item.getType("image/png")).toBe(encoded[1]?.blob);
-    // The PNG file is twice as large as the drawing, and the copy is the size of the drawing
     expect(encoded.map((e) => [e.type, e.raster.width, e.raster.height])).toEqual([
       ["image/png", 1600, 1200],
       ["image/png", 800, 600],
@@ -225,12 +224,8 @@ describe("toBlob", () => {
 
   describe("without OffscreenCanvas", () => {
     function withoutOffscreenCanvas() {
-      const real = globalThis.OffscreenCanvas;
-      // @ts-expect-error simulate an environment without it
-      globalThis.OffscreenCanvas = undefined;
-      return () => {
-        globalThis.OffscreenCanvas = real;
-      };
+      vi.stubGlobal("OffscreenCanvas", undefined);
+      return () => vi.unstubAllGlobals();
     }
 
     it("draws on a document canvas, and hands over the same picture with the type and the quality", async () => {

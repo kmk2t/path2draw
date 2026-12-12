@@ -3,7 +3,6 @@ import { fire, frames, key, setup } from "../../testing/app-main-mount.ts";
 import { $, appCanvas, openPage, pixel } from "../../testing/page.ts";
 import html from "./index.html?raw";
 
-/** Draws a line across the middle of the canvas. */
 async function lineAcross(canvas: HTMLCanvasElement) {
   fire(canvas, "pointerdown", [0.2, 0.5]);
   fire(canvas, "pointermove", [0.5, 0.5]);
@@ -11,7 +10,6 @@ async function lineAcross(canvas: HTMLCanvasElement) {
   await frames();
 }
 
-/** Presses the canvas that many CSS pixels (as many units of a blank drawing) under the line. */
 function pressBelow(canvas: HTMLCanvasElement, pixels: number) {
   const at: [number, number] = [0.5, 0.5 + pixels / canvas.getBoundingClientRect().height];
   fire(canvas, "pointerdown", at);

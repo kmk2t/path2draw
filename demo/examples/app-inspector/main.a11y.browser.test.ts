@@ -5,7 +5,6 @@ import { theme } from "../../testing/app-layers-mount.ts";
 import { frames } from "../../testing/page.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
 
-// Every theme and language in Chromium; in WebKit and Firefox each theme and each language once
 const axeCases =
   server.browser === "chromium"
     ? ([
@@ -90,9 +89,6 @@ describe("the details of the selected shape and axe-core", () => {
       );
       expect(await axeViolations(container)).toEqual([]);
       app.disabled = true;
-      // With the sections open, axe finds that the scrolling parts of the details (.p2d-inspector and the list
-      // of points) have no keyboard access while every control in them is disabled: the sections are closed
-      // for this check (the old test hid it by giving the box around the details a tabindex).
       for (const section of [details(), styleDetails(), geometry()]) section.open = false;
       expect(await axeViolations(container)).toEqual([]);
     });

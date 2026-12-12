@@ -1,4 +1,3 @@
-// moveTool: picks the shape that is pressed, moves it, and draws the dashed frame and the corner handles that resize it.
 import { type MoveToolOptions, moveTool, zoomGestures } from "path2draw";
 import { describe, expect, it } from "vitest";
 import { type Board, board, type Xy } from "../../testing/eraser-board.ts";
@@ -13,7 +12,6 @@ import {
   reddish,
 } from "../../testing/selection-board.ts";
 
-/** A board with the move tool, and the paths it was told were selected. */
 function setup(options: MoveToolOptions = {}, shownWidth = 800) {
   const selections: (Path2D | null)[] = [];
   const b = board(moveTool({ ...options, onSelect: (path) => selections.push(path) }), {
@@ -29,7 +27,6 @@ const transformOf = (b: Board, path: Path2D) => {
 const IDENTITY = [1, 0, 0, 1, 0, 0];
 const closeTo = (values: number[]) => values.map((v) => expect.closeTo(v, 6));
 
-/** The line along y = 20 from x = 0 to 100, 4 wide. */
 const LINE = "M0 20L100 20";
 const stroke = { strokeStyle: "#000000", lineWidth: 4, lineCap: "round" } as const;
 
@@ -143,7 +140,7 @@ describe("moveTool picks and moves", () => {
     const resized = pinch({});
     expect(resized.scale).toBeGreaterThan(1);
     expect(resized.zoom).toBe(1);
-    expect(resized.undo()).toBe(1); // the resize is one undo step
+    expect(resized.undo()).toBe(1);
     const zoomed = pinch({ resize: false });
     expect(zoomed.scale).toBe(1);
     expect(zoomed.zoom).toBeGreaterThan(1);
@@ -247,7 +244,6 @@ describe("moveTool: the corner handles", () => {
   const OUTLINE = { minX: 99, minY: 99, maxX: 301, maxY: 201 };
   const FRAME_BOTTOM_RIGHT: Xy = [OUTLINE.maxX + FRAME_GAP, OUTLINE.maxY + FRAME_GAP];
 
-  /** A board shown at `800 / unitsPerPixel` pixels, with the rectangle selected. */
   function selectedRect(options: MoveToolOptions = {}, unitsPerPixel = UNITS, resize = false) {
     const { b, selections } = setup(options, 800 / unitsPerPixel);
     const rect = b.add(RECT, { strokeStyle: "#000000", lineWidth: 2 });

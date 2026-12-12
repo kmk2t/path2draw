@@ -110,7 +110,6 @@ describe("pen", () => {
       }),
     });
     const line = b.drawing.add("M100 100L300 100", { strokeStyle: "#000", lineWidth: 4 });
-    // 20 units from the line: out of reach of a mouse, within reach of a finger
     b.fire("pointerdown", [200, 120], mouse(0));
     b.fire("pointerup", [200, 120], mouse(0));
     expect(b.drawing.selected).toBeNull();

@@ -1,5 +1,3 @@
-// Without Path2D (as in a canvas library for Node) the canvas draws the path data of a shape command by command.
-// It has to be the same picture as with Path2D, arcs included.
 import { draw } from "path2draw";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { fixtures } from "../../testing/color-and-width-fixtures.ts";
@@ -18,7 +16,6 @@ function withoutPath2D<T>(run: () => T): T {
   }
 }
 
-/** The picture of the path data `d`, drawn with Path2D and without. */
 function rasters(d: string, mode: "fill" | "stroke", evenodd: boolean): [Raster, Raster] {
   const canvas = document.createElement("canvas");
   canvas.style.cssText = `display:block;width:${SIZE}px;height:${SIZE}px`;
@@ -36,7 +33,7 @@ function rasters(d: string, mode: "fill" | "stroke", evenodd: boolean): [Raster,
       ? { fillStyle: "#c33", fillRule: evenodd ? "evenodd" : "nonzero" }
       : { strokeStyle: "#136", lineWidth: 3 },
   );
-  drawing.redraw(); // now, not in the next frame
+  drawing.redraw();
   const withPath2D = readRaster(ctx, SIZE, SIZE);
   withoutPath2D(() => drawing.redraw());
   return [withPath2D, readRaster(ctx, SIZE, SIZE)];

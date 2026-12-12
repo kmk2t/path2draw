@@ -1,7 +1,4 @@
-// Opens an example page in the test: its body (and the styles of its head) without its script, then the
-// test imports the script of the page (`await import("./main.ts")`), as the browser does.
 import { afterEach, vi } from "vitest";
-// Every example page links it.
 import "../examples/page.css";
 
 const DRAWING_WIDTH = 800;
@@ -16,10 +13,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/**
- * Puts the body of the example page `html` (an `index.html?raw`) on the page, and returns its first
- * canvas, if it has one.
- */
 export function openPage(html: string): HTMLCanvasElement | null {
   const parsed = new DOMParser().parseFromString(html, "text/html");
   const styles = [...parsed.head.querySelectorAll("style")].map((s) => s.outerHTML).join("");
@@ -46,10 +39,6 @@ export function uncaptured(canvas: HTMLCanvasElement): HTMLCanvasElement {
   return canvas;
 }
 
-/**
- * Fires a pointer event on `canvas` at (x, y) of a drawing of `width` by `height` units (800 by 600 if
- * not given) that fills the canvas.
- */
 export function fire(
   canvas: HTMLCanvasElement,
   type: string,
@@ -75,7 +64,6 @@ export function fire(
   );
 }
 
-/** Drags through `points` (units of an 800 by 600 drawing) and waits for the frames. */
 export async function drag(
   canvas: HTMLCanvasElement,
   points: readonly Point[],
@@ -88,7 +76,6 @@ export async function drag(
   await frames();
 }
 
-/** Presses a key on `target` and returns the event, to see whether the page took it. */
 export function key(init: KeyboardEventInit, target: EventTarget = document.body): KeyboardEvent {
   const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
   target.dispatchEvent(event);
@@ -98,7 +85,6 @@ export function key(init: KeyboardEventInit, target: EventTarget = document.body
 type Rgba = readonly [r: number, g: number, b: number, a: number];
 const SAMPLE_REACH = 4;
 
-/** The pixels around (x, y) of an 800 by 600 drawing on `canvas`. */
 export function around(canvas: HTMLCanvasElement, x: number, y: number): Rgba[] {
   const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
   const pixelsPerUnit = canvas.width / DRAWING_WIDTH;
@@ -119,7 +105,6 @@ export const isDark = (canvas: HTMLCanvasElement, x: number, y: number) =>
 export const isWhite = (canvas: HTMLCanvasElement, x: number, y: number) =>
   around(canvas, x, y).every(white);
 
-/** The color at a fraction of the width and of the height of the canvas. */
 export function pixel(canvas: HTMLCanvasElement, fx: number, fy: number) {
   const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
   const [r, g, b, a] = ctx.getImageData(
@@ -131,11 +116,9 @@ export function pixel(canvas: HTMLCanvasElement, fx: number, fy: number) {
   return [r, g, b, a] as const;
 }
 
-/** The canvas of the app of path2draw/ui in `root`. */
 export const appCanvas = (root: ParentNode = document) =>
   uncaptured($<HTMLCanvasElement>(".p2d-app-canvas", root));
 
-/** Presses `trigger`, waits for the dialog of the app and returns its canvas. */
 export async function openDialog(trigger: string) {
   $<HTMLButtonElement>(trigger).click();
   const dialog = await vi.waitFor(() => {
@@ -147,11 +130,9 @@ export async function openDialog(trigger: string) {
   return appCanvas(dialog);
 }
 
-/** The number of shapes of a saved drawing. */
 export const shapesIn = (text: string | null) =>
   Object.keys(JSON.parse(text ?? "{}").shapes ?? {}).length;
 
-/** The next URL made by URL.createObjectURL. */
 export function nextObjectUrl(): Promise<string> {
   const make = URL.createObjectURL.bind(URL);
   return new Promise((resolve) => {

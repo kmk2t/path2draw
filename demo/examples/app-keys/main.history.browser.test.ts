@@ -5,7 +5,6 @@ import { dragOn, LINE, mountApp, theme } from "../../testing/app-layers-mount.ts
 import { frames } from "../../testing/page.ts";
 import { axeViolations } from "../../testing/ui.ts";
 
-// The Undo, Redo and Clear buttons of the app
 function setup(options: DrawingAppOptions = {}) {
   const parts = mountApp(options);
   const history = parts.root.querySelector<HTMLElement>(".p2d-history") as HTMLElement;

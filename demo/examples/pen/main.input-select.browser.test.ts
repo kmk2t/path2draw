@@ -30,7 +30,6 @@ function sceneOf(...list: Record<string, unknown>[]): DrawingData {
   } as DrawingData;
 }
 
-/** True if some pixel of the canvas is nearly the pure color (the frame of moveTool in that color) */
 function framed(b: Board, color: "blue" | "red"): boolean {
   b.drawing.redraw();
   const ctx = b.canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
@@ -439,12 +438,10 @@ describe("a tool that picks: how far a press reaches is a CSS pixel count, whate
         200 + dy * unitsPerPixel,
       ];
       b.drawing.select(rect);
-      // 4 CSS pixels outside the corner, dragged 10 CSS pixels toward the middle
       press(corner(-4, -4), corner(10, 10));
       expect(b.drawing.get(rect)?.transform.a).not.toBe(1);
       b.drawing.undo();
       b.drawing.select(rect);
-      // 40 CSS pixels in from the corner: far from every handle
       press(corner(40, 40), corner(60, 40));
       const moved = b.drawing.get(rect)?.transform as DOMMatrix;
       expect(moved.a).toBe(1);

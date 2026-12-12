@@ -3,7 +3,6 @@ import { setup } from "../../testing/app-inspector-fields.ts";
 import { dragOn } from "../../testing/app-layers-mount.ts";
 import { readD } from "../../testing/path-d.ts";
 
-// The position and size section of the details of the selected shape
 describe("position and size", () => {
   const opened = (lang?: "ja") => {
     const t = setup(lang ? { lang } : {});
@@ -240,7 +239,6 @@ describe("position and size", () => {
   });
 
   describe("with the edit tool", () => {
-    // The shape after a drag with the edit tool, read from its path data and its box
     const dragCorner = (t: ReturnType<typeof opened>, from: number[], to: number[]) => {
       t.app.tool = "edit";
       dragOn(t.canvas, [from, to] as [number, number][]);

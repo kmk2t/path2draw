@@ -33,11 +33,9 @@ describe("the page color-and-width", () => {
     const canvas = openPage(html) as HTMLCanvasElement;
     await import("./main.ts");
     await frames();
-    // The dashed line and the filled triangle of the page
     expect(isDark(canvas, 200, 100)).toBe(true);
     expect(around(canvas, 200, 300).some(red)).toBe(true);
     expect(isWhite(canvas, 500, 300)).toBe(true);
-    // The gap of the dash pattern (8 on, 8 off, from x = 100)
     expect(isWhite(canvas, 100 + 8 * 3 + 4, 100 + 12)).toBe(true);
 
     const besideThinLineInsideWideLine = 12;
@@ -80,7 +78,6 @@ describe("the page color-and-width", () => {
       [700, 500],
     ]);
     expect(around(canvas, 575, 425).every(red)).toBe(true);
-    // The first rectangle did not change
     expect(isWhite(canvas, 575, 225)).toBe(true);
 
     setFill(false);
@@ -90,7 +87,6 @@ describe("the page color-and-width", () => {
     ]);
     expect(isWhite(canvas, 225, 515)).toBe(true);
 
-    // Restyle: the last rectangle gets the color, the width and the fill of the controls
     set("color", "#2f9e44");
     set("width", "20");
     setFill(true);
@@ -100,7 +96,6 @@ describe("the page color-and-width", () => {
     expect(around(canvas, 100, 515).every(green)).toBe(true);
     expect(around(canvas, 575, 425).every(red)).toBe(true);
 
-    // Fill off takes the fill away (undefined), and one undo gives it back
     setFill(false);
     button("restyle").click();
     await frames();
@@ -154,7 +149,6 @@ describe("style and restyle of a drawing", () => {
     expect(drawing.get(circle)?.style.fillStyle).toBe("#c33");
     await frames();
     expect(around(canvas, ...center).every(red)).toBe(true);
-    // The shape did not change, so it is the same Path2D, in the same place
     expect(drawing.paths[0]).toBe(circle);
     drawing.undo();
     drawing.undo();
@@ -282,7 +276,6 @@ describe("paths of the canvas", () => {
     const ctx = newCanvas(120, 120).ctx;
     ctx.lineWidth = 4;
     expect(canvas).toBeInstanceOf(HTMLCanvasElement);
-    // The first stroke goes from (10, 100) toward (25, 60), the second one lies along the top
     expect(ctx.isPointInStroke(stroke as Path2D, 10, 100)).toBe(true);
     expect(ctx.isPointInStroke(stroke as Path2D, 60, 5)).toBe(false);
     expect(drawing.pathAt(10, 100)).toBe(stroke);

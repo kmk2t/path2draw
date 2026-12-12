@@ -1,4 +1,3 @@
-// Helpers of the tests of the page open-in-dialog: they open the dialog through the public entry.
 import { type DrawingAppDialogOptions, openDrawingAppDialog } from "path2draw/ui";
 import { expect } from "vitest";
 import { page } from "vitest/browser";
@@ -18,7 +17,6 @@ export function theDialog(): HTMLDialogElement {
   return dialog;
 }
 
-/** Opens the dialog, ends its opening animation (the box is measured where it ends), and closes it after the test. */
 export async function open(options: DrawingAppDialogOptions = {}) {
   const result = openDrawingAppDialog(options);
   const dialog = theDialog();
@@ -33,11 +31,9 @@ export async function open(options: DrawingAppDialogOptions = {}) {
   return { result, dialog, canvas, cancel: bar("cancel"), done: bar("done") };
 }
 
-/** The number of shapes in the list of the app in the dialog. */
 export const shapes = (dialog: HTMLDialogElement) =>
   dialog.querySelectorAll(".p2d-layer-row").length;
 
-/** A button of the page, fixed at `style`. */
 export function pageButton(text: string, style: string): HTMLButtonElement {
   const b = document.createElement("button");
   b.textContent = text;
@@ -47,6 +43,5 @@ export function pageButton(text: string, style: string): HTMLButtonElement {
   return b;
 }
 
-/** The window of the example pages. */
 export const WINDOW = { width: 1280, height: 800 };
 export const resetViewport = () => page.viewport(WINDOW.width, WINDOW.height);

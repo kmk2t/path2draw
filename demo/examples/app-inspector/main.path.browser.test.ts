@@ -10,7 +10,6 @@ import {
 import { dragOn, mountApp } from "../../testing/app-layers-mount.ts";
 import { nodesOf } from "../../testing/path-d.ts";
 
-// The path data of the selected shape: the text, its points, closing it and the edit tool
 describe("the path data of the selected shape", () => {
   it("puts the path data in a closed details, in a monospace field of at most 8 lines", () => {
     const { drawing, line, details, textarea } = setup();

@@ -24,7 +24,6 @@ describe("the page tools", () => {
     await import("./main.ts");
     await frames();
     expect(pressed()).toEqual(["pen"]);
-    // The rectangle the page starts with, with its fill
     expect(isDark(canvas, 170, 70)).toBe(true);
 
     await drag(canvas, [
@@ -49,7 +48,6 @@ describe("the page tools", () => {
       [400, 300],
       [600, 400],
     ]);
-    // the ellipse: the left and the right of its outline, not its corner
     expect(isDark(canvas, 400, 350)).toBe(true);
     expect(isDark(canvas, 400, 300)).toBe(false);
 
@@ -98,7 +96,6 @@ describe("the page tools", () => {
     ]);
     expect(isWhite(canvas, 200, 550)).toBe(true);
 
-    // Undo takes the last change away, and is disabled when there is none
     expect(button("undo").disabled).toBe(false);
     button("undo").click();
     await frames();

@@ -14,11 +14,9 @@ import { absoluteD } from "../../testing/path-d.ts";
 
 const OPEN_STYLE = { strokeStyle: "#111111", lineWidth: 4 };
 const curve = (d: string) => path(d, { style: OPEN_STYLE });
-/** Path data written in any way, as the absolute commands the shape shows */
 const abs = absoluteD;
 const joined = (tokens: readonly string[]) => tokens.join("");
 
-// A line the pen drew with a mouse: penTool writes a c for each part
 const PEN_WAVE =
   "M100 300c6.67 24.25 13.33 48.49 20 72.74c40.53 -26.55 64.18 -70.13 94.63 -106.58c15.18 -18.18 34.99 -41.73 60 -45.55c26.88 -4.1 48.35 14.75 65.37 33.13c28.82 31.13 49.92 68.8 80 98.82c13.4 13.37 30.08 27.06 50 27.62c22.27 0.62 40.84 -15.53 55.38 -30.49c33.22 -34.17 68.33 -101.78 109.25 -122.91c20.2 -10.43 31.17 -6.23 51.44 -0.41c3.65 1.05 7.91 1.45 10.65 4.62c4.55 5.26 4.33 12.91 4.57 19.25c0.61 16.54 -0.76 33.22 -1.29 49.76";
 const PEN_WAVE_NODES: readonly XY[] = [
@@ -57,8 +55,6 @@ describe("editTool: the points of a pen line (c) move directly", () => {
       const [endingWas, startingWas] = [k, k + 1].map((i) =>
         numbersOf(tokensOf(before)[i] as string),
       );
-      // The curve that ends at the point: its second control point and its end move with it. The curve
-      // that starts at it: its first control point moves with it, and the rest stays
       [0, 0, dx, dy, dx, dy].forEach((shift, i) => {
         expect(ending?.[i], `${k} ${i}`).toBeCloseTo((endingWas?.[i] as number) + shift, 1);
       });
@@ -129,14 +125,12 @@ describe("editTool: a double press adds and removes a point of a curve", () => {
     return b;
   };
   const was = tokensOf(PEN_WAVE);
-  // 0.4 of the way along the part from node 7 to node 8
   const ON_PART_7: XY = [566.4, 297.75];
 
   it("on the line it adds a point that keeps the shape, and changes only the part it split", () => {
     const b = selectedWave();
     const k = 7;
     b.pressTwice(ON_PART_7);
-    // The part "c33.22 -34.17 68.33 -101.78 109.25 -122.91", split in two at 0.4 of the way
     sameD(
       b,
       joined([
@@ -155,7 +149,6 @@ describe("editTool: a double press adds and removes a point of a curve", () => {
     b.pressTwice(ON_PART_7);
     const before = abs(b.d());
     expect(b.chosenHandleAt(566.4, 297.75)).toBe(true);
-    // The second control point of the part that ends at the new point: (525.38 + 26.88, 349.69 - 32.69)
     const control: XY = [552.26, 317];
     b.drag(control, [control[0], control[1] + 30]);
     expect(b.isMoved()).toBe(false);
@@ -173,7 +166,6 @@ describe("editTool: a double press adds and removes a point of a curve", () => {
     const b = selectedWave();
     const k = 8;
     b.pressTwice(PEN_WAVE_NODES[k] as XY);
-    // One c from node 7 to node 9
     sameD(
       b,
       joined([
@@ -189,8 +181,6 @@ describe("editTool: a double press adds and removes a point of a curve", () => {
     const b = editBoard([curve("M100 300C150 100 250 100 300 300C350 500 450 500 500 300")]);
     b.tap([100, 300]);
     b.pressTwice([300, 300]);
-    // The first control point is on the line of slope -4 from (100, 300), the second on the one
-    // from (500, 300)
     sameD(b, "M100 300c120.15 -480.61 279.85 480.61 400 0");
   });
 
@@ -239,7 +229,6 @@ describe("editTool: a double press adds and removes a point of a curve", () => {
       b.pressTwice([300, 100]);
       b.pressTwice([200, 300]);
       sameD(b, THREE);
-      // Halfway along the part from (200, 300) back to (100, 100)
       b.pressTwice([131.25, 218.75]);
       expect(lettersOf(b.d())).toBe("MCCCCZ");
     });
@@ -256,12 +245,10 @@ describe("editTool: a double press adds and removes a point of a curve", () => {
 describe("editTool: the control points of the chosen node or segment", () => {
   const WAVE_D =
     "M40 300C75 100 145 100 180 300C215 500 285 500 320 300C355 100 425 100 460 300C495 500 565 500 600 300C635 100 705 100 740 300";
-  // WAVE_D as editTool writes it
   const WAVE_WRITTEN =
     "M40 300c35 -200 105 -200 140 0c35 200 105 200 140 0c35 -200 105 -200 140 0c35 200 105 200 140 0c35 -200 105 -200 140 0";
   const nodeOfWave = (k: number): XY => [40 + 140 * k, 300];
   const selectedShape = (d: string) => editBoard([curve(d)]);
-  /** WAVE_WRITTEN with some of its commands replaced */
   const waveWith = (replaced: Record<number, string>) =>
     joined(tokensOf(WAVE_WRITTEN).map((t, i) => replaced[i] ?? t));
   const changedFromWave = (b: Board) => changedTokens(abs(WAVE_WRITTEN), abs(b.d()));
@@ -290,7 +277,6 @@ describe("editTool: the control points of the chosen node or segment", () => {
 
   it("a press on the line of the selected shape (not the first press) chooses the nearest segment", () => {
     const b = selectedShape(WAVE_D);
-    // Halfway along segment 3
     const on: XY = [530, 450];
     b.tap(on);
     expect(b.handleCounts().controls).toBe(0);
@@ -304,12 +290,9 @@ describe("editTool: the control points of the chosen node or segment", () => {
       const k = 2;
       b.tap(nodeOfWave(k));
       b.tap(nodeOfWave(k));
-      // The second control point of segment 1, before node 2
       const control: XY = [285, 500];
       b.drag(control, [control[0] - 30, control[1] + 25]);
       expect(changedFromWave(b)).toEqual([k, k + 1]);
-      // It moved 30 left and 25 down; the first control point after node 2 is on the other side
-      // of the node on the same line, as far from it as before (35 · √(1 + (200/35)²) = 203.04)
       sameD(b, waveWith({ [k]: "c35 200 75 225 140 0", [k + 1]: "c56.35 -195.06 105 -200 140 0" }));
     });
 
@@ -329,7 +312,6 @@ describe("editTool: the control points of the chosen node or segment", () => {
       b.tap([300, 300]);
       b.tap([300, 300]);
       b.drag([320, 300], [320, 340]);
-      // The node stays at (300, 300); the control point (340, 300) moved to (340, 340)
       sameD(b, "M100 300c50 -200 150 -200 200 0c40 40 140 200 200 0");
     });
   });
@@ -343,8 +325,6 @@ describe("editTool: the control points of the chosen node or segment", () => {
       b.tap(on);
       b.drag(on, [on[0] + 6, on[1] + 8]);
       expect(changedFromWave(b)).toEqual([k, k + 1, k + 2]);
-      // Segment 2 goes through (396, 158) halfway; the nodes stay, and the nodes at its ends stay
-      // smooth
       sameD(
         b,
         waveWith({
@@ -361,7 +341,6 @@ describe("editTool: the control points of the chosen node or segment", () => {
       b.tap([200, 300]);
       expect(b.handleCounts().controls).toBe(0);
       b.drag([200, 300], [200, 330]);
-      // A c from (100, 300) to (300, 300) through (200, 330) halfway
       sameD(b, "M100 300c66.67 40 133.33 40 200 0c100 -200 200 200 300 0");
     });
 
@@ -385,7 +364,6 @@ describe("editTool: the control points of the chosen node or segment", () => {
       b.tap(nodeOfWave(2), { who: "touch" });
       b.drag(at18CssPx, [at18CssPx[0] + 40, at18CssPx[1]], { who: "touch" });
       expect(changedFromWave(b)).toEqual([2, 3]);
-      // Node 2 is at (360, 300)
       sameD(b, waveWith({ 2: "c35 200 145 200 180 0", 3: "c35 -200 65 -200 100 0" }));
     });
 
@@ -415,7 +393,6 @@ describe("editTool: a part of a line of straight parts bends like a part of a cu
     b.tap([300, 200]);
     sameD(b, OPEN);
     b.drag([300, 200], [360, 220]);
-    // The same nodes; the c from (300, 100) to (300, 300) goes through (360, 220) halfway
     sameD(b, "M100 100l200 0c80 93.33 80 160 0 200l200 0");
     b.drawing.undo();
     sameD(b, OPEN);
@@ -434,12 +411,10 @@ describe("editTool: a part of a line of straight parts bends like a part of a cu
     b.tap([200, 110]);
     b.tap([200, 110]);
     b.drag([200, 110], [210, 60]);
-    // The first side is a c through (210, 60) halfway
     sameD(b, "M100 100c80 -60 146.67 -53.33 200 20l-20 140l-190 -20z");
 
     b.tap([95, 170]);
     b.drag([95, 170], [40, 175]);
-    // The side that closes it is a c back to (100, 100) through (40, 175) halfway, before the z
     sameD(
       b,
       "M100 100c80 -60 146.67 -53.33 200 20l-20 140l-190 -20c-70 -40 -66.67 -86.67 10 -140z",
@@ -459,14 +434,11 @@ describe("editTool: a part of a line of straight parts bends like a part of a cu
     b.tap([200, 300]);
     b.drag([200, 300], [200, 240]);
     sameD(b, "M100 300c66.67 -80 133.33 -80 200 0l200 0");
-    // The second control point of the c is at (233.33, 220)
     b.drag([233.33, 220], [250, 300]);
     sameD(b, "M100 300c66.67 -80 150 0 200 0l200 0");
 
     b.tap([400, 300]);
     b.drag([400, 300], [400, 360]);
-    // Both parts are c; at (300, 300) the second control point of the first and the first of the
-    // second are on one line, on both sides, and the first stays 50 from it
     sameD(b, "M100 300c66.67 -80 167.99 -38.41 200 0c66.67 80 133.33 80 200 0");
   });
 

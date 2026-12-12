@@ -1,5 +1,3 @@
-// Helpers of the input tests of the page "pen": a canvas with a drawing made by the public `draw`,
-// synthetic pointers, and what a test reads back (pixels, the saved data).
 import { type Drawing, type DrawOptions, draw } from "path2draw";
 import { expect } from "vitest";
 import { later } from "./ui.ts";
@@ -9,7 +7,6 @@ export type Rgba = [number, number, number, number];
 
 export const LEFT = 20;
 export const TOP = 30;
-/** The canvas is shown at half the size of the 800 by 600 drawing. */
 export const SHOWN = 400;
 export const WIDTH = 800;
 export const HEIGHT = 600;
@@ -55,23 +52,16 @@ export function newCanvas(css = `width:${SHOWN}px;aspect-ratio:${WIDTH}/${HEIGHT
 export interface Board {
   canvas: HTMLCanvasElement;
   drawing: Drawing;
-  /** Fires one pointer event at a point of the drawing (800 by 600 units, shown at half the size) */
   fire(type: string, at: XY, who?: Pointer, init?: PointerEventInit): PointerEvent;
   tap(at: XY, who?: Pointer): void;
   drag(from: XY, to: XY, who?: Pointer): void;
-  /** Press, move through all the points, release at the last */
   stroke(points: readonly XY[], who?: Pointer): void;
-  /** The "change" events seen so far: the number of shapes at each */
   changes: number[];
-  /** The `select` events seen so far */
   selects: (Path2D | null)[];
-  /** The color of a pixel of the canvas, at a point of the drawing, after a redraw */
   pixel(at: XY): Rgba;
-  /** True if some pixel within `r` drawing units of the point is dark (a line is drawn there) */
   inked(at: XY, r?: number): boolean;
 }
 
-/** A canvas of the README's quick start (800 by 600 units shown at 400 by 300 CSS px) and a drawing on it. */
 export function board(options: DrawOptions = {}, canvas = newCanvas()): Board {
   const drawing = draw(canvas, { width: WIDTH, height: HEIGHT, ...options });
   later(() => drawing.destroy());
@@ -139,7 +129,6 @@ export function board(options: DrawOptions = {}, canvas = newCanvas()): Board {
   };
 }
 
-/** Sets the time of an event as the browser would have given it (for two presses in a row). */
 export function at(event: PointerEvent, time: number): PointerEvent {
   Object.defineProperty(event, "timeStamp", { value: time });
   return event;
@@ -166,7 +155,6 @@ export const RED: Rgba = [204, 51, 51, 255];
 export const BLUE: Rgba = [51, 102, 204, 255];
 export const NOTHING: Rgba = [0, 0, 0, 0];
 
-/** Undoes every step, then redoes them all; returns how many steps there were. */
 export function undoSteps(drawing: Drawing): number {
   let steps = 0;
   while (drawing.canUndo) {
@@ -177,7 +165,6 @@ export function undoSteps(drawing: Drawing): number {
   return steps;
 }
 
-/** Undoes every step and returns how many there were. */
 export function undoAll(drawing: Drawing): number {
   let steps = 0;
   while (drawing.canUndo) {
@@ -206,22 +193,18 @@ export interface Saved {
   background?: string;
   shapes: Record<string, SavedShape>;
 }
-/** What `JSON.stringify(drawing)` writes, read back */
 export const saved = (drawing: Drawing): Saved => JSON.parse(JSON.stringify(drawing)) as Saved;
 export const shapesOf = (drawing: Drawing): SavedShape[] => Object.values(saved(drawing).shapes);
 
-/** The bounds of a shape as `[x, y, width, height]` */
 export function boxOf(drawing: Drawing, path: Path2D) {
   const rect = drawing.get(path)?.bounds;
   return rect && [rect.x, rect.y, rect.width, rect.height];
 }
 
-/** `expect(a).toEqual(near(b))` for numbers */
 export const near = (x: number, y: number) => ({
   x: expect.closeTo(x, 6),
   y: expect.closeTo(y, 6),
 });
 
-/** The numbers of the path data `d` */
 export const numbersIn = (d: string | undefined): number[] =>
   (d?.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);

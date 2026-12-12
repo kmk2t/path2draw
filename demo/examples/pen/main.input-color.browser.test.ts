@@ -2,7 +2,6 @@ import { type DrawOptions, lineTool, penTool, shapeTool, type Tool } from "path2
 import { describe, expect, it } from "vitest";
 import { board } from "../../testing/pen-input.ts";
 
-/** A canvas with a drawing; `drag` draws one line and gives the style of the shape it made */
 function setup(options: DrawOptions = {}) {
   const b = board(options);
   const drag = (between?: () => void) => {

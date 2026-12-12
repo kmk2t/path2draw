@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { dragOn, LINE, mountApp, press } from "../../testing/app-layers-mount.ts";
 import { later } from "../../testing/ui.ts";
 
-// The keys heard on the app: `select` draws a line with the tool of the app and selects it
 function onTheApp(options: DrawingAppOptions = {}) {
   const parts = mountApp(options);
   const { canvas, drawing, root } = parts;

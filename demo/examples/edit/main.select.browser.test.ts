@@ -284,7 +284,6 @@ describe("editTool: the dashed frame around the selected shape", () => {
       stroke(points),
       stroke([120, 520, 120, 520]),
       path("M500 450L700 450L600 560"),
-      // What drawing.add writes for path.arc(400, 120, 60, 0, Math.PI * 2)
       path("M460 120A60 60 0 0 1 340 120A60 60 0 0 1 460 120", {
         style: { strokeStyle: "#111111", lineWidth: 6 },
       }),
@@ -314,7 +313,6 @@ describe("editTool: the dashed frame around the selected shape", () => {
     const quarterTurn: Matrix = [0, 1, -1, 0, 0, 0];
     const b = editBoard([path("M100 -300L200 -300L200 -200", { transform: quarterTurn })]);
     b.tap([300, 150]);
-    // (100, -200) and (200, -300) turned a quarter
     const [left, top, right, bottom] = [200, 100, 300, 200];
     expect(b.dashedFrameAround(frameOf(b, { left, top, right, bottom, lineWidth: 4 }))).toBe(true);
   });

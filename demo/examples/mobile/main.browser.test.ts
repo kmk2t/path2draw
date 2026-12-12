@@ -46,9 +46,9 @@ describe("the page mobile", () => {
     button("eraser").click();
     expect(button("eraser").getAttribute("aria-pressed")).toBe("true");
     expect(button("pen").getAttribute("aria-pressed")).toBe("false");
-    await drag(canvas, [[200, 170]], { pointerType: "mouse" }); // 20 units away: out of reach of 8
+    await drag(canvas, [[200, 170]], { pointerType: "mouse" });
     expect(isDark(canvas, 200, 150)).toBe(true);
-    await drag(canvas, [[200, 170]], { pointerType: "touch" }); // within the 24 for a finger
+    await drag(canvas, [[200, 170]], { pointerType: "touch" });
     expect(isWhite(canvas, 200, 150)).toBe(true);
 
     button("undo").click();

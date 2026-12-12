@@ -31,7 +31,6 @@ describe("lineTool in a browser", () => {
     expect(isBlueRgb(at(300, 200 + 9))).toBe(false);
     expect(isBlueRgb(at(300, 200 - 9))).toBe(false);
     expect(isWhiteRgb(at(300, 200 + 40))).toBe(true);
-    // the round end reaches past the end point
     expect(isBlueRgb(at(96, 98))).toBe(true);
     expect(isWhiteRgb(at(86, 94))).toBe(true);
 

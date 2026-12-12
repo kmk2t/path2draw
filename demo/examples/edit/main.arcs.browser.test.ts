@@ -52,7 +52,6 @@ const grabsAt = (b: Board, x: number, y: number): boolean => {
 };
 
 describe("editTool: a shape with a curve", () => {
-  // What drawing.add writes for path.arc(400, 300, 80, 0, Math.PI * 2)
   const CIRCLE = "M480 300A80 80 0 0 1 320 300A80 80 0 0 1 480 300";
 
   it("has no handles; it gets a dashed frame, and a drag moves all of it", () => {
@@ -195,7 +194,6 @@ describe("editTool: an ellipse and a rounded rectangle have the 8 handles of a r
   });
 
   it("an ellipse and a rounded rectangle as shapeTool draws them have the handles", () => {
-    // The path data shapeTool writes for a drag from (100, 100) to (300, 250)
     for (const [d, onTheLine] of [
       [ELLIPSE, [100, 175]],
       [

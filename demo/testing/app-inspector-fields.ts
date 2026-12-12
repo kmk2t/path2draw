@@ -1,9 +1,7 @@
-// The fields of the details of the selected shape in the app of path2draw/ui, for the tests of the page app-inspector.
 import type { DrawingAppOptions } from "path2draw/ui";
 import { userEvent } from "vitest/browser";
 import { mountApp } from "./app-layers-mount.ts";
 
-/** An app with two shapes: a red line and a rectangle with a yellow fill. Nothing is selected. */
 export function setup(options: DrawingAppOptions = {}) {
   const parts = mountApp(options);
   const { drawing, root } = parts;
@@ -78,7 +76,6 @@ export function setup(options: DrawingAppOptions = {}) {
 export const FIELD_CHECK_WAIT = { timeout: 10_000 };
 export const TYPING_TEST_TIMEOUT_MS = 30_000;
 
-/** The message that a field with `aria-invalid` points to. */
 export const errorOf = (field: HTMLElement) =>
   document.getElementById(field.getAttribute("aria-describedby") ?? "")?.textContent;
 
@@ -87,7 +84,6 @@ export async function typeInto(field: HTMLInputElement | HTMLTextAreaElement, te
   await userEvent.type(field, text);
 }
 
-/** Sets a field the way a change of it does, without typing. */
 export function fire(
   input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement,
   value: string,

@@ -1,7 +1,12 @@
-// What the eraser and the move tool touch is what `drawing.pathAt` finds: the tools ask the same hit test.
 import { describe, expect, it } from "vitest";
+import { server } from "vitest/browser";
 import { type Board, board } from "../../testing/eraser-board.ts";
 import { describeMachine, machineNow } from "../../testing/speed.ts";
+
+const PATH_AT_LIMITS_MS = {
+  chromium: { median: 64, first: 240 },
+  other: { median: 150, first: 400 },
+};
 
 const LINE = "M10 50L90 50";
 const RECT = "M10 10H60V60H10Z";
@@ -164,7 +169,6 @@ describe("pathAt among several shapes", () => {
   });
 });
 
-/** A fixed random sequence (so the result does not change from run to run). */
 function rng(seed: number): () => number {
   let s = seed;
   return () => {
@@ -262,17 +266,14 @@ describe("pathAt speed", () => {
       return performance.now() - t0;
     };
     const medianOf = (times: number[]) => times.sort((a, c) => a - c)[times.length >> 1] as number;
-    // The first run builds the Path2D, the bounding box and so on
     const first = run();
     const median = medianOf(Array.from({ length: 7 }, run));
     const machine = machineNow("shapes");
     console.info(
       `pathAt: first ${first.toFixed(1)}ms / median of 2nd and later ${median.toFixed(1)}ms on ${describeMachine(machine)}`,
     );
-    // The target is 16ms on Chromium. The limits catch a hit test that skips the bounding boxes, not a slow
-    // runner. WebKit is slower than Chromium.
-    const chromium = navigator.userAgent.includes("Chrome");
-    expect(median).toBeLessThan((chromium ? 64 : 150) * machine.slowness);
-    expect(first).toBeLessThan((chromium ? 240 : 400) * machine.slowness);
+    const limits = PATH_AT_LIMITS_MS[server.browser === "chromium" ? "chromium" : "other"];
+    expect(median).toBeLessThan(limits.median * machine.slowness);
+    expect(first).toBeLessThan(limits.first * machine.slowness);
   });
 });

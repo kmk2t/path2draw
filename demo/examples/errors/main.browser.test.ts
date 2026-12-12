@@ -29,7 +29,7 @@ describe("the page errors", () => {
     submit("M 0 0 L x");
     expect(status.textContent).toMatch(/^Not added \(d, invalid_path, offset 8\): .+/);
     submit("M 0 0 L 10 10");
-    expect(status.textContent).toBe("Added. Shapes: 2."); // the failed one wrote nothing
+    expect(status.textContent).toBe("Added. Shapes: 2.");
     expect(canvas.isConnected).toBe(true);
   });
 

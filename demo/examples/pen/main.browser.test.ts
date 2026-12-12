@@ -5,7 +5,6 @@ import html from "./index.html?raw";
 describe("the page pen", () => {
   it("draws with the pen, undoes, redoes, erases, and Clear is one undo step", async () => {
     const canvas = openPage(html) as HTMLCanvasElement;
-    // The page does not disable them itself: the script does, when there is nothing to undo
     expect(button("undo").disabled).toBe(false);
     await import("./main.ts");
     await frames();

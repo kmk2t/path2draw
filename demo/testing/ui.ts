@@ -12,10 +12,6 @@ export function later(f: () => void): void {
 const CANVAS = { left: 20, top: 30, cssWidth: 400, width: 800, height: 600 };
 const cssPixelsPerUnit = CANVAS.cssWidth / CANVAS.width;
 
-/**
- * Puts a canvas of 800 by 600 on the page and makes a drawing on it with `draw`: the `draw` of
- * path2draw, which the test passes (the tools do not import the code they test).
- */
 export function setupDrawing<D extends { destroy(): void }>(
   draw: (
     canvas: HTMLCanvasElement,

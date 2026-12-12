@@ -1,7 +1,3 @@
-// A drawing of path2draw on a canvas of the test's own, driven with synthetic pointer events, for the
-// tests of the tools that work on shapes (eraser, selection): what the drawing holds is read through
-// `drawing.paths` and `drawing.get`, what it shows from the pixels of the canvas.
-
 import { type Drawing, draw, type PathStyle, type Tool, type ZoomGestures } from "path2draw";
 import { afterEach } from "vitest";
 import { fire } from "./page.ts";
@@ -20,7 +16,6 @@ afterEach(() => {
   for (const f of cleanup.splice(0).reverse()) f();
 });
 
-/** The look of a line of the old tests: black, 6 wide, round. */
 export const LINE_STYLE = {
   strokeStyle: "#111111",
   lineWidth: 6,
@@ -29,14 +24,11 @@ export const LINE_STYLE = {
 } as const satisfies PathStyle;
 
 export interface BoardOptions {
-  /** How wide the canvas is shown, in CSS pixels: 800 is one pixel to a unit. */
   shownWidth?: number;
-  /** A drawing saved before (`toJSON`): the size and the shapes come from it. */
   data?: ReturnType<Drawing["toJSON"]>;
   zoom?: ZoomGestures;
 }
 
-/** A canvas of 800 by 600 units with a drawing on it. */
 export function board(tool: Tool | null, { shownWidth = WIDTH, data, zoom }: BoardOptions = {}) {
   const canvas = document.createElement("canvas");
   canvas.style.cssText = `position:fixed;left:${LEFT}px;top:${TOP}px;width:${shownWidth}px;aspect-ratio:${WIDTH}/${HEIGHT}`;
@@ -60,7 +52,6 @@ export function board(tool: Tool | null, { shownWidth = WIDTH, data, zoom }: Boa
   const move = ([x, y]: Xy, init: PointerEventInit = {}) => fire(canvas, "pointermove", x, y, init);
   const up = ([x, y]: Xy, init: PointerEventInit = {}) => fire(canvas, "pointerup", x, y, init);
 
-  /** Presses at the first point, moves through the others and releases at the last. */
   function drag(init: PointerEventInit, ...points: Xy[]): void;
   function drag(...points: Xy[]): void;
   function drag(...args: (Xy | PointerEventInit)[]): void {
@@ -71,7 +62,6 @@ export function board(tool: Tool | null, { shownWidth = WIDTH, data, zoom }: Boa
     up(rest.at(-1) ?? first, init);
   }
 
-  /** The shapes of the drawing from the bottom, as the drawing says they are. */
   const shapes = () =>
     drawing.paths.map((path) => {
       const info = drawing.get(path);
@@ -80,13 +70,11 @@ export function board(tool: Tool | null, { shownWidth = WIDTH, data, zoom }: Boa
     });
   const ds = () => shapes().map((shape) => shape.d);
 
-  /** What the canvas shows now (the redraw is made at once, not on the next frame). */
   function image(): ImageData {
     drawing.redraw();
     const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
     return ctx.getImageData(0, 0, canvas.width, canvas.height);
   }
-  /** The color at a point of the drawing (units). */
   function colorAt(at: ImageData, x: number, y: number): Rgb {
     const px = Math.round(x / unitsPerPixel);
     const py = Math.round(y / unitsPerPixel);
@@ -99,9 +87,7 @@ export function board(tool: Tool | null, { shownWidth = WIDTH, data, zoom }: Boa
     drawing,
     canvas,
     unitsPerPixel,
-    /** Adds a shape (path data) with `style` as it is given. */
     add: (d: string, style: PathStyle) => drawing.add(d, style),
-    /** Adds a shape with the style of a line of the old tests, and what `style` changes of it. */
     line: (d: string, style: PathStyle = {}) => drawing.add(d, { ...LINE_STYLE, ...style }),
     down,
     move,
@@ -113,7 +99,6 @@ export function board(tool: Tool | null, { shownWidth = WIDTH, data, zoom }: Boa
     },
     shapes,
     ds,
-    /** How many times the drawing changed (one for each undo step written). */
     changes: () => changes,
     image,
     colorAt,

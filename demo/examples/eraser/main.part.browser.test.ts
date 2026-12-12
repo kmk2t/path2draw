@@ -1,4 +1,3 @@
-// eraserTool({ part: true }): the piece of a line the eraser touches goes, and the rest stays as it was.
 import { eraserTool, penTool } from "path2draw";
 import { describe, expect, it } from "vitest";
 import {
@@ -38,7 +37,6 @@ const across = (x: number, y = LINE_Y, reach = 30): [Xy, Xy] => [
   [x, y + reach],
 ];
 
-/** The line a mouse draws with penTool, which the drawing keeps as a path of curves. */
 function penLine(b: Board, lineWidth: number, ...points: Xy[]) {
   b.drawing.tool = penTool({ lineWidth, strokeStyle: "#111111" });
   b.drag(...points);
@@ -137,7 +135,6 @@ describe("the part eraser on a line", () => {
     expect(changed(before, after, far, halfAPixelOnAnEdge)).toBe(0);
     let inked = 0;
     for (let i = 0; i < before.data.length; i += 4) if ((before.data[i] as number) < 128) inked++;
-    // Up to this share of the inked pixels may differ by more than one channel threshold
     const shareThatBrowsersDrawDifferently = 0.15;
     console.log(
       `part eraser, ${name}: ${changed(before, after, far)} of ${inked} inked pixels differ away from the eraser`,
@@ -203,7 +200,6 @@ describe("the part eraser on an outline of straight lines", () => {
     ]);
     expect(isWhite(b.pixel(300, 175))).toBe(true);
     expect(isBlack(b.pixel(100, 100))).toBe(true);
-    // The outer edge of the join at the first corner
     expect(isBlack(b.pixel(100 - 2, 100 - 2))).toBe(true);
   });
 
@@ -244,7 +240,6 @@ describe("the part eraser on a curve", () => {
     [300, 380],
   ];
 
-  /** Every part is on the curve the line had, and clear of the circle of the eraser. */
   function expectTheRestIsTheSameCurve(d: string, ds: string[]): void {
     const original = sampledLines(d, 4000);
     let parts = 0;
@@ -561,7 +556,6 @@ describe("the part eraser keeps the order of the shapes", () => {
     expectOrder(b, after);
     expect(isWhite(b.colorAt(after, 300, LINE_Y))).toBe(true);
 
-    // Saved and loaded: the order and the picture are the same
     const again = board(null, { data: JSON.parse(JSON.stringify(b.drawing.toJSON())) });
     expect(again.ds()).toEqual(b.ds());
     expectOrder(again, again.image());
@@ -600,7 +594,6 @@ describe("the part eraser and the rest of the drawing", () => {
     const changes = b.changes();
     b.down([400, LINE_Y - 30]);
     b.move([400, LINE_Y + 30]);
-    // drawing.get shows the drawing as the canvas does, with the cut that is still a draft
     expect(b.changes()).toBe(changes);
     expect(isWhite(b.pixel(400, LINE_Y))).toBe(true);
     b.drawing.cancel();

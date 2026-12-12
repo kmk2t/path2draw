@@ -1,8 +1,3 @@
-/**
- * The work of a speed test, which the reference work has to be like, or a slow machine is not slow by the same ratio:
- * `shapes` walks a few thousand shapes (lists, Set and WeakMap lookups, bounding boxes), cuts and copies arrays, and
- * asks the canvas whether a point is on a path; `dom` makes, changes and lays out the rows of a list.
- */
 export type WorkKind = "shapes" | "dom";
 
 type BrowserName = "chromium" | "webkit" | "firefox";
@@ -175,13 +170,10 @@ function minMsOf(runs: number, fn: () => unknown): number {
 }
 
 export interface Machine {
-  /** The time the reference work takes here, now, in ms: on the development machine, the number of REFERENCE_MS_ON_DEV_MACHINE */
   referenceMs: number;
-  /** How many times slower than the development machine this one is now (1 at the fastest) */
   slowness: number;
 }
 
-/** Times the reference work of `kind` (after one run to warm it up). */
 export function machineNow(kind: WorkKind): Machine {
   const onDevMachine = REFERENCE_MS_ON_DEV_MACHINE[kind][browserName()];
   if (onDevMachine === undefined) {
@@ -194,7 +186,6 @@ export function machineNow(kind: WorkKind): Machine {
   return { referenceMs, slowness: Math.max(1, referenceMs / onDevMachine) };
 }
 
-/** For the log: the reference time is there to set REFERENCE_MS_ON_DEV_MACHINE from. */
 export function describeMachine({ referenceMs, slowness }: Machine): string {
   return `a machine ${slowness.toFixed(2)} times slower than the development machine (reference ${referenceMs.toFixed(1)}ms)`;
 }
@@ -204,7 +195,6 @@ export interface Spread {
   p95: number;
 }
 
-/** The median and the 95th percentile (not the maximum: one sample in a hundred can be stalled by something else) */
 function spreadOf(times: readonly number[]): Spread {
   const sorted = [...times].sort((a, b) => a - b);
   return {
@@ -213,26 +203,13 @@ function spreadOf(times: readonly number[]): Spread {
   };
 }
 
-/** The limits a round has to be within, in ms on the development machine; one that is left out is not judged. */
 export interface RoundLimits {
   median?: number;
   p95?: number;
 }
 
-/**
- * A move of a tool over a large drawing, in ms on the development machine. The 95th percentile has to fit in a frame
- * (16 ms): that is the promise, and it is the number a stall on a busy runner moves, so it is not tightened.
- * The median is what catches slow code, which is slow on every move: a move takes 0.6 to 1.0 ms (up to 1.6 ms on a
- * CI runner, as on the development machine), and 4 to 7.5 ms without one of the speed-ups (the bounding boxes of
- * `hit.test`, hit-testing a line only until its first touch).
- */
 export const MOVE_LIMITS = { median: 3, p95: 16 } as const;
 
-/**
- * An update of a list of 100 rows after one change, in ms on the development machine. It has to fit in a frame (16 ms);
- * the limit is lower, to catch slow code: an update takes 0.4 ms, and 6 ms when each row is laid out again (its text
- * set, and its height read, on every change).
- */
 export const ROWS_UPDATE_LIMITS = { median: 3 } as const;
 
 function meanOf(a: Machine, b: Machine): Machine {
@@ -243,16 +220,9 @@ function meanOf(a: Machine, b: Machine): Machine {
 }
 
 export interface Rounds extends Spread {
-  /** What to log: the times as measured, and how slow the machine was */
   report: string;
 }
 
-/**
- * Runs `round` (it returns the time of each of its samples, in ms) up to `rounds` times, and returns the best median
- * and the best 95th percentile of the rounds, as they would be on the development machine: divided by how slow this
- * machine was around that round (the mean of just before and just after it). It stops at the first round within
- * `limits`. One slow round (the runner was busy) does not fail a test; code that is slow is slow in every round.
- */
 export function bestOfRounds(
   kind: WorkKind,
   rounds: number,

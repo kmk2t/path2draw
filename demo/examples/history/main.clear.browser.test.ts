@@ -6,7 +6,6 @@ describe("the page history, Clear and the buttons", () => {
   it("keeps the buttons and the hint right: Clear is one undo step, and nothing to undo is harmless", async () => {
     const canvas = openPage(html) as HTMLCanvasElement;
     await import("./main.ts");
-    // undo, redo, clear disabled, hint hidden
     const state = () => [
       button("undo").disabled,
       button("redo").disabled,
@@ -18,8 +17,8 @@ describe("the page history, Clear and the buttons", () => {
     const white = () => rows.map((y) => isWhite(canvas, 200, y));
     await frames();
     expect(state()).toEqual([true, true, true, false]);
-    key({ key: "z", ctrlKey: true }); // nothing to undo
-    key({ key: "y", ctrlKey: true }); // nothing to redo
+    key({ key: "z", ctrlKey: true });
+    key({ key: "y", ctrlKey: true });
     expect(state()).toEqual([true, true, true, false]);
 
     for (const y of rows) {
@@ -36,7 +35,7 @@ describe("the page history, Clear and the buttons", () => {
     expect(white()).toEqual([true, true, true]);
     expect(state()).toEqual([false, true, true, false]);
 
-    button("undo").click(); // one step brings all three back
+    button("undo").click();
     await frames();
     expect(dark()).toEqual([true, true, true]);
     expect(state()).toEqual([false, false, false, true]);

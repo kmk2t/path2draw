@@ -1,11 +1,8 @@
-// What the move tool paints around the selected shape (the dashed frame, the corner handles), seen from
-// the pixels of the canvas of a drawing of path2draw.
 import type { Board, Xy } from "./eraser-board.ts";
 
 export const bluish = ([r, , b]: readonly number[]) => (b as number) - (r as number) > 60;
 export const reddish = ([r, , b]: readonly number[]) => (r as number) - (b as number) > 60;
 
-/** The frame is this many CSS pixels outside the outline of the shape. */
 export const FRAME_GAP_CSS_PX = 4;
 
 export interface Box {
@@ -15,7 +12,6 @@ export interface Box {
   bottom: number;
 }
 
-/** The box of a shape with the width of its line: where its outline ends. */
 export const outlineOf = (box: Box, lineWidth: number): Box => ({
   left: box.left - lineWidth / 2,
   top: box.top - lineWidth / 2,
@@ -23,7 +19,6 @@ export const outlineOf = (box: Box, lineWidth: number): Box => ({
   bottom: box.bottom + lineWidth / 2,
 });
 
-/** Where the frame of the selected shape is: the outline and the gap of 4 CSS pixels. */
 export const frameOf = (b: Board, box: Box, lineWidth: number): Box => {
   const gap = FRAME_GAP_CSS_PX * b.unitsPerPixel;
   const outline = outlineOf(box, lineWidth);
@@ -42,10 +37,6 @@ export const movedBy = (box: Box, dx: number, dy: number): Box => ({
   bottom: box.bottom + dy,
 });
 
-/**
- * Whether the canvas shows a dashed line of the color along the four sides of `box` (units): `true` if it is on
- * every side, `false` if on none, and an error if on some sides only.
- */
 export function dashedFrameAround(b: Board, box: Box, color = bluish): boolean {
   const image = b.image();
   const anyPixelAround = ([x, y]: Xy, sideways = 1): boolean => {
@@ -103,16 +94,10 @@ export function dashedFrameAround(b: Board, box: Box, color = bluish): boolean {
 }
 
 export interface Overlay {
-  /** The line widths of the frames drawn with strokeRect, in CSS pixels. */
   frames: number[];
-  /** The size and the line width of the handles drawn with rect, in CSS pixels. */
   handles: { size: number; lineWidth: number }[];
 }
 
-/**
- * Records what the next paints of the canvas draw with `strokeRect` (the frame) and `rect` (a handle): the context
- * of the canvas is the one the drawing paints with.
- */
 export function recordOverlay(b: Board): Overlay {
   const ctx = b.canvas.getContext("2d") as CanvasRenderingContext2D;
   const cssPx = (units: number) => units * ctx.getTransform().a;

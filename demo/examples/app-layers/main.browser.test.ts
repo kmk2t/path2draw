@@ -9,7 +9,6 @@ import html from "./index.html?raw";
 
 const COLORS = ["#1f2328", "#e03131", "#f08c00", "#2f9e44", "#1c7ed6"];
 
-// A curve and a line: a path that is none of the kinds the list names, so it is "Shape"
 const curveD = (x: number) => `M${x} ${x}Q${x + 30} ${x} ${x + 60} ${x + 40}`;
 
 function setup(shapes = 5, options: DrawingAppOptions = {}) {
@@ -225,7 +224,6 @@ describe("the list of shapes of the app", () => {
 
   it("lets Tab into the list once, at one row, and moves the focus with ↑, ↓, Home and End", async () => {
     const { root, rows, row } = setup();
-    // The control before the list in the tab order
     const tabbable = [
       ...root.querySelectorAll<HTMLElement>("button, input, select, textarea, [tabindex]"),
     ].filter((e) => e.tabIndex >= 0 && !e.matches(":disabled") && e.checkVisibility());
@@ -407,7 +405,6 @@ describe("the list of shapes of the app", () => {
     const rows = [...layers.querySelectorAll(".p2d-layer-row")];
     const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
     later(() => getContext.mockRestore());
-    // The change events run their listeners (the list among them) inside update
     const tenChanges = (): number[] => {
       const times: number[] = [];
       for (let i = 0; i < 10; i++) {
@@ -570,7 +567,6 @@ describe("the list of shapes of the app", () => {
   });
 });
 
-// The page is last: its app stays on the page after the test, and the tests of the parts do not need it
 describe("the page app-layers", () => {
   it("lists the shapes of the page, and its buttons hide, lock and delete them", async () => {
     openPage(html);

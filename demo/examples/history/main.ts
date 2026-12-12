@@ -35,6 +35,6 @@ drawing.watch(() => {
   const empty = drawing.paths.length === 0;
   button("undo").disabled = !drawing.canUndo;
   button("redo").disabled = !drawing.canRedo;
-  button("clear").disabled = empty; // nothing to clear
+  button("clear").disabled = empty;
   hint.hidden = !empty; // "Draw here", until the first stroke
 });

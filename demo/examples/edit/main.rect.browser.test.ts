@@ -38,7 +38,6 @@ const withRect = (d = RECT, inside: XY = [200, 175], unitsPerPixel?: number) => 
   b.tap(inside);
   return b;
 };
-/** Whether a drag from `at` moves a point (and not the whole shape); undoes the drag */
 const grabsAt = (b: Board, [x, y]: XY): boolean => {
   const before = b.d();
   b.drag([x, y], [x + 10, y + 10]);
@@ -55,7 +54,6 @@ const expectEightHandles = (b: Board, why = "") => {
 describe("editTool: a rectangle has 8 handles", () => {
   it("has a handle on each corner and in the middle of each side, however its path data is written", () => {
     expectEightHandles(withRect());
-    // The path data shapeTool writes for a drag from one corner to the other, and other orders
     for (const d of [
       "M300 100L100 100L100 250L300 250Z",
       "M100 250L300 250L300 100L100 100Z",

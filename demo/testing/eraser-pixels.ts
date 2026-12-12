@@ -1,10 +1,8 @@
-// Pixel comparisons for the tests of the part eraser.
 import { expect } from "vitest";
 import { type Board, HEIGHT, WIDTH } from "./eraser-board.ts";
 import { BAD_RATIO_LIMIT, compare, newCanvas, readRaster } from "./pixels.ts";
 import { CHANNEL_THRESHOLD } from "./render/diff.ts";
 
-// The pixels where a test looks, worked out once for each `where` (a test compares the same pixels several times)
 const masks = new WeakMap<(x: number, y: number) => boolean, Uint8Array>();
 function maskOf(where: (x: number, y: number) => boolean, width: number, height: number) {
   let mask = masks.get(where);
@@ -18,7 +16,6 @@ function maskOf(where: (x: number, y: number) => boolean, width: number, height:
   return mask;
 }
 
-/** How many pixels of `where` differ by more than `threshold` in a channel. */
 export function changed(
   a: ImageData,
   b: ImageData,
@@ -38,7 +35,6 @@ export function changed(
   return n;
 }
 
-// Math.hypot only near the edge of the distance: the squares decide the rest the same way
 export const awayFrom =
   (distance: number, ...points: [number, number][]) =>
   (x: number, y: number): boolean =>
@@ -49,7 +45,6 @@ export const awayFrom =
       return Math.hypot(x - px, y - py) > distance;
     });
 
-/** The canvas shows what `toSVG` says. */
 export async function expectSameAsSvg(name: string, b: Board) {
   b.drawing.redraw();
   const onCanvas = readRaster(b.canvas.getContext("2d") as CanvasRenderingContext2D, WIDTH, HEIGHT);

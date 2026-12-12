@@ -7,7 +7,7 @@ import html from "./index.html?raw";
 describe("the page export-and-upload", () => {
   it("gives the file to the page instead of downloading it, and the buttons wait for the upload", async () => {
     const downloaded = vi.spyOn(HTMLAnchorElement.prototype, "click");
-    vi.useFakeTimers({ toFake: ["setTimeout"] }); // the page waits 500 ms for its fake upload
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
     try {
       openPage(html);
       const encoded = stubEncoder();

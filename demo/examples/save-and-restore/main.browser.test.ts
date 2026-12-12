@@ -21,7 +21,6 @@ describe("the page save-and-restore", () => {
     expect(darkAt(canvas, 0.5, 0.5)).toBe(false);
     expect(localStorage.getItem(KEY)).toBeNull();
 
-    // nothing is saved in the middle of a stroke
     fire(canvas, "pointerdown", 0.25, 0.5, {}, WHOLE);
     fire(canvas, "pointermove", 0.5, 0.5, {}, WHOLE);
     expect(localStorage.getItem(KEY)).toBeNull();

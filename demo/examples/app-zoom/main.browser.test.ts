@@ -5,7 +5,6 @@ import { $, frames, key, openPage } from "../../testing/page.ts";
 import { axeViolations } from "../../testing/ui.ts";
 import html from "./index.html?raw";
 
-/** The app with the zoom bar, and its parts. */
 function setup(options: DrawingAppOptions = {}, width = 1000, height = 600) {
   const made = inApp(options, width, height);
   const zoomButton = (name: string) =>
@@ -21,7 +20,6 @@ const wheel = (canvas: HTMLCanvasElement) =>
     new WheelEvent("wheel", { ctrlKey: true, deltaY: -200, bubbles: true, cancelable: true }),
   );
 
-/** Draws a line and selects it, to have the details of a shape in the inspector. */
 async function selectedShape({ app, canvas }: ReturnType<typeof setup>) {
   await stroke(canvas, LINE);
   const path = app.drawing.paths[0] as Path2D;

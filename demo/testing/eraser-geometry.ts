@@ -1,5 +1,3 @@
-// Geometry for the tests of the part eraser: the points of a path, and how far they are from a line.
-
 import { readD } from "./path-d.ts";
 import { newCanvas } from "./pixels.ts";
 
@@ -12,7 +10,6 @@ export function cubicPointAt(cubic: readonly number[], t: number): Xy {
   return [a * n(0) + b * n(2) + d * n(4) + e * n(6), a * n(1) + b * n(3) + d * n(5) + e * n(7)];
 }
 
-/** The lines of path data (one for each `M`), with `perCurve` points on every curve. */
 export function sampledLines(d: string, perCurve: number): Xy[][] {
   const lines: Xy[][] = [];
   let at: Xy = [0, 0];
@@ -50,13 +47,8 @@ export function distanceToLines(p: Xy, lines: Xy[][]): number {
   return nearest;
 }
 
-/** The browser's own hit test of a stroke is off by up to this, on a curve. */
 const HIT_TEST_OF_A_CURVE_IS_OFF_BY_UP_TO = 0.5;
 
-/**
- * Every point of the parts `ds` lies on the outline `d` (as the browser says it, with `isPointInStroke`), and at least
- * `clearance` away from the line the eraser went along.
- */
 export function pointsOnTheOutline(
   d: string,
   ds: readonly string[],

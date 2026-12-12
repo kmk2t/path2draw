@@ -42,7 +42,6 @@ const HELLO_SIZE = { width: 252, height: 104 };
 const PICTURE_SVG_SIZE = "960x640"; // examples/annotate-image/picture.svg
 const RED_PIXELS_OF_A_STROKE = 500;
 const CARD_RATIO = 8 / 5; // aspect-ratio of .card img in examples/index.html
-// The pages of the first part of the list ("Uses"), with a picture each; the others are the features.
 const usagePages = examplePages.filter((name) =>
   existsSync(resolve(examples, name, "preview.png")),
 );

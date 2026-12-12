@@ -13,14 +13,12 @@ describe("the page annotate-image", () => {
     const canvas = appCanvas();
     const box = canvas.getBoundingClientRect();
     expect(box.width / box.height).toBeCloseTo(960 / 640, 1);
-    // the sky of the picture, not the white of an empty drawing
     const [r, g, b] = pixel(canvas, 0.5, 0.02);
     expect(b).toBeGreaterThan(200);
     expect(r).toBeLessThan(200);
     expect(g).toBeGreaterThan(0);
     await drawAcross(canvas, 0.3);
     expect(red(pixel(canvas, 0.5, 0.3))).toBe(true);
-    // the lines are over the picture, which is still there beside them
     expect(pixel(canvas, 0.5, 0.02)).toEqual([r, g, b, 255]);
   });
 });

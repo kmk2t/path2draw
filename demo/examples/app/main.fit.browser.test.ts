@@ -106,10 +106,8 @@ describe("mountDrawingApp with backgroundImage", () => {
     (r as number) < 80 && (g as number) < 80 && (b as number) < 80;
 
   function thePng(encoded: Encoded[], blob: Blob | undefined) {
-    // encoded once: the lines are not made into a PNG of their own first
     expect(encoded).toHaveLength(1);
     const [given] = encoded as [Encoded];
-    // no type is a PNG
     expect(given.type ?? "image/png").toBe("image/png");
     expect(blob).toBe(given.blob);
     return {

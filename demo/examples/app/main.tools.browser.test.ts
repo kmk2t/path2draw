@@ -89,7 +89,7 @@ describe("the line tool of the app", () => {
     const { app, canvas, click, key, names } = mount();
     click(A);
     click(B);
-    click(B); // a double press at the last point
+    click(B);
     click(C);
     expect(app.drawing.paths).toHaveLength(2);
 
@@ -172,7 +172,6 @@ describe("an ellipse and a rounded rectangle with the other tools", () => {
     const { app, canvas } = setup();
     const { width, height } = app.drawing;
     const at = ([x, y]: readonly [number, number]): [number, number] => [x / width, y / height];
-    // The points are units of the drawing, as the sizes of the shapes are
     const drag = (points: readonly [number, number][]) => {
       const [first, ...rest] = points;
       fire(canvas, "pointerdown", at(first as [number, number]));

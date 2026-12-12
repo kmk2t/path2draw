@@ -170,13 +170,6 @@ export function undocumented(model) {
 
 const SITE = "https://kmk2t.github.io/path2draw/examples/";
 
-/**
- * The example pages that use each name, from the imports of their code (the files are read, not run).
- * @param {{ example: string, file: string, text: string, page: boolean }[]} sources the code of the
- *   examples: the folder of the example, the path of the file from docs/reference/, its text, and
- *   whether it is a page of the site
- * @returns {Map<string, { example: string, file: string, page: boolean }[]>} by `<import>:<name>`
- */
 export function exampleUses(sources) {
   const uses = new Map();
   for (const { example, file, text, page } of sources) {
@@ -262,7 +255,6 @@ export function renderEntry(entry, model, links, examples = new Map()) {
   return `${out.filter(Boolean).join("\n\n")}\n`;
 }
 
-/** The parts of the index that `scripts/size-check.mjs` writes (`bun run docs`), in their order. */
 export const SIZE_PARTS = ["size-pages", "size-tools", "size-app-added"];
 
 const SIZE_INTRO =
@@ -272,12 +264,6 @@ const SIZE_TOOLS =
 
 const mark = (part, inside) => `<!-- generated:${part} -->${inside}<!-- /generated:${part} -->`;
 
-/**
- * @param {object[]} entries
- * @param {Map<string, string>} links
- * @param {Record<string, string>} sizes what is between the marks of the size parts now (the numbers
- *   of the last `bun run docs`), kept as it is
- */
 export function renderIndex(entries, links, sizes = {}) {
   const out = [
     "# Every name of path2draw",

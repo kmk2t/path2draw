@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { errorOf, setup, typeInto } from "../../testing/app-inspector-fields.ts";
 
-// The style details of the selected shape: the dash, the line ends and corners, the fill rule
 describe("the style details of the selected shape", () => {
   const opened = () => {
     const t = setup();

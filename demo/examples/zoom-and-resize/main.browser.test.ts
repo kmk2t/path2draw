@@ -8,7 +8,7 @@ describe("the page zoom-and-resize", () => {
     await import("./main.ts");
     expect(button("zoom-out").disabled).toBe(true);
     button("zoom-in").click();
-    button("zoom-in").click(); // 1.5625, around the middle: the view starts at (144, 108)
+    button("zoom-in").click();
     expect(button("reset").textContent).toBe("156%");
     expect(button("zoom-out").disabled).toBe(false);
     await drag(canvas, [
