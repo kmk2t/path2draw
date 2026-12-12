@@ -1,32 +1,35 @@
-# Dependency updates. Their pull requests run only the license check of ci.yml, and dependabot-auto-merge.yml
-# merges the patch and minor ones. Release runs the full CI, so a dependency that breaks something is found there
-# at the latest (CONTRIBUTING.md, "Dependencies").
+# Dependency updates, once a week. dependabot-auto-merge.yml merges the patch and minor ones once the required
+# checks pass. An update of the package.json files and bun.lock only runs the license check of ci.yml and no other
+# CI; the others run all of CI. Release runs the full CI before a tag is made (CONTRIBUTING.md, "Dependencies").
 version: 2
 updates:
-  # The root bun.lock covers every workspace.
   - package-ecosystem: bun
     directory: /
     schedule:
-      interval: monthly
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Tokyo
     # Wait 7 days after a version is published (security updates do not wait).
     cooldown:
       default-days: 7
     groups:
       bun-minor-patch:
         update-types: [minor, patch]
-      # Not merged by itself: a major update may need changes in the code.
       bun-major:
         update-types: [major]
     commit-message:
       prefix: "deps"
 
-  # The workflows and the composite actions of .github/actions/.
   - package-ecosystem: github-actions
     directories:
       - "/"
       - "/.github/actions/*"
     schedule:
-      interval: monthly
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Tokyo
     cooldown:
       default-days: 7
     groups:
