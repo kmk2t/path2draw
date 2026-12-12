@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { transform } from "lightningcss";
+import { bundleLicenses } from "path2draw-testing/bundle-licenses";
 import { defineConfig, type Rolldown, type UserConfig } from "tsdown";
 import manifest from "./package.json" with { type: "json" };
 
@@ -61,6 +62,12 @@ export default defineConfig([
     entry: ENTRIES,
     dts: false,
     plugins: [
+      // The library bundles no other package, so it writes no dist/THIRD-PARTY-LICENSES (pack-check.mjs
+      // checks that). If one comes in, its license is checked against the allowlist, as in the other builds
+      bundleLicenses({
+        allowlist: resolve(import.meta.dirname, "license-allowlist.json"),
+        root: import.meta.dirname,
+      }),
       {
         name: "minified-css-string",
         resolveId(source, importer) {

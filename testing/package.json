@@ -1,20 +1,26 @@
 {
   "name": "path2draw-testing",
   "private": true,
-  "description": "What the tests and the checks of more than one package share: the font of the browser tests, the time limit of the browser tests on CI, and the parts of the docs that are made from the code.",
+  "description": "What the tests, the checks and the builds of more than one package share: the font of the browser tests, the time limit of the browser tests on CI, the parts of the docs that are made from the code, and the check of the licenses of the packages a build bundles.",
   "type": "module",
   "exports": {
     "./fixed-font": "./fixed-font.ts",
     "./e2e-limit-reporter": "./e2e-limit-reporter.mjs",
-    "./generated": "./generated.mjs"
+    "./generated": "./generated.mjs",
+    "./bundle-licenses": "./bundle-licenses.mjs"
   },
   "scripts": {
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
-    "typescript": "7.0.2"
+    "@types/node": "26.6.11",
+    "tsdown": "0.23.7",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
   }
 }

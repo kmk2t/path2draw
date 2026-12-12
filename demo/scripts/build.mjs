@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundleLicenses } from "path2draw-testing/bundle-licenses";
 import { build } from "vite";
-import { examplePages } from "../vite.config.ts";
+import { examplePages, licenseAllowlist } from "../vite.config.ts";
 
 const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(demo, "dist");
@@ -20,6 +21,8 @@ await build({
   configFile: false,
   logLevel: "warn",
   publicDir: false,
+  // The same output folder as the site: its THIRD-PARTY-LICENSES gets what this build bundles too
+  plugins: [bundleLicenses({ allowlist: licenseAllowlist, root: demo, merge: true })],
   build: {
     lib: { entry: mainEntry, formats: ["es"], fileName: () => "path2draw.js" },
     outDir: out,
@@ -49,6 +52,12 @@ for (const page of PAGES) {
 }
 if (!readFileSync(resolve(out, "examples.html"), "utf8").includes('url=./examples/"')) {
   problems.push("examples.html does not send the old address to examples/");
+}
+const licenses = resolve(out, "THIRD-PARTY-LICENSES");
+if (!existsSync(licenses) || !/^path2draw@\S+ \(MIT\)$/m.test(readFileSync(licenses, "utf8"))) {
+  problems.push(
+    "THIRD-PARTY-LICENSES of demo/dist does not list path2draw, which the site bundles",
+  );
 }
 if (importsAnotherFile) problems.push("path2draw.js imports another file");
 if (built.join() !== expected.join()) {

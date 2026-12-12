@@ -52,7 +52,7 @@ jobs:
           fi
           files=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)')
           deps='^(bun\.lock|package\.json|(packages/[^/]+|demo|testing)/package\.json)$'
-          licenses='^(bun\.lock|(.+/)?package\.json|packages/path2draw/(license-allowlist\.json|scripts/check-licenses\.mjs)|\.github/workflows/ci\.yml|\.github/actions/setup-bun/.+)$'
+          licenses='^(bun\.lock|(.+/)?package\.json|packages/path2draw/(license-allowlist\.json|scripts/check-licenses\.mjs)|testing/bundle-licenses\.mjs|\.github/workflows/ci\.yml|\.github/actions/setup-bun/.+)$'
           if [ "$AUTHOR" = "dependabot[bot]" ] && [ -n "$files" ] && ! grep -v -E "$deps" <<< "$files" > /dev/null; then
             echo "An update of Dependabot of the dependencies only: only the licenses are checked"
             echo "full=false" >> "$GITHUB_OUTPUT"

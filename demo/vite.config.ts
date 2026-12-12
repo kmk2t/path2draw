@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { bundleLicenses } from "path2draw-testing/bundle-licenses";
 import { defineConfig } from "vite";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -11,10 +12,15 @@ export const examplePages = readdirSync(examples, { withFileTypes: true })
   .map((entry) => entry.name)
   .sort();
 
+// The site bundles path2draw and the packages of the examples: their licenses are checked against the
+// allowlist of the repository, and their full text goes in dist/THIRD-PARTY-LICENSES
+export const licenseAllowlist = join(root, "../packages/path2draw/license-allowlist.json");
+
 export default defineConfig({
   root,
   // Relative URLs, so the built page works under any path (GitHub Pages serves it under /path2draw/)
   base: "./",
+  plugins: [bundleLicenses({ allowlist: licenseAllowlist, root })],
   build: {
     target: "es2023",
     rollupOptions: {
