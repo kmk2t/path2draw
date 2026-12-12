@@ -1,8 +1,6 @@
 // Checks that the license of every installed package of the workspace is on the allowlist
 // (license-allowlist.json), or is an exception with a reason.
 //   node scripts/check-licenses.mjs
-// It reads all the packages, not only the ones that are not devDependencies: what the command (p2d) and the
-// site bundle are devDependencies too.
 // The name of an exception that ends with "-*" stands for every package whose name starts with what is before the
 // "*": the binaries of a package for each platform, of which a machine installs only some.
 import { execFileSync } from "node:child_process";
