@@ -16,7 +16,6 @@ A whole page for one use, such as annotating an image or React, is in [the examp
 - [Show the eraser as a circle](#show-the-eraser-as-a-circle)
 - [Highlight the selected shape](#highlight-the-selected-shape)
 - [Phones and tablets](#phones-and-tablets)
-- [Strokes that follow the pen pressure](#strokes-that-follow-the-pen-pressure)
 - [Accessibility](#accessibility)
 
 ## Change the color and the width
@@ -392,14 +391,6 @@ The rest of the page is yours. This page is the one of the quick start with the 
 - **Zooming the page.** These settings leave pinch-zoom outside the canvas alone, because people with low vision use it. If your page is a full-screen drawing surface that must never move, add `touch-action: none` to `html` too.
 - **A palm on the screen.** The first touch becomes the stroke, also when it is a palm. `drawing.cancel()` drops the stroke in progress, if you want to offer a way out.
 - **Try it on real devices.** The tests send touch and pen events in desktop browsers; they do not run on phones or tablets.
-
-## Strokes that follow the pen pressure
-
-`penTool` gives each stroke one width (with a pen, from the average pressure of the stroke). For ink that gets wider and thinner along the line, let [perfect-freehand](https://github.com/steveruizok/perfect-freehand) compute the outline of the stroke and add that outline as a filled shape, with a tool of your own built like the one in [Your own tool](api.md#your-own-tool). The example [Pen pressure](https://kmk2t.github.io/path2draw/examples/pen-pressure/) does this in one short script: [its source](../../../demo/examples/pen-pressure/main.ts).
-
-- The stroke is an ordinary shape of the drawing. Undo, the eraser, `moveTool`, `toSVG` and saving all work on it.
-- `size` and the other options of `getStroke` are in drawing units. See the perfect-freehand README for what they do.
-- `perfect-freehand` is a package of its own (MIT, about 2 kB gzipped): `pnpm add perfect-freehand`.
 
 ## Accessibility
 

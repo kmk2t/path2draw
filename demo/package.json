@@ -16,8 +16,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "path2draw": "workspace:*",
-    "perfect-freehand": "1.2.3"
+    "path2draw": "workspace:*"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

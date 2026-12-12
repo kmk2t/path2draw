@@ -59,7 +59,6 @@ One use on each page, in one short script:
 - [Export and upload](https://kmk2t.github.io/path2draw/examples/export-and-upload/) ([source](https://github.com/kmk2t/path2draw/tree/main/demo/examples/export-and-upload)): take the SVG or PNG file in `onExport` instead of the download.
 - [Open in a dialog](https://kmk2t.github.io/path2draw/examples/open-in-dialog/) ([source](https://github.com/kmk2t/path2draw/tree/main/demo/examples/open-in-dialog)): two buttons that open the app in a dialog, full screen or small, and show the drawing after Done.
 - [Zoom and resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](https://github.com/kmk2t/path2draw/tree/main/demo/examples/zoom-and-resize)): zoom with buttons of your own and a pinch, and resize a shape by its corners.
-- [Pen pressure](https://kmk2t.github.io/path2draw/examples/pen-pressure/) ([source](https://github.com/kmk2t/path2draw/tree/main/demo/examples/pen-pressure)): ink that gets wider where the pen presses harder, with the outline of perfect-freehand.
 - [Japanese and dark](https://kmk2t.github.io/path2draw/examples/japanese-dark/) ([source](https://github.com/kmk2t/path2draw/tree/main/demo/examples/japanese-dark)): the app in Japanese and in dark colors.
 
 React, Vue, Svelte (and SSR frameworks such as Next.js, Nuxt, SvelteKit): [examples/react](https://github.com/kmk2t/path2draw/tree/main/demo/examples/react). Shorter snippets: [Recipes](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/recipes.md).
