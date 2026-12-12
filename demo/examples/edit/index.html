@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Edit points · path2draw examples</title>
+    <meta
+      name="description"
+      content="path2draw with editTool: press a shape to move its points, double-click to add or remove one, and fix its path data in a text field."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      #board {
+        display: block;
+        width: min(100%, calc((100dvh - 330px) * 4 / 3));
+        min-width: 280px;
+        aspect-ratio: 4 / 3;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--line);
+        background: #fff;
+      }
+      .editor {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: flex-start;
+        margin-top: 8px;
+      }
+      #d {
+        flex: 1 1 18em;
+        min-height: 4.5em;
+        padding: 8px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+        color: var(--text);
+        font: 0.9em ui-monospace, monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Edit points</h1>
+        <p class="lead">
+          Press a shape to select it, then drag a point to move it. Double-click a point to remove it, or a line to add
+          one. The text field shows the path data of the selected shape, and you can fix it there.
+        </p>
+        <p class="meta">
+          <code>path2draw</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/edit">Source</a>
+        </p>
+      </header>
+      <main>
+        <canvas id="board"></canvas>
+        <div class="editor">
+          <textarea id="d" rows="3" aria-label="Path data of the selected shape" spellcheck="false"></textarea>
+          <button class="button primary" type="button" id="apply">Apply</button>
+        </div>
+        <p id="status" class="status" role="status"></p>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
