@@ -38,6 +38,8 @@ export interface BundledPackage {
   license: string | undefined;
   source?: string | undefined;
   dir: string;
+  /** The names in "dependencies" of its package.json. */
+  dependencies?: string[];
   licenseFiles: string[];
   noticeFiles?: string[];
 }
@@ -49,6 +51,11 @@ export function packageOf(
   file: string,
   cache?: Map<string, Omit<BundledPackage, "licenseFiles" | "noticeFiles"> | undefined>,
 ): Omit<BundledPackage, "licenseFiles" | "noticeFiles"> | undefined;
+export function installedDir(name: string, fromDir: string): string | undefined;
+export function withDependencies<T extends Omit<BundledPackage, "licenseFiles" | "noticeFiles">>(
+  packages: T[],
+  options?: { self?: { dir: string }; cache?: Map<string, unknown> },
+): T[];
 export function textFilesOf(dir: string): { licenses: string[]; notices: string[] };
 export function bundleProblems(
   allowlist: LicenseAllowlist,

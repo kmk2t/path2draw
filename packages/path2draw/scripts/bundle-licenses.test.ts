@@ -23,9 +23,21 @@ const write = (path: string, text: string) => {
 
 const fakePackage = (
   name: string,
-  { license = "MIT" as string | null, licenseFile = true, notice = false } = {},
+  {
+    license = "MIT" as string | null,
+    licenseFile = true,
+    notice = false,
+    dependencies = {} as Record<string, string>,
+  } = {},
 ) => {
-  const manifest = { name, version: "1.2.3", type: "module", main: "index.js", license };
+  const manifest = {
+    name,
+    version: "1.2.3",
+    type: "module",
+    main: "index.js",
+    license,
+    dependencies,
+  };
   if (license === null) delete (manifest as { license?: string | null }).license;
   write(`node_modules/${name}/package.json`, JSON.stringify(manifest));
   write(
@@ -150,6 +162,65 @@ describe.each([
     await expect(failure).rejects.toThrow(
       /no-license@1\.2\.3 \(no license, [^)]*\): its package\.json has no "license"/,
     );
+  });
+
+  it("does not take a file named like a license that holds data or code, such as license-allowlist.json", async () => {
+    fakePackage("with-allowlist");
+    write("node_modules/with-allowlist/license-allowlist.json", '{ "allow": ["MPL-2.0"] }\n');
+    write("node_modules/with-allowlist/notice.js", "export const notice = 1;\n");
+    write("node_modules/with-allowlist/LICENSE-MIT.txt", "MIT text by name\n");
+    appImports("with-allowlist");
+    await buildWith();
+    const text = read("dist/THIRD-PARTY-LICENSES");
+    expect(text).toContain("--- LICENSE ---");
+    expect(text).toContain("--- LICENSE-MIT.txt ---\n\nMIT text by name");
+    expect(text).not.toContain("license-allowlist.json");
+    expect(text).not.toContain("MPL-2.0");
+    expect(text).not.toContain("notice.js");
+  });
+
+  it("counts the installed dependencies of a bundled package, which a prebuilt file may inline", async () => {
+    fakePackage("prebuilt", { dependencies: { inlined: "^1.0.0", "not-installed": "^1.0.0" } });
+    fakePackage("inlined", { license: "Apache-2.0", dependencies: { "inlined-deeper": "^1.0.0" } });
+    fakePackage("inlined-deeper", { license: "GPL-3.0" });
+    appImports("prebuilt");
+    await expect(buildWith()).rejects.toThrow(
+      /inlined-deeper@1\.2\.3 \(GPL-3\.0, in node_modules\/inlined-deeper\): GPL-3\.0 is not on the allowlist/,
+    );
+    fakePackage("inlined-deeper");
+    await buildWith();
+    const text = read("dist/THIRD-PARTY-LICENSES");
+    for (const name of ["prebuilt", "inlined", "inlined-deeper"]) {
+      expect(text).toMatch(new RegExp(`^${name}@1\\.2\\.3 \\(`, "m"));
+    }
+    expect(text).not.toContain("not-installed");
+  });
+
+  it("writes the source as an https URL without a user name", async () => {
+    const repositories = {
+      "src-ssh": "git+ssh://git@github.com/o/ssh.git",
+      "src-scp": "git@github.com:o/scp.git",
+      "src-user": "https://git@github.com/o/user.git",
+      "src-short": "github:o/short",
+      "src-bare": "o/bare",
+    };
+    for (const [name, repository] of Object.entries(repositories)) {
+      fakePackage(name);
+      const path = `node_modules/${name}/package.json`;
+      write(path, JSON.stringify({ ...JSON.parse(read(path)), repository }));
+    }
+    appImports(...Object.keys(repositories));
+    await buildWith();
+    const sources = [...read("dist/THIRD-PARTY-LICENSES").matchAll(/^Source: (.+)$/gm)].map(
+      (m) => m[1],
+    );
+    expect(sources).toEqual([
+      "https://github.com/o/bare",
+      "https://github.com/o/scp",
+      "https://github.com/o/short",
+      "https://github.com/o/ssh",
+      "https://github.com/o/user",
+    ]);
   });
 
   it("takes the license file of a package that has none from the option licenseFiles", async () => {
