@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isAllowed, namesMatch } from "path2draw-testing/bundle-licenses";
+import { isAllowed, namesMatch } from "./bundle-licenses.mjs";
 
 export function licenseProblems({ allow, exceptions = [] }, licenses) {
   const problems = [];

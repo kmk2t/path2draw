@@ -11,7 +11,7 @@
     "lint": "biome check --error-on-warnings . && knip --no-progress && bun run --filter './packages/*' --filter path2draw-demo --filter path2draw-testing lint",
     "format": "biome check --write .",
     "typecheck": "bun run --filter './packages/*' --filter path2draw-demo --filter path2draw-testing typecheck",
-    "test": "bun run --filter './packages/*' --filter path2draw-testing test",
+    "test": "bun run --filter './packages/*' test",
     "test:browser": "bun run --workspaces --if-present test:browser",
     "build": "bun run --filter path2draw build && bun run --filter path2draw build:p2d",
     "api": "bun run --filter path2draw api",

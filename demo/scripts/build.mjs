@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { bundleLicenses } from "path2draw-testing/bundle-licenses";
 import { build } from "vite";
-import { examplePages, licenseAllowlist } from "../vite.config.ts";
+import { examplePages, licensePlugin } from "../vite.config.ts";
 
 const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(demo, "dist");
@@ -21,7 +20,7 @@ await build({
   configFile: false,
   logLevel: "warn",
   publicDir: false,
-  plugins: [bundleLicenses({ allowlist: licenseAllowlist, root: demo, merge: true })],
+  plugins: [licensePlugin({ merge: true })],
   build: {
     lib: { entry: mainEntry, formats: ["es"], fileName: () => "path2draw.js" },
     outDir: out,
