@@ -25,9 +25,6 @@
     "packages/path2draw": {
       "name": "path2draw",
       "version": "0.0.0",
-      "bin": {
-        "p2d": "bin/p2d.js",
-      },
       "devDependencies": {
         "@biomejs/biome": "2.6.10",
         "@microsoft/api-extractor": "7.60.2",

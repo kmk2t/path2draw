@@ -92,7 +92,7 @@ jobs:
   browser-path2draw:
     if: \${{ ${FULL} }}
     runs-on: ubuntu-latest
-  browser-p2d-examples:
+  browser-examples:
     if: \${{ ${FULL} }}
     runs-on: ubuntu-latest
   browser:

@@ -52,7 +52,6 @@ const README_SECTIONS = [
   "## Just drawing, with your own UI",
   "## The full drawing app",
   "## Examples",
-  "## Command line: `p2d`",
   "## Entry points",
   "## Docs",
   "## License",

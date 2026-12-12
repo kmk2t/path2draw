@@ -5,20 +5,9 @@
   "plugins": [
     {
       "path": "../../lint/folder.grit",
-      "includes": [
-        "*/**/*",
-        "!bin/**",
-        "!cli/**",
-        "!docs/**",
-        "!lint/**",
-        "!scripts/**",
-        "!src/**",
-        "!testing/**"
-      ]
+      "includes": ["*/**/*", "!docs/**", "!lint/**", "!scripts/**", "!src/**", "!testing/**"]
     },
-    { "path": "../../lint/json-place.grit", "includes": ["tsconfig.*.json", "!tsconfig.cli.json"] },
-    { "path": "./lint/library-no-cli.grit", "includes": ["src/**"] },
-    { "path": "./lint/cli-uses-entries.grit", "includes": ["cli/**"] },
+    { "path": "../../lint/json-place.grit", "includes": ["tsconfig.*.json"] },
     {
       "path": "./lint/entry-place.grit",
       "includes": [
@@ -35,7 +24,7 @@
   ],
   "overrides": [
     {
-      "includes": ["src/**", "cli/**", "!**/*.test.ts", "!**/*.browser.test.ts", "!**/*.test-d.ts"],
+      "includes": ["src/**", "!**/*.test.ts", "!**/*.browser.test.ts", "!**/*.test-d.ts"],
       "linter": {
         "rules": {
           "correctness": {
@@ -85,24 +74,24 @@
               "level": "error",
               "options": {
                 "deniedGlobals": {
-                  "window": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "document": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "navigator": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "location": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "Path2D": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "DOMMatrix": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "DOMPoint": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "DOMRect": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "OffscreenCanvas": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "HTMLCanvasElement": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "HTMLElement": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "Element": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "Image": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "ImageData": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "createImageBitmap": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "requestAnimationFrame": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "getComputedStyle": "the core of path2draw runs without a DOM (in Node too, for p2d)",
-                  "matchMedia": "the core of path2draw runs without a DOM (in Node too, for p2d)",
+                  "window": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "document": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "navigator": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "location": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "Path2D": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "DOMMatrix": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "DOMPoint": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "DOMRect": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "OffscreenCanvas": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "HTMLCanvasElement": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "HTMLElement": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "Element": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "Image": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "ImageData": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "createImageBitmap": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "requestAnimationFrame": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "getComputedStyle": "the core of path2draw runs without a DOM (it runs in Node too)",
+                  "matchMedia": "the core of path2draw runs without a DOM (it runs in Node too)",
                   "process": "the core of path2draw uses no Node (it runs in the browser too)",
                   "Buffer": "the core of path2draw uses no Node (it runs in the browser too)",
                   "global": "the core of path2draw uses no Node (it runs in the browser too)",

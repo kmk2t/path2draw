@@ -7,6 +7,5 @@
     "unlisted",
     "binaries",
     "unresolved"
-  ],
-  "ignore": ["plugins/rakugaki/scripts/ensure-p2d.test.ts"]
+  ]
 }

@@ -1,9 +1,8 @@
 // The release labels of a pull request: what changed in what path2draw ships between two commits,
 // and whether that is a new feature (new-feature) or breaks what works now (breaking-change).
 // It compares the public surface of the library (docs/reference/surface.md, made by `bun run api`
-// and kept up to date by `bun run api:check`), the exports and bin of package.json, and the
-// options and exit codes of p2d (the tables of the README, made from cli/options.ts and
-// kept up to date by its docs:check). It only reads git: no install, no build.
+// and kept up to date by `bun run api:check`) and the exports and bin of package.json.
+// It only reads git: no install, no build.
 //   node packages/path2draw/scripts/release-labels.mjs <base> <head> [--github]
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
@@ -18,7 +17,6 @@ export const LABELS = [LABEL_FEATURE, LABEL_BREAKING];
 const FILES = {
   surface: "packages/path2draw/docs/reference/surface.md",
   pkg: "packages/path2draw/package.json",
-  readme: "README.md",
 };
 
 const IN = "in";
@@ -151,31 +149,6 @@ export function directions(records) {
   return ways;
 }
 
-/**
- * The options and exit codes of p2d, from the tables of the README.
- * @param {string} readme the text of README.md
- */
-export function readP2d(readme) {
-  const table = (part) => {
-    const m = new RegExp(`<!-- generated:${part} -->([\\s\\S]*?)<!-- /generated:${part} -->`).exec(
-      readme,
-    );
-    if (!m) throw new Error(`README.md has no table ${part}`);
-    return m[1]
-      .split("\n")
-      .filter((line) => line.startsWith("|"))
-      .slice(2)
-      .map((line) => line.split("|")[1]?.trim() ?? "");
-  };
-  const takesValueByOption = new Map();
-  for (const cell of table("p2d-options")) {
-    for (const m of cell.matchAll(/`(-[\w-]+)( [^`]+)?`/g))
-      takesValueByOption.set(m[1], m[2] !== undefined);
-  }
-  const exitCodes = new Set(table("p2d-exit-codes").map(Number));
-  return { options: takesValueByOption, exitCodes };
-}
-
 const has = (dirs, ...ways) => ways.some((w) => dirs.has(w));
 const label = (labels, name, text) => labels.push({ label: name, text });
 
@@ -289,7 +262,7 @@ export function compareSurface(before, after) {
 }
 
 /**
- * Compares the exports and bin of package.json, and the options and exit codes of p2d.
+ * Compares the exports and bin of package.json.
  * @returns {{ label: string | undefined, text: string }[]}
  */
 export function comparePackage(before, after) {
@@ -316,36 +289,14 @@ export function comparePackage(before, after) {
     (name) => label(out, LABEL_FEATURE, `\`${name}\`: a new command`),
     (name) => label(out, LABEL_BREAKING, `\`${name}\`: the command was removed`),
   );
-  const [a, b] = [before.p2d, after.p2d];
-  diff(
-    new Set(a.options.keys()),
-    new Set(b.options.keys()),
-    (name) => label(out, undefined, `\`p2d ${name}\`: a new option (no label)`),
-    (name) => label(out, LABEL_BREAKING, `\`p2d ${name}\`: the option was removed`),
-  );
-  for (const [name, takes] of b.options) {
-    if (a.options.has(name) && a.options.get(name) !== takes) {
-      label(
-        out,
-        LABEL_BREAKING,
-        `\`p2d ${name}\`: ${takes ? "takes a value now" : "takes no value now"}`,
-      );
-    }
-  }
-  diff(
-    a.exitCodes,
-    b.exitCodes,
-    (code) => label(out, LABEL_BREAKING, `\`p2d\`: a new exit code ${code}`),
-    (code) => label(out, LABEL_BREAKING, `\`p2d\`: the exit code ${code} was removed`),
-  );
   return out;
 }
 
 /**
  * The labels from the files of two commits. A commit without the surface page (made before it
  * was added) is not compared for the library: that is said in the notes.
- * @param {{ surface?: string, pkg: string, readme: string }} before the texts of the files
- * @param {{ surface?: string, pkg: string, readme: string }} after
+ * @param {{ surface?: string, pkg: string }} before the texts of the files
+ * @param {{ surface?: string, pkg: string }} after
  * @returns {{ labels: string[], changes: { label: string | undefined, text: string }[],
  *   notes: string[] }}
  */
@@ -359,7 +310,7 @@ export function releaseLabels(before, after) {
   } else {
     changes.push(...compareSurface(parseSurface(before.surface), parseSurface(after.surface)));
   }
-  const side = (files) => ({ pkg: JSON.parse(files.pkg), p2d: readP2d(files.readme) });
+  const side = (files) => ({ pkg: JSON.parse(files.pkg) });
   changes.push(...comparePackage(side(before), side(after)));
   const labels = LABELS.filter((name) => changes.some((c) => c.label === name));
   return { labels, changes, notes };
@@ -376,7 +327,7 @@ export function render({ labels, changes, notes }, title) {
   for (const note of notes) out.push("", `Note: ${note}.`);
   out.push(
     "",
-    "Behaviour, defaults, the output of p2d and the look of the app are not compared: the maintainer reads those at release time.",
+    "Behaviour, defaults and the look of the app are not compared: the maintainer reads those at release time.",
   );
   return `${out.join("\n")}\n`;
 }
@@ -396,10 +347,8 @@ export function readCommit(rev) {
       return undefined;
     }
   };
-  const files = { surface: show(FILES.surface), pkg: show(FILES.pkg), readme: show(FILES.readme) };
-  for (const name of ["pkg", "readme"]) {
-    if (files[name] === undefined) throw new Error(`${rev} has no ${FILES[name]}`);
-  }
+  const files = { surface: show(FILES.surface), pkg: show(FILES.pkg) };
+  if (files.pkg === undefined) throw new Error(`${rev} has no ${FILES.pkg}`);
   return files;
 }
 

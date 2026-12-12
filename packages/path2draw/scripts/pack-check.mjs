@@ -2,7 +2,7 @@
 // package.json, installs the tarball in an empty folder outside the repo, and imports the entries.
 //   node scripts/pack-check.mjs [<work folder (empty or missing)>]
 // Without an argument it uses a new temporary folder.
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
@@ -21,7 +21,6 @@ import {
   checkPublishedManifest,
   checkTarballBinaries,
   checkTarballTests,
-  checkThirdPartyLicenses,
 } from "./pack-policy.mjs";
 import { packForPublish } from "./pack-publish.mjs";
 
@@ -43,14 +42,11 @@ let ok = true;
 
 const tgz = packForPublish(root, packs);
 const files = run("tar", ["-tzf", tgz]).split("\n").filter(Boolean);
-const allowed = /^package\/(dist\/.+|bin\/p2d\.js|README\.md|LICENSE|package\.json)$/;
-const P2D_FILES = ["cli.js", "index.html"];
+const allowed = /^package\/(dist\/.+|README\.md|LICENSE|package\.json)$/;
 for (const must of [
   "package/README.md",
   "package/LICENSE",
   "package/package.json",
-  "package/bin/p2d.js",
-  ...P2D_FILES.map((file) => `package/dist/p2d/${file}`),
   ...["index", "ui"].flatMap((entry) => [`package/dist/${entry}.js`, `package/dist/${entry}.d.ts`]),
 ]) {
   if (!files.includes(must)) {
@@ -80,24 +76,6 @@ for (const p of files) console.log(`  ${p}`);
 const unpacked = resolve(work, "unpacked");
 mkdirSync(unpacked);
 run("tar", ["-xzf", tgz, "-C", unpacked]);
-const { version } = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
-const p2d = (args) =>
-  spawnSync(process.execPath, ["package/bin/p2d.js", ...args], { cwd: unpacked, encoding: "utf8" });
-const versionRun = p2d(["--version"]);
-if (versionRun.status !== 0 || versionRun.stdout !== `${version}\n`) {
-  ok = false;
-  console.error(
-    `NG p2d --version: exit ${versionRun.status}, ${JSON.stringify(versionRun.stdout)} (expected ${version})`,
-  );
-}
-const drawRun = p2d(["--timeout", "1"]);
-if (drawRun.status !== 124 || !/^url=http:\/\/[\d.]+:\d+\/\?t=/m.test(drawRun.stderr)) {
-  ok = false;
-  console.error(`NG p2d --timeout 1: exit ${drawRun.status} (expected 124)\n${drawRun.stderr}`);
-}
-console.log(
-  `p2d runs from the unpacked tarball: --version ${version}, --timeout 1 exits 124 with url=`,
-);
 
 const home = homedir();
 const absolute = /\/Users\/|\/home\/|[A-Z]:\\Users\\/;
@@ -108,13 +86,6 @@ for (const problem of [
 ]) {
   ok = false;
   console.error(`NG ${problem}`);
-}
-const thirdPartyPath = resolve(unpacked, "package/dist/p2d/THIRD-PARTY-LICENSES");
-if (existsSync(thirdPartyPath)) {
-  for (const problem of checkThirdPartyLicenses(readFileSync(thirdPartyPath, "utf8"))) {
-    ok = false;
-    console.error(`NG ${problem}`);
-  }
 }
 const packedPkg = JSON.parse(readFileSync(resolve(unpacked, "package/package.json"), "utf8"));
 for (const problem of [

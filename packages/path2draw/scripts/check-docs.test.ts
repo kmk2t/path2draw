@@ -30,12 +30,6 @@ See [the site](https://kmk2t.github.io/path2draw/) and [install](packages/path2d
 
 - [basic](https://kmk2t.github.io/path2draw/examples/basic/) ([source](demo/examples/basic))
 
-## Command line: \`p2d\`
-
-\`\`\`sh
-p2d
-\`\`\`
-
 ## Entry points
 
 ## Docs

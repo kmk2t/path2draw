@@ -18,7 +18,7 @@ const ENTRY_FILES = new Set(
 
 const shared: UserConfig = {
   format: "esm",
-  clean: ["dist/*", "!dist/p2d"],
+  clean: ["dist/*"],
   // tsconfig.json is for the typecheck (its paths point path2draw at src/); the build needs none of it
   tsconfig: false,
   fixedExtension: false,

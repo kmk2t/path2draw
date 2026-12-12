@@ -18,15 +18,15 @@ describe("checkTarballBinaries", () => {
     expect(
       checkTarballBinaries([
         { path: "package/dist/index.js", bytes: encode("export const x = 1;\n") },
-        { path: "package/dist/p2d/cli.js", bytes: encode("#!/usr/bin/env node\n") },
-        { path: "package/dist/p2d/index.html", bytes: encode("<!doctype html>") },
-        { path: "package/dist/p2d/THIRD-PARTY-LICENSES", bytes: encode("MIT") },
+        { path: "package/dist/cli.js", bytes: encode("#!/usr/bin/env node\n") },
+        { path: "package/dist/index.html", bytes: encode("<!doctype html>") },
+        { path: "package/dist/THIRD-PARTY-LICENSES", bytes: encode("MIT") },
       ]),
     ).toEqual([]);
   });
 
   it.each([
-    "package/dist/p2d/resvg.wasm",
+    "package/dist/resvg.wasm",
     "package/dist/addon.node",
     "package/dist/libfoo.so",
     "package/dist/libfoo.so.1",
@@ -101,9 +101,8 @@ describe("checkTarballTests", () => {
           "package/dist/index.js",
           "package/dist/index.d.ts",
           "package/dist/ui.js",
-          "package/dist/p2d/cli.js",
-          "package/dist/p2d/index.html",
-          "package/bin/p2d.js",
+          "package/dist/cli.js",
+          "package/dist/index.html",
           "package/package.json",
         ].map((path) => ({ path })),
       ),
@@ -145,8 +144,8 @@ describe("publishedManifest and checkPublishedManifest", () => {
     name: "path2draw",
     version: "0.0.0",
     exports: { ".": "./dist/index.js" },
-    bin: { p2d: "bin/p2d.js" },
-    scripts: { prepack: "node scripts/p2d-assemble.mjs --check" },
+    bin: { draw: "bin/draw.js" },
+    scripts: { build: "tsdown" },
     devDependencies: { "some-workspace-package": "workspace:*", vitest: "5.1.2" },
     devEngines: { runtime: { name: "node", version: ">=24" } },
     publishConfig: { access: "public", provenance: true },

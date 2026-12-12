@@ -75,9 +75,6 @@ jobs:
         run: bun run licenses:check
       - if: steps.changes.outputs.full == 'true'
         run: bun run lint
-      # The check of the Claude Code plugin runs here only, not in the lint of path2draw, which Publish runs.
-      - if: steps.changes.outputs.full == 'true'
-        run: node packages/path2draw/scripts/plugin-check.mjs
       - if: steps.changes.outputs.full == 'true'
         run: bun run build
       - if: steps.changes.outputs.full == 'true'
@@ -138,8 +135,8 @@ jobs:
           path: packages/path2draw/__diff__
           if-no-files-found: ignore
 
-  browser-p2d-examples:
-    name: browser and end-to-end tests of p2d, and the examples (Chromium, WebKit)
+  browser-examples:
+    name: the examples (Chromium, WebKit)
     if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -152,23 +149,7 @@ jobs:
       - uses: ./.github/actions/setup-playwright
         with:
           browsers: chromium-headless-shell webkit
-      - run: bun run build
-      - name: The browser and end-to-end tests of p2d
-        run: bun run --filter path2draw test:cli:browser
-        env:
-          E2E_BUDGET_FIXED_SECONDS: 10
-          E2E_BUDGET_SECONDS_PER_TEST: 2.4
-          E2E_TEST_LIMIT_SECONDS: 15
-          E2E_FILE_LIMIT_SECONDS: 20
-        timeout-minutes: 3
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: browser-diff
-          path: packages/*/__diff__
-          if-no-files-found: ignore
       - name: The check of the examples (the test:browser of demo), taking their pictures
-        if: success() || failure()
         run: bun run --filter path2draw-demo examples:shots "$RUNNER_TEMP/shots"
         timeout-minutes: 4
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -182,7 +163,7 @@ jobs:
   # The required check of main keeps its name
   browser:
     name: browser tests (Chromium, WebKit, Firefox)
-    needs: [browser-path2draw, browser-p2d-examples]
+    needs: [browser-path2draw, browser-examples]
     if: ${{ !cancelled() && (inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 2

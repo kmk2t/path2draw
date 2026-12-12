@@ -9,7 +9,7 @@ yarn add path2draw
 bun add path2draw
 ```
 
-**Requirements:** `path2draw` is an **ESM-only, browser-only** library (intended for bundlers or `<script type="module">` imports; it has no CommonJS build or server-side canvas entry). The bundled **`p2d` CLI** requires **Node.js 22 or newer** with zero runtime dependencies (contributing to this workspace requires **Node.js 24+** and Bun).
+**Requirements:** `path2draw` is an **ESM-only, browser-only** library (intended for bundlers or `<script type="module">` imports; it has no CommonJS build or server-side canvas entry). Contributing to this workspace requires **Node.js 24+** and Bun.
 
 **0.x: the API may change between releases.** Pin the version. [CHANGELOG.md](../CHANGELOG.md) says what changed in each one.
 
@@ -18,7 +18,6 @@ To try path2draw without a bundler or package install, a page can import the one
 - [Where it comes from](#where-it-comes-from)
 - [pnpm's minimumReleaseAge](#pnpms-minimumreleaseage)
 - [The release file](#the-release-file)
-- [The p2d command](#the-p2d-command)
 - [When the install fails](#when-the-install-fails)
 
 ## Where it comes from
@@ -46,17 +45,6 @@ bun add https://github.com/kmk2t/path2draw/releases/download/v0.0.3/path2draw-0.
 ```
 
 The name of the package is still `path2draw`, so the imports are the same. The URL is kept in your `package.json` and lockfile. To update, run the command again with the new version in both places of the URL. If it fails with 404, check that the version exists on the releases page and that the file name has the same version as the tag.
-
-## The p2d command
-
-The package has the command `p2d` (see its manual, [p2d.md](p2d.md)). Install it globally to run it from anywhere:
-
-```sh
-npm install -g path2draw
-p2d --version
-```
-
-`pnpm add -g path2draw` works too. The command needs Node 22 or newer and nothing else.
 
 ## When the install fails
 
