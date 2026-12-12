@@ -30,7 +30,7 @@ How a screen or a diagram should look is hard to put into words. When an agent r
 
 ### Licenses
 
-`p2d` bundles path2draw and nothing else. path2draw ships it, so the MIT permission notice and copyright notice that travel with it are the `LICENSE` of the package, and there is no `THIRD-PARTY-LICENSES`. rakugaki uses the repository's MIT [LICENSE](../../../LICENSE).
+`p2d` bundles path2draw and nothing else. path2draw is MIT, and the MIT permission notice and copyright notice must travel with what is distributed, so `scripts/assemble.mjs` writes `THIRD-PARTY-LICENSES` with its full text next to `dist/index.html`. The check of the bundled licenses (`packages/path2draw/scripts/bundle-licenses.mjs`, in `vite.config.ts` and `tsdown.config.ts`) also counts path2draw as bundled, since rakugaki is another package, and the page's script names that file at its end. rakugaki uses the repository's MIT [LICENSE](../../../LICENSE).
 
 ## How it works
 

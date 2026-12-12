@@ -274,7 +274,7 @@ rakugaki は、ページを開いている間だけ小さな Web サーバーを
 
 ### 謝辞とライセンス
 
-rakugaki は path2draw（描画）を同梱しています。path2draw はこのリポジトリと同じ MIT です。ほかに同梱しているものはありません。
+rakugaki は path2draw（描画）だけを同梱しています。そのライセンスと著作権表示は、ビルドが書き出す `dist/THIRD-PARTY-LICENSES` にあります。
 
 名前の rakugaki は、日本語の「落書き」です。
 

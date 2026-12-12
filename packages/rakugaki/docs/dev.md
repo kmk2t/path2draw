@@ -11,7 +11,7 @@ bun install --frozen-lockfile
 bun run build
 ```
 
-`bun run build` builds path2draw first, then rakugaki: `tsdown` (the CLI), `vite build` (the page) and `packages/rakugaki/scripts/assemble.mjs` (one HTML file in `dist/`), and then copies `dist/` to `packages/path2draw/dist/p2d/` (`build:p2d` of path2draw), where the package's `bin/p2d.js` loads it. `dist/` is not committed. Run `bun run build` again after changing path2draw or rakugaki; the type check and the tests read the built files. To run the build by hand: `node packages/path2draw/bin/p2d.js --open --description "..."` from the root.
+`bun run build` builds path2draw first, then rakugaki: `tsdown` (the CLI), `vite build` (the page) and `packages/rakugaki/scripts/assemble.mjs` (one HTML file and `THIRD-PARTY-LICENSES` in `dist/`), and then copies `dist/` to `packages/path2draw/dist/p2d/` (`build:p2d` of path2draw), where the package's `bin/p2d.js` loads it. `dist/` is not committed. Run `bun run build` again after changing path2draw or rakugaki; the type check and the tests read the built files. To run the build by hand: `node packages/path2draw/bin/p2d.js --open --description "..."` from the root.
 
 The commands below run from `packages/rakugaki` unless they say otherwise.
 

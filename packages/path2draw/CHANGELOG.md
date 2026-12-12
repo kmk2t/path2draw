@@ -6,7 +6,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
-- `p2d`: the page opened on this computer no longer shows a QR code. It still shows the URL to open on a phone, with **Copy URL**. The package no longer has `dist/p2d/THIRD-PARTY-LICENSES`: `p2d` bundles nothing but `path2draw`.
+- `p2d`: the page opened on this computer no longer shows a QR code. It still shows the URL to open on a phone, with **Copy URL**. `p2d` no longer bundles `uqr`, so `dist/p2d/THIRD-PARTY-LICENSES` lists only `path2draw`.
 
 ## [0.0.3] - 2026-12-12
 

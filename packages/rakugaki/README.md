@@ -274,7 +274,7 @@ The demo at the top is recorded from the real command and the real page: `node s
 
 ### Acknowledgements and licenses
 
-rakugaki bundles path2draw (drawing), which is MIT like this repository; nothing else is bundled.
+rakugaki bundles path2draw (drawing) and nothing else. Its license and copyright notice are in `dist/THIRD-PARTY-LICENSES`, which the build writes.
 
 _rakugaki_ (落書き) is Japanese for a doodle.
 

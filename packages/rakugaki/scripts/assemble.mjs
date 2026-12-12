@@ -24,4 +24,12 @@ writeFileSync(
   readFileSync(cliPath, "utf8").replace(/^\/\/ [^\n]*node_modules\/[^\n]*\n/gm, ""),
 );
 
+const licenses = [["path2draw (MIT)", "node_modules/path2draw/LICENSE"]];
+let text = "This package bundles the following software.\n";
+for (const [name, file] of licenses) {
+  const body = readFileSync(join(root, file), "utf8").trimEnd();
+  text += `\n${"=".repeat(60)}\n${name}\n${"=".repeat(60)}\n\n${body}\n`;
+}
+writeFileSync(join(dist, "THIRD-PARTY-LICENSES"), text);
+
 rmSync(web, { recursive: true, force: true });
