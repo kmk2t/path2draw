@@ -1,4 +1,4 @@
-import { type DrawingApp, mountDrawingApp } from "path2draw/ui";
+import { type DrawingApp, mountDrawingApp } from "../../ui.ts";
 import { beyondPage, PAGE_LANDSCAPE, pageOf } from "../paper.ts";
 import { appOptions, imageScale, paperScale } from "./options.ts";
 import { pickLang, TEXT, type Text } from "./text.ts";

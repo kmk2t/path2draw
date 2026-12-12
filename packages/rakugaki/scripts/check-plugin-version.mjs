@@ -40,7 +40,26 @@ function checkMarketplacePluginUnversioned() {
   }
 }
 
+function checkReadmesInstallThePlugin() {
+  for (const readme of ["packages/rakugaki/README.md", "packages/rakugaki/README.ja.md"]) {
+    const readmeText = text(readme);
+    for (const line of [
+      "/plugin marketplace add kmk2t/path2draw\n",
+      "/plugin install rakugaki@path2draw",
+      "claude --plugin-dir plugins/rakugaki",
+      "p2d --open --description",
+    ]) {
+      if (!readmeText.includes(line))
+        errors.push(`${readme} does not have ${JSON.stringify(line)}`);
+    }
+    if (/npx github:|kmk2t\/rakugaki|rakugaki-plugin|dist\/cli\.js/.test(readmeText)) {
+      errors.push(`${readme} installs or runs the command another way than p2d of path2draw`);
+    }
+  }
+}
+
 checkMarketplacePluginUnversioned();
+checkReadmesInstallThePlugin();
 
 if (errors.length > 0) {
   for (const e of errors) console.error(`check-plugin-version: ${e}`);

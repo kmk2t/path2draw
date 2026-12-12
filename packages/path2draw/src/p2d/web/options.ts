@@ -1,5 +1,5 @@
-import { eraserTool } from "path2draw";
-import type { DrawingAppOptions } from "path2draw/ui";
+import { eraserTool } from "../../index.ts";
+import type { DrawingAppOptions } from "../../ui.ts";
 import { PAGE_LANDSCAPE, pageOf } from "../paper.ts";
 import type { Lang, Text } from "./text.ts";
 

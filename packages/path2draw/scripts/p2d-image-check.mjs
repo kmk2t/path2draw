@@ -3,12 +3,12 @@ import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright";
-import { makePng } from "../testing/images.ts";
 import { launchOptions } from "../testing/launch-options.mjs";
+import { makePng } from "../testing/p2d-images.ts";
 
 const folder = resolve(process.argv[2] ?? "image-check");
 mkdirSync(folder, { recursive: true });
-const cli = new URL("../dist/cli.js", import.meta.url).pathname;
+const cli = new URL("../dist/p2d/cli.js", import.meta.url).pathname;
 const work = mkdtempSync(join(tmpdir(), "p2d-image-check-"));
 const browser = await chromium.launch(launchOptions);
 

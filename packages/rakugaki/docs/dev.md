@@ -1,6 +1,6 @@
 # Development notes
 
-How to set up, build and check rakugaki. The design is in [design.md](design.md); usage is in the [README](../README.md).
+How to try the plugin rakugaki and record the pictures of its README. The design is in [design.md](design.md); usage is in the [README](../README.md). The command `p2d` is built, tested and checked in `packages/path2draw` (see [The `p2d` command](../../../CONTRIBUTING.md#the-p2d-command)).
 
 ## Setup
 
@@ -11,18 +11,14 @@ bun install --frozen-lockfile
 bun run build
 ```
 
-`bun run build` builds path2draw first, then rakugaki: `tsdown` (the CLI), `vite build` (the page) and `packages/rakugaki/scripts/assemble.mjs` (one HTML file and `THIRD-PARTY-LICENSES` in `dist/`), and then copies `dist/` to `packages/path2draw/dist/p2d/` (`build:p2d` of path2draw), where the package's `bin/p2d.js` loads it. `dist/` is not committed. Run `bun run build` again after changing path2draw or rakugaki; the type check and the tests read the built files. To run the build by hand: `node packages/path2draw/bin/p2d.js --open --description "..."` from the root.
-
-The commands below run from `packages/rakugaki` unless they say otherwise.
+`bun run build` builds `path2draw`, with `p2d` in its `dist/p2d/`; the scripts here run that `p2d`. To run it by hand: `node packages/path2draw/bin/p2d.js --open --description "..."` from the root.
 
 ## Checks
 
-- From the root, `bun run lint`, `bun run typecheck`, `bun run test` and `bun run test:browser` run every package. In this folder they run rakugaki only (`typecheck` with its `tsconfig.json`). CI on a pull request runs `lint`, `typecheck` and `test` (and the build), not `test:browser`, and you need not run `test:browser` yourself before you open a pull request. It runs in the full CI, which the Release workflow runs before it makes a tag (what fails there is fixed before the release), and on a pull request only when a person adds the label `ci:full`, which an ordinary pull request does not get; see [Contributing](../../../CONTRIBUTING.md).
-- `bun run lint` is Biome and `packages/rakugaki/scripts/check-plugin-version.mjs`: `plugins/rakugaki/.claude-plugin/plugin.json` and the plugin's entry in the root `.claude-plugin/marketplace.json` have no `version` (see [Versions](#versions)), the entry's source is `./plugins/rakugaki`, and the skill runs `p2d --description` and does not use `npx`, the plugin's folder or a version. `bun run pack:check` runs the packed `p2d` alone, without `node_modules` (`--version`, and `--timeout 1` exits with 124 and prints `url=`).
-- `bun run test` runs the `unit` project (always run in full; `src/cli.test.ts` starts the built CLI). `bun run test:browser` runs the `e2e` project (the built CLI and a real browser through Playwright) and the `browser` project; they need Chromium (`bunx playwright install chromium-headless-shell`). A new test file counts as `unit` until it is added to `e2eFiles` in `vitest.config.ts`.
-- The full CI gives rakugaki's `test:browser` a time budget that grows with the number of tests, and a limit for one test and for one file (the root `ci.yml`, job `browser-rakugaki-examples`, step "The browser tests of rakugaki"; the rule and the numbers are in "The time of the browser tests" of the root `CONTRIBUTING.md`). They take about 20 seconds on CI. `tools/testing/e2e-limit-reporter.mjs` of the root (the package `path2draw-testing`, which path2draw uses too) checks them when the variables are set; locally there is no limit. Over a limit the run fails, and the log and the job summary list the tests or files.
-- The options and the exit codes are written once, in `src/options.ts`: the lines of `--help` (`USAGE` is made from them), and the text of the tables in English and in Japanese. `bun run docs` (`scripts/docs.mjs`) writes the tables of options and exit codes into the root `README.md`, `README.md` and `README.ja.md` here, and the `settings.json` of Claude Code (from the root `.claude-plugin/marketplace.json`) into them and into `plugins/rakugaki/README.md`; `bun run docs:check`, which CI runs, fails when one of them is out of date. To change an option, change `src/options.ts` and `src/args.ts`, then run `bun run docs` (or `bun run docs` at the root, which does every package). `src/options.test.ts` checks that `parseArgs` takes every option of the list, and `src/options.readme.test.ts` that the READMEs have them.
-- Source maps are not emitted because they would contain local paths.
+- From the root, `bun run lint`, `bun run typecheck` and `bun run test` run every package. In this folder they run rakugaki only.
+- `bun run lint` is Biome and `scripts/check-plugin-version.mjs`: `plugins/rakugaki/.claude-plugin/plugin.json` and the plugin's entry in the root `.claude-plugin/marketplace.json` have no `version` (see [Versions](#versions)), the entry's source is `./plugins/rakugaki`, the skill runs `p2d --description` and does not use `npx`, the plugin's folder or a version, and the READMEs install the plugin from the marketplace and run `p2d`.
+- `bun run test` runs the test of the plugin's hook (`plugins/rakugaki/scripts/ensure-p2d.test.ts`; the plugin cannot hold a test runner of its own).
+- `bun run docs` (`scripts/docs.mjs`) writes the `settings.json` of Claude Code (from the root `.claude-plugin/marketplace.json`) into the root `README.md`, `README.md` and `README.ja.md` here and `plugins/rakugaki/README.md`; `bun run docs:check`, which CI runs, fails when one of them is out of date.
 
 ## Trying the plugin locally
 
@@ -35,32 +31,25 @@ The plugin is `plugins/rakugaki` at the root of the repository: the skill and a 
    - Add a local marketplace: `/plugin marketplace add .`, then `/plugin install rakugaki@path2draw`. When you are done, run `/plugin uninstall rakugaki@path2draw` and `/plugin marketplace remove path2draw`.
 4. Ask for "Let me draw a rough login screen". The skill should run `p2d --description "..."` and read `png=`.
 
-To check non-interactively (something else has to draw): `node scripts/real-check-plugin.mjs` in `packages/rakugaki/` below.
+To check non-interactively (something else has to draw), see [Checking the plugin without a person](#checking-the-plugin-without-a-person).
 
-## Real-device checks
+## Checking the plugin without a person
 
-The scripts of rakugaki are in `packages/rakugaki/scripts/`, next to the `package.json` that runs them; run the commands below from `packages/rakugaki/`.
-
-- `node scripts/real-check-pc.mjs <cli.js> <plain|open> <label> [desktop|portrait|landscape]` starts a built CLI, draws with Playwright, presses Done, and runs `png-stats.mjs` on the PNG. `open` puts a fake `open` on `PATH` to exercise the `--open` path (the real `open` would start your default browser, which Playwright cannot drive). `portrait` and `landscape` emulate a touch phone and also check that the page does not scroll or zoom while drawing.
-- `node scripts/png-stats.mjs <png>...` counts the pixels that are neither the background (the most common color) nor a stroke or its edge (within 3 px of the stroke color): `strayPixels`. If it is not 0, something like a gray band or a diagonal patch got into the picture, and the exit code is 1.
-- `node scripts/real-check-plugin.mjs` runs a nested `claude -p --plugin-dir plugins/rakugaki` with "Let me draw a rough login screen". Playwright draws and presses Done on the page the skill opened (through a fake `open`), and Claude reads the PNG and answers.
-- `node scripts/image-check.mjs <folder>` checks `--image` with screenshots of a made-up page: it marks up a 1440×900 screen and a full page 1280 wide, saves screenshots of the page (whole, zoomed in, the top of the long page and scrolled down) and the `drawing.png` that came back (it runs `p2d` with `--format both`), then times two of the largest pictures (8000×5000 and 2560×15000) from Done until the CLI printed `png=`. It prints the times in milliseconds.
-- On a phone, by hand: run `p2d --description "..." --save <folder>/drawing`, open the `url=` on the phone, draw, press Done, then run `png-stats.mjs` on `drawing.png` from `--save`.
+`node scripts/real-check-plugin.mjs` (from `packages/rakugaki/`) runs a nested `claude -p --plugin-dir plugins/rakugaki` with "Let me draw a rough login screen". Playwright draws and presses Done on the page the skill opened (through a fake `open`), and Claude reads the PNG and answers. The checks of the command itself, by hand and on a phone, are in [The `p2d` command](../../../CONTRIBUTING.md#the-p2d-command).
 
 ## Demo material for the README
 
-The pictures in the README are recorded from the built CLI and the real drawing page, so record them again after the page or the output changes. Both scripts need `bun run build` first, open one headless Chromium and close it when done.
+The pictures in the README are recorded from the built command (the `p2d` that `packages/path2draw` builds) and the real drawing page, so record them again after the page or the output changes. The script needs `bun run build` at the root first, opens one headless Chromium and closes it when done.
 
 - `node scripts/demo-record.mjs [hero] [phone] [social]` (no argument: all three). It draws the sketch in `scripts/demo-sketch.mjs`.
   - `hero` writes `docs/demo.gif`, plus `docs/example.png` and `docs/example.svg` (the files the CLI wrote in that run). The left pane shows the command's real output; only the token is hidden. It needs `ffmpeg`, and it runs the CLI with `TMPDIR=/tmp` so the paths in the picture are short; delete `/tmp/p2d/` afterwards.
-  - `phone` writes `docs/phone.png`: the URL on the PC's page, and the page on a phone-sized touch screen. It sets `P2D_LAN_ADDRESS=192.168.0.12` so the picture does not show a real address (the browser maps that host to `127.0.0.1`). `P2D_LAN_ADDRESS` is read by the built command (`src/cli-bin.ts`) and sets the address that `url=` shows; it is for this, and for a computer whose first address is the wrong one.
+  - `phone` writes `docs/phone.png`: the URL on the PC's page, and the page on a phone-sized touch screen. It sets `P2D_LAN_ADDRESS=192.168.0.12` so the picture does not show a real address (the browser maps that host to `127.0.0.1`). `P2D_LAN_ADDRESS` is read by the built command (`packages/path2draw/src/p2d/cli-bin.ts`) and sets the address that `url=` shows; it is for this, and for a computer whose first address is the wrong one.
   - `social` writes `docs/social-preview.png` (1280×640), a picture for a social preview.
-- `node scripts/page-shots.mjs <folder> [en|ja]` takes screenshots of the page in its main states (empty, drawn, the notice with Undo after Clear, sent) on a desktop (1280×800) and on a touch phone (390×844), for comparing before and after a change.
 - Keep the GIF small (it is under 200 KB): the README loads it for every visitor.
 
 ## Versions
 
-The version in this package's `package.json` is not used (it stays `0.0.0`): `--version` prints the version of `path2draw` (`tsdown.config.ts` builds it in), because that package ships the CLI as `p2d`. That version comes from the release tag: in the repository it is `0.0.0`, so a local build prints `0.0.0`, and the Publish workflow writes the tag's version before it builds ([Releasing](../../../CONTRIBUTING.md#releasing)). The plugin has no version of its own, so Claude Code uses the commit of `main` as its version and every change reaches the people who installed it (with a fixed version, their cache would never change). `plugins/rakugaki/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` have no `version` (`bun run lint` fails if they do). What follows the release is `p2d`: the plugin's hook installs the latest `path2draw` that is published, so a release needs no change to the plugin.
+The version in this package's `package.json` is not used (it stays `0.0.0`): `--version` of `p2d` prints the version of `path2draw`, which builds it in. That version comes from the release tag: in the repository it is `0.0.0`, so a local build prints `0.0.0`, and the Publish workflow writes the tag's version before it builds ([Releasing](../../../CONTRIBUTING.md#releasing)). The plugin has no version of its own, so Claude Code uses the commit of `main` as its version and every change reaches the people who installed it (with a fixed version, their cache would never change). `plugins/rakugaki/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` have no `version` (`bun run lint` fails if they do). What follows the release is `p2d`: the plugin's hook installs the latest `path2draw` that is published, so a release needs no change to the plugin.
 
 ## Releasing
 

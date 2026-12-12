@@ -25,32 +25,21 @@
   },
   "private": true,
   "type": "module",
-  "bin": {
-    "rakugaki": "dist/cli.js"
-  },
-  "files": [
-    "dist"
-  ],
   "scripts": {
-    "build": "tsdown && vite build && node scripts/assemble.mjs",
     "lint": "biome check --error-on-warnings . && node scripts/check-plugin-version.mjs",
     "docs": "node scripts/docs.mjs",
     "docs:check": "node scripts/docs.mjs --check",
     "format": "biome check --write .",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --project unit",
-    "test:browser": "vitest run --project e2e --project browser"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "path2draw": "workspace:*",
     "@types/node": "26.6.11",
-    "@vitest/browser-playwright": "5.1.2",
     "path2draw-testing": "workspace:*",
     "playwright": "1.65.2",
-    "tsdown": "0.23.8",
     "typescript": "7.0.2",
-    "vite": "8.4.1",
     "vitest": "5.1.2"
   },
   "engines": {

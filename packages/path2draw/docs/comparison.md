@@ -23,7 +23,7 @@ How path2draw differs:
 
 ## When to use something else
 
-- **The look of the stroke is the point**: ink whose width changes along the line with the pressure. The pen of path2draw gives a line one width, from its average pressure. Use perfect-freehand, alone or together with path2draw, as in the example [Pen pressure](https://kmk2t.github.io/path2draw/examples/pen-pressure/) ([source](../../../demo/examples/pen-pressure/main.ts)).
+- **The look of the stroke is the point**: ink whose width changes along the line with the pressure. The pen of path2draw gives a line one width, from its average pressure. Use perfect-freehand, alone or together with path2draw.
 - **You only collect signatures.** signature_pad is made for that, and it is smaller.
 - **You need to rotate shapes, to select several at once, or to edit text and images.** path2draw moves a shape, edits its points, resizes it and changes its color or width ([Moving the points of a shape](api.md#moving-the-points-of-a-shape)). Shape editors such as Konva and Fabric.js are made for the rest.
 - **You want a whiteboard with menus, text and collaboration.** Use Excalidraw or tldraw.

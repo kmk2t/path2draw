@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright";
 import { launchOptions } from "../testing/launch-options.mjs";
-import { HOST_FROM_README_EXAMPLE } from "./demo-sketch.mjs";
 
+const HOST_FROM_README_EXAMPLE = "192.168.0.12";
 const [outArg, lang = "en"] = process.argv.slice(2);
-if (!outArg) throw new Error("usage: node scripts/page-shots.mjs <output folder> [en|ja]");
+if (!outArg) throw new Error("usage: node scripts/p2d-page-shots.mjs <output folder> [en|ja]");
 const shots = resolve(outArg);
 mkdirSync(shots, { recursive: true });
 const root = join(import.meta.dirname, "..");
@@ -21,7 +21,7 @@ function startCli(env) {
   const child = spawn(
     process.execPath,
     [
-      join(root, "dist/cli.js"),
+      join(root, "dist/p2d/cli.js"),
       "--save",
       join(work, "drawing"),
       "--timeout",

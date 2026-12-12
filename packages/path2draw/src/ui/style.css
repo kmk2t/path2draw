@@ -274,11 +274,11 @@
     }
 
     .p2d-button:not(
-        :disabled,
-        [aria-disabled="true"],
-        [aria-expanded="true"],
-        [aria-pressed="true"]
-      ):hover,
+      :disabled,
+      [aria-disabled="true"],
+      [aria-expanded="true"],
+      [aria-pressed="true"]
+    ):hover,
     .p2d-tool:hover > .p2d-radio:not(:checked, :disabled) + .p2d-tool-face {
       background: color-mix(in srgb, var(--_p2d-fg) 8%, var(--_p2d-surface));
     }
@@ -2054,11 +2054,11 @@
       .p2d-tool-more:not(:disabled):hover,
       .p2d-menu button:not([aria-checked="true"]):hover,
       .p2d-button:not(
-          :disabled,
-          [aria-disabled="true"],
-          [aria-expanded="true"],
-          [aria-pressed="true"]
-        ):hover,
+        :disabled,
+        [aria-disabled="true"],
+        [aria-expanded="true"],
+        [aria-pressed="true"]
+      ):hover,
       .p2d-tool:hover > .p2d-radio:not(:checked, :disabled) + .p2d-tool-face {
         background: var(--_p2d-bg);
       }

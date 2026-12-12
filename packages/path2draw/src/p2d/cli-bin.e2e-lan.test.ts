@@ -5,9 +5,9 @@ import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Page } from "playwright";
 import { expect, it } from "vitest";
-import { launchOptions } from "../testing/launch-options.mjs";
+import { launchOptions } from "../../testing/launch-options.mjs";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = new URL("../..", import.meta.url).pathname;
 
 const hasLan = Object.values(networkInterfaces()).some((list) =>
   (list ?? []).some((a) => a.family === "IPv4" && !a.internal && !a.address.startsWith("169.254.")),
@@ -32,7 +32,7 @@ async function draw(page: Page): Promise<void> {
 it.skipIf(!hasLan)(
   "the PC screen (127.0.0.1) shows url with Copy URL, the phone screen (the network address) does not, and drawing over the network address works",
   async () => {
-    const cli = join(root, "dist/cli.js");
+    const cli = join(root, "dist/p2d/cli.js");
     if (!existsSync(cli)) throw new Error("run `bun run build` first");
     const out = await mkdtemp(join(tmpdir(), "rakugaki-e2e-lan-"));
     const child = spawn(

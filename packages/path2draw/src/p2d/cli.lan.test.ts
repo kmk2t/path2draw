@@ -3,7 +3,7 @@ import { createServer, request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { makePng, pngHeader } from "../testing/images.ts";
+import { makePng, pngHeader } from "../../testing/p2d-images.ts";
 import { type CliIO, lanAddresses, main } from "./cli.ts";
 
 const SVG =

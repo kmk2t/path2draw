@@ -59,7 +59,6 @@ One use on each page, in one short script:
 - [Export and upload](https://kmk2t.github.io/path2draw/examples/export-and-upload/) ([source](https://github.com/kmk2t/path2draw/tree/main/demo/examples/export-and-upload)): take the SVG or PNG file in `onExport` instead of the download.
 - [Open in a dialog](https://kmk2t.github.io/path2draw/examples/open-in-dialog/) ([source](https://github.com/kmk2t/path2draw/tree/main/demo/examples/open-in-dialog)): two buttons that open the app in a dialog, full screen or small, and show the drawing after Done.
 - [Zoom and resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](https://github.com/kmk2t/path2draw/tree/main/demo/examples/zoom-and-resize)): zoom with buttons of your own and a pinch, and resize a shape by its corners.
-- [Pen pressure](https://kmk2t.github.io/path2draw/examples/pen-pressure/) ([source](https://github.com/kmk2t/path2draw/tree/main/demo/examples/pen-pressure)): ink that gets wider where the pen presses harder, with the outline of perfect-freehand.
 - [Japanese and dark](https://kmk2t.github.io/path2draw/examples/japanese-dark/) ([source](https://github.com/kmk2t/path2draw/tree/main/demo/examples/japanese-dark)): the app in Japanese and in dark colors.
 
 React, Vue, Svelte (and SSR frameworks such as Next.js, Nuxt, SvelteKit): [examples/react](https://github.com/kmk2t/path2draw/tree/main/demo/examples/react). Shorter snippets: [Recipes](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/recipes.md).
@@ -77,7 +76,7 @@ The paper starts at 1280×960. The buttons at the top of the page swap its width
 
 To get feedback on a screen, pass a screenshot: `p2d --open --image shot.png` shows it under the pen, and `png=` is the screenshot with the marks on it (the picture is on your local network while the page is open, like the page itself).
 
-More about installing it: [Install](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/install.md#the-p2d-command).
+More about installing it: [Install](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/install.md#the-p2d-command). The whole manual, with the safety of the page and what to do when the phone cannot open it: [p2d](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/p2d.md).
 
 `p2d [options]` (the same as `p2d --help`):
 
@@ -118,7 +117,7 @@ Standard output has `png=`, `svg=` (the files that were written) and `strokes=`,
 
 The plugin [rakugaki](https://github.com/kmk2t/path2draw/tree/main/plugins/rakugaki#readme) has a skill that runs `p2d` when a drawing says it better than words, and a hook that installs `p2d` from npm and keeps it up to date (it needs npm or pnpm). Add these keys to your user settings, `~/.claude/settings.json`, and start a new session:
 
-<!-- generated:p2d-settings -->
+<!-- generated:rakugaki-settings -->
 
 ```json
 {
@@ -132,7 +131,7 @@ The plugin [rakugaki](https://github.com/kmk2t/path2draw/tree/main/plugins/rakug
 }
 ```
 
-<!-- /generated:p2d-settings -->
+<!-- /generated:rakugaki-settings -->
 
 To let Claude Code run `p2d` without asking each time, also add `"Bash(p2d:*)"` to `permissions.allow` there.
 
