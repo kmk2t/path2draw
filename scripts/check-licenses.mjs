@@ -70,12 +70,25 @@ export function installedFrom(dir) {
 
 const ALLOWLIST = "license-allowlist.json";
 
-/** The folders of the workspaces that the package.json of `root` names, relative to `root` and sorted. */
+/**
+ * The folders of the workspaces that the package.json of `root` names, relative to `root` and sorted. A pattern
+ * that matches no folder with a package.json throws, so a workspace written wrong is not left unchecked.
+ */
 export function workspaceFolders(root) {
   const { workspaces = [] } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-  return [...new Set(workspaces.flatMap((pattern) => globSync(pattern, { cwd: root })))]
-    .filter((folder) => existsSync(join(root, folder, "package.json")))
-    .sort();
+  const patterns = Array.isArray(workspaces) ? workspaces : (workspaces.packages ?? []);
+  const folders = patterns.flatMap((pattern) => {
+    const found = globSync(pattern, { cwd: root }).filter((folder) =>
+      existsSync(join(root, folder, "package.json")),
+    );
+    if (found.length === 0) {
+      throw new Error(
+        `the workspaces of the package.json of the root: ${JSON.stringify(pattern)} matches no folder with a package.json`,
+      );
+    }
+    return found;
+  });
+  return [...new Set(folders)].sort();
 }
 
 /**

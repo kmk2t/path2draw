@@ -11,8 +11,6 @@ import {
   // @ts-expect-error the script has no types
 } from "./check-licenses.mjs";
 
-type Result = { workspace: string; problems: string[]; total: number };
-
 const allowlist = {
   allow: ["MIT", "Apache-2.0"],
   exceptions: [
@@ -198,8 +196,16 @@ describe("checkWorkspaces", () => {
 
   it("passes the license once the allowlist of that workspace allows it", () => {
     write("site/license-allowlist.json", { allow: ["MIT", "GPL-3.0"] });
-    expect(checkWorkspaces(root, licenses).every((r: Result) => r.problems.length === 0)).toBe(
-      true,
+    expect(checkWorkspaces(root, licenses)).toEqual([
+      { workspace: "packages/lib", problems: [], total: 1 },
+      { workspace: "site", problems: [], total: 1 },
+    ]);
+  });
+
+  it("fails a pattern of the workspaces that matches no workspace", () => {
+    write("package.json", { name: "root", private: true, workspaces: ["packages/*", "sitee"] });
+    expect(() => workspaceFolders(root)).toThrow(
+      'the workspaces of the package.json of the root: "sitee" matches no folder with a package.json',
     );
   });
 
