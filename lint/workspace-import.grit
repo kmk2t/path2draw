@@ -3,20 +3,22 @@ language js
 or {
   `import $_ from $source`,
   `import $source`,
-  `export $_ from $source`,
+  JsExport(export_clause=or {
+    JsExportNamedFromClause(source=$source),
+    JsExportFromClause(source=$source)
+  }),
   `import($source)`
-} where {
+} as $dependency where {
   $filename <: r"^.*?/(packages/[^/]+|demo)/(.+)$"($workspace, $inside),
-  not or {
-    and {
-      $workspace <: r"^demo$",
-      $inside <: r"^[^/]+$",
-      $source <: r"^[\"']\.\./scripts/bundle-licenses\.mjs[\"']$"
-    },
-    and {
-      $workspace <: r"^packages/[^/]+$",
-      $inside <: r"^[^/]+$",
-      $source <: r"^[\"']\.\./\.\./scripts/bundle-licenses\.mjs[\"']$"
+  not and {
+    $dependency <: not JsExport(),
+    $inside <: r"^[^/]+$",
+    or {
+      and { $workspace <: r"^demo$", $source <: r"^[\"']\.\./scripts/bundle-licenses\.mjs[\"']$" },
+      and {
+        $workspace <: r"^packages/[^/]+$",
+        $source <: r"^[\"']\.\./\.\./scripts/bundle-licenses\.mjs[\"']$"
+      }
     }
   },
   or {
@@ -28,5 +30,5 @@ or {
     and { $inside <: r"^(?:[^/]+/){5}[^/]+$", $source <: r"^[\"'](?:\.\./){6}.*" },
     and { $inside <: r"^(?:[^/]+/){6}[^/]+$", $source <: r"^[\"'](?:\.\./){7}.*" }
   },
-  register_diagnostic(span=$source, message="This import leaves the workspace of the file (packages/<package>/ or demo/). A workspace imports another one by its name, declared in its package.json (path2draw, path2draw/ui), never with a relative path; a helper that two workspaces need is copied into each, so that each package.json shows all it depends on. The check of the licenses is the exception: the config at the top of a workspace imports scripts/bundle-licenses.mjs of the root, which imports only Node.", severity="error")
+  register_diagnostic(span=$source, message="This relative import or re-export leaves the workspace (packages/<package>/ or demo/). Use a package name or subpath declared by a dependency in package.json (path2draw, path2draw/ui). Copy shared helpers into each workspace so its package.json shows all its dependencies. A file at the top of a workspace may import the root's scripts/bundle-licenses.mjs for license checks.", severity="error")
 }
