@@ -7,8 +7,6 @@ or {
   `import($source)`
 } where {
   $filename <: r"^.*?/(packages/[^/]+|demo)/(.+)$"($workspace, $inside),
-  // The exception: the check of the licenses is in scripts/ of the root, and the config of a workspace (a file
-  // at its top) imports its plugin from there.
   not or {
     and {
       $workspace <: r"^demo$",

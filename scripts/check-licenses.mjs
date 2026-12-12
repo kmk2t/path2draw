@@ -1,7 +1,3 @@
-// Checks, for each workspace of the root package.json, the licenses of the installed packages that the workspace
-// brings in (its package.json, directly or not, devDependencies too) against <workspace>/license-allowlist.json.
-// A workspace without an allowlist fails. What only the root installs is not checked: it builds nothing that ships.
-//   node scripts/check-licenses.mjs
 // The name of an exception that ends with "-*" stands for every package whose name starts with what is before the
 // "*": the binaries of a package for each platform, of which a machine installs only some.
 import { execFileSync } from "node:child_process";
@@ -70,10 +66,6 @@ export function installedFrom(dir) {
 
 const ALLOWLIST = "license-allowlist.json";
 
-/**
- * The folders of the workspaces that the package.json of `root` names, relative to `root` and sorted. A pattern
- * that matches no folder with a package.json throws, so a workspace written wrong is not left unchecked.
- */
 export function workspaceFolders(root) {
   const { workspaces = [] } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   const patterns = Array.isArray(workspaces) ? workspaces : (workspaces.packages ?? []);
@@ -91,11 +83,7 @@ export function workspaceFolders(root) {
   return [...new Set(folders)].sort();
 }
 
-/**
- * Checks each workspace of `root` against its own allowlist. `licenses` is what `bun pm licenses --json` prints
- * at the root: the installed packages of the whole repository, by license.
- */
-export function checkWorkspaces(root, licenses) {
+export function checkWorkspaces(root, bunPmLicenses) {
   return workspaceFolders(root).map((workspace) => {
     const dir = join(root, workspace);
     if (!existsSync(join(dir, ALLOWLIST))) {
@@ -108,7 +96,7 @@ export function checkWorkspaces(root, licenses) {
     const allowlist = JSON.parse(readFileSync(join(dir, ALLOWLIST), "utf8"));
     const ours = installedFrom(dir);
     const own = Object.fromEntries(
-      Object.entries(licenses)
+      Object.entries(bunPmLicenses)
         .map(([license, packages]) => [license, packages.filter((p) => ours.has(p.name))])
         .filter(([, packages]) => packages.length > 0),
     );
