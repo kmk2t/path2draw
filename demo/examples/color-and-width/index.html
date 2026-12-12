@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Colors, widths and fill · path2draw examples</title>
+    <meta
+      name="description"
+      content="Set the color, the line width and the fill of the next shape, and restyle a shape that is already there."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        margin-bottom: 8px;
+      }
+      .toolbar label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .toolbar input[type="color"] {
+        width: 44px;
+        height: 44px;
+        padding: 2px;
+      }
+      #width {
+        width: 8em;
+      }
+      #board {
+        display: block;
+        width: min(100%, calc((100dvh - 260px) * 4 / 3));
+        min-width: 280px;
+        aspect-ratio: 4 / 3;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--line);
+        background: #fff;
+        touch-action: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Colors, widths and fill</h1>
+        <p class="lead">
+          Pick a color and a width, and draw with the Pen or the Rectangle. They apply to the next shape. Restyle
+          changes the last shape instead.
+        </p>
+        <p class="meta">
+          <code>path2draw</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/color-and-width">Source</a>
+        </p>
+      </header>
+      <main>
+        <div class="toolbar">
+          <button class="button" type="button" id="pen" aria-pressed="true">Pen</button>
+          <button class="button" type="button" id="rect" aria-pressed="false">Rectangle</button>
+          <label>Color <input type="color" id="color" value="#1c7ed6" /></label>
+          <label>Width <input type="range" id="width" min="1" max="40" value="4" /></label>
+          <label><input type="checkbox" id="fill" /> Fill</label>
+          <button class="button" type="button" id="restyle">Restyle last</button>
+          <button class="button" type="button" id="undo">Undo</button>
+        </div>
+        <canvas id="board"></canvas>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

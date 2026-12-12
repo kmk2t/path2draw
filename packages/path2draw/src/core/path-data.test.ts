@@ -202,7 +202,7 @@ describe("arc / ellipse → A", () => {
     );
   });
 
-  it("an exact 2π sweep in the reverse direction is a full circle (same as the browser's arc; verified in path-data.browser.test.ts)", () => {
+  it("an exact 2π sweep in the reverse direction is a full circle (same as the browser's arc; verified in the browser tests of the page paths)", () => {
     expect(rec((p) => p.arc(0, 0, 10, 0, Math.PI * 2, true))).toBe(
       "M10 0A10 10 0 0 0 -10 0A10 10 0 0 0 10 0",
     );

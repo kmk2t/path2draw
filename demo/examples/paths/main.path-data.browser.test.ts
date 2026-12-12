@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+// A shape added with a function is drawn as the same picture as the same commands on a canvas or a Path2D.
+import { draw } from "path2draw";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { ARC_BAD_RATIO_LIMIT, compare, newCanvas, readRaster } from "../../testing/pixels.ts";
-import { PathData } from "./path-data.ts";
 
-/** The part of the path commands shared by Path2D, CanvasRenderingContext2D, and PathData */
+/** The part of the path commands shared by Path2D, CanvasRenderingContext2D and the object `add` gives to a function */
 interface PathOps {
   moveTo(x: number, y: number): void;
   lineTo(x: number, y: number): void;
@@ -103,6 +104,9 @@ const cases: Record<string, (p: PathOps) => void> = {
   },
 };
 
+const FILL = "rgba(30,120,220,0.45)";
+const STROKE = "#c0392b";
+
 function strokeAndFill(
   ctx: CanvasRenderingContext2D,
   run: (fillOrStroke: "fill" | "stroke") => void,
@@ -112,8 +116,8 @@ function strokeAndFill(
   ctx.fillRect(0, 0, SIZE, SIZE);
   ctx.lineWidth = 3;
   ctx.lineJoin = "round";
-  ctx.fillStyle = "rgba(30,120,220,0.45)";
-  ctx.strokeStyle = "#c0392b";
+  ctx.fillStyle = FILL;
+  ctx.strokeStyle = STROKE;
   run("fill");
   run("stroke");
 }
@@ -122,18 +126,9 @@ function drawDirect(fn: (p: PathOps) => void) {
   const { ctx } = newCanvas(SIZE, SIZE);
   strokeAndFill(ctx, (op) => {
     ctx.beginPath();
-    fn(ctx); // draw directly with the real ctx.arc / ctx.ellipse / ctx.arcTo / ctx.roundRect
+    fn(ctx); // the real ctx.arc / ctx.ellipse / ctx.arcTo / ctx.roundRect
     ctx[op]();
   });
-  return readRaster(ctx, SIZE, SIZE);
-}
-
-function drawViaPathData(fn: (p: PathOps) => void) {
-  const pd = new PathData();
-  fn(pd as unknown as PathOps);
-  const { ctx } = newCanvas(SIZE, SIZE);
-  const path = new Path2D(pd.toString()); // the real Path2D parses the d from PathData and draws it
-  strokeAndFill(ctx, (op) => ctx[op](path));
   return readRaster(ctx, SIZE, SIZE);
 }
 
@@ -145,12 +140,37 @@ function drawViaRealPath2D(fn: (p: PathOps) => void) {
   return readRaster(ctx, SIZE, SIZE);
 }
 
-describe("PathData conversion matches the real ctx and Path2D", () => {
+function drawViaAdd(fn: (p: PathOps) => void) {
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText = `display:block;width:${SIZE}px;height:${SIZE}px`;
+  document.body.append(canvas);
+  // Drawn by the CPU, as the canvases above
+  canvas.getContext("2d", { willReadFrequently: true });
+  const drawing = draw(canvas, { width: SIZE, height: SIZE, background: "#fff", maxPixelRatio: 1 });
+  onTestFinished(() => {
+    drawing.destroy();
+    canvas.remove();
+  });
+  drawing.add((path) => fn(path as unknown as PathOps), {
+    fillStyle: FILL,
+    strokeStyle: STROKE,
+    lineWidth: 3,
+    lineJoin: "round",
+  });
+  drawing.redraw(); // now, not in the next frame
+  return readRaster(canvas.getContext("2d") as CanvasRenderingContext2D, SIZE, SIZE);
+}
+
+describe("a function given to add draws the same picture as the real ctx and Path2D", () => {
   for (const [name, fn] of Object.entries(cases)) {
     it(name, async () => {
-      const direct = drawDirect(fn);
-      const mine = drawViaPathData(fn);
-      const r = await compare(`path-data.${name}.vs-ctx`, direct, mine, ARC_BAD_RATIO_LIMIT);
+      const mine = drawViaAdd(fn);
+      const r = await compare(
+        `path-data.${name}.vs-ctx`,
+        drawDirect(fn),
+        mine,
+        ARC_BAD_RATIO_LIMIT,
+      );
       expect(r.ratio, r.message).toBeLessThan(ARC_BAD_RATIO_LIMIT);
       // also matches the real Path2D given the same commands
       const r2 = await compare(
@@ -165,7 +185,7 @@ describe("PathData conversion matches the real ctx and Path2D", () => {
 
   it("the comparison itself works (a different arc exceeds the threshold)", async () => {
     const a = drawDirect((p) => p.arc(100, 100, 60, 0, PI / 2));
-    const b = drawViaPathData((p) => p.arc(100, 100, 60, 0, PI / 2, true));
+    const b = drawViaAdd((p) => p.arc(100, 100, 60, 0, PI / 2, true));
     const r = await compare("sanity", a, b, ARC_BAD_RATIO_LIMIT);
     expect(r.ratio).toBeGreaterThanOrEqual(ARC_BAD_RATIO_LIMIT);
   });
