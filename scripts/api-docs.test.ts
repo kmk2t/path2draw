@@ -173,6 +173,32 @@ describe("the pages of docs/reference/ (api-docs.mjs)", () => {
     expect(index).toContain("Types: [`Options`](pad.md#options), [`Pad`](pad.md#pad)");
     expect(index).toContain("Constants: [`words`](pad.md#words)");
   });
+
+  it("ends with the size, keeping what size-check.mjs wrote between the marks", () => {
+    const index: string = renderIndex([{ ...entry, model }], links, {
+      "size-pages": "\n\n| a |\n\n",
+      "size-app-added": "36 kB",
+    });
+    expect(index).toContain("## Size");
+    expect(index).toContain(
+      "<!-- generated:size-pages -->\n\n| a |\n\n<!-- /generated:size-pages -->",
+    );
+    expect(index).toContain("<!-- generated:size-tools --><!-- /generated:size-tools -->");
+    expect(index).toContain(
+      "adds <!-- generated:size-app-added -->36 kB<!-- /generated:size-app-added --> of gzip",
+    );
+  });
+
+  it("puts the remarks of the entry after its summary", () => {
+    const withRemarks = {
+      ...model,
+      docComment:
+        "/**\n * Draws things.\n *\n * @remarks\n * Keys and layout.\n *\n * @packageDocumentation\n */\n",
+    };
+    const page: string = renderEntry(entry, withRemarks, links);
+    expect(page.indexOf("Draws things.")).toBeLessThan(page.indexOf("Keys and layout."));
+    expect(page.indexOf("Keys and layout.")).toBeLessThan(page.indexOf("```ts"));
+  });
 });
 
 describe("the example pages that use a name (exampleUses)", () => {

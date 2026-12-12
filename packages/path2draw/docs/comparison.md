@@ -1,6 +1,6 @@
 # Compared with other libraries
 
-path2draw is a part. It adds drawing by hand, with undo, to a canvas of your own page. The UI is yours, or the ready-made app of [`path2draw/ui`](ui.md). The libraries below do a different job, and for some needs one of them is the better choice.
+path2draw is a part. It adds drawing by hand, with undo, to a canvas of your own page. The UI is yours, or the ready-made app of [`path2draw/ui`](reference/path2draw-ui.md). The libraries below do a different job, and for some needs one of them is the better choice.
 
 | Library                                                                   | What it is                                                                           | min + gzip                                                               |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
@@ -12,7 +12,7 @@ path2draw is a part. It adds drawing by hand, with undo, to a canvas of your own
 | [Excalidraw](https://github.com/excalidraw/excalidraw) 0.18.1             | A whole whiteboard editor with a hand-drawn style, as a React component              | 352.7 kB                                                                 |
 | [tldraw](https://github.com/tldraw/tldraw) 5.7.0                          | An SDK for infinite-canvas apps in React, with a whiteboard as its default           | 570.6 kB                                                                 |
 
-The sizes of the other libraries are what [bundlephobia](https://bundlephobia.com) reported for the whole package on 2026-12-06. The size of path2draw is for a page with all seven tools; with only the pen and the eraser it is <!-- generated:size-quick-start -->21 kB<!-- /generated:size-quick-start --> ([Size](api.md#size)). A bundler may leave out what you do not use, from any of them. All of them are MIT licensed except tldraw, which has [its own license](https://github.com/tldraw/tldraw/blob/main/LICENSE.md): using it in production needs a license key.
+The sizes of the other libraries are what [bundlephobia](https://bundlephobia.com) reported for the whole package on 2026-12-06. The size of path2draw is for a page with all seven tools; with only the pen and the eraser it is <!-- generated:size-quick-start -->21 kB<!-- /generated:size-quick-start --> ([Size](reference/README.md#size)). A bundler may leave out what you do not use, from any of them. All of them are MIT licensed except tldraw, which has [its own license](https://github.com/tldraw/tldraw/blob/main/LICENSE.md): using it in production needs a license key.
 
 How path2draw differs:
 
@@ -25,7 +25,7 @@ How path2draw differs:
 
 - **The look of the stroke is the point**: ink whose width changes along the line with the pressure. The pen of path2draw gives a line one width, from its average pressure. Use perfect-freehand, alone or together with path2draw.
 - **You only collect signatures.** signature_pad is made for that, and it is smaller.
-- **You need to rotate shapes, to select several at once, or to edit text and images.** path2draw moves a shape, edits its points, resizes it and changes its color or width ([Moving the points of a shape](api.md#moving-the-points-of-a-shape)). Shape editors such as Konva and Fabric.js are made for the rest.
+- **You need to rotate shapes, to select several at once, or to edit text and images.** path2draw moves a shape, edits its points, resizes it and changes its color or width ([`editTool`](reference/path2draw.md#edittool)). Shape editors such as Konva and Fabric.js are made for the rest.
 - **You want a whiteboard with menus, text and collaboration.** Use Excalidraw or tldraw.
 - **You need an eraser that rubs out pixels**, also inside a filled shape. `eraserTool({ part: true })` cuts lines of straight segments, curves, arcs and pen lines, but leaves a fill whole, because every shape stays a path. For a pixel eraser, paint on a plain canvas.
 - **You draw on a server.** path2draw needs a browser (`Path2D`, `PointerEvent`, `canvas`), and has no entry for Node.
@@ -35,4 +35,4 @@ How path2draw differs:
 - **Text, several selected shapes at once, and rotating a shape.**
 - **Loading into a drawing that is already attached.** `data` is an option of `draw`: call `destroy()` and attach again.
 - **Sync** between pages or users. Only single-user local drawing and JSON snapshots (`drawing.toJSON()`) exist.
-- **A stable scene format.** Only what `drawing.toJSON()` saves is promised to stay readable ([Saved data](api.md#saved-data)); use it as an opaque value.
+- **A stable scene format.** Only what `drawing.toJSON()` saves is promised to stay readable ([`DrawingData`](reference/path2draw.md#drawingdata)); use it as an opaque value.

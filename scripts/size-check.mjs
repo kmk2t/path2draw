@@ -301,7 +301,7 @@ const sizeOf = (start) => {
 const added = (start, base) => roundedForDocs(sizeOf(start).gzip - sizeOf(base).gzip);
 
 const DOCS = {
-  "docs/api.md": {
+  "docs/reference/README.md": {
     "size-pages": markdownTable([
       ["Page", "Minified", "Gzip"],
       ...[
@@ -338,8 +338,8 @@ const DOCS = {
         `+${added("five tools", "four tools, without")}`,
       ],
     ]),
+    "size-app-added": added("path2draw/ui (mount", "all tools"),
   },
-  "docs/ui.md": { "size-app-added": added("path2draw/ui (mount", "all tools") },
   "docs/comparison.md": {
     "size-all-tools": roundedForDocs(sizeOf("all tools").gzip),
     "size-quick-start": roundedForDocs(sizeOf("quick start").gzip),

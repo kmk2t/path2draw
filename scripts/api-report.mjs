@@ -9,7 +9,14 @@ import {
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Extractor, ExtractorConfig } from "@microsoft/api-extractor";
-import { collectLinks, exampleUses, renderEntry, renderIndex, undocumented } from "./api-docs.mjs";
+import {
+  collectLinks,
+  exampleUses,
+  renderEntry,
+  renderIndex,
+  SIZE_PARTS,
+  undocumented,
+} from "./api-docs.mjs";
 import { renderSurface, SURFACE_PAGE } from "./api-surface.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -171,7 +178,19 @@ const examples = exampleUses(
     ),
 );
 const pages = new Map(targets.map((t) => [t.page, renderEntry(t, t.model, links, examples)]));
-pages.set("README.md", renderIndex(targets, links));
+// The sizes in the index are written by size-check.mjs (bun run docs): keep what is there.
+const indexNow = existsSync(resolve(pagesDir, "README.md"))
+  ? readFileSync(resolve(pagesDir, "README.md"), "utf8")
+  : "";
+const sizes = Object.fromEntries(
+  SIZE_PARTS.map((part) => [
+    part,
+    new RegExp(`<!-- generated:${part} -->([\\s\\S]*?)<!-- /generated:${part} -->`).exec(
+      indexNow,
+    )?.[1] ?? "",
+  ]),
+);
+pages.set("README.md", renderIndex(targets, links, sizes));
 pages.set(SURFACE_PAGE, renderSurface(targets));
 
 const onDisk = readdirSync(pagesDir).filter((file) => file.endsWith(".md"));

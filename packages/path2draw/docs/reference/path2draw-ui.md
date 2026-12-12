@@ -7,6 +7,29 @@ The whole drawing app in one call, its CSS included, with `mountDrawingApp` or
 `openDrawingAppDialog` opens it in a dialog. Their options turn the parts on and off and take the
 changes and the files. The drawing itself is the one of `path2draw`.
 
+It is an entry of the same package as `path2draw`, so there is nothing more to install, and a
+page that imports only `path2draw` carries none of it. The app has nine tools, colors and
+widths, Undo and Redo, the list of shapes with the details of the selected one, SVG and PNG, the
+keys, and its CSS. Because it picks its tools by name, all nine are always in it.
+
+Browsers. The app runs in Chrome 114, Edge 114, Firefox 125 and Safari 17.0, where container
+queries, `color-mix()` and the Popover API all exist together; the drawing API of `path2draw`
+itself supports older browsers. In older browsers that lack these features, container queries
+fall back to the narrow layout, `color-mix()` falls back to solid surface and border colors,
+and the tool, color and export menus fall back to a fixed-positioned panel instead of calling
+the Popover API. CSS anchor positioning is used where supported, with viewport-clamped
+positioning elsewhere.
+
+The app puts its CSS into the document (or the shadow root) of the container once, as a
+constructed style sheet, or as a `<style>` element in a browser without them (Safari before
+16.4). A Content Security Policy of `style-src 'self'` does not stop the constructed style sheet;
+only the `<style>` element of an older Safari needs `style-src 'unsafe-inline'`. All built-in
+icons are created with `document.createElementNS` rather than `innerHTML`, so the default app
+works under Strict Trusted Types (`require-trusted-types-for 'script'`). When adding a custom
+tool under Trusted Types, pass `icon: () => SVGElement` instead of an SVG string. Importing the
+entry at module top level does not touch browser globals, so SSR frameworks can import it as
+long as the functions are only called on the client.
+
 ```ts
 import { … } from "path2draw/ui";
 ```
@@ -18,7 +41,7 @@ import { … } from "path2draw/ui";
 
 | Types | |
 | --- | --- |
-| [`AppTool`](#apptool) | A tool of the toolbar, as `tools` takes it. |
+| [`AppTool`](#apptool) | A tool of the toolbar, as [`DrawingAppOptions.tools`](#drawingappoptions) takes it. |
 | [`DrawingApp`](#drawingapp) | What [`mountDrawingApp`](#mountdrawingapp) returns. |
 | [`DrawingAppDialogOptions`](#drawingappdialogoptions) | The options of [`openDrawingAppDialog`](#opendrawingappdialog). |
 | [`DrawingAppDialogResult`](#drawingappdialogresult) | What [`openDrawingAppDialog`](#opendrawingappdialog) resolves with after "Done". |
@@ -35,15 +58,85 @@ import { … } from "path2draw/ui";
 function mountDrawingApp(container: Element, options?: DrawingAppOptions): DrawingApp;
 ```
 
-**Examples:** [annotate-image](https://kmk2t.github.io/path2draw/examples/annotate-image/) ([source](../../../../demo/examples/annotate-image/main.ts)), [export-and-upload](https://kmk2t.github.io/path2draw/examples/export-and-upload/) ([source](../../../../demo/examples/export-and-upload/main.ts)), [japanese-dark](https://kmk2t.github.io/path2draw/examples/japanese-dark/) ([source](../../../../demo/examples/japanese-dark/main.ts)), [react](../../../../demo/examples/react/DrawingApp.tsx), [save-and-restore](https://kmk2t.github.io/path2draw/examples/save-and-restore/) ([source](../../../../demo/examples/save-and-restore/main.ts)), [sign-and-send](https://kmk2t.github.io/path2draw/examples/sign-and-send/) ([source](../../../../demo/examples/sign-and-send/main.ts))
+**Examples:** [annotate-image](https://kmk2t.github.io/path2draw/examples/annotate-image/) ([source](../../../../demo/examples/annotate-image/main.ts)), [app](https://kmk2t.github.io/path2draw/examples/app/) ([source](../../../../demo/examples/app/main.ts)), [app-inspector](https://kmk2t.github.io/path2draw/examples/app-inspector/) ([source](../../../../demo/examples/app-inspector/main.ts)), [app-keys](https://kmk2t.github.io/path2draw/examples/app-keys/) ([source](../../../../demo/examples/app-keys/main.ts)), [app-layers](https://kmk2t.github.io/path2draw/examples/app-layers/) ([source](../../../../demo/examples/app-layers/main.ts)), [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [app-toolbar](https://kmk2t.github.io/path2draw/examples/app-toolbar/) ([source](../../../../demo/examples/app-toolbar/main.ts)), [app-zoom](https://kmk2t.github.io/path2draw/examples/app-zoom/) ([source](../../../../demo/examples/app-zoom/main.ts)), [export-and-upload](https://kmk2t.github.io/path2draw/examples/export-and-upload/) ([source](../../../../demo/examples/export-and-upload/main.ts)), [japanese-dark](https://kmk2t.github.io/path2draw/examples/japanese-dark/) ([source](../../../../demo/examples/japanese-dark/main.ts)), [react](../../../../demo/examples/react/DrawingApp.tsx), [save-and-restore](https://kmk2t.github.io/path2draw/examples/save-and-restore/) ([source](../../../../demo/examples/save-and-restore/main.ts)), [sign-and-send](https://kmk2t.github.io/path2draw/examples/sign-and-send/) ([source](../../../../demo/examples/sign-and-send/main.ts))
 
 Adds a whole drawing app to the container, in one call: a canvas, the tools, the colors and the
 widths, Undo, Redo and Clear, Download (SVG and PNG), the list of shapes with the details of the
-selected one, the keys and the CSS. The options
-turn parts off and take the changes and the files. The app fills the container (at least 320px
-high). When the container is 640px wide or more, the tools are on the left and the list of
-shapes on the right; when it is narrower (a phone), the tools are under the canvas and the list
-of shapes opens from the bottom.
+selected one, the keys and the CSS. The options turn parts off and take the changes and the files.
+
+The app fills its container, so give the container a height (without one it gets 320px). For
+`100dvh`, also set `body { margin: 0 }`. It is an entry of the same package as [`draw`](path2draw.md#draw), so
+there is nothing more to install, and a page that imports only `path2draw` carries none of it.
+Changing `drawing.tool`, `drawing.color` or `drawing.lineWidth` of the returned app directly
+leaves the controls out of sync; use [`DrawingApp.tool`](#drawingapptool) and [`DrawingApp.theme`](#drawingapptheme).
+
+Layout. It follows the width of the container, not of the window (a container query), so the app
+fits a column of your page too:
+
+- Narrower than 640px: Undo, Redo, Clear, Download and the button of the list of shapes on top,
+ the canvas, then the tools with the button of the colors and the widths at the end of their row
+ (the tools take a second row when large text, or an app narrower than about 340px, makes them
+ too wide to fit). The panel of the colors and the widths opens above its button. The list of
+ shapes opens as a sheet from the bottom.
+- 640px or wider: the tools and, under them, the button of the colors and the widths in a column
+ on the left, the canvas in the middle, the list of shapes on the right. The panel opens beside
+ its button, over the canvas. The same button closes and opens the list.
+- Low and wide (480px high or less, and at least 1.3 times as wide as high, such as a phone held
+ sideways), at any width: the tools (by their icons; their names stay for screen readers and in
+ their tooltips) and the button of the colors and the widths in a column on the left, the canvas
+ in the middle with the whole height, and Undo, Redo, Clear, Download and the button of the list
+ of shapes in a column on the right. The list of shapes starts closed and opens over the canvas
+ from the right. The app marks this with `data-p2d-low` on its root.
+
+The canvas keeps the aspect ratio of the drawing inside the room it has. "Draw here" shows while
+the drawing is empty. The app keeps clear of the notch of a phone on its sides and at the bottom
+(`env(safe-area-inset-*)`); a page that reaches under the notch (`viewport-fit=cover`) keeps
+clear of it at the top itself.
+
+Accessibility:
+
+- The tools, the colors and the widths are radio buttons in a `<fieldset>` with a `<legend>`:
+ arrow keys move between them, and screen readers say "Pen, 1 of 5". The tools of a slot are one
+ of the five: only the one the slot shows is there. Its ▾ button is named "More shapes", "More
+ erasers" or "More ways to select" (`aria-haspopup="menu"`, `aria-expanded`); the menu is a
+ popover with `role="menu"`, its items are `menuitemradio` with `aria-checked`, and the focus
+ goes to the tool that is showing when it opens and back to the slot when a tool is picked (to
+ ▾ on Escape).
+- The button of the colors and the widths is named "Color and width" (`aria-haspopup="dialog"`,
+ `aria-expanded`); its panel is a popover with `role="dialog"` and the same name, and the focus
+ goes to the color that is picked when it opens. Inside, a radio group ("Line or fill")
+ switches between line color and fill color. The Download button (`aria-haspopup="menu"`) opens
+ a popover with `role="menu"` of two `menuitem`s. Escape in a panel or a menu closes only that,
+ gives the focus back to its button, and leaves a dialog around the app open.
+- Every button that shows only an icon has an `aria-label`, and a `title` that names its key.
+ Hide and Lock are `aria-pressed`; the row of the selected shape is `aria-current`; the button
+ of the sheet has `aria-expanded` and `aria-controls`.
+- The focus shows as a ring (`:focus-visible`). A button is 44px on a touch screen and 32px
+ otherwise. The colors meet WCAG AA, light and dark. The list of shapes is `role="list"`.
+- The sheet of the list of shapes on a narrow screen is a dialog while it is open:
+ `role="dialog"` and `aria-modal`, named by the title of the list. The focus moves to its close
+ button and goes round inside it with Tab, the rest of the app is `inert` (a browser before
+ Chrome 102, Firefox 112 and Safari 15.5 ignores `inert`), and Escape or the close button gives
+ the focus back to the button that opened it.
+- In forced colors (Windows high contrast), the tool that is picked is filled with `Highlight`,
+ the color swatches keep their colors, the width samples are drawn, and the color or width that
+ is picked has a ring.
+- The canvas is an image (`role="img"`) named "Drawing". The list of shapes reads where a moved
+ shape went (`aria-live`). The zoom bar has named buttons (the one that puts the zoom back is
+ "Reset zoom 125%", with the percentage it shows), and the zoom is read aloud (`aria-live`)
+ when it changes.
+- The scroll bars have 32px-wide touch targets on a coarse pointer and stay 12px thick visually;
+ they are hidden from assistive technology.
+- In the details of the color, the slider is named "Color opacity" and reads its value
+ (`aria-valuetext`), the numbers are named by their letter (R, G, B or H, S, L), the recent
+ colors are a group named "Recent colors" of buttons named by their color, and a wrong HEX is
+ `aria-invalid` with its message read. Every field of the details of the selected shape has a
+ name; a color, a dash or path data that is wrong is `aria-invalid`, and its message is read
+ (`aria-describedby`, `aria-live`).
+- The tests run axe-core on the app, light and dark, and find no violation.
+
+The drawing itself is pixels on a canvas: a screen reader cannot read what was drawn. The list
+of shapes gives each shape a name and the keys to reach it.
 
 ### `openDrawingAppDialog`
 
@@ -55,8 +148,19 @@ function openDrawingAppDialog(options?: DrawingAppDialogOptions): Promise<Drawin
 
 Opens the drawing app in a modal dialog over the page, in one call. Resolves with the drawing
 after "Done", or with null after Cancel, Escape, the back gesture, a click outside, or `signal`.
-While it is open, another call returns the same promise. A `backgroundImage` that has not loaded
-rejects with a `TypeError`, and no dialog opens.
+
+Done resolves with a [`DrawingAppDialogResult`](#drawingappdialogresult). Cancel, Escape, the back gesture, and with
+`size: "small"` a click outside resolve with `null`; Escape first ends a line being drawn,
+clears a selection or closes the sheet of shapes. A line that starts inside the box and is let
+go outside does not close it. While it is open, another call returns the same promise. A
+`backgroundImage` that has not loaded rejects with a `TypeError`, and no dialog opens.
+
+The focus starts on the tool in use, where the keys of the app work. While Done makes the files
+or `confirmCancel` is asked, Cancel and Done are `aria-disabled` (they keep the focus and do
+nothing), and the focus goes back where it was when the question is answered "no". The page
+behind does not scroll: the dialog and its backdrop have `overscroll-behavior: contain` (a
+browser that ignores it on a box that does not scroll, such as Safari, may move the page a
+little), and the app leaves the style of the page alone.
 
 ## Types
 
@@ -88,7 +192,9 @@ type AppTool = {
 };
 ```
 
-A tool of the toolbar, as `tools` takes it.
+**Examples:** [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts))
+
+A tool of the toolbar, as [`DrawingAppOptions.tools`](#drawingappoptions) takes it.
 
 - With the `id` of a built-in tool ([`ToolName`](#toolname): `"pen"`, `"eraser"`, …), every other field
  is optional and overrides that tool's defaults:
@@ -98,7 +204,23 @@ A tool of the toolbar, as `tools` takes it.
  `TypeError` at runtime).
 
 `icon` may be an SVG string (inserted as HTML, so it must not come from untrusted users) or a
-factory `() => SVGElement` (recommended under Strict Trusted Types CSP).
+factory `() => SVGElement` (recommended under Strict Trusted Types CSP). The built-in icons are
+created with `document.createElementNS`, so the default app works under Strict Trusted Types
+(`require-trusted-types-for 'script'`).
+
+`make` gets `reach(event)`: 16 for a finger, 8 for a mouse or a pen. The app calls it when the
+tool is picked. The color and the width the user picks are [`Drawing.color`](path2draw.md#drawingcolor) and
+[`Drawing.lineWidth`](path2draw.md#drawinglinewidth), and [`penTool`](path2draw.md#pentool), [`lineTool`](path2draw.md#linetool), [`polylineTool`](path2draw.md#polylinetool) and
+[`shapeTool`](path2draw.md#shapetool) draw with them unless you give them a `strokeStyle` or a `lineWidth`.
+
+`make` is for customizing the options of the seven built-in tool functions ([`penTool`](path2draw.md#pentool),
+[`lineTool`](path2draw.md#linetool), [`polylineTool`](path2draw.md#polylinetool), [`shapeTool`](path2draw.md#shapetool), [`eraserTool`](path2draw.md#erasertool), [`moveTool`](path2draw.md#movetool)
+and [`editTool`](path2draw.md#edittool)), because [`Tool`](path2draw.md#tool) is opaque. If you need pointer behavior of your own,
+such as pressure-sensitive variable-width ink, use [`draw`](path2draw.md#draw) instead of the app.
+
+A name that is not a tool, two tools with the same id, an empty list, or a new tool without
+`paints`, `selects`, `icon`, `label` or `make` throws a `TypeError` that names the tools there
+are.
 
 ### `DrawingApp`
 
@@ -131,6 +253,10 @@ readonly drawing: Drawing;
 ```
 
 The drawing of path2draw on the canvas: `toJSON()`, `toSVG()`, `toBlob()`, `undo()`, events…
+
+To send the drawing once instead of after every change (a form, a "Done" button), read it when
+you need it: `app.drawing.toJSON()`, `app.drawing.toSVG()` or `await app.drawing.toBlob()`, and
+set [`DrawingApp.disabled`](#drawingappdisabled) to `true` while it is on its way.
 
 Use [`DrawingApp.tool`](#drawingapptool) and [`DrawingApp.theme`](#drawingapptheme) to switch tools or themes from host
 code. Changing `drawing.tool`, `drawing.color` or `drawing.lineWidth` directly bypasses the
@@ -170,13 +296,16 @@ The options of [`openDrawingAppDialog`](#opendrawingappdialog): those of [`mount
 defaults, and five of the dialog. "Done" gives the files, so `export: false` is a way to leave
 the Download button out.
 
+There is no container to size: the dialog is the room. [`DrawingAppDialogOptions.title`](#drawingappdialogoptions) is
+the heading, and names the dialog for screen readers.
+
 | Member | Type | |
 | --- | --- | --- |
 | `anchor?` | `Element` | With `size: "small"`, the element to open next to (the button that opened it, for example). |
 | `confirmCancel?` | `() => boolean \| Promise<boolean>` | Asked before Cancel, Escape, the back gesture or a click outside closes a drawing that changed since it opened. Return false (or a promise of false) to keep drawing. |
 | `signal?` | `AbortSignal` | Aborting it closes the dialog as Cancel does, without `confirmCancel` (on a route change, for example). |
 | `size?` | `"full" \| "small"` | `"full"` (the default) fills the screen. `"small"` is a box of up to 400 × 480 px, like a popover: next to `anchor`, or in the middle; a sheet from the bottom on screens narrower than 640px. |
-| `title?` | `string` | The heading of the dialog. The default is the `drawing` label ("Drawing"). |
+| `title?` | `string` | The heading of the dialog, a level-1 heading that names it. The default is the `drawing` label ("Drawing"). |
 
 ### `DrawingAppDialogResult`
 
@@ -199,42 +328,94 @@ What [`openDrawingAppDialog`](#opendrawingappdialog) resolves with after "Done".
 interface DrawingAppOptions { … }
 ```
 
-The options of [`mountDrawingApp`](#mountdrawingapp). Every part is on by default.
+The options of [`mountDrawingApp`](#mountdrawingapp). Every part is on by default, and every option is optional.
+
+Keys. By default they are heard while the focus is in the app, so the keys of the rest of the
+page stay as they are; the app takes the focus when you start drawing. `shortcuts: "window"` hears
+them on the whole page. `Ctrl` below is `Cmd` on a Mac.
+
+- Ctrl + Z: Undo. Ctrl + Shift + Z, Ctrl + Y: Redo.
+- Delete, Backspace: remove the selected shape.
+- Escape: end the line being drawn; with none, clear the selection, close the sheet of shapes or,
+ in a dialog, cancel. Enter (on the canvas or the page): end the line being drawn.
+- P, L, R, Shift + R, O: Pen, Line, Rect, Rounded rect, Ellipse. E, Shift + E, V, A: Eraser, Part
+ eraser, Move, Edit. The keys of the tools change the face of a slot as well.
+- `+` or `=`, `-`, `0`: zoom in, zoom out (1.25 times each), back to 100%.
+- `]`, `[`: the selected shape 1.1 times bigger, smaller (around its center). Each press is one
+ step of Undo.
+- Arrow keys (Shift: 10 times as far): the selected shape moves 1 unit; with nothing selected,
+ the view scrolls 50px.
+- PageUp, PageDown, Home, End: scroll vertically while the app shows part of a long or big
+ drawing (see `fit` and `scrollBeyond`).
+
+The keys do nothing while a text field, a select or an editable element has the focus, and
+while [`DrawingApp.disabled`](#drawingappdisabled) is true. The arrow keys and Enter work while the focus is on
+the canvas, the app or the page, not on a button or in the list of shapes (Enter on a button
+still presses it). Escape ends a line that is being drawn wherever the focus is. Without `move`
+and `edit`, Delete and Escape do nothing for a selection; without `undo`, Ctrl + Z does nothing;
+`zoom: false` leaves out `+`, `-` and `0`. In the list of shapes, ↑ and ↓ move the focus,
+Alt + ↑ and Alt + ↓ move the shape, Enter and Space select it, Delete removes it, H hides it and
+L locks it. In the path data of the selected shape, Ctrl + Enter applies it and Escape puts it
+back.
+
+Theming and CSS contract. The app's styles live in the cascade layer `@layer path2draw-ui`, so
+any unlayered page CSS, or custom properties set on the container, override them cleanly. These
+11 custom properties are the supported styling contract (defaults light / dark):
+
+- `--p2d-bg`: the app backdrop (`#f1f3f5` / `#15171a`).
+- `--p2d-surface`: panels, popovers and buttons (`#ffffff` / `#22262b`).
+- `--p2d-fg`: primary text and icons (`#1f2328` / `#e6e8eb`).
+- `--p2d-muted`: secondary text and hints (`#59636e` / `#a3acb5`).
+- `--p2d-border`: borders and dividers (`#7d8590` / `#6e7781`).
+- `--p2d-accent`: the active tool, focus rings and accents (`#1971c2` / `#4dabf7`).
+- `--p2d-accent-fg`: the foreground on `--p2d-accent` (`#ffffff` / `#0b1d2e`).
+- `--p2d-radius`: the corner radius (`10px`).
+- `--p2d-gap`: the spacing between controls (`4px`).
+- `--p2d-target`: the minimum size of an interactive control (`32px`, `44px` on a coarse
+ pointer).
+- `--p2d-font`: the UI font family (`system-ui, sans-serif`).
+
+Internal class names (`.p2d-*`) and internal variables (`--_p2d-*`) are implementation details
+and may change in any release. The app puts its CSS into the document (or the shadow root) of
+the container once, as a constructed style sheet, or as a `<style>` element in a browser without
+them (Safari before 16.4). A Content Security Policy of `style-src 'self'` does not stop the
+constructed style sheet; only the `<style>` element of an older Safari needs
+`style-src 'unsafe-inline'`.
 
 | Member | Type | |
 | --- | --- | --- |
 | `background?` | `string` | The color behind the shapes, also in the exported files. The default is `"#fff"`, or none with `backgroundImage`. |
-| `backgroundImage?` | `CanvasImageSource` | A picture to draw on, such as a screenshot: an `<img>` after `await img.decode()`, an `ImageBitmap` or a canvas. It must have loaded; one that has not throws a TypeError.<br><br>It is drawn on white at `(0, 0)`, as large as the drawing, and zooms and scrolls with the lines. Without `width` and `height`, the drawing is the size of the picture: one drawing unit is one pixel of it. With only one of them, the other keeps the picture's aspect ratio.<br><br>The picture is not part of the drawing: `toJSON`, `toSVG`, `toBlob` and the SVG export give the lines only, on no background unless `background` is given. The PNG export stacks them as the canvas does, one pixel per drawing unit: `background`, white, the picture and the lines (so `background` is hidden under the white). The hint on an empty drawing is not shown. |
-| `clear?` | `boolean` | False leaves out the button that removes every shape. The default is true. |
+| `backgroundImage?` | `CanvasImageSource` | A picture to draw on, such as a screenshot: an `<img>` after `await img.decode()`, an `ImageBitmap` or a canvas. It must have loaded; one that has not throws a TypeError.<br><br>It is drawn on white at `(0, 0)`, as large as the drawing, and zooms and scrolls with the lines. Without `width` and `height`, the drawing is the size of the picture: one drawing unit is one pixel of it. With only one of them, the other keeps the picture's aspect ratio. `width` and `height` stretch the picture to another size. A drawing from `data` or `storageKey` keeps its own size, and the picture is stretched to it.<br><br>The picture is not part of the drawing: `toJSON`, `toSVG`, `toBlob` and the SVG export give the lines only, on no background unless `background` is given. The PNG export stacks them as the canvas does, one pixel per drawing unit: `background`, white, the picture and the lines (so `background` is hidden under the white). The hint on an empty drawing is not shown. Keep the address of the picture next to the saved data yourself. |
+| `clear?` | `boolean` | False leaves out the button that removes every shape. The default is true. Clear is one step of Undo; see `confirmClear` |
 | `color?` | `string` | The first color. The default is the first color. |
-| `colors?` | `readonly (string \| { readonly value: string; readonly label: string; })[] \| false` | The colors to pick from: a CSS color, or a color with the name that screen readers read and tooltips show (`{ value, label }`). The default is black, red, orange, green and blue. False leaves them out: lines are drawn in `color`. |
-| `confirmClear?` | `() => boolean \| Promise<boolean>` | Asked before Clear. Return false (or a promise of false) to keep the drawing. Without it, Clear removes every shape at once, and a notice under the canvas offers Undo for 6 seconds. |
-| `customColor?` | `boolean` | False leaves out the swatch with a rainbow ring after the colors, which opens the color picker of the browser so that any color can be picked, and the folded details of a color (its opacity, HEX, RGB and HSL, and the recent colors) in the panel and in the details of the selected shape. The default is true; with `colors: false` there is no swatch. |
-| `customLineWidth?` | `boolean` | False leaves out the slider under the widths, which picks any width from 1 to 40 (or up to twice the widest of `lineWidths`, if that is more). The default is true; with `lineWidths: false` there is none. |
+| `colors?` | `readonly (string \| { readonly value: string; readonly label: string; })[] \| false` | The colors to pick from: a CSS color such as `"#e03131"`, or a color with the name that screen readers read and tooltips show (`{ value, label }`). The default is black, red, orange, green and blue. False leaves them out: lines are drawn in `color`. |
+| `confirmClear?` | `() => boolean \| Promise<boolean>` | Asked before Clear. Return false (or a promise of false) to keep the drawing. Without it, Clear removes every shape at once, and a notice under the canvas offers Undo for 6 seconds.<br><br>The notice says "Everything cleared" with an Undo button. The 6 seconds are counted again from when the focus or the pointer leaves it. One Undo, or Ctrl + Z, brings everything back; the notice goes away at once when the drawing changes, and gives the focus it had to the app, or to the Undo button after its own Undo. Pass `confirmClear` only if you want a question first. |
+| `customColor?` | `boolean` | False leaves out the swatch with a rainbow ring after the colors, which opens the color picker of the browser so that any color can be picked, and the folded details of a color (its opacity, HEX, RGB and HSL, and the recent colors) in the panel and in the details of the selected shape. The default is true; with `colors: false` there is no swatch.<br><br>While the picker is open, the next line follows the color under the pointer; a selected shape is recolored once, when the picker gives its color (one step of Undo). The swatch shows the color picked last, and is marked while that color is in use. Use `false` for an app that must keep to its own colors.<br><br>The folded **Color details** part (a `<details>`, so it needs no second popover and works in a Shadow DOM or a browser without the Popover API) has the same four parts for the line and fill colors of the panel and of the selected shape:<br><br>- An opacity slider (0 to 100%, in steps of 1). A color that is not opaque is written as  `rgba(r, g, b, a)` (and one that is opaque as `#rrggbb`), so the canvas, the SVG and the PNG  show the same color. The swatches show it over a checkerboard. Pick a new color with the  color picker and the opacity stays. - A choice of HEX, RGB and HSL: HEX is a text field (`#rrggbb`, `#rrggbbaa` or any CSS color;  a wrong one says "Not a color" and changes nothing), RGB is three numbers 0 to 255 and HSL  is a hue 0 to 360 and a saturation and a lightness 0 to 100. - The recent colors: the last six colors picked that are not in `colors`, the newest first,  one press puts one on the line. They are kept as long as the app, and are the same in the  panel and in the details of the shape.<br><br>While nothing is selected, the next line follows the slider and the numbers as they move; a selected shape gets the color once, when the slider is let go or a number is committed (one step of Undo). |
+| `customLineWidth?` | `boolean` | False leaves out the slider under the widths, which picks any width from 1 to 40 (or up to twice the widest of `lineWidths`, if that is more). The default is true; with `lineWidths: false` there is none.<br><br>The slider goes in steps of 1, with a line of that width and its number beside it. While it moves, the next line follows it; a selected shape gets the width once, when the slider is let go (one step of Undo). A width that is not one of `lineWidths` marks none of them. |
 | `data?` | `DrawingData` | The drawing to start from, what `drawing.toJSON()` returned. It wins over the saved drawing of `storageKey`. |
-| `export?` | `boolean \| readonly ("svg" \| "png")[]` | The Download control: true (the default) shows a Download menu for SVG and PNG, false leaves it out, or pass the formats in their order (one format becomes a direct button). |
+| `export?` | `boolean \| readonly ("svg" \| "png")[]` | The Download control: true (the default) shows a Download menu for SVG and PNG, false leaves it out, or pass the formats in their order, such as `["png"]` (one format becomes a button that downloads at once). |
 | `fileName?` | `string` | The name of the exported file, without the extension. The default is `"drawing"`. |
 | `fill?` | `string \| null` | The first fill color, or `null` for no fill. The default is `null`. |
-| `fit?` | `"contain" \| "width" \| "auto"` | How the drawing fits the room of the canvas.<br><br>- `"contain"` (the default): the whole drawing, as large as the room lets it be. - `"width"`: the width of the drawing, one CSS pixel per drawing unit or narrower, and as tall  as the room. A taller drawing scrolls up and down: the wheel, two fingers, the scroll bar at  the right, PageUp, PageDown, Home and End. For a long page, such as a full-page screenshot. - `"auto"`: `"width"` when the whole drawing would be narrower than 45% of the room, and  `"contain"` otherwise. It chooses again when the room changes size (a window resized or a  phone turned), and keeps the drawing and Undo.<br><br>100% on the zoom bar is the drawing as it fits. |
+| `fit?` | `"contain" \| "width" \| "auto"` | How the drawing fits the room of the canvas.<br><br>- `"contain"` (the default): the whole drawing, as large as the room lets it be. - `"width"`: the width of the drawing, one CSS pixel per drawing unit or narrower, and as tall  as the room. A taller drawing scrolls up and down: the wheel, two fingers, the scroll bar at  the right, PageUp, PageDown, Home and End. For a long page, such as a full-page screenshot. - `"auto"`: `"width"` when the whole drawing would be narrower than 45% of the room, and  `"contain"` otherwise. It chooses again when the room changes size (a window resized or a  phone turned), and keeps the drawing and Undo.<br><br>100% on the zoom bar is the drawing as it fits. The scroll bar and the page keys work with `zoom: false` too. |
 | `height?` | `number` | The height of a new drawing, in drawing units. The default is the height the canvas has room for, or the height of `backgroundImage`. |
-| `inspector?` | `boolean` | False leaves out the details of the selected shape under the list of shapes: its line and fill colors (any CSS color), its width, its opacity, its dash, line ends, corners and fill rule, and its path data. The default is true; without `layers` there are none. |
-| `labels?` | `Partial<Labels>` | The words to change, over those of `lang`: `{ pen: "Brush", drawHere: "Sign here" }`. |
+| `inspector?` | `boolean` | False leaves out the details of the selected shape under the list of shapes: its line and fill colors (any CSS color), its width, its opacity, its dash, line ends, corners and fill rule, and its path data. The default is true; without `layers` there are none.<br><br>Nothing selected: the details are not shown. Each change is one step of Undo.<br><br>- A color (line and fill alike) is a **None** box, a swatch and a text field. The field takes  any CSS color (`#e03131`, `rgb()`, `rgba()`, `hsl()`, a name), also one with an alpha, which  is kept as typed; a wrong one says "Not a color" and the shape stays as it was. Pick or type  a color while None is checked and it turns the line or the fill on again. A folded Color  details part under the field is described at `customColor`. - **None** takes the line or the fill away, so a shape can be only a fill or only a line. It  puts back the color the shape had before (then the other color, then the color of the app).  The last one of the two cannot be taken away: its None box is disabled ("Keep line or  fill"). A shape added with `drawing.add(d, {})` has neither; both boxes are checked and  either can be unchecked. While there is no line, the width is disabled. - The line width is a number over 0. The opacity (`globalAlpha`) is a slider from 0% to 100%;  the shape gets it once, when the slider is let go. 100% is written as no `globalAlpha`. - **Style details** is a closed part with the rest of [`PathStyle`](path2draw.md#pathstyle). **Dash** is a choice  of Solid, Dashed (`8, 4`), Dotted (`2, 4`), Dash-dot (`10, 4, 2, 4`) and Custom, with the  numbers beside it; type them with commas or spaces (`6 3`) and press Enter. Numbers that are  not 0 or more say "Enter numbers of 0 or more" and the shape stays as it was; Escape puts  back the shape's own. **Dash offset** is disabled while the line is solid. **Line cap**  (Flat, Round, Square) and **Corners** (Sharp, Round, Bevel) are radio buttons with a small  picture each, so they do not rely on color. **Miter limit** is a number over 0 (10 when not  set), and is disabled unless the corners are Sharp. **Fill rule** (Nonzero, Even-odd) is  disabled while there is no fill. A choice of the default is written as no value. - **Position & size** is a closed part with the box of the shape ([`PathInfo.bounds`](path2draw.md#pathinfo), in  drawing units, two decimals). **X** and **Y** move the shape with its `transform`. **W** and  **H** resize it from its top left corner, and the lock button beside them (**Lock aspect  ratio**, on at first) keeps the two in proportion; both are at least 1 (anything smaller,  or not a number, goes back to what it was), and a vertical line has no W and a horizontal  line no H. The shape is written again with [`Drawing.update`](path2draw.md#drawingupdate), so the scale goes into its  geometry and the line stays as wide as it was drawn. A rectangle, a rounded rectangle and an  ellipse are written again in the form [`editTool`](path2draw.md#edittool) has handles for, so they keep them;  any other path is scaled point by point (an arc becomes the scaled ellipse). **Corner  radius** shows for a rectangle and a rounded rectangle written as [`shapeTool`](path2draw.md#shapetool) writes  them: 0 is a rectangle, more is a rounded rectangle, up to half of the shorter side. - **Path data** has two buttons and a closed **Points** list above the path data. **Close  path** / **Open path** adds or takes away the closing `Z` of one line of `M L Q C` (two sides  or more, or one curve); it is not there for a rectangle, a rounded rectangle, an ellipse, a  path with an arc or with more than one line. **Edit on canvas** switches to the edit tool and  keeps the shape selected; it is there only when the app has the edit tool. **Points** has a  row for each command (`M L Q C A`, not `Z`) with a number field for each coordinate: **X** and  **Y** of its end point, **C1 X/Y** and **C2 X/Y** of a `C`, **Q X/Y** of a `Q`, and **RX** and  **RY** (more than 0) of an `A`. Enter or leaving the field writes it as one step of Undo; a  value that is not a number goes back. Only that command changes, and with an end point also  the control points that hang on it move by the same amount, as [`editTool`](path2draw.md#edittool) does. At  most 30 rows are made at first; a longer path has a **Show all N points** button. - The path data is checked 150 ms after you stop typing, and the message says at which  character it is wrong. Apply (or Ctrl + Enter, or leaving the field) writes it with  [`Drawing.update`](path2draw.md#drawingupdate); Revert (or Escape) puts back the shape's own. Path data that is wrong  is never written. |
+| `labels?` | `Partial<Labels>` | The words to change, over those of `lang`: `{ pen: "Brush", drawHere: "Sign here" }`. Type custom translations as `Partial<Labels>`, so that new labels fall back to `lang`. |
 | `lang?` | `"en" \| "ja"` | The language of the words: `"en"` (the default) or `"ja"`. |
-| `layers?` | `boolean` | False leaves out the list of shapes and its button. The default is true. |
+| `layers?` | `boolean` | False leaves out the list of shapes and its button. The default is true.<br><br>The list shows each shape with a name, and lets you select, reorder, hide, lock and remove it. On a narrow container it opens as a sheet from the bottom. |
 | `lineWidth?` | `number` | The first line width. The default is the width in the middle of `lineWidths`. |
 | `lineWidths?` | `readonly (number \| { readonly value: number; readonly label: string; })[] \| false` | The line widths to pick from. The default is 2, 5 and 12. False leaves them out: lines are drawn `lineWidth` wide. |
-| `onChange?` | `(data: DrawingData) => void` | Called with `drawing.toJSON()` after every change: a stroke that ended, Undo, Redo, Clear, and every change in the list of shapes. Not in the middle of a stroke, and not for the drawing the app starts with. |
-| `onExport?` | `(file: ExportedFile) => void \| Promise<void>` | Gets the file from the Download menu or button instead of downloading it. While the promise it returns is pending, the Download control is disabled. |
-| `paintPopover?` | `boolean` | False lays the colors and the widths out next to the tools, each one press away. The default is true: one button shows the color and the width in use, and opens a panel with the colors and the widths. |
-| `scrollBeyond?` | `{ width: number; height: number; }` | The reference size, in drawing units, for scrolling at 100%. If the drawing would need a smaller scale than this reference size to fit the room, the app keeps the reference scale and lets you scroll the drawing on any overflowing axis. It recalculates when the room resizes, keeping the drawing, Undo and zoom.<br><br>Both dimensions must be finite numbers greater than zero. Use with the default `fit: "contain"`. |
-| `shortcuts?` | `boolean \| "window"` | The keys. True (the default) hears them while the focus is in the app; `"window"` hears them on the whole page; false binds none. |
+| `onChange?` | `(data: DrawingData) => void` | Called with `drawing.toJSON()` after every change: a stroke that ended, Undo, Redo, Clear, and every change in the list of shapes. Not in the middle of a stroke, and not for the drawing the app starts with.<br><br>Send it to your server. It is what `data` takes, so what `onChange` got starts the app again. |
+| `onExport?` | `(file: ExportedFile) => void \| Promise<void>` | Gets the file from the Download menu or button instead of downloading it. While the promise it returns is pending, the Download control is disabled.<br><br>Use it to show the exported file on the page, or to upload it. |
+| `paintPopover?` | `boolean` | False lays the colors and the widths out next to the tools, each one press away. The default is true: one button shows the color and the width in use, and opens a panel with the colors and the widths.<br><br>The button shows the line color, the fill color and the width in use (those of the selected shape while there is one). The panel has a **Line / Fill** switch, the colors (with a **None** swatch when Fill is active) and the widths; it stays open while you pick, and closes on Escape or on a press outside, which can be the first press of the next line. |
+| `scrollBeyond?` | `{ width: number; height: number; }` | The reference size, in drawing units, for scrolling at 100%. If the drawing would need a smaller scale than this reference size to fit the room, the app keeps the reference scale and lets you scroll the drawing on any overflowing axis.<br><br>Both dimensions must be finite numbers greater than zero. Use with the default `fit: "contain"`. It recalculates when the room resizes, keeping the drawing, Undo and zoom. For example `{ width: 960, height: 1280 }`. If the whole drawing fits at the scale of the reference size, the app shows the whole drawing as usual. Scroll by dragging the scroll bars at the right and bottom of the paper, with the wheel (Shift + wheel goes sideways), or with two fingers on the canvas; one finger on the canvas draws. With the canvas or app focused, the arrow keys with no shape selected, PageUp, PageDown, Home and End scroll vertically. The bars and page keys also work with `zoom: false`, and Tab can focus the canvas for keyboard scrolling. |
+| `shortcuts?` | `boolean \| "window"` | The keys. True (the default) hears them while the focus is in the app; `"window"` hears them on the whole page, for a page that is only the app; false binds none. The list of keys is in the remarks of [`DrawingAppOptions`](#drawingappoptions). |
 | `storageKey?` | `string` | Keeps the drawing in `localStorage` under this key: it is saved 300 ms after the last change (at once when the page is hidden or the app is destroyed), and loaded the next time. A saved drawing that cannot be read is left out, and the drawing starts blank. A drawing without shapes removes the key. |
 | `theme?` | `"auto" \| "light" \| "dark"` | `"light"` or `"dark"` fixes the colors; `"auto"` (the default) follows the system. |
 | `tool?` | `ToolName \| (string & {})` | The id of the first tool. The default is the first tool. |
-| `tools?` | `readonly (ToolName \| AppTool)[]` | The tools, in the order of the toolbar: the names of the tools that come with the app, a name with some fields changed (`{ id: "eraser", make }`), or a whole tool with an id of its own. The default is all nine. A name that is not a tool, two tools with the same id, no tool, or a new tool that misses a field throws a TypeError. |
+| `tools?` | `readonly (ToolName \| AppTool)[]` | The tools, in the order of the toolbar: the names of the tools that come with the app, a name with some fields changed (`{ id: "eraser", make }`), or a whole tool with an id of its own. The default is all nine. A name that is not a tool, two tools with the same id, no tool, or a new tool that misses a field throws a TypeError.<br><br>The toolbar has five buttons for the nine tools, because tools that do the same kind of thing share one slot: `"rect"`, `"roundRect"` and `"ellipse"` (the group `"shapes"`), `"eraser"` and `"partEraser"` (`"erasers"`), `"move"` and `"edit"` (`"selection"`). A slot shows the tool picked last (the first at the start; it is not saved). The ▾ button beside it opens a menu of its tools, each with its icon and its name: ArrowDown opens it too, the arrow keys, Home and End move in it, Enter or a click picks one, and Escape closes it. With only one tool of a group in `tools` it is an ordinary button, with no ▾, and `{ id: "edit", group: undefined }` gives a tool a button of its own again. A tool of your own joins a slot with the `group` field of its [`AppTool`](#apptool); the ▾ button is named by the group, a key of [`Labels`](#labels) (`"shapes"`, `"erasers"`, `"selection"`) or the text itself. When nothing is left in the bar on top, the bar goes too. |
 | `undo?` | `boolean` | False leaves out Undo and Redo, and their keys. The default is true. |
 | `width?` | `number` | The width of a new drawing, in drawing units. The default is the width the canvas has room for, or the width of `backgroundImage`. |
-| `zoom?` | `boolean` | False leaves out the zoom bar, the keys that zoom (`+`, `-`, `0`) and the gestures (pinch, Ctrl or ⌘ + wheel, two-finger scrolling). The keys that resize and move the selected shape stay. The default is true. |
+| `zoom?` | `boolean` | False leaves out the zoom bar, the keys that zoom (`+`, `-`, `0`) and the gestures (pinch, Ctrl or ⌘ + wheel, two-finger scrolling). The keys that resize and move the selected shape stay. The default is true.<br><br>The zoom bar is a small bar over the corner of the canvas (bottom right; top right when the app is narrower than 640px): **−**, the zoom (press it to go back to 100%) and **+**. Each press is 1.25 times, around the middle of the view; the zoom goes from 100% to 800%. The zoom is only the view: it is not saved, not exported and not an undo step. The app also turns on the gestures of [`zoomGestures`](path2draw.md#zoomgestures) (pinch, Ctrl or ⌘ + wheel, two-finger scrolling), and screen readers hear the zoom (`aria-live`). The scroll bars and the page keys of `fit` and `scrollBeyond` work with `zoom: false` too; the wheel and two fingers come with `zoom`. |
 
 ### `ExportedFile`
 
@@ -369,8 +550,17 @@ back to the base dictionary chosen by `lang`.
 type ToolName = "pen" | "line" | "rect" | "roundRect" | "ellipse" | "eraser" | "partEraser" | "move" | "edit";
 ```
 
-The name of a tool that comes with the app.
+The name of a tool that comes with the app: nine of them, in the order of the default toolbar.
 
-`"line"` uses `polylineTool()` (one drag draws a single straight line, and further releases add
-vertices to the same line; to draw one separate line per drag, add a custom [`AppTool`](#apptool) with
-`make: () => lineTool()`).
+- `"pen"`: a freehand line ([`penTool`](path2draw.md#pentool)).
+- `"line"`: a line of straight pieces ([`polylineTool`](path2draw.md#polylinetool)).
+- `"rect"`, `"roundRect"` and `"ellipse"`: the three shapes of [`shapeTool`](path2draw.md#shapetool).
+- `"eraser"` and `"partEraser"`: [`eraserTool`](path2draw.md#erasertool) without and with `part: true`.
+- `"move"` and `"edit"`: [`moveTool`](path2draw.md#movetool) and [`editTool`](path2draw.md#edittool).
+
+`"line"` draws a line of straight pieces: press and release for the first piece, then each
+release adds a point to the end of the same line, one point for each Undo. The line ends with a
+double press at its last point, with Enter or Escape, or when it is let go at its first point (it
+is closed, with three points or more); the next press starts a new line, as does switching to
+another tool and back. In the list of shapes it is named Line. To draw one separate line per
+drag, add a custom [`AppTool`](#apptool) with `make: () => lineTool()`.
