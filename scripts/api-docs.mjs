@@ -168,7 +168,44 @@ export function undocumented(model) {
   return missing;
 }
 
-export function renderEntry(entry, model, links) {
+const SITE = "https://kmk2t.github.io/path2draw/examples/";
+
+/**
+ * The example pages that use each name, from the imports of their code (the files are read, not run).
+ * @param {{ example: string, file: string, text: string, page: boolean }[]} sources the code of the
+ *   examples: the folder of the example, the path of the file from docs/reference/, its text, and
+ *   whether it is a page of the site
+ * @returns {Map<string, { example: string, file: string, page: boolean }[]>} by `<import>:<name>`
+ */
+export function exampleUses(sources) {
+  const uses = new Map();
+  for (const { example, file, text, page } of sources) {
+    for (const m of text.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*"([^"]+)"/g)) {
+      for (const part of m[1].split(",")) {
+        const name = part
+          .trim()
+          .replace(/^type\s+/, "")
+          .split(/\s+as\s+/)[0];
+        if (!name) continue;
+        const key = `${m[2]}:${name}`;
+        const list = uses.get(key) ?? [];
+        if (!list.some((use) => use.example === example)) list.push({ example, file, page });
+        uses.set(key, list);
+      }
+    }
+  }
+  for (const list of uses.values()) list.sort((a, b) => a.example.localeCompare(b.example));
+  return uses;
+}
+
+function usedIn(list) {
+  if (list === undefined || list.length === 0) return undefined;
+  const one = ({ example, file, page }) =>
+    page ? `[${example}](${SITE}${example}/) ([source](${file}))` : `[${example}](${file})`;
+  return `**Examples:** ${list.map(one).join(", ")}`;
+}
+
+export function renderEntry(entry, model, links, examples = new Map()) {
   const items = model.members[0].members;
   const { page, importName } = entry;
   const out = [
@@ -213,6 +250,7 @@ export function renderEntry(entry, model, links) {
           )
         : overloads.map(declaration);
       out.push(["```ts", ...head, "```"].join("\n"));
+      out.push(usedIn(examples.get(`${importName}:${name}`)));
       for (const item of overloads) {
         out.push(...details(parseDoc(item.docComment), page, links, 4));
         out.push(...members(item, page, links));

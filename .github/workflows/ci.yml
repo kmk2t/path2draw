@@ -81,11 +81,8 @@ jobs:
         run: bun run typecheck
       - if: steps.changes.outputs.full == 'true'
         run: bun run test
-      # In the folder of the package: bun run --filter puts the name of the package before each line,
-      # and GitHub reads a warning of the sizes (::warning) only at the start of a line.
       - if: steps.changes.outputs.full == 'true'
         run: bun run docs:check
-        working-directory: packages/path2draw
       - if: steps.changes.outputs.full == 'true'
         run: bun run pack:check
       - if: steps.changes.outputs.full == 'true'

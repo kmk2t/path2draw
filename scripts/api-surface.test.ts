@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 // @ts-expect-error the script has no types
-import { parseSurface, renderSurface, surfaceLines } from "./api-surface.mjs";
+import { parseSurface } from "../packages/path2draw/scripts/surface-parse.mjs";
+// @ts-expect-error the script has no types
+import { renderSurface, surfaceLines } from "./api-surface.mjs";
 
 const text = (t: string) => ({ kind: "Content", text: t });
 
@@ -112,7 +114,10 @@ it("reads back what it writes", () => {
 });
 
 it("reads every line of docs/reference/surface.md", () => {
-  const page = readFileSync(new URL("../docs/reference/surface.md", import.meta.url), "utf8");
+  const page = readFileSync(
+    new URL("../packages/path2draw/docs/reference/surface.md", import.meta.url),
+    "utf8",
+  );
   const lines = page.split("```text\n")[1]?.split("\n```")[0]?.split("\n") ?? [];
   const records = parseSurface(page);
   expect(records.size).toBe(lines.length);

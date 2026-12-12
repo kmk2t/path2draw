@@ -5,7 +5,7 @@ import { gzipSync } from "node:zlib";
 import { build } from "vite";
 import { markdownTable, updateGenerated } from "./generated.mjs";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../packages/path2draw");
 const dist = resolve(root, "dist/index.js");
 const distUi = resolve(root, "dist/ui.js");
 

@@ -35,6 +35,8 @@ import { … } from "path2draw/ui";
 function mountDrawingApp(container: Element, options?: DrawingAppOptions): DrawingApp;
 ```
 
+**Examples:** [annotate-image](https://kmk2t.github.io/path2draw/examples/annotate-image/) ([source](../../../../demo/examples/annotate-image/main.ts)), [export-and-upload](https://kmk2t.github.io/path2draw/examples/export-and-upload/) ([source](../../../../demo/examples/export-and-upload/main.ts)), [japanese-dark](https://kmk2t.github.io/path2draw/examples/japanese-dark/) ([source](../../../../demo/examples/japanese-dark/main.ts)), [react](../../../../demo/examples/react/DrawingApp.tsx), [save-and-restore](https://kmk2t.github.io/path2draw/examples/save-and-restore/) ([source](../../../../demo/examples/save-and-restore/main.ts)), [sign-and-send](https://kmk2t.github.io/path2draw/examples/sign-and-send/) ([source](../../../../demo/examples/sign-and-send/main.ts))
+
 Adds a whole drawing app to the container, in one call: a canvas, the tools, the colors and the
 widths, Undo, Redo and Clear, Download (SVG and PNG), the list of shapes with the details of the
 selected one, the keys and the CSS. The options
@@ -48,6 +50,8 @@ of shapes opens from the bottom.
 ```ts
 function openDrawingAppDialog(options?: DrawingAppDialogOptions): Promise<DrawingAppDialogResult | null>;
 ```
+
+**Examples:** [open-in-dialog](https://kmk2t.github.io/path2draw/examples/open-in-dialog/) ([source](../../../../demo/examples/open-in-dialog/main.ts))
 
 Opens the drawing app in a modal dialog over the page, in one call. Resolves with the drawing
 after "Done", or with null after Cancel, Escape, the back gesture, a click outside, or `signal`.

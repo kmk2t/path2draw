@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error the script has no types
-import { collectLinks, renderEntry, renderIndex, undocumented } from "./api-docs.mjs";
+import { collectLinks, exampleUses, renderEntry, renderIndex, undocumented } from "./api-docs.mjs";
 
 const content = (text: string) => ({ kind: "Content", text });
 
@@ -175,9 +175,46 @@ describe("the pages of docs/reference/ (api-docs.mjs)", () => {
   });
 });
 
+describe("the example pages that use a name (exampleUses)", () => {
+  const uses = exampleUses([
+    {
+      example: "pen",
+      file: "../pen/main.ts",
+      text: 'import { draw, type Tool, penTool as pen } from "pkg";\nimport type { App } from "pkg/ui";\n',
+      page: true,
+    },
+    {
+      example: "react",
+      file: "../react/Board.tsx",
+      text: 'import { draw } from "pkg";\n',
+      page: false,
+    },
+  ]);
+
+  it("reads the names of each import, types too, by the entry", () => {
+    expect([...uses.keys()].sort()).toEqual(["pkg/ui:App", "pkg:Tool", "pkg:draw", "pkg:penTool"]);
+    expect(uses.get("pkg:draw")?.map((use: { example: string }) => use.example)).toEqual([
+      "pen",
+      "react",
+    ]);
+  });
+
+  it("links a page to the site and its source, and other code to its file", () => {
+    const page: string = renderEntry(
+      entry,
+      model,
+      links,
+      new Map([["pkg/pad:draw", uses.get("pkg:draw")]]),
+    );
+    expect(page).toContain(
+      "**Examples:** [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../pen/main.ts)), [react](../react/Board.tsx)",
+    );
+  });
+});
+
 describe("docs/reference/", () => {
-  const library = join(import.meta.dirname, "..");
-  const dir = join(import.meta.dirname, "../docs/reference");
+  const library = join(import.meta.dirname, "../packages/path2draw");
+  const dir = join(import.meta.dirname, "../packages/path2draw/docs/reference");
   const exportsOf = Object.keys(
     JSON.parse(readFileSync(join(library, "package.json"), "utf8")).exports,
   );
@@ -193,6 +230,7 @@ describe("docs/reference/", () => {
     for (const file of readdirSync(dir)) {
       const text = readFileSync(join(dir, file), "utf8");
       for (const [, target] of text.matchAll(/\]\(([^)]+)\)/g)) {
+        if (/^https:\/\//.test(target as string)) continue;
         const [path, anchor] = (target as string).split("#");
         const page = path ? join(dir, path) : join(dir, file);
         expect(existsSync(page), `${file} → ${target}`).toBe(true);

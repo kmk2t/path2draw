@@ -50,23 +50,16 @@
   ],
   "scripts": {
     "build": "tsdown",
-    "lint": "biome check --error-on-warnings . && node scripts/check-no-deps.mjs && node scripts/readme-copy.mjs --check && node scripts/check-docs.mjs && node scripts/check-release.mjs",
-    "readme": "node scripts/readme-copy.mjs",
+    "lint": "biome check --error-on-warnings . && node scripts/check-no-deps.mjs && node scripts/check-release.mjs",
     "format": "biome check --write .",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:browser": "vitest run -c vitest.browser.config.ts",
-    "api": "bun run build && node scripts/api-report.mjs",
-    "api:check": "bun run build && node scripts/api-report.mjs --check",
-    "docs": "bun run build && node scripts/api-report.mjs && node scripts/size-check.mjs --docs && node scripts/readme-copy.mjs",
-    "docs:check": "bun run build && node scripts/api-report.mjs --check && node scripts/size-check.mjs --docs-check && node scripts/readme-copy.mjs --check",
     "demo:sample": "node scripts/make-demo-sample.ts",
-    "pack:check": "node scripts/pack-check.mjs",
-    "size": "bun run build && node scripts/size-check.mjs"
+    "pack:check": "node scripts/pack-check.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
-    "@microsoft/api-extractor": "7.60.2",
     "@types/node": "26.6.11",
     "@vitest/browser-playwright": "5.1.2",
     "axe-core": "4.14.1",

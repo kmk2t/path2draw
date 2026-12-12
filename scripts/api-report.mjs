@@ -6,17 +6,18 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Extractor, ExtractorConfig } from "@microsoft/api-extractor";
-import { collectLinks, renderEntry, renderIndex, undocumented } from "./api-docs.mjs";
+import { collectLinks, exampleUses, renderEntry, renderIndex, undocumented } from "./api-docs.mjs";
 import { renderSurface, SURFACE_PAGE } from "./api-surface.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = resolve(here, "..");
+const repo = resolve(here, "..");
+const root = resolve(repo, "packages/path2draw");
 const check = process.argv.includes("--check");
-const pagesDir = resolve(here, "../docs/reference");
-const cacheDir = resolve(here, "../node_modules/.cache/api-extractor");
+const pagesDir = resolve(root, "docs/reference");
+const cacheDir = resolve(repo, "node_modules/.cache/api-extractor");
 mkdirSync(pagesDir, { recursive: true });
 
 const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
@@ -151,7 +152,25 @@ for (const t of targets) {
 if (failed) process.exit(1);
 
 const links = collectLinks(targets);
-const pages = new Map(targets.map((t) => [t.page, renderEntry(t, t.model, links)]));
+const examplesDir = resolve(repo, "demo/examples");
+const examples = exampleUses(
+  readdirSync(examplesDir, { withFileTypes: true })
+    .filter((dir) => dir.isDirectory())
+    .flatMap((dir) =>
+      readdirSync(resolve(examplesDir, dir.name))
+        .filter((file) => /\.tsx?$/.test(file) && !file.includes(".test."))
+        .sort()
+        .map((file) => ({
+          example: dir.name,
+          file: relative(pagesDir, resolve(examplesDir, dir.name, file))
+            .split(sep)
+            .join("/"),
+          text: readFileSync(resolve(examplesDir, dir.name, file), "utf8"),
+          page: existsSync(resolve(examplesDir, dir.name, "index.html")),
+        })),
+    ),
+);
+const pages = new Map(targets.map((t) => [t.page, renderEntry(t, t.model, links, examples)]));
 pages.set("README.md", renderIndex(targets, links));
 pages.set(SURFACE_PAGE, renderSurface(targets));
 

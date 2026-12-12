@@ -58,6 +58,8 @@ import { … } from "path2draw";
 function draw(canvas: HTMLCanvasElement, options?: DrawOptions): Drawing;
 ```
 
+**Examples:** [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+
 Makes `canvas` a drawing surface: it shows the drawing and runs `options.tool` on pointer input.
 The drawing starts blank, `width` × `height` drawing units (by default the canvas's CSS size
 when it is attached), or from `options.data`, a drawing saved with `toJSON()` (it has its own
@@ -164,6 +166,8 @@ touch), whatever the size the canvas is shown at.
 function eraserTool(options?: EraserToolOptions): Tool;
 ```
 
+**Examples:** [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts))
+
 Removes every shape it touches (the whole shape, not a part of it), as one undo step when the
 pointer is released. Without options its radius is 8 drawing units.
 
@@ -203,6 +207,8 @@ starts, with round ends.
 function moveTool(options?: MoveToolOptions): Tool;
 ```
 
+**Examples:** [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+
 Picks the topmost shape under the pointer and moves it. The move is one undo step, written on
 release. The shape keeps its `Path2D`; the `transform` of `drawing.get` tells where it is now.
 The picked shape is the selected one (`drawing.selected`), and has a dashed frame around it.
@@ -220,6 +226,8 @@ shape smaller than 24 pixels they sit outside the frame, so that the shape can s
 ```ts
 function penTool(options?: PenToolOptions): Tool;
 ```
+
+**Examples:** [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Draws a freehand line with round ends. When the pointer is released, the line is written as a
 `path` of relative `c` curves, fitted to what was drawn within a quarter of the line width and one
@@ -276,6 +284,8 @@ Shift for a square or a circle.
 ```ts
 function zoomGestures(options?: ZoomGesturesOptions): ZoomGestures;
 ```
+
+**Examples:** [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Zooming and scrolling by hand, for the `zoom` option of `draw`:
 `draw(canvas, { zoom: zoomGestures() })`.
@@ -851,6 +861,8 @@ the view can go: it never shows anything outside the drawing.
 ```ts
 interface DrawingData { … }
 ```
+
+**Examples:** [open-in-dialog](https://kmk2t.github.io/path2draw/examples/open-in-dialog/) ([source](../../../../demo/examples/open-in-dialog/main.ts)), [react](../../../../demo/examples/react/DrawingApp.tsx), [save-and-restore](https://kmk2t.github.io/path2draw/examples/save-and-restore/) ([source](../../../../demo/examples/save-and-restore/main.ts))
 
 A saved drawing: what `drawing.toJSON()` returns, and what the `data` option of `draw`
 takes. It is plain JSON (`JSON.stringify` and `JSON.parse` keep all of it) and holds the size,

@@ -2,8 +2,8 @@ import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const pkg = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const repo = resolve(pkg, "../..");
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const pkg = resolve(repo, "packages/path2draw");
 const source = join(repo, "README.md");
 const target = join(pkg, "README.md");
 

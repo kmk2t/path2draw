@@ -76,7 +76,7 @@ describe("directions", () => {
   it("tells the types that users pass from the ones path2draw gives", async () => {
     const { parseSurface } = await import(
       // @ts-expect-error the script has no types
-      "./api-surface.mjs"
+      "./surface-parse.mjs"
     );
     const ways = directions(parseSurface(surface));
     const of = (key: string) => [...(ways.get(key) ?? [])].sort();
