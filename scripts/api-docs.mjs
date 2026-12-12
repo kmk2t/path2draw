@@ -86,7 +86,7 @@ function prose(text, page, links) {
 
 const cell = (text) =>
   text
-    .replace(/\|/g, "\\|")
+    .replace(/[\\|]/g, "\\$&")
     .replace(/\n\s*\n/g, "<br><br>")
     .replace(/\n/g, " ");
 
