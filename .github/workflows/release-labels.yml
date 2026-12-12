@@ -13,6 +13,8 @@ concurrency:
 jobs:
   detect:
     name: find what changed for users
+    # An update of Dependabot changes only dependencies, which get no label.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -1,0 +1,38 @@
+# Dependency updates. Their pull requests do not run CI (the jobs of ci.yml skip when Dependabot is the actor),
+# and dependabot-auto-merge.yml merges the patch and minor ones. Release runs the full CI, so a dependency that
+# breaks something is found there at the latest (CONTRIBUTING.md, "Dependencies").
+version: 2
+updates:
+  # The root bun.lock covers every workspace.
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: monthly
+    # Wait 7 days after a version is published (security updates do not wait).
+    cooldown:
+      default-days: 7
+    groups:
+      bun-minor-patch:
+        update-types: [minor, patch]
+      # Not merged by itself: a major update may need changes in the code.
+      bun-major:
+        update-types: [major]
+    commit-message:
+      prefix: "deps"
+
+  # The workflows and the composite actions of .github/actions/.
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
+      actions-major:
+        update-types: [major]
+    commit-message:
+      prefix: "ci"

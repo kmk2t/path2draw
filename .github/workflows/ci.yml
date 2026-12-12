@@ -26,6 +26,9 @@ jobs:
   # are skipped, and the required one counts as passed.
   check:
     name: lint, typecheck, test, build, api:check, pack
+    # Skipped on the updates of Dependabot (counts as passed): Release runs it before a tag is made.
+    # A push by a person to its branch makes that person the actor, and the job runs.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
