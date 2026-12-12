@@ -99,7 +99,7 @@ What the skill does: it is used when a look is hard to put into words. It first 
 
 Claude Code copies the whole folder of a plugin to the user, so its checks and scripts are in `packages/path2draw` (they are not shipped; the plugin installs `path2draw` from npm, and nothing of the library or of `p2d` reads the plugin). From `packages/path2draw/`:
 
-- `bun run lint` runs `scripts/plugin-check.mjs`: the plugin and its entry in the marketplace have no `version`, the entry's source is `./plugins/rakugaki`, the skill runs `p2d --description` and does not use `npx`, the plugin's folder or a version, and the READMEs install the plugin from the marketplace and run `p2d`.
+- `node scripts/plugin-check.mjs` checks the plugin; CI runs it in the job `check` (not in `bun run lint`, which Publish runs, so that the plugin never stops a release): the plugin and its entry in the marketplace have no `version`, the entry's source is `./plugins/rakugaki`, the skill runs `p2d --description` and does not use `npx`, the plugin's folder or a version, and the READMEs install the plugin from the marketplace and run `p2d`.
 - `bun run test` runs the test of the hook, `plugins/rakugaki/scripts/ensure-p2d.test.ts` (the project `unit` of `vitest.cli.config.ts`).
 - `bun run docs` writes the `settings.json` of Claude Code into the root `README.md` and the READMEs of the plugin.
 - `node scripts/plugin-real-check.mjs` runs a nested `claude -p --plugin-dir plugins/rakugaki` with "Let me draw a rough login screen". Playwright draws and presses Done on the page the skill opened (through a fake `open`), and Claude reads the PNG and answers.

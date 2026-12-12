@@ -75,6 +75,9 @@ jobs:
         run: bun run licenses:check
       - if: steps.changes.outputs.full == 'true'
         run: bun run lint
+      # The check of the Claude Code plugin runs here only, not in the lint of path2draw, which Publish runs.
+      - if: steps.changes.outputs.full == 'true'
+        run: node packages/path2draw/scripts/plugin-check.mjs
       - if: steps.changes.outputs.full == 'true'
         run: bun run build
       - if: steps.changes.outputs.full == 'true'
