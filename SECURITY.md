@@ -20,7 +20,7 @@ This is a small project, so reports are answered on a best-effort basis. You wil
 
 ## Design expectations for `p2d`
 
-The security boundaries of `p2d` (built from `packages/rakugaki`) are described in the [Safety section of its README](packages/rakugaki/README.md#safety): it listens on the local network (on `127.0.0.1` only when there is no network address), every request requires a random token (including `GET /image`), it accepts one drawing and then exits, and it makes no external connections. Behavior that differs from that description is a bug worth reporting.
+The security boundaries of `p2d` (built from `packages/path2draw/src/p2d`) are described in the [Safety section of its manual](packages/path2draw/docs/p2d.md#safety): it listens on the local network (on `127.0.0.1` only when there is no network address), every request requires a random token (including `GET /image`), it accepts one drawing and then exits, and it makes no external connections. Behavior that differs from that description is a bug worth reporting.
 
 Things that are not vulnerabilities by themselves:
 

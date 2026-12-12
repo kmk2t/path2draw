@@ -85,4 +85,23 @@ export default defineConfig([
       },
     ],
   },
+  // The command p2d (the bin of the package); vite.p2d.config.ts builds its page
+  {
+    entry: { cli: "src/p2d/cli-bin.ts" },
+    outDir: "dist/p2d",
+    format: "esm",
+    platform: "node",
+    target: "node22",
+    dts: false,
+    tsconfig: false,
+    fixedExtension: false,
+    clean: true,
+    define: { __P2D_VERSION__: JSON.stringify(manifest.version) },
+    plugins: [
+      bundleLicenses({
+        allowlist: resolve(import.meta.dirname, "license-allowlist.json"),
+        root: import.meta.dirname,
+      }),
+    ],
+  },
 ]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makePng, pngHeader } from "../testing/images.ts";
+import { makePng, pngHeader } from "../../testing/p2d-images.ts";
 import { decodeBase64Png, MAX_PNG_BYTES, validatePng } from "./png.ts";
 
 describe("decodeBase64Png", () => {

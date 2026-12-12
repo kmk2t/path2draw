@@ -10,7 +10,7 @@ The skill runs the command `p2d` of the package [`path2draw`](../../packages/pat
 
 Add the marketplace `path2draw` and turn on the plugin in your user settings (`~/.claude/settings.json`). The next session fetches and installs it:
 
-<!-- generated:p2d-settings -->
+<!-- generated:rakugaki-settings -->
 
 ```json
 {
@@ -24,7 +24,7 @@ Add the marketplace `path2draw` and turn on the plugin in your user settings (`~
 }
 ```
 
-<!-- /generated:p2d-settings -->
+<!-- /generated:rakugaki-settings -->
 
 Or in a session:
 

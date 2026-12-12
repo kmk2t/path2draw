@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pngHeader } from "../testing/images.ts";
+import { pngHeader } from "../../testing/p2d-images.ts";
 import {
   createHandler,
   type HandlerOptions,

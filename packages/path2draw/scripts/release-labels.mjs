@@ -2,7 +2,7 @@
 // and whether that is a new feature (new-feature) or breaks what works now (breaking-change).
 // It compares the public surface of the library (docs/reference/surface.md, made by `bun run api`
 // and kept up to date by `bun run api:check`), the exports and bin of package.json, and the
-// options and exit codes of p2d (the tables of the README, made from rakugaki's options.ts and
+// options and exit codes of p2d (the tables of the README, made from src/p2d/options.ts and
 // kept up to date by its docs:check). It only reads git: no install, no build.
 //   node packages/path2draw/scripts/release-labels.mjs <base> <head> [--github]
 import { execFileSync } from "node:child_process";

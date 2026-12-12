@@ -2,7 +2,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { exifOrientation, jpegHeader, pngHeader } from "../testing/images.ts";
+import { exifOrientation, jpegHeader, pngHeader } from "../../testing/p2d-images.ts";
 import { ImageError, inspectImage, MAX_IMAGE_BYTES, readImage } from "./image.ts";
 
 const refusal = (bytes: Uint8Array, size?: number): string => {

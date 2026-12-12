@@ -5,12 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { expect, it } from "vitest";
-import { launchOptions } from "../testing/launch-options.mjs";
+import { launchOptions } from "../../testing/launch-options.mjs";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = new URL("../..", import.meta.url).pathname;
 
 it("draws one stroke in the screen and Done makes a PNG and an SVG", async () => {
-  const cli = join(root, "dist/cli.js");
+  const cli = join(root, "dist/p2d/cli.js");
   if (!existsSync(cli)) throw new Error("run `bun run build` first");
   const out = await mkdtemp(join(tmpdir(), "rakugaki-e2e-"));
 
@@ -92,7 +92,7 @@ it("draws one stroke in the screen and Done makes a PNG and an SVG", async () =>
 });
 
 it("a <script> in --description is shown as text and never runs", async () => {
-  const cli = join(root, "dist/cli.js");
+  const cli = join(root, "dist/p2d/cli.js");
   if (!existsSync(cli)) throw new Error("run `bun run build` first");
   const payload = '<script>window.__pwned=1</script><img src=x onerror="window.__pwned=2">';
 

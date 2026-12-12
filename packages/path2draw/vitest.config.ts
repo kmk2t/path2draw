@@ -12,6 +12,7 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
-    exclude: [...configDefaults.exclude, "**/*.browser.test.ts"],
+    // vitest.browser.config.ts and vitest.e2e.config.ts run these
+    exclude: [...configDefaults.exclude, "**/*.browser.test.ts", "**/*.e2e*.test.ts"],
   },
 });
