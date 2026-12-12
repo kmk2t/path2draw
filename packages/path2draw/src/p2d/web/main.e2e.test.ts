@@ -6,10 +6,10 @@ import { join } from "node:path";
 import { withFixedFont } from "path2draw-testing/fixed-font";
 import { type Browser, type BrowserContext, chromium, type Locator, type Page } from "playwright";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { makePng } from "../../testing/images.ts";
-import { launchOptions } from "../../testing/launch-options.mjs";
+import { launchOptions } from "../../../testing/launch-options.mjs";
+import { makePng } from "../../../testing/p2d-images.ts";
 
-const root = new URL("../..", import.meta.url).pathname;
+const root = new URL("../../..", import.meta.url).pathname;
 const shots = process.env.RAKUGAKI_SHOTS;
 
 interface Cli {
@@ -22,7 +22,7 @@ interface Cli {
 }
 
 async function startCli(...args: string[]): Promise<Cli> {
-  const cli = join(root, "dist/cli.js");
+  const cli = join(root, "dist/p2d/cli.js");
   if (!existsSync(cli)) throw new Error("run `bun run build` first");
   const out = await mkdtemp(join(tmpdir(), "rakugaki-screen-"));
   const child = spawn(

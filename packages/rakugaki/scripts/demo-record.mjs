@@ -1,13 +1,15 @@
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { findPackageJSON } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { chromium, devices } from "playwright";
 import { launchOptions } from "../testing/launch-options.mjs";
 import { HOST_FROM_README_EXAMPLE, MESSAGE, strokes } from "./demo-sketch.mjs";
 
 const root = join(import.meta.dirname, "..");
 const docs = join(root, "docs");
+const p2d = join(dirname(findPackageJSON("path2draw", import.meta.url) ?? ""), "bin/p2d.js");
 const wanted = process.argv.slice(2);
 const want = (name) => wanted.length === 0 || wanted.includes(name);
 
@@ -16,7 +18,7 @@ const SHORT_OUTPUT_PATHS_WITHOUT_USER_NAME = { TMPDIR: "/tmp" };
 const COLOR_NAMES = { "#111111": "Black", "#c81e1e": "Red", "#1d4ed8": "Blue", "#15803d": "Green" };
 
 function startCli(args, env = {}) {
-  const child = spawn(process.execPath, [join(root, "dist/cli.js"), ...args], {
+  const child = spawn(process.execPath, [p2d, ...args], {
     stdio: "pipe",
     env: { ...process.env, ...env },
   });

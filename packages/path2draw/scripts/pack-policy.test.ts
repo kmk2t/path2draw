@@ -146,7 +146,7 @@ describe("publishedManifest and checkPublishedManifest", () => {
     version: "0.0.0",
     exports: { ".": "./dist/index.js" },
     bin: { p2d: "bin/p2d.js" },
-    scripts: { prepack: "node scripts/p2d-copy.mjs --check" },
+    scripts: { prepack: "node scripts/p2d-assemble.mjs --check" },
     devDependencies: { "path2draw-testing": "workspace:*", vitest: "5.1.2" },
     devEngines: { runtime: { name: "node", version: ">=24" } },
     publishConfig: { access: "public", provenance: true },

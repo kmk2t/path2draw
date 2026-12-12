@@ -1,5 +1,5 @@
 // Real check on a PC: runs a built CLI, draws with Playwright, presses Done, checks the PNG and SVG.
-// Usage: node scripts/real-check-pc.mjs <cli.js> <mode: plain|open> <label> [portrait|landscape|desktop]
+// Usage: node scripts/p2d-real-check-pc.mjs <cli.js> <mode: plain|open> <label> [portrait|landscape|desktop]
 //  - plain: opens the printed url= itself.
 //  - open: puts a fake `open` on PATH that records the URL, so the CLI's --open path runs for real
 //    (the real `open` would start the default browser, which Playwright cannot drive).
@@ -144,7 +144,7 @@ console.log(
 );
 const png = /^png=(.+)$/m.exec(stdout)?.[1];
 if (code !== 0 || !png) process.exit(1);
-const stats = spawnSync(process.execPath, [join(import.meta.dirname, "png-stats.mjs"), png], {
+const stats = spawnSync(process.execPath, [join(import.meta.dirname, "p2d-png-stats.mjs"), png], {
   encoding: "utf8",
 });
 console.log(stats.stdout.trim());

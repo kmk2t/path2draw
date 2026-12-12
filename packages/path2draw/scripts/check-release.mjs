@@ -212,7 +212,7 @@ function checkCiWorkflow({ ci }, problems) {
     "a run by hand can ask for the browser jobs (full)",
   );
   const full = String.raw`inputs\.full \|\| contains\(github\.event\.pull_request\.labels\.\*\.name, 'ci:full'\)`;
-  for (const name of ["browser-path2draw", "browser-rakugaki-examples", "demo-shots"]) {
+  for (const name of ["browser-path2draw", "browser-p2d-examples", "demo-shots"]) {
     need(
       new RegExp(String.raw`\n {4}if: \$\{\{ ${full} \}\}\n`).test(job(ci, name)),
       `the job ${name} does not run only with full or the label ci:full`,

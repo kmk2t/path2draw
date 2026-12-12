@@ -12,6 +12,6 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
-    exclude: [...configDefaults.exclude, "**/*.browser.test.ts"],
+    exclude: [...configDefaults.exclude, "**/*.browser.test.ts", "**/*.e2e*.test.ts"],
   },
 });

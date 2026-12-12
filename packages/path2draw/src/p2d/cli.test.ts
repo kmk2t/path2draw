@@ -1,10 +1,8 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   decodePng,
@@ -14,11 +12,11 @@ import {
   pattern,
   pixelOf,
   pngHeader,
-} from "../testing/images.ts";
+} from "../../testing/p2d-images.ts";
 import { type CliIO, main, stamp } from "./cli.ts";
 import { USAGE } from "./options.ts";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = new URL("../..", import.meta.url).pathname;
 const SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="960" viewBox="0 0 1280 960"><rect width="1280" height="960" fill="#fff"/><path d="M100 100L600 500" fill="none" stroke="#000" stroke-width="8"/></svg>';
 const PNG = pngHeader(1280, 960);
@@ -390,12 +388,9 @@ it("writes only drawing.png to $TMPDIR/p2d/<yyyyMMdd-HHmmss>/ by default", async
 });
 
 it("the built CLI prints the version of path2draw, which ships it as p2d", () => {
-  if (!existsSync(join(root, "dist/cli.js"))) throw new Error("run `bun run build` first");
-  const path2drawEntry = createRequire(import.meta.url).resolve("path2draw");
-  const { version } = JSON.parse(
-    readFileSync(new URL("../package.json", pathToFileURL(path2drawEntry)), "utf8"),
-  );
-  const run = spawnSync(process.execPath, [join(root, "dist/cli.js"), "--version"], {
+  if (!existsSync(join(root, "dist/p2d/cli.js"))) throw new Error("run `bun run build` first");
+  const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  const run = spawnSync(process.execPath, [join(root, "dist/p2d/cli.js"), "--version"], {
     encoding: "utf8",
   });
   expect(run.status).toBe(0);
@@ -520,8 +515,8 @@ it("stamp is yyyyMMdd-HHmmss in local time", () => {
 });
 
 it("the built CLI exits 130 on a real SIGINT and prints no stdout", async () => {
-  if (!existsSync(join(root, "dist/cli.js"))) throw new Error("run `bun run build` first");
-  const child = spawn(process.execPath, [join(root, "dist/cli.js")], { stdio: "pipe" });
+  if (!existsSync(join(root, "dist/p2d/cli.js"))) throw new Error("run `bun run build` first");
+  const child = spawn(process.execPath, [join(root, "dist/p2d/cli.js")], { stdio: "pipe" });
   let stdout = "";
   child.stdout.on("data", (d) => {
     stdout += String(d);

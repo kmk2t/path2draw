@@ -10,6 +10,7 @@
   ],
   "ignore": ["plugins/rakugaki/scripts/ensure-p2d.test.ts"],
   "workspaces": {
-    ".": { "ignoreDependencies": ["path2draw"] }
+    ".": { "ignoreDependencies": ["path2draw"] },
+    "packages/rakugaki": { "entry": ["scripts/*.mjs"], "ignoreBinaries": ["ffmpeg"] }
   }
 }

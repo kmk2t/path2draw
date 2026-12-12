@@ -5,10 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { type Decoded, decodePng, makePng, pattern, pixelOf } from "../testing/images.ts";
-import { launchOptions } from "../testing/launch-options.mjs";
+import { launchOptions } from "../../testing/launch-options.mjs";
+import { type Decoded, decodePng, makePng, pattern, pixelOf } from "../../testing/p2d-images.ts";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = new URL("../..", import.meta.url).pathname;
 const ZOOM_STEP = 1.25;
 const RED = [0xc8, 0x1e, 0x1e, 255];
 
@@ -21,7 +21,7 @@ interface Run {
 }
 
 async function startCli(image: string): Promise<Run> {
-  const cli = join(root, "dist/cli.js");
+  const cli = join(root, "dist/p2d/cli.js");
   if (!existsSync(cli)) throw new Error("run `bun run build` first");
   const out = await mkdtemp(join(tmpdir(), "rakugaki-image-"));
   const child = spawn(

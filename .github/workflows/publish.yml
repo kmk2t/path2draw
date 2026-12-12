@@ -56,7 +56,6 @@ jobs:
           npm version "$version" --no-git-tag-version --workspace packages/path2draw --no-workspaces-update
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: bun run build
-      - run: bun run build:p2d
       - run: bun run api:check
       - run: bun run pack:check
       - run: bun run size

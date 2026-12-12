@@ -49,7 +49,7 @@ The name of the package is still `path2draw`, so the imports are the same. The U
 
 ## The p2d command
 
-The package has the command `p2d` (see the README). Install it globally to run it from anywhere:
+The package has the command `p2d` (see its manual, [p2d.md](p2d.md)). Install it globally to run it from anywhere:
 
 ```sh
 npm install -g path2draw
