@@ -1,0 +1,87 @@
+{
+  "width": 800,
+  "height": 600,
+  "background": "#fff",
+  "schema": 1,
+  "shapes": {
+    "ydUEu7Of9gZuc5hqZsoQU": {
+      "type": "stroke",
+      "id": "ydUEu7Of9gZuc5hqZsoQU",
+      "z": "V",
+      "style": {
+        "strokeStyle": "#111",
+        "lineWidth": 4.24,
+        "lineCap": "round",
+        "lineJoin": "round"
+      },
+      "points": [100, 100, 100, 100, 140, 130, 200, 120, 260, 160],
+      "pressures": [
+        0.20000000298023224, 0.20000000298023224, 0.44999998807907104, 0.699999988079071,
+        0.8500000238418579
+      ]
+    },
+    "PhU6ryqP68487zWy0nL6V": {
+      "type": "stroke",
+      "id": "PhU6ryqP68487zWy0nL6V",
+      "z": "l",
+      "style": {
+        "strokeStyle": "#c33",
+        "lineWidth": 6,
+        "lineCap": "round",
+        "lineJoin": "round"
+      },
+      "points": [100, 300, 100, 300, 180, 340, 260, 300, 300, 320]
+    },
+    "bUd1wlLgxYiswGktiJw1D": {
+      "type": "stroke",
+      "id": "bUd1wlLgxYiswGktiJw1D",
+      "z": "t",
+      "style": {
+        "strokeStyle": "#c33",
+        "lineWidth": 6,
+        "lineCap": "round",
+        "lineJoin": "round"
+      },
+      "points": [400, 100, 400, 100]
+    },
+    "fqRvK4hV68974d6oYkRjy": {
+      "type": "path",
+      "id": "fqRvK4hV68974d6oYkRjy",
+      "z": "x",
+      "d": "M500 60L700 60L700 180L500 180Z",
+      "style": {
+        "strokeStyle": "#36c",
+        "lineWidth": 3,
+        "lineJoin": "round"
+      }
+    },
+    "lXXLoX8INwKvBEyYtuc1F": {
+      "type": "path",
+      "id": "lXXLoX8INwKvBEyYtuc1F",
+      "z": "z",
+      "d": "M450 300L550 300L500 380Z",
+      "style": {
+        "fillStyle": "#2a7"
+      },
+      "transform": [1, 0, 0, 1, 60, 70]
+    },
+    "S8KayaFbHfMxlOFSNUZMY": {
+      "type": "path",
+      "id": "S8KayaFbHfMxlOFSNUZMY",
+      "z": "zV",
+      "d": "M96 420L304 420A16 16 0 0 1 320 436L320 524A16 16 0 0 1 304 540L96 540A16 16 0 0 1 80 524L80 436A16 16 0 0 1 96 420ZM80 420",
+      "style": {
+        "fillStyle": "rgb(250 220 80 / 0.9)",
+        "fillRule": "evenodd",
+        "strokeStyle": "#804000",
+        "lineWidth": 5,
+        "lineCap": "square",
+        "lineJoin": "bevel",
+        "miterLimit": 4,
+        "lineDash": [12, 6, 2, 6],
+        "lineDashOffset": 3,
+        "globalAlpha": 0.75
+      }
+    }
+  }
+}
