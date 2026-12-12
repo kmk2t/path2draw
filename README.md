@@ -5,8 +5,8 @@ Hand drawing on a `<canvas>`, with undo. Every shape is a `Path2D`. No dependenc
 [![CI](https://github.com/kmk2t/path2draw/actions/workflows/ci.yml/badge.svg)](https://github.com/kmk2t/path2draw/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![npm](https://img.shields.io/npm/v/path2draw)](https://www.npmjs.com/package/path2draw)
 
 <p align="center">
-  <a href="https://kmk2t.github.io/path2draw/"><img src="packages/path2draw/docs/images/demo.webp" width="560" alt="The drawing app: the pen writes “hello”, the rounded rectangle tool, picked from the shapes menu, draws a frame and the edit tool fills it with pale blue, the pen draws a house on it, the move tool moves the frame, the edit tool pulls up the top of the roof, a click on a color recolors it, the trim tool rubs out a piece of a line, and undo brings it back"></a>
-  <a href="https://kmk2t.github.io/path2draw/"><img src="packages/path2draw/docs/images/demo.png" width="175" alt="The same app on a phone, drawn with a finger: the tools and one button for the color and the width are under the paper, and the selected house shows its points as handles"></a>
+  <a href="https://kmk2t.github.io/path2draw/"><img src="media/demo.webp" width="560" alt="The drawing app: the pen writes “hello”, the rounded rectangle tool, picked from the shapes menu, draws a frame and the edit tool fills it with pale blue, the pen draws a house on it, the move tool moves the frame, the edit tool pulls up the top of the roof, a click on a color recolors it, the trim tool rubs out a piece of a line, and undo brings it back"></a>
+  <a href="https://kmk2t.github.io/path2draw/"><img src="media/demo.png" width="175" alt="The same app on a phone, drawn with a finger: the tools and one button for the color and the width are under the paper, and the selected house shows its points as handles"></a>
 </p>
 
 **[Try the demo](https://kmk2t.github.io/path2draw/)** · **[Examples](https://kmk2t.github.io/path2draw/examples/)**
@@ -163,14 +163,13 @@ There is no other: `package.json` exports only these two import paths, so no oth
 
 ## Development
 
-| Folder                                     | What it is                                                                                                                                                                 |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`packages/path2draw`](packages/path2draw) | The package `path2draw`, with its docs (`docs`: the pages, the code of the examples and the pictures of this README). Its README is a copy of this one (`bun run readme`). |
-| [`packages/rakugaki`](packages/rakugaki)   | What goes with the plugin rakugaki: its README and pictures (`docs`), the check of the plugin and the scripts that record the pictures. `p2d` is in `packages/path2draw`.  |
-| [`plugins/rakugaki`](plugins/rakugaki)     | The Claude Code plugin rakugaki, listed by the marketplace `path2draw` (`.claude-plugin/marketplace.json`). Nothing to build.                                              |
-| [`demo`](demo)                             | The site on GitHub Pages: the demo page, and the example pages in [`demo/examples`](demo/examples). Not published.                                                         |
-| [`lint`](lint)                             | Where each file goes and what it may import, as plugins of Biome ([What the lint checks](CONTRIBUTING.md#what-the-lint-checks)). Not published.                            |
-| [`testing`](testing)                       | What the tests of more than one package share. Not published.                                                                                                              |
+| Folder                                     | What it is                                                                                                                                                                                    |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`packages/path2draw`](packages/path2draw) | The package `path2draw`: the library (`src`), the command `p2d` (`cli`) and their docs (`docs`: the pages and the code of the examples). Its README is a copy of this one (`bun run readme`). |
+| [`plugins/rakugaki`](plugins/rakugaki)     | The Claude Code plugin rakugaki, listed by the marketplace `path2draw` (`.claude-plugin/marketplace.json`), and its README. Nothing to build.                                                 |
+| [`media`](media)                           | The pictures of the READMEs and the demo of rakugaki. Not published.                                                                                                                          |
+| [`demo`](demo)                             | The site on GitHub Pages: the demo page, and the example pages in [`demo/examples`](demo/examples). Not published.                                                                            |
+| [`lint`](lint)                             | Where each file goes and what it may import, as plugins of Biome ([What the lint checks](CONTRIBUTING.md#what-the-lint-checks)). Not published.                                               |
 
 The repository is a Bun workspace. You need Node 24 or newer and Bun (the version is pinned in `package.json`). From the root of the repository:
 

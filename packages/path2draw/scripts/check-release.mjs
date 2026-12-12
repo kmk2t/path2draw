@@ -14,7 +14,6 @@ const LOCAL_ACTIONS = ["./.github/actions/setup-bun", "./.github/actions/setup-p
 /** The version of each package.json, by its folder: none for the ones that are not published. */
 const VERSIONS = {
   "packages/path2draw": "0.0.0",
-  "packages/rakugaki": "0.0.0",
   demo: undefined,
   ".": undefined,
 };

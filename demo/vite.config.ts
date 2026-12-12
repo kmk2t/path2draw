@@ -1,8 +1,8 @@
 import { existsSync, readdirSync } from "node:fs";
-import { findPackageJSON } from "node:module";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { bundleLicenses } from "./scripts/bundle-licenses.mjs";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const examples = join(root, "examples");
@@ -12,15 +12,8 @@ export const examplePages = readdirSync(examples, { withFileTypes: true })
   .map((entry) => entry.name)
   .sort();
 
-// The check of the licenses of what the site bundles is a script of path2draw, out of its exports (it does
-// not ship): it is found through path2draw, a dependency of the demo, and read from there.
-const path2draw = dirname(findPackageJSON("path2draw", import.meta.url) ?? "");
-const { bundleLicenses } = await import(
-  pathToFileURL(join(path2draw, "scripts/bundle-licenses.mjs")).href
-);
-
 export const licensePlugin = (options: { merge?: boolean } = {}) =>
-  bundleLicenses({ allowlist: join(path2draw, "license-allowlist.json"), root, ...options });
+  bundleLicenses({ allowlist: join(root, "license-allowlist.json"), root, ...options });
 
 export default defineConfig({
   root,

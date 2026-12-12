@@ -2,8 +2,8 @@ import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { markdownTable, updateGenerated } from "path2draw-testing/generated";
 import { build } from "vite";
+import { markdownTable, updateGenerated } from "./generated.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = resolve(root, "dist/index.js");

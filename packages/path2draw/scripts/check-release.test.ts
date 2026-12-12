@@ -169,7 +169,6 @@ function input(): Input {
     actions: [`runs:\n  steps:\n    - uses: oven-sh/setup-bun${PIN}\n`],
     packageJsons: {
       "packages/path2draw": '{ "version": "0.0.0" }',
-      "packages/rakugaki": '{ "version": "0.0.0" }',
       demo: "{}",
       ".": "{}",
     },

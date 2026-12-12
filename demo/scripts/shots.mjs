@@ -19,9 +19,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { withFixedFont } from "path2draw-testing/fixed-font";
 import { chromium } from "playwright";
 import { createServer } from "vite";
+import { withFixedFont } from "./fixed-font.ts";
 
 const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv[2] === "--top" ? "--top" : "readme";
@@ -30,7 +30,7 @@ if (mode !== "readme" && !folderArg) {
   console.error(`usage: node scripts/shots.mjs ${mode} <folder to write to> [<URL of the demo>]`);
   process.exit(2);
 }
-const outDir = resolve(folderArg ?? resolve(demo, "../packages/path2draw/docs/images"));
+const outDir = resolve(folderArg ?? resolve(demo, "../media"));
 // A finger lifted while moving starts a fling in Chromium, and the next tap only stops the fling (no click)
 const STILL_BEFORE_LIFTING_MS = 150;
 const FINGER_OFF_THE_SCREEN_MS = 300;

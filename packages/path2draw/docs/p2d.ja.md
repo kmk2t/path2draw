@@ -1,6 +1,6 @@
 # コマンド p2d
 
-`p2d` は、人にラフ絵を頼むコマンドです。URL を出し、そのページ（この PC のブラウザか、同じ Wi-Fi のスマホ）で描き終わるのを待って、PNG（頼めば SVG も）に保存し、その場所を出します。パッケージ `path2draw` のコマンドで、Claude Code のプラグイン [rakugaki](https://github.com/kmk2t/path2draw/tree/main/packages/rakugaki#readme) がこれを動かします。入れ方は [Install](install.md#the-p2d-command)（英語）にあります。
+`p2d` は、人にラフ絵を頼むコマンドです。URL を出し、そのページ（この PC のブラウザか、同じ Wi-Fi のスマホ）で描き終わるのを待って、PNG（頼めば SVG も）に保存し、その場所を出します。パッケージ `path2draw` のコマンドで、Claude Code のプラグイン [rakugaki](https://github.com/kmk2t/path2draw/tree/main/plugins/rakugaki#readme) がこれを動かします。入れ方は [Install](install.md#the-p2d-command)（英語）にあります。
 
 ```sh
 p2d --open --description "ダッシュボードの配置を描いてください"

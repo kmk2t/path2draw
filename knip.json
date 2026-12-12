@@ -8,9 +8,5 @@
     "binaries",
     "unresolved"
   ],
-  "ignore": ["plugins/rakugaki/scripts/ensure-p2d.test.ts"],
-  "workspaces": {
-    ".": { "ignoreDependencies": ["path2draw"] },
-    "packages/rakugaki": { "entry": ["scripts/*.mjs"], "ignoreBinaries": ["ffmpeg"] }
-  }
+  "ignore": ["plugins/rakugaki/scripts/ensure-p2d.test.ts"]
 }

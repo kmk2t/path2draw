@@ -63,7 +63,7 @@ export default defineConfig({
     setupFiles: ["./testing/browser-setup.ts"],
     provide: { updateGolden: process.env.UPDATE_GOLDEN === "1" },
     fileParallelism: false,
-    reporters: ["default", "path2draw-testing/e2e-limit-reporter"],
+    reporters: ["default", "./testing/e2e-limit-reporter.mjs"],
     browser: {
       enabled: true,
       headless: true,

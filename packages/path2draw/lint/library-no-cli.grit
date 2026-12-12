@@ -1,0 +1,11 @@
+language js
+
+or {
+  `import $_ from $source`,
+  `import $source`,
+  `export $_ from $source`,
+  `import($source)`
+} where {
+  $source <: r"^[\"'](?:\.\./)+cli/.*",
+  register_diagnostic(span=$source, message="The library (src/) does not import the command p2d (cli/): the command uses the library, not the other way.", severity="error")
+}

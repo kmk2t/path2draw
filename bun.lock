@@ -7,7 +7,6 @@
       "devDependencies": {
         "@biomejs/biome": "2.6.10",
         "knip": "6.51.1",
-        "path2draw": "workspace:*",
       },
     },
     "demo": {
@@ -18,7 +17,6 @@
       "devDependencies": {
         "@biomejs/biome": "2.6.10",
         "@types/node": "26.6.11",
-        "path2draw-testing": "workspace:*",
         "playwright": "1.65.2",
         "typescript": "7.0.2",
         "vite": "8.4.1",
@@ -38,32 +36,11 @@
         "axe-core": "4.14.1",
         "fast-check": "4.11.0",
         "lightningcss": "1.33.0",
-        "path2draw-testing": "workspace:*",
         "playwright": "1.65.2",
         "tsdown": "0.23.8",
         "typescript": "7.0.2",
         "vite": "8.4.1",
         "vitest": "5.1.2",
-      },
-    },
-    "packages/rakugaki": {
-      "name": "rakugaki",
-      "version": "0.0.0",
-      "devDependencies": {
-        "@biomejs/biome": "2.6.10",
-        "@types/node": "26.6.11",
-        "path2draw": "workspace:*",
-        "path2draw-testing": "workspace:*",
-        "playwright": "1.65.2",
-        "typescript": "7.0.2",
-        "vitest": "5.1.2",
-      },
-    },
-    "testing": {
-      "name": "path2draw-testing",
-      "devDependencies": {
-        "@biomejs/biome": "2.6.10",
-        "typescript": "7.0.2",
       },
     },
   },
@@ -467,8 +444,6 @@
 
     "path2draw-demo": ["path2draw-demo@workspace:demo"],
 
-    "path2draw-testing": ["path2draw-testing@workspace:testing"],
-
     "pathe": ["pathe@2.0.3", "", {}, "sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w=="],
 
     "picocolors": ["picocolors@1.1.1", "", {}, "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA=="],
@@ -486,8 +461,6 @@
     "pure-rand": ["pure-rand@8.4.2", "", {}, "sha512-vvuOGgcuPJAirlHvuQw1TrOiw7ptaIXXmIbNuiNOY6lNGJJH49PQ1Kj4nd783nPdQhQdicgOjVI2yI/9BD6/Ng=="],
 
     "quansync": ["quansync@1.0.0", "", {}, "sha512-5xZacEEufv3HSTPQuchrvV6soaiACMFnq1H8wkVioctoH3TRha9Sz66lOxRwPK/qZj7HPiSveih9yAyh98gvqA=="],
-
-    "rakugaki": ["rakugaki@workspace:packages/rakugaki"],
 
     "require-from-string": ["require-from-string@2.0.2", "", {}, "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw=="],
 

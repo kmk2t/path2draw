@@ -1,6 +1,6 @@
 # The command p2d
 
-`p2d` asks someone for a sketch: it prints a URL, waits until the drawing is done on that page (in a browser on this computer, or on a phone on the same Wi-Fi), saves it as a PNG (and an SVG if asked) and prints where. It is the command of the package `path2draw`; the Claude Code plugin [rakugaki](https://github.com/kmk2t/path2draw/tree/main/packages/rakugaki#readme) runs it. To install it, see [Install](install.md#the-p2d-command).
+`p2d` asks someone for a sketch: it prints a URL, waits until the drawing is done on that page (in a browser on this computer, or on a phone on the same Wi-Fi), saves it as a PNG (and an SVG if asked) and prints where. It is the command of the package `path2draw`; the Claude Code plugin [rakugaki](https://github.com/kmk2t/path2draw/tree/main/plugins/rakugaki#readme) runs it. To install it, see [Install](install.md#the-p2d-command).
 
 ```sh
 p2d --open --description "Sketch the dashboard layout"

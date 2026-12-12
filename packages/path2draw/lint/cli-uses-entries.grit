@@ -1,0 +1,11 @@
+language js
+
+or {
+  `import $_ from $source`,
+  `import $source`,
+  `export $_ from $source`,
+  `import($source)`
+} where {
+  $source <: r"^[\"'](?:\.\./)+src/.*",
+  register_diagnostic(span=$source, message="The command p2d (cli/) uses the library only through its entries, by their names: path2draw and path2draw/ui (its configs point them at src/index.ts and src/ui.ts).", severity="error")
+}

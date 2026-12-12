@@ -1,5 +1,5 @@
 language js
 
 file(body=$body) where {
-  register_diagnostic(span=$body, message="This file is out of the folders of its workspace (CONTRIBUTING.md, Layout). A package has bin/, docs/, lint/, scripts/, src/ and testing/; demo/ has examples/ (one folder for each example, with no folder inside), sample/, scripts/ and types/.", severity="error")
+  register_diagnostic(span=$body, message="This file is out of the folders of its workspace (CONTRIBUTING.md, Layout). A package has bin/, docs/, lint/, scripts/, src/ and testing/ (and packages/path2draw cli/, the command p2d); demo/ has examples/ (one folder for each example, with no folder inside), sample/, scripts/ and types/.", severity="error")
 }
