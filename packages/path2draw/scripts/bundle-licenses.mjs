@@ -47,6 +47,8 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 export const LICENSE_FILE_NAME = "THIRD-PARTY-LICENSES";
 const LICENSE_FILE_RE = /^(?:licen[cs]e|copying)(?:[-._].*)?$/i;
 const NOTICE_FILE_RE = /^notice(?:\..*)?$/i;
+// Files that are named like a license but hold data or code, such as license-allowlist.json.
+const NOT_TEXT_FILE_RE = /\.(?:json|[cm]?[jt]sx?|map|ya?ml|toml)$/i;
 const RULE = "=".repeat(60);
 const HEADER_RE = new RegExp(`^${RULE}\\n([^\\n]+)\\n${RULE}\\n`, "gm");
 const STYLE_RE = /\.(?:css|scss|sass|less|styl|stylus|pcss|postcss)$/;
@@ -66,12 +68,16 @@ export function isAllowed(expression, allowed) {
       if (tokens[at++] !== ")") throw new Error("no )");
       return value;
     }
-    if (token === undefined || token === ")" || token === "AND" || token === "OR") {
+    if ([undefined, ")", "AND", "OR", "WITH"].includes(token)) {
       throw new Error(`unexpected ${token}`);
     }
     if (tokens[at] === "WITH") {
       at += 1;
-      return allowed.has(`${token} WITH ${tokens[at++]}`);
+      const exception = tokens[at++];
+      if (exception === undefined || ["(", ")", "AND", "OR", "WITH"].includes(exception)) {
+        throw new Error("no exception after WITH");
+      }
+      return allowed.has(`${token} WITH ${exception}`);
     }
     return allowed.has(token);
   };
@@ -151,7 +157,9 @@ export function packageOf(file, cache = new Map()) {
 
 /** The license files (LICENSE, LICENCE, COPYING …) and the NOTICE files in the folder of a package. */
 export function textFilesOf(dir) {
-  const names = readdirSync(dir).sort();
+  const names = readdirSync(dir)
+    .filter((n) => !NOT_TEXT_FILE_RE.test(n))
+    .sort();
   return {
     licenses: names.filter((n) => LICENSE_FILE_RE.test(n)).map((n) => join(dir, n)),
     notices: names.filter((n) => NOTICE_FILE_RE.test(n)).map((n) => join(dir, n)),

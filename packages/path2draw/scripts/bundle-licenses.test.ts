@@ -152,6 +152,21 @@ describe.each([
     );
   });
 
+  it("does not take a file named like a license that holds data or code, such as license-allowlist.json", async () => {
+    fakePackage("with-allowlist");
+    write("node_modules/with-allowlist/license-allowlist.json", '{ "allow": ["MPL-2.0"] }\n');
+    write("node_modules/with-allowlist/notice.js", "export const notice = 1;\n");
+    write("node_modules/with-allowlist/LICENSE-MIT.txt", "MIT text by name\n");
+    appImports("with-allowlist");
+    await buildWith();
+    const text = read("dist/THIRD-PARTY-LICENSES");
+    expect(text).toContain("--- LICENSE ---");
+    expect(text).toContain("--- LICENSE-MIT.txt ---\n\nMIT text by name");
+    expect(text).not.toContain("license-allowlist.json");
+    expect(text).not.toContain("MPL-2.0");
+    expect(text).not.toContain("notice.js");
+  });
+
   it("takes the license file of a package that has none from the option licenseFiles", async () => {
     fakePackage("no-file", { licenseFile: false });
     write("licenses/no-file.txt", "Copyright (c) 2026 written by hand\n");
