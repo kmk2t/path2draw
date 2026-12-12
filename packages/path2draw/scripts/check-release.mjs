@@ -67,6 +67,48 @@ function job(workflow, name) {
 const triggers = (workflow) => workflow.split("\npermissions:")[0].split("\non:\n")[1] ?? "";
 const count = (text, re) => text.match(re)?.length ?? 0;
 
+const LEVELS = { none: 0, read: 1, write: 2 };
+
+/**
+ * The permissions of each block "permissions:" in `text` whose name is indented by `indent` spaces,
+ * as [name, level] pairs (level 0 none, 1 read, 2 write). `permissions: {}` gives none.
+ */
+function permissionBlocks(text, indent) {
+  const head = " ".repeat(indent);
+  const line = String.raw`${head}  [\w-]+: \w+\n`;
+  const blocks = [];
+  for (const m of text.matchAll(
+    new RegExp(String.raw`\n${head}permissions:(?: \{\})?\n((?:${line})*)`, "g"),
+  )) {
+    blocks.push(
+      [...m[1].matchAll(/([\w-]+): (\w+)/g)].map(([, name, level]) => [name, LEVELS[level] ?? 0]),
+    );
+  }
+  return blocks;
+}
+
+/**
+ * What a job of ci.yml asks for (the workflow, and each of its jobs) and the job ci of release.yml
+ * does not give (its own permissions, or else those of release.yml).
+ */
+function missingCiPermissions(release, ci) {
+  const caller = job(release, "ci");
+  const given = new Map(
+    permissionBlocks(caller, 4)[0] ?? permissionBlocks(release.split("\njobs:\n")[0], 0)[0] ?? [],
+  );
+  const asked = [
+    ...permissionBlocks(ci.split("\njobs:\n")[0], 0),
+    ...permissionBlocks(ci.split("\njobs:\n")[1] ?? "", 4),
+  ].flat();
+  const missing = new Set();
+  for (const [name, level] of asked) {
+    if (level > (given.get(name) ?? 0)) {
+      missing.add(`${name}: ${level === LEVELS.write ? "write" : "read"}`);
+    }
+  }
+  return [...missing];
+}
+
 /** The script of the step "Pick the next tag" of the tag job of release.yml. */
 export function nextTagStep(release) {
   const tag = job(release, "tag");
@@ -148,6 +190,12 @@ function checkReleaseWorkflow({ release, ci }, problems) {
     /with:\n {6}full: true\n/.test(job(release, "ci")),
     "the job ci does not run the browser jobs of CI (full: true)",
   );
+  for (const permission of missingCiPermissions(release, ci)) {
+    need(
+      false,
+      `the job ci does not give ${permission}, which ci.yml asks for: Release would not start`,
+    );
+  }
 
   const tag = job(release, "tag");
   const make = tag.indexOf("- name: Make the tag, and start Publish on it");
