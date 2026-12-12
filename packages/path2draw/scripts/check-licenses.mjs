@@ -5,8 +5,6 @@
 // site bundle are devDependencies too.
 // The name of an exception that ends with "-*" stands for every package whose name starts with what is before the
 // "*": the binaries of a package for each platform, of which a machine installs only some.
-// Each exception says whether it may ship in a bundle ("distribute"); the builds check what they bundle
-// against the same allowlist, with the same reading of the SPDX expressions (path2draw-testing/bundle-licenses).
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";

@@ -21,7 +21,6 @@ export default defineConfig({
   fixedExtension: false,
   clean: true,
   define: { __P2D_VERSION__: JSON.stringify(path2drawVersion) },
-  // Checks the licenses of what the command bundles (scripts/assemble.mjs writes THIRD-PARTY-LICENSES)
   plugins: [
     bundleLicenses({
       allowlist: `${import.meta.dirname}/../path2draw/license-allowlist.json`,

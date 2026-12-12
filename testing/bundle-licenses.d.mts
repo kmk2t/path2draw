@@ -1,4 +1,3 @@
-// The types of bundle-licenses.mjs (what it does is written at the top of that file).
 /** A Rolldown plugin: it goes as it is in the plugins of Vite 8 and of tsdown. */
 export interface BundleLicensesPlugin {
   name: "bundle-licenses";

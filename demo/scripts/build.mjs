@@ -21,7 +21,6 @@ await build({
   configFile: false,
   logLevel: "warn",
   publicDir: false,
-  // The same output folder as the site: its THIRD-PARTY-LICENSES gets what this build bundles too
   plugins: [bundleLicenses({ allowlist: licenseAllowlist, root: demo, merge: true })],
   build: {
     lib: { entry: mainEntry, formats: ["es"], fileName: () => "path2draw.js" },

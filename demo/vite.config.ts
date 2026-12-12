@@ -12,8 +12,6 @@ export const examplePages = readdirSync(examples, { withFileTypes: true })
   .map((entry) => entry.name)
   .sort();
 
-// The site bundles path2draw and the packages of the examples: their licenses are checked against the
-// allowlist of the repository, and their full text goes in dist/THIRD-PARTY-LICENSES
 export const licenseAllowlist = join(root, "../packages/path2draw/license-allowlist.json");
 
 export default defineConfig({

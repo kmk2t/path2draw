@@ -58,7 +58,6 @@ for (const must of [
     console.error(`NG ${must} is missing from the tarball`);
   }
 }
-// The library bundles no other package, so its build writes no license file of bundled packages
 if (files.includes("package/dist/THIRD-PARTY-LICENSES")) {
   ok = false;
   console.error(

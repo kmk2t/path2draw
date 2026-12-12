@@ -62,8 +62,6 @@ export default defineConfig([
     entry: ENTRIES,
     dts: false,
     plugins: [
-      // The library bundles no other package, so it writes no dist/THIRD-PARTY-LICENSES (pack-check.mjs
-      // checks that). If one comes in, its license is checked against the allowlist, as in the other builds
       bundleLicenses({
         allowlist: resolve(import.meta.dirname, "license-allowlist.json"),
         root: import.meta.dirname,

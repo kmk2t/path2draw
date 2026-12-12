@@ -21,7 +21,6 @@ const write = (path: string, text: string) => {
   writeFileSync(join(app, path), text);
 };
 
-/** A package in node_modules of the app; `license: null` writes none in package.json. */
 const fakePackage = (
   name: string,
   { license = "MIT" as string | null, licenseFile = true, notice = false } = {},
@@ -38,7 +37,6 @@ const fakePackage = (
   if (notice) write(`node_modules/${name}/NOTICE`, `${name} includes software of others\n`);
 };
 
-/** The app imports the packages, and calls them so that they stay in the output. */
 const appImports = (...names: string[]) => {
   const id = (name: string) => name.replace(/\W/g, "_");
   write(
