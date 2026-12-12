@@ -52,8 +52,14 @@ describe("licenseProblems", () => {
       licenseProblems(withLlvm, {
         "Apache-2.0 WITH LLVM-exception": [pkg("a")],
         "MIT WITH LLVM-exception": [pkg("b")],
+        "MIT WITH": [pkg("c")],
+        "MIT OR WITH": [pkg("d")],
       }).problems,
-    ).toEqual(["b@1.0.0: MIT WITH LLVM-exception is not on the allowlist"]);
+    ).toEqual([
+      "b@1.0.0: MIT WITH LLVM-exception is not on the allowlist",
+      "c@1.0.0: MIT WITH is not on the allowlist",
+      "d@1.0.0: MIT OR WITH is not on the allowlist",
+    ]);
   });
 
   it("fails an expression that does not parse", () => {
