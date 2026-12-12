@@ -1,7 +1,3 @@
-// Writes the tables of the options and the exit codes of p2d (from src/p2d/options.ts) into the README and the
-// manual of p2d (docs/p2d.md, docs/p2d.ja.md).
-//   node scripts/p2d-docs.mjs           write them
-//   node scripts/p2d-docs.mjs --check   fail when one is out of date
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { markdownTable, updateGenerated } from "path2draw-testing/generated";

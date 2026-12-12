@@ -85,7 +85,6 @@ export default defineConfig([
       },
     ],
   },
-  // The command p2d (the bin of the package); vite.p2d.config.ts builds its page
   {
     entry: { cli: "src/p2d/cli-bin.ts" },
     outDir: "dist/p2d",

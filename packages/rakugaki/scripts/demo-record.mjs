@@ -9,7 +9,6 @@ import { HOST_FROM_README_EXAMPLE, MESSAGE, strokes } from "./demo-sketch.mjs";
 
 const root = join(import.meta.dirname, "..");
 const docs = join(root, "docs");
-// The p2d that the workspace's path2draw builds (bun run build at the root first)
 const p2d = join(dirname(findPackageJSON("path2draw", import.meta.url) ?? ""), "bin/p2d.js");
 const wanted = process.argv.slice(2);
 const want = (name) => wanted.length === 0 || wanted.includes(name);

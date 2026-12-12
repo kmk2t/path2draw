@@ -2,7 +2,6 @@ import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import { bundleLicenses } from "./scripts/bundle-licenses.mjs";
 
-// The page of p2d; scripts/p2d-assemble.mjs makes it one dist/p2d/index.html
 export default defineConfig({
   root: "src/p2d/web",
   base: "./",

@@ -1,7 +1,3 @@
-// The last step of the build of p2d: the page that vite.p2d.config.ts built into dist-web/ becomes one
-// dist/p2d/index.html, next to dist/p2d/cli.js that tsdown built.
-//   node scripts/p2d-assemble.mjs           assemble
-//   node scripts/p2d-assemble.mjs --check   fail when dist/p2d/ is not built (prepack)
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,7 +29,6 @@ html = html.replace(/<link rel="stylesheet"[^>]*href="\.\/([^"]+)"[^>]*>/, (_, f
 if (/(src|href)="\.\//.test(html)) throw new Error("index.html still has external references");
 writeFileSync(join(dist, "index.html"), html);
 
-// The page names the license file of what it bundles from another package; the command's is already in dist/p2d/.
 const pageLicenses = join(web, LICENSE_FILE_NAME);
 if (existsSync(pageLicenses)) {
   const commandLicenses = join(dist, LICENSE_FILE_NAME);

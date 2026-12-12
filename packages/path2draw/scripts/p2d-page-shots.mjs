@@ -5,7 +5,6 @@ import { join, resolve } from "node:path";
 import { chromium } from "playwright";
 import { launchOptions } from "../testing/launch-options.mjs";
 
-// The address that url= shows in the pictures, mapped to 127.0.0.1 by the browser, so that no real address shows.
 const HOST_FROM_README_EXAMPLE = "192.168.0.12";
 const [outArg, lang = "en"] = process.argv.slice(2);
 if (!outArg) throw new Error("usage: node scripts/p2d-page-shots.mjs <output folder> [en|ja]");

@@ -75,7 +75,6 @@ jobs:
         run: bun run licenses:check
       - if: steps.changes.outputs.full == 'true'
         run: bun run lint
-      # The workspaces read the built path2draw (dist/*.d.ts), and the tests of p2d run the built command.
       - if: steps.changes.outputs.full == 'true'
         run: bun run build
       - if: steps.changes.outputs.full == 'true'
@@ -153,7 +152,6 @@ jobs:
       - uses: ./.github/actions/setup-playwright
         with:
           browsers: chromium-headless-shell webkit
-      # The end-to-end tests of p2d run the built command and page.
       - run: bun run build
       - name: The end-to-end tests of p2d
         run: bun run --filter path2draw test:e2e
