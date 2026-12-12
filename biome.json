@@ -51,7 +51,7 @@
     { "path": "./lint/workspace-import.grit", "includes": ["**"] },
     {
       "path": "./lint/test-own.grit",
-      "includes": ["**/*.test.*", "**/*.test-d.*", "!**/*.browser.test.*", "!**/*.e2e*.test.*"]
+      "includes": ["**/*.test.*", "**/*.test-d.*", "!**/*.browser.test.*"]
     }
   ],
   "linter": {

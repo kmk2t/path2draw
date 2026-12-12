@@ -18,9 +18,9 @@ describe("checkTarballBinaries", () => {
     expect(
       checkTarballBinaries([
         { path: "package/dist/index.js", bytes: encode("export const x = 1;\n") },
-        { path: "package/dist/cli.js", bytes: encode("#!/usr/bin/env node\n") },
-        { path: "package/dist/index.html", bytes: encode("<!doctype html>") },
-        { path: "package/dist/THIRD-PARTY-LICENSES", bytes: encode("MIT") },
+        { path: "package/dist/ui.js", bytes: encode("export const y = 2;\n") },
+        { path: "package/dist/index.d.ts", bytes: encode("export declare const x: number;\n") },
+        { path: "package/README.md", bytes: encode("# path2draw\n") },
       ]),
     ).toEqual([]);
   });
