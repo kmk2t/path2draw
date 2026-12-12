@@ -57,8 +57,10 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: bun run build
       - run: bun run api:check
+        working-directory: .
       - run: bun run pack:check
       - run: bun run size
+        working-directory: .
       # pack:check packs with the same script: its package.json has nothing that only the
       # repository uses (scripts, devDependencies, packageManager, devEngines).
       - name: Pack the tarball that is published and attached to the Release

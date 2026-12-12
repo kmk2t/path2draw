@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Selection · path2draw examples</title>
+    <meta
+      name="description"
+      content="path2draw with a selection of your own: press a shape to select it and drag it, outline it, recolor it with a color input and delete it with the keys."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .toolbar input[type="color"] {
+        width: 44px;
+        height: 44px;
+        padding: 2px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+      }
+      #board {
+        display: block;
+        width: min(100%, calc((100dvh - 230px) * 4 / 3));
+        min-width: 280px;
+        aspect-ratio: 4 / 3;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--line);
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Selection</h1>
+        <p class="lead">
+          Press a shape to select it, then drag it, recolor it with the color input, or delete it with Delete or
+          Backspace. Escape clears the selection. The outline is drawn by the page.
+        </p>
+        <p class="meta">
+          <code>path2draw</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/selection">Source</a>
+        </p>
+      </header>
+      <main>
+        <div class="toolbar">
+          <input type="color" id="color" value="#3366cc" aria-label="Color of the selected shape" />
+          <button class="button" type="button" id="delete" disabled>Delete</button>
+          <button class="button" type="button" id="undo">Undo</button>
+        </div>
+        <canvas id="board"></canvas>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

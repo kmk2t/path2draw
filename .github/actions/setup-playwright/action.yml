@@ -14,7 +14,7 @@ runs:
     - name: The key of the cache (the runner's image, Playwright, the browsers, this file)
       id: key
       shell: bash
-      working-directory: packages/path2draw
+      working-directory: demo
       env:
         BROWSERS: ${{ inputs.browsers }}
         HASH_OF_THIS_FILE: ${{ hashFiles('.github/actions/setup-playwright/action.yml') }}
@@ -46,7 +46,7 @@ runs:
     - name: Install the system packages of the browsers, and keep the files that changed
       if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
-      working-directory: packages/path2draw
+      working-directory: demo
       env:
         BROWSERS: ${{ inputs.browsers }}
       run: |
@@ -85,14 +85,14 @@ runs:
 
     - name: Install the browsers (from the cache, they are there already)
       shell: bash
-      working-directory: packages/path2draw
+      working-directory: demo
       env:
         BROWSERS: ${{ inputs.browsers }}
       run: bunx playwright install $BROWSERS
     - name: Start each browser once, to keep what its first start writes (GStreamer, Mesa, fontconfig)
       if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
-      working-directory: packages/path2draw
+      working-directory: demo
       env:
         BROWSERS: ${{ inputs.browsers }}
       run: |

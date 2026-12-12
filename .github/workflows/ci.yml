@@ -81,18 +81,15 @@ jobs:
         run: bun run typecheck
       - if: steps.changes.outputs.full == 'true'
         run: bun run test
-      # In the folder of the package: bun run --filter puts the name of the package before each line,
-      # and GitHub reads a warning of the sizes (::warning) only at the start of a line.
       - if: steps.changes.outputs.full == 'true'
         run: bun run docs:check
-        working-directory: packages/path2draw
       - if: steps.changes.outputs.full == 'true'
         run: bun run pack:check
       - if: steps.changes.outputs.full == 'true'
         run: bun run demo:build
 
-  browser-path2draw:
-    name: browser tests of path2draw (${{ matrix.browser }})
+  browser-demo:
+    name: browser tests of the example pages (${{ matrix.browser }})
     if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -119,8 +116,8 @@ jobs:
       - uses: ./.github/actions/setup-playwright
         with:
           browsers: ${{ matrix.install }}
-      - name: The browser tests of path2draw
-        run: bun run --filter path2draw test:browser
+      - name: The browser tests of the example pages
+        run: bun run --filter path2draw-demo test:pages
         env:
           PATH2DRAW_BROWSERS: ${{ matrix.browser }}
           E2E_BUDGET_FIXED_SECONDS: 10
@@ -131,8 +128,8 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: browser-diff-${{ matrix.browser }}
-          path: packages/path2draw/__diff__
+          name: browser-diff-demo-${{ matrix.browser }}
+          path: demo/__diff__
           if-no-files-found: ignore
 
   browser-examples:
@@ -163,7 +160,7 @@ jobs:
   # The required check of main keeps its name
   browser:
     name: browser tests (Chromium, WebKit, Firefox)
-    needs: [browser-path2draw, browser-examples]
+    needs: [browser-demo, browser-examples]
     if: ${{ !cancelled() && (inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 2

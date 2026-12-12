@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Add, read and change shapes · path2draw examples</title>
+    <meta
+      name="description"
+      content="Add shapes from SVG path data or a function, read what the drawing has for each, and find, remove and undo them."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      #board {
+        display: block;
+        width: min(100%, calc((100dvh - 290px) * 4 / 3));
+        min-width: 280px;
+        aspect-ratio: 4 / 3;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--line);
+        background: #fff;
+      }
+      .status {
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Add, read and change shapes</h1>
+        <p class="lead">
+          Add a shape from path data or from a function. Double-click a shape to remove it. The line below is what the
+          drawing says about the top shape.
+        </p>
+        <p class="meta">
+          <code>path2draw</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/paths">Source</a>
+        </p>
+      </header>
+      <main>
+        <div class="toolbar">
+          <button class="button" type="button" id="add-triangle">Add triangle</button>
+          <button class="button" type="button" id="add-circle">Add circle</button>
+          <button class="button" type="button" id="clear">Clear</button>
+          <button class="button" type="button" id="undo">Undo</button>
+        </div>
+        <canvas id="board"></canvas>
+        <p id="status" class="status" role="status"></p>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

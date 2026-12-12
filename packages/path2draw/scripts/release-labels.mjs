@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseSurface } from "./api-surface.mjs";
+import { parseSurface } from "./surface-parse.mjs";
 
 export const LABEL_FEATURE = "new-feature";
 export const LABEL_BREAKING = "breaking-change";

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Accessibility · path2draw examples</title>
+    <meta
+      name="description"
+      content="A drawing page that a screen reader can use: a named canvas, real buttons, and a status that says in text what the canvas holds."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      #board {
+        display: block;
+        width: min(100%, calc((100dvh - 260px) * 4 / 3));
+        min-width: 280px;
+        aspect-ratio: 4 / 3;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--line);
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Accessibility</h1>
+        <p class="lead">
+          A canvas is a picture to a screen reader, so the page names it, uses real buttons, and says in text what the
+          drawing holds.
+        </p>
+        <p class="meta">
+          <code>path2draw</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/accessibility">Source</a>
+        </p>
+      </header>
+      <main>
+        <div class="toolbar">
+          <button class="button" type="button" id="undo">Undo</button>
+          <button class="button" type="button" id="redo">Redo</button>
+          <button class="button" type="button" id="clear">Clear</button>
+        </div>
+        <canvas id="board" role="img" aria-label="Drawing area. Draw with a mouse, a pen or a finger."></canvas>
+        <p class="status" id="status" role="status"></p>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

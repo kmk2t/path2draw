@@ -41,4 +41,24 @@ describe("color utilities", () => {
     expect(formatColor(half, "hsl")).toBe("hsla(0, 74%, 54%, 0.5)");
     expect(formatColor({ ...red, a: 0 }, "hex")).toBe("#e0313100");
   });
+
+  it("gets every RGB color back from its HSL, the colors of the palette and 256 gray steps", () => {
+    const colors = [
+      [0x1f, 0x23, 0x28],
+      [0xe0, 0x31, 0x31],
+      [0xf0, 0x8c, 0x00],
+      [0x2f, 0x9e, 0x44],
+      [0x1c, 0x7e, 0xd6],
+      [0x70, 0x48, 0xe8],
+      [0xff, 0xd4, 0x3b],
+    ] as const;
+    for (const [r, g, b] of colors) {
+      const rgb = { r, g, b, a: 1 };
+      expect(hslToRgb(rgbToHsl(rgb))).toEqual(rgb);
+    }
+    for (let v = 0; v < 256; v += 1) {
+      const gray = { r: v, g: v, b: v, a: 1 };
+      expect(hslToRgb(rgbToHsl(gray))).toEqual(gray);
+    }
+  });
 });

@@ -7,7 +7,7 @@
     <title>path2draw examples</title>
     <meta
       name="description"
-      content="Eight pages that each show one use of path2draw: your own toolbar, sign and send, save and restore, annotate an image, export and upload, open in a dialog, zoom and resize, Japanese and dark."
+      content="Pages that each show one use of path2draw, such as your own toolbar, sign and send or annotate an image, and one page for each feature: the pen, the tools, the eraser, the selection, export, the app and its parts."
     />
     <link
       rel="icon"
@@ -81,6 +81,30 @@
         position: relative;
         z-index: 1;
       }
+      .tier {
+        margin: 28px 0 0;
+        font-size: 1.15rem;
+      }
+      .tier:first-child {
+        margin-top: 8px;
+      }
+      .features {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+        gap: 8px 16px;
+        margin: 12px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .features li {
+        font-weight: 600;
+      }
+      .features span {
+        display: block;
+        font-weight: 400;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
       .more {
         margin: 20px 0 0;
         color: var(--muted);
@@ -95,6 +119,7 @@
         <p class="lead">One use of path2draw on each page, in one short script.</p>
       </header>
       <main>
+        <h2 class="tier" id="uses">Uses</h2>
         <ul class="cards">
           <li class="card">
             <img src="./own-toolbar/preview.png" alt="" width="640" height="400" />
@@ -103,7 +128,7 @@
               <p>A plain canvas, with buttons of your own for the pen, the eraser, the color, Undo and Clear.</p>
               <p class="meta">
                 <code>path2draw</code>
-                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/own-toolbar">Source</a>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/own-toolbar">Source</a>
               </p>
             </div>
           </li>
@@ -114,7 +139,7 @@
               <p>A signature field with a pen and an eraser, and a Send button that sends the PNG.</p>
               <p class="meta">
                 <code>path2draw/ui</code>
-                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/sign-and-send">Source</a>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/sign-and-send">Source</a>
               </p>
             </div>
           </li>
@@ -125,7 +150,7 @@
               <p>Save the drawing after every change, and go on from it the next time.</p>
               <p class="meta">
                 <code>path2draw/ui</code>
-                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/save-and-restore">Source</a>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/save-and-restore">Source</a>
               </p>
             </div>
           </li>
@@ -136,7 +161,7 @@
               <p>Draw on a picture, zoom in on it, and save the picture with the lines as one PNG.</p>
               <p class="meta">
                 <code>path2draw/ui</code>
-                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/annotate-image">Source</a>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/annotate-image">Source</a>
               </p>
             </div>
           </li>
@@ -147,7 +172,7 @@
               <p>Take the SVG or PNG file in <code>onExport</code> instead of the download.</p>
               <p class="meta">
                 <code>path2draw/ui</code>
-                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/export-and-upload">Source</a>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/export-and-upload">Source</a>
               </p>
             </div>
           </li>
@@ -158,7 +183,7 @@
               <p>Two buttons open the app in a dialog, full screen or small next to the button, and give back the drawing.</p>
               <p class="meta">
                 <code>path2draw/ui</code>
-                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/open-in-dialog">Source</a>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/open-in-dialog">Source</a>
               </p>
             </div>
           </li>
@@ -169,7 +194,7 @@
               <p>Zoom with buttons of your own and a pinch, and resize a shape by its corners.</p>
               <p class="meta">
                 <code>path2draw</code>
-                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/zoom-and-resize">Source</a>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/zoom-and-resize">Source</a>
               </p>
             </div>
           </li>
@@ -180,16 +205,99 @@
               <p>The app in Japanese and in dark colors, and <code>app.disabled</code> while a page is busy.</p>
               <p class="meta">
                 <code>path2draw/ui</code>
-                <a href="https://github.com/kmk2t/path2draw/tree/main/examples/japanese-dark">Source</a>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/japanese-dark">Source</a>
               </p>
             </div>
           </li>
         </ul>
+        <h2 class="tier" id="features">Each feature</h2>
+        <p class="lead">One feature on each page, with the code that uses it.</p>
+        <ul class="features">
+          <li>
+            <a href="./pen/">Pen</a>
+            <span>The pen and the eraser, with Undo, Redo, Clear and a color of your own: the shortest use of path2draw.</span>
+          </li>
+          <li>
+            <a href="./tools/">Drawing tools</a>
+            <span>Every tool on one canvas: the pen, lines, shapes, the erasers, move and edit, or none.</span>
+          </li>
+          <li>
+            <a href="./color-and-width/">Colors, widths and fill</a>
+            <span>The color, the width and the fill of the next line, and of the last shape, in one undo step.</span>
+          </li>
+          <li>
+            <a href="./eraser/">Eraser</a>
+            <span>Erase whole shapes, or only the part of a line under a round cursor that shows its reach.</span>
+          </li>
+          <li>
+            <a href="./selection/">Selection</a>
+            <span>Press a shape to select it, drag it, outline it, recolor it and delete it with the keys.</span>
+          </li>
+          <li>
+            <a href="./edit/">Edit points</a>
+            <span>Move the points of a shape, double-click to add or remove one, and fix its path data in a text field.</span>
+          </li>
+          <li>
+            <a href="./paths/">Add, read and change shapes</a>
+            <span>Shapes from path data or a function: read their style, find, remove, clear and undo them.</span>
+          </li>
+          <li>
+            <a href="./history/">History</a>
+            <span>Undo and redo with the keys, clear everything in one step, and a hint while the drawing is empty.</span>
+          </li>
+          <li>
+            <a href="./export/">Export as PNG or SVG</a>
+            <span>The drawing as SVG text or a PNG, downloaded or copied to the clipboard.</span>
+          </li>
+          <li>
+            <a href="./errors/">Errors</a>
+            <span>What <code>add</code> throws for invalid path data, a style or saved data, and where the problem is.</span>
+          </li>
+          <li>
+            <a href="./custom-tool/">Custom tool</a>
+            <span>Drag to draw a circle of your own, shown as a preview and added as one undo step.</span>
+          </li>
+          <li>
+            <a href="./mobile/">Phones and tablets</a>
+            <span>The page settings a touch screen needs, drawing with a finger and a larger eraser for touch.</span>
+          </li>
+          <li>
+            <a href="./accessibility/">Accessibility</a>
+            <span>A named canvas, real buttons and a status that says in text what the drawing holds.</span>
+          </li>
+          <li>
+            <a href="./app/">Drawing app</a>
+            <span>The whole app in one call, with the options you want first: where it keeps the drawing and what it tells you after a change.</span>
+          </li>
+          <li>
+            <a href="./app-own-tool/">Your own tool in the app</a>
+            <span>A marker of your own between the pen and the eraser, and an eraser that reaches twice as far.</span>
+          </li>
+          <li>
+            <a href="./app-toolbar/">Tools, colors and widths</a>
+            <span>The tools of the toolbar, the colors (with a name for screen readers) and the line widths.</span>
+          </li>
+          <li>
+            <a href="./app-layers/">List of shapes</a>
+            <span>Select, hide, lock, delete and reorder the shapes from the list beside the canvas.</span>
+          </li>
+          <li>
+            <a href="./app-inspector/">Details of a shape</a>
+            <span>The colors, width, opacity, dash, line ends, position, size and path data of the selected shape.</span>
+          </li>
+          <li>
+            <a href="./app-keys/">Keys, undo and redo</a>
+            <span>Undo and redo, delete, the tool keys, zoom, and moving and resizing the selected shape with keys.</span>
+          </li>
+          <li>
+            <a href="./app-zoom/">Zoom bar</a>
+            <span>The zoom bar of the app, the keys + - 0 and Ctrl or ⌘ with the wheel, and the app without it.</span>
+          </li>
+        </ul>
         <p class="more">
           React: two components, without a page:
-          <a href="https://github.com/kmk2t/path2draw/tree/main/examples/react">examples/react</a>.
-          Shorter snippets:
-          <a href="https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/recipes.md">Recipes</a>.
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/react">examples/react</a>. Every name of the API, with the pages that use it:
+          <a href="https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/README.md">the reference</a>.
         </p>
       </main>
     </div>

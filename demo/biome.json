@@ -11,6 +11,7 @@
         "!examples/**",
         "!sample/**",
         "!scripts/**",
+        "!testing/**",
         "!types/**",
         "examples/*/*/**/*"
       ]

@@ -35,7 +35,7 @@
     },
     {
       "path": "./lint/docs-place.grit",
-      "includes": ["**/docs/**", "!**/docs/snippets/*.ts", "!**/docs/snippets/*.html"]
+      "includes": ["**/docs/**"]
     },
     {
       "path": "./lint/json-place.grit",

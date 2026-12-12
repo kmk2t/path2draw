@@ -2,7 +2,7 @@
 
 <!-- Made by `bun run api` from the public interface (src/publicInterface.ts). Do not edit: change it and run it again. -->
 
-The pages below list every function and type the package exports, with its signature and what its doc comment says. They are made from the public interface of the package (`src/publicInterface.ts`, with `bun run api`), and the checks fail when they are out of date (`bun run api:check`), so they are what the code has. To learn how to use the package, read [the drawing API](../api.md) and [the drawing app](../ui.md).
+The pages below list every function and type the package exports, with its signature and what its doc comment says, and the example pages that use it. They are made from the public interface of the package (`src/publicInterface.ts`, with `bun run api`), and the checks fail when they are out of date (`bun run api:check`), so they are what the code has. Start with `draw` of `path2draw`, which draws on your canvas with the tools you give it, or `mountDrawingApp` of `path2draw/ui`, the whole drawing app in one call. Every example page is in [the list of examples](https://kmk2t.github.io/path2draw/examples/).
 
 | Import | Names | For |
 | --- | --- | --- |
@@ -20,3 +20,33 @@ Types: [`Drawing`](path2draw.md#drawing), [`DrawingData`](path2draw.md#drawingda
 Functions: [`mountDrawingApp`](path2draw-ui.md#mountdrawingapp), [`openDrawingAppDialog`](path2draw-ui.md#opendrawingappdialog)
 
 Types: [`AppTool`](path2draw-ui.md#apptool), [`DrawingApp`](path2draw-ui.md#drawingapp), [`DrawingAppDialogOptions`](path2draw-ui.md#drawingappdialogoptions), [`DrawingAppDialogResult`](path2draw-ui.md#drawingappdialogresult), [`DrawingAppOptions`](path2draw-ui.md#drawingappoptions), [`ExportedFile`](path2draw-ui.md#exportedfile), [`Labels`](path2draw-ui.md#labels), [`ToolName`](path2draw-ui.md#toolname)
+
+## Size
+
+`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 30 kB (70 kB for a page of `path2draw/ui`).
+
+<!-- generated:size-pages -->
+
+| Page                                                   | Minified | Gzip  |
+| ------------------------------------------------------ | -------- | ----- |
+| `draw`, `penTool`, `eraserTool`                        | 55 kB    | 21 kB |
+| All seven tools                                        | 74 kB    | 28 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 193 kB   | 65 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 199 kB   | 66 kB |
+
+<!-- /generated:size-pages -->
+
+Each tool is a function of its own, so a page carries only the tools it imports. A tool with an option that picks what it does carries all of it: `eraserTool` has the part eraser whether `part` is used or not, and `shapeTool` has its three shapes.
+
+<!-- generated:size-tools -->
+
+| Tool           | Added to                                        | Gzip    |
+| -------------- | ----------------------------------------------- | ------- |
+| `lineTool`     | the pen and the eraser                          | +0.3 kB |
+| `polylineTool` | the pen and the eraser                          | +0.7 kB |
+| `zoomGestures` | the pen and the eraser                          | +1.6 kB |
+| `editTool`     | the pen, the eraser, `moveTool` and `shapeTool` | +4.5 kB |
+
+<!-- /generated:size-tools -->
+
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->36 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so all nine are always in it.

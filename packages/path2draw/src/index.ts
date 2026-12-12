@@ -2,10 +2,31 @@
  * Drawing on your own `<canvas>`, with `draw` and the tools, undo, saving and export.
  * Every shape is a standard `Path2D`.
  *
+ * @remarks
  * `draw(canvas, options)` returns the drawing. `penTool`, `lineTool`, `polylineTool`,
  * `shapeTool`, `eraserTool`, `moveTool` and `editTool` make the tools you assign to
  * `drawing.tool`. No type has to be imported to use them. The whole drawing app is in
  * `path2draw/ui`.
+ *
+ * `draw` returns the drawing, an object with everything below: the tool and the color, the history
+ * (undo, redo, clear), the shapes (`add`, `paths`, `remove`, styles), the selection, export
+ * (SVG, PNG and saved data), and the view (zoom and fit). Errors for invalid path data, a style
+ * or saved data are a `ValidationError`.
+ *
+ * Browsers. The tests run in current Chromium, Firefox and WebKit (through Playwright) on every
+ * change: all of them in Chromium, and the tests of pointer input, the size of the canvas and the
+ * UI (focus, keyboard, CSS, accessibility) in Firefox and WebKit too. The oldest versions with
+ * everything the library needs are Chrome 98, Edge 98, Firefox 94 and Safari 15.4 (iOS 15.4), from
+ * MDN's compatibility data, not from tests on them. The package is ES2023 code, not transpiled for
+ * older browsers. Where the browser has them, `PointerEvent.getCoalescedEvents()` gives a line
+ * every point between two frames (Safari from 18.2), and `OffscreenCanvas` is used for `toBlob`
+ * and hit testing. The tests send pen and touch events in desktop browsers, so try your page on
+ * the devices you support.
+ *
+ * The package needs a browser (`Path2D`, `PointerEvent`, `ResizeObserver`, `canvas`); it has no
+ * entry for a server. Importing `path2draw` or `path2draw/ui` at module top level does not touch
+ * browser globals, so SSR frameworks can import them safely as long as `draw`, `mountDrawingApp`
+ * and `openDrawingAppDialog` are only called on the client.
  *
  * @packageDocumentation
  */

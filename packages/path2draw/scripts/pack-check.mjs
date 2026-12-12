@@ -4,7 +4,6 @@
 // Without an argument it uses a new temporary folder.
 import { execFileSync } from "node:child_process";
 import {
-  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -179,13 +178,22 @@ writeFileSync(
   `${JSON.stringify({ name: "consumer-url", private: true, type: "module" }, null, 2)}\n`,
 );
 run("npm", ["install", "--no-audit", "--no-fund", pathToFileURL(tgz).href], byUrl);
-const docs = resolve(root, "docs");
-copyFileSync(resolve(docs, "snippets/quick-start.ts"), resolve(byUrl, "main.ts"));
-const uiDoc = readFileSync(resolve(docs, "ui.md"), "utf8");
-const firstUiExample = /```ts[^\n]*\n([\s\S]*?)```/.exec(uiDoc)?.[1];
-if (!firstUiExample) {
+writeFileSync(
+  resolve(byUrl, "main.ts"),
+  `import { draw, eraserTool, penTool } from "path2draw";
+
+const drawing = draw(document.querySelector("canvas")!, { width: 800, height: 600, tool: penTool() });
+document.querySelector("#eraser")!.addEventListener("click", () => {
+  drawing.tool = eraserTool({ radius: 8 });
+});
+drawing.watch(() => console.log(drawing.canUndo, drawing.paths.length));
+`,
+);
+const readme = readFileSync(resolve(root, "README.md"), "utf8");
+const firstUiExample = /```ts\n([\s\S]*?)```/.exec(readme)?.[1];
+if (!firstUiExample?.includes('from "path2draw/ui"')) {
   ok = false;
-  console.error("NG docs/ui.md has no ts example");
+  console.error("NG README.md has no ts example of path2draw/ui");
 }
 writeFileSync(
   resolve(byUrl, "app.ts"),
@@ -228,7 +236,7 @@ const tsc = resolve(
 );
 run(process.execPath, [tsc, "-p", resolve(byUrl, "tsconfig.json")], root);
 console.log(
-  "the quick start, the first example of docs/ui.md and the types of path2draw/ui type-check against the installed tarball",
+  "a quick start, the example of the README and the types of path2draw/ui type-check against the installed tarball",
 );
 
 const selfFile = resolve(root, ".pack-check-self.mjs");
