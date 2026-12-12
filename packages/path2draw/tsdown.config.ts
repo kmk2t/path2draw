@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { transform } from "lightningcss";
 import { defineConfig, type Rolldown, type UserConfig } from "tsdown";
+import { build } from "vite";
 import { bundleLicenses } from "../../scripts/bundle-licenses.mjs";
 import manifest from "./package.json" with { type: "json" };
 
@@ -72,15 +72,29 @@ export default defineConfig([
           if (!INLINE.test(source) || !importer) return null;
           return resolve(dirname(importer), source);
         },
-        load(id) {
+        async load(id) {
           if (!INLINE.test(id)) return null;
           const file = id.replace(/\?inline$/, "");
-          const { code } = transform({
-            filename: file,
-            code: readFileSync(file),
-            minify: true,
+          this.addWatchFile(file);
+          const result = await build({
+            configFile: false,
+            root: import.meta.dirname,
+            envDir: false,
+            publicDir: false,
+            css: { postcss: {} },
+            logLevel: "warn",
+            build: {
+              rolldownOptions: { input: file },
+              cssCodeSplit: true,
+              cssMinify: "lightningcss",
+              cssTarget: "esnext",
+              write: false,
+            },
           });
-          return { code: `export default ${JSON.stringify(code.toString())};`, moduleType: "js" };
+          if (!("output" in result)) this.error(`Expected a Vite build output for ${file}`);
+          const asset = result.output.find((item) => item.fileName.endsWith(".css"));
+          const css = asset?.type === "asset" ? Buffer.from(asset.source).toString().trimEnd() : "";
+          return { code: `export default ${JSON.stringify(css)};`, moduleType: "js" };
         },
       },
     ],

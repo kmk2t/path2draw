@@ -24,7 +24,7 @@
       "name": "lightningcss",
       "license": "MPL-2.0",
       "distribute": false,
-      "reason": "Only the build of the CSS of path2draw/ui runs it; its code is not shipped."
+      "reason": "Vite uses it to minify the CSS of path2draw/ui at build time. No Lightning CSS code is shipped."
     },
     {
       "name": "lightningcss-*",
