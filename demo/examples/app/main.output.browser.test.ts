@@ -1,0 +1,208 @@
+import type { DrawingApp, ExportedFile } from "path2draw/ui";
+import { describe, expect, it, vi } from "vitest";
+import { drawLine, fire, forget, KEY, SAVE_DELAY_MS, setup } from "../../testing/app-main-mount.ts";
+import { stubEncoder } from "../../testing/encoder.ts";
+import { later } from "../../testing/ui.ts";
+
+describe("what the app gives back", () => {
+  describe("onChange", () => {
+    it("is called once for a stroke, not in the middle of one, and not at the start", () => {
+      forget();
+      const first = setup({ storageKey: KEY });
+      drawLine(first.canvas);
+      first.app.destroy();
+
+      const onChange = vi.fn();
+      const { app, canvas } = setup({ storageKey: KEY, onChange });
+      expect(onChange).not.toHaveBeenCalled();
+      fire(canvas, "pointerdown", [0.2, 0.2]);
+      fire(canvas, "pointermove", [0.4, 0.4]);
+      fire(canvas, "pointermove", [0.5, 0.6]);
+      expect(onChange).not.toHaveBeenCalled();
+      fire(canvas, "pointerup", [0.5, 0.6]);
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenLastCalledWith(app.drawing.toJSON());
+      expect(app.drawing.paths).toHaveLength(2);
+    });
+
+    it("is called once for Undo, for Clear and for hiding a shape in the list", async () => {
+      const onChange = vi.fn();
+      const { app, canvas, button, side } = setup({ onChange });
+      drawLine(canvas);
+      drawLine(canvas);
+      onChange.mockClear();
+      button("Undo")!.click();
+      expect(onChange).toHaveBeenCalledTimes(1);
+      button("Clear")!.click();
+      await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
+      expect(app.drawing.paths).toHaveLength(0);
+      button("Undo")!.click();
+      onChange.mockClear();
+      side().querySelector<HTMLButtonElement>('button[aria-label="Hide"]')!.click();
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange.mock.lastCall?.[0]).toEqual(app.drawing.toJSON());
+    });
+  });
+
+  describe("onExport", () => {
+    it("gets the SVG and the PNG with their names, and nothing is downloaded", async () => {
+      const files: ExportedFile[] = [];
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click");
+      later(() => click.mockRestore());
+      const { canvas, button } = setup({ fileName: "sketch", onExport: (f) => void files.push(f) });
+      drawLine(canvas);
+      const encoded = stubEncoder();
+      button("Download as SVG")!.click();
+      await vi.waitFor(() => expect(button("Download as PNG")!.disabled).toBe(false));
+      button("Download as PNG")!.click();
+      await vi.waitFor(() => expect(files).toHaveLength(2));
+      expect(files.map((f) => [f.format, f.fileName, f.blob.type])).toEqual([
+        ["svg", "sketch.svg", "image/svg+xml"],
+        ["png", "sketch.png", "image/png"],
+      ]);
+      expect(await files[0]?.blob.text()).toContain("<svg");
+      expect(encoded.map((e) => e.type)).toEqual(["image/png"]);
+      expect(files[1]?.blob).toBe(encoded[0]?.blob);
+      expect(click).not.toHaveBeenCalled();
+    });
+
+    it("disables the buttons while the promise it returns is pending", async () => {
+      let done = () => {};
+      const onExport = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            done = resolve;
+          }),
+      );
+      const { canvas, button } = setup({ onExport });
+      drawLine(canvas);
+      const svg = button("Download as SVG")!;
+      const png = button("Download as PNG")!;
+      const menu = button("Download")!;
+      svg.click();
+      await vi.waitFor(() => expect(onExport).toHaveBeenCalledTimes(1));
+      expect([menu.disabled, svg.disabled, png.disabled]).toEqual([true, true, true]);
+      png.click();
+      done();
+      await vi.waitFor(() => expect(menu.disabled).toBe(false));
+      expect([svg.disabled, png.disabled]).toEqual([false, false]);
+      expect(onExport).toHaveBeenCalledTimes(1);
+    });
+
+    it("downloads when there is no onExport", async () => {
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+      later(() => click.mockRestore());
+      const { canvas, button } = setup();
+      drawLine(canvas);
+      button("Download as SVG")!.click();
+      await vi.waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+      expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("drawing.svg");
+    });
+  });
+
+  it("asks confirmClear before Clear", async () => {
+    const confirmClear = vi.fn(() => false);
+    const { app, canvas, button } = setup({ confirmClear });
+    drawLine(canvas);
+    button("Clear")!.click();
+    await Promise.resolve();
+    expect(confirmClear).toHaveBeenCalledTimes(1);
+    expect(app.drawing.paths).toHaveLength(1);
+  });
+
+  describe("storageKey", () => {
+    const fakeTimers = () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      later(() => vi.useRealTimers());
+    };
+
+    it("saves a moment after a stroke, and the next app on the same key starts from it", () => {
+      forget();
+      fakeTimers();
+      const first = setup({ storageKey: KEY });
+      drawLine(first.canvas);
+      expect(localStorage.getItem(KEY)).toBeNull();
+      vi.advanceTimersByTime(SAVE_DELAY_MS);
+      expect(localStorage.getItem(KEY)).toBe(JSON.stringify(first.app.drawing));
+      const { width, height } = first.app.drawing;
+      first.app.destroy();
+
+      const second = setup({ storageKey: KEY }, 500, 500);
+      expect(second.app.drawing.paths).toHaveLength(1);
+      expect([second.app.drawing.width, second.app.drawing.height]).toEqual([width, height]);
+      expect(second.app.drawing.canUndo).toBe(false);
+    });
+
+    it("saves once after strokes in a row, not in the middle of a stroke", () => {
+      forget();
+      fakeTimers();
+      const { canvas } = setup({ storageKey: KEY });
+      const setItem = vi.spyOn(Storage.prototype, "setItem");
+      later(() => setItem.mockRestore());
+      fire(canvas, "pointerdown", [0.2, 0.2]);
+      fire(canvas, "pointermove", [0.4, 0.4]);
+      fire(canvas, "pointermove", [0.5, 0.6]);
+      fire(canvas, "pointerup", [0.5, 0.6]);
+      vi.advanceTimersByTime(SAVE_DELAY_MS - 1);
+      drawLine(canvas);
+      vi.advanceTimersByTime(SAVE_DELAY_MS - 1);
+      expect(setItem).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(setItem).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["the page is hidden", () => window.dispatchEvent(new PageTransitionEvent("pagehide"))],
+      ["the app is destroyed", (app: DrawingApp) => app.destroy()],
+    ])("saves at once when %s", (_, leave) => {
+      forget();
+      fakeTimers();
+      const { app, canvas } = setup({ storageKey: KEY });
+      drawLine(canvas);
+      const saved = JSON.stringify(app.drawing);
+      leave(app);
+      expect(localStorage.getItem(KEY)).toBe(saved);
+    });
+
+    it("removes the key when the drawing has no shape", () => {
+      forget();
+      fakeTimers();
+      const { app, canvas } = setup({ storageKey: KEY });
+      drawLine(canvas);
+      vi.advanceTimersByTime(SAVE_DELAY_MS);
+      expect(localStorage.getItem(KEY)).not.toBeNull();
+      app.drawing.clear();
+      vi.advanceTimersByTime(SAVE_DELAY_MS);
+      expect(localStorage.getItem(KEY)).toBeNull();
+    });
+
+    it.each([
+      ["text that is not JSON", "{not json"],
+      ["JSON that is not a drawing", '{"schema":1,"shapes":"no"}'],
+      ["null", "null"],
+    ])("starts blank from a saved drawing that is %s", (_, text) => {
+      forget();
+      localStorage.setItem(KEY, text);
+      const { app, canvas } = setup({ storageKey: KEY });
+      expect(app.drawing.paths).toHaveLength(0);
+      drawLine(canvas);
+      expect(app.drawing.paths).toHaveLength(1);
+    });
+
+    it("starts from data, not from the saved drawing, when both are there", () => {
+      forget();
+      const first = setup({ storageKey: KEY });
+      drawLine(first.canvas);
+      drawLine(first.canvas);
+      first.app.destroy();
+      const other = setup({ width: 300, height: 200 });
+      drawLine(other.canvas);
+      const data = other.app.drawing.toJSON();
+      other.app.destroy();
+
+      const { app } = setup({ storageKey: KEY, data });
+      expect(app.drawing.paths).toHaveLength(1);
+      expect([app.drawing.width, app.drawing.height]).toEqual([300, 200]);
+    });
+  });
+});

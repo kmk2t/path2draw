@@ -1,6 +1,5 @@
-import "./style.css";
 import { describe, expect, it } from "vitest";
-import { later } from "../../testing/ui.ts";
+import { drawLine, setup } from "../../testing/app-main-mount.ts";
 
 type Rgb = [number, number, number];
 
@@ -34,25 +33,18 @@ function wcag2ContrastRatio(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
+/** The colors the app of a theme is painted with, read from the app on the page. */
 function themeColors(theme: "light" | "dark") {
-  const element = document.createElement("div");
-  element.className = "p2d-root";
-  element.dataset.p2dTheme = theme;
-  const selected = document.createElement("div");
-  selected.className = "p2d-layer-row";
-  selected.setAttribute("aria-current", "true");
-  const layers = document.createElement("div");
-  layers.className = "p2d-layers";
-  layers.append(selected);
-  element.append(layers);
-  document.body.append(element);
-  later(() => element.remove());
-  const style = getComputedStyle(element);
+  const { app, root, canvas } = setup({ theme });
+  drawLine(canvas);
+  app.drawing.select(app.drawing.paths[0] as Path2D);
+  const style = getComputedStyle(root);
   const color = (name: string) => {
     const value = style.getPropertyValue(`--_p2d-${name}`).trim();
     expect(value, name).not.toBe("");
     return value;
   };
+  const row = root.querySelector<HTMLElement>('.p2d-layer-row[aria-current="true"]')!;
   return {
     bg: color("bg"),
     surface: color("surface"),
@@ -61,14 +53,14 @@ function themeColors(theme: "light" | "dark") {
     border: color("border"),
     accent: color("accent"),
     accentFg: color("accent-fg"),
-    selected: getComputedStyle(selected).backgroundColor,
+    selected: getComputedStyle(row).backgroundColor,
   };
 }
 
 const TEXT = 4.5;
 const NON_TEXT = 3;
 
-describe("the default colors meet WCAG AA", () => {
+describe("the default colors of the app meet WCAG AA", () => {
   for (const theme of ["light", "dark"] as const) {
     describe(theme, () => {
       const pairs = () => {
@@ -109,20 +101,16 @@ describe("the default colors meet WCAG AA", () => {
   }
 
   it(`the hint "Draw here" is ${TEXT}:1 or more on the white paper`, () => {
-    const hint = document.createElement("p");
-    hint.className = "p2d-app-hint";
-    document.body.append(hint);
-    later(() => hint.remove());
+    const { part } = setup();
+    const hint = part(".p2d-app-hint") as HTMLElement;
+    expect(hint.hidden).toBe(false);
     expect(wcag2ContrastRatio(getComputedStyle(hint).color, "#fff")).toBeGreaterThanOrEqual(TEXT);
   });
 
   it("a variable of the page wins over the default", () => {
-    const element = document.createElement("div");
-    element.className = "p2d-root";
-    element.style.setProperty("--p2d-accent", "#ff0000");
-    document.body.append(element);
-    later(() => element.remove());
-    expect(paintedOnWhite(getComputedStyle(element).getPropertyValue("--_p2d-accent"))).toEqual([
+    const { container, root } = setup();
+    container.style.setProperty("--p2d-accent", "#ff0000");
+    expect(paintedOnWhite(getComputedStyle(root).getPropertyValue("--_p2d-accent"))).toEqual([
       255, 0, 0,
     ]);
   });
