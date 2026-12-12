@@ -39,9 +39,9 @@ minimumReleaseAgeExclude:
 Every [release](https://github.com/kmk2t/path2draw/releases) also has the package as `path2draw-<version>.tgz`, the same file as the version on npm. A package manager installs it from the URL, without the registry:
 
 ```sh
-pnpm add https://github.com/kmk2t/path2draw/releases/download/v0.0.4/path2draw-0.0.4.tgz
-npm install https://github.com/kmk2t/path2draw/releases/download/v0.0.4/path2draw-0.0.4.tgz
-bun add https://github.com/kmk2t/path2draw/releases/download/v0.0.4/path2draw-0.0.4.tgz
+pnpm add https://github.com/kmk2t/path2draw/releases/download/v0.0.5/path2draw-0.0.5.tgz
+npm install https://github.com/kmk2t/path2draw/releases/download/v0.0.5/path2draw-0.0.5.tgz
+bun add https://github.com/kmk2t/path2draw/releases/download/v0.0.5/path2draw-0.0.5.tgz
 ```
 
 The name of the package is still `path2draw`, so the imports are the same. The URL is kept in your `package.json` and lockfile. To update, run the command again with the new version in both places of the URL. If it fails with 404, check that the version exists on the releases page and that the file name has the same version as the tag.
