@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { findPackageJSON } from "node:module";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { defineConfig } from "vite";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -11,10 +12,21 @@ export const examplePages = readdirSync(examples, { withFileTypes: true })
   .map((entry) => entry.name)
   .sort();
 
+// The check of the licenses of what the site bundles is a script of path2draw, out of its exports (it does
+// not ship): it is found through path2draw, a dependency of the demo, and read from there.
+const path2draw = dirname(findPackageJSON("path2draw", import.meta.url) ?? "");
+const { bundleLicenses } = await import(
+  pathToFileURL(join(path2draw, "scripts/bundle-licenses.mjs")).href
+);
+
+export const licensePlugin = (options: { merge?: boolean } = {}) =>
+  bundleLicenses({ allowlist: join(path2draw, "license-allowlist.json"), root, ...options });
+
 export default defineConfig({
   root,
   // Relative URLs, so the built page works under any path (GitHub Pages serves it under /path2draw/)
   base: "./",
+  plugins: [licensePlugin()],
   build: {
     target: "es2023",
     rollupOptions: {

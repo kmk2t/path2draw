@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { transform } from "lightningcss";
 import { defineConfig, type Rolldown, type UserConfig } from "tsdown";
 import manifest from "./package.json" with { type: "json" };
+import { bundleLicenses } from "./scripts/bundle-licenses.mjs";
 
 const INLINE = /\.css\?inline$/;
 const ENTRIES = Object.fromEntries(
@@ -61,6 +62,10 @@ export default defineConfig([
     entry: ENTRIES,
     dts: false,
     plugins: [
+      bundleLicenses({
+        allowlist: resolve(import.meta.dirname, "license-allowlist.json"),
+        root: import.meta.dirname,
+      }),
       {
         name: "minified-css-string",
         resolveId(source, importer) {
