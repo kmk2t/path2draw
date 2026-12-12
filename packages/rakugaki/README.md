@@ -88,7 +88,7 @@ The paper starts at 1280×960. Use the buttons at the top of the page to swap it
 ## Draw on your phone
 
 <p align="center">
-  <img src="./docs/phone.png" width="900" alt="The drawing page on a computer shows a QR code; the same page on a phone, held sideways, with the sketch drawn by finger">
+  <img src="./docs/phone.png" width="900" alt="The drawing page on a computer shows the URL to open on a phone; the same page on a phone, held sideways, with the sketch drawn by finger">
 </p>
 
 The command prints one `url=`. Open that URL on your phone (tap it, or paste it), draw with your finger, press **Done**. The phone and the computer must be on the same Wi-Fi. The same URL also works in a browser on the computer, so there is one URL for both. There is nothing to turn on: the command always listens on your local network.
@@ -97,7 +97,7 @@ The command prints one `url=`. Open that URL on your phone (tap it, or paste it)
 p2d --description "Sketch the dashboard layout"
 ```
 
-If you add `--open`, the page that opens on the computer shows a QR code for the `url=` and the URL as text with a **Copy URL** button, for when the phone is next to you. If the computer has no network address, the command listens on `127.0.0.1` only and prints a note: then only this computer can open the URL.
+If you add `--open`, the page that opens on the computer shows the `url=` as text with a **Copy URL** button, for sending it to your phone. If the computer has no network address, the command listens on `127.0.0.1` only and prints a note: then only this computer can open the URL.
 
 The page is reachable from your network while it is open, so read [Safety](#safety) first, and do not use it on a shared or public Wi-Fi.
 
@@ -274,7 +274,7 @@ The demo at the top is recorded from the real command and the real page: `node s
 
 ### Acknowledgements and licenses
 
-rakugaki bundles path2draw (drawing) and [uqr](https://github.com/unjs/uqr) (QR codes). Their licenses and copyright notices are in `dist/THIRD-PARTY-LICENSES`, which the build writes.
+rakugaki bundles path2draw (drawing) and nothing else. Its license and copyright notice are in `dist/THIRD-PARTY-LICENSES`, which the build writes.
 
 _rakugaki_ (落書き) is Japanese for a doodle.
 

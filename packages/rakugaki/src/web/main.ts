@@ -1,7 +1,6 @@
 import { type DrawingApp, mountDrawingApp } from "path2draw/ui";
 import { beyondPage, PAGE_LANDSCAPE, pageOf } from "../paper.ts";
 import { appOptions, imageScale, paperScale } from "./options.ts";
-import { qrSvg } from "./qr.ts";
 import { pickLang, TEXT, type Text } from "./text.ts";
 
 const SEND_TIMEOUT_MS = 20_000;
@@ -275,7 +274,6 @@ async function start(): Promise<void> {
     note.hidden = false;
   }
   if (config.lanUrl) {
-    el("qr", HTMLDivElement).replaceChildren(qrSvg(config.lanUrl));
     el("lan-url", HTMLElement).textContent = config.lanUrl;
     const copy = el("lan-copy", HTMLButtonElement);
     const lanUrl = config.lanUrl;

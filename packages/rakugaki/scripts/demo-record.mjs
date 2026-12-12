@@ -284,7 +284,7 @@ async function phone(browser) {
     await route.fulfill({ response, json: { ...config, lanUrl: demoUrl.href } });
   });
   await pc.goto(url);
-  await pc.locator("#lan svg").waitFor();
+  await pc.locator("#lan-url").waitFor();
   const pcShot = await pc.screenshot();
 
   const context = await browser.newContext({

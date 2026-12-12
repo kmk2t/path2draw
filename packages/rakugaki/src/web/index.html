@@ -137,8 +137,6 @@
         user-select: all;
       }
       #lan-copy { height: 28px; font-size: 12px; font-weight: 700; border-color: var(--line); }
-      .qr { flex: none; }
-      .qr svg { display: block; width: 96px; height: 96px; fill: #000; stroke: none; }
       body:not([data-state="idle"]) #lan { display: none; }
 
       #stage {
@@ -247,7 +245,6 @@
   <body data-state="idle">
     <header id="bar">
       <div id="lan" hidden>
-        <div id="qr" class="qr"></div>
         <div id="lan-text">
           <span data-t="lanHint"></span>
           <code id="lan-url"></code>
