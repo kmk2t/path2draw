@@ -8,7 +8,10 @@
 // A third-party package is the package (the nearest package.json with a "name") of a module in the output
 // that is not the package being built (the nearest package.json of `root`, by default the folder the build
 // runs in). It may be in node_modules or be another package of the same workspace. Virtual modules (ids
-// that start with "\0") and the code the bundler adds itself are not counted.
+// that start with "\0") and the code the bundler adds itself are not counted. The dependencies of such a
+// package ("dependencies" in its package.json, the ones that are installed) are counted too, and theirs: a
+// package may ship a prebuilt file with its dependencies inlined, and the modules of the output do not show
+// them.
 //
 // The build fails, with what, why and how to fix it, when a bundled package
 //   - has a license that the allowlist does not allow,
@@ -41,8 +44,8 @@
 //
 // It needs Node.js 22 or later, and nothing else. Run the build on every update of the dependencies too: a
 // new version of a bundled package can change its license or leave out its license file.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 export const LICENSE_FILE_NAME = "THIRD-PARTY-LICENSES";
 const LICENSE_FILE_RE = /^(?:licen[cs]e|copying)(?:[-._].*)?$/i;
@@ -149,6 +152,7 @@ export function packageOf(file, cache = new Map()) {
           license: licenseOf(manifest),
           source: sourceOf(manifest),
           dir,
+          dependencies: Object.keys(manifest.dependencies ?? {}),
         };
         break;
       }
@@ -159,6 +163,39 @@ export function packageOf(file, cache = new Map()) {
   }
   for (const d of visited) cache.set(d, found);
   return found;
+}
+
+/** The folder of an installed package, looked up from a folder as Node.js does; undefined if not installed. */
+export function installedDir(name, fromDir) {
+  let dir = fromDir;
+  while (true) {
+    if (basename(dir) !== "node_modules") {
+      const candidate = join(dir, "node_modules", name);
+      if (existsSync(join(candidate, "package.json"))) return realpathSync(candidate);
+    }
+    const parent = dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+}
+
+/** The packages and the installed packages they depend on, and so on, each once, by name@version. */
+export function withDependencies(packages, { self, cache = new Map() } = {}) {
+  const all = new Map(packages.map((pkg) => [`${pkg.name}@${pkg.version}`, pkg]));
+  const queue = [...all.values()];
+  while (queue.length > 0) {
+    const pkg = queue.pop();
+    for (const name of pkg.dependencies ?? []) {
+      const dir = installedDir(name, pkg.dir);
+      const dep = dir && packageOf(join(dir, "package.json"), cache);
+      if (!dep || dep.dir === self?.dir) continue;
+      const key = `${dep.name}@${dep.version}`;
+      if (all.has(key)) continue;
+      all.set(key, dep);
+      queue.push(dep);
+    }
+  }
+  return [...all.values()];
 }
 
 /** The license files (LICENSE, LICENCE, COPYING …) and the NOTICE files in the folder of a package. */
@@ -309,7 +346,7 @@ export function bundleLicenses({
         }
         if (hasThirdParty) chunksWithThirdParty.push(output);
       }
-      const bundled = [...packages.values()].map((pkg) => {
+      const bundled = withDependencies([...packages.values()], { self, cache }).map((pkg) => {
         const files = textFilesOf(pkg.dir);
         const given = licenseFiles[pkg.name];
         return {

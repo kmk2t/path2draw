@@ -23,9 +23,21 @@ const write = (path: string, text: string) => {
 
 const fakePackage = (
   name: string,
-  { license = "MIT" as string | null, licenseFile = true, notice = false } = {},
+  {
+    license = "MIT" as string | null,
+    licenseFile = true,
+    notice = false,
+    dependencies = {} as Record<string, string>,
+  } = {},
 ) => {
-  const manifest = { name, version: "1.2.3", type: "module", main: "index.js", license };
+  const manifest = {
+    name,
+    version: "1.2.3",
+    type: "module",
+    main: "index.js",
+    license,
+    dependencies,
+  };
   if (license === null) delete (manifest as { license?: string | null }).license;
   write(`node_modules/${name}/package.json`, JSON.stringify(manifest));
   write(
@@ -165,6 +177,23 @@ describe.each([
     expect(text).not.toContain("license-allowlist.json");
     expect(text).not.toContain("MPL-2.0");
     expect(text).not.toContain("notice.js");
+  });
+
+  it("counts the installed dependencies of a bundled package, which a prebuilt file may inline", async () => {
+    fakePackage("prebuilt", { dependencies: { inlined: "^1.0.0", "not-installed": "^1.0.0" } });
+    fakePackage("inlined", { license: "Apache-2.0", dependencies: { "inlined-deeper": "^1.0.0" } });
+    fakePackage("inlined-deeper", { license: "GPL-3.0" });
+    appImports("prebuilt");
+    await expect(buildWith()).rejects.toThrow(
+      /inlined-deeper@1\.2\.3 \(GPL-3\.0, in node_modules\/inlined-deeper\): GPL-3\.0 is not on the allowlist/,
+    );
+    fakePackage("inlined-deeper");
+    await buildWith();
+    const text = read("dist/THIRD-PARTY-LICENSES");
+    for (const name of ["prebuilt", "inlined", "inlined-deeper"]) {
+      expect(text).toMatch(new RegExp(`^${name}@1\\.2\\.3 \\(`, "m"));
+    }
+    expect(text).not.toContain("not-installed");
   });
 
   it("writes the source as an https URL without a user name", async () => {
