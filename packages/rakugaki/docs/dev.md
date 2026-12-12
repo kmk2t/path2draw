@@ -11,7 +11,7 @@ bun install --frozen-lockfile
 bun run build
 ```
 
-`bun run build` builds path2draw first, then rakugaki: `tsdown` (the CLI), `vite build` (the page) and `packages/rakugaki/scripts/assemble.mjs` (one HTML file and `THIRD-PARTY-LICENSES` in `dist/`), and then copies `dist/` to `packages/path2draw/dist/p2d/` (`build:p2d` of path2draw), where the package's `bin/p2d.js` loads it. `dist/` is not committed. Run `bun run build` again after changing path2draw or rakugaki; the type check and the tests read the built files. To run the build by hand: `node packages/path2draw/bin/p2d.js --open --description "..."` from the root.
+`bun run build` builds path2draw first, then rakugaki: `tsdown` (the CLI), `vite build` (the page) and `packages/rakugaki/scripts/assemble.mjs` (one HTML file in `dist/`), and then copies `dist/` to `packages/path2draw/dist/p2d/` (`build:p2d` of path2draw), where the package's `bin/p2d.js` loads it. `dist/` is not committed. Run `bun run build` again after changing path2draw or rakugaki; the type check and the tests read the built files. To run the build by hand: `node packages/path2draw/bin/p2d.js --open --description "..."` from the root.
 
 The commands below run from `packages/rakugaki` unless they say otherwise.
 
@@ -45,7 +45,7 @@ The scripts of rakugaki are in `packages/rakugaki/scripts/`, next to the `packag
 - `node scripts/png-stats.mjs <png>...` counts the pixels that are neither the background (the most common color) nor a stroke or its edge (within 3 px of the stroke color): `strayPixels`. If it is not 0, something like a gray band or a diagonal patch got into the picture, and the exit code is 1.
 - `node scripts/real-check-plugin.mjs` runs a nested `claude -p --plugin-dir plugins/rakugaki` with "Let me draw a rough login screen". Playwright draws and presses Done on the page the skill opened (through a fake `open`), and Claude reads the PNG and answers.
 - `node scripts/image-check.mjs <folder>` checks `--image` with screenshots of a made-up page: it marks up a 1440×900 screen and a full page 1280 wide, saves screenshots of the page (whole, zoomed in, the top of the long page and scrolled down) and the `drawing.png` that came back (it runs `p2d` with `--format both`), then times two of the largest pictures (8000×5000 and 2560×15000) from Done until the CLI printed `png=`. It prints the times in milliseconds.
-- On a phone, by hand: run `p2d --description "..." --save <folder>/drawing`, open the `url=` on the phone (or scan the QR code on the page that `--open` shows on the PC), draw, press Done, then run `png-stats.mjs` on `drawing.png` from `--save`.
+- On a phone, by hand: run `p2d --description "..." --save <folder>/drawing`, open the `url=` on the phone, draw, press Done, then run `png-stats.mjs` on `drawing.png` from `--save`.
 
 ## Demo material for the README
 
@@ -53,7 +53,7 @@ The pictures in the README are recorded from the built CLI and the real drawing 
 
 - `node scripts/demo-record.mjs [hero] [phone] [social]` (no argument: all three). It draws the sketch in `scripts/demo-sketch.mjs`.
   - `hero` writes `docs/demo.gif`, plus `docs/example.png` and `docs/example.svg` (the files the CLI wrote in that run). The left pane shows the command's real output; only the token is hidden. It needs `ffmpeg`, and it runs the CLI with `TMPDIR=/tmp` so the paths in the picture are short; delete `/tmp/p2d/` afterwards.
-  - `phone` writes `docs/phone.png`: the QR code on the PC's page, and the page on a phone-sized touch screen. It sets `P2D_LAN_ADDRESS=192.168.0.12` so the QR code does not carry a real address (the browser maps that host to `127.0.0.1`). `P2D_LAN_ADDRESS` is read by the built command (`src/cli-bin.ts`) and sets the address that `url=` shows; it is for this, and for a computer whose first address is the wrong one.
+  - `phone` writes `docs/phone.png`: the URL on the PC's page, and the page on a phone-sized touch screen. It sets `P2D_LAN_ADDRESS=192.168.0.12` so the picture does not show a real address (the browser maps that host to `127.0.0.1`). `P2D_LAN_ADDRESS` is read by the built command (`src/cli-bin.ts`) and sets the address that `url=` shows; it is for this, and for a computer whose first address is the wrong one.
   - `social` writes `docs/social-preview.png` (1280×640), a picture for a social preview.
 - `node scripts/page-shots.mjs <folder> [en|ja]` takes screenshots of the page in its main states (empty, drawn, the notice with Undo after Clear, sent) on a desktop (1280×800) and on a touch phone (390×844), for comparing before and after a change.
 - Keep the GIF small (it is under 200 KB): the README loads it for every visitor.

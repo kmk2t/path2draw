@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const from = resolve(root, "../rakugaki/dist");
 const to = resolve(root, "dist/p2d");
-const FILES = ["cli.js", "index.html", "THIRD-PARTY-LICENSES"];
+const FILES = ["cli.js", "index.html"];
 
 const check = process.argv.includes("--check");
 const source = check ? to : from;

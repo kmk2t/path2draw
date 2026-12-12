@@ -3,7 +3,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
-import jsQR from "jsqr";
 import { chromium, type Page } from "playwright";
 import { expect, it } from "vitest";
 import { launchOptions } from "../testing/launch-options.mjs";
@@ -31,7 +30,7 @@ async function draw(page: Page): Promise<void> {
 }
 
 it.skipIf(!hasLan)(
-  "the PC screen (127.0.0.1) shows a QR of url, the phone screen (the network address) does not, and drawing over the network address works",
+  "the PC screen (127.0.0.1) shows url with Copy URL, the phone screen (the network address) does not, and drawing over the network address works",
   async () => {
     const cli = join(root, "dist/cli.js");
     if (!existsSync(cli)) throw new Error("run `bun run build` first");
@@ -65,25 +64,9 @@ it.skipIf(!hasLan)(
       const requested: string[] = [];
       pc.on("request", (r) => requested.push(r.url()));
       await pc.goto(urls.url);
-      await pc.locator("#qr svg").waitFor();
-
-      const pixels = await pc.evaluate(async () => {
-        const svg = document.querySelector("#qr svg") as SVGSVGElement;
-        const xml = new XMLSerializer().serializeToString(svg);
-        const img = new Image();
-        img.src = `data:image/svg+xml;base64,${btoa(xml)}`;
-        await img.decode();
-        const c = document.createElement("canvas");
-        c.width = 600;
-        c.height = 600;
-        const ctx = c.getContext("2d") as CanvasRenderingContext2D;
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(img, 0, 0, 600, 600);
-        return Array.from(ctx.getImageData(0, 0, 600, 600).data);
-      });
-      const decoded = jsQR(Uint8ClampedArray.from(pixels), 600, 600);
-      expect(decoded?.data).toBe(urls.lanUrl);
+      await pc.locator("#lan").waitFor();
       expect(await pc.locator("#lan-url").textContent()).toBe(urls.lanUrl);
+      expect(await pc.getByRole("button", { name: "Copy URL" }).isVisible()).toBe(true);
 
       const origin = new URL(urls.url).origin;
       expect(requested.filter((u) => !u.startsWith(origin) && !u.startsWith("data:"))).toEqual([]);
@@ -92,7 +75,6 @@ it.skipIf(!hasLan)(
       await phone.goto(urls.lanUrl);
       await phone.getByLabel("Drawing", { exact: true }).waitFor();
       await phone.waitForFunction(() => document.querySelector("#status")?.textContent === "");
-      expect(await phone.locator("#qr svg").count()).toBe(0);
       expect(await phone.locator("#lan").isVisible()).toBe(false);
 
       await draw(phone);

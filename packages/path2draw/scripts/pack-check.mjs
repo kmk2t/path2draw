@@ -44,7 +44,7 @@ let ok = true;
 const tgz = packForPublish(root, packs);
 const files = run("tar", ["-tzf", tgz]).split("\n").filter(Boolean);
 const allowed = /^package\/(dist\/.+|bin\/p2d\.js|README\.md|LICENSE|package\.json)$/;
-const P2D_FILES = ["cli.js", "index.html", "THIRD-PARTY-LICENSES"];
+const P2D_FILES = ["cli.js", "index.html"];
 for (const must of [
   "package/README.md",
   "package/LICENSE",

@@ -25,7 +25,7 @@ export interface HandlerOptions {
   html: string;
   /** Allowed Host header values (`host:port`, lower case) */
   allowedHosts: readonly string[];
-  /** `http://<LAN IP>:<port>/?t=<token>`; given when a network address is found. Sent to the screen opened on this PC only (for its QR code) */
+  /** `http://<LAN IP>:<port>/?t=<token>`; given when a network address is found. Sent to the screen opened on this PC only (to show it with Copy URL) */
   lanUrl?: string;
   /** Request from the agent. Goes to the screen through /config; the screen sets it with textContent */
   message?: string;
