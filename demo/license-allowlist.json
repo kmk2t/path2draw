@@ -12,5 +12,19 @@
     "MIT",
     "Python-2.0",
     "Unlicense"
+  ],
+  "exceptions": [
+    {
+      "name": "lightningcss",
+      "license": "MPL-2.0",
+      "distribute": false,
+      "reason": "A dependency of Vite, which runs it on the CSS of the site in the build and the dev server; its code is not shipped."
+    },
+    {
+      "name": "lightningcss-*",
+      "license": "MPL-2.0",
+      "distribute": false,
+      "reason": "The binaries of lightningcss for each platform (which ones are installed depends on the machine), as above."
+    }
   ]
 }

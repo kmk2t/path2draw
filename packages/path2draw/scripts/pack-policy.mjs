@@ -3,11 +3,6 @@ export const FORBIDDEN_BINARY_EXT_RE =
 
 export const ALLOWED_LICENSE_RE = /^(?:MIT|Apache-2\.0|BSD(?:-[23]-Clause)?|ISC)$/;
 
-export const COPYLEFT_RE =
-  /\b(?:AGPL|LGPL|GPL|MPL|CDDL|EPL|CPL|EUPL|SSPL|OSL|CC-BY-SA)(?:-[0-9.]+)?\b|Mozilla Public License|GNU (?:Lesser |Affero )?General Public License|\bCopyleft\b/i;
-
-const SECTION_HEADER_RE = /^={10,}\r?\n([^\r\n]+)\r?\n={10,}$/gm;
-
 export function detectBinaryMagic(bytes) {
   if (bytes.length < 4) return undefined;
   const b0 = bytes[0];
@@ -43,27 +38,6 @@ export function checkTarballBinaries(entries) {
     const magic = detectBinaryMagic(bytes);
     if (magic !== undefined) {
       errors.push(`forbidden ${magic} binary content in tarball: ${path}`);
-    }
-  }
-  return errors;
-}
-
-export function checkThirdPartyLicenses(text) {
-  const errors = [];
-  const copyleft = COPYLEFT_RE.exec(text);
-  if (copyleft) {
-    errors.push(`disallowed copyleft license in THIRD-PARTY-LICENSES: ${copyleft[0]}`);
-  }
-  const headers = [...text.matchAll(SECTION_HEADER_RE)].map((m) => m[1].trim());
-  if (headers.length === 0) {
-    errors.push("THIRD-PARTY-LICENSES has no package license sections");
-    return errors;
-  }
-  for (const header of headers) {
-    const match = /\(([^()]+)\)\s*$/.exec(header);
-    const license = match?.[1]?.trim();
-    if (!license || !ALLOWED_LICENSE_RE.test(license)) {
-      errors.push(`disallowed license in THIRD-PARTY-LICENSES section: ${header}`);
     }
   }
   return errors;

@@ -4,5 +4,5 @@ language js
 // so the files of packages/<package>/ and demo/ are left to the folder rule of their own biome.json.
 file(body=$body) where {
   $filename <: not r"^.*?/(?:packages/[^/]+|demo)/.*$",
-  register_diagnostic(span=$body, message="This file is out of the folders of the root (CONTRIBUTING.md, Layout): .claude/, .github/, demo/, lint/, media/ (the pictures of the READMEs) and packages/. A script or a test helper of one package goes in that package.", severity="error")
+  register_diagnostic(span=$body, message="This file is out of the folders of the root (CONTRIBUTING.md, Layout): .claude/, .github/, demo/, lint/, media/ (the pictures of the READMEs), packages/ and scripts/ (the check of the licenses, which every workspace uses). A script or a test helper of one package goes in that package.", severity="error")
 }

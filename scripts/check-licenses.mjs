@@ -1,12 +1,13 @@
-// Checks the licenses of the installed packages that path2draw brings in (its package.json, directly or not)
-// against license-allowlist.json; the other workspaces check their own.
+// Checks, for each workspace of the root package.json, the licenses of the installed packages that the workspace
+// brings in (its package.json, directly or not, devDependencies too) against <workspace>/license-allowlist.json.
+// A workspace without an allowlist fails. What only the root installs is not checked: it builds nothing that ships.
 //   node scripts/check-licenses.mjs
 // The name of an exception that ends with "-*" stands for every package whose name starts with what is before the
 // "*": the binaries of a package for each platform, of which a machine installs only some.
 import { execFileSync } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, globSync, readFileSync, realpathSync } from "node:fs";
 import { findPackageJSON } from "node:module";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isAllowed, namesMatch } from "./bundle-licenses.mjs";
 
@@ -67,27 +68,66 @@ export function installedFrom(dir) {
   return names;
 }
 
+const ALLOWLIST = "license-allowlist.json";
+
+/** The folders of the workspaces that the package.json of `root` names, relative to `root` and sorted. */
+export function workspaceFolders(root) {
+  const { workspaces = [] } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  return [...new Set(workspaces.flatMap((pattern) => globSync(pattern, { cwd: root })))]
+    .filter((folder) => existsSync(join(root, folder, "package.json")))
+    .sort();
+}
+
+/**
+ * Checks each workspace of `root` against its own allowlist. `licenses` is what `bun pm licenses --json` prints
+ * at the root: the installed packages of the whole repository, by license.
+ */
+export function checkWorkspaces(root, licenses) {
+  return workspaceFolders(root).map((workspace) => {
+    const dir = join(root, workspace);
+    if (!existsSync(join(dir, ALLOWLIST))) {
+      return {
+        workspace,
+        problems: [`it has no ${ALLOWLIST}, so the licenses of what it brings in are not checked`],
+        total: 0,
+      };
+    }
+    const allowlist = JSON.parse(readFileSync(join(dir, ALLOWLIST), "utf8"));
+    const ours = installedFrom(dir);
+    const own = Object.fromEntries(
+      Object.entries(licenses)
+        .map(([license, packages]) => [license, packages.filter((p) => ours.has(p.name))])
+        .filter(([, packages]) => packages.length > 0),
+    );
+    return { workspace, ...licenseProblems(allowlist, own) };
+  });
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const pkg = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-  const allowlist = JSON.parse(readFileSync(resolve(pkg, "license-allowlist.json"), "utf8"));
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   const output = execFileSync("bun", ["pm", "licenses", "--json"], {
-    cwd: resolve(pkg, "../.."),
+    cwd: root,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   });
-  const ours = installedFrom(pkg);
-  const licenses = Object.fromEntries(
-    Object.entries(JSON.parse(output))
-      .map(([license, packages]) => [license, packages.filter((p) => ours.has(p.name))])
-      .filter(([, packages]) => packages.length > 0),
-  );
-  const { problems, total } = licenseProblems(allowlist, licenses);
-  if (problems.length > 0) {
-    for (const p of problems) console.error(`NG ${p}`);
+  const results = checkWorkspaces(root, JSON.parse(output));
+  if (results.length === 0) {
+    console.error("NG the package.json of the root names no workspace");
+    process.exit(1);
+  }
+  let failed = false;
+  for (const { workspace, problems, total } of results) {
+    if (problems.length === 0) {
+      console.log(`OK ${workspace}: the licenses of ${total} packages`);
+      continue;
+    }
+    failed = true;
+    for (const p of problems) console.error(`NG ${workspace}: ${p}`);
+  }
+  if (failed) {
     console.error(
-      'Add the license to allow in license-allowlist.json, or the package to exceptions with a reason and "distribute" (false when it only builds or tests and must not be bundled).',
+      `Add the license to allow in the ${ALLOWLIST} of the workspace, or the package to exceptions with a reason and "distribute" (false when it only builds or tests and must not be bundled).`,
     );
     process.exit(1);
   }
-  console.log(`OK the licenses of ${total} packages`);
 }
