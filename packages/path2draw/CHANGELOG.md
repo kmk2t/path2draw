@@ -6,6 +6,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+- `path2draw/ui`: in a room 640px wide or more, the zoom bar no longer covers the paper at 100%. Where the paper leaves no room for the bar beside or under it (a paper as tall as the room with narrow margins at its sides), the app keeps a strip under the room for the bar and shows the paper whole in the rest of the room. The bar stays at the bottom right corner of the room; a paper that fills the room, a narrow room and a paper with room for the bar are unchanged.
 - `path2draw/ui`: the canvas of the app is now the whole drawing area (the room), and the paper moves inside it. Two fingers move the paper and pinch to zoom anywhere in the room, on the paper or beside it, also at 100% and when the whole paper is in view; before, a finger beside the paper did not count, so the other finger drew a line, and two fingers beside the paper zoomed the page. The paper moves until one of its edges is in the middle of the room. One finger still draws, and a line may start beside the paper (only what is on the paper shows).
 - `path2draw/ui`: zoomed in, the drawing fills the room instead of staying inside the box the paper had at 100%.
 - `path2draw/ui`: the middle button of the zoom bar and the `0` key put the paper back where it started as well as the zoom back to 100%.

@@ -31,8 +31,8 @@ Types: [`AppTool`](path2draw-ui.md#apptool), [`DrawingApp`](path2draw-ui.md#draw
 | ------------------------------------------------------ | -------- | ----- |
 | `draw`, `penTool`, `eraserTool`                        | 58 kB    | 22 kB |
 | All seven tools                                        | 77 kB    | 29 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 196 kB   | 66 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 202 kB   | 68 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 197 kB   | 67 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 203 kB   | 68 kB |
 
 <!-- /generated:size-pages -->
 

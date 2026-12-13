@@ -295,12 +295,13 @@ describe("panning the paper in the room", () => {
   });
 
   it("keeps the paper in the middle when the room changes size, until it is moved", async () => {
-    const { container, room, paper, pan } = await setup();
+    const { container, room, paper, pan, canvas } = await setup();
     container.style.width = "844px";
     container.style.height = "390px";
     await frames();
     await vi.waitFor(() => {
-      centered(paper(), room());
+      // In the part of the room above the strip that holds the zoom bar
+      centered(paper(), canvas.getBoundingClientRect());
     });
     const r = room();
     expect(paper().left).toBeGreaterThanOrEqual(r.left - 0.5);

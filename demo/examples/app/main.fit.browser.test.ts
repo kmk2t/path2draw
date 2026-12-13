@@ -535,10 +535,14 @@ describe("mountDrawingApp with fit", () => {
     }
 
     it("contains a drawing the size of the reference without showing either scroll bar", async () => {
-      const { stage, paper, vertical, horizontal } = await withRoom(800, 600);
+      const { stage, canvas, paper, vertical, horizontal } = await withRoom(800, 600);
       expect(stage.dataset.p2dFit).toBe("contain");
-      expect(paper().width).toBeCloseTo(800 * (400 / 600), 0);
-      expect(paper().height).toBeCloseTo(400, 0);
+      // The paper has 33px at its sides and none above or under it, so the room is shortened by the strip that holds the zoom bar
+      const shown = canvas.getBoundingClientRect().height;
+      expect(400 - shown).toBeGreaterThan(0);
+      expect(400 - shown).toBeLessThanOrEqual(54);
+      expect(paper().width).toBeCloseTo(shown * (800 / 600), 0);
+      expect(paper().height).toBeCloseTo(shown, 0);
       expect(vertical.hidden).toBe(true);
       expect(horizontal.hidden).toBe(true);
     });
