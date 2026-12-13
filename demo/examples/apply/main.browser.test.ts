@@ -25,17 +25,18 @@ describe("the page with two copies in step", () => {
       [700, 150],
     ]);
     expect(both(150)).toEqual([true, true]);
-    expect($("#status").textContent).toBe("Sent 1 shape to the other copy.");
+    expect($("#status").textContent).toBe("Sent to the other copy: 1 shape to write.");
 
     await drag(copy, [
       [100, 400],
       [700, 400],
     ]);
     expect(both(400)).toEqual([true, true]);
-    expect($("#status").textContent).toBe("Sent 1 shape to yours.");
+    expect($("#status").textContent).toBe("Sent to yours: 1 shape to write.");
 
     button("undo").click();
     await frames();
+    expect($("#status").textContent).toBe("Sent to the other copy: 1 shape to remove.");
     expect([isWhite(yours, 400, 150), isWhite(copy, 400, 150)]).toEqual([true, true]);
     expect(both(400)).toEqual([true, true]);
     expect(button("undo").disabled).toBe(true);

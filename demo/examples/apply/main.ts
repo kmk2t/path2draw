@@ -7,12 +7,17 @@ const yours = draw($<HTMLCanvasElement>("board"), { ...size, tool: penTool({ lin
 const copy = draw($<HTMLCanvasElement>("copy"), { ...size, tool: penTool({ lineWidth: 4 }) });
 
 const status = $("status");
-const told = (to: string) => (shapes: ShapeChanges) => {
-  const n = Object.keys(shapes).length;
-  status.textContent = `Sent ${n} ${n === 1 ? "shape" : "shapes"} to ${to}.`;
+const count = (n: number) => `${n} ${n === 1 ? "shape" : "shapes"}`;
+const showSent = (to: string) => (shapes: ShapeChanges) => {
+  const removed = Object.values(shapes).filter((shape) => shape === null).length;
+  const written = Object.keys(shapes).length - removed;
+  const parts: string[] = [];
+  if (written > 0) parts.push(`${count(written)} to write`);
+  if (removed > 0) parts.push(`${count(removed)} to remove`);
+  status.textContent = `Sent to ${to}: ${parts.join(", ")}.`;
 };
-connect(yours, copy, told("the other copy"));
-connect(copy, yours, told("yours"));
+connect(yours, copy, showSent("the other copy"));
+connect(copy, yours, showSent("yours"));
 
 const tools = {
   "tool-pen": () => penTool({ lineWidth: 4 }),

@@ -232,21 +232,37 @@ export interface DrawingData {
  * More kinds may be added, with a higher `schema`: skip a shape whose `type` you do not know.
  *
  * - `"path"`: SVG path data in `d`.
- * - `"stroke"`: a pen line as x, y pairs in `points` (and one pressure for each point in
- *   `pressures`, if the pen had it). It is drawn as the curve that {@link PathInfo.d} gives.
+ * - `"stroke"`: a pen line as x, y pairs in `points` (and one pressure for each point, from 0 to
+ *   1, in `pressures`, if the pen had it). It is drawn as the curve that {@link PathInfo.d} gives.
+ *
+ * Every kind has:
+ *
+ * - `id`: the id of the shape, the same as its key in `shapes`. 1 to 64 letters, digits, `_` or
+ *   `-`.
+ * - `z`: where the shape is in the stack. Shapes are drawn from the smallest `z` to the largest,
+ *   comparing the strings by code unit, and shapes with the same `z` in the order of their ids.
+ *   It is made of digits and letters (`0-9A-Za-z`) and does not end in `0`.
+ * - `style`: how the shape is painted.
+ * - `transform`: where the shape is drawn, as the `a, b, c, d, e, f` of a `DOMMatrix`. Left out
+ *   if the shape is drawn where its points are.
+ * - `hidden` and `locked`: `true` if the shape is hidden or locked (see {@link Drawing.update}),
+ *   left out if not. They are never `false`.
+ *
+ * You normally pass on a shape as a drawing gave it. One you made or changed yourself has to
+ * follow these rules: `data` and {@link Drawing.apply} check it.
  */
 export type ShapeData = {
-  /** The id of the shape: the same as its key in `shapes` */
+  /** The id of the shape: the same as its key in `shapes`. 1 to 64 letters, digits, `_` or `-` */
   readonly id: string;
-  /** Where the shape is in the stack: shapes are drawn from the smallest `z` to the largest, comparing the strings by code unit */
+  /** Where the shape is in the stack: shapes are drawn from the smallest `z` to the largest, comparing the strings by code unit. Digits and letters, not ending in `0` */
   readonly z: string;
   /** How the shape is painted */
   readonly style: PathStyle;
-  /** Where the shape is drawn, as `a, b, c, d, e, f` of a `DOMMatrix` (6 finite numbers). Without it, where its points are */
+  /** Where the shape is drawn, as the `a, b, c, d, e, f` of a `DOMMatrix` (6 finite numbers). Left out if the shape is drawn where its points are */
   readonly transform?: readonly [number, number, number, number, number, number];
-  /** Present and `true` if the shape is hidden (see {@link Drawing.update}) */
+  /** Present and `true` if the shape is hidden (see {@link Drawing.update}). Never `false` */
   readonly hidden?: true;
-  /** Present and `true` if the shape is locked (see {@link Drawing.update}) */
+  /** Present and `true` if the shape is locked (see {@link Drawing.update}). Never `false` */
   readonly locked?: true;
 } & (
   | {
@@ -274,12 +290,17 @@ export type ShapeChanges = Readonly<Record<string, ShapeData | null>>;
  *
  * @remarks
  * `shapes` has the shapes that changed since the last `"change"` event, so you can save or send
- * only those, and write them in another copy of the drawing with {@link Drawing.apply}. While a
- * tool is pressed it is empty: what the press did comes in the `"change"` event when it ends, so a
- * drag is one entry for each shape it touched. A press that is cancelled leaves nothing.
+ * only those, and write them in another copy of the drawing with {@link Drawing.apply}. It can be
+ * empty, for example after an `undo()` that changed no shape: skip such an event.
+ *
+ * While a tool is pressed, `shapes` is empty. What changed during the press (what the tool drew,
+ * and what a method such as `add` did meanwhile) comes in one `"change"` event when the press
+ * ends, with one entry for each shape that changed, as the shape is then. A press that is
+ * cancelled changes no shape. What `apply` writes does not wait for the press: its event comes
+ * at once.
  */
 export interface DrawingChangeEvent extends Event {
-  /** The shapes that changed since the last `"change"` event, by id (`null` for one that is gone). Empty while a tool is pressed, unless `apply` wrote them. A new object, shared with nothing */
+  /** The shapes that changed since the last `"change"` event, by id (`null` for one that is gone). Empty while a tool is pressed, unless `apply` wrote them. A copy: changing it does not change the drawing */
   readonly shapes: ShapeChanges;
   /** `true` if {@link Drawing.apply} made the change: do not send it back to where it came from */
   readonly applied: boolean;
@@ -713,23 +734,30 @@ export interface Drawing extends EventTarget {
    */
   update(path: Path2D, changes: PathUpdate): Path2D | undefined;
   /**
-   * Writes shapes by id, as they are: to show what another copy of the drawing changed. It is not
-   * an undo step.
+   * Writes shapes by id, as they are, without an undo step: to show what another copy of the
+   * drawing changed.
    *
    * @remarks
-   * Pass what the `"change"` event of the other copy has in `shapes` (see
-   * {@link DrawingChangeEvent}), after it went through JSON or a network, and leave out the events
-   * whose `applied` is `true`, so that a change does not go back and forth:
+   * To keep two copies of a drawing in step, listen for the `"change"` event of each, send its
+   * `shapes` to the other copy (they are plain JSON), and pass them to `apply` there. Leave out
+   * the events whose `applied` is `true`, so that a change does not go back and forth, and those
+   * whose `shapes` is empty (see {@link DrawingChangeEvent}).
    *
    * - A {@link ShapeData} puts the shape: it is added, or it replaces the shape with the same id
    *   (which keeps its `Path2D` if it is a `"path"` with the same `d`, and gets a new one
    *   otherwise). `null` removes the shape. A shape whose id is not named does not change.
-   * - It is not an undo step, and `undo()`, `redo()` and cancelling a press do not take it back:
-   *   your own undo steps go back over your own changes only, and leave what `apply` wrote.
+   * - A shape is written whole: if two copies changed the same shape, the one written last stays.
+   * - It is not an undo step, and `undo()`, `redo()` and cancelling a press do not take it back.
+   *   Your own undo steps go back over your own changes only: a shape that `apply` wrote or
+   *   removed stays as `apply` left it, so a step you made on that shape before then changes
+   *   nothing.
    * - It shows at once in `paths` and on the canvas, also while a tool is pressed. The press goes
-   *   on, and its line is written when it ends.
-   * - It fires one `"change"` event, with `applied: true` and the shapes it wrote in `shapes`. It
-   *   may be called from a `"change"` listener.
+   *   on, and what it draws is written when it ends.
+   * - It fires one `"change"` event, with `applied: true` and the shapes it wrote in `shapes`, or
+   *   none if it wrote nothing.
+   * - It may be called from a `"change"` listener, for example to take back a change you do not
+   *   accept. The listeners after that one then get the event of `apply` first, and the event
+   *   they were about to get after it.
    * - A shape is checked as `data` is: its `transform` is any 6 finite numbers (unlike
    *   {@link Drawing.update}, which takes only a scale and a move). A shape that is not valid (its
    *   path data, its style, its `z`, a `type` this version does not know, an `id` that is not its
@@ -827,8 +855,8 @@ export interface Drawing extends EventTarget {
   watch(listener: () => void): () => void;
   /**
    * `"change"` is a {@link DrawingChangeEvent}, fired after the drawing changed (a tool, `add`,
-   * `remove`, `update`, `reorder`, `clear`, `undo`, `redo`). Its `shapes` tells which shapes
-   * changed. A preview does not fire it
+   * `remove`, `update`, `reorder`, `apply`, `clear`, `undo`, `redo`). Its `shapes` tells which
+   * shapes changed. A preview does not fire it
    */
   addEventListener(
     type: "change",
