@@ -48,6 +48,7 @@ describe("drawing.get", () => {
     const { drawing, square } = setup();
     const shape = drawing.get(square);
     expect(shape).toEqual({
+      id: Object.keys(drawing.toJSON().shapes)[0],
       d: SQUARE,
       style: { strokeStyle: "#111", lineWidth: 4 },
       transform: new DOMMatrix(),
