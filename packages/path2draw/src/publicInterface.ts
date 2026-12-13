@@ -112,7 +112,8 @@ export interface ZoomGestures {
  * - Ctrl or ⌘ + wheel, and a pinch on a trackpad, zoom in and out around the pointer.
  * - While the view shows part of the drawing (zoomed in, or the drawing extends beyond the canvas
  *   with `fit: "width"` or `fit: { width }`), the wheel scrolls the view (Shift + wheel sideways).
- *   Otherwise the wheel scrolls the page as usual.
+ *   It stops at the edges of the drawing, also when `panMargin` lets the other gestures go
+ *   further. Otherwise the wheel scrolls the page as usual.
  * - Dragging with the middle button, or with Space held down, scrolls the view. Space is taken
  *   only while the pointer is over the canvas or the canvas has focus.
  * - Two fingers pinch to zoom and move to scroll. A line the first finger started is cancelled,
@@ -314,6 +315,30 @@ export interface DrawOptions {
   /** Upper limit for `devicePixelRatio` when sizing the canvas bitmap (a positive finite number). Default 3 */
   maxPixelRatio?: number;
   /**
+   * How far the view may be scrolled past the edges of the drawing: a number from 0 to 1. Default:
+   * none, so the view never leaves the drawing, and a drawing smaller than the view sits at the
+   * left or top.
+   *
+   * @remarks
+   * It is for a canvas that is larger than the drawing and shows it like a sheet of paper on a
+   * desk, with `fit: { width }`. With a number, on each axis:
+   *
+   * - A drawing smaller than the view starts in the middle of the canvas instead of at the left or
+   *   top (also with 0).
+   * - {@link Drawing.panBy}, {@link Drawing.zoomAt}, two fingers, and a drag with the middle
+   *   button or with Space held down may move the view past each edge of the drawing by this
+   *   fraction of the view or of the drawing, whichever is shorter. With 0.5, an edge of the
+   *   drawing can come to the middle of the canvas and no further, so part of the drawing is
+   *   always in view. With 0, a drawing smaller than the view stays in the middle.
+   * - The wheel of {@link zoomGestures} still stops at the edges of the drawing.
+   *
+   * Until the view is zoomed or scrolled, it follows the canvas: when the canvas is resized or
+   * {@link Drawing.fit} is set, the drawing is put back where it starts (in the middle, when it is
+   * smaller). {@link Drawing.resetView} goes back to that state. Nothing is drawn outside the
+   * drawing but the frame and the handles of the selected shape.
+   */
+  panMargin?: number;
+  /**
    * Called on each redraw after the background and before the shapes, with a context in drawing
    * coordinates (zoomed and scrolled with the shapes). Use it to put a picture under the lines.
    *
@@ -402,8 +427,8 @@ export interface Drawing extends EventTarget {
    *   ratio of the drawing, or it looks stretched (`draw` warns once).
    * - `{ width }`: the canvas shows this many drawing units across, with the same scale in both
    *   directions. Scroll any part that extends beyond the canvas with `panBy` (or the wheel and two
-   *   fingers of `zoomGestures`). A smaller drawing sits at the left or top on that axis, with
-   *   nothing drawn outside it.
+   *   fingers of `zoomGestures`). A smaller drawing sits at the left or top on that axis (in the
+   *   middle with {@link DrawOptions.panMargin}), with nothing drawn outside it.
    * - `"width"`: shorthand for `{ width: drawing.width }`. Use it for a long page, such as a
    *   full-page screenshot, on a canvas of the size of the screen.
    *
@@ -442,7 +467,8 @@ export interface Drawing extends EventTarget {
   readonly maxZoom: number;
   /**
    * Zooms so that the drawing point (`x`, `y`) stays at the same place on the canvas, as far as
-   * the view can go: it never shows anything outside the drawing.
+   * the view can go: it never shows anything outside the drawing, unless
+   * {@link DrawOptions.panMargin} lets it.
    *
    * @throws `TypeError` if `zoom`, `x` or `y` is not a number
    * @throws `RangeError` if `zoom`, `x` or `y` is not a finite number
@@ -450,13 +476,21 @@ export interface Drawing extends EventTarget {
   zoomAt(zoom: number, x: number, y: number): void;
   /**
    * Scrolls the view by CSS pixels, as `window.scrollBy` does: a positive `dx` shows more of the
-   * right side. It stops at the edges of the drawing. At zoom 1, it scrolls on any axis where the
-   * drawing extends beyond the view set by {@link Drawing.fit}.
+   * right side. It stops at the edges of the drawing, or past them by
+   * {@link DrawOptions.panMargin}. At zoom 1, it scrolls on any axis where the drawing extends
+   * beyond the view set by {@link Drawing.fit}.
    *
    * @throws `TypeError` if `dx` or `dy` is not a number
    * @throws `RangeError` if `dx` or `dy` is not a finite number
    */
   panBy(dx: number, dy: number): void;
+  /**
+   * Puts the view back where it starts: zoom 1, scrolled to the left and top (a drawing smaller
+   * than the view is in the middle with {@link DrawOptions.panMargin}). It fires a `"zoom"` event
+   * if the zoom or the place changed. With `panMargin`, the view then follows the canvas again
+   * until it is zoomed or scrolled.
+   */
+  resetView(): void;
   /** `true` while a drag is in progress */
   readonly active: boolean;
   /** The width of the drawing, in drawing units */
@@ -820,14 +854,15 @@ export interface Drawing extends EventTarget {
  *   such as {@link Drawing.fit}); no `width` or `height`, no `data` and a canvas with no CSS size;
  *   a non-number passed to {@link Drawing.zoom}, {@link Drawing.zoomAt} or {@link Drawing.panBy}.
  * - `RangeError`: a numeric or length option out of range (`width`, `height`, `lineWidth`,
- *   `color`, `fill`, `historyLimit`, `maxPixelRatio`, `maxZoom`, `zoomGestures`, tool options); a
+ *   `color`, `fill`, `historyLimit`, `maxPixelRatio`, `maxZoom`, `panMargin`, `zoomGestures`, tool
+ *   options); a
  *   `NaN` or infinite number passed to `zoom`, `zoomAt` or `panBy`; {@link Drawing.update} with a
  *   `transform` that rotates, skews, flips or stretches.
  *
  * @throws `TypeError` if `width` or `height` is left out, there is no `data`, and the canvas
  * has no CSS size (it is not in the document, or it is hidden), or if any option has the wrong type
  * @throws `RangeError` if `width`, `height`, `background`, `color`, `fill`, `lineWidth`,
- * `historyLimit`, `maxPixelRatio` or `maxZoom` is out of range
+ * `historyLimit`, `maxPixelRatio`, `maxZoom` or `panMargin` is out of range
  * @throws {@link ValidationError} if `data` is not a saved drawing. Its `issues` say what is wrong,
  * and where. Nothing has been done to the canvas then
  * @throws `Error` if `canvas` already has an active drawing (call {@link Drawing.destroy} first)
