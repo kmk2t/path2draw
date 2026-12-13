@@ -214,6 +214,9 @@ path2draw:Drawing.addEventListener() returns: void
 path2draw:Drawing.addEventListener(1) param type: "change"
 path2draw:Drawing.addEventListener(2) param listener: (event: DrawingChangeEvent) => void
 path2draw:Drawing.addEventListener(3) param options?: boolean | AddEventListenerOptions
+path2draw:Drawing.apply method
+path2draw:Drawing.apply() returns: boolean
+path2draw:Drawing.apply(1) param shapes: ShapeChanges
 path2draw:Drawing.canRedo property readonly: boolean
 path2draw:Drawing.canUndo property readonly: boolean
 path2draw:Drawing.cancel method

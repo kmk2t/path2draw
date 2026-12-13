@@ -22,7 +22,7 @@ import { createSceneStore } from "../core/memory-store.ts";
 import { parsePathData } from "../core/parse.ts";
 import { changedShapes, withChanges } from "../core/shape-changes.ts";
 import type { SceneStore } from "../core/store.ts";
-import { isObj, validateStyle } from "../core/validate.ts";
+import { isObj, validateShape, validateStyle } from "../core/validate.ts";
 import type {
   Drawing,
   DrawingData,
@@ -30,6 +30,7 @@ import type {
   PathInfo,
   PathStyle,
   PathUpdate,
+  ShapeChanges as PublicShapeChanges,
   ShapeInput,
   ToBlobOptions,
   ToSVGOptions,
@@ -108,6 +109,7 @@ interface DrawingParts {
   pathAt(x: number, y: number, tolerance?: number): Path2D | undefined;
   update(path: Path2D, changes: ShapeChanges): Path2D | undefined;
   reorder(path: Path2D, index: number): boolean;
+  apply(shapes: PublicShapeChanges): boolean;
   selected(): Path2D | null;
   select(path: Path2D | null): boolean;
   shownShape(shape: Path2D | string): Shape | undefined;
@@ -287,6 +289,9 @@ class DrawingImpl extends DrawingEventTarget implements Drawing {
   reorder(path: Path2D, index: number): boolean {
     return this.#parts.reorder(path, index);
   }
+  apply(shapes: PublicShapeChanges): boolean {
+    return this.#parts.apply(shapes);
+  }
   get selected(): Path2D | null {
     return this.#parts.selected();
   }
@@ -436,6 +441,13 @@ function checkScaleAndMove(transform: DOMMatrix2DInit): Matrix {
   return m;
 }
 
+/** A shape as `data` takes it, with path data that parses */
+function validShape(value: unknown): value is Shape {
+  if (!validateShape(value).ok) return false;
+  const shape = value as Shape;
+  return shape.type !== "path" || !parsePathData(shape.d).error;
+}
+
 function patchesThatNumberTheZInOrder(shapes: readonly Shape[]): Patch[] {
   const width = shapes.length.toString(36).length;
   return shapes.map((s, i) => ({
@@ -555,6 +567,8 @@ export function attachDrawingToStore(
     const shapes = structuredClone(changes);
     drawing.dispatchEvent(Object.assign(new Event("change"), { shapes, applied }));
   };
+  // `apply` fires its own `"change"`, with `applied: true`
+  let applying = false;
   // What a press does is told when it ends
   const fireChangeOfTheScene = (): void =>
     fireChange(dragBase ? {} : changedShapes(reported, settled().shapes), false);
@@ -1032,6 +1046,42 @@ export function attachDrawingToStore(
       }
       return true;
     },
+    apply(input) {
+      if (!isObj(input)) {
+        throw new TypeError(
+          "drawing.apply: pass an object of shapes by id (a shape, or null to remove it)",
+        );
+      }
+      if (destroyed) return false;
+      const changes: Record<ShapeId, Shape | null> = {};
+      let all = true;
+      for (const [id, value] of Object.entries(input)) {
+        if (value === null) {
+          changes[id] = null;
+          continue;
+        }
+        let shape: unknown;
+        try {
+          shape = structuredClone(value);
+        } catch {
+          // Not plain data: skipped below
+        }
+        if (validShape(shape) && shape.id === id) changes[id] = shape;
+        else all = false;
+      }
+      const before = settled().shapes;
+      // A shape written while a tool is pressed is not the tool's: it stays when the press is cancelled
+      if (dragBase) dragBase = { ...dragBase, shapes: withChanges(dragBase.shapes, changes) };
+      applying = true;
+      try {
+        store.writeOutsideHistory(changes);
+      } finally {
+        applying = false;
+      }
+      const written = changedShapes(before, settled().shapes);
+      if (Object.keys(written).length > 0) fireChange(written, true);
+      return all;
+    },
     selected: () => selectedPath,
     select(path) {
       if (destroyed) return false;
@@ -1099,6 +1149,7 @@ export function attachDrawingToStore(
     schedule();
     if (destroyed) return;
     updateSelectedPathAndFireSelect();
+    if (applying) return;
     if (ending) changedWhileEnding = true;
     else fireChangeOfTheScene();
   });

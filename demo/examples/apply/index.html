@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Two copies in step · path2draw examples</title>
+    <meta
+      name="description"
+      content="path2draw on two canvases kept in step: the change event of one tells which shapes changed, and apply writes them in the other."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .boards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+        gap: 16px;
+      }
+      .board {
+        display: grid;
+        gap: 8px;
+        margin: 0;
+      }
+      .board h2 {
+        margin: 0;
+        font-size: 1rem;
+      }
+      .board canvas {
+        display: block;
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--line);
+        background: #fff;
+      }
+      .board .toolbar {
+        margin: 0;
+      }
+      .status {
+        min-height: 1.5em;
+        margin: 8px 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Two copies in step</h1>
+        <p class="lead">
+          Draw on either canvas. The <code>"change"</code> event of one says which shapes changed, and
+          <code>apply</code> writes them in the other. Undo takes back only what was drawn on its own canvas.
+        </p>
+        <p class="meta">
+          <code>path2draw</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/apply">Source</a>
+        </p>
+      </header>
+      <main>
+        <div class="toolbar">
+          <button class="button" type="button" id="tool-pen" aria-pressed="true">Pen</button>
+          <button class="button" type="button" id="tool-eraser" aria-pressed="false">Eraser</button>
+          <button class="button" type="button" id="tool-part" aria-pressed="false">Part eraser</button>
+          <button class="button" type="button" id="tool-move" aria-pressed="false">Move</button>
+        </div>
+        <div class="boards">
+          <section class="board" aria-labelledby="board-title">
+            <h2 id="board-title">Yours</h2>
+            <canvas id="board" role="img" aria-label="Your drawing. Draw with a mouse, a pen or a finger."></canvas>
+            <div class="toolbar">
+              <button class="button" type="button" id="undo" aria-label="Undo on yours">Undo</button>
+              <button class="button" type="button" id="redo" aria-label="Redo on yours">Redo</button>
+              <button class="button" type="button" id="clear" aria-label="Clear on yours">Clear</button>
+            </div>
+          </section>
+          <section class="board" aria-labelledby="copy-title">
+            <h2 id="copy-title">Another copy</h2>
+            <canvas
+              id="copy"
+              role="img"
+              aria-label="Another copy of the drawing, as someone else sees it. You can draw here too."
+            ></canvas>
+            <div class="toolbar">
+              <button class="button" type="button" id="copy-undo" aria-label="Undo on the other copy">Undo</button>
+              <button class="button" type="button" id="copy-redo" aria-label="Redo on the other copy">Redo</button>
+              <button class="button" type="button" id="copy-clear" aria-label="Clear on the other copy">Clear</button>
+            </div>
+          </section>
+        </div>
+        <p class="status" id="status" role="status"></p>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

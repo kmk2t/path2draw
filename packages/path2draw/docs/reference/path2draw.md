@@ -62,7 +62,7 @@ import { … } from "path2draw";
 | [`PathUpdate`](#pathupdate) | What [`Drawing.update`](#drawingupdate) takes to change a shape. |
 | [`PenToolOptions`](#pentooloptions) | What `penTool` takes. |
 | [`ShapeChanges`](#shapechanges) | Shapes by id. |
-| [`ShapeData`](#shapedata) | One shape of a saved drawing, as in [`DrawingData.shapes`](#drawingdata) and the `"change"` event ([`DrawingChangeEvent.shapes`](#drawingchangeevent)). |
+| [`ShapeData`](#shapedata) | One shape of a saved drawing, as in [`DrawingData.shapes`](#drawingdata), the `"change"` event ([`DrawingChangeEvent.shapes`](#drawingchangeevent)) and [`Drawing.apply`](#drawingapply). |
 | [`ShapeInput`](#shapeinput) | SVG path data such as `"M0 0L10 10"`, or a function that draws on a `CanvasPath`. |
 | [`ShapeToolOptions`](#shapetooloptions) | What `shapeTool` takes. |
 | [`ToBlobOptions`](#tobloboptions) | What [`Drawing.toBlob`](#drawingtoblob) takes. |
@@ -81,7 +81,7 @@ import { … } from "path2draw";
 function draw(canvas: HTMLCanvasElement, options?: DrawOptions): Drawing;
 ```
 
-**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [custom-tool](https://kmk2t.github.io/path2draw/examples/custom-tool/) ([source](../../../../demo/examples/custom-tool/main.ts)), [edit](https://kmk2t.github.io/path2draw/examples/edit/) ([source](../../../../demo/examples/edit/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [apply](https://kmk2t.github.io/path2draw/examples/apply/) ([source](../../../../demo/examples/apply/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [custom-tool](https://kmk2t.github.io/path2draw/examples/custom-tool/) ([source](../../../../demo/examples/custom-tool/main.ts)), [edit](https://kmk2t.github.io/path2draw/examples/edit/) ([source](../../../../demo/examples/edit/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Makes `canvas` a drawing surface: it shows the drawing and runs `options.tool` on pointer input.
 It returns the [`Drawing`](#drawing), the object with everything else.
@@ -219,7 +219,7 @@ touch), whatever the size the canvas is shown at.
 function eraserTool(options?: EraserToolOptions): Tool;
 ```
 
-**Examples:** [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts))
+**Examples:** [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [apply](https://kmk2t.github.io/path2draw/examples/apply/) ([source](../../../../demo/examples/apply/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts))
 
 Removes every shape it touches (the whole shape, not a part of it), as one undo step when the
 pointer is released. Without options its radius is 8 drawing units.
@@ -280,7 +280,7 @@ starts, with round ends.
 function moveTool(options?: MoveToolOptions): Tool;
 ```
 
-**Examples:** [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+**Examples:** [apply](https://kmk2t.github.io/path2draw/examples/apply/) ([source](../../../../demo/examples/apply/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Picks the topmost shape under the pointer and moves it. The move is one undo step, written on
 release.
@@ -302,7 +302,7 @@ shape smaller than 24 pixels they sit outside the frame, so that the shape can s
 function penTool(options?: PenToolOptions): Tool;
 ```
 
-**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [apply](https://kmk2t.github.io/path2draw/examples/apply/) ([source](../../../../demo/examples/apply/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Draws a freehand line with round ends. Without options it draws in `drawing.color` and
 `drawing.lineWidth`, read when each line starts.
@@ -421,6 +421,8 @@ Without them `drawing.zoom`, `zoomAt` and `panBy` still work, and the page has n
 interface Drawing extends EventTarget { … }
 ```
 
+**Examples:** [apply](https://kmk2t.github.io/path2draw/examples/apply/) ([source](../../../../demo/examples/apply/connect.ts))
+
 What [`draw`](#draw) returns: the drawing on one canvas. Its state is [`Drawing.paths`](#drawingpaths), a list
 of `Path2D`; the other members change it, read it, undo it and export it.
 It is an `EventTarget` that fires `"change"` after each change.
@@ -494,6 +496,41 @@ were edited, or `undo()` or `redo()` changed them back). Read `drawing.selected`
 `"zoom"` is a plain `Event`, fired after `zoom`, `fit` or the scrolled place of the view changed
 
 The `addEventListener` of `EventTarget`, for any other event type
+
+#### `Drawing.apply`
+
+```ts
+apply(shapes: ShapeChanges): boolean;
+```
+
+Writes shapes by id, as they are: to show what another copy of the drawing changed. It is not
+an undo step.
+
+Pass what the `"change"` event of the other copy has in `shapes` (see
+[`DrawingChangeEvent`](#drawingchangeevent)), after it went through JSON or a network, and leave out the events
+whose `applied` is `true`, so that a change does not go back and forth:
+
+- A [`ShapeData`](#shapedata) puts the shape: it is added, or it replaces the shape with the same id
+ (which keeps its `Path2D` if it is a `"path"` with the same `d`, and gets a new one
+ otherwise). `null` removes the shape. A shape whose id is not named does not change.
+- It is not an undo step, and `undo()`, `redo()` and cancelling a press do not take it back:
+ your own undo steps go back over your own changes only, and leave what `apply` wrote.
+- It shows at once in `paths` and on the canvas, also while a tool is pressed. The press goes
+ on, and its line is written when it ends.
+- It fires one `"change"` event, with `applied: true` and the shapes it wrote in `shapes`. It
+ may be called from a `"change"` listener.
+- A shape is checked as `data` is: its `transform` is any 6 finite numbers (unlike
+ [`Drawing.update`](#drawingupdate), which takes only a scale and a move). A shape that is not valid (its
+ path data, its style, its `z`, a `type` this version does not know, an `id` that is not its
+ key) is skipped, and the others are written.
+
+| Parameter | |
+| --- | --- |
+| `shapes` | Shapes by id: a [`ShapeData`](#shapedata) to put, `null` to remove. It is copied. |
+
+**Returns:** `true` if every shape was written, `false` if some were skipped
+
+**Throws:** `TypeError`, and writes nothing, if `shapes` is not an object of shapes by id
 
 #### `Drawing.cancel`
 
@@ -1043,14 +1080,14 @@ interface DrawingChangeEvent extends Event { … }
 The `"change"` event of a [`Drawing`](#drawing).
 
 `shapes` has the shapes that changed since the last `"change"` event, so you can save or send
-only those. While a
+only those, and write them in another copy of the drawing with [`Drawing.apply`](#drawingapply). While a
 tool is pressed it is empty: what the press did comes in the `"change"` event when it ends, so a
 drag is one entry for each shape it touched. A press that is cancelled leaves nothing.
 
 | Member | Type | |
 | --- | --- | --- |
-| `applied` | `boolean` | `false` for now: a change written from outside the drawing will set it |
-| `shapes` | `ShapeChanges` | The shapes that changed since the last `"change"` event, by id (`null` for one that is gone). Empty while a tool is pressed. A new object, shared with nothing |
+| `applied` | `boolean` | `true` if [`Drawing.apply`](#drawingapply) made the change: do not send it back to where it came from |
+| `shapes` | `ShapeChanges` | The shapes that changed since the last `"change"` event, by id (`null` for one that is gone). Empty while a tool is pressed, unless `apply` wrote them. A new object, shared with nothing |
 
 ### `DrawingData`
 
@@ -1075,8 +1112,9 @@ preview. A loaded drawing starts with nothing to undo, and uses its own size and
 the `width`, `height` and `background` options.
 
 You can read it: `shapes` holds every shape by its id, as a [`ShapeData`](#shapedata). To change a
-drawing, use the methods of [`Drawing`](#drawing) rather than editing the data.
-`JSON.parse(text) as DrawingData` is a safe cast, because `draw` checks the value.
+drawing, use the methods of [`Drawing`](#drawing) rather than editing the data; [`Drawing.apply`](#drawingapply)
+writes shapes by id. `JSON.parse(text) as DrawingData` is a safe cast, because `draw` checks the
+value.
 
 Data saved by one version of path2draw is read by every later version: when the format changes,
 `schema` goes up, and the older numbers are still read. An older version is not promised to read
@@ -1452,8 +1490,10 @@ What `penTool` takes. Every option has a default, so `penTool()` works.
 type ShapeChanges = Readonly<Record<string, ShapeData | null>>;
 ```
 
+**Examples:** [apply](https://kmk2t.github.io/path2draw/examples/apply/) ([source](../../../../demo/examples/apply/connect.ts))
+
 Shapes by id: a [`ShapeData`](#shapedata) for a shape that is there now (added or changed), `null` for
-one that is gone. What the `"change"` event tells.
+one that is gone. What the `"change"` event tells and what [`Drawing.apply`](#drawingapply) takes.
 
 ### `ShapeData`
 
@@ -1475,8 +1515,8 @@ type ShapeData = {
 });
 ```
 
-One shape of a saved drawing, as in [`DrawingData.shapes`](#drawingdata) and the `"change"` event
-([`DrawingChangeEvent.shapes`](#drawingchangeevent)).
+One shape of a saved drawing, as in [`DrawingData.shapes`](#drawingdata), the `"change"` event
+([`DrawingChangeEvent.shapes`](#drawingchangeevent)) and [`Drawing.apply`](#drawingapply).
 
 More kinds may be added, with a higher `schema`: skip a shape whose `type` you do not know.
 

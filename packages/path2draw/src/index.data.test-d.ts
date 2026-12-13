@@ -46,4 +46,11 @@ const byPath: PathInfo | undefined = drawing.get(drawing.paths[0] as Path2D);
 const id: string | undefined = byPath?.id;
 const byId: PathInfo | undefined = drawing.get(id ?? "");
 
+// What one copy's "change" tells is what another copy's `apply` takes
+declare const other: typeof drawing;
+other.addEventListener("change", (event) => {
+  if (!event.applied) drawing.apply(event.shapes) satisfies boolean;
+});
+drawing.apply({ gone: null });
+
 export { background, byId, onlySchema, size };

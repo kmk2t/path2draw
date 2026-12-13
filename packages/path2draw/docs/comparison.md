@@ -4,7 +4,7 @@ path2draw is a part. It adds drawing by hand, with undo, to a canvas of your own
 
 | Library                                                                   | What it is                                                                           | min + gzip                                                               |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| **path2draw**                                                             | Drawing by hand and fixing what was drawn, with undo, hit testing, export and saving | <!-- generated:size-all-tools -->28 kB<!-- /generated:size-all-tools --> |
+| **path2draw**                                                             | Drawing by hand and fixing what was drawn, with undo, hit testing, export and saving | <!-- generated:size-all-tools -->29 kB<!-- /generated:size-all-tools --> |
 | [perfect-freehand](https://github.com/steveruizok/perfect-freehand) 1.2.3 | The outline of a pressure-sensitive stroke. Input, rendering and undo are yours      | 2.0 kB                                                                   |
 | [signature_pad](https://github.com/szimek/signature_pad) 5.1.8            | Smooth signatures on a canvas, with image and SVG export                             | 4.7 kB                                                                   |
 | [Konva](https://github.com/konvajs/konva) 10.13.0                         | A 2D canvas framework: a scene graph with events, dragging and animation             | 57.7 kB                                                                  |
@@ -34,5 +34,5 @@ How path2draw differs:
 
 - **Text, several selected shapes at once, and rotating a shape.**
 - **Loading into a drawing that is already attached.** `data` is an option of `draw`: call `destroy()` and attach again.
-- **Sync** between pages or users. Only single-user local drawing and JSON snapshots (`drawing.toJSON()`) exist.
-- **A stable scene format.** Only what `drawing.toJSON()` saves is promised to stay readable ([`DrawingData`](reference/path2draw.md#drawingdata)); use it as an opaque value.
+- **A server, or a way to send changes.** Keeping two pages or users in step is yours to carry: the `"change"` event tells which shapes changed ([`DrawingChangeEvent`](reference/path2draw.md#drawingchangeevent)) and [`drawing.apply`](reference/path2draw.md#drawingapply) writes them in another copy, outside its undo history. A shape is written whole, so when two people change the same shape at once, the last write wins.
+- **A scene format to edit.** What `drawing.toJSON()` saves is promised to stay readable, and its shapes have a type you can read ([`DrawingData`](reference/path2draw.md#drawingdata), [`ShapeData`](reference/path2draw.md#shapedata)); change a drawing through its methods.

@@ -198,8 +198,9 @@ export interface PathStyle {
  * the `width`, `height` and `background` options.
  *
  * You can read it: `shapes` holds every shape by its id, as a {@link ShapeData}. To change a
- * drawing, use the methods of {@link Drawing} rather than editing the data.
- * `JSON.parse(text) as DrawingData` is a safe cast, because `draw` checks the value.
+ * drawing, use the methods of {@link Drawing} rather than editing the data; {@link Drawing.apply}
+ * writes shapes by id. `JSON.parse(text) as DrawingData` is a safe cast, because `draw` checks the
+ * value.
  *
  * Data saved by one version of path2draw is read by every later version: when the format changes,
  * `schema` goes up, and the older numbers are still read. An older version is not promised to read
@@ -224,8 +225,8 @@ export interface DrawingData {
   readonly shapes: Readonly<Record<string, ShapeData>>;
 }
 /**
- * One shape of a saved drawing, as in {@link DrawingData.shapes} and the `"change"` event
- * ({@link DrawingChangeEvent.shapes}).
+ * One shape of a saved drawing, as in {@link DrawingData.shapes}, the `"change"` event
+ * ({@link DrawingChangeEvent.shapes}) and {@link Drawing.apply}.
  *
  * @remarks
  * More kinds may be added, with a higher `schema`: skip a shape whose `type` you do not know.
@@ -265,7 +266,7 @@ export type ShapeData = {
 );
 /**
  * Shapes by id: a {@link ShapeData} for a shape that is there now (added or changed), `null` for
- * one that is gone. What the `"change"` event tells.
+ * one that is gone. What the `"change"` event tells and what {@link Drawing.apply} takes.
  */
 export type ShapeChanges = Readonly<Record<string, ShapeData | null>>;
 /**
@@ -273,14 +274,14 @@ export type ShapeChanges = Readonly<Record<string, ShapeData | null>>;
  *
  * @remarks
  * `shapes` has the shapes that changed since the last `"change"` event, so you can save or send
- * only those. While a
+ * only those, and write them in another copy of the drawing with {@link Drawing.apply}. While a
  * tool is pressed it is empty: what the press did comes in the `"change"` event when it ends, so a
  * drag is one entry for each shape it touched. A press that is cancelled leaves nothing.
  */
 export interface DrawingChangeEvent extends Event {
-  /** The shapes that changed since the last `"change"` event, by id (`null` for one that is gone). Empty while a tool is pressed. A new object, shared with nothing */
+  /** The shapes that changed since the last `"change"` event, by id (`null` for one that is gone). Empty while a tool is pressed, unless `apply` wrote them. A new object, shared with nothing */
   readonly shapes: ShapeChanges;
-  /** `false` for now: a change written from outside the drawing will set it */
+  /** `true` if {@link Drawing.apply} made the change: do not send it back to where it came from */
   readonly applied: boolean;
 }
 /**
@@ -711,6 +712,34 @@ export interface Drawing extends EventTarget {
    * @throws `TypeError` if `shape` is neither a string nor a function
    */
   update(path: Path2D, changes: PathUpdate): Path2D | undefined;
+  /**
+   * Writes shapes by id, as they are: to show what another copy of the drawing changed. It is not
+   * an undo step.
+   *
+   * @remarks
+   * Pass what the `"change"` event of the other copy has in `shapes` (see
+   * {@link DrawingChangeEvent}), after it went through JSON or a network, and leave out the events
+   * whose `applied` is `true`, so that a change does not go back and forth:
+   *
+   * - A {@link ShapeData} puts the shape: it is added, or it replaces the shape with the same id
+   *   (which keeps its `Path2D` if it is a `"path"` with the same `d`, and gets a new one
+   *   otherwise). `null` removes the shape. A shape whose id is not named does not change.
+   * - It is not an undo step, and `undo()`, `redo()` and cancelling a press do not take it back:
+   *   your own undo steps go back over your own changes only, and leave what `apply` wrote.
+   * - It shows at once in `paths` and on the canvas, also while a tool is pressed. The press goes
+   *   on, and its line is written when it ends.
+   * - It fires one `"change"` event, with `applied: true` and the shapes it wrote in `shapes`. It
+   *   may be called from a `"change"` listener.
+   * - A shape is checked as `data` is: its `transform` is any 6 finite numbers (unlike
+   *   {@link Drawing.update}, which takes only a scale and a move). A shape that is not valid (its
+   *   path data, its style, its `z`, a `type` this version does not know, an `id` that is not its
+   *   key) is skipped, and the others are written.
+   *
+   * @param shapes Shapes by id: a {@link ShapeData} to put, `null` to remove. It is copied.
+   * @returns `true` if every shape was written, `false` if some were skipped
+   * @throws `TypeError`, and writes nothing, if `shapes` is not an object of shapes by id
+   */
+  apply(shapes: ShapeChanges): boolean;
   /**
    * Moves a shape to another place in `paths`, as one undo step. The shape keeps its `Path2D`.
    * If it is already there, nothing happens: no undo step and no `"change"` event.
