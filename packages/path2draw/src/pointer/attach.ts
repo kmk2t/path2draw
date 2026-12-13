@@ -577,6 +577,10 @@ export function attachDrawingToStore(
   let applying = false;
   const fireChangeOfTheScene = (): void =>
     fireChange(dragBase ? {} : changedShapes(shapesAtLastChange, settled().shapes), false);
+  const fireChangeOfShapesHeldBackByThePress = (): void => {
+    const held = changedShapes(shapesAtLastChange, settled().shapes);
+    if (Object.keys(held).length > 0) fireChange(held, false);
+  };
 
   const currentPaths = (): readonly Path2D[] => {
     const scene = store.getScene();
@@ -867,7 +871,10 @@ export function attachDrawingToStore(
           } finally {
             ending = false;
             finish();
-            if (changedWhileEnding && !destroyed) fireChangeOfTheScene();
+            if (!destroyed) {
+              if (changedWhileEnding) fireChangeOfTheScene();
+              else fireChangeOfShapesHeldBackByThePress();
+            }
           }
         },
         cancel() {
@@ -876,6 +883,7 @@ export function attachDrawingToStore(
             inner.cancel?.();
           } finally {
             finish();
+            if (!destroyed) fireChangeOfShapesHeldBackByThePress();
           }
         },
       };

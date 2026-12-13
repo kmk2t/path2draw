@@ -1,6 +1,7 @@
 import {
   type DrawingChangeEvent,
   draw,
+  moveTool,
   penTool,
   type ShapeChanges,
   type ShapeData,
@@ -160,5 +161,38 @@ describe("drawing.apply writes shapes by id, outside the undo history", () => {
     expect(errors).toEqual([]);
     expect(seen).toBe(2);
     expect(ids()).toEqual([own, "echo"].sort());
+  });
+
+  it("removes a shape that the move tool is dragging: the press ends without an error and the shape stays removed", async () => {
+    const { canvas, drawing, events, ids } = board();
+    drawing.apply({ a: line("a", 300), b: line("b", 500) });
+    drawing.tool = moveTool();
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => {
+      errors.push(event.error ?? event.message);
+      event.preventDefault();
+    };
+    window.addEventListener("error", onError);
+    try {
+      fire(canvas, "pointerdown", 400, 300);
+      fire(canvas, "pointermove", 420, 320);
+      events.length = 0;
+
+      expect(drawing.apply({ a: null })).toBe(true);
+      expect(ids()).toEqual(["b"]);
+      expect(events.map((e) => [e.applied, e.shapes])).toEqual([[true, { a: null }]]);
+
+      fire(canvas, "pointermove", 440, 340);
+      fire(canvas, "pointerup", 440, 340);
+      await frames();
+      expect(errors).toEqual([]);
+      expect(ids()).toEqual(["b"]);
+      expect(drawing.active).toBe(false);
+
+      drawing.undo();
+      expect(ids()).toEqual(["b"]);
+    } finally {
+      window.removeEventListener("error", onError);
+    }
   });
 });

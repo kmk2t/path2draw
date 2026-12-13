@@ -134,4 +134,41 @@ describe('the "change" event tells which shapes changed', () => {
     drawing.remove(path);
     expect(drawing.get(byPath?.id as string)).toBeUndefined();
   });
+
+  it("a shape added with a method while a tool is pressed comes when the press ends, also if the press changed nothing or was cancelled", async () => {
+    const { canvas, drawing, events } = board();
+    drawing.tool = eraserTool();
+    fire(canvas, "pointerdown", 400, 250);
+    fire(canvas, "pointermove", 400, 300);
+    drawing.add("M10 10L50 50", { strokeStyle: "#000" });
+    expect(events.every((e) => Object.keys(e.shapes).length === 0)).toBe(true);
+    events.length = 0;
+
+    fire(canvas, "pointerup", 400, 300);
+    await frames();
+    const [first] = Object.keys(drawing.toJSON().shapes) as [string];
+    expect(events.length).toBe(1);
+    expect(Object.keys(events[0]?.shapes ?? {})).toEqual([first]);
+    expect(events[0]?.applied).toBe(false);
+    expect(events[0]?.shapes[first]).toEqual(drawing.toJSON().shapes[first]);
+    events.length = 0;
+
+    fire(canvas, "pointerdown", 400, 250);
+    fire(canvas, "pointermove", 400, 300);
+    drawing.add("M10 60L50 90", { strokeStyle: "#000" });
+    events.length = 0;
+    drawing.cancel();
+    const second = Object.keys(drawing.toJSON().shapes).filter((id) => id !== first);
+    expect(second.length).toBe(1);
+    expect(events.length).toBe(1);
+    expect(Object.keys(events[0]?.shapes ?? {})).toEqual(second);
+    expect(events[0]?.applied).toBe(false);
+
+    events.length = 0;
+    fire(canvas, "pointerdown", 400, 250);
+    fire(canvas, "pointermove", 400, 300);
+    fire(canvas, "pointerup", 400, 300);
+    await frames();
+    expect(events).toEqual([]);
+  });
 });

@@ -1,4 +1,4 @@
-import { type MoveToolOptions, moveTool, zoomGestures } from "path2draw";
+import { type MoveToolOptions, moveTool, type ShapeChanges, zoomGestures } from "path2draw";
 import { describe, expect, it } from "vitest";
 import { type Board, board, type Xy } from "../../testing/eraser-board.ts";
 import { fire } from "../../testing/page.ts";
@@ -89,16 +89,18 @@ describe("moveTool picks and moves", () => {
     expect(b.changes()).toBe(changes);
   });
 
-  it("if the shape is removed in the middle of the drag, the end writes nothing more", () => {
+  it('if the shape is removed in the middle of the drag, the end writes nothing more, and its "change" tells only the removal', () => {
     const { b } = setup();
     const line = b.add(LINE, stroke);
+    const id = b.drawing.get(line)?.id as string;
     b.down([50, 20]);
     b.move([60, 30]);
     b.drawing.remove(line);
-    const changes = b.changes();
+    const told: ShapeChanges[] = [];
+    b.drawing.addEventListener("change", (event) => told.push(event.shapes));
     b.up([70, 40]);
     expect(b.drawing.paths).toHaveLength(0);
-    expect(b.changes()).toBe(changes);
+    expect(told).toEqual([{ [id]: null }]);
     b.drawing.undo();
     expect(transformOf(b, line)).toEqual(IDENTITY);
   });
