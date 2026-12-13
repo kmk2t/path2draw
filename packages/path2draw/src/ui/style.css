@@ -1536,6 +1536,15 @@
       left: 8px;
       transform: none;
     }
+
+    .p2d-app-canvas {
+      height: calc(100cqh - var(--_p2d-strip, 0px));
+      align-self: start;
+    }
+
+    .p2d-scroll[data-axis="y"] {
+      bottom: calc(4px + var(--_p2d-strip, 0px));
+    }
   }
 
   [data-p2d-layout="standard"] .p2d-app-frame {

@@ -25,6 +25,7 @@ import { mountToolbar, type Part } from "./toolbar.ts";
 import { resolveTools, TOOL_NAMES, type ToolDef, type ToolName } from "./tools.ts";
 import { mountWidths } from "./widths.ts";
 import { mountZoomBar } from "./zoom-bar.ts";
+import { stripUnderTheRoom } from "./zoom-bar-strip.ts";
 
 export type { DrawingApp, DrawingAppOptions };
 
@@ -231,6 +232,11 @@ function fitOf(
     ? showing("width", Math.max(paper.width, room.width))
     : showing("contain", theWholePaper);
 }
+
+const barIsAtTheBottom = (stage: HTMLElement, bar: HTMLElement): boolean => {
+  const room = stage.getBoundingClientRect();
+  return bar.getBoundingClientRect().top - room.top > room.height / 2;
+};
 
 const EMPTY_PATHS: readonly Path2D[] = [];
 
@@ -624,12 +630,32 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     }
 
     const fitTheRoom = (width: number, height: number): Drawing["fit"] => {
-      const { mode, unitsAcrossTheRoomAtZoomOne } = fitOf(
-        roomOf(stage),
-        { width, height },
-        fit,
-        scrollBeyond,
-      );
+      const paperSize = { width, height };
+      const whole = roomOf(stage);
+      let fitted = fitOf(whole, paperSize, fit, scrollBeyond);
+      let strip = 0;
+      const bar = stage.querySelector<HTMLElement>(":scope > .p2d-zoom");
+      if (whole && bar && fitted.mode === "contain" && barIsAtTheBottom(stage, bar)) {
+        const style = getComputedStyle(bar);
+        strip = stripUnderTheRoom(whole, paperSize, {
+          width: bar.offsetWidth,
+          height: bar.offsetHeight,
+          right: Number.parseFloat(style.right) || 0,
+          bottom: Number.parseFloat(style.bottom) || 0,
+        });
+        if (strip > 0) {
+          const shorter = fitOf(
+            { width: whole.width, height: whole.height - strip },
+            paperSize,
+            fit,
+            scrollBeyond,
+          );
+          if (shorter.mode === "contain") fitted = shorter;
+          else strip = 0;
+        }
+      }
+      stage.style.setProperty("--_p2d-strip", `${strip}px`);
+      const { mode, unitsAcrossTheRoomAtZoomOne } = fitted;
       stage.dataset.p2dFit = mode;
       if (scrollBeyond && keys) {
         if (mode === "scroll") canvas.tabIndex = 0;
@@ -679,9 +705,11 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       const height = mountedDrawing.height / down;
       const { style } = shadowCornersAndHintOfThePaper;
       style.left = percent(x);
-      style.top = percent(y);
       style.width = percent(width);
-      style.height = percent(height);
+      // Down the canvas, which is the stage less the strip under the room
+      const ofTheCanvasDown = (share: number) => `calc(${share} * (100% - var(--_p2d-strip, 0px)))`;
+      style.top = ofTheCanvasDown(y);
+      style.height = ofTheCanvasDown(height);
       const right = x + width - 1;
       const bottom = y + height - 1;
       const cutAtTheRoomOrKeepTheShadow = (beyondTheRoom: number, side: number, pixels: number) =>
