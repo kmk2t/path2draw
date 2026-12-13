@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+- `path2draw`: `draw` sizes the canvas bitmap to the pixels the browser shows the canvas with, so a canvas whose CSS size has a fraction (such as 300.4px) or a device pixel ratio such as 1.25 or 2.625 no longer looks slightly stretched and blurred. Safari does not report that box, so there the bitmap is the fractional CSS size times the ratio, rounded.
+
 ## [0.0.5] - 2026-12-13
 
 - Docs: what `docs/api.md`, `docs/ui.md` and `docs/recipes.md` explained is now in the doc comments of the type definitions, so your editor shows it, and in the [reference](./docs/reference/README.md) made from them. The recipes are now [example pages](https://kmk2t.github.io/path2draw/examples/). The code and the API are the same as in 0.0.4.
