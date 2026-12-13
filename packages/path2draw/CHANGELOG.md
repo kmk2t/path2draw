@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.6] - 2026-12-13
+
 - `path2draw`: `draw` sizes the canvas bitmap to the pixels the browser shows the canvas with, so a canvas whose CSS size has a fraction (such as 300.4px) or a device pixel ratio such as 1.25 or 2.625 no longer looks slightly stretched and blurred. Safari does not report that box, so there the bitmap is the fractional CSS size times the ratio, rounded.
 - `path2draw`: `penTool` and `polylineTool` fill their lines with `drawing.fill` when it is set, as `shapeTool` does. A line that does not end where it starts is filled as if its last point were joined to its first, and the line itself stays open. Before, the pen never filled and the polyline filled only once closed. To keep pen lines unfilled while shapes are filled, set `drawing.fill` to `null` when you pick the pen. `lineTool` (one straight piece) still does not fill.
 - `path2draw/ui`: the Fill of the palette now fills what the pen and the line draw too.
