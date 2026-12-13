@@ -302,6 +302,28 @@ function cutWithCircle(chain: Chain, cx: number, cy: number, radius: number): Ch
   return parts;
 }
 
+/** True when every point of the shape (control points included) is on one straight line, so its fill covers nothing. */
+function flat(shape: Shape): boolean {
+  const offsets: [number, number][] = [];
+  let origin: [number, number] | undefined;
+  for (const chain of cuttableChains(shape))
+    for (const seg of chain)
+      for (let i = 0; i + 1 < seg.length; i += 2) {
+        const x = seg[i] as number;
+        const y = seg[i + 1] as number;
+        origin ??= [x, y];
+        offsets.push([x - origin[0], y - origin[1]]);
+      }
+  let [dx, dy] = [0, 0];
+  for (const [x, y] of offsets) if (Math.hypot(x, y) > Math.hypot(dx, dy)) [dx, dy] = [x, y];
+  const length = Math.hypot(dx, dy);
+  return (
+    length === 0 || offsets.every(([x, y]) => Math.abs(dx * y - dy * x) / length <= FLAT_TOLERANCE)
+  );
+}
+
+const FLAT_TOLERANCE = 1e-6;
+
 function patchesThatLeave(chains: Chain[], shape: Shape, shapes: readonly Shape[]): Patch[] {
   const geometries = chains.flatMap((chain) => geometryOf(chain, shape.type === "stroke") ?? []);
   const [first, ...others] = geometries;
@@ -317,7 +339,7 @@ function patchesThatLeave(chains: Chain[], shape: Shape, shapes: readonly Shape[
       shape: { ...shapeWithoutPressures, ...geometry, style, id: newShapeId(), z } as Shape,
     };
   };
-  if (shape.style.fillStyle !== undefined) {
+  if (shape.style.fillStyle !== undefined && !flat(shape)) {
     const outline = outlineOnly(shape.style);
     return [
       { op: "update", id: shape.id, props: { style: fillOnly(shape.style) } },
@@ -341,7 +363,8 @@ function patchesThatLeave(chains: Chain[], shape: Shape, shapes: readonly Shape[
  * becomes an open line), curves and arcs (`C`, `Q` and `A`: what is left of a curve keeps its
  * shape, and is written with relative `c` commands). A fill is never erased: the shape keeps it
  * whole without its line, and what is left of the outline goes just over it as shapes without a
- * fill. A shape with only a fill is left as it is. One drag is one undo step, written when the
+ * fill. A shape with only a fill is left as it is. A fill that covers nothing (all the points of
+ * the shape are on one straight line) does not count. One drag is one undo step, written when the
  * pointer is released. Without options its radius is 8 drawing units.
  */
 export function partEraserTool(options: EraserToolOptions = {}): Tool {

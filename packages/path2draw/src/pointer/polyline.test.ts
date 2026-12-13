@@ -308,13 +308,36 @@ describe("polylineTool", () => {
     expect(store.steps).toEqual([]);
   });
 
-  it("applies env.fill only when closing the polygon with Z, in one undo step", () => {
-    const { ds, click, drag, shapes, store } = setup({}, undefined, () => "#ff922b");
+  it("fills an open line with env.fill from its first piece, read when the line starts", () => {
+    let fill: string | null = "#ff922b";
+    const { ds, click, drag, shapes, drafts } = setup({}, undefined, () => fill);
     drag(10, 10, 60, 10);
+    expect(shapes()[0]?.style.fillStyle).toBe("#ff922b");
+    fill = "#1c7ed6";
+    click(60, 60);
+    expect(ds()).toEqual(["M10 10L60 10L60 60"]);
+    expect(shapes()[0]?.style.fillStyle).toBe("#ff922b");
+    expect(drafts.flat().every((p) => p.op !== "put" || p.shape.style.fillStyle)).toBe(true);
+    click(12, 12);
+    expect(ds()).toEqual(["M10 10L60 10L60 60Z"]);
+    expect(shapes()[0]?.style.fillStyle).toBe("#ff922b");
+  });
+
+  it("leaves an open line unfilled when env.fill is null", () => {
+    const { click, drag, shapes } = setup({}, undefined, () => null);
+    drag(10, 10, 60, 10);
+    click(60, 60);
     expect(shapes()[0]?.style).not.toHaveProperty("fillStyle");
+  });
+
+  it("adds env.fill when closing a line that was started without a fill, in one undo step", () => {
+    let fill: string | null = null;
+    const { ds, click, drag, shapes, store } = setup({}, undefined, () => fill);
+    drag(10, 10, 60, 10);
     click(60, 60);
     expect(shapes()[0]?.style).not.toHaveProperty("fillStyle");
 
+    fill = "#ff922b";
     click(12, 12);
     expect(ds()).toEqual(["M10 10L60 10L60 60Z"]);
     expect(shapes()[0]?.style.fillStyle).toBe("#ff922b");

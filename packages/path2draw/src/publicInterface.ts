@@ -374,8 +374,11 @@ export interface Drawing extends EventTarget {
    */
   color: string;
   /**
-   * The fill color (a CSS color) of the next shape that `shapeTool` (unless made with its own
-   * `fillStyle`) and closed `polylineTool` polygons draw, or `null` for no fill. Default `null`.
+   * The fill color (a CSS color) of the next line or shape that `penTool`, `polylineTool` and
+   * `shapeTool` (unless made with its own `fillStyle`) draw, or `null` for no fill. Default
+   * `null`. A line that does not end where it starts is filled the way the canvas and SVG fill an
+   * open path: as if its last point were joined to its first by a line that is not drawn. The line itself
+   * stays open. `lineTool` draws one straight piece, which has no inside, and does not read it.
    * Shapes already drawn and shapes being drawn keep their fill, and setting it makes no undo
    * step and no `"change"` event. To recolor a shape, use {@link Drawing.update}.
    *
@@ -952,7 +955,9 @@ export interface EraserToolOptions {
  *   is left of a rounded rectangle or an ellipse is written with `c`.
  * - A fill is never erased. A filled shape keeps its fill whole, without its line, and what is
  *   left of its outline goes just above it as shapes without a fill. A shape with only a fill is
- *   left as it is (without `part`, the eraser removes it).
+ *   left as it is (without `part`, the eraser removes it). A fill that covers nothing (a dot or a
+ *   straight line, all of whose points are on one line) does not count: such a line is cut like a
+ *   line without a fill.
  * - One drag is one undo step, and `undo()` brings back the one shape, with the `Path2D` it had.
  * - What is left of a line of points saved by an earlier version is saved as points about one
  *   unit apart, with its width and without the pressures. A dashed line starts its dashes again at
@@ -1030,7 +1035,8 @@ export interface PenToolOptions {
 }
 /**
  * Draws a freehand line with round ends. Without options it draws in `drawing.color` and
- * `drawing.lineWidth`, read when each line starts.
+ * `drawing.lineWidth`, and fills with `drawing.fill` when set (the inside of the line and the
+ * line from its last point to its first, which is not drawn), read when each line starts.
  *
  * @remarks
  * While the pointer is down, the line is a list of points. When it lifts, the line is written once
@@ -1061,9 +1067,13 @@ export declare function penTool(options?: PenToolOptions): Tool;
  * The line ends when you press twice (the second press within 350 ms of the last release and
  * within 12 CSS pixels of the last point; 24 for a finger), with no point added, or when your code
  * calls {@link Drawing.finishTool} (for example on Enter or Escape). It is closed with `Z` when you
- * release within 12 pixels (24 for a finger) of its first point once it has three points (and
- * filled with {@link Drawing.fill} when set), and then it ends too. The next press starts a new
- * line.
+ * release within 12 pixels (24 for a finger) of its first point once it has three points, and
+ * then it ends too. The next press starts a new line.
+ *
+ * The line is filled with {@link Drawing.fill} as read when the line starts, from its first piece
+ * and while it is open (as if its last point were joined to its first by a line that is not
+ * drawn); adding points keeps its fill. A line started with no fill gets the fill of that moment
+ * when it is closed.
  *
  * The line is found again among the shapes on every press, so a new line starts instead when the
  * shape was removed, was moved (it has a `transform`), or has anything but `M` and `L` in its path

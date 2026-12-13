@@ -36,6 +36,7 @@ export function polylineTool(options: LineToolOptions = {}): Tool {
     }
     if (points.length === 0) id = null;
     const n = points.length;
+    const fillStyle = n === 0 ? (env.fill?.() ?? null) : (shape?.style.fillStyle ?? null);
     const lastX = points[n - 2] as number;
     const lastY = points[n - 1] as number;
     const reach = (first.pointerType === "touch" ? 24 : 12) * (env.unitsPerPixel?.() ?? 1);
@@ -63,7 +64,13 @@ export function polylineTool(options: LineToolOptions = {}): Tool {
       id: shapeId,
       z: topZ(scene),
       d: dOf(pts),
-      style: { strokeStyle, lineWidth, lineCap, lineJoin: "round" },
+      style: {
+        strokeStyle,
+        lineWidth,
+        lineCap,
+        lineJoin: "round",
+        ...(fillStyle !== null ? { fillStyle } : {}),
+      },
     });
 
     let went = false;
@@ -93,14 +100,14 @@ export function polylineTool(options: LineToolOptions = {}): Tool {
           n >= 6 &&
           Math.hypot(sample.x - (points[0] as number), sample.y - (points[1] as number)) <= reach
         ) {
-          const fillStyle = env.fill?.() ?? null;
+          const fillNow = env.fill?.() ?? null;
           store.apply({
             op: "update",
             id: id as string,
             props: {
               d: dOf(points, true),
-              ...(shape && fillStyle !== null && shape.style.fillStyle === undefined
-                ? { style: { ...shape.style, fillStyle } }
+              ...(shape && fillNow !== null && shape.style.fillStyle === undefined
+                ? { style: { ...shape.style, fillStyle: fillNow } }
                 : {}),
             },
           });

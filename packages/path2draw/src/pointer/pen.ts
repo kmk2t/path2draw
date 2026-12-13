@@ -14,11 +14,12 @@ import type { PointerSample } from "./track.ts";
 
 export type { PenToolOptions };
 
-const styleOf = (strokeStyle: string, lineWidth: number): Style => ({
+const styleOf = (strokeStyle: string, lineWidth: number, fillStyle: string | null): Style => ({
   strokeStyle,
   lineWidth,
   lineCap: "round",
   lineJoin: "round",
+  ...(fillStyle !== null ? { fillStyle } : {}),
 });
 
 export function penTool(options: PenToolOptions = {}): Tool {
@@ -33,6 +34,7 @@ function penFunction(options: PenToolOptions): ToolFunction {
   return (first, env) => {
     const { store } = env;
     const pen = lineStyleOf(options, env);
+    const fillStyle = env.fill?.() ?? null;
     const id = newShapeId();
     const z = topZ(store.getScene());
     const points: number[] = [];
@@ -74,7 +76,7 @@ function penFunction(options: PenToolOptions): ToolFunction {
         type: "stroke",
         id,
         z,
-        style: styleOf(pen.strokeStyle, pen.lineWidth),
+        style: styleOf(pen.strokeStyle, pen.lineWidth, fillStyle),
         points: [...points],
         ...(pressures.length > 0 ? { pressures: [...pressures] } : {}),
       },
@@ -105,7 +107,7 @@ function penFunction(options: PenToolOptions): ToolFunction {
               type: "path",
               id,
               z,
-              style: styleOf(pen.strokeStyle, lineWidth),
+              style: styleOf(pen.strokeStyle, lineWidth, fillStyle),
               d: fittedPathData(pts, tolerance),
             },
           });
