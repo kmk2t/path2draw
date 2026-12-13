@@ -272,8 +272,21 @@ describe("penTool and the drawing's color and width", () => {
     expect(Object.values(store.getScene().shapes)[0]?.style.strokeStyle).toBe("#222222");
   });
 
-  it("ignores env.fill", () => {
-    expect(drawn(penTool(), { fill: () => "#ffd43b" }).style.fillStyle).toBeUndefined();
+  it("fills the line with env.fill, read when the drag starts, while it is drawn and once it ends", () => {
+    let fill: string | null = "#ffd43b";
+    const store = fakeStore();
+    const drag = toolOn(penTool(), store, { fill: () => fill }).press(sample(10, 10));
+    fill = "#e03131";
+    drag?.move?.([sample(40, 50)]);
+    const line = () => Object.values(store.getScene().shapes)[0] as Shape;
+    expect(line()).toMatchObject({ type: "stroke", style: { fillStyle: "#ffd43b" } });
+    drag?.end?.(sample(60, 70));
+    expect(line()).toMatchObject({ type: "path", style: { fillStyle: "#ffd43b" } });
+  });
+
+  it("leaves the line unfilled when env.fill is null or missing", () => {
+    expect(drawn(penTool(), { fill: () => null }).style).not.toHaveProperty("fillStyle");
+    expect(drawn(penTool()).style).not.toHaveProperty("fillStyle");
   });
 });
 
