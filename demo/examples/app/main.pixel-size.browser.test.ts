@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { frames, setup } from "../../testing/app-main-mount.ts";
 import { bitmapOf, expectedBitmap } from "../../testing/bitmap-size.ts";
+import { later } from "../../testing/ui.ts";
+
+const zoomPage = (): void => {
+  document.body.style.zoom = "1.25";
+  later(() => {
+    document.body.style.zoom = "";
+  });
+};
 
 describe("mountDrawingApp sizes the bitmap of its canvas to the box the browser shows", () => {
   it("also when the app gives the canvas a size with a fraction", async () => {
-    document.body.style.zoom = "1.25";
+    zoomPage();
     const { canvas } = setup({}, 777.4, 555.6);
     await frames();
     await frames();
@@ -13,7 +21,7 @@ describe("mountDrawingApp sizes the bitmap of its canvas to the box the browser 
   });
 
   it("follows the box when the app is resized", async () => {
-    document.body.style.zoom = "1.25";
+    zoomPage();
     const { canvas, container } = setup({}, 777.4, 555.6);
     await frames();
     container.style.width = "640.3px";
