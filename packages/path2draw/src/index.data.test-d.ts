@@ -1,4 +1,3 @@
-// Type-only check (never run): the saved shapes and the "change" event as a user of the package sees them.
 import type {
   DrawingChangeEvent,
   DrawingData,
@@ -15,13 +14,12 @@ const shapes: Readonly<Record<string, ShapeData>> = drawing.toJSON().shapes;
 const size: [number, number] = [drawing.toJSON().width, drawing.toJSON().height];
 const background: string | undefined = drawing.toJSON().background;
 
-// The kinds can be told apart by `type`
 for (const shape of Object.values(shapes)) {
   if (shape.type === "path") shape.d satisfies string;
   else shape.points satisfies readonly number[];
 }
 
-// @ts-expect-error: a value with only `schema` is not a saved drawing
+// @ts-expect-error
 const onlySchema: DrawingData = { schema: 1 };
 
 drawing.addEventListener("change", (event) => {
@@ -46,7 +44,6 @@ const byPath: PathInfo | undefined = drawing.get(drawing.paths[0] as Path2D);
 const id: string | undefined = byPath?.id;
 const byId: PathInfo | undefined = drawing.get(id ?? "");
 
-// What one copy's "change" tells is what another copy's `apply` takes
 declare const other: typeof drawing;
 other.addEventListener("change", (event) => {
   if (!event.applied) drawing.apply(event.shapes) satisfies boolean;

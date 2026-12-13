@@ -441,7 +441,14 @@ function checkScaleAndMove(transform: DOMMatrix2DInit): Matrix {
   return m;
 }
 
-/** A shape as `data` takes it, with path data that parses */
+function plainCopyOrUndefined(value: unknown): unknown {
+  try {
+    return structuredClone(value);
+  } catch {
+    return undefined;
+  }
+}
+
 function validShape(value: unknown): value is Shape {
   if (!validateShape(value).ok) return false;
   const shape = value as Shape;
@@ -560,18 +567,15 @@ export function attachDrawingToStore(
     return value;
   };
 
-  // The shapes as the last `"change"` event left them, to tell the next one what changed
-  let reported = store.getScene().shapes;
+  let shapesAtLastChange = store.getScene().shapes;
   const fireChange = (changes: Record<ShapeId, Shape | null>, applied: boolean): void => {
-    reported = withChanges(reported, changes);
+    shapesAtLastChange = withChanges(shapesAtLastChange, changes);
     const shapes = structuredClone(changes);
     drawing.dispatchEvent(Object.assign(new Event("change"), { shapes, applied }));
   };
-  // `apply` fires its own `"change"`, with `applied: true`
   let applying = false;
-  // What a press does is told when it ends
   const fireChangeOfTheScene = (): void =>
-    fireChange(dragBase ? {} : changedShapes(reported, settled().shapes), false);
+    fireChange(dragBase ? {} : changedShapes(shapesAtLastChange, settled().shapes), false);
 
   const currentPaths = (): readonly Path2D[] => {
     const scene = store.getScene();
@@ -1060,17 +1064,11 @@ export function attachDrawingToStore(
           changes[id] = null;
           continue;
         }
-        let shape: unknown;
-        try {
-          shape = structuredClone(value);
-        } catch {
-          // Not plain data: skipped below
-        }
+        const shape = plainCopyOrUndefined(value);
         if (validShape(shape) && shape.id === id) changes[id] = shape;
         else all = false;
       }
       const before = settled().shapes;
-      // A shape written while a tool is pressed is not the tool's: it stays when the press is cancelled
       if (dragBase) dragBase = { ...dragBase, shapes: withChanges(dragBase.shapes, changes) };
       applying = true;
       try {

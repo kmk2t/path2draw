@@ -30,7 +30,6 @@ for (const [id, make] of Object.entries(tools)) {
   });
 }
 
-// Each canvas has its own undo: it takes back what was drawn there, not what came from the other one
 const buttons = (drawing: Drawing, prefix: string) => {
   $<HTMLButtonElement>(`${prefix}undo`).addEventListener("click", () => drawing.undo());
   $<HTMLButtonElement>(`${prefix}redo`).addEventListener("click", () => drawing.redo());

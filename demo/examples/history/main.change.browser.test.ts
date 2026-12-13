@@ -8,12 +8,11 @@ function board() {
   const drawing = draw(canvas, { width: 800, height: 600, background: "#fff" });
   const events: DrawingChangeEvent[] = [];
   drawing.addEventListener("change", (event) => events.push(event));
-  /** The `shapes` of the events since the last call, as `[id, type or null]` sorted by id */
-  const told = () => {
+  const takeChangedKinds = () => {
     const seen = events.splice(0).map((e) => e.shapes);
     return seen.map((shapes) => kinds(shapes));
   };
-  return { canvas, drawing, events, told };
+  return { canvas, drawing, events, takeChangedKinds };
 }
 
 const kinds = (shapes: ShapeChanges) =>
@@ -49,36 +48,36 @@ describe('the "change" event tells which shapes changed', () => {
   });
 
   it("add, remove, update, reorder, clear, undo and redo tell only the shapes they changed", () => {
-    const { drawing, told } = board();
+    const { drawing, takeChangedKinds } = board();
     const a = drawing.add("M10 10L100 10", { strokeStyle: "#000" });
     const b = drawing.add("M10 50L100 50", { strokeStyle: "#000" });
     const c = drawing.add("M10 90L100 90", { strokeStyle: "#000" });
     const [ida, idb, idc] = [a, b, c].map((p) => idOf(drawing, p)) as [string, string, string];
-    expect(told()).toEqual([[[ida, "path"]], [[idb, "path"]], [[idc, "path"]]]);
+    expect(takeChangedKinds()).toEqual([[[ida, "path"]], [[idb, "path"]], [[idc, "path"]]]);
 
     drawing.update(b, { style: { strokeStyle: "#f00" } });
     drawing.update(b, { transform: { a: 2, d: 2, e: 5, f: 5 } });
     drawing.update(b, { hidden: true });
     drawing.update(b, { hidden: false, locked: true });
-    expect(told()).toEqual([[[idb, "path"]], [[idb, "path"]], [[idb, "path"]], [[idb, "path"]]]);
+    expect(takeChangedKinds()).toEqual([[[idb, "path"]], [[idb, "path"]], [[idb, "path"]], [[idb, "path"]]]);
     const reshaped = drawing.update(b, { shape: "M0 0L1 1" });
-    expect(told()).toEqual([[[idb, "path"]]]);
+    expect(takeChangedKinds()).toEqual([[[idb, "path"]]]);
     expect(drawing.get(reshaped as Path2D)?.id).toBe(idb);
 
     drawing.reorder(c, 0);
-    expect(told()).toEqual([[[idc, "path"]]]);
+    expect(takeChangedKinds()).toEqual([[[idc, "path"]]]);
 
     drawing.remove(a);
-    expect(told()).toEqual([[[ida, null]]]);
+    expect(takeChangedKinds()).toEqual([[[ida, null]]]);
     drawing.undo();
-    expect(told()).toEqual([[[ida, "path"]]]);
+    expect(takeChangedKinds()).toEqual([[[ida, "path"]]]);
     drawing.redo();
-    expect(told()).toEqual([[[ida, null]]]);
+    expect(takeChangedKinds()).toEqual([[[ida, null]]]);
 
     drawing.clear();
-    expect(told()).toEqual([kinds({ [idb]: null, [idc]: null })]);
+    expect(takeChangedKinds()).toEqual([kinds({ [idb]: null, [idc]: null })]);
     drawing.undo();
-    expect(told()).toEqual([
+    expect(takeChangedKinds()).toEqual([
       [
         [idb, "path"],
         [idc, "path"],
@@ -98,18 +97,18 @@ describe('the "change" event tells which shapes changed', () => {
   });
 
   it("an eraser that erases a part of a line: one event with the cut line, its new part and the line it erased whole", async () => {
-    const { canvas, drawing, told } = board();
+    const { canvas, drawing, takeChangedKinds } = board();
     const style = { strokeStyle: "#000", lineWidth: 6 };
     const cut = idOf(drawing, drawing.add("M100 300L700 300", style));
     const gone = idOf(drawing, drawing.add("M397 280L403 280", style));
     drawing.add("M100 500L700 500", style);
-    told();
+    takeChangedKinds();
     drawing.tool = eraserTool({ part: true, radius: 10 });
     await drag(canvas, [
       [400, 250],
       [400, 350],
     ]);
-    const [shapes, ...more] = told() as [ReturnType<typeof kinds>];
+    const [shapes, ...more] = takeChangedKinds() as [ReturnType<typeof kinds>];
     expect(more).toEqual([]);
     const added = shapes.filter(([key]) => key !== cut && key !== gone);
     expect(shapes.filter(([key]) => key === cut || key === gone)).toEqual(

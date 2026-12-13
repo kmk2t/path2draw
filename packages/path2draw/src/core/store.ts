@@ -13,11 +13,6 @@ export interface SceneStore {
   appendPoints(id: ShapeId, points: readonly number[], pressures?: readonly number[]): boolean;
   /** Everything written until `commit()` is one undo step. `cancel()` reverts it and leaves no history. */
   beginStep(): { commit(): void; cancel(): void };
-  /**
-   * Puts shapes (`null` removes one) as if they had always been so: in the scene, in the scene an open
-   * step goes back to, and in every undo and redo step, so that no undo brings back what was there before.
-   * It is not an undo step. The shapes must be valid; they are not checked.
-   */
   writeOutsideHistory(changes: ShapeChanges): void;
   /** Returns a function that removes the listener. */
   onChange(listener: () => void): () => void;
