@@ -59,7 +59,12 @@ describe('the "change" event tells which shapes changed', () => {
     drawing.update(b, { transform: { a: 2, d: 2, e: 5, f: 5 } });
     drawing.update(b, { hidden: true });
     drawing.update(b, { hidden: false, locked: true });
-    expect(takeChangedKinds()).toEqual([[[idb, "path"]], [[idb, "path"]], [[idb, "path"]], [[idb, "path"]]]);
+    expect(takeChangedKinds()).toEqual([
+      [[idb, "path"]],
+      [[idb, "path"]],
+      [[idb, "path"]],
+      [[idb, "path"]],
+    ]);
     const reshaped = drawing.update(b, { shape: "M0 0L1 1" });
     expect(takeChangedKinds()).toEqual([[[idb, "path"]]]);
     expect(drawing.get(reshaped as Path2D)?.id).toBe(idb);
