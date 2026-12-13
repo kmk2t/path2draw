@@ -302,8 +302,7 @@ function cutWithCircle(chain: Chain, cx: number, cy: number, radius: number): Ch
   return parts;
 }
 
-/** True when every point of the shape (control points included) is on one straight line, so its fill covers nothing. */
-function flat(shape: Shape): boolean {
+function fillCoversNothing(shape: Shape): boolean {
   const offsets: [number, number][] = [];
   let origin: [number, number] | undefined;
   for (const chain of cuttableChains(shape))
@@ -339,7 +338,7 @@ function patchesThatLeave(chains: Chain[], shape: Shape, shapes: readonly Shape[
       shape: { ...shapeWithoutPressures, ...geometry, style, id: newShapeId(), z } as Shape,
     };
   };
-  if (shape.style.fillStyle !== undefined && !flat(shape)) {
+  if (shape.style.fillStyle !== undefined && !fillCoversNothing(shape)) {
     const outline = outlineOnly(shape.style);
     return [
       { op: "update", id: shape.id, props: { style: fillOnly(shape.style) } },
