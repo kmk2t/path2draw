@@ -1,8 +1,3 @@
-/**
- * What the bitmap of a canvas should measure: the box the browser really shows, in device pixels
- * (`devicePixelContentBoxSize`; Safari does not have it, so the fractional CSS size times the ratio there),
- * scaled down when `maxPixelRatio` is below the device pixel ratio.
- */
 export async function expectedBitmap(
   canvas: HTMLCanvasElement,
   maxPixelRatio = 3,

@@ -42,8 +42,6 @@ describe("the size of the canvas: a canvas without a CSS size", () => {
     },
   ];
   for (const { name, html, shown } of cases) {
-    // The bitmap is half of the shown size, so it differs from it as at a ratio above 1: the canvas
-    // would shrink with it if it were not held at the size it was shown at
     it(`${name}: the sizes settle on a value (maxPixelRatio 0.5)`, async () => {
       const canvas = mount(html);
       vi.spyOn(console, "warn").mockImplementation(() => {});

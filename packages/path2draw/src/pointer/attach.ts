@@ -756,10 +756,10 @@ export function attachDrawingToStore(
     if (shownWidth <= 0 || shownHeight <= 0) return;
     const { width, height } = bitmapSize({
       observed: entries?.findLast((entry) => entry.target === canvas),
-      shown: { width: shownWidth, height: shownHeight },
+      clientSize: { width: shownWidth, height: shownHeight },
       pixelRatio: window.devicePixelRatio || 1,
       maxPixelRatio,
-      vertical: !getComputedStyle(canvas).writingMode.startsWith("horizontal"),
+      inlineAxisIsVertical: !getComputedStyle(canvas).writingMode.startsWith("horizontal"),
     });
     if (canvas.width !== width || canvas.height !== height) {
       // Setting the size clears the canvas, so draw again at once
@@ -1092,8 +1092,7 @@ export function attachDrawingToStore(
     else drawing.dispatchEvent(new Event("change"));
   });
   const observer = new ResizeObserver(resize);
-  // The device pixel box also reports a change of the device pixel ratio, such as a page zoom, which
-  // the CSS size does not show. Safari does not have it, and throws when it is asked for
+  // Safari throws on box: "device-pixel-content-box"
   if (
     typeof ResizeObserverEntry !== "undefined" &&
     "devicePixelContentBoxSize" in ResizeObserverEntry.prototype

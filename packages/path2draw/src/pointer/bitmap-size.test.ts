@@ -5,10 +5,10 @@ const size = (inlineSize: number, blockSize: number) => [{ inlineSize, blockSize
 
 const input = (over: Partial<BitmapSizeInput> = {}): BitmapSizeInput => ({
   observed: undefined,
-  shown: { width: 300, height: 201 },
+  clientSize: { width: 300, height: 201 },
   pixelRatio: 1,
   maxPixelRatio: 3,
-  vertical: false,
+  inlineAxisIsVertical: false,
   ...over,
 });
 
@@ -77,11 +77,16 @@ describe("bitmapSize", () => {
   it("takes the inline size as the height when the canvas writes vertically", () => {
     expect(
       bitmapSize(
-        input({ observed: { devicePixelContentBoxSize: size(200, 300) }, vertical: true }),
+        input({
+          observed: { devicePixelContentBoxSize: size(200, 300) },
+          inlineAxisIsVertical: true,
+        }),
       ),
     ).toEqual({ width: 300, height: 200 });
     expect(
-      bitmapSize(input({ observed: { contentBoxSize: size(200, 300) }, vertical: true })),
+      bitmapSize(
+        input({ observed: { contentBoxSize: size(200, 300) }, inlineAxisIsVertical: true }),
+      ),
     ).toEqual({ width: 300, height: 200 });
   });
 

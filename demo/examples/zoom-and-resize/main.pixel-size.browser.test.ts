@@ -28,7 +28,6 @@ describe("the bitmap of the canvas follows the box the browser shows", () => {
   });
 
   it("is the size of the shown box when the box is not a whole number of CSS pixels at the ratio", async () => {
-    // A page zoom of 1.25 is the same: 300.4 CSS pixels are 375.5 device pixels
     const { canvas } = board("width:300.4px;height:200.7px", "zoom:1.25");
     await frames();
     expect(bitmapOf(canvas)).toEqual(await expectedBitmap(canvas));

@@ -4,7 +4,6 @@ import { bitmapOf, expectedBitmap } from "../../testing/bitmap-size.ts";
 
 describe("mountDrawingApp sizes the bitmap of its canvas to the box the browser shows", () => {
   it("also when the app gives the canvas a size with a fraction", async () => {
-    // A page zoom of 1.25 makes the sizes the app lays out fractions of device pixels
     document.body.style.zoom = "1.25";
     const { canvas } = setup({}, 777.4, 555.6);
     await frames();
