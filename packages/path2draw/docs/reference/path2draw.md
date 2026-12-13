@@ -90,8 +90,9 @@ returned drawing fires a `"change"` event after each change; a preview does not 
 
 What it does to the canvas:
 
-- The canvas needs a CSS size. The bitmap is that size times `devicePixelRatio` (at most
- `maxPixelRatio`), and follows it when it changes. Give the canvas the aspect ratio of the
+- The canvas needs a CSS size. The bitmap has the pixels the browser shows the canvas with, also
+ when its CSS size has a fraction or `devicePixelRatio` is 1.25 (at most `maxPixelRatio` pixels
+ per CSS pixel), and follows them when they change. Give the canvas the aspect ratio of the
  drawing; a different one stretches the drawing, with one `console.warn`. With `fit: "width"`
  any aspect ratio is fine.
 - A `border` or `padding` is fine: the bitmap and the pointer follow the content box.
