@@ -10,6 +10,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw`: the `"change"` event is a `DrawingChangeEvent`. Its `shapes` has the shapes that changed since the last `"change"` event, by id (`null` for one that is gone), so you can save or send only those. While a tool is pressed it is empty, and the event when the press ends has all that the press changed. A listener that takes an `Event` still works.
 - `path2draw`: `drawing.get(id)` takes the id of a shape too, and what `get` returns has the `id`.
 - `path2draw`: `drawing.apply(shapes)` writes shapes by id (`null` removes one), to show what another copy of the drawing changed: pass it the `shapes` of that copy's `"change"` event. It is not an undo step, and undo, redo and cancelling a press leave what it wrote. It shows at once, also while a tool is pressed, and fires a `"change"` event with `applied: true`. A shape that is not valid is skipped, and `apply` returns `false`. The new [example page](https://kmk2t.github.io/path2draw/examples/apply/) keeps two canvases in step this way.
+- `path2draw`: `draw` sizes the canvas bitmap to the pixels the browser shows the canvas with, so a canvas whose CSS size has a fraction (such as 300.4px) or a device pixel ratio such as 1.25 or 2.625 no longer looks slightly stretched and blurred. Safari does not report that box, so there the bitmap is the fractional CSS size times the ratio, rounded.
 
 ## [0.0.5] - 2026-12-13
 

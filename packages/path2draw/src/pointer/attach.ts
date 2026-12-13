@@ -35,6 +35,7 @@ import type {
   ToBlobOptions,
   ToSVGOptions,
 } from "../publicInterface.ts";
+import { bitmapSize } from "./bitmap-size.ts";
 import { createHitTester, touchable } from "./hit.ts";
 import { shapeGeometry, shapePathData } from "./shape-d.ts";
 import { ShapePaths } from "./shape-paths.ts";
@@ -783,13 +784,17 @@ export function attachDrawingToStore(
     );
   };
 
-  const resize = (): void => {
+  const resize = (entries?: readonly ResizeObserverEntry[]): void => {
     if (destroyed) return;
     const { width: shownWidth, height: shownHeight } = contentSize(canvas);
     if (shownWidth <= 0 || shownHeight <= 0) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, maxPixelRatio);
-    const width = Math.max(1, Math.round(shownWidth * ratio));
-    const height = Math.max(1, Math.round(shownHeight * ratio));
+    const { width, height } = bitmapSize({
+      observed: entries?.findLast((entry) => entry.target === canvas),
+      clientSize: { width: shownWidth, height: shownHeight },
+      pixelRatio: window.devicePixelRatio || 1,
+      maxPixelRatio,
+      inlineAxisIsVertical: !getComputedStyle(canvas).writingMode.startsWith("horizontal"),
+    });
     if (canvas.width !== width || canvas.height !== height) {
       // Setting the size clears the canvas, so draw again at once
       canvas.width = width;
@@ -1152,7 +1157,15 @@ export function attachDrawingToStore(
     else fireChangeOfTheScene();
   });
   const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
+  // Safari throws on box: "device-pixel-content-box"
+  if (
+    typeof ResizeObserverEntry !== "undefined" &&
+    "devicePixelContentBoxSize" in ResizeObserverEntry.prototype
+  ) {
+    observer.observe(canvas, { box: "device-pixel-content-box" });
+  } else {
+    observer.observe(canvas);
+  }
   resize();
   drawNow();
   if (options.zoom) {

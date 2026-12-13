@@ -8,15 +8,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function pretendRatio(ratio: number): void {
-  const before = Object.getOwnPropertyDescriptor(window, "devicePixelRatio");
-  Object.defineProperty(window, "devicePixelRatio", { configurable: true, value: ratio });
-  later(() => {
-    if (before) Object.defineProperty(window, "devicePixelRatio", before);
-    else Reflect.deleteProperty(window, "devicePixelRatio");
-  });
-}
-
 function mount(html: string): HTMLCanvasElement {
   const holder = document.createElement("div");
   holder.innerHTML = html;
@@ -25,8 +16,13 @@ function mount(html: string): HTMLCanvasElement {
   return holder.querySelector("canvas") as HTMLCanvasElement;
 }
 
-function attach(canvas: HTMLCanvasElement, width = 800, height = 600): Drawing {
-  const drawing = draw(canvas, { width, height });
+function attach(
+  canvas: HTMLCanvasElement,
+  width = 800,
+  height = 600,
+  options: Pick<DrawOptions, "maxPixelRatio"> = {},
+): Drawing {
+  const drawing = draw(canvas, { width, height, ...options });
   later(() => drawing.destroy());
   return drawing;
 }
@@ -46,25 +42,23 @@ describe("the size of the canvas: a canvas without a CSS size", () => {
     },
   ];
   for (const { name, html, shown } of cases) {
-    it(`${name}: the sizes settle on a value (device pixel ratio 2)`, async () => {
-      pretendRatio(2);
+    it(`${name}: the sizes settle on a value (maxPixelRatio 0.5)`, async () => {
       const canvas = mount(html);
       vi.spyOn(console, "warn").mockImplementation(() => {});
-      attach(canvas);
+      attach(canvas, 800, 600, { maxPixelRatio: 0.5 });
       await frames(6);
       const settled = sizes(canvas);
       await frames(6);
       expect(sizes(canvas)).toEqual(settled);
       expect(settled.shown).toEqual(shown);
-      expect(settled.bitmap).toEqual([shown[0] * 2, shown[1] * 2]);
+      expect(settled.bitmap).toEqual([shown[0] / 2, shown[1] / 2]);
     });
 
     it(`${name}: destroy() puts the style back`, async () => {
-      pretendRatio(2);
       const canvas = mount(html);
       vi.spyOn(console, "warn").mockImplementation(() => {});
       const styleBefore = canvas.getAttribute("style");
-      const drawing = attach(canvas);
+      const drawing = attach(canvas, 800, 600, { maxPixelRatio: 0.5 });
       await frames(4);
       expect(canvas.style.width).not.toBe("");
       drawing.destroy();
@@ -84,15 +78,14 @@ describe("the size of the canvas: a canvas without a CSS size", () => {
 
 describe("the size of the canvas: a canvas with a CSS size", () => {
   it("is not touched, and the bitmap follows the shown size", async () => {
-    pretendRatio(2);
     const canvas = mount('<canvas style="width:400px;aspect-ratio:800/600"></canvas>');
-    attach(canvas);
+    attach(canvas, 800, 600, { maxPixelRatio: 0.5 });
     await frames(4);
     expect(canvas.style.width).toBe("400px");
-    expect(sizes(canvas)).toEqual({ bitmap: [800, 600], shown: [400, 300] });
+    expect(sizes(canvas)).toEqual({ bitmap: [200, 150], shown: [400, 300] });
     canvas.style.width = "200px";
     await frames(4);
-    expect(sizes(canvas)).toEqual({ bitmap: [400, 300], shown: [200, 150] });
+    expect(sizes(canvas)).toEqual({ bitmap: [100, 75], shown: [200, 150] });
   });
 });
 
