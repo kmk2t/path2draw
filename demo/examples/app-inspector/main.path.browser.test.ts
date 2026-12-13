@@ -8,6 +8,7 @@ import {
   typeInto,
 } from "../../testing/app-inspector-fields.ts";
 import { dragOn, mountApp } from "../../testing/app-layers-mount.ts";
+import { paperInBitmap } from "../../testing/paper.ts";
 import { nodesOf } from "../../testing/path-d.ts";
 
 describe("the path data of the selected shape", () => {
@@ -253,10 +254,11 @@ describe("points, closing and the edit tool", () => {
     show(open);
     expect(quick("Open path")).toBeUndefined();
     const side = () => {
-      const scale = canvas.width / 800;
+      const paper = paperInBitmap(canvas);
+      const scale = paper.width / 800;
       const [r, g, b] = (canvas.getContext("2d") as CanvasRenderingContext2D).getImageData(
-        Math.round(350 * scale),
-        Math.round(150 * scale),
+        Math.round(paper.left + 350 * scale),
+        Math.round(paper.top + 150 * scale),
         1,
         1,
       ).data;

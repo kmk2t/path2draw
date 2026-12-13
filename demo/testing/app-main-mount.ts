@@ -1,4 +1,5 @@
 import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
+import { paperBox } from "./paper.ts";
 import { later } from "./ui.ts";
 
 export const KEY = "path2draw-app-test";
@@ -48,7 +49,7 @@ export function fire(
   [x, y]: [number, number],
   init: PointerEventInit = {},
 ): void {
-  const box = canvas.getBoundingClientRect();
+  const box = paperBox(canvas);
   canvas.dispatchEvent(
     new PointerEvent(type, {
       bubbles: true,

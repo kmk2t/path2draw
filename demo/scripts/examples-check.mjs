@@ -31,6 +31,7 @@ const SIZES = [
 ];
 const PREVIEW = { viewport: { width: 1024, height: 760 }, deviceScaleFactor: 1 };
 const CANVAS = ".p2d-app-canvas, #board";
+const PAPER = ".p2d-app-paper, #board";
 const HELLO =
   "M0 92C16 86 37 46 39 22C40 5 26 3 26 22C26 50 26 80 26 100C26 80 36 58 47 58C58 58 58 75 58 88" +
   "C58 97 64 101 72 97C84 91 98 76 96 66C94 54 78 56 78 76C78 94 92 102 106 96" +
@@ -57,9 +58,8 @@ const pixelsOf = (page) =>
     .evaluate((canvas) => canvas.toDataURL());
 
 async function drawHello(page, shareOfCanvasWidth = 0.6) {
-  const canvas = page.locator(CANVAS).first();
-  await canvas.scrollIntoViewIfNeeded();
-  const box = await canvas.boundingBox();
+  await page.locator(CANVAS).first().scrollIntoViewIfNeeded();
+  const box = await page.locator(PAPER).first().boundingBox();
   const scale = Math.min(
     (box.width * shareOfCanvasWidth) / HELLO_SIZE.width,
     (box.height * 0.5) / HELLO_SIZE.height,

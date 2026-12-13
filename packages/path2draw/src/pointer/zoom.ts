@@ -23,8 +23,7 @@ export type ZoomGesturesFunction = ((
   drawing: Drawing,
   cancelDrag: () => void,
   env: ToolEnv,
-  /** Scrolls the view by CSS pixels without leaving the drawing. False when there is nowhere to scroll */
-  scrollOnTheDrawing: (dx: number, dy: number) => boolean,
+  wheelScrollsTheDrawing: (dx: number, dy: number) => boolean,
 ) => ZoomGesturesParts) & { readonly max?: number };
 
 interface Point {
@@ -65,7 +64,7 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
       drawing: Drawing,
       cancelDrag: () => void,
       env: ToolEnv,
-      scrollOnTheDrawing: (dx: number, dy: number) => boolean,
+      wheelScrollsTheDrawing: (dx: number, dy: number) => boolean,
     ): ZoomGesturesParts => {
       const touches = new Map<number, Point>();
       let pan: (Point & { id: number }) | null = null;
@@ -133,7 +132,7 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
           zoomAround(2 ** (-step / WHEEL_PX_PER_DOUBLING), e.clientX, e.clientY);
         } else {
           if (e.shiftKey && !dx) [dx, dy] = [dy, 0];
-          if (scrollOnTheDrawing(dx, dy)) e.preventDefault();
+          if (wheelScrollsTheDrawing(dx, dy)) e.preventDefault();
         }
       };
 

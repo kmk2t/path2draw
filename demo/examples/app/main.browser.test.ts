@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { drawLine, fire, key, setup } from "../../testing/app-main-mount.ts";
 import { $, appCanvas, openPage, shapesIn } from "../../testing/page.ts";
+import { paperBox } from "../../testing/paper.ts";
 import { later } from "../../testing/ui.ts";
 import html from "./index.html?raw";
 
@@ -74,7 +75,7 @@ describe("mountDrawingApp", () => {
     const stage = part(".p2d-app-stage")!.getBoundingClientRect();
     expect(app.drawing.width).toBe(Math.round(stage.width));
     expect(app.drawing.height).toBe(Math.round(stage.height));
-    const shown = canvas.getBoundingClientRect();
+    const shown = paperBox(canvas);
     expect(shown.width / shown.height).toBeCloseTo(app.drawing.width / app.drawing.height, 1);
     expect(warn).not.toHaveBeenCalled();
   });
@@ -83,7 +84,7 @@ describe("mountDrawingApp", () => {
     const { app, canvas, part } = setup({ width: 400, height: 1000, background: "#fe0" });
     expect([app.drawing.width, app.drawing.height]).toEqual([400, 1000]);
     expect(app.drawing.toSVG()).toContain("#fe0");
-    const shown = canvas.getBoundingClientRect();
+    const shown = paperBox(canvas);
     const room = part(".p2d-app-stage")!.getBoundingClientRect();
     expect(shown.height).toBeCloseTo(room.height, 0);
     expect(shown.width / shown.height).toBeCloseTo(0.4, 2);

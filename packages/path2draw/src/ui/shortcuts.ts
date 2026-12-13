@@ -66,14 +66,48 @@ export function onTheView(target: HTMLElement | Window, origin: EventTarget | un
   );
 }
 
-export function scrolled(drawing: Drawing, scroll: () => void): boolean {
+const A_ROUNDING_ERROR_NOT_A_SCROLL_CSS_PX = 0.01;
+
+export function scrollOnPaper(
+  drawing: Drawing,
+  canvas: HTMLCanvasElement,
+  dx: number,
+  dy: number,
+): boolean {
+  const box = canvas.getBoundingClientRect();
+  const from = drawing.pointOf({ clientX: box.left, clientY: box.top });
+  const to = drawing.pointOf({ clientX: box.right, clientY: box.bottom });
+  const step = (axis: "x" | "y", size: number, pixels: number, by: number): number => {
+    const shown = to[axis] - from[axis];
+    if (!(shown > 0 && pixels > 0)) return 0;
+    const slack = size - shown;
+    const paperIsShorterThanTheView = slack < 0;
+    const [firstOnThePaper, lastOnThePaper] = paperIsShorterThanTheView
+      ? [slack / 2, slack / 2]
+      : [0, slack];
+    const start = from[axis];
+    const fromTheMarginOnlyTowardsThePaper = {
+      lo: Math.min(start, firstOnThePaper),
+      hi: Math.max(start, lastOnThePaper),
+    };
+    const unitsPerPixel = shown / pixels;
+    const next = Math.max(
+      fromTheMarginOnlyTowardsThePaper.lo,
+      Math.min(fromTheMarginOnlyTowardsThePaper.hi, start + by * unitsPerPixel),
+    );
+    const moved = (next - start) / unitsPerPixel;
+    return Math.abs(moved) < A_ROUNDING_ERROR_NOT_A_SCROLL_CSS_PX ? 0 : moved;
+  };
+  const x = step("x", drawing.width, box.width, dx);
+  const y = step("y", drawing.height, box.height, dy);
+  if (!x && !y) return false;
   let moved = false;
   const mark = () => {
     moved = true;
   };
   drawing.addEventListener("zoom", mark);
   try {
-    scroll();
+    drawing.panBy(x, y);
   } finally {
     drawing.removeEventListener("zoom", mark);
   }
@@ -97,23 +131,24 @@ function matches(event: KeyboardEvent, shortcut: string): boolean {
  * redo, Delete and Backspace remove the selected shape, Escape clears the selection, and the `key`
  * of a tool switches to it. While the tool is one that builds a shape in several presses (the line),
  * Escape, and Enter on the canvas or the page, end the shape it is building (Escape then does not
- * clear the selection). `+` or `=`, `-` and `0` zoom in, zoom out and reset the zoom (`zoom:
- * false` leaves them out). With a shape selected, `]` and `[` make it 1.1 times bigger or smaller
- * around its center, and the arrow keys move it 1 drawing unit (10 with Shift), each as one undo
- * step; with nothing selected the arrow keys scroll the view while it shows part of the drawing.
+ * clear the selection). `+` or `=`, `-` and `0` zoom in, zoom out and put the view back where it
+ * starts (`zoom: false` leaves them out). With a shape selected, `]` and `[` make it 1.1 times
+ * bigger or smaller around its center, and the arrow keys move it 1 drawing unit (10 with Shift),
+ * each as one undo step; with nothing selected the arrow keys scroll the view of `canvas` while it
+ * shows part of the drawing.
  * The arrow keys work only while the focus is on the target itself, the canvas or the page, not in
  * a list or a group of buttons. Keys do nothing while a text field, a select or an editable element
  * has the focus (a radio button or a button of the parts does not count), and while the editor is
  * disabled. `undo: false` leaves out the keys of Undo and Redo, and Delete and Escape work only
  * when the editor has a tool that selects. Returns a function that unbinds them.
  *
- * The keys are heard on `target`, which gets them while it or an element inside it has the focus;
- * the default is the whole window. Put it on the element of your editor so that the keys of the rest
- * of the page stay as they are.
+ * The keys are heard on `target`, which gets them while it or an element inside it has the focus.
+ * Put it on the element of your editor so that the keys of the rest of the page stay as they are.
  */
 export function bindShortcuts(
   editor: Editor,
-  target: HTMLElement | Window = window,
+  target: HTMLElement | Window,
+  canvas: HTMLCanvasElement,
   options: { undo?: boolean; zoom?: boolean } = {},
 ): () => void {
   const { undo = true, zoom = true } = options;
@@ -149,10 +184,10 @@ export function bindShortcuts(
       nudge(drawing, selected, arrow[0] * step, arrow[1] * step);
     } else if (arrow) {
       const step = event.shiftKey ? PAN_FAR : PAN;
-      const moved = scrolled(drawing, () => drawing.panBy(arrow[0] * step, arrow[1] * step));
+      const moved = scrollOnPaper(drawing, canvas, arrow[0] * step, arrow[1] * step);
       if (!moved && drawing.zoom <= 1) return;
     } else if (zoom && plain && (key === "+" || key === "=" || key === "-" || key === "0")) {
-      if (key === "0") drawing.zoom = 1;
+      if (key === "0") drawing.resetView();
       else if (key === "-") drawing.zoom /= ZOOM_STEP;
       else drawing.zoom *= ZOOM_STEP;
     } else {

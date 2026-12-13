@@ -1,9 +1,13 @@
 import type { Editor } from "./editor.ts";
-import { onTheView, scrolled, takesText } from "./shortcuts.ts";
+import { onTheView, scrollOnPaper, takesText } from "./shortcuts.ts";
 import type { Part } from "./toolbar.ts";
 
 const PAGE_KEYS_SCROLL_THIS_SHARE_OF_THE_VIEW = 0.9;
 const SMALLEST_THUMB = 24;
+
+export interface ScrollBar extends Part {
+  sync(): void;
+}
 
 export function mountScrollBar(
   stage: HTMLElement,
@@ -11,7 +15,7 @@ export function mountScrollBar(
   editor: Editor,
   axis: "x" | "y",
   keys: HTMLElement | Window | null,
-): Part {
+): ScrollBar {
   const { drawing } = editor;
   const horizontal = axis === "x";
   const length = horizontal ? "width" : "height";
@@ -45,15 +49,18 @@ export function mountScrollBar(
     return { ...view, room: drawing[length] - view.visible, free: track - size, size };
   };
 
+  const theWholePaperIsShownAtZoomOne = () => stage.dataset.p2dFit === "contain";
   const sync = () => {
     const view = shown();
     const overflow = drawing[length] - view.visible;
-    element.hidden = drawing.fit === "contain" || !(horizontal ? overflow >= 0.5 : overflow > 0.5);
+    element.hidden =
+      theWholePaperIsShownAtZoomOne() || !(horizontal ? overflow >= 0.5 : overflow > 0.5);
     stage.toggleAttribute(`data-p2d-scroll-${axis}`, !element.hidden);
     if (element.hidden) return;
     const { size, free, room } = measure(view);
     thumb.style[length] = `${size}px`;
-    const offset = (view.start / room) * free;
+    const startOnThePaperAlsoFromTheMargin = Math.max(0, Math.min(room, view.start));
+    const offset = (startOnThePaperAlsoFromTheMargin / room) * free;
     thumb.style.transform = horizontal ? `translateX(${offset}px)` : `translateY(${offset}px)`;
   };
 
@@ -93,14 +100,8 @@ export function mountScrollBar(
 
   const onKey = (event: Event) => {
     if (!(event instanceof KeyboardEvent)) return;
-    if (
-      event.defaultPrevented ||
-      event.isComposing ||
-      editor.disabled ||
-      drawing.fit === "contain"
-    ) {
-      return;
-    }
+    if (event.defaultPrevented || event.isComposing || editor.disabled) return;
+    if (theWholePaperIsShownAtZoomOne()) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     const origin = event.composedPath()[0];
     if (!keys || takesText(origin) || !onTheView(keys, origin)) return;
@@ -109,7 +110,7 @@ export function mountScrollBar(
     const page = PAGE_KEYS_SCROLL_THIS_SHARE_OF_THE_VIEW * canvas.getBoundingClientRect().height;
     const all = drawing.height / unitsPerPixel;
     const dy = { PageUp: -page, PageDown: page, Home: -all, End: all }[event.key];
-    if (dy !== undefined && scrolled(drawing, () => drawing.panBy(0, dy))) event.preventDefault();
+    if (dy !== undefined && scrollOnPaper(drawing, canvas, 0, dy)) event.preventDefault();
   };
 
   element.addEventListener("pointerdown", down);
@@ -125,6 +126,7 @@ export function mountScrollBar(
 
   return {
     element,
+    sync,
     destroy() {
       observer.disconnect();
       keys?.removeEventListener("keydown", onKey);

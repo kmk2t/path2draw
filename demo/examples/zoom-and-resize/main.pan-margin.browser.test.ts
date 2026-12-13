@@ -181,15 +181,16 @@ describe("panMargin", () => {
     wheelMany({ deltaX: -500 });
     expect(topLeftPoint()).toMatchObject(near({ x: 0, y: 0 }));
 
-    // The fingers are far apart, so that one finger moving before the other barely changes the zoom
+    const soFarApartThatOneFingerMovingAloneBarelyZooms = 100_000;
+    const other = 100 + soFarApartThatOneFingerMovingAloneBarelyZooms;
     pointer("pointerdown", { clientX: 100, clientY: 100 }, one);
-    pointer("pointerdown", { clientX: 100100, clientY: 100 }, two);
+    pointer("pointerdown", { clientX: other, clientY: 100 }, two);
     for (let i = 1; i <= 300; i++) {
       pointer("pointermove", { clientX: 100 + 10 * i, clientY: 100 + 10 * i }, one);
-      pointer("pointermove", { clientX: 100100 + 10 * i, clientY: 100 + 10 * i }, two);
+      pointer("pointermove", { clientX: other + 10 * i, clientY: 100 + 10 * i }, two);
     }
     pointer("pointerup", { clientX: 3100, clientY: 3100 }, one);
-    pointer("pointerup", { clientX: 103100, clientY: 3100 }, two);
+    pointer("pointerup", { clientX: other + 3000, clientY: 3100 }, two);
     expect(drawing.zoom).toBeCloseTo(4, 6);
     const edge = topLeftPoint();
     expect(edge.x).toBeCloseTo(-200, 0);

@@ -609,9 +609,7 @@ export function attachDrawingToStore(
   let frame = 0;
   let destroyed = false;
   let zoomed: View = { zoom: 1, x: 0, y: 0 };
-  // True until the view is zoomed or scrolled, and again after `resetView`: while it is, a canvas
-  // or a fit that changes puts the view back where it starts, so a centered drawing stays centered
-  let atHome = true;
+  let viewNotMovedYet = true;
   let fit = checkFit("draw: fit", options.fit ?? "contain");
   let gestures: ZoomGesturesParts | null = null;
   const baseWidth = (width: number): number | undefined =>
@@ -642,7 +640,7 @@ export function attachDrawingToStore(
     const area = shown();
     return area.width < scene.width || area.height < scene.height;
   };
-  const scrollOnTheDrawing = (dx: number, dy: number): boolean => {
+  const wheelScrollsTheDrawing = (dx: number, dy: number): boolean => {
     if (!scrollable()) return false;
     const { zoom, x, y } = zoomed;
     const units = unitsPerPixel();
@@ -674,26 +672,26 @@ export function attachDrawingToStore(
     const sy = base === undefined ? (canvas.height / scene.height) * zoom : sx;
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    // With a fit other than "contain" the canvas may show more than the drawing. What is drawn
-    // stops at the edge of the drawing; the frame and the handles of a tool do not, so a shape
-    // that extends beyond the edge can be grabbed there
-    const insideTheDrawing = (paintPart: () => void): void => {
+    const canvasShowsMoreThanTheDrawing = base !== undefined;
+    const paintPart = (clippedToTheDrawing: boolean, paint: () => void): void => {
       ctx.save();
       try {
-        if (base !== undefined) {
+        if (clippedToTheDrawing && canvasShowsMoreThanTheDrawing) {
           ctx.beginPath();
           ctx.rect(0, 0, scene.width, scene.height);
           ctx.clip();
         }
-        paintPart();
+        paint();
       } finally {
         ctx.restore();
       }
     };
+    const shapesStopAtTheEdge = true;
+    const frameAndHandlesCanBeGrabbedBeyondTheEdge = false;
     ctx.save();
     try {
       ctx.setTransform(sx, 0, 0, sy, -x * sx, -y * sy);
-      insideTheDrawing(() => {
+      paintPart(shapesStopAtTheEdge, () => {
         clearScene(ctx, scene);
         if (options.beforeDraw) {
           ctx.save();
@@ -706,13 +704,10 @@ export function attachDrawingToStore(
         drawShapes(ctx, scene, { cache });
       });
       cache.prune((id) => !!shapeWithId(id, scene));
-      ctx.save();
-      try {
+      paintPart(frameAndHandlesCanBeGrabbedBeyondTheEdge, () => {
         if (tool) toolFunction(tool).overlay?.(ctx, scene, envSharedByEveryDragAndOverlay);
-      } finally {
-        ctx.restore();
-      }
-      if (options.afterDraw) insideTheDrawing(() => options.afterDraw?.(ctx));
+      });
+      if (options.afterDraw) paintPart(shapesStopAtTheEdge, () => options.afterDraw?.(ctx));
     } finally {
       ctx.restore();
     }
@@ -803,7 +798,7 @@ export function attachDrawingToStore(
       if (after.width !== shownWidth || after.height !== shownHeight) pin(shownWidth, shownHeight);
       drawNow();
     }
-    settleView();
+    placeViewAfterCanvasOrFitChanged();
     warnAspect(store.getScene());
   };
 
@@ -841,15 +836,14 @@ export function attachDrawingToStore(
       const range = rangesAt(zoom);
       next = { x: within(range.x, x), y: within(range.y, y) };
     }
-    if (show(zoom, next.x, next.y)) atHome = false;
+    if (show(zoom, next.x, next.y)) viewNotMovedYet = false;
   };
 
-  /** After the canvas or the fit changed: back to the start while the view has not moved, else inside its range. */
-  const settleView = (force = false): void => {
+  const placeViewAfterCanvasOrFitChanged = (force = false): void => {
     if (destroyed) return;
     const { zoom, x, y } = zoomed;
     const range = rangesAt(zoom);
-    if (atHome) show(zoom, range.x.home, range.y.home, force);
+    if (viewNotMovedYet) show(zoom, range.x.home, range.y.home, force);
     else show(zoom, within(range.x, x), within(range.y, y), force);
   };
 
@@ -928,12 +922,12 @@ export function attachDrawingToStore(
       )
         return;
       fit = next;
-      settleView(true);
+      placeViewAfterCanvasOrFitChanged(true);
       warnAspect(store.getScene());
     },
     resetView() {
       if (destroyed) return;
-      atHome = true;
+      viewNotMovedYet = true;
       const range = rangesAt(1);
       show(1, range.x.home, range.y.home);
     },
@@ -1179,7 +1173,7 @@ export function attachDrawingToStore(
       drawing,
       tracker.cancel,
       { ...envSharedByEveryDragAndOverlay, setDraft },
-      scrollOnTheDrawing,
+      wheelScrollsTheDrawing,
     );
   }
   attachedCanvases.add(canvas);

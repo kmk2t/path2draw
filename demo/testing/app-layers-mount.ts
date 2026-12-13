@@ -1,4 +1,5 @@
 import { type DrawingApp, type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
+import { paperBox } from "./paper.ts";
 import { later } from "./ui.ts";
 
 type Point = readonly [x: number, y: number];
@@ -24,7 +25,7 @@ export function mountApp(options: DrawingAppOptions = {}, width = 1000, height =
 }
 
 function fire(canvas: HTMLCanvasElement, type: string, [x, y]: Point, pointerType: string): void {
-  const rect = canvas.getBoundingClientRect();
+  const rect = paperBox(canvas);
   const { width, height } = DRAWING;
   canvas.dispatchEvent(
     new PointerEvent(type, {

@@ -39,6 +39,7 @@ const TOP_SHOTS = [
   { name: "top-1280x800", viewport: { width: 1280, height: 800 }, touch: false },
 ];
 const BOARD = "#board, .p2d-app-canvas";
+const PAPER = "#board, .p2d-app-paper";
 const STORAGE_KEY = "path2draw-demo";
 const CONTROL = {
   tool: (id) => `.p2d-tool[data-tool="${id}"] .p2d-tool-face`,
@@ -243,7 +244,7 @@ function handOn(page, input, shot) {
 }
 
 async function drawHelloHouseAndFrame(page, hand, layout, frameDrawnOffTheHouseBy = 0) {
-  const board = await page.locator(BOARD).boundingBox();
+  const board = await page.locator(PAPER).boundingBox();
   const onBoard = ({ x, y, scale }) => ({
     x: board.x + x * board.width,
     y: board.y + y * board.height,
@@ -586,7 +587,7 @@ async function shootTop(browser, url, { viewport, touch }) {
   });
   const shots = [];
   const input = touch ? await touchInput(page) : mouseInput(page, async () => {});
-  const board = await page.locator(BOARD).boundingBox();
+  const board = await page.locator(PAPER).boundingBox();
   const at = (x, y) => [board.x + board.width * x, board.y + board.height * y];
   const through = (...corners) =>
     corners.slice(1).flatMap((corner, i) => straightLine(corners[i], corner).slice(1));
@@ -679,9 +680,8 @@ async function shootTop(browser, url, { viewport, touch }) {
   await expect(
     `a first drawing in the shape of the room (${doodle.width}x${doodle.height})`,
     (aspect) => {
-      const canvas = document.querySelector(".p2d-app-canvas");
-      const ratio = Number(getComputedStyle(canvas).getPropertyValue("--_p2d-aspect"));
-      return Math.abs(ratio - aspect) < 0.01;
+      const paper = document.querySelector(".p2d-app-paper").getBoundingClientRect();
+      return Math.abs(paper.width / paper.height - aspect) < 0.01;
     },
     doodle.width / doodle.height,
   );
@@ -705,9 +705,9 @@ async function shootTop(browser, url, { viewport, touch }) {
   );
   await withFixedFont(page, async () => {
     await expect(`a first drawing that fills the room (${doodle.width}x${doodle.height})`, () => {
-      const canvas = document.querySelector(".p2d-app-canvas");
-      const stage = canvas.parentElement.getBoundingClientRect();
-      const box = canvas.getBoundingClientRect();
+      const paper = document.querySelector(".p2d-app-paper");
+      const stage = paper.parentElement.getBoundingClientRect();
+      const box = paper.getBoundingClientRect();
       return box.width * box.height > stage.width * stage.height * 0.6;
     });
     await expect(
