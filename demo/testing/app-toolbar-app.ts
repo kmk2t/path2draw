@@ -1,6 +1,7 @@
 import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
 import { afterEach } from "vitest";
 import { frames } from "./page.ts";
+import { paperBox } from "./paper.ts";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -31,7 +32,7 @@ export async function stroke(
   canvas: HTMLCanvasElement,
   points: readonly (readonly [number, number])[],
 ): Promise<void> {
-  const box = canvas.getBoundingClientRect();
+  const box = paperBox(canvas);
   const at = (type: string, [x, y]: readonly [number, number]) =>
     canvas.dispatchEvent(
       new PointerEvent(type, {

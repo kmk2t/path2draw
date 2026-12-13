@@ -112,7 +112,8 @@ export interface ZoomGestures {
  * - Ctrl or ⌘ + wheel, and a pinch on a trackpad, zoom in and out around the pointer.
  * - While the view shows part of the drawing (zoomed in, or the drawing extends beyond the canvas
  *   with `fit: "width"` or `fit: { width }`), the wheel scrolls the view (Shift + wheel sideways).
- *   Otherwise the wheel scrolls the page as usual.
+ *   It stops at the edges of the drawing, also when `panMargin` lets the other gestures go
+ *   further. Otherwise the wheel scrolls the page as usual.
  * - Dragging with the middle button, or with Space held down, scrolls the view. Space is taken
  *   only while the pointer is over the canvas or the canvas has focus.
  * - Two fingers pinch to zoom and move to scroll. A line the first finger started is cancelled,
@@ -314,6 +315,30 @@ export interface DrawOptions {
   /** Upper limit for `devicePixelRatio` when sizing the canvas bitmap (a positive finite number). Default 3 */
   maxPixelRatio?: number;
   /**
+   * How far the view may be scrolled past the edges of the drawing: a number from 0 to 1. Default:
+   * none, so the view never leaves the drawing, and a drawing smaller than the view sits at the
+   * left or top.
+   *
+   * @remarks
+   * It is for a canvas that is larger than the drawing and shows it like a sheet of paper on a
+   * desk, with `fit: { width }`. With a number, on each axis:
+   *
+   * - A drawing smaller than the view starts in the middle of the canvas instead of at the left or
+   *   top (also with 0).
+   * - {@link Drawing.panBy}, {@link Drawing.zoomAt}, two fingers, and a drag with the middle
+   *   button or with Space held down may move the view past each edge of the drawing by this
+   *   fraction of the view or of the drawing, whichever is shorter. With 0.5, an edge of the
+   *   drawing can come to the middle of the canvas and no further, so part of the drawing is
+   *   always in view. With 0, a drawing smaller than the view stays in the middle.
+   * - The wheel of {@link zoomGestures} still stops at the edges of the drawing.
+   *
+   * Until the view is zoomed or scrolled, it follows the canvas: when the canvas is resized or
+   * {@link Drawing.fit} is set, the drawing is put back where it starts (in the middle, when it is
+   * smaller). {@link Drawing.resetView} goes back to that state. Nothing is drawn outside the
+   * drawing but the frame and the handles of the selected shape.
+   */
+  panMargin?: number;
+  /**
    * Called on each redraw after the background and before the shapes, with a context in drawing
    * coordinates (zoomed and scrolled with the shapes). Use it to put a picture under the lines.
    *
@@ -402,8 +427,8 @@ export interface Drawing extends EventTarget {
    *   ratio of the drawing, or it looks stretched (`draw` warns once).
    * - `{ width }`: the canvas shows this many drawing units across, with the same scale in both
    *   directions. Scroll any part that extends beyond the canvas with `panBy` (or the wheel and two
-   *   fingers of `zoomGestures`). A smaller drawing sits at the left or top on that axis, with
-   *   nothing drawn outside it.
+   *   fingers of `zoomGestures`). A smaller drawing sits at the left or top on that axis (in the
+   *   middle with {@link DrawOptions.panMargin}), with nothing drawn outside it.
    * - `"width"`: shorthand for `{ width: drawing.width }`. Use it for a long page, such as a
    *   full-page screenshot, on a canvas of the size of the screen.
    *
@@ -442,7 +467,8 @@ export interface Drawing extends EventTarget {
   readonly maxZoom: number;
   /**
    * Zooms so that the drawing point (`x`, `y`) stays at the same place on the canvas, as far as
-   * the view can go: it never shows anything outside the drawing.
+   * the view can go: it never shows anything outside the drawing, unless
+   * {@link DrawOptions.panMargin} lets it.
    *
    * @throws `TypeError` if `zoom`, `x` or `y` is not a number
    * @throws `RangeError` if `zoom`, `x` or `y` is not a finite number
@@ -450,13 +476,21 @@ export interface Drawing extends EventTarget {
   zoomAt(zoom: number, x: number, y: number): void;
   /**
    * Scrolls the view by CSS pixels, as `window.scrollBy` does: a positive `dx` shows more of the
-   * right side. It stops at the edges of the drawing. At zoom 1, it scrolls on any axis where the
-   * drawing extends beyond the view set by {@link Drawing.fit}.
+   * right side. It stops at the edges of the drawing, or past them by
+   * {@link DrawOptions.panMargin}. At zoom 1, it scrolls on any axis where the drawing extends
+   * beyond the view set by {@link Drawing.fit}.
    *
    * @throws `TypeError` if `dx` or `dy` is not a number
    * @throws `RangeError` if `dx` or `dy` is not a finite number
    */
   panBy(dx: number, dy: number): void;
+  /**
+   * Puts the view back where it starts: zoom 1, scrolled to the left and top (a drawing smaller
+   * than the view is in the middle with {@link DrawOptions.panMargin}). It fires a `"zoom"` event
+   * if the zoom or the place changed. With `panMargin`, the view then follows the canvas again
+   * until it is zoomed or scrolled.
+   */
+  resetView(): void;
   /** `true` while a drag is in progress */
   readonly active: boolean;
   /** The width of the drawing, in drawing units */
@@ -820,14 +854,15 @@ export interface Drawing extends EventTarget {
  *   such as {@link Drawing.fit}); no `width` or `height`, no `data` and a canvas with no CSS size;
  *   a non-number passed to {@link Drawing.zoom}, {@link Drawing.zoomAt} or {@link Drawing.panBy}.
  * - `RangeError`: a numeric or length option out of range (`width`, `height`, `lineWidth`,
- *   `color`, `fill`, `historyLimit`, `maxPixelRatio`, `maxZoom`, `zoomGestures`, tool options); a
+ *   `color`, `fill`, `historyLimit`, `maxPixelRatio`, `maxZoom`, `panMargin`, `zoomGestures`, tool
+ *   options); a
  *   `NaN` or infinite number passed to `zoom`, `zoomAt` or `panBy`; {@link Drawing.update} with a
  *   `transform` that rotates, skews, flips or stretches.
  *
  * @throws `TypeError` if `width` or `height` is left out, there is no `data`, and the canvas
  * has no CSS size (it is not in the document, or it is hidden), or if any option has the wrong type
  * @throws `RangeError` if `width`, `height`, `background`, `color`, `fill`, `lineWidth`,
- * `historyLimit`, `maxPixelRatio` or `maxZoom` is out of range
+ * `historyLimit`, `maxPixelRatio`, `maxZoom` or `panMargin` is out of range
  * @throws {@link ValidationError} if `data` is not a saved drawing. Its `issues` say what is wrong,
  * and where. Nothing has been done to the canvas then
  * @throws `Error` if `canvas` already has an active drawing (call {@link Drawing.destroy} first)
@@ -1470,13 +1505,15 @@ export interface ExportedFile {
  *   in a dialog, cancel. Enter (on the canvas or the page): end the line being drawn.
  * - P, L, R, Shift + R, O: Pen, Line, Rect, Rounded rect, Ellipse. E, Shift + E, V, A: Eraser, Part
  *   eraser, Move, Edit. The keys of the tools change the face of a slot as well.
- * - `+` or `=`, `-`, `0`: zoom in, zoom out (1.25 times each), back to 100%.
+ * - `+` or `=`, `-`, `0`: zoom in, zoom out (1.25 times each), back to 100% with the paper where
+ *   it started.
  * - `]`, `[`: the selected shape 1.1 times bigger, smaller (around its center). Each press is one
  *   step of Undo.
  * - Arrow keys (Shift: 10 times as far): the selected shape moves 1 unit; with nothing selected,
- *   the view scrolls 50px.
+ *   the view scrolls 50px while it is zoomed in or the paper is bigger than the room (otherwise
+ *   the page scrolls). They stop at the edges of the paper.
  * - PageUp, PageDown, Home, End: scroll vertically while the app shows part of a long or big
- *   drawing (see `fit` and `scrollBeyond`).
+ *   drawing (see `fit` and `scrollBeyond`), as far as the top and the bottom of the paper.
  *
  * The keys do nothing while a text field, a select or an editable element has the focus, and
  * while {@link DrawingApp.disabled} is true. The arrow keys and Enter work while the focus is on
@@ -1622,17 +1659,28 @@ export interface DrawingAppOptions {
   layers?: boolean;
   /**
    * False leaves out the zoom bar, the keys that zoom (`+`, `-`, `0`) and the gestures (pinch,
-   * Ctrl or ⌘ + wheel, two-finger scrolling). The keys that resize and move the selected shape
-   * stay. The default is true.
+   * Ctrl or ⌘ + wheel, moving the paper with two fingers). The paper then stays where it is. The
+   * keys that resize and move the selected shape stay. The default is true.
    *
    * @remarks
-   * The zoom bar is a small bar over the corner of the canvas (bottom right; top right when the
-   * app is narrower than 640px): **−**, the zoom (press it to go back to 100%) and **+**. Each
-   * press is 1.25 times, around the middle of the view; the zoom goes from 100% to 800%. The zoom
-   * is only the view: it is not saved, not exported and not an undo step. The app also turns on
-   * the gestures of {@link zoomGestures} (pinch, Ctrl or ⌘ + wheel, two-finger scrolling), and
-   * screen readers hear the zoom (`aria-live`). The scroll bars and the page keys of `fit` and
-   * `scrollBeyond` work with `zoom: false` too; the wheel and two fingers come with `zoom`.
+   * The canvas is the whole room of the app, with the paper on it like a sheet on a desk. Two
+   * fingers anywhere in the room, on the paper or beside it, move the paper and pinch to zoom,
+   * also at 100% and when the whole paper is in view; one finger draws, also when it starts beside
+   * the paper (only what is on the paper shows). A line the first finger started is cancelled when
+   * the second finger arrives. The paper moves until one of its edges is in the middle of the
+   * room, so part of it is always in view. Zoomed in, the drawing fills the room. Dragging with
+   * the middle button, or with Space held down, moves the paper too; the wheel and the keys
+   * scroll only while there is more of the paper than the room shows, and stop at its edges.
+   *
+   * The zoom bar is a small bar over a corner of the room (bottom right; top right when the app
+   * is narrower than 640px): **−**, the zoom and **+**. Pressing the zoom puts the view back
+   * where it starts: 100%, with the paper where it was, also when only the paper was moved; the
+   * `0` key does the same. Each press of **−** and **+** is 1.25 times, around the middle of the
+   * view; the zoom goes from 100% to 800%. The zoom and the place of the paper are only the view:
+   * they are not saved, not exported and not an undo step. The gestures are those of
+   * {@link zoomGestures}, and screen readers hear the zoom (`aria-live`). The scroll bars and the
+   * page keys of `fit` and `scrollBeyond` work with `zoom: false` too; the wheel and two fingers
+   * come with `zoom`.
    */
   zoom?: boolean;
   /**
@@ -1764,19 +1812,23 @@ export interface DrawingAppOptions {
    */
   backgroundImage?: CanvasImageSource;
   /**
-   * How the drawing fits the room of the canvas.
+   * How the drawing fits the room of the canvas at 100%.
    *
    * @remarks
-   * - `"contain"` (the default): the whole drawing, as large as the room lets it be.
-   * - `"width"`: the width of the drawing, one CSS pixel per drawing unit or narrower, and as tall
-   *   as the room. A taller drawing scrolls up and down: the wheel, two fingers, the scroll bar at
-   *   the right, PageUp, PageDown, Home and End. For a long page, such as a full-page screenshot.
+   * - `"contain"` (the default): the whole drawing, as large as the room lets it be, in the
+   *   middle of the room.
+   * - `"width"`: the width of the drawing, one CSS pixel per drawing unit or narrower. A taller
+   *   drawing starts at its top and scrolls up and down: the wheel, two fingers, the scroll bar
+   *   at the right of the room, PageUp, PageDown, Home and End. For a long page, such as a
+   *   full-page screenshot.
    * - `"auto"`: `"width"` when the whole drawing would be narrower than 45% of the room, and
    *   `"contain"` otherwise. It chooses again when the room changes size (a window resized or a
    *   phone turned), and keeps the drawing and Undo.
    *
-   * 100% on the zoom bar is the drawing as it fits. The scroll bar and the page keys work with
-   * `zoom: false` too.
+   * 100% on the zoom bar is the drawing as it fits. Until the view is zoomed or moved, the paper
+   * is put back where it starts when the room changes size. The scroll bar and the page keys
+   * work with `zoom: false` too. `app.drawing.fit` is `{ width }` for every fit: the number of
+   * drawing units the room shows across at 100%.
    */
   fit?: "contain" | "width" | "auto";
   /**
@@ -1788,7 +1840,7 @@ export interface DrawingAppOptions {
    * Both dimensions must be finite numbers greater than zero. Use with the default `fit: "contain"`.
    * It recalculates when the room resizes, keeping the drawing, Undo and zoom. For example `{ width: 960, height: 1280 }`. If the whole drawing fits at the scale of the
    * reference size, the app shows the whole drawing as usual. Scroll by dragging the scroll bars
-   * at the right and bottom of the paper, with the wheel (Shift + wheel goes sideways), or with two
+   * at the right and bottom of the room, with the wheel (Shift + wheel goes sideways), or with two
    * fingers on the canvas; one finger on the canvas draws. With the canvas or app focused, the arrow
    * keys with no shape selected, PageUp, PageDown, Home and End scroll vertically. The bars and
    * page keys also work with `zoom: false`, and Tab can focus the canvas for keyboard scrolling.
@@ -1826,6 +1878,10 @@ export interface DrawingApp {
    * The drawing of path2draw on the canvas: `toJSON()`, `toSVG()`, `toBlob()`, `undo()`, events…
    *
    * @remarks
+   * The canvas is the whole room of the app and the drawing is the paper on it, so its
+   * {@link Drawing.fit} is always `{ width }` (the app sets it from its own `fit`), and
+   * {@link Drawing.pointOf} gives a point outside the drawing for a place beside the paper.
+   *
    * To send the drawing once instead of after every change (a form, a "Done" button), read it when
    * you need it: `app.drawing.toJSON()`, `app.drawing.toSVG()` or `await app.drawing.toBlob()`, and
    * set {@link DrawingApp.disabled} to `true` while it is on its way.
@@ -1885,8 +1941,9 @@ export interface DrawingApp {
  *   of shapes in a column on the right. The list of shapes starts closed and opens over the canvas
  *   from the right. The app marks this with `data-p2d-low` on its root.
  *
- * The canvas keeps the aspect ratio of the drawing inside the room it has. "Draw here" shows while
- * the drawing is empty. The app keeps clear of the notch of a phone on its sides and at the bottom
+ * The canvas fills the room it has, and the paper keeps the aspect ratio of the drawing in the
+ * middle of it, on a desk of another color; see `zoom` for how the paper moves. "Draw here" shows
+ * while the drawing is empty. The app keeps clear of the notch of a phone on its sides and at the bottom
  * (`env(safe-area-inset-*)`); a page that reaches under the notch (`viewport-fit=cover`) keeps
  * clear of it at the top itself.
  *

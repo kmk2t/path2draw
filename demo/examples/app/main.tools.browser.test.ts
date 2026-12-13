@@ -2,7 +2,7 @@ import { lineTool, penTool } from "path2draw";
 import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import { drawLine, fire, key, setup } from "../../testing/app-main-mount.ts";
+import { drawLine, fire, frames, key, setup } from "../../testing/app-main-mount.ts";
 import { later } from "../../testing/ui.ts";
 
 const shapesOf = (data: unknown) =>
@@ -168,6 +168,8 @@ describe("the line tool of the app", () => {
 });
 
 describe("an ellipse and a rounded rectangle with the other tools", () => {
+  const theAppFitsTheRoomThatTheFirstRowOfTheListMadeNarrower = frames;
+
   function mount(shapeKey: KeyboardEventInit) {
     const { app, canvas } = setup();
     const { width, height } = app.drawing;
@@ -204,8 +206,9 @@ describe("an ellipse and a rounded rectangle with the other tools", () => {
 
   for (const { name, shapeKey, edge, handleless } of SHAPES) {
     describe(name, () => {
-      it("moves with the move tool, and its path data stays the same", () => {
+      it("moves with the move tool, and its path data stays the same", async () => {
         const { canvas, drag, d, d0, moved } = mount(shapeKey);
+        await theAppFitsTheRoomThatTheFirstRowOfTheListMadeNarrower();
         key(canvas, { key: "v" });
         drag([
           [edge[0], edge[1]],

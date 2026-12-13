@@ -1310,20 +1310,49 @@
     container-type: size;
   }
 
-  .p2d-app-canvas,
-  .p2d-app-hint {
-    grid-area: 1 / 1;
+  .p2d-app-canvas {
+    width: 100cqw;
+    height: 100cqh;
+    border-radius: var(--_p2d-radius);
+    cursor: crosshair;
   }
 
-  .p2d-app-canvas {
-    width: min(100cqw, 100cqh * var(--_p2d-aspect, 1));
-    aspect-ratio: var(--_p2d-aspect, auto);
+  .p2d-app-paper {
+    --_p2d-shadow-reach: 24px;
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+
+  .p2d-app-paper::before,
+  .p2d-app-paper::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .p2d-app-paper::before {
+    --_p2d-round:
+      transparent calc(var(--_p2d-radius) - 0.5px),
+      var(--_p2d-desk) calc(var(--_p2d-radius) + 0.5px);
+    background:
+      radial-gradient(circle at 100% 100%, var(--_p2d-round)) 0 0,
+      radial-gradient(circle at 0 100%, var(--_p2d-round)) 100% 0,
+      radial-gradient(circle at 100% 0, var(--_p2d-round)) 0 100%,
+      radial-gradient(circle at 0 0, var(--_p2d-round)) 100% 100%;
+    background-repeat: no-repeat;
+    background-size: var(--_p2d-radius) var(--_p2d-radius);
+    clip-path: var(--_p2d-room, none);
+  }
+
+  .p2d-app-paper::after {
     border-radius: var(--_p2d-radius);
     box-shadow:
       0 0 0 1px color-mix(in srgb, var(--_p2d-fg) 16%, transparent),
       0 1px 3px rgb(0 0 0 / 12%),
       0 4px 16px rgb(0 0 0 / 10%);
-    cursor: crosshair;
   }
 
   .p2d-app-canvas:is([data-tool="eraser"], [data-tool="partEraser"]) {
@@ -1349,12 +1378,10 @@
   }
 
   .p2d-zoom {
-    --_p2d-paper-width: min(100cqw, 100cqh * var(--_p2d-aspect, 1));
-    --_p2d-paper-height: calc(var(--_p2d-paper-width) / var(--_p2d-aspect, 1));
     position: absolute;
     z-index: 1;
-    right: calc((100cqw - var(--_p2d-paper-width)) / 2 + 8px);
-    bottom: calc((100cqh - var(--_p2d-paper-height)) / 2 + var(--_p2d-bottom-gap, 8px));
+    right: 8px;
+    bottom: var(--_p2d-bottom-gap, 8px);
     display: flex;
     gap: 1px;
     overflow: hidden;
@@ -1364,35 +1391,13 @@
     box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
   }
 
-  .p2d-app-stage[data-p2d-fit="width"] > .p2d-app-canvas {
-    width: min(100cqw, var(--_p2d-paper-max, 100cqw));
-    height: 100cqh;
-    aspect-ratio: auto;
-  }
-
-  .p2d-app-stage[data-p2d-fit="width"] > :is(.p2d-zoom, .p2d-notice, .p2d-scroll) {
-    --_p2d-paper-width: min(100cqw, var(--_p2d-paper-max, 100cqw));
-    --_p2d-paper-height: 100cqh;
-  }
-
-  .p2d-app-stage[data-p2d-fit="scroll"] > .p2d-app-canvas {
-    width: var(--_p2d-box-width);
-    height: var(--_p2d-box-height);
-    aspect-ratio: auto;
-  }
-
   .p2d-app-stage[data-p2d-fit="scroll"] > .p2d-app-canvas:focus-visible {
     outline: 2px solid var(--_p2d-accent);
     outline-offset: -2px;
   }
 
-  .p2d-app-stage[data-p2d-fit="scroll"] > :is(.p2d-zoom, .p2d-notice, .p2d-scroll) {
-    --_p2d-paper-width: var(--_p2d-box-width);
-    --_p2d-paper-height: var(--_p2d-box-height);
-  }
-
   .p2d-app-stage:is([data-p2d-fit="width"], [data-p2d-fit="scroll"]) > .p2d-zoom {
-    right: calc((100cqw - var(--_p2d-paper-width)) / 2 + 24px);
+    right: 24px;
   }
 
   .p2d-app-stage[data-p2d-scroll-x] {
@@ -1408,20 +1413,20 @@
   }
 
   .p2d-scroll[data-axis="y"] {
-    top: calc((100cqh - var(--_p2d-paper-height)) / 2 + 4px);
-    right: calc((100cqw - var(--_p2d-paper-width)) / 2 + 4px);
-    bottom: calc((100cqh - var(--_p2d-paper-height)) / 2 + 4px);
+    top: 4px;
+    right: 4px;
+    bottom: 4px;
     width: 12px;
   }
 
   .p2d-app-stage[data-p2d-fit="scroll"] > .p2d-scroll[data-axis="y"] {
-    bottom: calc((100cqh - var(--_p2d-paper-height)) / 2 + 20px);
+    bottom: 20px;
   }
 
   .p2d-scroll[data-axis="x"] {
-    right: calc((100cqw - var(--_p2d-paper-width)) / 2 + 20px);
-    bottom: calc((100cqh - var(--_p2d-paper-height)) / 2 + 4px);
-    left: calc((100cqw - var(--_p2d-paper-width)) / 2 + 4px);
+    right: 20px;
+    bottom: 4px;
+    left: 4px;
     height: 12px;
   }
 
@@ -1444,7 +1449,7 @@
     }
 
     .p2d-app-stage[data-p2d-fit="scroll"][data-p2d-scroll-y] > .p2d-zoom {
-      right: calc((100cqw - var(--_p2d-paper-width)) / 2 + 36px);
+      right: 36px;
     }
 
     .p2d-app-stage[data-p2d-scroll-x] {
@@ -1489,13 +1494,11 @@
   }
 
   .p2d-notice {
-    --_p2d-paper-width: min(100cqw, 100cqh * var(--_p2d-aspect, 1));
-    --_p2d-paper-height: calc(var(--_p2d-paper-width) / var(--_p2d-aspect, 1));
     position: absolute;
     z-index: 1;
     left: 50%;
-    bottom: calc((100cqh - var(--_p2d-paper-height)) / 2 + var(--_p2d-bottom-gap, 8px));
-    max-width: calc(var(--_p2d-paper-width) - 16px);
+    bottom: var(--_p2d-bottom-gap, 8px);
+    max-width: calc(100cqw - 16px);
     transform: translateX(-50%);
   }
 
@@ -1523,14 +1526,14 @@
 
   @container p2d-app (width < 640px) {
     .p2d-zoom {
-      top: calc((100cqh - var(--_p2d-paper-height)) / 2 + 8px);
+      top: 8px;
       bottom: auto;
     }
   }
 
   @container p2d-app (width >= 640px) {
     .p2d-notice {
-      left: calc((100cqw - var(--_p2d-paper-width)) / 2 + 8px);
+      left: 8px;
       transform: none;
     }
   }
@@ -1954,6 +1957,10 @@
   }
 
   @media (forced-colors: active) {
+    .p2d-app-paper::before {
+      --_p2d-desk: Canvas;
+    }
+
     .p2d-radio:checked + .p2d-tool-face {
       border-color: Highlight;
       background: Highlight;
@@ -2064,7 +2071,7 @@
       }
     }
 
-    .p2d-app-canvas {
+    .p2d-app-paper::after {
       box-shadow:
         0 0 0 1px var(--_p2d-border),
         0 1px 3px rgb(0 0 0 / 12%),

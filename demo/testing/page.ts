@@ -1,5 +1,6 @@
 import { afterEach, vi } from "vitest";
 import "../examples/page.css";
+import { paperBox, paperInBitmap } from "./paper.ts";
 
 const DRAWING_WIDTH = 800;
 const DRAWING_HEIGHT = 600;
@@ -47,7 +48,7 @@ export function fire(
   init: PointerEventInit = {},
   size: { width: number; height: number } = { width: DRAWING_WIDTH, height: DRAWING_HEIGHT },
 ): void {
-  const rect = canvas.getBoundingClientRect();
+  const rect = paperBox(canvas);
   canvas.dispatchEvent(
     new PointerEvent(type, {
       bubbles: true,
@@ -87,10 +88,11 @@ const SAMPLE_REACH = 4;
 
 export function around(canvas: HTMLCanvasElement, x: number, y: number): Rgba[] {
   const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
-  const pixelsPerUnit = canvas.width / DRAWING_WIDTH;
+  const paper = paperInBitmap(canvas);
+  const pixelsPerUnit = paper.width / DRAWING_WIDTH;
   const size = Math.round(2 * SAMPLE_REACH * pixelsPerUnit);
-  const left = Math.round((x - SAMPLE_REACH) * pixelsPerUnit);
-  const top = Math.round((y - SAMPLE_REACH) * pixelsPerUnit);
+  const left = Math.round(paper.left + (x - SAMPLE_REACH) * pixelsPerUnit);
+  const top = Math.round(paper.top + (y - SAMPLE_REACH) * pixelsPerUnit);
   const { data } = ctx.getImageData(left, top, size, size);
   const pixels: Rgba[] = [];
   for (let i = 0; i < data.length; i += 4) {
@@ -107,9 +109,10 @@ export const isWhite = (canvas: HTMLCanvasElement, x: number, y: number) =>
 
 export function pixel(canvas: HTMLCanvasElement, fx: number, fy: number) {
   const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
+  const paper = paperInBitmap(canvas);
   const [r, g, b, a] = ctx.getImageData(
-    Math.round(canvas.width * fx),
-    Math.round(canvas.height * fy),
+    Math.round(paper.left + paper.width * fx),
+    Math.round(paper.top + paper.height * fy),
     1,
     1,
   ).data as unknown as [number, number, number, number];

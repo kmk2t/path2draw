@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { drawAcross, exportAs, red } from "../../testing/app-pages.ts";
 import { stubEncoder } from "../../testing/encoder.ts";
 import { appCanvas, frames, openPage, pixel } from "../../testing/page.ts";
+import { paperBox } from "../../testing/paper.ts";
 import html from "./index.html?raw";
 
 describe("the page annotate-image", () => {
@@ -11,7 +12,7 @@ describe("the page annotate-image", () => {
     await import("./main.ts");
     await frames();
     const canvas = appCanvas();
-    const box = canvas.getBoundingClientRect();
+    const box = paperBox(canvas);
     expect(box.width / box.height).toBeCloseTo(960 / 640, 1);
     const [r, g, b] = pixel(canvas, 0.5, 0.02);
     expect(b).toBeGreaterThan(200);
@@ -46,7 +47,7 @@ describe("mountDrawingApp with backgroundImage", () => {
     const container = mountOn(screenshot(), {});
     await frames();
     const canvas = appCanvas(container);
-    const box = canvas.getBoundingClientRect();
+    const box = paperBox(canvas);
     expect(box.width / box.height).toBeCloseTo(640 / 400, 1);
     expect(pixel(canvas, 0.5, 0.25)).toEqual([47, 158, 68, 255]);
     await drawAcross(canvas);

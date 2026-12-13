@@ -29,10 +29,10 @@ Types: [`AppTool`](path2draw-ui.md#apptool), [`DrawingApp`](path2draw-ui.md#draw
 
 | Page                                                   | Minified | Gzip  |
 | ------------------------------------------------------ | -------- | ----- |
-| `draw`, `penTool`, `eraserTool`                        | 56 kB    | 21 kB |
-| All seven tools                                        | 75 kB    | 29 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 194 kB   | 65 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 200 kB   | 67 kB |
+| `draw`, `penTool`, `eraserTool`                        | 58 kB    | 22 kB |
+| All seven tools                                        | 77 kB    | 29 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 196 kB   | 66 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 202 kB   | 68 kB |
 
 <!-- /generated:size-pages -->
 
@@ -49,4 +49,4 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 
 <!-- /generated:size-tools -->
 
-The app of `path2draw/ui` adds <!-- generated:size-app-added -->36 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so all nine are always in it.
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->37 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so all nine are always in it.

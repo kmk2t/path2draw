@@ -6,6 +6,15 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+- `path2draw/ui`: the canvas of the app is now the whole drawing area (the room), and the paper moves inside it. Two fingers move the paper and pinch to zoom anywhere in the room, on the paper or beside it, also at 100% and when the whole paper is in view; before, a finger beside the paper did not count, so the other finger drew a line, and two fingers beside the paper zoomed the page. The paper moves until one of its edges is in the middle of the room. One finger still draws, and a line may start beside the paper (only what is on the paper shows).
+- `path2draw/ui`: zoomed in, the drawing fills the room instead of staying inside the box the paper had at 100%.
+- `path2draw/ui`: the middle button of the zoom bar and the `0` key put the paper back where it started as well as the zoom back to 100%.
+- `path2draw/ui`: the zoom bar, the notice after Clear and the scroll bars sit at the edges of the room, not of the paper, so they stay in place while the paper moves. The wheel, the arrow keys, PageUp, PageDown, Home, End and the scroll bars work when they did before and still stop at the edges of the paper.
+- `path2draw/ui`: `app.drawing.fit` is `{ width }` for every `fit` of the app (it was `"contain"` or `"width"` for those fits), and `app.drawing.pointOf` gives a point outside the drawing for a place beside the paper. The canvas element (`.p2d-app-canvas`) is as large as the room; the box of the paper is `.p2d-app-paper`.
+- `path2draw`: `draw` takes `panMargin`, a number from 0 to 1, for a canvas that is larger than the drawing (with `fit: { width }`): a drawing smaller than the view starts in the middle of the canvas, and `panBy`, `zoomAt`, two fingers and a drag with the middle button or with Space may move the view past the edges of the drawing by that fraction (with 0.5, until an edge of the drawing is in the middle of the canvas). The wheel still stops at the edges of the drawing. Without it nothing changes.
+- `path2draw`: `drawing.resetView()` puts the view back where it starts: zoom 1 and the first scroll position.
+- `path2draw`: with `fit: "width"` or `fit: { width }`, the frame and the handles of the selected shape are drawn outside the drawing too, so a shape that extends beyond an edge can be grabbed there. The shapes are still cut at the edge.
+
 ## [0.0.6] - 2026-12-13
 
 - `path2draw`: `draw` sizes the canvas bitmap to the pixels the browser shows the canvas with, so a canvas whose CSS size has a fraction (such as 300.4px) or a device pixel ratio such as 1.25 or 2.625 no longer looks slightly stretched and blurred. Safari does not report that box, so there the bitmap is the fractional CSS size times the ratio, rounded.

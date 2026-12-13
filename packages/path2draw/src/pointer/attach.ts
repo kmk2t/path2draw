@@ -46,6 +46,7 @@ import {
   trackPointer,
   type View,
 } from "./track.ts";
+import { scrollOnDrawing, type ViewRange, viewRange } from "./view-range.ts";
 import type { ZoomGesturesFunction, ZoomGesturesParts } from "./zoom.ts";
 
 export type {
@@ -73,6 +74,7 @@ export type AttachDrawingToStoreOptions = Pick<
   | "maxZoom"
   | "fit"
   | "maxPixelRatio"
+  | "panMargin"
   | "beforeDraw"
   | "afterDraw"
 >;
@@ -91,6 +93,7 @@ interface DrawingParts {
   maxZoom: number;
   view(): View;
   setView(zoom: number, x: number, y: number): void;
+  resetView(): void;
   shown(): { width: number; height: number };
   getFit(): Fit;
   setFit(fit: Fit): void;
@@ -203,6 +206,9 @@ class DrawingImpl extends EventTarget implements Drawing {
     const { zoom, x, y } = this.#parts.view();
     const units = this.#parts.unitsPerPixel();
     if (units.x > 0 && units.y > 0) this.#parts.setView(zoom, x + dx * units.x, y + dy * units.y);
+  }
+  resetView(): void {
+    this.#parts.resetView();
   }
   get active(): boolean {
     return this.#parts.isActive();
@@ -421,6 +427,16 @@ function checkMaxZoom(member: string, value: unknown): number {
   return value;
 }
 
+function checkPanMargin(value: unknown): number {
+  if (typeof value !== "number") {
+    throw new TypeError("draw: panMargin: pass a number");
+  }
+  if (!(value >= 0 && value <= 1)) {
+    throw new RangeError("draw: panMargin: pass a number from 0 to 1");
+  }
+  return value;
+}
+
 function checkScaleAndMove(transform: DOMMatrix2DInit): Matrix {
   const m = fromDOMMatrix2DInit(transform);
   const [a, b, c, d] = m;
@@ -511,6 +527,7 @@ export function attachDrawingToStore(
     options.maxZoom === undefined
       ? Math.max(DEFAULT_MAX_ZOOM, gestureMax ?? DEFAULT_MAX_ZOOM)
       : checkMaxZoom("draw: maxZoom", options.maxZoom);
+  const panMargin = options.panMargin === undefined ? undefined : checkPanMargin(options.panMargin);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("draw: cannot get a 2d context");
 
@@ -592,6 +609,7 @@ export function attachDrawingToStore(
   let frame = 0;
   let destroyed = false;
   let zoomed: View = { zoom: 1, x: 0, y: 0 };
+  let viewNotMovedYet = true;
   let fit = checkFit("draw: fit", options.fit ?? "contain");
   let gestures: ZoomGesturesParts | null = null;
   const baseWidth = (width: number): number | undefined =>
@@ -622,6 +640,13 @@ export function attachDrawingToStore(
     const area = shown();
     return area.width < scene.width || area.height < scene.height;
   };
+  const wheelScrollsTheDrawing = (dx: number, dy: number): boolean => {
+    if (!scrollable()) return false;
+    const { zoom, x, y } = zoomed;
+    const units = unitsPerPixel();
+    if (units.x > 0 && units.y > 0) setView(zoom, x + dx * units.x, y + dy * units.y, true);
+    return true;
+  };
 
   const view = (): Scene => {
     const base = store.getScene();
@@ -647,38 +672,42 @@ export function attachDrawingToStore(
     const sy = base === undefined ? (canvas.height / scene.height) * zoom : sx;
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.save();
-    try {
-      ctx.setTransform(sx, 0, 0, sy, -x * sx, -y * sy);
-      if (base !== undefined) {
-        ctx.beginPath();
-        ctx.rect(0, 0, scene.width, scene.height);
-        ctx.clip();
-      }
-      paint(scene);
-    } finally {
-      ctx.restore();
-    }
-  };
-
-  const paint = (scene: Scene): void => {
-    clearScene(ctx, scene);
-    if (options.beforeDraw) {
+    const canvasShowsMoreThanTheDrawing = base !== undefined;
+    const paintPart = (clippedToTheDrawing: boolean, paint: () => void): void => {
       ctx.save();
       try {
-        options.beforeDraw(ctx);
+        if (clippedToTheDrawing && canvasShowsMoreThanTheDrawing) {
+          ctx.beginPath();
+          ctx.rect(0, 0, scene.width, scene.height);
+          ctx.clip();
+        }
+        paint();
       } finally {
         ctx.restore();
       }
-    }
-    drawShapes(ctx, scene, { cache });
-    cache.prune((id) => !!shapeWithId(id, scene));
+    };
+    const shapesStopAtTheEdge = true;
+    const frameAndHandlesCanBeGrabbedBeyondTheEdge = false;
     ctx.save();
     try {
-      if (tool) toolFunction(tool).overlay?.(ctx, scene, envSharedByEveryDragAndOverlay);
-      ctx.restore();
-      ctx.save();
-      options.afterDraw?.(ctx);
+      ctx.setTransform(sx, 0, 0, sy, -x * sx, -y * sy);
+      paintPart(shapesStopAtTheEdge, () => {
+        clearScene(ctx, scene);
+        if (options.beforeDraw) {
+          ctx.save();
+          try {
+            options.beforeDraw(ctx);
+          } finally {
+            ctx.restore();
+          }
+        }
+        drawShapes(ctx, scene, { cache });
+      });
+      cache.prune((id) => !!shapeWithId(id, scene));
+      paintPart(frameAndHandlesCanBeGrabbedBeyondTheEdge, () => {
+        if (tool) toolFunction(tool).overlay?.(ctx, scene, envSharedByEveryDragAndOverlay);
+      });
+      if (options.afterDraw) paintPart(shapesStopAtTheEdge, () => options.afterDraw?.(ctx));
     } finally {
       ctx.restore();
     }
@@ -769,24 +798,53 @@ export function attachDrawingToStore(
       if (after.width !== shownWidth || after.height !== shownHeight) pin(shownWidth, shownHeight);
       drawNow();
     }
-    setView(zoomed.zoom, zoomed.x, zoomed.y);
+    placeViewAfterCanvasOrFitChanged();
     warnAspect(store.getScene());
   };
 
-  const setView = (zoom: number, x: number, y: number, force = false): void => {
-    if (destroyed) return;
-    const { width, height } = store.getScene();
-    const area = shown(zoom);
-    const next = {
-      zoom,
-      x: Math.max(0, Math.min(width - area.width, x)),
-      y: Math.max(0, Math.min(height - area.height, y)),
-    };
-    const same = next.zoom === zoomed.zoom && next.x === zoomed.x && next.y === zoomed.y;
-    if (same && !force) return;
-    zoomed = next;
+  const show = (zoom: number, x: number, y: number, force = false): boolean => {
+    const same = zoom === zoomed.zoom && x === zoomed.x && y === zoomed.y;
+    if (same && !force) return false;
+    zoomed = { zoom, x, y };
     schedule();
     drawing.dispatchEvent(new Event("zoom"));
+    return !same;
+  };
+
+  const rangesAt = (zoom: number): { x: ViewRange; y: ViewRange } => {
+    const { width, height } = store.getScene();
+    const area = shown(zoom);
+    return {
+      x: viewRange(area.width, width, panMargin),
+      y: viewRange(area.height, height, panMargin),
+    };
+  };
+
+  const within = ({ lo, hi }: ViewRange, at: number): number => Math.max(lo, Math.min(hi, at));
+
+  const setView = (zoom: number, x: number, y: number, onTheDrawing = false): void => {
+    if (destroyed) return;
+    let next: { x: number; y: number };
+    if (onTheDrawing) {
+      const { width, height } = store.getScene();
+      const area = shown(zoom);
+      next = {
+        x: scrollOnDrawing(x, zoomed.x, area.width, width, panMargin),
+        y: scrollOnDrawing(y, zoomed.y, area.height, height, panMargin),
+      };
+    } else {
+      const range = rangesAt(zoom);
+      next = { x: within(range.x, x), y: within(range.y, y) };
+    }
+    if (show(zoom, next.x, next.y)) viewNotMovedYet = false;
+  };
+
+  const placeViewAfterCanvasOrFitChanged = (force = false): void => {
+    if (destroyed) return;
+    const { zoom, x, y } = zoomed;
+    const range = rangesAt(zoom);
+    if (viewNotMovedYet) show(zoom, range.x.home, range.y.home, force);
+    else show(zoom, within(range.x, x), within(range.y, y), force);
   };
 
   const tracker = trackPointer(canvas, {
@@ -864,8 +922,14 @@ export function attachDrawingToStore(
       )
         return;
       fit = next;
-      setView(zoomed.zoom, zoomed.x, zoomed.y, true);
+      placeViewAfterCanvasOrFitChanged(true);
       warnAspect(store.getScene());
+    },
+    resetView() {
+      if (destroyed) return;
+      viewNotMovedYet = true;
+      const range = rangesAt(1);
+      show(1, range.x.home, range.y.home);
     },
     unitsPerPixel,
     setTool(next) {
@@ -1109,7 +1173,7 @@ export function attachDrawingToStore(
       drawing,
       tracker.cancel,
       { ...envSharedByEveryDragAndOverlay, setDraft },
-      scrollable,
+      wheelScrollsTheDrawing,
     );
   }
   attachedCanvases.add(canvas);

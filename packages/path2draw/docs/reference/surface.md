@@ -185,6 +185,7 @@ path2draw:DrawOptions.historyLimit property?: number
 path2draw:DrawOptions.lineWidth property?: number
 path2draw:DrawOptions.maxPixelRatio property?: number
 path2draw:DrawOptions.maxZoom property?: number
+path2draw:DrawOptions.panMargin property?: number
 path2draw:DrawOptions.tool property?: Tool | null
 path2draw:DrawOptions.width property?: number
 path2draw:DrawOptions.zoom property?: ZoomGestures | null
@@ -284,6 +285,8 @@ path2draw:Drawing.reorder method
 path2draw:Drawing.reorder() returns: boolean
 path2draw:Drawing.reorder(1) param path: Path2D
 path2draw:Drawing.reorder(2) param index: number
+path2draw:Drawing.resetView method
+path2draw:Drawing.resetView() returns: void
 path2draw:Drawing.select method
 path2draw:Drawing.select() returns: boolean
 path2draw:Drawing.select(1) param path: Path2D | null

@@ -114,7 +114,8 @@ What it throws:
  such as [`Drawing.fit`](#drawingfit)); no `width` or `height`, no `data` and a canvas with no CSS size;
  a non-number passed to [`Drawing.zoom`](#drawingzoom), [`Drawing.zoomAt`](#drawingzoomat) or [`Drawing.panBy`](#drawingpanby).
 - `RangeError`: a numeric or length option out of range (`width`, `height`, `lineWidth`,
- `color`, `fill`, `historyLimit`, `maxPixelRatio`, `maxZoom`, `zoomGestures`, tool options); a
+ `color`, `fill`, `historyLimit`, `maxPixelRatio`, `maxZoom`, `panMargin`, `zoomGestures`, tool
+ options); a
  `NaN` or infinite number passed to `zoom`, `zoomAt` or `panBy`; [`Drawing.update`](#drawingupdate) with a
  `transform` that rotates, skews, flips or stretches.
 
@@ -123,7 +124,7 @@ What it throws:
 - `TypeError` if `width` or `height` is left out, there is no `data`, and the canvas
   has no CSS size (it is not in the document, or it is hidden), or if any option has the wrong type
 - `RangeError` if `width`, `height`, `background`, `color`, `fill`, `lineWidth`,
-  `historyLimit`, `maxPixelRatio` or `maxZoom` is out of range
+  `historyLimit`, `maxPixelRatio`, `maxZoom` or `panMargin` is out of range
 - [`ValidationError`](#validationerror) if `data` is not a saved drawing. Its `issues` say what is wrong,
   and where. Nothing has been done to the canvas then
 - `Error` if `canvas` already has an active drawing (call [`Drawing.destroy`](#drawingdestroy) first)
@@ -403,7 +404,8 @@ What the gestures do:
 - Ctrl or ⌘ + wheel, and a pinch on a trackpad, zoom in and out around the pointer.
 - While the view shows part of the drawing (zoomed in, or the drawing extends beyond the canvas
  with `fit: "width"` or `fit: { width }`), the wheel scrolls the view (Shift + wheel sideways).
- Otherwise the wheel scrolls the page as usual.
+ It stops at the edges of the drawing, also when `panMargin` lets the other gestures go
+ further. Otherwise the wheel scrolls the page as usual.
 - Dragging with the middle button, or with Space held down, scrolls the view. Space is taken
  only while the pointer is over the canvas or the canvas has focus.
 - Two fingers pinch to zoom and move to scroll. A line the first finger started is cancelled,
@@ -605,8 +607,8 @@ How the drawing fits the canvas at zoom 1.
  ratio of the drawing, or it looks stretched (`draw` warns once).
 - `{ width }`: the canvas shows this many drawing units across, with the same scale in both
  directions. Scroll any part that extends beyond the canvas with `panBy` (or the wheel and two
- fingers of `zoomGestures`). A smaller drawing sits at the left or top on that axis, with
- nothing drawn outside it.
+ fingers of `zoomGestures`). A smaller drawing sits at the left or top on that axis (in the
+ middle with [`DrawOptions.panMargin`](#drawoptionspanmargin)), with nothing drawn outside it.
 - `"width"`: shorthand for `{ width: drawing.width }`. Use it for a long page, such as a
  full-page screenshot, on a canvas of the size of the screen.
 
@@ -698,8 +700,9 @@ panBy(dx: number, dy: number): void;
 ```
 
 Scrolls the view by CSS pixels, as `window.scrollBy` does: a positive `dx` shows more of the
-right side. It stops at the edges of the drawing. At zoom 1, it scrolls on any axis where the
-drawing extends beyond the view set by [`Drawing.fit`](#drawingfit).
+right side. It stops at the edges of the drawing, or past them by
+[`DrawOptions.panMargin`](#drawoptionspanmargin). At zoom 1, it scrolls on any axis where the drawing extends
+beyond the view set by [`Drawing.fit`](#drawingfit).
 
 **Throws:**
 
@@ -824,6 +827,17 @@ If it is already there, nothing happens: no undo step and no `"change"` event.
 | `index` | Where it goes in `paths`: `0` is the bottom, `paths.length - 1` the top. A number out of that range goes to the nearest end. |
 
 **Returns:** `true` if the shape is in the drawing (also when it did not have to move), `false` if it is not
+
+#### `Drawing.resetView`
+
+```ts
+resetView(): void;
+```
+
+Puts the view back where it starts: zoom 1, scrolled to the left and top (a drawing smaller
+than the view is in the middle with [`DrawOptions.panMargin`](#drawoptionspanmargin)). It fires a `"zoom"` event
+if the zoom or the place changed. With `panMargin`, the view then follows the canvas again
+until it is zoomed or scrolled.
 
 #### `Drawing.select`
 
@@ -1033,7 +1047,8 @@ zoomAt(zoom: number, x: number, y: number): void;
 ```
 
 Zooms so that the drawing point (`x`, `y`) stays at the same place on the canvas, as far as
-the view can go: it never shows anything outside the drawing.
+the view can go: it never shows anything outside the drawing, unless
+[`DrawOptions.panMargin`](#drawoptionspanmargin) lets it.
 
 **Throws:**
 
@@ -1213,6 +1228,33 @@ maxZoom?: number;
 
 The largest zoom `drawing.zoom` and `drawing.zoomAt` allow (a finite number of at least 1).
 Default 8, or `zoomGestures({ max })` if that is larger and `maxZoom` is omitted
+
+#### `DrawOptions.panMargin`
+
+```ts
+panMargin?: number;
+```
+
+How far the view may be scrolled past the edges of the drawing: a number from 0 to 1. Default:
+none, so the view never leaves the drawing, and a drawing smaller than the view sits at the
+left or top.
+
+It is for a canvas that is larger than the drawing and shows it like a sheet of paper on a
+desk, with `fit: { width }`. With a number, on each axis:
+
+- A drawing smaller than the view starts in the middle of the canvas instead of at the left or
+ top (also with 0).
+- [`Drawing.panBy`](#drawingpanby), [`Drawing.zoomAt`](#drawingzoomat), two fingers, and a drag with the middle
+ button or with Space held down may move the view past each edge of the drawing by this
+ fraction of the view or of the drawing, whichever is shorter. With 0.5, an edge of the
+ drawing can come to the middle of the canvas and no further, so part of the drawing is
+ always in view. With 0, a drawing smaller than the view stays in the middle.
+- The wheel of [`zoomGestures`](#zoomgestures) still stops at the edges of the drawing.
+
+Until the view is zoomed or scrolled, it follows the canvas: when the canvas is resized or
+[`Drawing.fit`](#drawingfit) is set, the drawing is put back where it starts (in the middle, when it is
+smaller). [`Drawing.resetView`](#drawingresetview) goes back to that state. Nothing is drawn outside the
+drawing but the frame and the handles of the selected shape.
 
 #### `DrawOptions.tool`
 

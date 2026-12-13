@@ -246,7 +246,7 @@ describe("the app", () => {
       const stage = getComputedStyle(part(".p2d-app-stage")!).backgroundColor;
       const page = getComputedStyle(root).backgroundColor;
       expect(stage).not.toBe(page);
-      expect(getComputedStyle(part(".p2d-app-canvas")!).boxShadow).not.toBe("none");
+      expect(getComputedStyle(part(".p2d-app-paper")!, "::after").boxShadow).not.toBe("none");
     });
   });
 });

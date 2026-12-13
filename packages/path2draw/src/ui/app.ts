@@ -17,7 +17,7 @@ import { isLowAndWide, layOut, type Slot, watchRoom } from "./layout.ts";
 import { mountPaintButton } from "./paint.ts";
 import { mountPalette } from "./palette.ts";
 import { activeElementOf } from "./popup.ts";
-import { mountScrollBar } from "./scroll-bar.ts";
+import { mountScrollBar, type ScrollBar } from "./scroll-bar.ts";
 import { bindShortcuts } from "./shortcuts.ts";
 import css from "./style.css?inline";
 import { createSvgIcon } from "./svg.ts";
@@ -179,29 +179,57 @@ export function withImageSize(options: DrawingAppOptions): DrawingAppOptions {
 }
 
 const WIDTH_FITS_BELOW_THIS_SHARE_OF_THE_ROOM = 0.45;
+const MORE_THAN_ANY_ROUNDING_ERROR = 1 + 1e-9;
+const AN_EDGE_THIS_FAR_OUT_IS_OUTSIDE_THE_ROOM_CSS_PX = 0.5;
+const AS_FAR_AS_THE_SHADOW_REACHES = "calc(0px - var(--_p2d-shadow-reach))";
 
-function autoFit(stage: HTMLElement, width: number, height: number): "contain" | "width" {
-  const { clientWidth: roomWidth, clientHeight: roomHeight } = stage;
-  if (!(roomWidth > 0 && roomHeight > 0)) return "contain";
-  const whole = Math.min(roomWidth, (roomHeight * width) / height);
-  return whole < WIDTH_FITS_BELOW_THIS_SHARE_OF_THE_ROOM * roomWidth ? "width" : "contain";
+interface Size {
+  width: number;
+  height: number;
 }
 
-function fitBeyond(
-  stage: HTMLElement,
-  width: number,
-  height: number,
-  page: NonNullable<DrawingAppOptions["scrollBeyond"]>,
-): Drawing["fit"] {
-  const { clientWidth: roomWidth, clientHeight: roomHeight } = stage;
-  if (!(roomWidth > 0 && roomHeight > 0)) return "contain";
-  const scale = Math.min(roomWidth / page.width, roomHeight / page.height);
-  if (Math.min(roomWidth / width, roomHeight / height) >= scale) return "contain";
-  const boxWidth = Math.min(roomWidth, width * scale);
-  const boxHeight = Math.min(roomHeight, height * scale);
-  stage.style.setProperty("--_p2d-box-width", `${boxWidth}px`);
-  stage.style.setProperty("--_p2d-box-height", `${boxHeight}px`);
-  return { width: boxWidth / scale };
+interface RoomFit {
+  mode: "contain" | "width" | "scroll";
+  unitsAcrossTheRoomAtZoomOne: number;
+}
+
+function roomOf(stage: HTMLElement): Size | undefined {
+  const style = getComputedStyle(stage);
+  const width = Number.parseFloat(style.width);
+  const height = Number.parseFloat(style.height);
+  return width > 0 && height > 0 ? { width, height } : undefined;
+}
+
+function fitOf(
+  room: Size | undefined,
+  paper: Size,
+  fit: NonNullable<DrawingAppOptions["fit"]>,
+  page: DrawingAppOptions["scrollBeyond"],
+): RoomFit {
+  const showing = (mode: RoomFit["mode"], unitsAcrossTheRoomAtZoomOne: number): RoomFit => ({
+    mode,
+    unitsAcrossTheRoomAtZoomOne,
+  });
+  if (!room) return showing(fit === "width" ? "width" : "contain", paper.width);
+  const theHeightFitsWhenTheWidthDoes = (paper.width * room.height) / room.width >= paper.height;
+  // The wheel scrolls a paper that is taller than its view by any fraction, so the view is not
+  // left a rounding error shorter than the paper
+  const theWholePaper = theHeightFitsWhenTheWidthDoes
+    ? paper.width
+    : ((paper.height * room.width) / room.height) * MORE_THAN_ANY_ROUNDING_ERROR;
+  if (page) {
+    const scale = Math.min(room.width / page.width, room.height / page.height);
+    return Math.min(room.width / paper.width, room.height / paper.height) >= scale
+      ? showing("contain", theWholePaper)
+      : showing("scroll", room.width / scale);
+  }
+  const widthOfTheWholePaper = Math.min(room.width, (room.height * paper.width) / paper.height);
+  const wide =
+    fit === "width" ||
+    (fit === "auto" && widthOfTheWholePaper < WIDTH_FITS_BELOW_THIS_SHARE_OF_THE_ROOM * room.width);
+  return wide
+    ? showing("width", Math.max(paper.width, room.width))
+    : showing("contain", theWholePaper);
 }
 
 const EMPTY_PATHS: readonly Path2D[] = [];
@@ -363,9 +391,10 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
   const layout = layOut(root, "standard", (slot) => on[slot]);
   const stage = layout.box("stage");
   const canvas = element("canvas", "p2d-app-canvas", stage);
-  const hint = element("p", "p2d-app-hint", stage);
+  const shadowCornersAndHintOfThePaper = element("div", "p2d-app-paper", stage);
+  const hint = element("p", "p2d-app-hint", shadowCornersAndHintOfThePaper);
   canvas.hidden = true;
-  hint.setAttribute("aria-hidden", "true");
+  shadowCornersAndHintOfThePaper.setAttribute("aria-hidden", "true");
   container.append(root);
 
   let drawing: Drawing | undefined;
@@ -388,6 +417,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     const baseDrawOptions = {
       background,
       zoom: zoom ? zoomGestures() : null,
+      panMargin: zoom ? 0.5 : 0,
       ...(image && {
         beforeDraw(ctx: CanvasRenderingContext2D) {
           if (shown) paintPicture(ctx, image, shown.width, shown.height);
@@ -594,26 +624,24 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     }
 
     const fitTheRoom = (width: number, height: number): Drawing["fit"] => {
-      const next = scrollBeyond
-        ? fitBeyond(stage, width, height, scrollBeyond)
-        : fit === "auto"
-          ? autoFit(stage, width, height)
-          : fit;
-      const scrolling = typeof next === "object";
-      stage.dataset.p2dFit = scrolling ? "scroll" : next;
+      const { mode, unitsAcrossTheRoomAtZoomOne } = fitOf(
+        roomOf(stage),
+        { width, height },
+        fit,
+        scrollBeyond,
+      );
+      stage.dataset.p2dFit = mode;
       if (scrollBeyond && keys) {
-        if (scrolling) canvas.tabIndex = 0;
+        if (mode === "scroll") canvas.tabIndex = 0;
         else canvas.removeAttribute("tabindex");
       }
-      return next;
+      return { width: unitsAcrossTheRoomAtZoomOne };
     };
 
     if (deferred) {
       const room = stage.getBoundingClientRect();
       const width = options.width ?? (Math.round(room.width) || FALLBACK.width);
       const height = options.height ?? (Math.round(room.height) || FALLBACK.height);
-      stage.style.setProperty("--_p2d-aspect", String(width / height));
-      stage.style.setProperty("--_p2d-paper-max", `${width}px`);
       const nextFit = fitTheRoom(width, height);
       canvas.hidden = false;
       const pending = deferred.pending();
@@ -636,31 +664,64 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     }
 
     const mountedDrawing = drawing as Drawing;
+    const percent = (share: number) => `${share * 100}%`;
+    const followPaper = () => {
+      const box = canvas.getBoundingClientRect();
+      if (!(box.width > 0 && box.height > 0)) return;
+      const from = mountedDrawing.pointOf({ clientX: box.left, clientY: box.top });
+      const to = mountedDrawing.pointOf({ clientX: box.right, clientY: box.bottom });
+      const across = to.x - from.x;
+      const down = to.y - from.y;
+      if (!(across > 0 && down > 0)) return;
+      const x = -from.x / across;
+      const y = -from.y / down;
+      const width = mountedDrawing.width / across;
+      const height = mountedDrawing.height / down;
+      const { style } = shadowCornersAndHintOfThePaper;
+      style.left = percent(x);
+      style.top = percent(y);
+      style.width = percent(width);
+      style.height = percent(height);
+      const right = x + width - 1;
+      const bottom = y + height - 1;
+      const cutAtTheRoomOrKeepTheShadow = (beyondTheRoom: number, side: number, pixels: number) =>
+        beyondTheRoom * pixels > AN_EDGE_THIS_FAR_OUT_IS_OUTSIDE_THE_ROOM_CSS_PX
+          ? percent(beyondTheRoom / side)
+          : AS_FAR_AS_THE_SHADOW_REACHES;
+      style.clipPath = `inset(${[
+        cutAtTheRoomOrKeepTheShadow(-y, height, box.height),
+        cutAtTheRoomOrKeepTheShadow(right, width, box.width),
+        cutAtTheRoomOrKeepTheShadow(bottom, height, box.height),
+        cutAtTheRoomOrKeepTheShadow(-x, width, box.width),
+      ].join(" ")})`;
+      style.setProperty(
+        "--_p2d-room",
+        `inset(${percent(-y / height)} ${percent(right / width)} ${percent(bottom / height)} ${percent(-x / width)} round var(--_p2d-radius))`,
+      );
+    };
+    const scrollBars: ScrollBar[] = [];
+    const redrawWithTheFitOfTheNewRoom = () => mountedDrawing.redraw();
     const followRoom = () => {
       mountedDrawing.fit = fitTheRoom(mountedDrawing.width, mountedDrawing.height);
+      followPaper();
+      for (const bar of scrollBars) bar.sync();
+      redrawWithTheFitOfTheNewRoom();
     };
-    if (!deferred) {
-      stage.style.setProperty(
-        "--_p2d-aspect",
-        String(mountedDrawing.width / mountedDrawing.height),
-      );
-      stage.style.setProperty("--_p2d-paper-max", `${mountedDrawing.width}px`);
-      followRoom();
-      canvas.hidden = false;
-    }
+    listen(mountedDrawing, "zoom", followPaper);
+    canvas.hidden = false;
+    followRoom();
 
     if (fit !== "contain" || scrollBeyond) {
-      parts.push(mountScrollBar(stage, canvas, mountedEditor, "y", keys));
+      scrollBars.push(mountScrollBar(stage, canvas, mountedEditor, "y", keys));
     }
-    if (scrollBeyond) parts.push(mountScrollBar(stage, canvas, mountedEditor, "x", null));
-    if (fit === "auto" || scrollBeyond) {
-      const observer = new ResizeObserver(followRoom);
-      observer.observe(stage);
-      stops.push(() => observer.disconnect());
-    }
+    if (scrollBeyond) scrollBars.push(mountScrollBar(stage, canvas, mountedEditor, "x", null));
+    parts.push(...scrollBars);
+    const observer = new ResizeObserver(followRoom);
+    observer.observe(stage);
+    stops.push(() => observer.disconnect());
     stops.push(watchRoom(root));
 
-    if (keys) stops.push(bindShortcuts(mountedEditor, keys, { undo, zoom }));
+    if (keys) stops.push(bindShortcuts(mountedEditor, keys, canvas, { undo, zoom }));
 
     const update = () => {
       hint.hidden = image !== undefined || mountedDrawing.paths.length > 0 || mountedDrawing.active;
