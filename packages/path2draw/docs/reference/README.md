@@ -6,14 +6,14 @@ The pages below list every function and type the package exports, with its signa
 
 | Import | Names | For |
 | --- | --- | --- |
-| [`path2draw`](path2draw.md) | 30 | Drawing on your own `<canvas>`, with `draw` and the tools, undo, saving and export. |
+| [`path2draw`](path2draw.md) | 33 | Drawing on your own `<canvas>`, with `draw` and the tools, undo, saving and export. |
 | [`path2draw/ui`](path2draw-ui.md) | 10 | The whole drawing app in one call, its CSS included, with `mountDrawingApp` or `openDrawingAppDialog`. |
 
 ## `path2draw`
 
 Functions: [`draw`](path2draw.md#draw), [`editTool`](path2draw.md#edittool), [`eraserTool`](path2draw.md#erasertool), [`isValidationError`](path2draw.md#isvalidationerror), [`lineTool`](path2draw.md#linetool), [`moveTool`](path2draw.md#movetool), [`penTool`](path2draw.md#pentool), [`polylineTool`](path2draw.md#polylinetool), [`shapeTool`](path2draw.md#shapetool), [`zoomGestures`](path2draw.md#zoomgestures)
 
-Types: [`Drawing`](path2draw.md#drawing), [`DrawingData`](path2draw.md#drawingdata), [`DrawOptions`](path2draw.md#drawoptions), [`EditToolOptions`](path2draw.md#edittooloptions), [`EraserToolOptions`](path2draw.md#erasertooloptions), [`LineToolOptions`](path2draw.md#linetooloptions), [`MoveToolOptions`](path2draw.md#movetooloptions), [`PathInfo`](path2draw.md#pathinfo), [`PathStyle`](path2draw.md#pathstyle), [`PathUpdate`](path2draw.md#pathupdate), [`PenToolOptions`](path2draw.md#pentooloptions), [`ShapeInput`](path2draw.md#shapeinput), [`ShapeToolOptions`](path2draw.md#shapetooloptions), [`ToBlobOptions`](path2draw.md#tobloboptions), [`Tool`](path2draw.md#tool), [`ToSVGOptions`](path2draw.md#tosvgoptions), [`ValidationError`](path2draw.md#validationerror), [`ValidationIssue`](path2draw.md#validationissue), [`ZoomGestures`](path2draw.md#zoomgestures), [`ZoomGesturesOptions`](path2draw.md#zoomgesturesoptions)
+Types: [`Drawing`](path2draw.md#drawing), [`DrawingChangeEvent`](path2draw.md#drawingchangeevent), [`DrawingData`](path2draw.md#drawingdata), [`DrawOptions`](path2draw.md#drawoptions), [`EditToolOptions`](path2draw.md#edittooloptions), [`EraserToolOptions`](path2draw.md#erasertooloptions), [`LineToolOptions`](path2draw.md#linetooloptions), [`MoveToolOptions`](path2draw.md#movetooloptions), [`PathInfo`](path2draw.md#pathinfo), [`PathStyle`](path2draw.md#pathstyle), [`PathUpdate`](path2draw.md#pathupdate), [`PenToolOptions`](path2draw.md#pentooloptions), [`ShapeChanges`](path2draw.md#shapechanges), [`ShapeData`](path2draw.md#shapedata), [`ShapeInput`](path2draw.md#shapeinput), [`ShapeToolOptions`](path2draw.md#shapetooloptions), [`ToBlobOptions`](path2draw.md#tobloboptions), [`Tool`](path2draw.md#tool), [`ToSVGOptions`](path2draw.md#tosvgoptions), [`ValidationError`](path2draw.md#validationerror), [`ValidationIssue`](path2draw.md#validationissue), [`ZoomGestures`](path2draw.md#zoomgestures), [`ZoomGesturesOptions`](path2draw.md#zoomgesturesoptions)
 
 ## `path2draw/ui`
 
@@ -29,10 +29,10 @@ Types: [`AppTool`](path2draw-ui.md#apptool), [`DrawingApp`](path2draw-ui.md#draw
 
 | Page                                                   | Minified | Gzip  |
 | ------------------------------------------------------ | -------- | ----- |
-| `draw`, `penTool`, `eraserTool`                        | 55 kB    | 21 kB |
-| All seven tools                                        | 74 kB    | 28 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 193 kB   | 65 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 199 kB   | 66 kB |
+| `draw`, `penTool`, `eraserTool`                        | 56 kB    | 21 kB |
+| All seven tools                                        | 75 kB    | 28 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 194 kB   | 65 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 200 kB   | 67 kB |
 
 <!-- /generated:size-pages -->
 

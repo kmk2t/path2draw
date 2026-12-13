@@ -20,6 +20,7 @@ import {
 import { determinant, fromDOMMatrix2DInit, IDENTITY, type Matrix } from "../core/matrix.ts";
 import { createSceneStore } from "../core/memory-store.ts";
 import { parsePathData } from "../core/parse.ts";
+import { changedShapes, withChanges } from "../core/shape-changes.ts";
 import type { SceneStore } from "../core/store.ts";
 import { isObj, validateStyle } from "../core/validate.ts";
 import type {
@@ -109,7 +110,7 @@ interface DrawingParts {
   reorder(path: Path2D, index: number): boolean;
   selected(): Path2D | null;
   select(path: Path2D | null): boolean;
-  shownShape(path: Path2D): Shape | undefined;
+  shownShape(shape: Path2D | string): Shape | undefined;
   preview(shape: ShapeInput | null, style?: Style): void;
   cancel(): void;
   redraw(): void;
@@ -129,7 +130,10 @@ function hasUndo(store: SceneStore): store is SceneStore & UndoMembers {
   return "undo" in store || "redo" in store;
 }
 
-class DrawingImpl extends EventTarget implements Drawing {
+// `EventTarget` with the overloads of `Drawing`, so that a `"change"` listener gets a `DrawingChangeEvent`
+const DrawingEventTarget = EventTarget as unknown as new () => Pick<Drawing, keyof EventTarget>;
+
+class DrawingImpl extends DrawingEventTarget implements Drawing {
   readonly #parts: DrawingParts;
 
   constructor(parts: DrawingParts) {
@@ -257,13 +261,14 @@ class DrawingImpl extends EventTarget implements Drawing {
   pathAt(x: number, y: number, tolerance?: number): Path2D | undefined {
     return this.#parts.pathAt(x, y, tolerance);
   }
-  get(path: Path2D): PathInfo | undefined {
-    const shape = this.#parts.shownShape(path);
+  get(target: Path2D | string): PathInfo | undefined {
+    const shape = this.#parts.shownShape(target);
     if (!shape) return undefined;
     const { style } = shape;
     const geometry = shapeGeometry(shape);
     const box = geometry?.bounds;
     return {
+      id: shape.id,
       d: geometry?.d,
       style: { ...style, ...(style.lineDash ? { lineDash: [...style.lineDash] } : {}) },
       transform: new DOMMatrix([...(shape.transform ?? IDENTITY)]),
@@ -542,6 +547,17 @@ export function attachDrawingToStore(
     settledMemo = { scene, base, value };
     return value;
   };
+
+  // The shapes as the last `"change"` event left them, to tell the next one what changed
+  let reported = store.getScene().shapes;
+  const fireChange = (changes: Record<ShapeId, Shape | null>, applied: boolean): void => {
+    reported = withChanges(reported, changes);
+    const shapes = structuredClone(changes);
+    drawing.dispatchEvent(Object.assign(new Event("change"), { shapes, applied }));
+  };
+  // What a press does is told when it ends
+  const fireChangeOfTheScene = (): void =>
+    fireChange(dragBase ? {} : changedShapes(reported, settled().shapes), false);
 
   const currentPaths = (): readonly Path2D[] => {
     const scene = store.getScene();
@@ -828,7 +844,7 @@ export function attachDrawingToStore(
           } finally {
             ending = false;
             finish();
-            if (changedWhileEnding && !destroyed) drawing.dispatchEvent(new Event("change"));
+            if (changedWhileEnding && !destroyed) fireChangeOfTheScene();
           }
         },
         cancel() {
@@ -1024,8 +1040,8 @@ export function attachDrawingToStore(
       envSharedByEveryDragAndOverlay.select(shape?.id ?? null);
       return true;
     },
-    shownShape(path) {
-      const shape = shapeOf(path);
+    shownShape(target) {
+      const shape = typeof target === "string" ? shapeWithId(target, settled()) : shapeOf(target);
       return shape && (shapeWithId(shape.id, view()) ?? shape);
     },
     preview(shape, style = {}) {
@@ -1084,7 +1100,7 @@ export function attachDrawingToStore(
     if (destroyed) return;
     updateSelectedPathAndFireSelect();
     if (ending) changedWhileEnding = true;
-    else drawing.dispatchEvent(new Event("change"));
+    else fireChangeOfTheScene();
   });
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);

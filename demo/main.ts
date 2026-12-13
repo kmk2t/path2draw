@@ -1,3 +1,4 @@
+import type { DrawingData } from "path2draw";
 import { mountDrawingApp } from "path2draw/ui";
 import tall from "./sample/doodle-tall.json";
 import wide from "./sample/doodle-wide.json";
@@ -33,5 +34,8 @@ if (!app) throw new Error("demo: missing #app element");
 mountDrawingApp(app, {
   storageKey: KEY_OF_THE_DEMO_BEFORE_PATH2DRAW_UI,
   shortcuts: "window",
-  data: hasSavedDrawing() ? undefined : app.clientWidth >= app.clientHeight ? wide : tall,
+  // A JSON import widens `"path"` to `string`; `draw` checks the data, so the cast is safe
+  data: hasSavedDrawing()
+    ? undefined
+    : ((app.clientWidth >= app.clientHeight ? wide : tall) as DrawingData),
 });

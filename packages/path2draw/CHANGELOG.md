@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+- `path2draw`: the saved drawing has a type you can read. `DrawingData` has `width`, `height`, `background` and `shapes`, each shape a `ShapeData` (`type: "path"` with `d`, or `type: "stroke"` with `points`); skip a `type` you do not know, as more kinds may come. The saved format itself is the same. **Breaking (TypeScript):** a value with only `schema` is no longer a `DrawingData`, and a JSON file you import (where `"path"` becomes `string`) needs a cast, `as DrawingData`, as `JSON.parse` does. At run time such values were already rejected or read the same.
+- `path2draw`: the `"change"` event is a `DrawingChangeEvent`. Its `shapes` has the shapes that changed since the last `"change"` event, by id (`null` for one that is gone), so you can save or send only those. While a tool is pressed it is empty, and the event when the press ends has all that the press changed. A listener that takes an `Event` still works.
+- `path2draw`: `drawing.get(id)` takes the id of a shape too, and what `get` returns has the `id`.
+
 ## [0.0.5] - 2026-12-13
 
 - Docs: what `docs/api.md`, `docs/ui.md` and `docs/recipes.md` explained is now in the doc comments of the type definitions, so your editor shows it, and in the [reference](./docs/reference/README.md) made from them. The recipes are now [example pages](https://kmk2t.github.io/path2draw/examples/). The code and the API are the same as in 0.0.4.

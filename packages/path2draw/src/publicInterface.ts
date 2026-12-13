@@ -197,8 +197,8 @@ export interface PathStyle {
  * preview. A loaded drawing starts with nothing to undo, and uses its own size and background, not
  * the `width`, `height` and `background` options.
  *
- * Use it as an opaque value: get it from `toJSON()`, keep it, and pass it back as `data`. Do not
- * build or edit one yourself; more may be added inside it. Only `schema` is part of this type, and
+ * You can read it: `shapes` holds every shape by its id, as a {@link ShapeData}. To change a
+ * drawing, use the methods of {@link Drawing} rather than editing the data.
  * `JSON.parse(text) as DrawingData` is a safe cast, because `draw` checks the value.
  *
  * Data saved by one version of path2draw is read by every later version: when the format changes,
@@ -214,6 +214,74 @@ export interface PathStyle {
 export interface DrawingData {
   /** The number of the format the data is in. `1` for now */
   readonly schema: number;
+  /** The width of the drawing, in drawing units */
+  readonly width: number;
+  /** The height of the drawing, in drawing units */
+  readonly height: number;
+  /** The CSS color painted behind the shapes, if there is one */
+  readonly background?: string;
+  /** Every shape, by its id. The order of the keys means nothing: `z` orders the shapes */
+  readonly shapes: Readonly<Record<string, ShapeData>>;
+}
+/**
+ * One shape of a saved drawing, as in {@link DrawingData.shapes} and the `"change"` event
+ * ({@link DrawingChangeEvent.shapes}).
+ *
+ * @remarks
+ * More kinds may be added, with a higher `schema`: skip a shape whose `type` you do not know.
+ *
+ * - `"path"`: SVG path data in `d`.
+ * - `"stroke"`: a pen line as x, y pairs in `points` (and one pressure for each point in
+ *   `pressures`, if the pen had it). It is drawn as the curve that {@link PathInfo.d} gives.
+ */
+export type ShapeData = {
+  /** The id of the shape: the same as its key in `shapes` */
+  readonly id: string;
+  /** Where the shape is in the stack: shapes are drawn from the smallest `z` to the largest, comparing the strings by code unit */
+  readonly z: string;
+  /** How the shape is painted */
+  readonly style: PathStyle;
+  /** Where the shape is drawn, as `a, b, c, d, e, f` of a `DOMMatrix` (6 finite numbers). Without it, where its points are */
+  readonly transform?: readonly [number, number, number, number, number, number];
+  /** Present and `true` if the shape is hidden (see {@link Drawing.update}) */
+  readonly hidden?: true;
+  /** Present and `true` if the shape is locked (see {@link Drawing.update}) */
+  readonly locked?: true;
+} & (
+  | {
+      /** A shape drawn from SVG path data */
+      readonly type: "path";
+      /** The SVG path data */
+      readonly d: string;
+    }
+  | {
+      /** A line drawn with the pen */
+      readonly type: "stroke";
+      /** x, y pairs */
+      readonly points: readonly number[];
+      /** One pressure for each point, from 0 to 1 */
+      readonly pressures?: readonly number[];
+    }
+);
+/**
+ * Shapes by id: a {@link ShapeData} for a shape that is there now (added or changed), `null` for
+ * one that is gone. What the `"change"` event tells.
+ */
+export type ShapeChanges = Readonly<Record<string, ShapeData | null>>;
+/**
+ * The `"change"` event of a {@link Drawing}.
+ *
+ * @remarks
+ * `shapes` has the shapes that changed since the last `"change"` event, so you can save or send
+ * only those. While a
+ * tool is pressed it is empty: what the press did comes in the `"change"` event when it ends, so a
+ * drag is one entry for each shape it touched. A press that is cancelled leaves nothing.
+ */
+export interface DrawingChangeEvent extends Event {
+  /** The shapes that changed since the last `"change"` event, by id (`null` for one that is gone). Empty while a tool is pressed. A new object, shared with nothing */
+  readonly shapes: ShapeChanges;
+  /** `false` for now: a change written from outside the drawing will set it */
+  readonly applied: boolean;
 }
 /**
  * SVG path data such as `"M0 0L10 10"`, or a function that draws on a `CanvasPath`. Not a `Path2D`.
@@ -231,6 +299,8 @@ export type ShapeInput = string | ((path: CanvasPath) => void);
  * What {@link Drawing.get} returns for a shape in the drawing.
  */
 export interface PathInfo {
+  /** The id of the shape: its key in {@link DrawingData.shapes}. It stays the same while the shape is in the drawing, also when its `Path2D` changes */
+  readonly id: string;
   /** The SVG path data as the canvas shows it, or `undefined` if the shape has none. */
   readonly d: string | undefined;
   /** How the shape is painted (a copy; changing it does not change the shape). */
@@ -587,12 +657,13 @@ export interface Drawing extends EventTarget {
    *   `ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f)` before `ctx.stroke(path)` or
    *   `ctx.isPointInPath(path, x, y)`.
    * - `hidden` and `locked`: its flags (see {@link Drawing.update}).
+   * - `id`: its id, the key of the shape in `toJSON().shapes` and in the `"change"` event.
    *
-   * @param path The `Path2D` of the shape, from `paths`, `add` or `pathAt`.
+   * @param shape The `Path2D` of the shape, from `paths`, `add` or `pathAt`, or its id.
    * @returns A new object on every call, with a copy of the style and a new `DOMMatrix` (changing
-   * them does not change the shape), or `undefined` if `path` is not in the drawing
+   * them does not change the shape), or `undefined` if the shape is not in the drawing
    */
-  get(path: Path2D): PathInfo | undefined;
+  get(shape: Path2D | string): PathInfo | undefined;
   /**
    * Changes a shape, as one undo step. Only what `changes` names changes, and if the shape
    * already is as asked, nothing happens: no undo step and no `"change"` event.
@@ -726,12 +797,13 @@ export interface Drawing extends EventTarget {
    */
   watch(listener: () => void): () => void;
   /**
-   * `"change"` is a plain `Event`, fired after the drawing changed (a tool, `add`, `remove`,
-   * `update`, `reorder`, `clear`, `undo`, `redo`). A preview does not fire it
+   * `"change"` is a {@link DrawingChangeEvent}, fired after the drawing changed (a tool, `add`,
+   * `remove`, `update`, `reorder`, `clear`, `undo`, `redo`). Its `shapes` tells which shapes
+   * changed. A preview does not fire it
    */
   addEventListener(
     type: "change",
-    listener: (event: Event) => void,
+    listener: (event: DrawingChangeEvent) => void,
     options?: boolean | AddEventListenerOptions,
   ): void;
   /**
@@ -759,7 +831,7 @@ export interface Drawing extends EventTarget {
   /** Removes a `"change"` listener added with {@link Drawing.addEventListener} */
   removeEventListener(
     type: "change",
-    listener: (event: Event) => void,
+    listener: (event: DrawingChangeEvent) => void,
     options?: boolean | EventListenerOptions,
   ): void;
   /** Removes a `"select"` listener added with {@link Drawing.addEventListener} */

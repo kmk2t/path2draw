@@ -45,6 +45,7 @@ import type * as Public from "./publicInterface.ts";
 
 export type {
   Drawing,
+  DrawingChangeEvent,
   DrawingData,
   DrawOptions,
   EditToolOptions,
@@ -55,6 +56,8 @@ export type {
   PathStyle,
   PathUpdate,
   PenToolOptions,
+  ShapeChanges,
+  ShapeData,
   ShapeInput,
   ShapeToolOptions,
   ToBlobOptions,

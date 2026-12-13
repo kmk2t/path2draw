@@ -50,6 +50,7 @@ import { … } from "path2draw";
 | Types | |
 | --- | --- |
 | [`Drawing`](#drawing) | What [`draw`](#draw) returns. |
+| [`DrawingChangeEvent`](#drawingchangeevent) | The `"change"` event of a [`Drawing`](#drawing). |
 | [`DrawingData`](#drawingdata) | A saved drawing. |
 | [`DrawOptions`](#drawoptions) | What `draw` takes besides the canvas. |
 | [`EditToolOptions`](#edittooloptions) | What `editTool` takes. |
@@ -60,6 +61,8 @@ import { … } from "path2draw";
 | [`PathStyle`](#pathstyle) | How a shape is painted. |
 | [`PathUpdate`](#pathupdate) | What [`Drawing.update`](#drawingupdate) takes to change a shape. |
 | [`PenToolOptions`](#pentooloptions) | What `penTool` takes. |
+| [`ShapeChanges`](#shapechanges) | Shapes by id. |
+| [`ShapeData`](#shapedata) | One shape of a saved drawing, as in [`DrawingData.shapes`](#drawingdata) and the `"change"` event ([`DrawingChangeEvent.shapes`](#drawingchangeevent)). |
 | [`ShapeInput`](#shapeinput) | SVG path data such as `"M0 0L10 10"`, or a function that draws on a `CanvasPath`. |
 | [`ShapeToolOptions`](#shapetooloptions) | What `shapeTool` takes. |
 | [`ToBlobOptions`](#tobloboptions) | What [`Drawing.toBlob`](#drawingtoblob) takes. |
@@ -474,14 +477,15 @@ object that `remove` and `pathAt` use.
 #### `Drawing.addEventListener`
 
 ```ts
-addEventListener(type: "change", listener: (event: Event) => void, options?: boolean | AddEventListenerOptions): void;
+addEventListener(type: "change", listener: (event: DrawingChangeEvent) => void, options?: boolean | AddEventListenerOptions): void;
 addEventListener(type: "select", listener: (event: Event) => void, options?: boolean | AddEventListenerOptions): void;
 addEventListener(type: "zoom", listener: (event: Event) => void, options?: boolean | AddEventListenerOptions): void;
 addEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions): void;
 ```
 
-`"change"` is a plain `Event`, fired after the drawing changed (a tool, `add`, `remove`,
-`update`, `reorder`, `clear`, `undo`, `redo`). A preview does not fire it
+`"change"` is a [`DrawingChangeEvent`](#drawingchangeevent), fired after the drawing changed (a tool, `add`,
+`remove`, `update`, `reorder`, `clear`, `undo`, `redo`). Its `shapes` tells which shapes
+changed. A preview does not fire it
 
 `"select"` is a plain `Event`, fired after `selected` changed: another shape was selected, the
 selection was cleared, the selected shape was removed, or it got another `Path2D` (its points
@@ -622,7 +626,7 @@ zoom.
 #### `Drawing.get`
 
 ```ts
-get(path: Path2D): PathInfo | undefined;
+get(shape: Path2D | string): PathInfo | undefined;
 ```
 
 What the drawing has for a shape, read in one call.
@@ -642,13 +646,14 @@ The returned [`PathInfo`](#pathinfo) has:
  `ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f)` before `ctx.stroke(path)` or
  `ctx.isPointInPath(path, x, y)`.
 - `hidden` and `locked`: its flags (see [`Drawing.update`](#drawingupdate)).
+- `id`: its id, the key of the shape in `toJSON().shapes` and in the `"change"` event.
 
 | Parameter | |
 | --- | --- |
-| `path` | The `Path2D` of the shape, from `paths`, `add` or `pathAt`. |
+| `shape` | The `Path2D` of the shape, from `paths`, `add` or `pathAt`, or its id. |
 
 **Returns:** A new object on every call, with a copy of the style and a new `DOMMatrix` (changing
-them does not change the shape), or `undefined` if `path` is not in the drawing
+them does not change the shape), or `undefined` if the shape is not in the drawing
 
 #### `Drawing.height`
 
@@ -784,7 +789,7 @@ Removes the shape of `path`, as one undo step. Returns `false` if it is not in t
 #### `Drawing.removeEventListener`
 
 ```ts
-removeEventListener(type: "change", listener: (event: Event) => void, options?: boolean | EventListenerOptions): void;
+removeEventListener(type: "change", listener: (event: DrawingChangeEvent) => void, options?: boolean | EventListenerOptions): void;
 removeEventListener(type: "select", listener: (event: Event) => void, options?: boolean | EventListenerOptions): void;
 removeEventListener(type: "zoom", listener: (event: Event) => void, options?: boolean | EventListenerOptions): void;
 removeEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions): void;
@@ -1029,6 +1034,24 @@ the view can go: it never shows anything outside the drawing.
 - `TypeError` if `zoom`, `x` or `y` is not a number
 - `RangeError` if `zoom`, `x` or `y` is not a finite number
 
+### `DrawingChangeEvent`
+
+```ts
+interface DrawingChangeEvent extends Event { … }
+```
+
+The `"change"` event of a [`Drawing`](#drawing).
+
+`shapes` has the shapes that changed since the last `"change"` event, so you can save or send
+only those. While a
+tool is pressed it is empty: what the press did comes in the `"change"` event when it ends, so a
+drag is one entry for each shape it touched. A press that is cancelled leaves nothing.
+
+| Member | Type | |
+| --- | --- | --- |
+| `applied` | `boolean` | `false` for now: a change written from outside the drawing will set it |
+| `shapes` | `ShapeChanges` | The shapes that changed since the last `"change"` event, by id (`null` for one that is gone). Empty while a tool is pressed. A new object, shared with nothing |
+
 ### `DrawingData`
 
 ```ts
@@ -1051,8 +1074,8 @@ place and its flags. It does not hold the undo history, a line a tool is still d
 preview. A loaded drawing starts with nothing to undo, and uses its own size and background, not
 the `width`, `height` and `background` options.
 
-Use it as an opaque value: get it from `toJSON()`, keep it, and pass it back as `data`. Do not
-build or edit one yourself; more may be added inside it. Only `schema` is part of this type, and
+You can read it: `shapes` holds every shape by its id, as a [`ShapeData`](#shapedata). To change a
+drawing, use the methods of [`Drawing`](#drawing) rather than editing the data.
 `JSON.parse(text) as DrawingData` is a safe cast, because `draw` checks the value.
 
 Data saved by one version of path2draw is read by every later version: when the format changes,
@@ -1067,7 +1090,11 @@ canvas, call [`Drawing.destroy`](#drawingdestroy) and attach again.
 
 | Member | Type | |
 | --- | --- | --- |
+| `background?` | `string` | The CSS color painted behind the shapes, if there is one |
+| `height` | `number` | The height of the drawing, in drawing units |
 | `schema` | `number` | The number of the format the data is in. `1` for now |
+| `shapes` | `Readonly<Record<string, ShapeData>>` | Every shape, by its id. The order of the keys means nothing: `z` orders the shapes |
+| `width` | `number` | The width of the drawing, in drawing units |
 
 ### `DrawOptions`
 
@@ -1353,6 +1380,7 @@ What [`Drawing.get`](#drawingget) returns for a shape in the drawing.
 | `bounds` | `DOMRectReadOnly \| null` | The bounding box of the shape as the canvas shows it, in drawing units, with `transform` applied (a new `DOMRectReadOnly`). It follows the curve itself and leaves out the width of the line. `null` if the shape has no drawing commands. |
 | `d` | `string \| undefined` | The SVG path data as the canvas shows it, or `undefined` if the shape has none. |
 | `hidden` | `boolean` | `true` if the shape is hidden. |
+| `id` | `string` | The id of the shape: its key in [`DrawingData.shapes`](#drawingdata). It stays the same while the shape is in the drawing, also when its `Path2D` changes |
 | `locked` | `boolean` | `true` if the shape is locked. |
 | `style` | `PathStyle` | How the shape is painted (a copy; changing it does not change the shape). |
 | `transform` | `DOMMatrix` | Where the shape is now (a new `DOMMatrix`; changing it does not change the shape). |
@@ -1417,6 +1445,44 @@ What `penTool` takes. Every option has a default, so `penTool()` works.
 | `lineWidth?` | `number` | The line width, in drawing units. With a pressure-sensitive pen, the pressure scales it. Default: `drawing.lineWidth` when a line starts |
 | `minDistance?` | `number` | Points closer than this to the previous one are skipped (drawing units). Default 0.75 |
 | `strokeStyle?` | `string` | The line color (a CSS color). Default: `drawing.color` when a line starts |
+
+### `ShapeChanges`
+
+```ts
+type ShapeChanges = Readonly<Record<string, ShapeData | null>>;
+```
+
+Shapes by id: a [`ShapeData`](#shapedata) for a shape that is there now (added or changed), `null` for
+one that is gone. What the `"change"` event tells.
+
+### `ShapeData`
+
+```ts
+type ShapeData = {
+  readonly id: string;
+  readonly z: string;
+  readonly style: PathStyle;
+  readonly transform?: readonly [number, number, number, number, number, number];
+  readonly hidden?: true;
+  readonly locked?: true;
+} & ({
+  readonly type: "path";
+  readonly d: string;
+} | {
+  readonly type: "stroke";
+  readonly points: readonly number[];
+  readonly pressures?: readonly number[];
+});
+```
+
+One shape of a saved drawing, as in [`DrawingData.shapes`](#drawingdata) and the `"change"` event
+([`DrawingChangeEvent.shapes`](#drawingchangeevent)).
+
+More kinds may be added, with a higher `schema`: skip a shape whose `type` you do not know.
+
+- `"path"`: SVG path data in `d`.
+- `"stroke"`: a pen line as x, y pairs in `points` (and one pressure for each point in
+ `pressures`, if the pen had it). It is drawn as the curve that [`PathInfo.d`](#pathinfo) gives.
 
 ### `ShapeInput`
 

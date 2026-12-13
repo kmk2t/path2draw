@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import sample from "../../testing/fixtures/drawing-schema-1.json" with { type: "json" };
 import { sampleScene } from "../../testing/scene.ts";
 import { validationError } from "../../testing/validation-error.ts";
+import type { DrawingData } from "../publicInterface.ts";
 import { sceneFromData, sceneToData } from "./data.ts";
 
 type Scene = ReturnType<typeof sceneFromData>;
@@ -110,7 +111,7 @@ describe("sceneFromData", () => {
 
 describe("a drawing saved with schema 1 stays readable (drawing-schema-1.json is a saved file: never edit it to make this pass)", () => {
   it("is read, with nothing dropped or changed", () => {
-    const scene = sceneFromData(sample);
+    const scene: DrawingData = sceneFromData(sample);
     expect(scene).toEqual(sample);
     expect(scene.schema).toBe(1);
     expect([scene.width, scene.height, scene.background]).toEqual([800, 600, "#fff"]);
