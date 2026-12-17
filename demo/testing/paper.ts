@@ -1,6 +1,37 @@
+import type { Drawing } from "path2draw";
+
+type Mapping = Pick<Drawing, "pointOf" | "width" | "height">;
+
+const drawings = new WeakMap<HTMLCanvasElement, Mapping>();
+
+/**
+ * Lets paperBox read the paper from the drawing itself. The box of `.p2d-app-paper` is rounded to
+ * the layout unit of the browser (1/64 px; 1/60 px in Firefox), so a pointer placed from it lands
+ * a little beside the point that the drawing maps it to when the paper does not sit on whole pixels.
+ */
+export function measurePaperWith(canvas: HTMLCanvasElement, drawing: Mapping): void {
+  drawings.set(canvas, drawing);
+}
+
 export function paperBox(canvas: HTMLCanvasElement): DOMRect {
+  const drawing = drawings.get(canvas);
+  const box = canvas.getBoundingClientRect();
+  if (drawing && box.width > 0 && box.height > 0) return paperFromTheDrawing(box, drawing);
   const paper = canvas.parentElement?.querySelector(":scope > .p2d-app-paper");
-  return (paper ?? canvas).getBoundingClientRect();
+  return paper?.getBoundingClientRect() ?? box;
+}
+
+function paperFromTheDrawing(box: DOMRect, drawing: Mapping): DOMRect {
+  const from = drawing.pointOf({ clientX: box.left, clientY: box.top });
+  const to = drawing.pointOf({ clientX: box.right, clientY: box.bottom });
+  const across = box.width / (to.x - from.x);
+  const down = box.height / (to.y - from.y);
+  return new DOMRect(
+    box.left - from.x * across,
+    box.top - from.y * down,
+    drawing.width * across,
+    drawing.height * down,
+  );
 }
 
 export function paperInBitmap(canvas: HTMLCanvasElement) {
