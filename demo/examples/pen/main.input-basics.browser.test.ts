@@ -142,7 +142,7 @@ describe("draw with width and height", () => {
     expect(b.drawing.toSVG()).toBe(drawn);
   });
 
-  it('fires "change" after a line, undo and redo, but not while a line is being shown', () => {
+  it("calls onChange after a line, undo and redo, but not while a line is being shown", () => {
     const b = board({ tool: lineTool(PEN) });
     b.fire("pointerdown", [100, 100]);
     b.fire("pointermove", [200, 200]);

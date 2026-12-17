@@ -161,7 +161,7 @@ describe("drawing.update", () => {
     return { ...b, square, changes: () => b.changes.length };
   }
 
-  it("changes the style, the place and the flags in one call, as one undo step and one change event", () => {
+  it("changes the style, the place and the flags in one call, as one undo step and one call of onChange", () => {
     const { drawing, square, changes } = setup();
     const before = changes();
 
@@ -191,7 +191,7 @@ describe("drawing.update", () => {
     expect(shapeOf(drawing, square)?.transform).toBeUndefined();
   });
 
-  it("writes several shapes in one call, as one undo step and one change event", () => {
+  it("writes several shapes in one call, as one undo step and one call of onChange", () => {
     const { drawing, square, changes } = setup();
     const other = addShape(drawing, TRIANGLE, { fillStyle: "#36c" });
     const before = changes();
@@ -209,7 +209,7 @@ describe("drawing.update", () => {
     expect(shapeOf(drawing, other)?.locked).toBeUndefined();
   });
 
-  it("adds a shape for an id that no shape has: on top, one undo step, one change event", () => {
+  it("adds a shape for an id that no shape has: on top, one undo step, one call of onChange", () => {
     const { drawing, square, changes } = setup();
     const before = changes();
 
@@ -255,7 +255,7 @@ describe("drawing.update", () => {
     expect(shapeOf(drawing, square)?.transform).toEqual([2, 0, 0, 2, 0, 0]);
   });
 
-  it("does nothing for what the shape already has: no undo step, no change event", () => {
+  it("does nothing for what the shape already has: no undo step, no call of onChange", () => {
     const { drawing, square, changes } = setup();
     const before = changes();
     drawing.update([
@@ -520,7 +520,7 @@ describe("drawing.update({ d })", () => {
     expect(selects).toEqual([square]);
   });
 
-  it("does nothing for the same path data: no undo step, no change event", () => {
+  it("does nothing for the same path data: no undo step, no call of onChange", () => {
     const { drawing, changes } = board();
     const square = addShape(drawing, SQUARE, { fillStyle: "#36c" });
     const line = addShape(drawing, "m 10 20 l 5 5");
@@ -816,7 +816,7 @@ describe("drawing.update({ style })", () => {
     expect(changes).toEqual([]);
   });
 
-  it("does nothing for the style the shape already has: no undo step, no change event", () => {
+  it("does nothing for the style the shape already has: no undo step, no call of onChange", () => {
     const { drawing, changes } = board();
     const line = addShape(drawing, "M100 100L300 100", {
       strokeStyle: "#111111",
@@ -957,7 +957,7 @@ describe("drawing.update({ z })", () => {
     return { ...b, ids: [a, c, d] as const };
   }
 
-  it("puts a shape just above or just below another shape, as one undo step and one change event", () => {
+  it("puts a shape just above or just below another shape, as one undo step and one call of onChange", () => {
     const { drawing, ids, changes } = three();
     const [a, b, c] = ids;
     changes.length = 0;

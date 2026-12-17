@@ -50,7 +50,7 @@ describe("editTool: selecting", () => {
     expect(b.handleAt(300, 100)).toBe(false);
   });
 
-  it("selecting writes nothing: no undo step and no change event", () => {
+  it("selecting writes nothing: no undo step and no call of onChange", () => {
     const b = editBoard([path(RECT, { style: RECT_STYLE })]);
     let changes = 0;
     b.drawing.onChange((change) => {

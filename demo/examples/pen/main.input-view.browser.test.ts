@@ -61,7 +61,7 @@ function setup(options: DrawOptions = {}) {
   return { ...b, events, wheel, pointAt, pointer };
 }
 
-describe("drawing.zoom", () => {
+describe("drawing.view.zoom and changeCanvas({ zoom })", () => {
   it("is 1 by default, and a finite number out of 1 to maxZoom goes to the nearest end", () => {
     const { drawing } = setup();
     expect(drawing.view.zoom).toBe(1);
@@ -137,7 +137,7 @@ describe("drawing.zoom", () => {
     expect(pointAt(clientOf(0, 0))).toEqual(near(50, 20));
   });
 
-  it('fires "zoom" when the view changes, and no "change" and no undo step', () => {
+  it("calls onChange with view: true when the view changes, with no shapes and no undo step", () => {
     const { drawing, events } = setup();
     drawing.changeCanvas({ scrollBy: { x: 30, y: 30 } });
     drawing.changeCanvas({ zoom: 1 });
@@ -483,14 +483,14 @@ describe("fit", () => {
     });
   });
 
-  describe("drawing.fit", () => {
+  describe("changeCanvas({ fit })", () => {
     it('is "contain" by default, as before', () => {
       const { drawing, pointAt } = fitSetup({ fit: undefined, width: 1280, height: 800 });
       expect(drawing.view.fit).toBe("contain");
       expect(pointAt(at(10, 10))).toEqual(near(20, 20));
     });
 
-    it("changes only the view: toJSON stays, undo works, and it fires one zoom event", () => {
+    it("changes only the view: toJSON stays, undo works, and it is one call of onChange", () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       later(() => warn.mockRestore());
       const { drawing, events, top } = fitSetup({ fit: "contain" });

@@ -169,6 +169,34 @@ describe("update", () => {
     expect(undoSteps(b.drawing)).toBe(1);
   });
 
+  it("names the item that is wrong in the message of what it throws", () => {
+    const b = threeSquares();
+    const ok = { id: "a", style: blue };
+    const messageOf = (item: unknown) =>
+      (catches(() => b.drawing.update([ok, item as never])) as Error).message;
+    expect(messageOf({ id: "d", d: "M0 0X" })).toBe(
+      "drawing.update: shapes[1]: d: not a command letter: X (at character 5 of 5)",
+    );
+    expect(messageOf({ id: "b", style: { lineWidth: -1 } })).toContain(
+      "drawing.update: shapes[1]: shape.style.lineWidth:",
+    );
+    expect(messageOf({ id: "not an id!", d: SQUARE })).toContain(
+      "drawing.update: shapes[1]: shape.id:",
+    );
+    expect(messageOf({ id: "b", hidden: 1 })).toBe(
+      "drawing.update: shapes[1].hidden: pass true or false",
+    );
+    expect(messageOf({ id: "b", style: "red" })).toBe(
+      "drawing.update: shapes[1].style: pass an object",
+    );
+    expect(messageOf({ id: "b", z: { above: "gone" } })).toBe(
+      'drawing.update: shapes[1].z: no shape in the drawing has the id "gone"',
+    );
+    const preview = catches(() => b.drawing.preview({ d: "M0 0X" })) as Error;
+    expect(preview.message).toContain("drawing.preview: d:");
+    expect(isValidationError(preview) && preview.issues[0]?.path).toBe("d");
+  });
+
   it("makes no undo step and no call of onChange when nothing changes", () => {
     const b = threeSquares();
     const calls = changesOf(b.drawing);
@@ -355,8 +383,19 @@ describe("onChange", () => {
       [false, true],
     ]);
     stop();
+    stop();
     b.drawing.select(["b"]);
     expect(more).toHaveLength(2);
+    expect(calls).toHaveLength(5);
+  });
+
+  it("throws TypeError for a listener that is not a function", () => {
+    const b = board();
+    for (const bad of [undefined, null, "change", {}]) {
+      const error = catches(() => b.drawing.onChange(bad as never));
+      expect(error, String(bad)).toBeInstanceOf(TypeError);
+      expect((error as TypeError).message).toBe("drawing.onChange: pass a function");
+    }
   });
 });
 
@@ -398,10 +437,33 @@ describe("changeCanvas", () => {
     expect(calls.every((change) => change.view && !change.selection)).toBe(true);
     expect(b.drawing.view.fit).toBe("contain");
   });
+
+  it("throws TypeError and keeps the view for a change of another form", () => {
+    const b = board();
+    b.drawing.changeCanvas({ zoom: 2 });
+    const before = b.drawing.view;
+    const calls = changesOf(b.drawing);
+    for (const bad of [
+      undefined,
+      null,
+      2,
+      { reset: 1 },
+      { zoom: 3, at: [0, 0] },
+      { zoom: 3, at: null },
+      { scrollBy: 40 },
+      { zoom: 3, fit: "cover" },
+    ]) {
+      const error = catches(() => b.drawing.changeCanvas(bad as never));
+      expect(error, JSON.stringify(bad)).toBeInstanceOf(TypeError);
+      expect((error as TypeError).message).toContain("drawing.changeCanvas:");
+    }
+    expect(b.drawing.view).toBe(before);
+    expect(calls).toEqual([]);
+  });
 });
 
 describe("shapeAt", () => {
-  it("finds the topmost shape that can be hit, as pathAt did", () => {
+  it("finds the topmost shape that can be hit", () => {
     const b = board();
     b.drawing.update([
       { id: "under", d: SQUARE, style: red },

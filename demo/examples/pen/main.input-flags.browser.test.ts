@@ -48,7 +48,7 @@ const flagsOf = (drawing: Board["drawing"], id: string) => ({
 });
 
 describe("drawing.update({ z })", () => {
-  it("moves a shape in the stack, as one undo step with one change event, and keeps its id", () => {
+  it("moves a shape in the stack, as one undo step with one call of onChange, and keeps its id", () => {
     const { drawing, events } = setup();
     const [a, b, c] = threeSquares(drawing);
     events.length = 0;
@@ -108,7 +108,7 @@ describe("drawing.update({ z })", () => {
     expect(shapeOf(drawing, a)?.z).not.toBe(shapeOf(drawing, c)?.z);
   });
 
-  it("to the place it is already in does nothing: no undo step, no change event", () => {
+  it("to the place it is already in does nothing: no undo step, no call of onChange", () => {
     const { drawing, events } = setup();
     const [a, b, c] = threeSquares(drawing);
     drawing.undo();
@@ -206,7 +206,7 @@ describe("shape.hidden / locked and drawing.update({ hidden, locked })", () => {
     expect(shape).not.toHaveProperty("locked");
   });
 
-  it("flags the shape already has change nothing: no undo step, no change event", () => {
+  it("flags the shape already has change nothing: no undo step, no call of onChange", () => {
     const { drawing, events } = setup();
     const [a] = threeSquares(drawing);
     drawing.update([{ id: a, locked: true }]);
@@ -376,7 +376,7 @@ describe("selection and the flags", () => {
     expect(events).toEqual(["select"]);
   });
 
-  it("hiding or locking the selected shape clears the selection and fires select, in one call", () => {
+  it("hiding or locking the selected shape clears the selection, with one call of onChange", () => {
     for (const flags of [{ hidden: true }, { locked: true }]) {
       const { drawing, events, calls } = setup();
       const [a] = threeSquares(drawing);

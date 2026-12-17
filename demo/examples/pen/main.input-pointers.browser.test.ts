@@ -265,7 +265,7 @@ describe("mouse", () => {
 });
 
 describe("destroy", () => {
-  it("after destroy(), a press draws nothing, touch-action is put back, and no change event comes", () => {
+  it("after destroy(), a press draws nothing, touch-action is put back, and no call of onChange comes", () => {
     const b = withTouchAction("pan-y");
     expect(b.canvas.style.touchAction).toBe("none");
     const changes = vi.fn();

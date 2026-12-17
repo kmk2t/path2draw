@@ -273,7 +273,7 @@ describe("invalid input of update and preview", () => {
 describe("preview", () => {
   const LINE_STYLE = { strokeStyle: "#000", lineWidth: 20 };
 
-  it("is shown, but is not in shapes, the SVG, the undo history or a change event", async () => {
+  it("is shown, but is not in shapes, the SVG, the undo history or a call of onChange", async () => {
     const b = board();
     b.drawing.preview({ d: "M0 100L800 100", style: LINE_STYLE });
     await frames(1);
@@ -418,7 +418,7 @@ describe("removing every shape", () => {
     expect(drawing.shapes).toEqual([]);
   });
 
-  it("does nothing on an empty drawing: no undo step, no change event", () => {
+  it("does nothing on an empty drawing: no undo step, no call of onChange", () => {
     const b = board();
     removeAll(b.drawing);
     b.drawing.remove([]);

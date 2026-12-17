@@ -366,7 +366,7 @@ function pathDataOf(d: unknown, member: string): string {
         : "at the end of the path data";
     throw new ValidationError(
       [{ path: "d", code: "invalid_path", offset: error.index, message: error.message }],
-      `d: ${error.message} (${at})`,
+      `${member}: d: ${error.message} (${at})`,
     );
   }
   return data;
@@ -750,11 +750,6 @@ export function attachDrawingToStore(
     return scene;
   };
 
-  /**
-   * The selection as the canvas shows it: while a tool is pressed, a selected shape that it moves
-   * or resizes is as it is drawn now, though `shapes` and `onChange`
-   * get it when the press ends.
-   */
   let shownSelectionMemo: {
     scene: Scene;
     committed: ShapeSelection;
@@ -1031,9 +1026,13 @@ export function attachDrawingToStore(
     }
     let work = store.getScene();
     const patches: Patch[] = [];
-    const write = (patch: Patch): void => {
+    const write = (patch: Patch, member: string): void => {
       const r = tryApplyPatch(work, patch);
-      if (!r.ok) throw new ValidationError(r.issues);
+      if (!r.ok) {
+        const error = new ValidationError(r.issues);
+        error.message = `${member}: ${error.message}`;
+        throw error;
+      }
       work = r.value;
       patches.push(patch);
     };
@@ -1095,7 +1094,7 @@ export function attachDrawingToStore(
                 const next = numbers[n] as string;
                 if (shape.id === id) z = next;
                 else if (shape.z !== next)
-                  write({ op: "update", id: shape.id, props: { z: next } });
+                  write({ op: "update", id: shape.id, props: { z: next } }, member);
               }
             } else {
               z = zBetween(lower, upper);
@@ -1119,7 +1118,7 @@ export function attachDrawingToStore(
       };
       const current = shapeWithId(id, work);
       if (current && sameShape(shape, current)) continue;
-      write({ op: "put", shape });
+      write({ op: "put", shape }, member);
     }
     if (patches.length > 0) writeAsItsOwnStep(patches);
   };
@@ -1152,7 +1151,7 @@ export function attachDrawingToStore(
       if (draft.length > 0) setDraft([]);
       return;
     }
-    if (typeof shape !== "object" || shape === undefined) {
+    if (typeof shape !== "object") {
       throw new TypeError("drawing.preview: pass an object with d, or null");
     }
     const d = pathDataOf(shape.d, "drawing.preview");
