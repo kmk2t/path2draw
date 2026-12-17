@@ -150,6 +150,13 @@ describe("what a room does with a member it hears of", () => {
     expect(textPixels).toBeGreaterThan(0);
   });
 
+  it("keeps the cursor's name visible at the bottom right of a narrow canvas", async () => {
+    const { b, room } = roomBoard("me", { shownWidth: 390 });
+    room.receive(move(peer("you", { name: "Other member", cursor: { x: 790, y: 590 } })));
+    await frames();
+    expect(count(b, 580, 528, 200, 52, isRed)).toBeGreaterThan(100);
+  });
+
   it("takes the member as the last message says, from an edit, a join and a move", async () => {
     const { b, room } = roomBoard("me");
     b.drawing.update([A, B]);
@@ -311,6 +318,16 @@ describe("a name and a color that came from the network", () => {
     room.receive(move(peer("light", { color: "#ffe066", name: "Bo", cursor: { x: 400, y: 100 } })));
     const darkInk = ([r, g, bl]: Rgb) => r < 90 && g < 90 && bl < 90;
     expect(count(b, 412, 118, 24, 14, darkInk)).toBeGreaterThan(0);
+  });
+
+  it("keeps a translucent cursor color from darkening the name tag over a black shape", () => {
+    const { b, room } = roomBoard("me");
+    b.drawing.update([{ id: "black", d: "M0 0H800V600H0Z", style: { fillStyle: "#000" } }]);
+    room.receive(
+      move(peer("you", { color: "rgb(0 0 255 / 25%)", name: "Bo", cursor: { x: 100, y: 100 } })),
+    );
+    const [red, green, blue] = tagInside(b, 100, 100);
+    expect(Math.min(red, green, blue)).toBeGreaterThan(180);
   });
 });
 

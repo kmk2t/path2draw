@@ -170,10 +170,10 @@ A `"join"`, a `"move"` and a `"leave"` do not change the shapes. A message that 
 (an `"edit"` too) sets what the room knows of that member, and a `"join"` is answered with one
 `"move"` of yours. See [`createRoom`](#createroom) for what is shown of the others.
 
-What comes from the network can be passed as it is: the message is checked, and a cast is safe
-(`room.receive(JSON.parse(text) as RoomMessage)`). It never throws. A message with your own id
-changes nothing, so a server may send your own messages back to you. After
-[`Room.destroy`](#roomdestroy) it does nothing.
+Parse JSON before passing it to `receive`: the room checks the decoded value
+(`room.receive(JSON.parse(text) as RoomMessage)`). If your `send` callback throws while
+answering a join, the error propagates to the caller. A message with your own id changes
+nothing. After [`Room.destroy`](#roomdestroy) it does nothing.
 
 | Parameter | |
 | --- | --- |
