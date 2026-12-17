@@ -268,7 +268,7 @@ export function renderIndex(entries, links, sizes = {}) {
   const out = [
     "# Every name of path2draw",
     "<!-- Made by `bun run api` from the public interface (src/publicInterface.ts). Do not edit: change it and run it again. -->",
-    "The pages below list every function and type the package exports, with its signature and what its doc comment says, and the example pages that use it. They are made from the public interface of the package (`src/publicInterface.ts`, with `bun run api`), and the checks fail when they are out of date (`bun run api:check`), so they are what the code has. Start with `draw` of `path2draw`, which draws on your canvas with the tools you give it, or `mountDrawingApp` of `path2draw/ui`, the whole drawing app in one call. Every example page is in [the list of examples](https://kmk2t.github.io/path2draw/examples/).",
+    "The pages below list every function and type the package exports, with its signature and what its doc comment says, and the example pages that use it. They are made from the public interface of the package (`src/publicInterface.ts`, with `bun run api`), and the checks fail when they are out of date (`bun run api:check`), so they are what the code has. Start with `draw` of `path2draw`, which draws on your canvas with the tools you give it, or `mountDrawingApp` of `path2draw/ui`, the whole drawing app in one call. `createRoom` of `path2draw/room` joins copies of one drawing over a connection you bring. Every example page is in [the list of examples](https://kmk2t.github.io/path2draw/examples/).",
   ];
   out.push(
     ["| Import | Names | For |", "| --- | --- | --- |"]

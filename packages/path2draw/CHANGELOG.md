@@ -52,6 +52,15 @@ The person drawing can now select several shapes and change them together.
 - `moveTool` takes a press on nothing, to draw the box that selects: `drawing.active` is true while it is held, and its `pointerdown` is prevented (`defaultPrevented`), as a press on a shape always was.
 - `Labels` has two more strings, `shapesSelected` (`"{count} shapes selected"`) and `mixed` (`"Mixed"`). A full `Labels` object of your own needs them; a `Partial<Labels>` given to `labels` does not.
 
+### Draw together in a room
+
+A new import path, `path2draw/room`, with `createRoom(drawing, { id, send })`. It works with a drawing of `draw()` and with `app.drawing` of `path2draw/ui`; a page that does not import it carries none of it.
+
+- Each change of your own that `onChange` hears with shapes (a line when the pen is lifted, `update`, `remove`, `undo`, `redo`) goes to your `send` as one `"edit"` message, plain JSON with the shapes as they are now (`null` for a removed one). Nothing is sent while a press is held, for the selection or the view alone, or for what the room wrote.
+- `room.receive(message)` writes the shapes of another member's `"edit"`, outside your history: your undo takes back only your own changes, and `onChange` is not called. It returns `false`, and throws nothing, for a value that is no message and for shapes it cannot read, and skips those shapes. A message with your own id changes nothing.
+- `room.join()` sends a `"join"`, and `room.destroy()` sends a `"leave"` and stops; a drawing is in one room at a time. This version checks a `"join"`, a `"move"` and a `"leave"` it receives, and does nothing more with them.
+- The room sends and writes, and does not merge: two members who change one shape at once each end up with the other's. Give the messages to a server that passes them on, or to a CRDT, and give the room what the CRDT changed as an `"edit"` with no member.
+
 ### Other changes
 
 - `path2draw/ui`: in a room 640px wide or more, the zoom bar no longer covers the paper at 100%. Where the paper leaves no room for the bar beside or under it (a paper as tall as the room with narrow margins at its sides), the app keeps a strip under the room for the bar and shows the paper whole in the rest of the room. The bar stays at the bottom right corner of the room; a paper that fills the room, a narrow room and a paper with room for the bar are unchanged.

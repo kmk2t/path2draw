@@ -43,6 +43,10 @@
     "./ui": {
       "types": "./dist/ui.d.ts",
       "default": "./dist/ui.js"
+    },
+    "./room": {
+      "types": "./dist/room.d.ts",
+      "default": "./dist/room.js"
     }
   },
   "files": [

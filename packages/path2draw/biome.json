@@ -14,12 +14,16 @@
         "src/*",
         "!src/index.ts",
         "!src/ui.ts",
+        "!src/room.ts",
         "!src/publicInterface.ts",
         "!src/*.test.ts",
         "!src/*.test-d.ts"
       ]
     },
-    { "path": "./lint/entry-exports.grit", "includes": ["src/index.ts", "src/ui.ts"] }
+    {
+      "path": "./lint/entry-exports.grit",
+      "includes": ["src/index.ts", "src/ui.ts", "src/room.ts"]
+    }
   ],
   "overrides": [
     {
@@ -187,8 +191,8 @@
                 "paths": { "yjs": "path2draw does not depend on Yjs" },
                 "patterns": [
                   {
-                    "group": ["./ui/**", "./ui.ts", "node:*"],
-                    "message": "path2draw depends on no Node or Yjs, and only path2draw/ui has the app"
+                    "group": ["./ui/**", "./ui.ts", "./room/**", "./room.ts", "node:*"],
+                    "message": "path2draw depends on no Node or Yjs, and only path2draw/ui has the app and path2draw/room the room"
                   }
                 ]
               }
@@ -212,6 +216,8 @@
                       "../canvas/**",
                       "../pointer/**",
                       "!../pointer/internals.ts",
+                      "../room/**",
+                      "../room.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -269,11 +275,73 @@
                       "./core/**",
                       "./canvas/**",
                       "./pointer/**",
+                      "./room/**",
+                      "./room.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
                     ],
                     "message": "path2draw/ui uses only the main entry of path2draw (./index.ts) and the public interface (./publicInterface.ts), and no Node module"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/room/**", "!**/*.test.ts", "!**/*.test-d.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../core/**",
+                      "../canvas/**",
+                      "../pointer/**",
+                      "!../pointer/internals.ts",
+                      "../ui/**",
+                      "../ui.ts",
+                      "path2draw",
+                      "path2draw/*",
+                      "node:*"
+                    ],
+                    "message": "path2draw/room uses only the main entry of path2draw (../index.ts), the public interface (../publicInterface.ts) and the internals of a drawing that no entry exports (../pointer/internals.ts), and no Node module"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/room.ts"],
+      "linter": {
+        "rules": {
+          "performance": { "noReExportAll": "error" },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "./core/**",
+                      "./canvas/**",
+                      "./pointer/**",
+                      "./ui/**",
+                      "./ui.ts",
+                      "path2draw",
+                      "path2draw/*",
+                      "node:*"
+                    ],
+                    "message": "path2draw/room uses only its code (./room/), the main entry of path2draw (./index.ts) and the public interface (./publicInterface.ts), and no Node module"
                   }
                 ]
               }

@@ -8,6 +8,7 @@ import { markdownTable, updateGenerated } from "./generated.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../packages/path2draw");
 const dist = resolve(root, "dist/index.js");
 const distUi = resolve(root, "dist/ui.js");
+const distRoom = resolve(root, "dist/room.js");
 
 const writeDocs = process.argv.includes("--docs");
 const checkDocs = process.argv.includes("--docs-check");
@@ -22,6 +23,7 @@ const APP_CSS = { text: "@layer path2draw-ui{", of: "the CSS of path2draw/ui" };
 const APP_CODE = { text: "data-p2d-layout", of: "the code of path2draw/ui" };
 const DIALOG = { text: "p2d-dialog", of: "openDrawingAppDialog" };
 const NOT_THE_APP = [APP_CSS, APP_CODE, DIALOG];
+const ROOM = { text: "createRoom:", of: "path2draw/room" };
 const ZOOM_GESTURES = { text: "gesturestart", of: "zoomGestures" };
 
 const MAIN = "path2draw";
@@ -40,7 +42,7 @@ const drawing = draw(document.querySelector("canvas"), {
 });
 drawing.tool = eraserTool();
 `,
-    mustNotContain: [EDIT_TOOL, ZOOM_GESTURES, ...NOT_THE_APP],
+    mustNotContain: [EDIT_TOOL, ZOOM_GESTURES, ...NOT_THE_APP, ROOM],
   },
   {
     name: "all tools (penTool, lineTool, polylineTool, shapeTool, eraserTool, moveTool, editTool)",
@@ -71,7 +73,7 @@ drawing.tool = moveTool();
 drawing.tool = editTool();
 `,
     mustContain: [EDIT_TOOL],
-    mustNotContain: NOT_THE_APP,
+    mustNotContain: [...NOT_THE_APP, ROOM],
   },
   {
     name: "four tools, without editTool (penTool, eraserTool, moveTool, shapeTool)",
@@ -87,7 +89,7 @@ drawing.tool = eraserTool();
 drawing.tool = moveTool();
 drawing.tool = shapeTool();
 `,
-    mustNotContain: [EDIT_TOOL, ...NOT_THE_APP],
+    mustNotContain: [EDIT_TOOL, ...NOT_THE_APP, ROOM],
   },
   {
     name: "four tools, with every shape of shapeTool (penTool, eraserTool, moveTool, shapeTool)",
@@ -105,7 +107,7 @@ drawing.tool = shapeTool();
 drawing.tool = shapeTool({ shape: "ellipse" });
 drawing.tool = shapeTool({ shape: "roundRect" });
 `,
-    mustNotContain: [EDIT_TOOL, ...NOT_THE_APP],
+    mustNotContain: [EDIT_TOOL, ...NOT_THE_APP, ROOM],
   },
   {
     name: "five tools (penTool, eraserTool, moveTool, shapeTool, editTool)",
@@ -123,7 +125,7 @@ drawing.tool = shapeTool();
 drawing.tool = editTool();
 `,
     mustContain: [EDIT_TOOL],
-    mustNotContain: NOT_THE_APP,
+    mustNotContain: [...NOT_THE_APP, ROOM],
   },
   {
     name: "quick start and eraserTool({ part: true })",
@@ -138,7 +140,7 @@ const drawing = draw(document.querySelector("canvas"), {
 drawing.tool = eraserTool();
 drawing.tool = eraserTool({ part: true });
 `,
-    mustNotContain: NOT_THE_APP,
+    mustNotContain: [...NOT_THE_APP, ROOM],
   },
   {
     name: "quick start and lineTool",
@@ -153,7 +155,7 @@ const drawing = draw(document.querySelector("canvas"), {
 drawing.tool = eraserTool();
 drawing.tool = lineTool();
 `,
-    mustNotContain: NOT_THE_APP,
+    mustNotContain: [...NOT_THE_APP, ROOM],
   },
   {
     name: "quick start and polylineTool",
@@ -168,7 +170,7 @@ const drawing = draw(document.querySelector("canvas"), {
 drawing.tool = eraserTool();
 drawing.tool = polylineTool();
 `,
-    mustNotContain: NOT_THE_APP,
+    mustNotContain: [...NOT_THE_APP, ROOM],
   },
   {
     name: "path2draw/ui (mountDrawingApp: all nine tools, every part, and the CSS)",
@@ -178,7 +180,7 @@ import { mountDrawingApp } from ${JSON.stringify(distUi)};
 mountDrawingApp(document.body, { storageKey: "drawing" });
 `,
     mustContain: [EDIT_TOOL, APP_CSS, APP_CODE, ZOOM_GESTURES],
-    mustNotContain: [DIALOG],
+    mustNotContain: [DIALOG, ROOM],
   },
   {
     name: "path2draw/ui openDrawingAppDialog (the whole app in a dialog, and the CSS of both)",
@@ -188,6 +190,7 @@ import { openDrawingAppDialog } from ${JSON.stringify(distUi)};
 document.querySelector("button").onclick = () => openDrawingAppDialog({ size: "small" });
 `,
     mustContain: [EDIT_TOOL, ...NOT_THE_APP],
+    mustNotContain: [ROOM],
   },
   {
     name: "quick start and zoomGestures",
@@ -203,11 +206,31 @@ const drawing = draw(document.querySelector("canvas"), {
 drawing.tool = eraserTool();
 `,
     mustContain: [ZOOM_GESTURES],
-    mustNotContain: NOT_THE_APP,
+    mustNotContain: [...NOT_THE_APP, ROOM],
+  },
+  {
+    name: "quick start and createRoom (path2draw/room)",
+    entry: MAIN,
+    code: `
+import { draw, eraserTool, penTool } from ${JSON.stringify(dist)};
+import { createRoom } from ${JSON.stringify(distRoom)};
+const drawing = draw(document.querySelector("canvas"), {
+  width: 800,
+  height: 600,
+  tool: penTool(),
+});
+drawing.tool = eraserTool();
+const channel = new BroadcastChannel("drawing");
+const room = createRoom(drawing, { id: crypto.randomUUID(), send: (m) => channel.postMessage(m) });
+channel.onmessage = (event) => room.receive(event.data);
+room.join();
+`,
+    mustContain: [ROOM],
+    mustNotContain: [EDIT_TOOL, ZOOM_GESTURES, ...NOT_THE_APP],
   },
 ];
 
-for (const file of [dist, distUi]) {
+for (const file of [dist, distUi, distRoom]) {
   if (!existsSync(file)) {
     console.error(
       `${file} is missing. Run \`bun run build\` first (\`bun run size\` does it for you).`,
@@ -331,6 +354,11 @@ const DOCS = {
         "`zoomGestures`",
         "the pen and the eraser",
         `+${added("quick start and zoomGestures", "quick start")}`,
+      ],
+      [
+        "`createRoom` of `path2draw/room`",
+        "the pen and the eraser",
+        `+${added("quick start and createRoom", "quick start")}`,
       ],
       [
         "`editTool`",

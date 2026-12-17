@@ -29,8 +29,38 @@ ESM-only, browser-only (needs a bundler, or try `https://kmk2t.github.io/path2dr
 
 - `path2draw/ui`: [`mountDrawingApp`](packages/path2draw/docs/reference/path2draw-ui.md#mountdrawingapp) puts the app in an element, and [`openDrawingAppDialog`](packages/path2draw/docs/reference/path2draw-ui.md#opendrawingappdialog) opens it in a dialog. Their options and callbacks: [`DrawingAppOptions`](packages/path2draw/docs/reference/path2draw-ui.md#drawingappoptions).
 - `path2draw`: [`draw`](packages/path2draw/docs/reference/path2draw.md#draw) draws on your own `<canvas>`, with your own UI and the tools you give it (`penTool`, `eraserTool`, `shapeTool`, `moveTool`, `editTool` and more), undo, saving and export. See [the reference](packages/path2draw/docs/reference/path2draw.md) and [the examples of each feature](https://kmk2t.github.io/path2draw/examples/#features).
+- `path2draw/room`: [`createRoom`](packages/path2draw/docs/reference/path2draw-room.md#createroom) joins copies of one drawing, over a connection you bring: see [Draw together](#draw-together).
 
-The package exports only these two import paths. React, Vue, Svelte and SSR frameworks: [examples/react](demo/examples/react).
+The package exports only these three import paths. React, Vue, Svelte and SSR frameworks: [examples/react](demo/examples/react).
+
+## Draw together
+
+`createRoom` of `path2draw/room` puts a drawing in a room. Each change you make goes to your `send` as one message of plain JSON, and `receive` writes the changes of the others. What `receive` writes is not sent again and is not in your undo: undo takes back only your own changes. Two drawings on one page, each one's `send` given to the other's `receive`:
+
+```ts
+import { draw, penTool } from "path2draw";
+import { createRoom } from "path2draw/room";
+
+const canvases = document.querySelectorAll("canvas");
+const ann = draw(canvases[0]!, { width: 800, height: 600, tool: penTool() });
+const bo = draw(canvases[1]!, { width: 800, height: 600, tool: penTool() });
+const annRoom = createRoom(ann, { id: "ann", send: (message) => boRoom.receive(message) });
+const boRoom = createRoom(bo, { id: "bo", send: (message) => annRoom.receive(message) });
+```
+
+The room has no connection of its own. Between two computers, give `send` and `receive` to yours, such as a WebSocket to a server that passes each message on to everyone else in the room:
+
+```ts
+const socket = new WebSocket("wss://example.com/rooms/42");
+const room = createRoom(drawing, {
+  id: crypto.randomUUID(),
+  send: (message) => socket.send(JSON.stringify(message)),
+});
+socket.addEventListener("open", () => room.join());
+socket.addEventListener("message", (event) => room.receive(JSON.parse(event.data)));
+```
+
+It works with `app.drawing` of `path2draw/ui` too. The room sends and writes the shapes, and does not merge them: when two people change one shape at once, give the messages to a CRDT and the room what the CRDT changed. The cursors of the others and a lock on the shape someone is changing come in a later version. See [the Room example](https://kmk2t.github.io/path2draw/examples/room/) ([source](demo/examples/room)) and [the reference of `path2draw/room`](packages/path2draw/docs/reference/path2draw-room.md).
 
 ## Docs
 
