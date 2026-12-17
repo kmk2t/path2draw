@@ -1,3 +1,4 @@
+import { frozenShapes } from "../pointer/internals.ts";
 import { mountButtons, shortcutHint } from "./buttons.ts";
 import type { Editor } from "./editor.ts";
 import { createSvgIcon } from "./svg.ts";
@@ -34,6 +35,10 @@ export function mountHistory(
   const { undo = true, clear = true, confirmClear, onClear } = options;
   const { drawing, labels } = editor;
   let destroyed = false;
+  const someoneEditsAShape = (): boolean => {
+    const frozen = frozenShapes(drawing);
+    return frozen.size > 0 && drawing.shapes.some((shape) => frozen.has(shape.id));
+  };
   const part = mountButtons(container, editor, {
     kind: "history",
     legend: labels.history,
@@ -61,10 +66,10 @@ export function mountHistory(
             {
               name: labels.clear,
               icon: svg("M4 7h16M10 3h4M6 7l1 13h10l1-13M10 11v5M14 11v5"),
-              disabled: () => drawing.shapes.length === 0,
+              disabled: () => drawing.shapes.length === 0 || someoneEditsAShape(),
               click: async () => {
                 if (confirmClear && !(await confirmClear())) return;
-                if (destroyed || editor.disabled) return;
+                if (destroyed || editor.disabled || someoneEditsAShape()) return;
                 drawing.cancel();
                 drawing.remove(drawing.shapes.map((shape) => shape.id));
                 onClear?.();

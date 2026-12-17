@@ -1,5 +1,5 @@
 import type { Drawing, DrawingChange } from "../index.ts";
-import { onWrite } from "../pointer/internals.ts";
+import { onFreeze, onWrite } from "../pointer/internals.ts";
 import { sameColor } from "./color.ts";
 import { type Labels, resolveLabels } from "./labels.ts";
 import type { ToolContext, ToolDef } from "./tools.ts";
@@ -258,10 +258,12 @@ class DrawingEditor extends EventTarget implements Editor {
     };
     const stopDrawing = this.drawing.onChange(onShapesOrSelection);
     const stopWrites = onWrite(this.drawing, onShapesOrSelection);
+    const stopFreezes = onFreeze(this.drawing, call);
     const stop = () => {
       this.removeEventListener("change", call);
       stopDrawing();
       stopWrites();
+      stopFreezes();
       this.#stops.delete(stop);
     };
     this.#stops.add(stop);

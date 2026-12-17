@@ -13,10 +13,10 @@ import { parsePathData } from "../core/parse.ts";
 import type { PathShape, Shape, ShapeId, ShapeProps } from "../core/types.ts";
 import type { EditToolOptions } from "../publicInterface.ts";
 import {
+  asPressed,
   DEFAULT_SELECTION_COLOR,
   resizesWithTwoFingers,
   selectedIn,
-  shapeIn,
   strokeFrameAroundSelection,
 } from "./frame.ts";
 import { ellipseData, roundRectData } from "./shapes.ts";
@@ -503,18 +503,17 @@ export function editTool(options: EditToolOptions = {}): Tool {
           ? options.tolerance(press.event)
           : (options.tolerance ?? 4);
 
-      const writeAsOneUndoStep = (id: ShapeId, props: ShapeProps, afterWriting?: () => void) => {
-        const removedSinceThePress = !shapeIn(store.getScene(), id);
-        if (removedSinceThePress) return;
+      const writeAsOneUndoStep = (pressed: Shape, props: ShapeProps, afterWriting?: () => void) => {
+        if (!asPressed(env, pressed)) return;
         const step = store.beginStep();
-        store.apply({ op: "update", id, props });
+        store.apply({ op: "update", id: pressed.id, props });
         step.commit();
         pressBefore = undefined;
         afterWriting?.();
       };
 
       const dragThatWritesOnceOnRelease = (
-        id: ShapeId,
+        pressed: Shape,
         startsAfterMovingBy: number,
         propsWhenPointerMovedBy: (dx: number, dy: number) => ShapeProps,
         afterWriting?: () => void,
@@ -527,7 +526,7 @@ export function editTool(options: EditToolOptions = {}): Tool {
           started ||= Math.hypot(dx, dy) > startsAfterMovingBy;
           const backAtThePress = !dx && !dy;
           return started && !backAtThePress
-            ? ({ op: "update", id, props: propsWhenPointerMovedBy(dx, dy) } as const)
+            ? ({ op: "update", id: pressed.id, props: propsWhenPointerMovedBy(dx, dy) } as const)
             : null;
         };
         return {
@@ -538,7 +537,7 @@ export function editTool(options: EditToolOptions = {}): Tool {
           end(sample) {
             setDraft([]);
             const patch = patchAt(sample);
-            if (patch) writeAsOneUndoStep(id, patch.props, afterWriting);
+            if (patch) writeAsOneUndoStep(pressed, patch.props, afterWriting);
             else if (!started) whenPressedAndReleasedInPlace?.();
           },
           cancel() {
@@ -629,7 +628,7 @@ export function editTool(options: EditToolOptions = {}): Tool {
             const propsWithThePointAddedOrRemoved = props;
             return {
               end() {
-                writeAsOneUndoStep(selected.id, propsWithThePointAddedOrRemoved, afterAdding);
+                writeAsOneUndoStep(selected, propsWithThePointAddedOrRemoved, afterAdding);
               },
             };
           }
@@ -643,7 +642,7 @@ export function editTool(options: EditToolOptions = {}): Tool {
         if (pull) {
           const pulled = pull;
           return dragThatWritesOnceOnRelease(
-            selected.id,
+            selected,
             touch ? TOUCH_MOVES_AFTER_CSS_PX * unitsPerCssPx : 0,
             (dx, dy) => pulled(a * dx + c * dy, b * dx + d * dy),
           );
@@ -656,7 +655,7 @@ export function editTool(options: EditToolOptions = {}): Tool {
       if (!picked) return null;
       const [a, b, c, d, e, f] = picked.transform ?? IDENTITY;
       return dragThatWritesOnceOnRelease(
-        picked.id,
+        picked,
         (touch ? TOUCH_MOVES_AFTER_CSS_PX : SHAPE_MOVES_AFTER_CSS_PX) * unitsPerCssPx,
         (dx, dy) => ({ transform: [a, b, c, d, e + dx, f + dy] }),
         undefined,

@@ -9,6 +9,8 @@ import type { Matrix, Scene, Shape } from "../core/types.ts";
 export interface HitTesterOptions {
   /** Storage for each shape's Path2D. If omitted, one is created internally (passing the same one as `drawScene` lets it be reused) */
   cache?: { get(shape: Shape): Path2D | undefined; set(shape: Shape, path: Path2D): unknown };
+  /** Whether `pick` and `pickIn` may return the shape. The default is {@link touchable} */
+  touchable?: (shape: Shape) => boolean;
 }
 
 export interface HitTester {
@@ -51,6 +53,15 @@ export function localBox(shape: Shape): LocalBox | null {
 }
 
 export const touchable = (shape: Shape): boolean => !shape.hidden && !shape.locked;
+
+/**
+ * Whether a tool may change the shape now: `env.touchable` under `draw` (which also leaves out the
+ * frozen shapes), {@link touchable} for a tool that is called without it.
+ */
+export const touchableFor = (
+  env: { touchable?(shape: Shape): boolean },
+  shape: Shape | undefined,
+): shape is Shape => !!shape && (env.touchable ?? touchable)(shape);
 
 const CHUNK = 2;
 
@@ -133,7 +144,7 @@ export function createHitTester(
   ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   options: HitTesterOptions = {},
 ): HitTester {
-  const { cache } = options;
+  const { cache, touchable: picks = touchable } = options;
   const paths = cache ?? new WeakMap<Shape, Path2D>();
   const prepared = new WeakMap<Shape, Prepared>();
 
@@ -227,7 +238,7 @@ export function createHitTester(
   ): Shape | undefined {
     for (let i = ordered.length - 1; i >= 0; i--) {
       const shape = ordered[i] as Shape;
-      if (touchable(shape) && test(shape, x, y, tolerance)) return shape;
+      if (picks(shape) && test(shape, x, y, tolerance)) return shape;
     }
     return undefined;
   }

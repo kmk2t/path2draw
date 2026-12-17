@@ -179,7 +179,7 @@ function transformDrag(
       env.setDraft([]);
       if (withoutDrag && !dragged(first, sample, env)) withoutDrag();
       else if (sample.x !== first.x || sample.y !== first.y) {
-        writeExisting(env.store, patches(sample));
+        writeExisting(env, shapes, patches(sample));
       }
     },
     cancel() {

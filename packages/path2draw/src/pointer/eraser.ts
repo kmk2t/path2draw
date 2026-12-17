@@ -1,6 +1,6 @@
 import type { Patch, ShapeId } from "../core/index.ts";
 import type { EraserToolOptions } from "../publicInterface.ts";
-import { touchable } from "./hit.ts";
+import { touchableFor } from "./hit.ts";
 import { partEraserTool } from "./part-eraser.ts";
 import {
   checkOptionalBoolean,
@@ -20,7 +20,8 @@ export function eraserTool(options: EraserToolOptions = {}): Tool {
 }
 
 function eraserFunction(options: EraserToolOptions): ToolFunction {
-  return (first, { store, hit, setDraft }) => {
+  return (first, env) => {
+    const { store, hit, setDraft } = env;
     const radius = resolvePositiveOption("eraserTool", "radius", options.radius, first.event, 8);
     const erased = new Set<ShapeId>();
     let last: { x: number; y: number } | null = null;
@@ -32,7 +33,9 @@ function eraserFunction(options: EraserToolOptions): ToolFunction {
       const stepSize = radius / 2;
       const steps =
         Number.isFinite(stepSize) && stepSize > 0 ? Math.max(1, Math.ceil(dist / stepSize)) : 1;
-      const shapes = Object.values(store.getScene().shapes).filter(touchable);
+      const shapes = Object.values(store.getScene().shapes).filter((shape) =>
+        touchableFor(env, shape),
+      );
       const before = erased.size;
       for (let i = 1; i <= steps; i++) {
         const x = from.x + ((p.x - from.x) * i) / steps;
@@ -55,9 +58,8 @@ function eraserFunction(options: EraserToolOptions): ToolFunction {
       end(sample) {
         erase(sample);
         const scene = store.getScene();
-        // Leave out what someone else deleted first
         const patches = [...erased]
-          .filter((id) => scene.shapes[id])
+          .filter((id) => touchableFor(env, scene.shapes[id]))
           .map((id): Patch => ({ op: "delete", id }));
         if (patches.length > 0) {
           const step = store.beginStep();

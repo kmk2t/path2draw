@@ -1,7 +1,6 @@
 import { applyToPoint, IDENTITY, invert, type Matrix, scaleOf } from "../core/matrix.ts";
-import type { SceneStore } from "../core/store.ts";
 import type { Patch, Scene, Shape, ShapeId } from "../core/types.ts";
-import { localBox, touchable } from "./hit.ts";
+import { localBox, touchable, touchableFor } from "./hit.ts";
 import type { ToolEnv, ToolParts } from "./tool.ts";
 
 export const DEFAULT_SELECTION_COLOR = "#2563eb";
@@ -33,10 +32,25 @@ export function selectedShapesIn(
   });
 }
 
-/** Writes the patches of the shapes that are still in the drawing as one undo step. */
-export function writeExisting(store: SceneStore, patches: readonly Patch[]): void {
-  const { shapes } = store.getScene();
-  const kept = patches.filter((patch) => patch.op === "update" && Object.hasOwn(shapes, patch.id));
+/** Whether the shape is in the drawing as it was at the press, and a tool may still change it. */
+export const asPressed = (env: Pick<ToolEnv, "store" | "touchable">, pressed: Shape): boolean =>
+  shapeIn(env.store.getScene(), pressed.id) === pressed && touchableFor(env, pressed);
+
+/**
+ * Writes, as one undo step, the patches of the pressed shapes that are {@link asPressed}: a shape
+ * someone else removed, changed, hid, locked or froze while it was pressed keeps what they wrote.
+ */
+export function writeExisting(
+  env: Pick<ToolEnv, "store" | "touchable">,
+  pressed: readonly Shape[],
+  patches: readonly Patch[],
+): void {
+  const { store } = env;
+  const kept = patches.filter(
+    (patch) =>
+      patch.op === "update" &&
+      pressed.some((shape) => shape.id === patch.id && asPressed(env, shape)),
+  );
   if (kept.length === 0) return;
   const step = store.beginStep();
   store.apply(kept);
