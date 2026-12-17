@@ -1,0 +1,53 @@
+import { strokeAsPath } from "../core/data.ts";
+import type { Matrix, PathShape, Shape, Style } from "../core/types.ts";
+import type { PathStyle, ShapeData } from "../publicInterface.ts";
+
+const dataOf = new WeakMap<Shape, ShapeData>();
+const shapeOf = new WeakMap<ShapeData, Shape>();
+
+function frozenStyle(style: Style): PathStyle {
+  const copy: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(style)) {
+    if (value !== undefined) copy[key] = Array.isArray(value) ? Object.freeze([...value]) : value;
+  }
+  return Object.freeze(copy) as PathStyle;
+}
+
+/** The frozen `ShapeData` of a shape of the scene: the same object for as long as the shape object is the same. */
+export function shapeDataOf(shape: Shape): ShapeData {
+  const known = dataOf.get(shape);
+  if (known) return known;
+  const path: PathShape = shape.type === "stroke" ? strokeAsPath(shape) : shape;
+  const data: ShapeData = Object.freeze({
+    id: path.id,
+    z: path.z,
+    d: path.d,
+    style: frozenStyle(path.style),
+    ...(path.transform && {
+      transform: Object.freeze([...path.transform]) as unknown as Matrix,
+    }),
+    ...(path.hidden && { hidden: true as const }),
+    ...(path.locked && { locked: true as const }),
+  });
+  dataOf.set(shape, data);
+  shapeOf.set(data, path);
+  return data;
+}
+
+/** The shape of the scene a `ShapeData` was made from, or a shape made from the values of one written elsewhere. */
+export function shapeFromData(data: ShapeData): Shape {
+  const known = shapeOf.get(data);
+  if (known) return known;
+  const shape: PathShape = {
+    type: "path",
+    id: data.id,
+    z: data.z,
+    d: data.d,
+    style: data.style as Style,
+    ...(data.transform && { transform: data.transform }),
+    ...(data.hidden && { hidden: true as const }),
+    ...(data.locked && { locked: true as const }),
+  };
+  shapeOf.set(data, shape);
+  return shape;
+}

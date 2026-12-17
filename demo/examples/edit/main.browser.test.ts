@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { $, around, button, drag, frames, openPage } from "../../testing/page.ts";
+import { absoluteD } from "../../testing/path-d.ts";
 import html from "./index.html?raw";
 
 const blue = ([r, , b]: readonly number[]) => (b as number) - (r as number) > 60;
@@ -26,7 +27,7 @@ describe("the page edit", () => {
     expect(ringOf(...movedTo).some(blue)).toBe(true);
     expect(ringOf(...triangleCorner).some(blue)).toBe(false);
     expect(around(canvas, 710, 115).every(orange)).toBe(true);
-    expect(field.value).toBe("M550 150L740 100L625 280Z");
+    expect(absoluteD(field.value)).toBe("M550 150L740 100L625 280Z");
 
     await drag(canvas, [lineCorner, lineCorner]);
     expect(ringOf(...lineCorner).some(blue)).toBe(true);

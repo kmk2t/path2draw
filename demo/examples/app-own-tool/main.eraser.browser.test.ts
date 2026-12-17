@@ -35,7 +35,7 @@ describe("the page app-own-tool", () => {
     key(stock.canvas, { key: "e" });
 
     pressBelow(stock.canvas, 12);
-    expect(stock.app.drawing.paths).toHaveLength(1);
+    expect(stock.app.drawing.shapes).toHaveLength(1);
     pressBelow(canvas, 12);
     await frames();
     expect(isDarkAtMiddle(canvas)).toBe(false);

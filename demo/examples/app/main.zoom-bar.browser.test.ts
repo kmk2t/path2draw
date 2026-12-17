@@ -70,9 +70,9 @@ describe("the zoom bar and the paper at 100%", () => {
 
   it("is clear of the paper again when the view is put back after zooming", async () => {
     const { app, canvas, bar } = await open(SKETCH, 1280, 800);
-    app.drawing.zoom = 2;
+    app.drawing.changeCanvas({ zoom: 2 });
     await frames();
-    app.drawing.resetView();
+    app.drawing.changeCanvas({ reset: true });
     await frames();
     expect(overlap(bar.getBoundingClientRect(), paperBox(canvas))).toBe(false);
   });

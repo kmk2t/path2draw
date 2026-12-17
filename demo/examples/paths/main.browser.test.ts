@@ -1,6 +1,7 @@
-import { draw } from "path2draw";
+import { draw, shapeAt } from "path2draw";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { $, around, button, frames, openPage } from "../../testing/page.ts";
+import { addShape, idsOf, matrixOf, shapeOf } from "../../testing/shapes.ts";
 import html from "./index.html?raw";
 
 type Rgba = readonly [number, number, number, number];
@@ -79,47 +80,49 @@ describe("the shapes of a drawing", () => {
     return { canvas, drawing };
   }
 
-  it("add gives the Path2D of the shape, paths lists them bottom to top, and get tells how a shape is painted", () => {
+  it("update adds a shape under its id, shapes lists them bottom to top, and the shape tells how it is painted", () => {
     const { drawing } = newDrawing();
-    const triangle = drawing.add("M10 10L90 10L50 80Z", { fillStyle: "#36c" });
-    const circle = drawing.add((path) => path.arc(50, 50, 20, 0, Math.PI * 2), {
+    const triangle = addShape(drawing, "M10 10L90 10L50 80Z", { fillStyle: "#36c" });
+    const circle = addShape(drawing, (path) => path.arc(50, 50, 20, 0, Math.PI * 2), {
       strokeStyle: "#c33",
       lineWidth: 3,
     });
-    expect(triangle).toBeInstanceOf(Path2D);
-    expect(drawing.paths).toEqual([triangle, circle]);
-    expect(drawing.get(circle)?.style).toEqual({ strokeStyle: "#c33", lineWidth: 3 });
-    expect(drawing.get(circle)?.transform.isIdentity).toBe(true);
-    expect(drawing.get(triangle)?.d).toMatch(/^M10 10L90 10L50 80Z?/);
+    expect(idsOf(drawing)).toEqual([triangle, circle]);
+    expect(shapeOf(drawing, circle)?.style).toEqual({ strokeStyle: "#c33", lineWidth: 3 });
+    expect(shapeOf(drawing, circle)?.transform).toBeUndefined();
+    expect(matrixOf(shapeOf(drawing, circle)).isIdentity).toBe(true);
+    expect(shapeOf(drawing, triangle)?.d).toMatch(/^M10 10L90 10L50 80Z?/);
   });
 
-  it("pathAt finds the topmost shape, and remove and undo keep the same Path2D", () => {
+  it("shapeAt finds the topmost shape, and remove and undo bring back the same shapes", () => {
     const { drawing } = newDrawing();
-    const triangle = drawing.add("M10 10L90 10L50 80Z", { fillStyle: "#36c" });
-    const circle = drawing.add((path) => path.arc(50, 50, 20, 0, Math.PI * 2), {
+    const triangle = addShape(drawing, "M10 10L90 10L50 80Z", { fillStyle: "#36c" });
+    const circle = addShape(drawing, (path) => path.arc(50, 50, 20, 0, Math.PI * 2), {
       strokeStyle: "#c33",
       lineWidth: 3,
     });
-    expect(drawing.pathAt(50, 30)).toBe(circle);
-    expect(drawing.pathAt(15, 12)).toBe(triangle);
-    expect(drawing.pathAt(300, 300)).toBeUndefined();
+    expect(shapeAt(drawing.shapes, 50, 30)?.id).toBe(circle);
+    expect(shapeAt(drawing.shapes, 15, 12)?.id).toBe(triangle);
+    expect(shapeAt(drawing.shapes, 300, 300)).toBeUndefined();
 
-    expect(drawing.remove(triangle)).toBe(true);
-    expect(drawing.remove(triangle)).toBe(false);
-    expect(drawing.paths).toEqual([circle]);
+    expect(drawing.remove([triangle]).length > 0).toBe(true);
+    expect(drawing.remove([triangle]).length > 0).toBe(false);
+    expect(idsOf(drawing)).toEqual([circle]);
     drawing.undo();
-    expect(drawing.paths).toEqual([triangle, circle]);
+    expect(idsOf(drawing)).toEqual([triangle, circle]);
 
-    drawing.clear();
-    expect(drawing.paths).toEqual([]);
+    drawing.remove(idsOf(drawing));
+    expect(drawing.shapes).toEqual([]);
     drawing.undo();
-    expect(drawing.paths).toEqual([triangle, circle]);
-    expect(drawing.paths.includes(circle)).toBe(true);
+    expect(idsOf(drawing)).toEqual([triangle, circle]);
+    expect(idsOf(drawing).includes(circle)).toBe(true);
   });
 
   it("takes path data or a function, and refuses a Path2D", () => {
     const { drawing } = newDrawing();
-    expect(() => drawing.add(new Path2D("M0 0L1 1") as unknown as string)).toThrow(TypeError);
-    expect(drawing.paths).toEqual([]);
+    expect(() =>
+      drawing.update([{ id: "p", d: new Path2D("M0 0L1 1") as unknown as string }]),
+    ).toThrow();
+    expect(drawing.shapes).toEqual([]);
   });
 });

@@ -2,6 +2,7 @@ import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
 import { inApp, LINE, stroke, THEMES } from "../../testing/app-toolbar-app.ts";
 import { $, frames, key, openPage } from "../../testing/page.ts";
+import { shapeOf } from "../../testing/shapes.ts";
 import { axeViolations } from "../../testing/ui.ts";
 import html from "./index.html?raw";
 
@@ -22,8 +23,8 @@ const wheel = (canvas: HTMLCanvasElement) =>
 
 async function selectedShape({ app, canvas }: ReturnType<typeof setup>) {
   await stroke(canvas, LINE);
-  const path = app.drawing.paths[0] as Path2D;
-  app.drawing.select(path);
+  const path = app.drawing.shapes[0]?.id as string;
+  app.drawing.select([path]);
   return path;
 }
 
@@ -54,7 +55,7 @@ describe("the zoom bar", () => {
     const { app, zoomButton, status } = setup();
     expect(zoomButton("Reset zoom")?.dataset.zoom).toBe("100%");
     click(zoomButton("Zoom in"));
-    expect(app.drawing.zoom).toBe(1.25);
+    expect(app.drawing.view.zoom).toBe(1.25);
     expect(zoomButton("Reset zoom")?.dataset.zoom).toBe("125%");
     expect(zoomButton("Reset zoom")?.getAttribute("aria-label")).toBe("Reset zoom 125%");
     expect(status()).toBe("125%");
@@ -62,21 +63,21 @@ describe("the zoom bar", () => {
     click(zoomButton("Zoom in"));
     expect(zoomButton("Reset zoom")?.dataset.zoom).toBe("195%");
     click(zoomButton("Zoom out"));
-    expect(app.drawing.zoom).toBe(1.5625);
+    expect(app.drawing.view.zoom).toBe(1.5625);
     click(zoomButton("Reset zoom"));
-    expect(app.drawing.zoom).toBe(1);
+    expect(app.drawing.view.zoom).toBe(1);
     expect(status()).toBe("100%");
   });
 
   it("follows a zoom that the page sets, and stops at 1 and 8", () => {
     const { app, zoomButton } = setup();
-    app.drawing.zoom = 2;
+    app.drawing.changeCanvas({ zoom: 2 });
     expect(zoomButton("Reset zoom")?.dataset.zoom).toBe("200%");
     for (let i = 0; i < 20; i++) click(zoomButton("Zoom in"));
-    expect(app.drawing.zoom).toBe(8);
+    expect(app.drawing.view.zoom).toBe(8);
     expect(zoomButton("Reset zoom")?.dataset.zoom).toBe("800%");
     for (let i = 0; i < 30; i++) click(zoomButton("Zoom out"));
-    expect(app.drawing.zoom).toBe(1);
+    expect(app.drawing.view.zoom).toBe(1);
   });
 
   it("uses the words of lang", () => {
@@ -119,13 +120,13 @@ describe("the zoom bar", () => {
     expect(root.querySelector(".p2d-zoom")).toBeNull();
     expect(keyOn(root, "+").defaultPrevented).toBe(false);
     wheel(canvas);
-    expect(app.drawing.zoom).toBe(1);
+    expect(app.drawing.view.zoom).toBe(1);
   });
 
   it("zooms with a Ctrl + wheel by default", () => {
     const { app, canvas } = setup();
     wheel(canvas);
-    expect(app.drawing.zoom).toBeGreaterThan(1);
+    expect(app.drawing.view.zoom).toBeGreaterThan(1);
   });
 });
 
@@ -133,12 +134,12 @@ describe("the zoom keys", () => {
   it("zoom in, out and back to 100% while the focus is in the app", () => {
     const { app, root, keyOn } = setup();
     expect(keyOn(root, "+").defaultPrevented).toBe(true);
-    expect(app.drawing.zoom).toBe(1.25);
+    expect(app.drawing.view.zoom).toBe(1.25);
     keyOn(root, "-");
-    expect(app.drawing.zoom).toBe(1);
+    expect(app.drawing.view.zoom).toBe(1);
     keyOn(root, "+");
     keyOn(root, "0");
-    expect(app.drawing.zoom).toBe(1);
+    expect(app.drawing.view.zoom).toBe(1);
   });
 
   it("do nothing in the fields of the inspector", async () => {
@@ -154,15 +155,14 @@ describe("the zoom keys", () => {
         expect(keyOn(field, name).defaultPrevented).toBe(false);
       }
     }
-    expect(app.drawing.zoom).toBe(1);
-    expect(app.drawing.get(path)?.transform.a).toBe(1);
-    expect(app.drawing.get(path)?.transform.e).toBe(0);
+    expect(app.drawing.view.zoom).toBe(1);
+    expect(shapeOf(app.drawing, path)?.transform).toBeUndefined();
   });
 
   it('are heard on the page with shortcuts: "window"', () => {
     const { app, keyOn } = setup({ shortcuts: "window" });
     keyOn(document.body, "+");
-    expect(app.drawing.zoom).toBe(1.25);
+    expect(app.drawing.view.zoom).toBe(1.25);
   });
 });
 
@@ -172,7 +172,7 @@ describe("the keys that resize and move the selected shape", () => {
     const path = await selectedShape(setUp);
     const row = setUp.root.querySelector<HTMLElement>(".p2d-layers li") as HTMLElement;
     setUp.keyOn(row, "ArrowDown");
-    expect(setUp.app.drawing.get(path)?.transform.f).toBe(0);
+    expect(shapeOf(setUp.app.drawing, path)?.transform).toBeUndefined();
   });
 
   it("leave the arrow keys of a button alone", async () => {
@@ -182,7 +182,7 @@ describe("the keys that resize and move the selected shape", () => {
       ".p2d-toolbar input",
     ) as HTMLInputElement;
     setUp.keyOn(radio, "ArrowRight");
-    expect(setUp.app.drawing.get(path)?.transform.e).toBe(0);
+    expect(shapeOf(setUp.app.drawing, path)?.transform).toBeUndefined();
   });
 });
 
@@ -193,7 +193,7 @@ describe("axe-core finds no violation in the zoom bar", () => {
         it(`${theme}, ${lang}, ${width}px wide, zoomed in`, async () => {
           const { app, root } = setup({ theme, lang }, width, 700);
           expect(await axeViolations(root)).toEqual([]);
-          app.drawing.zoom = 2;
+          app.drawing.changeCanvas({ zoom: 2 });
           expect(await axeViolations(root)).toEqual([]);
         });
       }

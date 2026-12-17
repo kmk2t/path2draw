@@ -11,6 +11,7 @@ import {
   WIDTH,
   type XY,
 } from "../../testing/pen-input.ts";
+import { addShape, shapeOf } from "../../testing/shapes.ts";
 import { later } from "../../testing/ui.ts";
 
 const PEN = { strokeStyle: "#111", lineWidth: 4 };
@@ -24,13 +25,13 @@ describe("draw: the README quick start and the tool", () => {
   it("draws, undoes, then erases, and the drawing is plain JSON", () => {
     const b = board({ tool: penTool(PEN) });
     b.stroke(LINE);
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
     b.drawing.undo();
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
 
     b.drawing.tool = penTool(PEN);
     b.stroke(LINE);
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
 
     b.drawing.tool = eraserTool({ radius: 8 });
     b.stroke([
@@ -38,9 +39,9 @@ describe("draw: the README quick start and the tool", () => {
       [150, 120],
       [210, 150],
     ]);
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     b.drawing.undo();
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
     expect(JSON.parse(JSON.stringify(b.drawing)).shapes).toBeTypeOf("object");
   });
 
@@ -52,18 +53,18 @@ describe("draw: the README quick start and the tool", () => {
 
     b.drawing.tool = eraserTool({ radius: 8 });
     expect(b.drawing.active).toBe(false);
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     expect(b.drawing.canUndo).toBe(false);
 
     b.fire("pointermove", [300, 150]);
     b.fire("pointerup", [300, 150]);
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     expect(b.drawing.canUndo).toBe(false);
   });
 
   it("cancel() cancels the drag, and what the drag showed goes away with it", () => {
     const b = board({ tool: eraserTool({ radius: 8 }) });
-    b.drawing.add("M100 100L300 100", { strokeStyle: "#000", lineWidth: 4 });
+    addShape(b.drawing, "M100 100L300 100", { strokeStyle: "#000", lineWidth: 4 });
     expect(b.inked([200, 100])).toBe(true);
 
     b.fire("pointerdown", [150, 100]);
@@ -71,16 +72,16 @@ describe("draw: the README quick start and the tool", () => {
     b.drawing.cancel();
     expect(b.drawing.active).toBe(false);
     expect(b.inked([200, 100])).toBe(true);
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
     b.fire("pointerup", [150, 100]);
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
   });
 
   it("a null tool only displays", () => {
     const b = board();
     b.drag([100, 100], [200, 200]);
     expect(b.drawing.tool).toBeNull();
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
   });
 
   it("sizes the canvas from its CSS size and the pixel ratio, and sets touch-action", async () => {
@@ -100,7 +101,7 @@ describe("draw: the README quick start and the tool", () => {
     const b = board({ afterDraw: () => draws++ });
     await frames(2);
     const before = draws;
-    for (const x of [10, 20, 30]) b.drawing.add(`M${x} 0L${x} 10`, { strokeStyle: "#000" });
+    for (const x of [10, 20, 30]) addShape(b.drawing, `M${x} 0L${x} 10`, { strokeStyle: "#000" });
     await frames(2);
     expect(draws - before).toBe(1);
   });
@@ -111,10 +112,10 @@ describe("draw: the README quick start and the tool", () => {
     b.fire("pointermove", [150, 120]);
     expect(b.drawing.active).toBe(true);
     b.drawing.destroy();
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     expect(b.drawing.canUndo).toBe(false);
     b.drag([100, 100], [200, 200]);
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
   });
 });
 
@@ -123,7 +124,6 @@ describe("draw with width and height", () => {
 
   it("draws a line, undoes it and redoes it, and says what can be undone", () => {
     const b = blank();
-    expect(b.drawing).toBeInstanceOf(EventTarget);
     expect([b.drawing.width, b.drawing.height]).toEqual([WIDTH, HEIGHT]);
     expect([b.drawing.canUndo, b.drawing.canRedo]).toEqual([false, false]);
     expect(b.drawing.toSVG()).not.toContain("<path");
@@ -142,13 +142,13 @@ describe("draw with width and height", () => {
     expect(b.drawing.toSVG()).toBe(drawn);
   });
 
-  it('fires "change" after a line, undo and redo, but not while a line is being shown', () => {
+  it("calls onChange after a line, undo and redo, but not while a line is being shown", () => {
     const b = board({ tool: lineTool(PEN) });
     b.fire("pointerdown", [100, 100]);
     b.fire("pointermove", [200, 200]);
     b.fire("pointermove", [300, 300]);
     expect(b.changes).toHaveLength(0);
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     b.fire("pointerup", [300, 300]);
     expect(b.changes.length).toBeGreaterThan(0);
     const afterLine = b.changes.length;
@@ -158,11 +158,11 @@ describe("draw with width and height", () => {
     expect(b.changes).toHaveLength(afterLine + 2);
   });
 
-  it("watch calls the listener at once and after every change, until it is stopped", () => {
+  it("onChange calls the listener after every change but not at once, until it is stopped", () => {
     const b = blank();
     const seen: boolean[][] = [];
-    const stop = b.drawing.watch(() => seen.push([b.drawing.canUndo, b.drawing.canRedo]));
-    expect(seen).toEqual([[false, false]]);
+    const stop = b.drawing.onChange(() => seen.push([b.drawing.canUndo, b.drawing.canRedo]));
+    expect(seen).toEqual([]);
 
     b.stroke(LINE);
     expect(seen.at(-1)).toEqual([true, false]);
@@ -172,7 +172,7 @@ describe("draw with width and height", () => {
     expect(seen.at(-1)).toEqual([true, false]);
 
     const calls = seen.length;
-    b.drawing.preview("M0 0L10 10", { strokeStyle: "#000" });
+    b.drawing.preview({ d: "M0 0L10 10", style: { strokeStyle: "#000" } });
     expect(seen.length).toBe(calls);
 
     stop();
@@ -180,36 +180,23 @@ describe("draw with width and height", () => {
     expect(seen.length).toBe(calls);
   });
 
-  it("watch: two watches with one function are independent, and destroy stops them", () => {
+  it("onChange: two listeners that are one function are independent, and destroy stops them", () => {
     const { drawing } = blank();
     let calls = 0;
     const listener = () => calls++;
-    const stopFirst = drawing.watch(listener);
-    drawing.watch(listener);
-    expect(calls).toBe(2);
+    const stopFirst = drawing.onChange(listener);
+    drawing.onChange(listener);
+    expect(calls).toBe(0);
 
-    drawing.add("M0 0L10 10", { strokeStyle: "#000" });
-    expect(calls).toBe(4);
+    addShape(drawing, "M0 0L10 10", { strokeStyle: "#000" });
+    expect(calls).toBe(2);
     stopFirst();
-    drawing.add("M0 0L20 20", { strokeStyle: "#000" });
-    expect(calls).toBe(5);
+    addShape(drawing, "M0 0L20 20", { strokeStyle: "#000" });
+    expect(calls).toBe(3);
 
     drawing.destroy();
     drawing.undo();
-    expect(calls).toBe(5);
-  });
-
-  it("watch: a listener that throws on the first call is not kept", () => {
-    const { drawing } = blank();
-    let calls = 0;
-    expect(() =>
-      drawing.watch(() => {
-        calls++;
-        throw new Error("boom");
-      }),
-    ).toThrow("boom");
-    drawing.add("M0 0L10 10", { strokeStyle: "#000" });
-    expect(calls).toBe(1);
+    expect(calls).toBe(3);
   });
 
   it("without width and height, the drawing takes the canvas's CSS size", () => {
@@ -307,16 +294,16 @@ describe("draw with width and height", () => {
     b.drawing.tool = polylineTool(PEN);
     expect(b.drawing.finishTool()).toBe(false);
     b.drag([100, 100], [200, 100]);
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
     expect(b.drawing.finishTool()).toBe(true);
     expect(b.drawing.finishTool()).toBe(false);
     b.drag([100, 200], [200, 200]);
-    expect(b.drawing.paths).toHaveLength(2);
+    expect(b.drawing.shapes).toHaveLength(2);
   });
 
   it("throws a structured ValidationError with code and 0-based offset for invalid path data", () => {
     const { drawing } = blank();
-    const caught = catches(() => drawing.add("M10 10L20 x"));
+    const caught = catches(() => drawing.update([{ id: "bad", d: "M10 10L20 x" }]));
     expect(caught).toBeInstanceOf(Error);
     expect(caught).toMatchObject({ name: "ValidationError" });
     const { issues, message } = caught as { issues: unknown[]; message: string };
@@ -329,28 +316,28 @@ describe("draw with width and height", () => {
     expect(message).toContain("at character 11 of 11");
   });
 
-  it("defensively copies style and lineDash in add() and preview()", () => {
+  it("defensively copies style and lineDash in update() and preview()", () => {
     const b = blank();
     const dash = [6, 3];
     const style = { strokeStyle: "#112233", lineWidth: 4, lineDash: dash };
-    const added = b.drawing.add("M10 10L50 50", style);
+    const added = addShape(b.drawing, "M10 10L50 50", style);
 
     style.strokeStyle = "#ff0000";
     style.lineWidth = 20;
     dash.push(10);
 
     const expected = { strokeStyle: "#112233", lineWidth: 4, lineDash: [6, 3] };
-    expect(b.drawing.get(added)?.style).toEqual(expected);
+    expect(shapeOf(b.drawing, added)?.style).toEqual(expected);
     expect(b.drawing.toSVG()).toContain("#112233");
     expect(b.drawing.toSVG()).not.toContain("#ff0000");
 
     b.drawing.undo();
     b.drawing.redo();
-    expect(b.drawing.get(added)?.style).toEqual(expected);
+    expect(shapeOf(b.drawing, added)?.style).toEqual(expected);
 
     const previewDash = [4, 4];
     const previewStyle = { strokeStyle: "#00aa00", lineDash: previewDash };
-    b.drawing.preview("M20 20L60 60", previewStyle);
+    b.drawing.preview({ d: "M20 20L60 60", style: previewStyle });
     previewStyle.strokeStyle = "#0000ff";
     previewDash[0] = 99;
     const [, g, blue] = b.pixel([20, 20]);
@@ -368,16 +355,18 @@ describe("draw with width and height", () => {
 
   it("treats mutations, setters, and events as safe no-ops after destroy()", () => {
     const { drawing } = blank();
-    const shape = drawing.add("M10 10L50 50", { strokeStyle: "#000", lineWidth: 2 });
-    drawing.add("M20 20L60 60", { strokeStyle: "#000", lineWidth: 2 });
-    drawing.select(shape);
+    const shape = addShape(drawing, "M10 10L50 50", { strokeStyle: "#000", lineWidth: 2 });
+    addShape(drawing, "M20 20L60 60", { strokeStyle: "#000", lineWidth: 2 });
+    drawing.select([shape]);
 
     let changes = 0;
     let selects = 0;
     let zooms = 0;
-    drawing.addEventListener("change", () => changes++);
-    drawing.addEventListener("select", () => selects++);
-    drawing.addEventListener("zoom", () => zooms++);
+    drawing.onChange((change) => {
+      if (Object.keys(change.shapes).length > 0) changes++;
+      if (change.selection) selects++;
+      if (change.view) zooms++;
+    });
 
     drawing.destroy();
     const snapshot = JSON.stringify(drawing.toJSON());
@@ -386,21 +375,21 @@ describe("draw with width and height", () => {
     drawing.tool = lineTool();
     drawing.color = "#ff0000";
     drawing.lineWidth = 10;
-    drawing.fit = "width";
-    drawing.zoom = 2;
-    drawing.zoomAt(3, 100, 100);
-    drawing.panBy(20, 20);
+    drawing.changeCanvas({ fit: "width" });
+    drawing.changeCanvas({ zoom: 2 });
+    drawing.changeCanvas({ zoom: 3, at: { x: 100, y: 100 } });
+    drawing.changeCanvas({ scrollBy: { x: 20, y: 20 } });
     drawing.undo();
     drawing.redo();
-    expect(drawing.add("M0 0L10 10")).toBeInstanceOf(Path2D);
-    expect(drawing.remove(shape)).toBe(false);
-    expect(drawing.update(shape, { style: { strokeStyle: "#ff0000" } })).toBeUndefined();
-    expect(drawing.reorder(shape, 1)).toBe(false);
-    expect(drawing.select(null)).toBe(false);
+    drawing.update([{ id: "late", d: "M0 0L10 10" }]);
+    expect(drawing.remove([shape])).toEqual([]);
+    drawing.update([{ id: shape, style: { strokeStyle: "#ff0000" } }]);
+    drawing.update([{ id: shape, z: { above: drawing.shapes.at(-1)?.id as string } }]);
+    expect(drawing.select([])).toBe(false);
     expect(drawing.finishTool()).toBe(false);
-    drawing.preview("M0 0L10 10");
+    drawing.preview({ d: "M0 0L10 10" });
     drawing.cancel();
-    drawing.clear();
+    drawing.remove(drawing.shapes.map((s) => s.id));
     drawing.redraw();
 
     expect(JSON.stringify(drawing.toJSON())).toBe(snapshot);
@@ -412,19 +401,19 @@ describe("draw with width and height", () => {
   it("a tool made without options draws in the color #000 and the width 2", () => {
     const b = board({ tool: shapeTool() });
     b.drag([400, 300], [600, 500]);
-    expect(b.drawing.get(b.drawing.paths[0] as Path2D)?.style).toMatchObject({
+    expect(b.drawing.shapes[0]?.style).toMatchObject({
       strokeStyle: "#000",
       lineWidth: 2,
     });
     b.drawing.tool = penTool();
     b.drag([100, 100], [300, 100]);
-    expect(b.drawing.get(b.drawing.paths[1] as Path2D)?.style).toMatchObject({
+    expect(b.drawing.shapes[1]?.style).toMatchObject({
       strokeStyle: "#000",
       lineWidth: 2,
     });
     b.drawing.tool = lineTool({ lineWidth: 6 });
     b.drag([100, 200], [300, 200]);
-    expect(b.drawing.get(b.drawing.paths[2] as Path2D)?.style).toMatchObject({
+    expect(b.drawing.shapes[2]?.style).toMatchObject({
       strokeStyle: "#000",
       lineWidth: 6,
     });
@@ -432,13 +421,13 @@ describe("draw with width and height", () => {
 
   it("an eraser without options reaches a line within its default radius of 8 units", () => {
     const b = board();
-    b.drawing.add("M100 100L300 100", { strokeStyle: "#000", lineWidth: 2 });
+    addShape(b.drawing, "M100 100L300 100", { strokeStyle: "#000", lineWidth: 2 });
     b.drawing.tool = eraserTool();
     const justOutOfReach = 100 + 1 + 8 + 3;
     const justInReach = 100 + 1 + 8 - 1;
     b.drag([200, justOutOfReach], [200, justOutOfReach]);
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
     b.drag([200, justInReach], [200, justInReach]);
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
   });
 });

@@ -24,9 +24,9 @@ export function shownStyle({ drawing, color, fill, width }: Editor): {
   fill?: string;
   width?: number;
 } {
-  const selected = drawing.selected;
+  const [selected] = drawing.selection.shapes;
   const style = selected
-    ? drawing.get(selected)?.style
+    ? selected.style
     : { strokeStyle: color, fillStyle: fill ?? undefined, lineWidth: width };
   return { color: style?.strokeStyle, fill: style?.fillStyle, width: style?.lineWidth };
 }

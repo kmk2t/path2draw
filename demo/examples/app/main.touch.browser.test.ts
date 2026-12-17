@@ -98,8 +98,8 @@ describe.runIf(server.browser === "chromium")("fingers of a touch screen on the 
         [middle, onDesk + 60],
       ],
     );
-    expect(drawing.zoom).toBeGreaterThan(1.5);
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.view.zoom).toBeGreaterThan(1.5);
+    expect(drawing.shapes).toHaveLength(0);
     expect(pageScale()).toBe(1);
   });
 
@@ -115,14 +115,14 @@ describe.runIf(server.browser === "chromium")("fingers of a touch screen on the 
         [middle + 90, onDesk],
       ],
     );
-    expect(drawing.zoom).toBeGreaterThan(2);
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.view.zoom).toBeGreaterThan(2);
+    expect(drawing.shapes).toHaveLength(0);
     expect(pageScale()).toBe(1);
   });
 
   it("B3: zoomed in, move the paper with one finger on it and one on the desk", async () => {
     const { drawing, paper, middle, onPaper, onDesk } = await setup();
-    drawing.zoom = 1.3;
+    drawing.changeCanvas({ zoom: 1.3 });
     await frames();
     const before = paper();
     expect(before.bottom).toBeLessThan(onDesk - 20);
@@ -138,13 +138,13 @@ describe.runIf(server.browser === "chromium")("fingers of a touch screen on the 
     );
     expect(paper().top).toBeCloseTo(before.top - 80, 0);
     expect(paper().left).toBeCloseTo(before.left, 0);
-    expect(drawing.zoom).toBeCloseTo(1.3, 5);
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.view.zoom).toBeCloseTo(1.3, 5);
+    expect(drawing.shapes).toHaveLength(0);
   });
 
   it("B4: the same with the finger on the desk first", async () => {
     const { drawing, paper, middle, onPaper, onDesk } = await setup();
-    drawing.zoom = 1.3;
+    drawing.changeCanvas({ zoom: 1.3 });
     await frames();
     const before = paper();
     await twoFingers(
@@ -159,7 +159,7 @@ describe.runIf(server.browser === "chromium")("fingers of a touch screen on the 
     );
     expect(paper().top).toBeCloseTo(before.top - 80, 0);
     expect(paper().left).toBeCloseTo(before.left, 0);
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
   });
 
   it("moves the paper at 100% with two fingers on it", async () => {
@@ -177,15 +177,15 @@ describe.runIf(server.browser === "chromium")("fingers of a touch screen on the 
     );
     expect(paper().top).toBeCloseTo(start.top - 80, 0);
     expect(paper().left).toBeCloseTo(start.left, 0);
-    expect(drawing.zoom).toBe(1);
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.view.zoom).toBe(1);
+    expect(drawing.shapes).toHaveLength(0);
     expect(pageScale()).toBe(1);
   });
 
   it("draws a line that one finger starts on the desk, and shows it only on the paper", async () => {
     const { drawing, canvas, start, middle, onDesk } = await setup();
     await oneFinger([middle, onDesk], [middle, start.bottom - 80]);
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
     const box = canvas.getBoundingClientRect();
     const scale = canvas.width / box.width;
     const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;

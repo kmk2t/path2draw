@@ -38,22 +38,20 @@ const ARROWS: Record<string, readonly [number, number]> = {
   arrowdown: [0, 1],
 };
 
-function resize(drawing: Drawing, path: Path2D, factor: number): void {
-  const now = drawing.get(path);
-  const box = now?.bounds;
-  const at = now?.transform;
-  if (!box || !at) return;
+/** Moves the selected shapes by `dx` and `dy`, and resizes them by `factor` around the middle of the box around them, each from where it is. */
+function moveSelection(drawing: Drawing, dx: number, dy: number, factor = 1): void {
+  const { bounds: box, shapes } = drawing.selection;
+  if (!box) return;
   if (factor < 1 && Math.max(box.width, box.height) * factor < SMALLEST_SIDE) return;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
-  drawing.update(path, {
-    transform: new DOMMatrix().translate(x, y).scale(factor).translate(-x, -y).multiply(at),
-  });
-}
-
-function nudge(drawing: Drawing, path: Path2D, dx: number, dy: number): void {
-  const at = drawing.get(path)?.transform;
-  if (at) drawing.update(path, { transform: new DOMMatrix().translate(dx, dy).multiply(at) });
+  const move = new DOMMatrix().translate(dx, dy).translate(x, y).scale(factor).translate(-x, -y);
+  drawing.update(
+    shapes.map((shape) => ({
+      id: shape.id,
+      transform: move.multiply(new DOMMatrix(shape.transform?.slice())),
+    })),
+  );
 }
 
 export function onTheView(target: HTMLElement | Window, origin: EventTarget | undefined): boolean {
@@ -102,14 +100,13 @@ export function scrollOnPaper(
   const y = step("y", drawing.height, box.height, dy);
   if (!x && !y) return false;
   let moved = false;
-  const mark = () => {
-    moved = true;
-  };
-  drawing.addEventListener("zoom", mark);
+  const stop = drawing.onChange((change) => {
+    if (change.view) moved = true;
+  });
   try {
-    drawing.panBy(x, y);
+    drawing.changeCanvas({ scrollBy: { x, y } });
   } finally {
-    drawing.removeEventListener("zoom", mark);
+    stop();
   }
   return moved;
 }
@@ -160,7 +157,7 @@ export function bindShortcuts(
     if (takesText(origin)) return;
     const { drawing } = editor;
     const key = event.key.toLowerCase();
-    const selected = selects ? drawing.selected : null;
+    const selected = selects ? drawing.selection.ids : [];
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
     const onView = onTheView(target, origin);
     const arrow = plain && onView ? ARROWS[key] : undefined;
@@ -173,23 +170,25 @@ export function bindShortcuts(
       if (!undo) return;
       if (key === "y" || event.shiftKey) drawing.redo();
       else drawing.undo();
-    } else if ((key === "delete" || key === "backspace") && selected) {
+    } else if ((key === "delete" || key === "backspace") && selected.length > 0) {
       drawing.remove(selected);
-    } else if (key === "escape" && selected) {
-      drawing.select(null);
-    } else if (plain && selected && (key === "[" || key === "]")) {
-      resize(drawing, selected, key === "]" ? RESIZE_STEP : 1 / RESIZE_STEP);
-    } else if (arrow && selected) {
+    } else if (key === "escape" && selected.length > 0) {
+      drawing.select([]);
+    } else if (plain && selected.length > 0 && (key === "[" || key === "]")) {
+      moveSelection(drawing, 0, 0, key === "]" ? RESIZE_STEP : 1 / RESIZE_STEP);
+    } else if (arrow && selected.length > 0) {
       const step = event.shiftKey ? NUDGE_FAR : NUDGE;
-      nudge(drawing, selected, arrow[0] * step, arrow[1] * step);
+      moveSelection(drawing, arrow[0] * step, arrow[1] * step);
     } else if (arrow) {
       const step = event.shiftKey ? PAN_FAR : PAN;
       const moved = scrollOnPaper(drawing, canvas, arrow[0] * step, arrow[1] * step);
-      if (!moved && drawing.zoom <= 1) return;
+      if (!moved && drawing.view.zoom <= 1) return;
     } else if (zoom && plain && (key === "+" || key === "=" || key === "-" || key === "0")) {
-      if (key === "0") drawing.resetView();
-      else if (key === "-") drawing.zoom /= ZOOM_STEP;
-      else drawing.zoom *= ZOOM_STEP;
+      if (key === "0") drawing.changeCanvas({ reset: true });
+      else {
+        const factor = key === "-" ? 1 / ZOOM_STEP : ZOOM_STEP;
+        drawing.changeCanvas({ zoom: drawing.view.zoom * factor });
+      }
     } else {
       const tool = editor.tools.find((t) => t.key && matches(event, t.key));
       if (!tool) return;

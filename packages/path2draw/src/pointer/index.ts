@@ -5,10 +5,9 @@ export {
   type DrawingData,
   type DrawOptions,
   draw,
-  type PathInfo,
   type PathStyle,
-  type PathUpdate,
-  type ShapeInput,
+  type ShapeData,
+  type ShapeUpdate,
   type ToBlobOptions,
   type ToSVGOptions,
 } from "./attach.ts";
@@ -21,6 +20,7 @@ export { partEraserTool } from "./part-eraser.ts";
 export { type PenToolOptions, penTool } from "./pen.ts";
 export { polylineTool } from "./polyline.ts";
 export { rectTool } from "./rect.ts";
+export { shapeAt } from "./shape-at.ts";
 export { shapeTool } from "./shape-tool.ts";
 export { ellipseTool, roundRectTool, type ShapeToolOptions } from "./shapes.ts";
 export {

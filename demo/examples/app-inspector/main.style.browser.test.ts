@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { errorOf, setup, typeInto } from "../../testing/app-inspector-fields.ts";
+import { shapeOf } from "../../testing/shapes.ts";
 
 describe("the style details of the selected shape", () => {
   const opened = () => {
     const t = setup();
-    t.drawing.select(t.rect);
+    t.drawing.select([t.rect]);
     t.styleDetails().open = true;
     return t;
   };
 
   it("is a closed details without a heading, between the opacity and the path data", () => {
     const { drawing, rect, styleDetails, details } = setup();
-    drawing.select(rect);
+    drawing.select([rect]);
     expect(styleDetails().open).toBe(false);
     expect(styleDetails().querySelector("summary")?.textContent).toBe("Style details");
     expect(styleDetails().querySelector("summary h1, summary h2, summary h3")).toBeNull();
@@ -41,23 +42,23 @@ describe("the style details of the selected shape", () => {
       ["dashDot", [10, 4, 2, 4]],
     ] as const) {
       await userEvent.selectOptions(dash(), preset);
-      expect(drawing.get(rect)?.style.lineDash).toEqual(dashes);
+      expect(shapeOf(drawing, rect)?.style.lineDash).toEqual(dashes);
       expect(dashText().value).toBe(dashes.join(", "));
       expect(drawing.toSVG()).toContain(`stroke-dasharray="${dashes.join(" ")}"`);
       drawing.undo();
-      expect(drawing.get(rect)?.style).not.toHaveProperty("lineDash");
+      expect(shapeOf(drawing, rect)?.style).not.toHaveProperty("lineDash");
       expect(dash().value).toBe("solid");
     }
     await userEvent.selectOptions(dash(), "dashed");
     await userEvent.clear(numberOf("lineDashOffset"));
     numberOf("lineDashOffset").value = "3";
     numberOf("lineDashOffset").dispatchEvent(new Event("change"));
-    expect(drawing.get(rect)?.style.lineDashOffset).toBe(3);
+    expect(shapeOf(drawing, rect)?.style.lineDashOffset).toBe(3);
     await userEvent.selectOptions(dash(), "solid");
-    expect(drawing.get(rect)?.style).not.toHaveProperty("lineDash");
-    expect(drawing.get(rect)?.style).not.toHaveProperty("lineDashOffset");
+    expect(shapeOf(drawing, rect)?.style).not.toHaveProperty("lineDash");
+    expect(shapeOf(drawing, rect)?.style).not.toHaveProperty("lineDashOffset");
     drawing.undo();
-    expect(drawing.get(rect)?.style).toMatchObject({ lineDash: [8, 4], lineDashOffset: 3 });
+    expect(shapeOf(drawing, rect)?.style).toMatchObject({ lineDash: [8, 4], lineDashOffset: 3 });
   });
 
   it("moves the focus to the numbers on Custom, and changes nothing until they are typed", async () => {
@@ -67,15 +68,15 @@ describe("the style details of the selected shape", () => {
     expect(document.activeElement === dashText() || dashText().matches(":focus")).toBe(true);
     expect(drawing.toJSON()).toEqual(before);
     await typeInto(dashText(), "6 3{Enter}");
-    expect(drawing.get(rect)?.style.lineDash).toEqual([6, 3]);
+    expect(shapeOf(drawing, rect)?.style.lineDash).toEqual([6, 3]);
     expect(dash().value).toBe("custom");
     expect(dashText().value).toBe("6, 3");
     drawing.undo();
-    expect(drawing.get(rect)?.style).not.toHaveProperty("lineDash");
+    expect(shapeOf(drawing, rect)?.style).not.toHaveProperty("lineDash");
     await typeInto(dashText(), "2,1, 4{Enter}");
-    expect(drawing.get(rect)?.style.lineDash).toEqual([2, 1, 4]);
+    expect(shapeOf(drawing, rect)?.style.lineDash).toEqual([2, 1, 4]);
     await typeInto(dashText(), "{Enter}");
-    expect(drawing.get(rect)?.style).not.toHaveProperty("lineDash");
+    expect(shapeOf(drawing, rect)?.style).not.toHaveProperty("lineDash");
   });
 
   it("says what is wrong with numbers that are not 0 or more, and leaves the shape as it is", async () => {
@@ -97,14 +98,14 @@ describe("the style details of the selected shape", () => {
   it("changes the dash offset, which is off while the line is solid, as one undo step", () => {
     const { drawing, rect, numberOf } = opened();
     expect(numberOf("lineDashOffset").disabled).toBe(true);
-    drawing.update(rect, { style: { lineDash: [8, 4] } });
+    drawing.update([{ id: rect, style: { lineDash: [8, 4] } }]);
     const input = numberOf("lineDashOffset");
     expect(input.disabled).toBe(false);
     input.value = "-2.5";
     input.dispatchEvent(new Event("change"));
-    expect(drawing.get(rect)?.style.lineDashOffset).toBe(-2.5);
+    expect(shapeOf(drawing, rect)?.style.lineDashOffset).toBe(-2.5);
     drawing.undo();
-    expect(drawing.get(rect)?.style).not.toHaveProperty("lineDashOffset");
+    expect(shapeOf(drawing, rect)?.style).not.toHaveProperty("lineDashOffset");
     expect(input.value).toBe("0");
   });
 
@@ -116,13 +117,13 @@ describe("the style details of the selected shape", () => {
     ] as const) {
       for (const value of values) {
         radio(key, value).click();
-        expect(drawing.get(rect)?.style[key]).toBe(value);
+        expect(shapeOf(drawing, rect)?.style[key]).toBe(value);
         expect(checkedOf(key)).toBe(value);
         expect(drawing.toSVG()).toContain(
           `stroke-${key === "lineCap" ? "linecap" : "linejoin"}="${value}"`,
         );
         drawing.undo();
-        expect(drawing.get(rect)?.style).not.toHaveProperty(key);
+        expect(shapeOf(drawing, rect)?.style).not.toHaveProperty(key);
         expect(checkedOf(key)).toBe(key === "lineCap" ? "butt" : "miter");
       }
     }
@@ -133,15 +134,15 @@ describe("the style details of the selected shape", () => {
     const input = numberOf("miterLimit");
     input.value = "4";
     input.dispatchEvent(new Event("change"));
-    expect(drawing.get(rect)?.style.miterLimit).toBe(4);
+    expect(shapeOf(drawing, rect)?.style.miterLimit).toBe(4);
     for (const wrong of ["0", "-3", "", "1e999"]) {
       input.value = wrong;
       input.dispatchEvent(new Event("change"));
       expect(input.value).toBe("4");
-      expect(drawing.get(rect)?.style.miterLimit).toBe(4);
+      expect(shapeOf(drawing, rect)?.style.miterLimit).toBe(4);
     }
     drawing.undo();
-    expect(drawing.get(rect)?.style).not.toHaveProperty("miterLimit");
+    expect(shapeOf(drawing, rect)?.style).not.toHaveProperty("miterLimit");
     radio("lineJoin", "round").click();
     expect(input.disabled).toBe(true);
     radio("lineJoin", "miter").click();
@@ -151,12 +152,12 @@ describe("the style details of the selected shape", () => {
   it("sets the fill rule, which is off for a shape without a fill", () => {
     const { drawing, rect, line, radio, checkedOf } = opened();
     radio("fillRule", "evenodd").click();
-    expect(drawing.get(rect)?.style.fillRule).toBe("evenodd");
+    expect(shapeOf(drawing, rect)?.style.fillRule).toBe("evenodd");
     expect(drawing.toSVG()).toContain('fill-rule="evenodd"');
     drawing.undo();
-    expect(drawing.get(rect)?.style).not.toHaveProperty("fillRule");
+    expect(shapeOf(drawing, rect)?.style).not.toHaveProperty("fillRule");
     expect(checkedOf("fillRule")).toBe("nonzero");
-    drawing.select(line);
+    drawing.select([line]);
     expect(radio("fillRule", "evenodd").disabled).toBe(true);
     expect(radio("fillRule", "nonzero").disabled).toBe(true);
     expect(radio("lineCap", "round").disabled).toBe(false);
@@ -164,7 +165,7 @@ describe("the style details of the selected shape", () => {
 
   it("turns off everything about the line when there is no line, and the fill rule stays", () => {
     const { drawing, rect, dash, dashText, numberOf, radio } = opened();
-    drawing.update(rect, { style: { lineDash: [8, 4], strokeStyle: undefined } });
+    drawing.update([{ id: rect, style: { lineDash: [8, 4], strokeStyle: undefined } }]);
     expect(dash().disabled).toBe(true);
     expect(dashText().disabled).toBe(true);
     expect(numberOf("lineDashOffset").disabled).toBe(true);
@@ -176,7 +177,7 @@ describe("the style details of the selected shape", () => {
       expect(radio(key, value).disabled).toBe(true);
     }
     expect(radio("fillRule", "evenodd").disabled).toBe(false);
-    drawing.update(rect, { style: { strokeStyle: "#1c7ed6" } });
+    drawing.update([{ id: rect, style: { strokeStyle: "#1c7ed6" } }]);
     expect(dash().disabled).toBe(false);
     expect(numberOf("lineDashOffset").disabled).toBe(false);
   });

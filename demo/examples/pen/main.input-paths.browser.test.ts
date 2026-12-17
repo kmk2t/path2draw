@@ -1,4 +1,4 @@
-import { isValidationError, moveTool, type PathStyle, penTool } from "path2draw";
+import { isValidationError, moveTool, type PathStyle, penTool, shapeAt } from "path2draw";
 import { describe, expect, it } from "vitest";
 import {
   BLUE,
@@ -10,41 +10,42 @@ import {
   newCanvas,
   numbers,
 } from "../../testing/pen-input.ts";
+import { addShape, idsOf, matrixOf, shapeOf } from "../../testing/shapes.ts";
 
-describe("drawing.paths, add, remove, pathAt", () => {
-  it("add takes path data and returns the Path2D that is in paths", () => {
+describe("drawing.shapes, update, remove, shapeAt", () => {
+  it("update adds path data under an id, and the shape is in shapes", () => {
     const { drawing } = board();
-    const p = drawing.add("M10 10L90 10L50 80Z", { fillStyle: "#36c" });
-    expect(p).toBeInstanceOf(Path2D);
-    expect(drawing.paths.at(-1)).toBe(p);
-    expect(drawing.pathAt(50, 30)).toBe(p);
-    expect(drawing.pathAt(300, 300)).toBeUndefined();
-    expect(drawing.remove(p)).toBe(true);
-    expect(drawing.remove(p)).toBe(false);
-    expect(drawing.paths).toEqual([]);
+    const id = addShape(drawing, "M10 10L90 10L50 80Z", { fillStyle: "#36c" });
+    expect(drawing.shapes.at(-1)?.id).toBe(id);
+    expect(shapeAt(drawing.shapes, 50, 30)?.id).toBe(id);
+    expect(shapeAt(drawing.shapes, 300, 300)).toBeUndefined();
+    expect(drawing.remove([id])).toEqual([id]);
+    expect(drawing.remove([id])).toEqual([]);
+    expect(drawing.shapes).toEqual([]);
   });
 
-  it("add takes a function that draws, and the new shape goes on top", () => {
+  it("update takes a function that draws, and the new shape goes on top", () => {
     const { drawing } = board();
-    const triangle = drawing.add("M10 10L90 10L50 80Z", { fillStyle: "#36c" });
-    const circle = drawing.add((path) => path.arc(50, 50, 20, 0, Math.PI * 2), {
+    const triangle = addShape(drawing, "M10 10L90 10L50 80Z", { fillStyle: "#36c" });
+    const circle = addShape(drawing, (path) => path.arc(50, 50, 20, 0, Math.PI * 2), {
       strokeStyle: "#c33",
     });
-    expect(drawing.paths).toEqual([triangle, circle]);
-    expect(drawing.pathAt(50, 30)).toBe(circle);
-    expect(drawing.pathAt(15, 12)).toBe(triangle);
+    expect(idsOf(drawing)).toEqual([triangle, circle]);
+    expect(shapeAt(drawing.shapes, 50, 30)?.id).toBe(circle);
+    expect(shapeAt(drawing.shapes, 15, 12)?.id).toBe(triangle);
     expect(drawing.toSVG()).toContain("<path");
   });
 
-  it("README: draws drawing.paths on another context", () => {
+  it("README: draws drawing.shapes on another context", () => {
     const { drawing } = board();
-    drawing.add("M0 0L100 0L100 100L0 100Z", { fillStyle: "#000" });
-    drawing.add("M200 50L300 50", { strokeStyle: "#000", lineWidth: 10 });
+    addShape(drawing, "M0 0L100 0L100 100L0 100Z", { fillStyle: "#000" });
+    addShape(drawing, "M200 50L300 50", { strokeStyle: "#000", lineWidth: 10 });
     const thumbnail = document.createElement("canvas");
     thumbnail.width = 400;
     thumbnail.height = 100;
     const ctx = thumbnail.getContext("2d") as CanvasRenderingContext2D;
-    for (const path of drawing.paths) {
+    for (const shape of drawing.shapes) {
+      const path = new Path2D(shape.d);
       ctx.fill(path);
       ctx.stroke(path);
     }
@@ -54,20 +55,20 @@ describe("drawing.paths, add, remove, pathAt", () => {
     expect(alpha(150, 50)).toBe(0);
   });
 
-  it("README: pointOf, pathAt, remove on dblclick", () => {
+  it("README: pointOf, shapeAt, remove on dblclick", () => {
     const { drawing, canvas } = board();
-    const p = drawing.add("M100 100L300 100L300 300L100 300Z", { fillStyle: "#36c" });
+    const id = addShape(drawing, "M100 100L300 100L300 300L100 300Z", { fillStyle: "#36c" });
     canvas.addEventListener("dblclick", (event) => {
       const { x, y } = drawing.pointOf(event);
-      const hit = drawing.pathAt(x, y);
-      if (hit) drawing.remove(hit);
+      const hit = shapeAt(drawing.shapes, x, y);
+      if (hit) drawing.remove([hit.id]);
     });
     canvas.dispatchEvent(
       new MouseEvent("dblclick", { clientX: 20 + 100, clientY: 30 + 100, bubbles: true }),
     );
-    expect(drawing.paths).toEqual([]);
-    expect(drawing.pathAt(200, 200)).toBeUndefined();
-    expect(drawing.remove(p)).toBe(false);
+    expect(drawing.shapes).toEqual([]);
+    expect(shapeAt(drawing.shapes, 200, 200)).toBeUndefined();
+    expect(drawing.remove([id])).toEqual([]);
   });
 
   it("README: a circle tool written with the standard pointer events only", () => {
@@ -85,108 +86,116 @@ describe("drawing.paths, add, remove, pathAt", () => {
       canvas.setPointerCapture(event.pointerId);
     });
     canvas.addEventListener("pointermove", (event) => {
-      if (start) drawing.preview(circleTo(event), style);
+      if (start) drawing.preview({ d: circleTo(event), style });
     });
     canvas.addEventListener("pointerup", (event) => {
       if (!start) return;
-      drawing.add(circleTo(event), style);
+      drawing.preview(null);
+      drawing.update([{ id: crypto.randomUUID(), d: circleTo(event), style }]);
       start = null;
     });
 
     b.fire("pointerdown", [400, 300]);
     b.fire("pointermove", [450, 300]);
-    expect(drawing.paths).toEqual([]);
+    expect(drawing.shapes).toEqual([]);
     expect(b.changes).toHaveLength(0);
     b.fire("pointermove", [500, 300]);
     b.fire("pointerup", [500, 300]);
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
     expect(b.changes).toHaveLength(1);
-    expect(drawing.pathAt(500, 300)).toBe(drawing.paths[0]);
+    expect(shapeAt(drawing.shapes, 500, 300)?.id).toBe(drawing.shapes[0]?.id);
     expect(drawing.canUndo).toBe(true);
     drawing.undo();
-    expect(drawing.paths).toEqual([]);
+    expect(drawing.shapes).toEqual([]);
   });
 
-  it("add then undo removes it from paths, redo brings it back with the same Path2D, also after a redraw", async () => {
+  it("add then undo removes it from shapes, redo brings it back with the same id, also after a redraw", async () => {
     const { drawing } = board();
-    const added = drawing.add("M10 10L90 10L50 80Z", { fillStyle: "#36c" });
+    const added = addShape(drawing, "M10 10L90 10L50 80Z", { fillStyle: "#36c" });
     drawing.undo();
-    expect(drawing.paths).toEqual([]);
-    expect(drawing.pathAt(50, 30)).toBeUndefined();
+    expect(drawing.shapes).toEqual([]);
+    expect(shapeAt(drawing.shapes, 50, 30)).toBeUndefined();
     await frames(1);
     drawing.redo();
-    expect(drawing.paths).toHaveLength(1);
-    expect(drawing.paths[0]).toBe(added);
-    expect(drawing.pathAt(50, 30)).toBe(added);
+    expect(drawing.shapes).toHaveLength(1);
+    expect(drawing.shapes[0]?.id).toBe(added);
+    expect(shapeAt(drawing.shapes, 50, 30)?.id).toBe(added);
   });
 
-  it("remove then undo brings the shape back with the same Path2D, also after a redraw", async () => {
+  it("remove then undo brings the shape back with the same id, also after a redraw", async () => {
     const { drawing } = board();
-    const p = drawing.add("M10 10L90 10L50 80Z", { fillStyle: "#36c" });
-    drawing.remove(p);
+    const id = addShape(drawing, "M10 10L90 10L50 80Z", { fillStyle: "#36c" });
+    drawing.remove([id]);
     await frames(1);
     drawing.undo();
-    expect(drawing.paths[0]).toBe(p);
-    expect(drawing.remove(p)).toBe(true);
+    expect(drawing.shapes[0]?.id).toBe(id);
+    expect(drawing.remove([id])).toEqual([id]);
   });
 
   it("remove is one undo step", () => {
     const { drawing } = board();
-    const p = drawing.add("M10 10L90 10L50 80Z", { fillStyle: "#36c" });
-    drawing.remove(p);
+    const id = addShape(drawing, "M10 10L90 10L50 80Z", { fillStyle: "#36c" });
+    drawing.remove([id]);
     drawing.undo();
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
   });
 
-  it("remove returns false for a Path2D that is not in the drawing", () => {
+  it("remove gives back no id for an id that is not in the drawing", () => {
     const { drawing } = board();
     const other = board({}, newCanvas()).drawing;
-    const foreign = other.add("M0 0L10 10", { strokeStyle: "#000" });
-    expect(drawing.remove(foreign)).toBe(false);
-    expect(drawing.remove(new Path2D("M0 0L10 10"))).toBe(false);
-    expect(other.paths).toEqual([foreign]);
+    const foreign = addShape(other, "M0 0L10 10", { strokeStyle: "#000" });
+    expect(drawing.remove([foreign])).toEqual([]);
+    expect(drawing.remove(["nope"])).toEqual([]);
+    expect(drawing.canUndo).toBe(false);
+    expect(idsOf(other)).toEqual([foreign]);
   });
 
-  it("paths is the same array object until the drawing changes", () => {
+  it("shapes is the same array object until the drawing changes", () => {
     const { drawing } = board();
-    expect(drawing.paths).toBe(drawing.paths);
-    const empty = drawing.paths;
-    const p = drawing.add("M10 10L90 10", { strokeStyle: "#000" });
-    const one = drawing.paths;
+    expect(drawing.shapes).toBe(drawing.shapes);
+    const empty = drawing.shapes;
+    const id = addShape(drawing, "M10 10L90 10", { strokeStyle: "#000" });
+    const one = drawing.shapes;
     expect(one).not.toBe(empty);
-    expect(drawing.paths).toBe(one);
-    drawing.remove(p);
-    expect(drawing.paths).not.toBe(one);
+    expect(drawing.shapes).toBe(one);
+    drawing.remove([id]);
+    expect(drawing.shapes).not.toBe(one);
   });
 });
 
-describe("invalid input of add and preview", () => {
+describe("invalid input of update and preview", () => {
   it("throws ValidationError (not SyntaxError) for unreadable path data, and writes nothing", () => {
     const b = board();
     const { drawing } = b;
-    const error = catches(() => drawing.add("M10"));
+    const error = catches(() => drawing.update([{ id: "a", d: "M10" }]));
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(SyntaxError);
     expect(isValidationError(error)).toBe(true);
     expect(isValidationError(error) && error.issues[0]?.path).toBe("d");
-    expect(isValidationError(catches(() => drawing.add("hello")))).toBe(true);
+    expect(isValidationError(catches(() => drawing.update([{ id: "a", d: "hello" }])))).toBe(true);
     expect(
-      isValidationError(catches(() => drawing.add("M0 0L1 1", { strokeStyle: 5 } as never))),
+      isValidationError(
+        catches(() =>
+          drawing.update([{ id: "a", d: "M0 0L1 1", style: { strokeStyle: 5 } as never }]),
+        ),
+      ),
     ).toBe(true);
-    expect(isValidationError(catches(() => drawing.add("M0 0L1 1", { nope: 1 } as never)))).toBe(
-      true,
-    );
-    expect(isValidationError(catches(() => drawing.preview("M10")))).toBe(true);
-    expect(drawing.paths).toEqual([]);
+    expect(
+      isValidationError(
+        catches(() => drawing.update([{ id: "a", d: "M0 0L1 1", style: { nope: 1 } as never }])),
+      ),
+    ).toBe(true);
+    expect(isValidationError(catches(() => drawing.preview({ d: "M10" })))).toBe(true);
+    expect(drawing.shapes).toEqual([]);
     expect(drawing.canUndo).toBe(false);
     expect(b.changes).toEqual([]);
   });
 
-  it("is a ValidationError with its issues, for what add and preview throw", () => {
+  it("is a ValidationError with its issues, for what update and preview throw", () => {
     const { drawing } = board();
     let seen: readonly { path?: string }[] = [];
     try {
-      drawing.add("M 0 0 L x");
+      drawing.update([{ id: "a", d: "M 0 0 L x" }]);
     } catch (error) {
       if (!isValidationError(error)) throw error;
       seen = error.issues;
@@ -196,59 +205,67 @@ describe("invalid input of add and preview", () => {
 
     seen = [];
     try {
-      drawing.preview("M0 0L10 10", { lineWidth: -1 });
+      drawing.preview({ d: "M0 0L10 10", style: { lineWidth: -1 } });
     } catch (error) {
       if (!isValidationError(error)) throw error;
       seen = error.issues;
     }
     expect(seen.length).toBeGreaterThan(0);
-    expect(drawing.paths).toEqual([]);
+    expect(drawing.shapes).toEqual([]);
   });
 
   it("is not a ValidationError for the TypeError of a wrong argument", () => {
     const { drawing } = board();
-    const caught = catches(() => drawing.add(new Path2D() as unknown as string));
+    const caught = catches(() =>
+      drawing.update([{ id: "a", d: new Path2D() as unknown as string }]),
+    );
     expect(caught).toBeInstanceOf(TypeError);
     expect((caught as Error).name).not.toBe("ValidationError");
     expect(caught).not.toHaveProperty("issues");
   });
 
-  it("add returns the same object as the matching element of paths, for a string and for a function", () => {
+  it("writes a string and a function in the order given, and both give path data", () => {
     const { drawing } = board();
-    const fromString = drawing.add("M10 10L90 10", { strokeStyle: "#000" });
-    const fromFunction = drawing.add(
-      (path) => {
-        path.moveTo(0, 0);
-        path.lineTo(50, 50);
+    drawing.update([
+      { id: "from-string", d: "M10 10L90 10", style: { strokeStyle: "#000" } },
+      {
+        id: "from-function",
+        d: (path) => {
+          path.moveTo(0, 0);
+          path.lineTo(50, 50);
+        },
+        style: { strokeStyle: "#000" },
       },
-      { strokeStyle: "#000" },
-    );
-    expect(drawing.paths[0]).toBe(fromString);
-    expect(drawing.paths[1]).toBe(fromFunction);
+    ]);
+    expect(idsOf(drawing)).toEqual(["from-string", "from-function"]);
+    expect(drawing.shapes[0]?.d).toBe("M10 10L90 10");
+    expect(drawing.shapes[1]?.d).toBe("M0 0L50 50");
   });
 
-  it("throws a clear TypeError for a Path2D object, null, a number and undefined, and writes nothing", () => {
+  it("throws a clear TypeError for a Path2D object, null, a number and no path data, and writes nothing", () => {
     const b = board();
     const { drawing } = b;
     for (const bad of [new Path2D("M0 0L1 1"), null, 5, undefined]) {
-      for (const method of ["add", "preview"] as const) {
-        if (method === "preview" && bad === null) continue;
-        const error = catches(() => drawing[method](bad as never));
-        expect(error, `${method}(${String(bad)})`).toBeInstanceOf(TypeError);
-        expect((error as TypeError).message).toBe(
-          `drawing.${method}: pass SVG path data (a string) or a function that draws on a CanvasPath; a Path2D object cannot be passed in`,
-        );
-      }
+      const error = catches(() => drawing.update([{ id: "a", d: bad as never }]));
+      expect(error, `update(${String(bad)})`).toBeInstanceOf(TypeError);
+      expect((error as TypeError).message).toContain("drawing.update:");
     }
-    expect(drawing.paths).toEqual([]);
+    for (const bad of [new Path2D("M0 0L1 1"), 5, undefined, "M0 0L1 1"]) {
+      const error = catches(() => drawing.preview(bad as never));
+      expect(error, `preview(${String(bad)})`).toBeInstanceOf(TypeError);
+      expect((error as TypeError).message).toContain("drawing.preview:");
+    }
+    const notAnArray = catches(() => drawing.update({ id: "a", d: "M0 0L1 1" } as never));
+    expect(notAnArray).toBeInstanceOf(TypeError);
+    expect(drawing.shapes).toEqual([]);
     expect(drawing.canUndo).toBe(false);
     expect(b.changes).toEqual([]);
   });
 
   it("preview(null) still works, also after preview refused a Path2D object", () => {
     const { drawing } = board();
-    drawing.preview("M0 100L800 100", { strokeStyle: "#000", lineWidth: 20 });
-    expect(catches(() => drawing.preview(new Path2D() as never))).toBeInstanceOf(TypeError);
+    drawing.preview({ d: "M0 100L800 100", style: { strokeStyle: "#000", lineWidth: 20 } });
+    expect(catches(() => drawing.preview({ d: new Path2D() as never }))).toBeInstanceOf(TypeError);
     expect(catches(() => drawing.preview(null))).toBeUndefined();
   });
 });
@@ -256,12 +273,12 @@ describe("invalid input of add and preview", () => {
 describe("preview", () => {
   const LINE_STYLE = { strokeStyle: "#000", lineWidth: 20 };
 
-  it("is shown, but is not in paths, the SVG, the undo history or a change event", async () => {
+  it("is shown, but is not in shapes, the SVG, the undo history or a call of onChange", async () => {
     const b = board();
-    b.drawing.preview("M0 100L800 100", LINE_STYLE);
+    b.drawing.preview({ d: "M0 100L800 100", style: LINE_STYLE });
     await frames(1);
     expect(b.inked([400, 100])).toBe(true);
-    expect(b.drawing.paths).toEqual([]);
+    expect(b.drawing.shapes).toEqual([]);
     expect(b.drawing.toSVG()).not.toContain("<path");
     expect(b.drawing.canUndo).toBe(false);
     expect(b.changes).toEqual([]);
@@ -269,183 +286,190 @@ describe("preview", () => {
 
   it("is replaced by the next preview, and cleared by preview(null)", () => {
     const b = board();
-    b.drawing.preview("M0 100L800 100", LINE_STYLE);
+    b.drawing.preview({ d: "M0 100L800 100", style: LINE_STYLE });
     expect(b.inked([400, 100])).toBe(true);
-    b.drawing.preview("M0 400L800 400", LINE_STYLE);
+    b.drawing.preview({ d: "M0 400L800 400", style: LINE_STYLE });
     expect(b.inked([400, 100])).toBe(false);
     expect(b.inked([400, 400])).toBe(true);
     b.drawing.preview(null);
     expect(b.inked([400, 400])).toBe(false);
   });
 
-  it("is cleared by add and by cancel()", () => {
+  it("is kept by update, and cleared by cancel()", () => {
     const b = board();
-    b.drawing.preview("M0 100L800 100", LINE_STYLE);
-    b.drawing.add("M0 400L800 400", LINE_STYLE);
-    expect(b.inked([400, 100])).toBe(false);
-    expect(b.inked([400, 400])).toBe(true);
-    b.drawing.preview("M0 100L800 100", LINE_STYLE);
+    b.drawing.preview({ d: "M0 100L800 100", style: LINE_STYLE });
+    addShape(b.drawing, "M0 400L800 400", LINE_STYLE);
     expect(b.inked([400, 100])).toBe(true);
+    expect(b.inked([400, 400])).toBe(true);
     b.drawing.cancel();
     expect(b.inked([400, 100])).toBe(false);
+    expect(b.inked([400, 400])).toBe(true);
   });
 });
 
-describe("what a tool does to paths", () => {
-  it("a tool that moves a shape: its Path2D stays the same object and pathAt follows", () => {
+describe("what a tool does to shapes", () => {
+  it("a tool that moves a shape: its id stays the same and shapeAt follows", () => {
     const b = board();
-    const p = b.drawing.add("M100 100L200 100L200 200L100 200Z", { fillStyle: "#36c" });
-    const selected: unknown[] = [];
-    b.drawing.tool = moveTool({ onSelect: (s) => selected.push(s) });
-    const before = b.drawing.paths;
+    const id = addShape(b.drawing, "M100 100L200 100L200 200L100 200Z", { fillStyle: "#36c" });
+    b.drawing.tool = moveTool();
 
     b.drag([150, 150], [450, 350]);
 
-    expect(selected).toEqual([p]);
-    expect(selected[0]).toBe(p);
-    expect(b.drawing.paths.at(-1)).toBe(p);
-    expect(b.drawing.paths).toBe(before);
-    expect(b.drawing.pathAt(450, 350)).toBe(p);
-    expect(b.drawing.pathAt(150, 150)).toBeUndefined();
+    expect(new Set(b.selects)).toEqual(new Set([id]));
+    expect(b.drawing.selection.ids).toEqual([id]);
+    expect(b.drawing.shapes.at(-1)?.id).toBe(id);
+    expect(idsOf(b.drawing)).toEqual([id]);
+    expect(shapeAt(b.drawing.shapes, 450, 350)?.id).toBe(id);
+    expect(shapeAt(b.drawing.shapes, 150, 150)).toBeUndefined();
     b.fire("pointerdown", [700, 500]);
-    expect(selected.at(-1)).toBeNull();
+    expect(b.selects.at(-1)).toBeNull();
   });
 
-  it("restyling, moving and reordering keep the Path2D; changing the geometry replaces it", () => {
+  it("restyling, moving, reordering and changing the geometry all keep the id", () => {
     const { drawing } = board();
-    const first = drawing.add("M0 0L10 10", { strokeStyle: "#000" });
-    drawing.add("M20 20L30 30", { strokeStyle: "#000" });
-    drawing.update(first, { style: { strokeStyle: "#f00" } });
-    drawing.update(first, { transform: { a: 1, d: 1, e: 5, f: 5 } });
-    drawing.reorder(first, 1);
-    expect(drawing.paths[1]).toBe(first);
-    const next = drawing.update(first, { shape: "M0 0L50 50" }) as Path2D;
-    expect(drawing.paths).toHaveLength(2);
-    expect(drawing.paths[1]).toBe(next);
-    expect(next).not.toBe(first);
-    expect(drawing.remove(first)).toBe(false);
-    expect(drawing.remove(next)).toBe(true);
+    const first = addShape(drawing, "M0 0L10 10", { strokeStyle: "#000" });
+    const second = addShape(drawing, "M20 20L30 30", { strokeStyle: "#000" });
+    drawing.update([{ id: first, style: { strokeStyle: "#f00" } }]);
+    drawing.update([{ id: first, transform: { a: 1, d: 1, e: 5, f: 5 } }]);
+    drawing.update([{ id: first, z: { above: second } }]);
+    expect(idsOf(drawing)).toEqual([second, first]);
+    drawing.update([{ id: first, d: "M0 0L50 50" }]);
+    expect(idsOf(drawing)).toEqual([second, first]);
+    expect(shapeOf(drawing, first)?.d).toBe("M0 0L50 50");
+    expect(drawing.remove([first])).toEqual([first]);
+    expect(drawing.remove([first])).toEqual([]);
   });
 
-  it("a line that a tool is drawing joins paths when the drag ends", () => {
+  it("a line that a tool is drawing joins shapes when the drag ends", () => {
     const b = board({ tool: penTool({ strokeStyle: "#111", lineWidth: 4 }) });
     const lengths: number[] = [];
-    b.drawing.addEventListener("change", () => lengths.push(b.drawing.paths.length));
+    b.drawing.onChange((change) => {
+      if (Object.keys(change.shapes).length > 0) lengths.push(b.drawing.shapes.length);
+    });
 
     b.fire("pointerdown", [100, 100]);
     b.fire("pointermove", [200, 150]);
     b.fire("pointermove", [300, 100]);
-    expect(b.drawing.paths).toEqual([]);
-    expect(b.drawing.pathAt(100, 100)).toBeUndefined();
+    expect(b.drawing.shapes).toEqual([]);
+    expect(shapeAt(b.drawing.shapes, 100, 100)).toBeUndefined();
     b.fire("pointerup", [300, 100]);
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
     expect(lengths.at(-1)).toBe(1);
-    expect(b.drawing.pathAt(100, 100)).toBe(b.drawing.paths[0]);
+    expect(shapeAt(b.drawing.shapes, 100, 100)?.id).toBe(b.drawing.shapes[0]?.id);
   });
 });
 
-describe("drawing.clear", () => {
+describe("removing every shape", () => {
   const SQUARE = "M100 100L200 100L200 200L100 200Z";
+  const removeAll = (drawing: ReturnType<typeof board>["drawing"]) =>
+    drawing.remove(drawing.shapes.map((s) => s.id));
 
-  it("removes every shape as one undo step; undo brings back the same Path2D objects", async () => {
+  it("is one undo step; undo brings back the same ids", async () => {
     const b = board();
     const { drawing } = b;
-    const a = drawing.add(SQUARE, { fillStyle: "#36c" });
-    const c1 = drawing.add("M300 300L500 300", { strokeStyle: "#c33", lineWidth: 6 });
-    const c = drawing.add((path) => path.arc(600, 150, 40, 0, Math.PI * 2), {
+    const a = addShape(drawing, SQUARE, { fillStyle: "#36c" });
+    const c1 = addShape(drawing, "M300 300L500 300", { strokeStyle: "#c33", lineWidth: 6 });
+    const c = addShape(drawing, (path) => path.arc(600, 150, 40, 0, Math.PI * 2), {
       fillStyle: "#111",
     });
     drawing.tool = moveTool();
     b.drag([150, 150], [250, 350]);
     drawing.tool = null;
-    const before = [...drawing.paths];
+    const before = idsOf(drawing);
     expect(before).toEqual([a, c1, c]);
-    expect(numbers(drawing.get(a)?.transform)).toEqual([1, 0, 0, 1, 100, 200]);
+    expect(shapeOf(drawing, a)?.transform).toEqual([1, 0, 0, 1, 100, 200]);
     await frames();
     b.changes.length = 0;
 
-    drawing.clear();
-    expect(drawing.paths).toEqual([]);
+    removeAll(drawing);
+    expect(drawing.shapes).toEqual([]);
     expect(b.changes).toEqual([0]);
     expect(drawing.canUndo).toBe(true);
     expect(drawing.toSVG()).not.toContain("<path");
     await frames();
 
     drawing.undo();
-    expect(drawing.paths).toHaveLength(3);
-    for (const [i, path] of before.entries()) expect(drawing.paths[i]).toBe(path);
-    expect(numbers(drawing.get(a)?.transform)).toEqual([1, 0, 0, 1, 100, 200]);
-    expect(drawing.get(c1)?.style).toEqual({ strokeStyle: "#c33", lineWidth: 6 });
-    expect(drawing.pathAt(250, 350)).toBe(a);
+    expect(drawing.shapes).toHaveLength(3);
+    expect(idsOf(drawing)).toEqual(before);
+    expect(shapeOf(drawing, a)?.transform).toEqual([1, 0, 0, 1, 100, 200]);
+    expect(shapeOf(drawing, c1)?.style).toEqual({ strokeStyle: "#c33", lineWidth: 6 });
+    expect(shapeAt(drawing.shapes, 250, 350)?.id).toBe(a);
 
     drawing.redo();
-    expect(drawing.paths).toEqual([]);
+    expect(drawing.shapes).toEqual([]);
     drawing.undo();
     drawing.undo();
-    expect(numbers(drawing.get(a)?.transform)).toEqual(IDENTITY);
-    expect(drawing.paths[0]).toBe(a);
+    expect(shapeOf(drawing, a)?.transform).toBeUndefined();
+    expect(drawing.shapes[0]?.id).toBe(a);
   });
 
   it("a shape that undo brings back is known again at once, also when a redraw came in between", async () => {
     const { drawing } = board();
-    const a = drawing.add(SQUARE, { fillStyle: "#36c" });
-    drawing.clear();
+    const a = addShape(drawing, SQUARE, { fillStyle: "#36c" });
+    removeAll(drawing);
     await frames();
-    expect(drawing.get(a)?.style).toBeUndefined();
-    expect(drawing.remove(a)).toBe(false);
+    expect(shapeOf(drawing, a)?.style).toBeUndefined();
+    expect(drawing.remove([a])).toEqual([]);
 
     drawing.undo();
-    expect(drawing.get(a)?.style).toEqual({ fillStyle: "#36c" });
-    expect(numbers(drawing.get(a)?.transform)).toEqual(IDENTITY);
-    expect(drawing.remove(a)).toBe(true);
-    expect(drawing.paths).toEqual([]);
+    expect(shapeOf(drawing, a)?.style).toEqual({ fillStyle: "#36c" });
+    expect(shapeOf(drawing, a)?.transform).toBeUndefined();
+    expect(drawing.remove([a])).toEqual([a]);
+    expect(drawing.shapes).toEqual([]);
   });
 
-  it("does nothing on an empty drawing: no undo step, no change event", () => {
+  it("does nothing on an empty drawing: no undo step, no call of onChange", () => {
     const b = board();
-    b.drawing.clear();
+    removeAll(b.drawing);
+    b.drawing.remove([]);
     expect(b.changes).toEqual([]);
     expect(b.drawing.canUndo).toBe(false);
 
-    b.drawing.add(SQUARE, { fillStyle: "#36c" });
-    b.drawing.clear();
+    addShape(b.drawing, SQUARE, { fillStyle: "#36c" });
+    removeAll(b.drawing);
     b.changes.length = 0;
-    b.drawing.clear();
+    removeAll(b.drawing);
     expect(b.changes).toEqual([]);
     b.drawing.undo();
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
   });
 
-  it("cancels a drag in progress first, so the line being drawn does not come back with undo", () => {
+  it("goes on with a drag in progress, as an undo step of its own, and the line being drawn is drawn after it", () => {
     const b = board();
-    const kept = b.drawing.add(SQUARE, { fillStyle: "#36c" });
+    const kept = addShape(b.drawing, SQUARE, { fillStyle: "#36c" });
     b.drawing.tool = penTool();
     b.fire("pointerdown", [400, 400]);
     b.fire("pointermove", [500, 450]);
     expect(b.drawing.active).toBe(true);
 
-    b.drawing.clear();
-    expect(b.drawing.active).toBe(false);
-    expect(b.drawing.paths).toEqual([]);
+    expect(removeAll(b.drawing)).toEqual([kept]);
+    expect(b.drawing.active).toBe(true);
+    expect(b.drawing.shapes).toEqual([]);
     b.fire("pointermove", [600, 400]);
     b.fire("pointerup", [600, 400]);
-    expect(b.drawing.paths).toEqual([]);
+    expect(b.drawing.shapes).toHaveLength(1);
 
     b.drawing.undo();
-    expect(b.drawing.paths).toEqual([kept]);
+    expect(b.drawing.shapes).toEqual([]);
+    b.drawing.undo();
+    expect(idsOf(b.drawing)).toEqual([kept]);
     expect(b.drawing.canUndo).toBe(true);
     b.drawing.undo();
-    expect(b.drawing.paths).toEqual([]);
+    expect(b.drawing.shapes).toEqual([]);
     expect(b.drawing.canUndo).toBe(false);
   });
 
-  it("clears the preview, and keeps the size and the background", () => {
+  it("keeps the size and the background, and a preview that is shown", () => {
     const withBackground = board({ background: "#ffe" });
-    withBackground.drawing.add(SQUARE, { fillStyle: "#36c" });
-    withBackground.drawing.preview("M400 400L600 400", { strokeStyle: "#111", lineWidth: 8 });
+    addShape(withBackground.drawing, SQUARE, { fillStyle: "#36c" });
+    withBackground.drawing.preview({
+      d: "M400 400L600 400",
+      style: { strokeStyle: "#111", lineWidth: 8 },
+    });
     expect(withBackground.drawing.toSVG()).toContain("<path");
 
-    withBackground.drawing.clear();
+    removeAll(withBackground.drawing);
+    withBackground.drawing.preview(null);
     expect([withBackground.drawing.width, withBackground.drawing.height]).toEqual([800, 600]);
     const svg = withBackground.drawing.toSVG();
     expect(svg).toContain("#ffe");
@@ -453,35 +477,38 @@ describe("drawing.clear", () => {
     expect(withBackground.pixel([500, 400])).toEqual([255, 255, 238, 255]);
 
     const bare = board({}, newCanvas());
-    bare.drawing.add(SQUARE, { fillStyle: "#36c" });
-    bare.drawing.preview("M400 400L600 400", { strokeStyle: "#111", lineWidth: 8 });
+    addShape(bare.drawing, SQUARE, { fillStyle: "#36c" });
+    bare.drawing.preview({ d: "M400 400L600 400", style: { strokeStyle: "#111", lineWidth: 8 } });
     expect(bare.inked([500, 400])).toBe(true);
-    bare.drawing.clear();
-    expect(bare.inked([500, 400])).toBe(false);
+    removeAll(bare.drawing);
+    expect(bare.inked([500, 400])).toBe(true);
     expect(bare.inked([150, 150])).toBe(false);
+    bare.drawing.preview(null);
+    expect(bare.inked([500, 400])).toBe(false);
   });
 });
 
-describe("drawing.get().transform and drawing.get().style", () => {
+describe("shape.transform and shape.style", () => {
   const SQUARE = "M100 100L200 100L200 200L100 200Z";
   const ownContext = (): CanvasRenderingContext2D =>
     document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
 
-  it("a moved shape keeps its Path2D; with get().transform applied it is hit at the new place, not the old", () => {
+  it("a moved shape keeps its id; with the transform applied it is hit at the new place, not the old", () => {
     const b = board({ tool: moveTool() });
     const { drawing } = b;
-    const square = drawing.add(SQUARE, { fillStyle: "#36c" });
+    const id = addShape(drawing, SQUARE, { fillStyle: "#36c" });
+    const square = new Path2D(SQUARE);
     const ctx = ownContext();
-    expect(drawing.get(square)?.transform).toBeInstanceOf(DOMMatrix);
-    expect(numbers(drawing.get(square)?.transform)).toEqual(IDENTITY);
+    expect(shapeOf(drawing, id)?.transform).toBeUndefined();
+    expect(numbers(matrixOf(shapeOf(drawing, id)))).toEqual(IDENTITY);
 
     b.drag([150, 150], [450, 350]);
-    expect(drawing.paths).toEqual([square]);
+    expect(idsOf(drawing)).toEqual([id]);
 
     expect(ctx.isPointInPath(square, 150, 150)).toBe(true);
     expect(ctx.isPointInPath(square, 450, 350)).toBe(false);
 
-    const m = drawing.get(square)?.transform as DOMMatrix;
+    const m = matrixOf(shapeOf(drawing, id));
     expect(numbers(m)).toEqual([1, 0, 0, 1, 300, 200]);
     ctx.setTransform(m);
     expect(ctx.isPointInPath(square, 450, 350)).toBe(true);
@@ -494,23 +521,35 @@ describe("drawing.get().transform and drawing.get().style", () => {
     expect(ctx.isPointInPath(moved, 150, 150)).toBe(false);
 
     drawing.undo();
-    expect(numbers(drawing.get(square)?.transform)).toEqual(IDENTITY);
+    expect(shapeOf(drawing, id)?.transform).toBeUndefined();
   });
 
-  it("get().transform follows a drag of a tool that moves a shape before the release", () => {
-    const b = board({ tool: moveTool() });
-    const square = b.drawing.add(SQUARE, { fillStyle: "#36c" });
+  it("a drag of a tool that moves a shape is shown, and in the selection, before the release, and the transform is written when it ends", () => {
+    const b = board({ tool: moveTool({ frame: false }) });
+    const id = addShape(b.drawing, SQUARE, { fillStyle: "#3366cc" });
     b.fire("pointerdown", [150, 150]);
     b.fire("pointermove", [180, 190]);
-    expect(numbers(b.drawing.get(square)?.transform)).toEqual([1, 0, 0, 1, 30, 40]);
+    expect(b.drawing.selection.shapes[0]?.transform).toEqual([1, 0, 0, 1, 30, 40]);
+    expect(b.pixel([220, 230])).toEqual(BLUE);
+    expect(b.pixel([110, 110])).toEqual(NOTHING);
+    expect(shapeOf(b.drawing, id)?.transform).toBeUndefined();
     b.fire("pointermove", [250, 150]);
-    expect(numbers(b.drawing.get(square)?.transform)).toEqual([1, 0, 0, 1, 100, 0]);
-    expect(b.drawing.paths).toEqual([square]);
+    expect(b.drawing.selection.shapes[0]?.transform).toEqual([1, 0, 0, 1, 100, 0]);
+    expect(b.pixel([290, 110])).toEqual(BLUE);
+    expect(idsOf(b.drawing)).toEqual([id]);
+    b.fire("pointerup", [250, 150]);
+    expect(shapeOf(b.drawing, id)?.transform).toEqual([1, 0, 0, 1, 100, 0]);
+
+    b.fire("pointerdown", [250, 150]);
+    b.fire("pointermove", [300, 190]);
     b.drawing.cancel();
-    expect(numbers(b.drawing.get(square)?.transform)).toEqual(IDENTITY);
+    expect(shapeOf(b.drawing, id)?.transform).toEqual([1, 0, 0, 1, 100, 0]);
+    expect(b.drawing.selection.shapes[0]).toBe(shapeOf(b.drawing, id));
+    expect(b.pixel([290, 110])).toEqual(BLUE);
+    expect(b.pixel([340, 150])).toEqual(NOTHING);
   });
 
-  it("get().style returns the style a shape was added with, and the style a tool gave it", () => {
+  it("the style is the style a shape was added with, and the style a tool gave it", () => {
     const b = board();
     const { drawing } = b;
     const style: PathStyle = {
@@ -520,13 +559,13 @@ describe("drawing.get().transform and drawing.get().style", () => {
       lineDash: [8, 8],
       globalAlpha: 0.5,
     };
-    const line = drawing.add("M100 100L300 100", style);
-    expect(drawing.get(line)?.style).toEqual(style);
-    expect(drawing.get(drawing.add("M0 0L10 10"))?.style).toEqual({});
+    const line = addShape(drawing, "M100 100L300 100", style);
+    expect(shapeOf(drawing, line)?.style).toEqual(style);
+    expect(shapeOf(drawing, addShape(drawing, "M0 0L10 10"))?.style).toEqual({});
 
     drawing.tool = penTool({ strokeStyle: "#c33", lineWidth: 6 });
     b.drag([400, 400], [500, 450]);
-    expect(drawing.get(drawing.paths.at(-1) as Path2D)?.style).toEqual({
+    expect(drawing.shapes.at(-1)?.style).toEqual({
       strokeStyle: "#c33",
       lineWidth: 6,
       lineCap: "round",
@@ -534,58 +573,56 @@ describe("drawing.get().transform and drawing.get().style", () => {
     });
   });
 
-  it("both return copies: changing them does not change the drawing", () => {
+  it("a shape is frozen and is the same object each time: changing it does not change the drawing", () => {
     const { drawing } = board();
-    const line = drawing.add("M100 100L300 100", {
+    const line = addShape(drawing, "M100 100L300 100", {
       strokeStyle: "#111",
       lineWidth: 4,
       lineDash: [8, 8],
     });
-    const style = drawing.get(line)?.style as PathStyle;
-    style.strokeStyle = "#f00";
-    (style.lineDash as number[] | undefined)?.push(99);
-    expect(drawing.get(line)?.style).toEqual({
-      strokeStyle: "#111",
-      lineWidth: 4,
-      lineDash: [8, 8],
-    });
-    expect(drawing.get(line)?.style).not.toBe(drawing.get(line)?.style);
+    const shape = shapeOf(drawing, line);
+    if (!shape) throw new Error("the line is in the drawing");
+    expect(Object.isFrozen(shape)).toBe(true);
+    expect(() => Object.assign(shape, { style: { strokeStyle: "#f00" } })).toThrow(TypeError);
+    expect(shapeOf(drawing, line)).toBe(shape);
+    expect(shape.style).toEqual({ strokeStyle: "#111", lineWidth: 4, lineDash: [8, 8] });
 
-    const m = drawing.get(line)?.transform as DOMMatrix;
+    const m = matrixOf(shape);
     m.translateSelf(50, 50);
-    expect(numbers(drawing.get(line)?.transform)).toEqual(IDENTITY);
-    expect(drawing.pathAt(200, 100)).toBe(line);
+    expect(shapeOf(drawing, line)?.transform).toBeUndefined();
+    expect(numbers(matrixOf(shapeOf(drawing, line)))).toEqual(IDENTITY);
+    expect(shapeAt(drawing.shapes, 200, 100)?.id).toBe(line);
     expect(drawing.canUndo).toBe(true);
     drawing.undo();
     expect(drawing.canUndo).toBe(false);
   });
 
-  it("both are undefined for a Path2D that is not in the drawing", () => {
+  it("both are undefined for an id that is not in the drawing", () => {
     const { drawing } = board();
     const other = board({}, newCanvas()).drawing;
-    const foreign = other.add(SQUARE, { fillStyle: "#36c" });
-    const removed = drawing.add(SQUARE, { fillStyle: "#36c" });
-    drawing.remove(removed);
-    for (const path of [foreign, removed, new Path2D(SQUARE)]) {
-      expect(drawing.get(path)?.transform).toBeUndefined();
-      expect(drawing.get(path)?.style).toBeUndefined();
+    const foreign = addShape(other, SQUARE, { fillStyle: "#36c" });
+    const removed = addShape(drawing, SQUARE, { fillStyle: "#36c" });
+    drawing.remove([removed]);
+    for (const id of [foreign, removed, "nope"]) {
+      expect(shapeOf(drawing, id)?.transform).toBeUndefined();
+      expect(shapeOf(drawing, id)?.style).toBeUndefined();
     }
     drawing.undo();
-    expect(drawing.get(removed)?.style).toEqual({ fillStyle: "#36c" });
+    expect(shapeOf(drawing, removed)?.style).toEqual({ fillStyle: "#36c" });
   });
 
   it("a part of a tool's options can be passed", () => {
     const b = board({ tool: penTool({ lineWidth: 6 }) });
     b.drag([100, 100], [300, 100]);
-    expect(b.drawing.get(b.drawing.paths[0] as Path2D)?.style).toMatchObject({
+    expect(b.drawing.shapes[0]?.style).toMatchObject({
       strokeStyle: "#000",
       lineWidth: 6,
     });
   });
 
-  it("is drawn where get().transform says: the pixel under a moved square", () => {
+  it("is drawn where the transform says: the pixel under a moved square", () => {
     const b = board({ tool: moveTool({ frame: false }) });
-    b.drawing.add(SQUARE, { fillStyle: "#3366cc" });
+    addShape(b.drawing, SQUARE, { fillStyle: "#3366cc" });
     expect(b.pixel([150, 150])).toEqual(BLUE);
     b.drag([150, 150], [450, 350]);
     expect(b.pixel([450, 350])).toEqual(BLUE);

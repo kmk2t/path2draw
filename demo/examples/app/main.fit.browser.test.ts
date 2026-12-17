@@ -123,7 +123,7 @@ describe("mountDrawingApp with backgroundImage", () => {
     expect([drawing.width, drawing.height]).toEqual([WIDTH, HEIGHT]);
     expect(container.querySelector<HTMLElement>(".p2d-app-hint")?.hidden).toBe(true);
     drawLine();
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
     expect(drawing.toSVG()).not.toContain("<rect");
     expect(JSON.stringify(drawing)).not.toContain("#fff");
   });
@@ -161,9 +161,9 @@ describe("mountDrawingApp with backgroundImage", () => {
     const seen = placesAtZoomOne.map(pixelAt);
     expect(seen).toEqual(cellsOffTheLineInTheZoomedView.map(([x, y]) => cellColor(x, y)));
 
-    drawing.zoomAt(2, ...BEND);
+    drawing.changeCanvas({ zoom: 2, at: { x: BEND[0], y: BEND[1] } });
     drawing.redraw();
-    expect(drawing.zoom).toBe(2);
+    expect(drawing.view.zoom).toBe(2);
     expect(isLine(pixelAt(middle))).toBe(true);
     const zoomed = placesAtZoomOne.map((at) =>
       pixelAt({
@@ -485,7 +485,7 @@ describe("mountDrawingApp with fit", () => {
 
     it("leaves PageDown and End to the page while it shows the whole drawing, also zoomed in", async () => {
       const { drawing, root } = await setup({ width: 1280, height: 960, fit: "auto" });
-      drawing.zoom = 2;
+      drawing.changeCanvas({ zoom: 2 });
       for (const key of ["PageDown", "End"]) {
         const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
         root.dispatchEvent(event);
@@ -501,18 +501,18 @@ describe("mountDrawingApp with fit", () => {
       container.style.height = "900px";
       await frames();
       expect(stage.dataset.p2dFit).toBe("contain");
-      expect(drawing.paths).toHaveLength(1);
+      expect(drawing.shapes).toHaveLength(1);
       drawThrough([600, 3000], [800, 3500]);
       container.style.width = "1200px";
       container.style.height = "800px";
       await frames();
       expect(stage.dataset.p2dFit).toBe("width");
-      expect(drawing.paths).toHaveLength(2);
+      expect(drawing.shapes).toHaveLength(2);
       drawing.undo();
       drawing.undo();
-      expect(drawing.paths).toHaveLength(0);
+      expect(drawing.shapes).toHaveLength(0);
       drawing.redo();
-      expect(drawing.paths).toHaveLength(1);
+      expect(drawing.shapes).toHaveLength(1);
     });
 
     it("passes axe", async () => {
@@ -551,7 +551,7 @@ describe("mountDrawingApp with fit", () => {
       const { drawing, stage, canvas, box, paper, shown, vertical, horizontal, fire } =
         await withRoom(1600, 1200);
       expect(stage.dataset.p2dFit).toBe("scroll");
-      expect(drawing.fit).toEqual({ width: expect.closeTo(900, 6) });
+      expect(drawing.view.fit).toEqual({ width: expect.closeTo(900, 6) });
       expect(box().width).toBeCloseTo(600, 0);
       expect(box().height).toBeCloseTo(400, 0);
       expect(paper().width).toBeCloseTo(1600 * (400 / 600), 0);
@@ -596,16 +596,16 @@ describe("mountDrawingApp with fit", () => {
     it("fits the resized room and keeps the drawing, Undo and zoom", async () => {
       const { box, stage, drawing, drawThrough } = await withRoom(1600, 1200);
       drawThrough([100, 100], [200, 200]);
-      drawing.zoom = 2;
+      drawing.changeCanvas({ zoom: 2 });
       stage.style.width = "300px";
       await frames();
       expect(box().width).toBeCloseTo(300, 0);
       expect(box().height).toBeCloseTo(400, 0);
-      expect(drawing.fit).toEqual({ width: expect.closeTo(800, 6) });
-      expect(drawing.zoom).toBe(2);
-      expect(drawing.paths).toHaveLength(1);
+      expect(drawing.view.fit).toEqual({ width: expect.closeTo(800, 6) });
+      expect(drawing.view.zoom).toBe(2);
+      expect(drawing.shapes).toHaveLength(1);
       drawing.undo();
-      expect(drawing.paths).toHaveLength(0);
+      expect(drawing.shapes).toHaveLength(0);
     });
 
     it("rejects other fit modes and invalid reference dimensions", () => {
@@ -636,7 +636,7 @@ describe("mountDrawingApp with fit", () => {
   describe('mountDrawingApp with fit: "width"', () => {
     it("draws a line at the same drawing points zoomed in 2 times as at 100%", async () => {
       const { drawing, drawThrough } = await setup({ ...TALL, fit: "width" });
-      drawing.panBy(0, 600);
+      drawing.changeCanvas({ scrollBy: { x: 0, y: 600 } });
       const through: [number, number][] = [
         [300, 1500],
         [500, 1600],
@@ -644,8 +644,8 @@ describe("mountDrawingApp with fit", () => {
       ];
       const ends = (nodes: number[]) => [...nodes.slice(0, 2), ...nodes.slice(-2)];
       const atOne = ends(drawThrough(...through));
-      drawing.zoomAt(2, 500, 1550);
-      expect(drawing.zoom).toBe(2);
+      drawing.changeCanvas({ zoom: 2, at: { x: 500, y: 1550 } });
+      expect(drawing.view.zoom).toBe(2);
       const atTwo = ends(drawThrough(...through));
       expect(atTwo).toHaveLength(4);
       for (const [i, v] of atOne.entries())
@@ -690,10 +690,10 @@ describe("mountDrawingApp with fit", () => {
         }
       };
       await cellsMatch();
-      drawing.panBy(0, 1234);
+      drawing.changeCanvas({ scrollBy: { x: 0, y: 1234 } });
       await cellsMatch();
-      drawing.zoomAt(2.5, 700, 2100);
-      drawing.panBy(-37, 211);
+      drawing.changeCanvas({ zoom: 2.5, at: { x: 700, y: 2100 } });
+      drawing.changeCanvas({ scrollBy: { x: -37, y: 211 } });
       await cellsMatch();
       const view = pointAt(box().left, box().top);
       const at: [number, number] = [view.x + 80, view.y + 80];

@@ -10,6 +10,7 @@ import {
   tokensOf,
   type XY,
 } from "../../testing/edit-board.ts";
+
 import { absoluteD } from "../../testing/path-d.ts";
 
 const OPEN_STYLE = { strokeStyle: "#111111", lineWidth: 4 };
@@ -174,7 +175,7 @@ describe("editTool: a double press adds and removes a point of a curve", () => {
         ...was.slice(k + 2),
       ]),
     );
-    expect(lettersOf(b.d())).toBe(lettersOf(abs(PEN_WAVE)).slice(0, -1));
+    expect(lettersOf(abs(b.d()))).toBe(lettersOf(abs(PEN_WAVE)).slice(0, -1));
   });
 
   it("the two parts are joined with the outer control points kept in direction", () => {
@@ -213,7 +214,7 @@ describe("editTool: a double press adds and removes a point of a curve", () => {
       const b = editBoard([curve(FOUR)]);
       b.tap([300, 100]);
       b.pressTwice([100, 100]);
-      expect(lettersOf(b.d())).toBe("MCCCZ");
+      expect(lettersOf(abs(b.d()))).toBe("MCCCZ");
       sameD(
         b,
         "M300 100c50 50 50 150 0 200c-50 50 -150 50 -200 0c-127.16 -127.16 72.84 -327.16 200 -200z",
@@ -230,7 +231,7 @@ describe("editTool: a double press adds and removes a point of a curve", () => {
       b.pressTwice([200, 300]);
       sameD(b, THREE);
       b.pressTwice([131.25, 218.75]);
-      expect(lettersOf(b.d())).toBe("MCCCCZ");
+      expect(lettersOf(abs(b.d()))).toBe("MCCCCZ");
     });
 
     it("the last point at the first point is one handle: M and the end of the last c move together", () => {

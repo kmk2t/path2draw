@@ -19,15 +19,19 @@ canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener("pointermove", (event) => {
-  if (start) drawing.preview(circleTo(start, event), style); // shown, not yet in the drawing
+  if (start) drawing.preview({ d: circleTo(start, event), style }); // shown, not yet in the drawing
 });
 canvas.addEventListener("pointerup", (event) => {
   if (!start) return;
-  drawing.add(circleTo(start, event), style); // one undo step; clears the preview
+  drawing.preview(null);
+  // A new id adds the shape, as one undo step.
+  drawing.update([{ id: crypto.randomUUID(), d: circleTo(start, event), style }]);
   start = null;
 });
 
 undo.addEventListener("click", () => drawing.undo());
-drawing.watch(() => {
+const sync = () => {
   undo.disabled = !drawing.canUndo;
-});
+};
+sync();
+drawing.onChange(sync);

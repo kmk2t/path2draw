@@ -1,6 +1,7 @@
-import { type DrawOptions, moveTool, penTool, zoomGestures } from "path2draw";
+import { type Drawing, type DrawOptions, moveTool, penTool, zoomGestures } from "path2draw";
 import { describe, expect, it, vi } from "vitest";
 import { board, finger, LEFT, near, newCanvas, TOP } from "../../testing/pen-input.ts";
+import { addShape, matrixOf, shapeOf } from "../../testing/shapes.ts";
 import { later } from "../../testing/ui.ts";
 
 const CSS_WIDTH = 400;
@@ -10,11 +11,31 @@ const clientOf = (x: number, y: number) => ({
   clientY: TOP + y / 2,
 });
 
+/** Where path data of `M x y` followed by relative `c` curves ends (rounded; a pen line is saved like this) */
+function endOf(d: string | undefined): number[] {
+  const [x = 0, y = 0, ...rest] = (d?.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+  const end = [x, y];
+  for (let i = 0; i + 5 < rest.length; i += 6) {
+    end[0] = (end[0] as number) + (rest[i + 4] as number);
+    end[1] = (end[1] as number) + (rest[i + 5] as number);
+  }
+  return end.map((n) => Math.round(n));
+}
+
+/** "change" for each onChange that changed shapes, "zoom" for each one that changed the view */
+function trackEvents(drawing: Drawing): string[] {
+  const events: string[] = [];
+  drawing.onChange((change) => {
+    if (Object.keys(change.shapes).length > 0) events.push("change");
+    if (change.view) events.push("zoom");
+  });
+  return events;
+}
+
 function setup(options: DrawOptions = {}) {
   const canvas = newCanvas(`width:${CSS_WIDTH}px;height:${CSS_HEIGHT}px`);
   const b = board(options, canvas);
-  const events: string[] = [];
-  for (const type of ["change", "zoom"]) b.drawing.addEventListener(type, () => events.push(type));
+  const events = trackEvents(b.drawing);
   const wheel = (at: { clientX: number; clientY: number }, init: WheelEventInit): boolean =>
     canvas.dispatchEvent(
       new WheelEvent("wheel", { bubbles: true, cancelable: true, ...at, ...init }),
@@ -40,109 +61,129 @@ function setup(options: DrawOptions = {}) {
   return { ...b, events, wheel, pointAt, pointer };
 }
 
-describe("drawing.zoom", () => {
+describe("drawing.view.zoom and changeCanvas({ zoom })", () => {
   it("is 1 by default, and a finite number out of 1 to maxZoom goes to the nearest end", () => {
     const { drawing } = setup();
-    expect(drawing.zoom).toBe(1);
-    expect(drawing.maxZoom).toBe(8);
-    drawing.zoom = 3;
-    expect(drawing.zoom).toBe(3);
-    drawing.zoom = 20;
-    expect(drawing.zoom).toBe(8);
-    drawing.zoom = 0.5;
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.view.zoom).toBe(1);
+    expect(drawing.view.maxZoom).toBe(8);
+    drawing.changeCanvas({ zoom: 3 });
+    expect(drawing.view.zoom).toBe(3);
+    drawing.changeCanvas({ zoom: 20 });
+    expect(drawing.view.zoom).toBe(8);
+    drawing.changeCanvas({ zoom: 0.5 });
+    expect(drawing.view.zoom).toBe(1);
   });
 
   it("throws TypeError for non-numbers and RangeError for non-finite numbers, and keeps the view", () => {
     const { drawing } = setup();
-    drawing.zoom = 2;
+    drawing.changeCanvas({ zoom: 2 });
     expect(() => {
-      drawing.zoom = Number.NaN;
+      drawing.changeCanvas({ zoom: Number.NaN });
     }).toThrow(RangeError);
     expect(() => {
-      drawing.zoom = Number.POSITIVE_INFINITY;
+      drawing.changeCanvas({ zoom: Number.POSITIVE_INFINITY });
     }).toThrow(RangeError);
     expect(() => {
-      drawing.zoom = Number.NEGATIVE_INFINITY;
+      drawing.changeCanvas({ zoom: Number.NEGATIVE_INFINITY });
     }).toThrow(RangeError);
     expect(() => {
-      drawing.zoom = "3" as unknown as number;
+      drawing.changeCanvas({ zoom: "3" as unknown as number });
     }).toThrow(TypeError);
-    expect(() => drawing.zoomAt(2, Number.NaN, 0)).toThrow(RangeError);
-    expect(() => drawing.zoomAt(Number.POSITIVE_INFINITY, 0, 0)).toThrow(RangeError);
-    expect(() => drawing.panBy(Number.POSITIVE_INFINITY, 0)).toThrow(RangeError);
-    expect(drawing.zoom).toBe(2);
+    expect(() => drawing.changeCanvas({ zoom: 2, at: { x: Number.NaN, y: 0 } })).toThrow(
+      RangeError,
+    );
+    expect(() =>
+      drawing.changeCanvas({ zoom: Number.POSITIVE_INFINITY, at: { x: 0, y: 0 } }),
+    ).toThrow(RangeError);
+    expect(() => drawing.changeCanvas({ scrollBy: { x: Number.POSITIVE_INFINITY, y: 0 } })).toThrow(
+      RangeError,
+    );
+    expect(drawing.view.zoom).toBe(2);
   });
 
   it("setting it zooms around the middle of the view", () => {
     const { drawing, pointAt } = setup();
-    drawing.zoom = 2;
+    drawing.changeCanvas({ zoom: 2 });
     expect(pointAt(clientOf(400, 300))).toEqual(near(400, 300));
     expect(pointAt(clientOf(0, 0))).toEqual(near(200, 150));
   });
 
-  it("zoomAt keeps the drawing point at the same place on the canvas", () => {
+  it("changeCanvas with zoom and at keeps the drawing point at the same place on the canvas", () => {
     const { drawing, pointAt } = setup();
     const at = clientOf(300, 200);
-    drawing.zoomAt(4, 300, 200);
-    expect(drawing.zoom).toBe(4);
+    drawing.changeCanvas({ zoom: 4, at: { x: 300, y: 200 } });
+    expect(drawing.view.zoom).toBe(4);
     expect(pointAt(at)).toEqual(near(300, 200));
-    drawing.zoomAt(2.5, 300, 200);
+    drawing.changeCanvas({ zoom: 2.5, at: { x: 300, y: 200 } });
     expect(pointAt(at)).toEqual(near(300, 200));
   });
 
   it("the view never goes outside the drawing", () => {
     const { drawing, pointAt } = setup();
-    drawing.zoomAt(2, 0, 0);
+    drawing.changeCanvas({ zoom: 2, at: { x: 0, y: 0 } });
     expect(pointAt(clientOf(0, 0))).toEqual(near(0, 0));
-    drawing.panBy(-1000, -1000);
+    drawing.changeCanvas({ scrollBy: { x: -1000, y: -1000 } });
     expect(pointAt(clientOf(0, 0))).toEqual(near(0, 0));
-    drawing.panBy(10_000, 10_000);
+    drawing.changeCanvas({ scrollBy: { x: 10_000, y: 10_000 } });
     expect(pointAt(clientOf(800, 600))).toEqual(near(800, 600));
-    drawing.zoom = 1;
+    drawing.changeCanvas({ zoom: 1 });
     expect(pointAt(clientOf(0, 0))).toEqual(near(0, 0));
   });
 
-  it("panBy scrolls by CSS pixels through the zoom", () => {
+  it("changeCanvas scrollBy scrolls by CSS pixels through the zoom", () => {
     const { drawing, pointAt } = setup();
-    drawing.zoomAt(2, 0, 0);
-    drawing.panBy(50, 20);
+    drawing.changeCanvas({ zoom: 2, at: { x: 0, y: 0 } });
+    drawing.changeCanvas({ scrollBy: { x: 50, y: 20 } });
     expect(pointAt(clientOf(0, 0))).toEqual(near(50, 20));
   });
 
-  it('fires "zoom" when the view changes, and no "change" and no undo step', () => {
+  it("calls onChange with view: true when the view changes, with no shapes and no undo step", () => {
     const { drawing, events } = setup();
-    drawing.panBy(30, 30);
-    drawing.zoom = 1;
+    drawing.changeCanvas({ scrollBy: { x: 30, y: 30 } });
+    drawing.changeCanvas({ zoom: 1 });
     expect(events).toEqual([]);
-    drawing.zoom = 2;
-    drawing.panBy(30, 0);
-    drawing.zoom = 2;
+    drawing.changeCanvas({ zoom: 2 });
+    drawing.changeCanvas({ scrollBy: { x: 30, y: 0 } });
+    drawing.changeCanvas({ zoom: 2 });
     expect(events).toEqual(["zoom", "zoom"]);
     expect(drawing.canUndo).toBe(false);
   });
 
+  it("one changeCanvas is one view change however many properties it sets", () => {
+    const { drawing } = setup();
+    const views: boolean[] = [];
+    drawing.onChange((change) => views.push(change.view));
+    drawing.changeCanvas({ zoom: 3, at: { x: 100, y: 100 }, scrollBy: { x: 20, y: 20 } });
+    expect(views).toEqual([true]);
+    drawing.changeCanvas({ fit: "width", zoom: 2 });
+    expect(views).toEqual([true, true]);
+    drawing.changeCanvas({ reset: true });
+    expect(views).toEqual([true, true, true]);
+    drawing.changeCanvas({ reset: true });
+    expect(views).toEqual([true, true, true]);
+  });
+
   it("a line drawn zoomed in is where the pointer was in the drawing, as pointOf says", () => {
     const { drawing, pointer, pointAt } = setup({ tool: penTool() });
-    drawing.zoomAt(2, 400, 300);
+    drawing.changeCanvas({ zoom: 2, at: { x: 400, y: 300 } });
     const from = { clientX: LEFT + 50, clientY: TOP + 50 };
     const to = { clientX: LEFT + 150, clientY: TOP + 50 };
     expect(pointAt(from)).toEqual(near(250, 200));
     pointer("pointerdown", from);
     pointer("pointermove", { clientX: LEFT + 100, clientY: TOP + 50 });
     pointer("pointerup", to);
-    const d = drawing.get(drawing.paths[0] as Path2D)?.d;
+    const d = drawing.shapes[0]?.d;
     expect(d).toMatch(/^M250 200/);
-    expect(d).toMatch(/350 200$/);
+    expect(endOf(d)).toEqual([350, 200]);
   });
 
   it("does not change toJSON and toSVG", () => {
     const { drawing } = setup({ background: "#fff" });
-    drawing.add("M100 100L700 500", { strokeStyle: "#e03131", lineWidth: 6 });
+    addShape(drawing, "M100 100L700 500", { strokeStyle: "#e03131", lineWidth: 6 });
     const json = JSON.stringify(drawing);
     const svg = drawing.toSVG();
-    drawing.zoomAt(3, 600, 400);
-    drawing.panBy(40, -20);
+    drawing.changeCanvas({ zoom: 3, at: { x: 600, y: 400 } });
+    drawing.changeCanvas({ scrollBy: { x: 40, y: -20 } });
     expect(JSON.stringify(drawing)).toBe(json);
     expect(drawing.toSVG()).toBe(svg);
   });
@@ -152,7 +193,7 @@ describe("drawing.zoom", () => {
     const { drawing, canvas } = setup({ afterDraw: (ctx) => seen.push(ctx.getTransform()) });
     drawing.redraw();
     const atOne = seen.at(-1) as DOMMatrix;
-    drawing.zoomAt(2, 0, 0);
+    drawing.changeCanvas({ zoom: 2, at: { x: 0, y: 0 } });
     drawing.redraw();
     expect(seen.at(-1)?.a).toBeCloseTo(atOne.a * 2);
     expect(atOne.a).toBeCloseTo(canvas.width / 800);
@@ -161,13 +202,13 @@ describe("drawing.zoom", () => {
   it("the handles of moveTool keep their reach on screen when zoomed: a corner is grabbed 4 CSS pixels away at zoom 1 and 4", () => {
     for (const zoom of [1, 4]) {
       const b = setup({ tool: moveTool() });
-      const rect = b.drawing.add("M300 200L500 200L500 400L300 400Z", {
+      const rect = addShape(b.drawing, "M300 200L500 200L500 400L300 400Z", {
         strokeStyle: "#111",
         lineWidth: 4,
         fillStyle: "#ccc",
       });
-      b.drawing.zoomAt(zoom, 400, 300);
-      b.drawing.select(rect);
+      b.drawing.changeCanvas({ zoom: zoom, at: { x: 400, y: 300 } });
+      b.drawing.select([rect]);
       const centerX = LEFT + CSS_WIDTH / 2;
       const centerY = TOP + CSS_HEIGHT / 2;
       const corner = {
@@ -177,7 +218,7 @@ describe("drawing.zoom", () => {
       b.pointer("pointerdown", corner);
       b.pointer("pointermove", { clientX: corner.clientX + 20, clientY: corner.clientY + 20 });
       b.pointer("pointerup", { clientX: corner.clientX + 20, clientY: corner.clientY + 20 });
-      expect(b.drawing.get(rect)?.transform.a, `zoom ${zoom}`).not.toBe(1);
+      expect(matrixOf(shapeOf(b.drawing, rect)).a, `zoom ${zoom}`).not.toBe(1);
     }
   });
 });
@@ -185,38 +226,38 @@ describe("drawing.zoom", () => {
 describe("zoom gestures", () => {
   it("goes up to max, and integrates maxZoom with the max the gestures carry", () => {
     const { drawing } = setup({ zoom: zoomGestures({ max: 3 }) });
-    expect(drawing.maxZoom).toBe(8);
-    drawing.zoom = 20;
-    expect(drawing.zoom).toBe(8);
+    expect(drawing.view.maxZoom).toBe(8);
+    drawing.changeCanvas({ zoom: 20 });
+    expect(drawing.view.zoom).toBe(8);
 
     const high = setup({ zoom: zoomGestures({ max: 16 }) });
-    expect(high.drawing.maxZoom).toBe(16);
-    high.drawing.zoom = 40;
-    expect(high.drawing.zoom).toBe(16);
+    expect(high.drawing.view.maxZoom).toBe(16);
+    high.drawing.changeCanvas({ zoom: 40 });
+    expect(high.drawing.view.zoom).toBe(16);
 
     const explicit = setup({ maxZoom: 12, zoom: zoomGestures() });
-    expect(explicit.drawing.maxZoom).toBe(12);
-    explicit.drawing.zoom = 40;
-    expect(explicit.drawing.zoom).toBe(12);
+    expect(explicit.drawing.view.maxZoom).toBe(12);
+    explicit.drawing.changeCanvas({ zoom: 40 });
+    expect(explicit.drawing.view.zoom).toBe(12);
   });
 
   it("without them, Ctrl + wheel is left to the page", () => {
     const { drawing, wheel } = setup();
     expect(wheel(clientOf(400, 300), { deltaY: -100, ctrlKey: true })).toBe(true);
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.view.zoom).toBe(1);
   });
 
   it("with them, Ctrl + wheel zooms, the wheel scrolls only while the view shows part of the drawing, and destroy() takes them away", () => {
     const { drawing, wheel } = setup({ zoom: zoomGestures() });
     expect(wheel(clientOf(400, 300), { deltaY: -100, ctrlKey: true })).toBe(false);
-    expect(drawing.zoom).toBeGreaterThan(1);
+    expect(drawing.view.zoom).toBeGreaterThan(1);
     expect(wheel(clientOf(400, 300), { deltaY: 40 })).toBe(false);
-    drawing.zoom = 1;
+    drawing.changeCanvas({ zoom: 1 });
     expect(wheel(clientOf(400, 300), { deltaY: 40 })).toBe(true);
     drawing.destroy();
-    drawing.zoom = 1;
+    drawing.changeCanvas({ zoom: 1 });
     expect(wheel(clientOf(400, 300), { deltaY: -100, ctrlKey: true })).toBe(true);
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.view.zoom).toBe(1);
   });
 
   it("a second finger cancels the line the first one started, and the two fingers zoom", () => {
@@ -228,7 +269,7 @@ describe("zoom gestures", () => {
     expect(b.drawing.active).toBe(false);
     b.fire("pointerup", [300, 300], finger(2, false));
     b.fire("pointerup", [150, 120], finger(1, true));
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     expect(b.drawing.canUndo).toBe(false);
   });
 });
@@ -244,9 +285,7 @@ describe("fit", () => {
   function fitSetup(options: DrawOptions = {}, { width = WIDE, height = HIGH } = {}) {
     const canvas = newCanvas(`width:${width}px;height:${height}px`);
     const b = board({ ...TALL, fit: "width", ...options }, canvas);
-    const events: string[] = [];
-    for (const type of ["change", "zoom"])
-      b.drawing.addEventListener(type, () => events.push(type));
+    const events = trackEvents(b.drawing);
     const pointAt = (client: { clientX: number; clientY: number }) => {
       const { x, y } = b.drawing.pointOf(new MouseEvent("pointermove", client));
       return { x, y };
@@ -273,31 +312,31 @@ describe("fit", () => {
       const warn = vi.spyOn(console, "warn");
       later(() => warn.mockRestore());
       const { drawing, pointAt } = fitSetup();
-      expect(drawing.fit).toBe("width");
+      expect(drawing.view.fit).toBe("width");
       expect(pointAt(at(10, 10))).toEqual(near(20, 20));
       expect(pointAt(at(WIDE, HIGH))).toEqual(near(TALL.width, SHOWN_HEIGHT));
       expect(warn).not.toHaveBeenCalled();
     });
 
-    it("scrolls down with panBy, and stops at the bottom of the drawing", () => {
+    it("scrolls down with scrollBy, and stops at the bottom of the drawing", () => {
       const { drawing, pointAt, top, events } = fitSetup();
-      drawing.panBy(0, 300);
+      drawing.changeCanvas({ scrollBy: { x: 0, y: 300 } });
       expect(pointAt(at(10, 10))).toEqual(near(20, 620));
       expect(events).toEqual(["zoom"]);
-      drawing.panBy(0, 100_000);
+      drawing.changeCanvas({ scrollBy: { x: 0, y: 100_000 } });
       expect(top()).toBeCloseTo(TALL.height - SHOWN_HEIGHT, 6);
       expect(pointAt(at(0, HIGH)).y).toBeCloseTo(TALL.height, 6);
-      drawing.panBy(0, -100_000);
+      drawing.changeCanvas({ scrollBy: { x: 0, y: -100_000 } });
       expect(top()).toBe(0);
     });
 
     it("does not scroll sideways at zoom 1, and zooms in around the middle of the view", () => {
       const { drawing, pointAt } = fitSetup();
-      drawing.panBy(300, 0);
+      drawing.changeCanvas({ scrollBy: { x: 300, y: 0 } });
       expect(pointAt(at(0, 0))).toEqual(near(0, 0));
-      drawing.panBy(0, 1000);
+      drawing.changeCanvas({ scrollBy: { x: 0, y: 1000 } });
       const middle = pointAt(at(WIDE / 2, HIGH / 2));
-      drawing.zoom = 2;
+      drawing.changeCanvas({ zoom: 2 });
       expect(pointAt(at(WIDE / 2, HIGH / 2))).toEqual(near(middle.x, middle.y));
       expect(pointAt(at(10, 10)).x - pointAt(at(0, 0)).x).toBeCloseTo(10, 6);
       expect(pointAt(at(10, 10)).y - pointAt(at(0, 0)).y).toBeCloseTo(10, 6);
@@ -305,13 +344,13 @@ describe("fit", () => {
 
     it("draws a line where the pointer is, after scrolling", () => {
       const { drawing, pointer } = fitSetup({ tool: penTool() });
-      drawing.panBy(0, 1000);
+      drawing.changeCanvas({ scrollBy: { x: 0, y: 1000 } });
       pointer("pointerdown", at(100, 100));
       pointer("pointermove", at(150, 120));
       pointer("pointerup", at(200, 140));
-      const d = drawing.get(drawing.paths[0] as Path2D)?.d;
+      const d = drawing.shapes[0]?.d;
       expect(d).toMatch(/^M200 2200/);
-      expect(d).toMatch(/400 2280$/);
+      expect(endOf(d)).toEqual([400, 2280]);
     });
 
     it("keeps a drawing shorter than the canvas at the top, and draws nothing below it", async () => {
@@ -354,10 +393,13 @@ describe("fit", () => {
     it('matches "width" in coordinates and rendered pixels when given the drawing width', async () => {
       const take = async (mode: DrawOptions["fit"]) => {
         const { canvas, drawing, pointAt } = fitSetup({ fit: mode, background: "#fff" });
-        drawing.panBy(0, 200);
-        drawing.zoom = 2;
+        drawing.changeCanvas({ scrollBy: { x: 0, y: 200 } });
+        drawing.changeCanvas({ zoom: 2 });
         const point = pointAt(at(100, 100));
-        drawing.add(`M${point.x - 20} ${point.y}h40`, { strokeStyle: "#e03131", lineWidth: 6 });
+        addShape(drawing, `M${point.x - 20} ${point.y}h40`, {
+          strokeStyle: "#e03131",
+          lineWidth: 6,
+        });
         await new Promise((r) => requestAnimationFrame(r));
         const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
         const x = Math.floor((100 * canvas.width) / WIDE);
@@ -374,25 +416,25 @@ describe("fit", () => {
         { width: 2000, height: 3000, fit, tool: penTool() },
         size,
       );
-      expect(drawing.fit).toEqual(fit);
-      drawing.fit = { width: 1000 };
+      expect(drawing.view.fit).toEqual(fit);
+      drawing.changeCanvas({ fit: { width: 1000 } });
       expect(events).toEqual([]);
       expect(pointAt(at(0, 0))).toEqual(near(0, 0));
       expect(pointAt(at(400, 300))).toEqual(near(1000, 750));
-      drawing.panBy(400, 300);
+      drawing.changeCanvas({ scrollBy: { x: 400, y: 300 } });
       expect(pointAt(at(0, 0))).toEqual(near(1000, 750));
-      drawing.panBy(9999, 9999);
+      drawing.changeCanvas({ scrollBy: { x: 9999, y: 9999 } });
       expect(pointAt(at(0, 0))).toEqual(near(1000, 2250));
       const middle = pointAt(at(200, 150));
-      drawing.zoom = 2;
+      drawing.changeCanvas({ zoom: 2 });
       expect(pointAt(at(200, 150))).toEqual(near(middle.x, middle.y));
-      drawing.zoom = 1;
+      drawing.changeCanvas({ zoom: 1 });
       pointer("pointerdown", at(300, 200));
       pointer("pointermove", at(350, 220));
       pointer("pointerup", at(380, 240));
-      const d = drawing.get(drawing.paths[0] as Path2D)?.d;
+      const d = drawing.shapes[0]?.d;
       expect(d).toMatch(/^M1750 2750/);
-      expect(d).toMatch(/1950 2850$/);
+      expect(endOf(d)).toEqual([1950, 2850]);
     });
 
     it("scrolls horizontally at zoom 1 with wheel deltaX and Shift + wheel", () => {
@@ -413,7 +455,7 @@ describe("fit", () => {
         { width: 500, height: 300, fit, background: "#e03131" },
         size,
       );
-      drawing.panBy(400, 300);
+      drawing.changeCanvas({ scrollBy: { x: 400, y: 300 } });
       expect(events).toEqual([]);
       expect(pointAt(at(0, 0))).toEqual(near(0, 0));
       await new Promise((r) => requestAnimationFrame(r));
@@ -430,58 +472,58 @@ describe("fit", () => {
       const { drawing } = fitSetup({ fit });
       for (const width of [0, Number.NaN, Number.POSITIVE_INFINITY]) {
         expect(() => {
-          drawing.fit = { width };
+          drawing.changeCanvas({ fit: { width } });
         }).toThrow(RangeError);
         expect(() => fitSetup({ fit: { width } })).toThrow(RangeError);
       }
       for (const invalid of [{}, { width: "1000" }, "cover"]) {
         expect(() => fitSetup({ fit: invalid as DrawOptions["fit"] })).toThrow(TypeError);
       }
-      expect(drawing.fit).toEqual(fit);
+      expect(drawing.view.fit).toEqual(fit);
     });
   });
 
-  describe("drawing.fit", () => {
+  describe("changeCanvas({ fit })", () => {
     it('is "contain" by default, as before', () => {
       const { drawing, pointAt } = fitSetup({ fit: undefined, width: 1280, height: 800 });
-      expect(drawing.fit).toBe("contain");
+      expect(drawing.view.fit).toBe("contain");
       expect(pointAt(at(10, 10))).toEqual(near(20, 20));
     });
 
-    it("changes only the view: toJSON stays, undo works, and it fires one zoom event", () => {
+    it("changes only the view: toJSON stays, undo works, and it is one call of onChange", () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       later(() => warn.mockRestore());
       const { drawing, events, top } = fitSetup({ fit: "contain" });
-      drawing.add("M100 100L700 4500", { strokeStyle: "#e03131", lineWidth: 6 });
+      addShape(drawing, "M100 100L700 4500", { strokeStyle: "#e03131", lineWidth: 6 });
       const json = JSON.stringify(drawing);
       events.length = 0;
-      drawing.fit = "width";
+      drawing.changeCanvas({ fit: "width" });
       expect(events).toEqual(["zoom"]);
-      drawing.fit = "width";
+      drawing.changeCanvas({ fit: "width" });
       expect(events).toEqual(["zoom"]);
-      drawing.panBy(0, 100_000);
+      drawing.changeCanvas({ scrollBy: { x: 0, y: 100_000 } });
       expect(top()).toBeCloseTo(TALL.height - SHOWN_HEIGHT, 6);
-      drawing.fit = "contain";
+      drawing.changeCanvas({ fit: "contain" });
       expect(top()).toBe(0);
       expect(JSON.stringify(drawing)).toBe(json);
       expect(drawing.canUndo).toBe(true);
       drawing.undo();
-      expect(drawing.paths).toHaveLength(0);
+      expect(drawing.shapes).toHaveLength(0);
       expect(events.filter((e) => e === "change")).toEqual(["change"]);
     });
 
     it("throws TypeError for anything else, and keeps the fit", () => {
       const { drawing } = fitSetup();
       expect(() => {
-        drawing.fit = "cover" as "width";
+        drawing.changeCanvas({ fit: "cover" as "width" });
       }).toThrow(TypeError);
-      expect(drawing.fit).toBe("width");
+      expect(drawing.view.fit).toBe("width");
       expect(() => fitSetup({ fit: "height" as "width" })).toThrow(TypeError);
     });
 
     it("keeps the view inside the drawing when the canvas grows", async () => {
       const { canvas, drawing, top } = fitSetup();
-      drawing.panBy(0, 100_000);
+      drawing.changeCanvas({ scrollBy: { x: 0, y: 100_000 } });
       canvas.style.height = `${HIGH * 2}px`;
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       expect(top()).toBeCloseTo(TALL.height - SHOWN_HEIGHT * 2, 6);

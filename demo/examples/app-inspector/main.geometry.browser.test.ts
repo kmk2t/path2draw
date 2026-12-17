@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { setup } from "../../testing/app-inspector-fields.ts";
 import { dragOn } from "../../testing/app-layers-mount.ts";
 import { readD } from "../../testing/path-d.ts";
+import { addShape, idsOf, shapeOf } from "../../testing/shapes.ts";
 
 describe("position and size", () => {
   const opened = (lang?: "ja") => {
@@ -16,22 +17,25 @@ describe("position and size", () => {
     const lock = () =>
       geometry().querySelector<HTMLButtonElement>(".p2d-lock") as HTMLButtonElement;
     const values = () => ["x", "y", "width", "height"].map((key) => field(key).value);
-    const info = () => t.drawing.get(t.drawing.selected as Path2D);
+    const info = () => shapeOf(t.drawing, t.drawing.selection.ids[0] as string);
     const box = () => {
-      const b = info()?.bounds;
+      const b = t.drawing.selection.bounds;
       return b && [b.x, b.y, b.width, b.height];
     };
     const letters = () => info()?.d?.replace(/[^a-z]/gi, "");
     const steps = () => {
+      // undoing the shapes away takes them out of the selection, so select them again after
+      const selected = t.drawing.selection.ids;
       let n = 0;
       while (t.drawing.canUndo) {
         t.drawing.undo();
         n++;
       }
       for (let i = 0; i < n; i++) t.drawing.redo();
+      t.drawing.select(selected);
       return n;
     };
-    t.drawing.select(t.rect);
+    t.drawing.select([t.rect]);
     geometry().open = true;
     const before = steps();
     return { ...t, field, set, lock, values, info, box, letters, steps, before };
@@ -39,7 +43,7 @@ describe("position and size", () => {
 
   it("is a closed details between the style details and the path data", () => {
     const { drawing, rect, styleDetails, details, geometry } = setup();
-    drawing.select(rect);
+    drawing.select([rect]);
     const section = geometry();
     expect(section.open).toBe(false);
     expect(section.querySelector("summary")?.textContent).toBe("Position & size");
@@ -54,10 +58,10 @@ describe("position and size", () => {
     expect(field("radius").closest("[hidden]")).toBeNull();
     expect(field("radius").value).toBe("0");
     expect(geometry().querySelector(".p2d-lock")?.getAttribute("aria-pressed")).toBe("true");
-    drawing.select(line);
+    drawing.select([line]);
     expect(values()).toEqual(["10", "10", "90", "90"]);
     expect(field("radius").closest("[hidden]")).not.toBeNull();
-    drawing.select(rect);
+    drawing.select([rect]);
     expect(values()).toEqual(["200", "200", "100", "100"]);
   });
 
@@ -68,16 +72,18 @@ describe("position and size", () => {
     expect(geometry().textContent).toContain("角の丸み");
   });
 
-  it("moves the shape with X and Y: the same Path2D and one undo step each", () => {
-    const { drawing, rect, set, box, values, field, info, steps, before } = opened();
+  it("moves the shape with X and Y: only its transform changes, and one undo step each", () => {
+    const { drawing, rect, set, box, values, field, info, textarea, steps, before } = opened();
     set("x", "250");
     expect(box()).toEqual([250, 200, 100, 100]);
-    expect(info()?.transform.e).toBe(50);
-    expect(drawing.paths).toContain(rect);
+    expect(info()?.transform).toEqual([1, 0, 0, 1, 50, 0]);
+    expect(idsOf(drawing)).toContain(rect);
     expect(values()).toEqual(["250", "200", "100", "100"]);
     set("y", "-10.5");
     expect(box()).toEqual([250, -10.5, 100, 100]);
-    expect(info()?.d).toBe("M250 -10.5L350 -10.5L350 89.5L250 89.5Z");
+    expect(info()?.transform).toEqual([1, 0, 0, 1, 50, -210.5]);
+    expect(info()?.d).toBe("M200 200L300 200L300 300L200 300Z");
+    expect(textarea().value).toBe("M250 -10.5L350 -10.5L350 89.5L250 89.5Z");
     drawing.undo();
     expect(box()).toEqual([250, 200, 100, 100]);
     drawing.undo();
@@ -92,13 +98,34 @@ describe("position and size", () => {
 
   it("keeps the path form and moves a shape that has a transform", () => {
     const { drawing, rect, set, box, info } = opened();
-    drawing.update(rect, { transform: { a: 2, d: 2, e: 5, f: 5 } });
+    drawing.update([{ id: rect, transform: { a: 2, d: 2, e: 5, f: 5 } }]);
     expect(box()).toEqual([405, 405, 200, 200]);
     set("x", "0");
     expect(box()).toEqual([0, 405, 200, 200]);
-    expect(info()?.transform.a).toBe(2);
+    expect(info()?.transform).toEqual([2, 0, 0, 2, -400, 5]);
     drawing.undo();
     expect(box()).toEqual([405, 405, 200, 200]);
+  });
+
+  it("moves a rotated shape with X and Y: only the translation of its transform changes", () => {
+    const { drawing, rect, set, box, info, values } = opened();
+    const [cos, sin] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+    drawing.update([{ id: rect, transform: [cos, sin, -sin, cos, 10, 20] }]);
+    const [x0, y0] = box() as number[];
+    set("x", "100");
+    expect((box() as number[])[0]).toBeCloseTo(100, 3);
+    expect((box() as number[])[1]).toBeCloseTo(y0 as number, 3);
+    expect(info()?.transform?.slice(0, 4)).toEqual([cos, sin, -sin, cos]);
+    expect(info()?.transform?.[4]).toBeCloseTo(10 + 100 - (x0 as number), 3);
+    expect(info()?.transform?.[5]).toBe(20);
+    set("y", "50");
+    expect((box() as number[])[0]).toBeCloseTo(100, 3);
+    expect((box() as number[])[1]).toBeCloseTo(50, 3);
+    expect(info()?.transform?.slice(0, 4)).toEqual([cos, sin, -sin, cos]);
+    expect(Number(values()[0])).toBeCloseTo(100, 2);
+    expect(Number(values()[1])).toBeCloseTo(50, 2);
+    drawing.undo();
+    expect((box() as number[])[1]).toBeCloseTo(y0 as number, 3);
   });
 
   it("resizes with W and H in proportion, keeping the line width, as one undo step", () => {
@@ -136,16 +163,16 @@ describe("position and size", () => {
 
   it("keeps both sides at 1 or more when the ratio is locked", () => {
     const { drawing, set, box } = opened();
-    const wide = drawing.add("M0 0L1000 0L1000 100L0 100Z", { strokeStyle: "#000" });
-    drawing.select(wide);
+    const wide = addShape(drawing, "M0 0L1000 0L1000 100L0 100Z", { strokeStyle: "#000" });
+    drawing.select([wide]);
     set("width", "5");
     expect(box()).toEqual([0, 0, 10, 1]);
   });
 
   it("scales a path that is none of the shapes, and an arc with it", () => {
     const { drawing, set, box } = opened();
-    const bow = drawing.add("M100 100C100 50 200 50 200 100", { strokeStyle: "#000" });
-    drawing.select(bow);
+    const bow = addShape(drawing, "M100 100C100 50 200 50 200 100", { strokeStyle: "#000" });
+    drawing.select([bow]);
     const before = box() as number[];
     set("width", String((before[2] as number) * 2));
     const after = box() as number[];
@@ -156,25 +183,25 @@ describe("position and size", () => {
 
   it("takes the line width of a shape that was scaled, as it is drawn", () => {
     const { drawing, rect, set, box, info } = opened();
-    drawing.update(rect, { transform: { a: 2, d: 2 } });
+    drawing.update([{ id: rect, transform: { a: 2, d: 2 } }]);
     set("width", "100");
     expect(box()).toEqual([400, 400, 100, 100]);
     expect(info()?.style.lineWidth).toBe(4);
-    expect(info()?.transform.a).toBe(1);
+    expect(info()?.transform).toBeUndefined();
   });
 
   it("leaves out the width of a vertical line and the height of a horizontal line", () => {
     const { drawing, set, field, lock, box, info, values } = opened();
-    const vertical = drawing.add("M50 10L50 90", { strokeStyle: "#000" });
-    drawing.select(vertical);
+    const vertical = addShape(drawing, "M50 10L50 90", { strokeStyle: "#000" });
+    drawing.select([vertical]);
     expect(values()).toEqual(["50", "10", "0", "80"]);
     expect(field("width").disabled).toBe(true);
     expect(field("height").disabled).toBe(false);
     expect(lock().disabled).toBe(true);
     set("height", "160");
     expect(box()).toEqual([50, 10, 0, 160]);
-    const horizontal = drawing.add("M10 50L90 50", { strokeStyle: "#000" });
-    drawing.select(horizontal);
+    const horizontal = addShape(drawing, "M10 50L90 50", { strokeStyle: "#000" });
+    drawing.select([horizontal]);
     expect(field("height").disabled).toBe(true);
     expect(field("width").disabled).toBe(false);
     set("width", "40");
@@ -227,10 +254,10 @@ describe("position and size", () => {
 
   it("keeps an ellipse an ellipse, and has no radius for it", () => {
     const { drawing, set, field, box, letters } = opened();
-    const ellipse = drawing.add("M300 150A100 50 0 0 1 100 150A100 50 0 0 1 300 150Z", {
+    const ellipse = addShape(drawing, "M300 150A100 50 0 0 1 100 150A100 50 0 0 1 300 150Z", {
       strokeStyle: "#000",
     });
-    drawing.select(ellipse);
+    drawing.select([ellipse]);
     expect(field("radius").closest("[hidden]")).not.toBeNull();
     expect(box()).toEqual([100, 100, 200, 100]);
     set("width", "400");
@@ -242,16 +269,16 @@ describe("position and size", () => {
     const dragCorner = (t: ReturnType<typeof opened>, from: number[], to: number[]) => {
       t.app.tool = "edit";
       dragOn(t.canvas, [from, to] as [number, number][]);
-      const info = t.info();
-      const d = info?.d ?? "";
+      const d = t.info()?.d ?? "";
+      const bounds = t.drawing.selection.bounds;
       const commands = readD(d);
       const arc = commands.find(([letter]) => letter === "A");
       return {
         letters: commands.map(([letter]) => letter).join(""),
-        width: info?.bounds?.width,
-        height: info?.bounds?.height,
-        x: info?.bounds?.x,
-        y: info?.bounds?.y,
+        width: bounds?.width,
+        height: bounds?.height,
+        x: bounds?.x,
+        y: bounds?.y,
         radius: arc?.[1],
       };
     };
@@ -285,10 +312,10 @@ describe("position and size", () => {
         width: 240,
         height: 260,
       });
-      const ellipse = t.drawing.add("M300 150A100 50 0 0 1 100 150A100 50 0 0 1 300 150Z", {
+      const ellipse = addShape(t.drawing, "M300 150A100 50 0 0 1 100 150A100 50 0 0 1 300 150Z", {
         strokeStyle: "#000",
       });
-      t.drawing.select(ellipse);
+      t.drawing.select([ellipse]);
       t.set("width", "300");
       expect(dragCorner(t, [400, 100], [440, 60])).toMatchObject({
         letters: "MAAZ",
@@ -300,7 +327,7 @@ describe("position and size", () => {
 
   it("follows a change of the shape from elsewhere", () => {
     const { drawing, rect, values } = opened();
-    drawing.update(rect, { transform: { e: 30, f: 40 } });
+    drawing.update([{ id: rect, transform: [1, 0, 0, 1, 30, 40] }]);
     expect(values()).toEqual(["230", "240", "100", "100"]);
     drawing.undo();
     expect(values()).toEqual(["200", "200", "100", "100"]);
@@ -308,10 +335,10 @@ describe("position and size", () => {
 
   it("is out of the way for a shape without a box, and disabled with the app", () => {
     const { app, drawing, geometry, set, rect, box } = opened();
-    const empty = drawing.add("M10 10", { strokeStyle: "#000" });
-    drawing.select(empty);
+    const empty = addShape(drawing, "M10 10", { strokeStyle: "#000" });
+    drawing.select([empty]);
     expect(geometry().hidden).toBe(true);
-    drawing.select(rect);
+    drawing.select([rect]);
     expect(geometry().hidden).toBe(false);
     app.disabled = true;
     expect(geometry().closest("fieldset")?.disabled).toBe(true);

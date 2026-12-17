@@ -1,4 +1,4 @@
-import type { Drawing, PathStyle } from "../index.ts";
+import type { PathStyle, ShapeData } from "../index.ts";
 import type { Editor } from "./editor.ts";
 import { makeInspector } from "./inspector.ts";
 import type { Labels } from "./labels.ts";
@@ -24,14 +24,16 @@ export interface LayersOptions {
 
 type Kind = "pen" | "line" | "shapeRect" | "ellipse" | "shape";
 
-interface ShapeData {
-  readonly id: string;
-  readonly z: string;
-  readonly type?: unknown;
-  readonly d?: unknown;
-}
+const thumbPaths = new WeakMap<ShapeData, Path2D>();
 
-const kinds = new WeakMap<Path2D, Kind>();
+const pathOf = (shape: ShapeData): Path2D => {
+  const kept = thumbPaths.get(shape);
+  if (kept) return kept;
+  const path = new Path2D(shape.d);
+  thumbPaths.set(shape, path);
+  return path;
+};
+
 const BY_COMMANDS: Partial<Record<string, Kind>> = {
   MLLLZ: "shapeRect",
   MLALALALAZ: "shapeRect",
@@ -39,27 +41,15 @@ const BY_COMMANDS: Partial<Record<string, Kind>> = {
   Ml: "pen",
 };
 
-const kindOfShape = ({ type, d }: ShapeData): Kind => {
-  const commands = String(d).replace(/[^a-z]/gi, "");
-  return type === "stroke" || /^M[cC]+$/.test(commands)
+const kindOfShape = ({ d }: ShapeData): Kind => {
+  const commands = d.replace(/[^a-z]/gi, "");
+  return /^M[cC]+$/.test(commands)
     ? "pen"
     : (BY_COMMANDS[commands] ?? (/^M(L+|ll+)$/.test(commands) ? "line" : "shape"));
 };
 
-function namesOf(labels: Labels, drawing: Drawing, paths: readonly Path2D[]): string[] {
-  if (!paths.every((path) => kinds.has(path))) {
-    const data = drawing.toJSON() as unknown as { shapes?: Record<string, ShapeData> };
-    const shapes = Object.values(data.shapes ?? {}).sort((a, b) =>
-      a.z < b.z || (a.z === b.z && a.id < b.id) ? -1 : 1,
-    );
-    if (shapes.length === paths.length) {
-      paths.forEach((path, i) => {
-        const shape = shapes[i];
-        if (shape) kinds.set(path, kindOfShape(shape));
-      });
-    }
-  }
-  const all = paths.map((path) => kinds.get(path) ?? "shape");
+function namesOf(labels: Labels, shapes: readonly ShapeData[]): string[] {
+  const all = shapes.map(kindOfShape);
   const seen: Partial<Record<Kind, number>> = {};
   return all.map((kind) => {
     seen[kind] = (seen[kind] ?? 0) + 1;
@@ -70,7 +60,7 @@ function namesOf(labels: Labels, drawing: Drawing, paths: readonly Path2D[]): st
 }
 
 interface Row {
-  readonly path: Path2D;
+  readonly id: string;
   readonly element: HTMLLIElement;
   readonly name: HTMLElement;
   readonly hide: HTMLButtonElement;
@@ -248,13 +238,13 @@ export function mountLayers(
   const inspector = details ? makeInspector(editor, customColor) : null;
   element.append(head, body, status, ...(inspector ? [inspector.element] : []));
 
-  const rows = new Map<Path2D, Row>();
+  const rows = new Map<string, Row>();
   const byElement = new WeakMap<Element, Row>();
   let order: Row[] = [];
-  let roving: Path2D | null = null;
+  let roving: string | null = null;
   let drag: Drag | null = null;
 
-  const makeRow = (path: Path2D): Row => {
+  const makeRow = (id: string): Row => {
     const li = document.createElement("li");
     li.className = "p2d-layer-row";
     li.tabIndex = -1;
@@ -273,7 +263,7 @@ export function mountLayers(
     const lock = button("lock", UNLOCKED, labels.lock);
     const remove = button("delete", TRASH, labels.delete);
     const row: Row = {
-      path,
+      id,
       element: li,
       name,
       hide: hide.button,
@@ -285,7 +275,7 @@ export function mountLayers(
       painted: "",
     };
     li.append(grip, ...(thumb ? [thumb] : []), name, row.hide, row.lock, row.remove);
-    rows.set(path, row);
+    rows.set(id, row);
     byElement.set(li, row);
     return row;
   };
@@ -295,14 +285,13 @@ export function mountLayers(
     return li && list.contains(li) ? byElement.get(li) : undefined;
   };
 
-  const updateRow = (row: Row, text: string) => {
-    const { path, element: li } = row;
+  const updateRow = (row: Row, text: string, shape: ShapeData) => {
+    const { element: li } = row;
     if (row.name.textContent !== text) row.name.textContent = text;
     setAttr(li, "aria-label", text);
-    setAttr(li, "aria-current", path === drawing.selected ? "true" : null);
+    setAttr(li, "aria-current", drawing.selection.ids.includes(row.id) ? "true" : null);
 
-    const now = drawing.get(path);
-    const flags = now ?? { hidden: false, locked: false };
+    const flags = { hidden: !!shape.hidden, locked: !!shape.locked };
     if (setPressed(row.hide, flags.hidden)) {
       row.hide.title = flags.hidden ? labels.show : labels.hide;
       row.hideIcon.replaceChildren(createSvgIcon(...(flags.hidden ? EYE_OFF : EYE)));
@@ -318,12 +307,12 @@ export function mountLayers(
     }
 
     if (row.thumb) {
-      const style = now?.style ?? {};
-      const matrix = now?.transform ?? new DOMMatrix();
-      const key = `${globalThis.devicePixelRatio}|${matrix.a},${matrix.b},${matrix.c},${matrix.d},${matrix.e},${matrix.f}|${JSON.stringify(style)}`;
+      const { style, d } = shape;
+      const key = `${globalThis.devicePixelRatio}|${shape.transform ?? ""}|${JSON.stringify(style)}|${d}`;
       if (key !== row.painted) {
         row.painted = key;
-        paint(row.thumb, path, style, matrix, drawing.width, drawing.height);
+        const matrix = new DOMMatrix(shape.transform?.slice());
+        paint(row.thumb, pathOf(shape), style, matrix, drawing.width, drawing.height);
       }
     }
   };
@@ -337,11 +326,11 @@ export function mountLayers(
 
   const updateRoving = () => {
     if (roving === null || !rows.has(roving)) {
-      const selected = drawing.selected;
-      roving = selected && rows.has(selected) ? selected : (order[0]?.path ?? null);
+      const [selected] = drawing.selection.ids;
+      roving = selected && rows.has(selected) ? selected : (order[0]?.id ?? null);
     }
     for (const row of order) {
-      const tab = row.path === roving ? 0 : -1;
+      const tab = row.id === roving ? 0 : -1;
       if (row.element.tabIndex !== tab) row.element.tabIndex = tab;
       for (const b of [row.hide, row.lock, row.remove]) if (b.tabIndex !== tab) b.tabIndex = tab;
     }
@@ -352,22 +341,22 @@ export function mountLayers(
     const hadFocus = active !== null && list.contains(active);
     const focusedIndex = hadFocus ? order.indexOf(rowOf(active) as Row) : -1;
 
-    const paths = drawing.paths;
-    const texts = namesOf(labels, drawing, paths);
+    const { shapes } = drawing;
+    const texts = namesOf(labels, shapes);
     const next: Row[] = [];
-    for (let i = paths.length - 1; i >= 0; i--) {
-      const path = paths[i];
+    for (let i = shapes.length - 1; i >= 0; i--) {
+      const shape = shapes[i];
       const text = texts[i];
-      if (!path || text === undefined) continue;
-      const row = rows.get(path) ?? makeRow(path);
-      updateRow(row, text);
+      if (!shape || text === undefined) continue;
+      const row = rows.get(shape.id) ?? makeRow(shape.id);
+      updateRow(row, text, shape);
       next.push(row);
     }
     const kept = new Set(next);
     for (const row of order) {
       if (kept.has(row)) continue;
       row.element.remove();
-      rows.delete(row.path);
+      rows.delete(row.id);
     }
     let child = list.firstElementChild;
     for (const row of next) {
@@ -376,18 +365,19 @@ export function mountLayers(
     }
     order = next;
 
-    if (drag && !rows.has(drag.row.path)) finishDrag(false);
+    if (drag && !rows.has(drag.row.id)) finishDrag(false);
     if (roving !== null && !rows.has(roving)) {
       const neighbor =
         focusedIndex >= 0 ? order[Math.min(focusedIndex, order.length - 1)] : undefined;
-      roving = neighbor?.path ?? null;
+      roving = neighbor?.id ?? null;
     }
     updateRoving();
 
     list.hidden = order.length === 0;
     empty.hidden = order.length > 0;
     element.toggleAttribute("data-disabled", editor.disabled);
-    const selected = drawing.selected;
+    const { ids } = drawing.selection;
+    const selected = ids.length === 1 ? ids[0] : undefined;
     inspector?.update((selected && rows.get(selected)?.name.textContent) || "");
 
     if (hadFocus && activeElementOf(list) !== active) {
@@ -401,20 +391,29 @@ export function mountLayers(
 
   const move = (row: Row, index: number) => {
     const name = row.name.textContent ?? "";
-    if (!drawing.reorder(row.path, index)) return;
-    const count = drawing.paths.length;
+    const { shapes } = drawing;
+    const at = shapes.findIndex((shape) => shape.id === row.id);
+    if (at < 0) return;
+    const others = shapes.filter((shape) => shape.id !== row.id);
+    const to = Math.max(0, Math.min(others.length, Math.round(index) || 0));
+    if (to !== at) {
+      const below = others[to - 1];
+      const above = others[to] as ShapeData;
+      drawing.update([{ id: row.id, z: below ? { above: below.id } : { below: above.id } }]);
+    }
+    const count = shapes.length;
     status.textContent = fill(labels.moved, { name, position: count - index, count });
   };
 
   const toggle = (row: Row, flag: "hidden" | "locked") => {
-    const flags = drawing.get(row.path);
-    if (flags) drawing.update(row.path, { [flag]: !flags[flag] });
+    const [shape] = drawing.getByIds([row.id]);
+    if (shape) drawing.update([{ id: row.id, [flag]: !shape[flag] }]);
   };
 
   const act = (row: Row, action: string | undefined) => {
     if (action === "hide") toggle(row, "hidden");
     else if (action === "lock") toggle(row, "locked");
-    else if (action === "delete") drawing.remove(row.path);
+    else if (action === "delete") drawing.remove([row.id]);
   };
 
   list.addEventListener("click", (event) => {
@@ -422,13 +421,13 @@ export function mountLayers(
     if (!row || editor.disabled || !(event.target instanceof Element)) return;
     const b = event.target.closest("button");
     if (b) act(row, b.dataset.action);
-    else if (!event.target.closest(".p2d-layer-grip")) drawing.select(row.path);
+    else if (!event.target.closest(".p2d-layer-grip")) drawing.select([row.id]);
   });
 
   list.addEventListener("focusin", (event) => {
     const row = rowOf(event.target);
-    if (!row || row.path === roving) return;
-    roving = row.path;
+    if (!row || row.id === roving) return;
+    roving = row.id;
     updateRoving();
   });
 
@@ -437,7 +436,7 @@ export function mountLayers(
     if (!row || event.target !== row.element || event.isComposing || event.defaultPrevented) return;
     if (event.ctrlKey || event.metaKey) return;
     const at = order.indexOf(row);
-    const index = drawing.paths.length - 1 - at;
+    const index = drawing.shapes.length - 1 - at;
     const key = event.key;
     const focus = (i: number) => order[i]?.element.focus();
     if (key === "ArrowUp" || key === "ArrowDown") {
@@ -451,9 +450,9 @@ export function mountLayers(
     } else if (editor.disabled) {
       return;
     } else if (key === "Enter" || key === " ") {
-      drawing.select(row.path);
+      drawing.select([row.id]);
     } else if (key === "Delete" || key === "Backspace") {
-      drawing.remove(row.path);
+      drawing.remove([row.id]);
     } else if (key === "h" || key === "H") {
       toggle(row, "hidden");
     } else if (key === "l" || key === "L") {

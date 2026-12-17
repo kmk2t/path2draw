@@ -166,9 +166,7 @@ describe("a canvas with a border and padding", () => {
   }
 
   function startsOf(drawing: Drawing): number[][] {
-    return drawing.paths.map((p) =>
-      (drawing.get(p)?.d?.match(/-?\d+(\.\d+)?/g) ?? []).slice(0, 2).map(Number),
-    );
+    return drawing.shapes.map((s) => (s.d.match(/-?\d+(\.\d+)?/g) ?? []).slice(0, 2).map(Number));
   }
 
   function inkAt(canvas: HTMLCanvasElement, x: number, y: number, radius: number): number {
@@ -306,7 +304,7 @@ describe("beforeDraw", () => {
         ctx.fillRect(0, 0, 400, 600);
       },
     });
-    drawing.add("M100 100h100v100h-100z", { fillStyle: "#000" });
+    drawing.update([{ id: "shape", d: "M100 100h100v100h-100z", style: { fillStyle: "#000" } }]);
     drawing.redraw();
     expect(rgbAt(300, 300)).toEqual(RED);
     expect(rgbAt(150, 150)).toEqual(BLACK);
@@ -322,13 +320,13 @@ describe("beforeDraw", () => {
         ctx.fillRect(410, 310, 8, 6);
       },
     });
-    drawing.zoomAt(4, 400, 300);
+    drawing.changeCanvas({ zoom: 4, at: { x: 400, y: 300 } });
     drawing.redraw();
     const painted = boxOf([0, 255, 0]);
     expect(painted[2] - painted[0]).toBeCloseTo((8 * 4 * CSS_WIDTH) / WIDTH, 0);
 
     paint = false;
-    drawing.add("M410 310h8v6h-8z", { fillStyle: "#00f" });
+    drawing.update([{ id: "shape", d: "M410 310h8v6h-8z", style: { fillStyle: "#00f" } }]);
     drawing.redraw();
     const shape = boxOf([0, 0, 255]);
     for (const [i, edge] of shape.entries()) {
@@ -345,7 +343,9 @@ describe("beforeDraw", () => {
         ctx.fillRect(0, 0, WIDTH, HEIGHT);
       },
     });
-    for (const d of [plain, drawing]) d.add("M100 100h100v100h-100z", { fillStyle: "#000" });
+    for (const d of [plain, drawing]) {
+      d.update([{ id: "shape", d: "M100 100h100v100h-100z", style: { fillStyle: "#000" } }]);
+    }
     expect(drawing.toSVG()).toBe(plain.toSVG());
     expect(drawing.toSVG()).not.toContain("f00");
     expect(Object.keys(drawing.toJSON())).toEqual(Object.keys(plain.toJSON()));
@@ -363,7 +363,7 @@ describe("beforeDraw", () => {
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
     };
     const { drawing } = setup({ background: "#00f", beforeDraw });
-    drawing.add("M100 100h100v100h-100z", { fillStyle: "#000" });
+    drawing.update([{ id: "shape", d: "M100 100h100v100h-100z", style: { fillStyle: "#000" } }]);
     const encoded = stubEncoder();
     await drawing.toBlob({ beforeDraw });
     expect(encoded[0]?.pixel(600, 300)).toEqual(RED);
@@ -385,7 +385,7 @@ describe("beforeDraw", () => {
     expect(() => drawing.redraw()).toThrow("boom");
     expect([ctx.fillStyle, ctx.globalAlpha]).toEqual(style);
     fail = false;
-    drawing.add("M100 100h100v100h-100z", { fillStyle: "#000" });
+    drawing.update([{ id: "shape", d: "M100 100h100v100h-100z", style: { fillStyle: "#000" } }]);
     drawing.redraw();
     expect(rgbAt(150, 150)).toEqual(BLACK);
   });

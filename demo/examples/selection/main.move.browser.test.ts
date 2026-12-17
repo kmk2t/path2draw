@@ -1,6 +1,6 @@
 import { type MoveToolOptions, moveTool, zoomGestures } from "path2draw";
 import { describe, expect, it } from "vitest";
-import { type Board, board, type Xy } from "../../testing/eraser-board.ts";
+import { type Board, board, isBlack, isWhite, type Xy } from "../../testing/eraser-board.ts";
 import { fire } from "../../testing/page.ts";
 import {
   type Box,
@@ -13,18 +13,31 @@ import {
 } from "../../testing/selection-board.ts";
 
 function setup(options: MoveToolOptions = {}, shownWidth = 800) {
-  const selections: (Path2D | null)[] = [];
-  const b = board(moveTool({ ...options, onSelect: (path) => selections.push(path) }), {
-    shownWidth,
+  const selections: (string | null)[] = [];
+  const b = board(moveTool(options), { shownWidth });
+  // The id that each change of which shape is selected ends with (null: nothing is selected).
+  // A change of the selected shape itself, such as a move, is not one of them
+  let last: string | null = null;
+  b.drawing.onChange((change) => {
+    if (!change.selection) return;
+    const now = b.drawing.selection.ids[0] ?? null;
+    if (now === last) return;
+    last = now;
+    selections.push(now);
   });
   return { b, selections };
 }
 
-const transformOf = (b: Board, path: Path2D) => {
-  const { a, b: skewY, c, d, e, f } = (b.drawing.get(path) as { transform: DOMMatrix }).transform;
-  return [a, skewY, c, d, e, f];
-};
 const IDENTITY = [1, 0, 0, 1, 0, 0];
+const transformOf = (b: Board, id: string): number[] => [
+  ...(b.drawing.getByIds([id])[0]?.transform ?? IDENTITY),
+];
+/** The transform of the selected shape as `drawing.selection` has it (as drawn, also while dragging) */
+const shownTransformOf = (b: Board): number[] => [
+  ...(b.drawing.selection.shapes[0]?.transform ?? IDENTITY),
+];
+const inkedNear = (b: Board, x: number, y: number) =>
+  [-4, -2, 0, 2, 4].some((dx) => !isWhite(b.pixel(x + dx, y)));
 const closeTo = (values: number[]) => values.map((v) => expect.closeTo(v, 6));
 
 const LINE = "M0 20L100 20";
@@ -37,13 +50,13 @@ describe("moveTool picks and moves", () => {
     const high = b.add(LINE, stroke);
     b.tap([50, 20 + 2 + 2]);
     expect(selections).toEqual([high]);
-    expect(b.drawing.selected).toBe(high);
+    expect(b.drawing.selection.ids).toEqual([high]);
     b.tap([50, 20 + 2 + 3]);
     expect(selections).toEqual([high, null]);
-    expect(b.drawing.selected).toBeNull();
-    b.drawing.reorder(high, 0);
+    expect(b.drawing.selection.ids).toEqual([]);
+    b.drawing.update([{ id: high, z: { below: low } }]);
     b.tap([50, 20]);
-    expect(b.drawing.selected).toBe(low);
+    expect(b.drawing.selection.ids).toEqual([low]);
   });
 
   it("dragging moves the shape, and the release writes one update that a single undo reverts", () => {
@@ -52,7 +65,11 @@ describe("moveTool picks and moves", () => {
     const changes = b.changes();
     b.down([50, 20]);
     b.move([60, 30]);
-    expect(transformOf(b, line)).toEqual([1, 0, 0, 1, 10, 10]);
+    // While dragging, the selection and the canvas have the shape moved, and nothing is written yet
+    expect(shownTransformOf(b)).toEqual([1, 0, 0, 1, 10, 10]);
+    expect(isBlack(b.pixel(50, 30))).toBe(true);
+    expect(isWhite(b.pixel(50, 20))).toBe(true);
+    expect(transformOf(b, line)).toEqual(IDENTITY);
     expect(b.changes()).toBe(changes);
     b.up([70, 45]);
     expect(transformOf(b, line)).toEqual([1, 0, 0, 1, 20, 25]);
@@ -64,7 +81,7 @@ describe("moveTool picks and moves", () => {
   it("a shape that already has a transform is moved by the same amount", () => {
     const { b } = setup();
     const line = b.add("M0 0L10 0", stroke);
-    b.drawing.update(line, { transform: { a: 2, d: 2, e: 20, f: 50 } });
+    b.drawing.update([{ id: line, transform: [2, 0, 0, 2, 20, 50] }]);
     b.drag([30, 50], [35, 40]);
     expect(transformOf(b, line)).toEqual([2, 0, 0, 2, 25, 40]);
   });
@@ -94,29 +111,33 @@ describe("moveTool picks and moves", () => {
     const line = b.add(LINE, stroke);
     b.down([50, 20]);
     b.move([60, 30]);
-    b.drawing.remove(line);
+    b.drawing.remove([line]);
     const changes = b.changes();
     b.up([70, 40]);
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     expect(b.changes()).toBe(changes);
     b.drawing.undo();
     expect(transformOf(b, line)).toEqual(IDENTITY);
   });
 
-  it("where there is nothing, selects nothing and calls onSelect(null)", () => {
+  it("where there is nothing, selects nothing and clears the selection", () => {
     const { b, selections } = setup();
-    b.add(LINE, stroke);
+    const line = b.add(LINE, stroke);
     b.down([50, 80]);
     b.up([50, 80]);
-    expect(selections).toEqual([null]);
-    expect(b.drawing.selected).toBeNull();
+    expect(selections).toEqual([]);
+    b.tap([50, 20]);
+    b.down([50, 80]);
+    b.up([50, 80]);
+    expect(selections).toEqual([line, null]);
+    expect(b.drawing.selection.ids).toEqual([]);
   });
 
   it("two fingers resize the selected shape, unless it is made with resize: false", () => {
     const pinch = (options: MoveToolOptions) => {
       const b = board(moveTool(options), { zoom: zoomGestures() });
       const rect = b.add("M100 100H300V300H100Z", { fillStyle: "#cccccc" });
-      b.drawing.select(rect);
+      b.drawing.select([rect]);
       const touch = (id: number): PointerEventInit => ({
         pointerType: "touch",
         pointerId: id,
@@ -135,7 +156,7 @@ describe("moveTool picks and moves", () => {
         b.drawing.undo();
         return scale();
       };
-      return { zoom: b.drawing.zoom, scale: resized, undo };
+      return { zoom: b.drawing.view.zoom, scale: resized, undo };
     };
     const resized = pinch({});
     expect(resized.scale).toBeGreaterThan(1);
@@ -199,16 +220,16 @@ describe("moveTool: the dashed frame around the selected shape", () => {
   it("goes when the selected shape is removed", () => {
     const { b, rect } = rectBoard();
     b.tap([200, 100]);
-    b.drawing.remove(rect);
-    expect(b.drawing.selected).toBeNull();
+    b.drawing.remove([rect]);
+    expect(b.drawing.selection.ids).toEqual([]);
     expect(frameShown(b)).toBe(false);
   });
 
   it("shows for a shape selected from outside the tool, and goes when the selection is cleared", () => {
     const { b, rect } = rectBoard();
-    b.drawing.select(rect);
+    b.drawing.select([rect]);
     expect(frameShown(b)).toBe(true);
-    b.drawing.select(null);
+    b.drawing.select([]);
     expect(frameShown(b)).toBe(false);
   });
 
@@ -230,7 +251,7 @@ describe("moveTool: the dashed frame around the selected shape", () => {
 
     const none = rectBoard({ frame: false });
     none.b.tap([200, 100]);
-    expect(none.b.drawing.selected).toBe(none.rect);
+    expect(none.b.drawing.selection.ids).toEqual([none.rect]);
     expect(frameShown(none.b, frame(none.b), reddish)).toBe(false);
     expect(frameShown(none.b, frame(none.b), bluish)).toBe(false);
   });
@@ -247,8 +268,9 @@ describe("moveTool: the corner handles", () => {
   function selectedRect(options: MoveToolOptions = {}, unitsPerPixel = UNITS, resize = false) {
     const { b, selections } = setup(options, 800 / unitsPerPixel);
     const rect = b.add(RECT, { strokeStyle: "#000000", lineWidth: 2 });
-    if (resize) b.drawing.update(rect, { transform: { a: 3, d: 3 } });
-    b.drawing.select(rect);
+    if (resize) b.drawing.update([{ id: rect, transform: [3, 0, 0, 3, 0, 0] }]);
+    b.drawing.select([rect]);
+    selections.length = 0; // only what the pointer does to the selection is counted
     return { b, rect, selections };
   }
 
@@ -263,7 +285,11 @@ describe("moveTool: the corner handles", () => {
     const changes = b.changes();
     b.down(FRAME_BOTTOM_RIGHT);
     b.move(twiceAsLarge);
-    expect(transformOf(b, rect)).toEqual(expected);
+    // While dragging, the selection and the canvas have the shape at twice the size, and nothing is written yet
+    expect(shownTransformOf(b)).toEqual(expected);
+    expect(inkedNear(b, 501, 200)).toBe(true);
+    expect(inkedNear(b, 301, 150)).toBe(false);
+    expect(transformOf(b, rect)).toEqual(IDENTITY);
     expect(b.changes()).toBe(changes);
     b.up(twiceAsLarge);
     expect(transformOf(b, rect)).toEqual(expected);
@@ -383,5 +409,72 @@ describe("moveTool: the corner handles", () => {
     b.drag(outsideTheBottomRightCorner, [260, 260]);
     expect(transformOf(b, small)[0]).toBeGreaterThan(1);
     expect(b.changes()).toBe(changes + 2);
+  });
+});
+
+describe("the selection and the shapes that cannot be in it", () => {
+  const selectedLine = () => {
+    const { b, selections } = setup();
+    const line = b.add(LINE, stroke);
+    b.drawing.select([line]);
+    selections.length = 0;
+    return { b, line, selections };
+  };
+
+  it.each([
+    ["hiding", { hidden: true }],
+    ["locking", { locked: true }],
+  ] as const)(
+    "%s the selected shape takes it out of the selection, and tells it once",
+    (_, change) => {
+      const { b, line, selections } = selectedLine();
+      b.drawing.update([{ id: line, ...change }]);
+      expect(b.drawing.selection.ids).toEqual([]);
+      expect(b.drawing.selection.shapes).toEqual([]);
+      expect(selections).toEqual([null]);
+    },
+  );
+
+  it("removing the selected shape takes it out of the selection, and an undo does not select it again", () => {
+    const { b, line, selections } = selectedLine();
+    b.drawing.remove([line]);
+    expect(b.drawing.selection.ids).toEqual([]);
+    expect(selections).toEqual([null]);
+    b.drawing.undo();
+    expect(b.drawing.shapes).toHaveLength(1);
+    expect(b.drawing.selection.ids).toEqual([]);
+  });
+
+  it("select drops a hidden, a locked and an unknown id, and returns false; true when it took every id", () => {
+    const { b } = setup();
+    const free = b.add(LINE, stroke);
+    const other = b.add(LINE, stroke);
+    const hidden = b.add(LINE, stroke);
+    const locked = b.add(LINE, stroke);
+    b.drawing.update([
+      { id: hidden, hidden: true },
+      { id: locked, locked: true },
+    ]);
+    expect(b.drawing.select([free, other])).toBe(true);
+    expect(b.drawing.selection.ids).toEqual([free, other]);
+    expect(b.drawing.select([free, hidden])).toBe(false);
+    expect(b.drawing.selection.ids).toEqual([free]);
+    expect(b.drawing.select([locked, other])).toBe(false);
+    expect(b.drawing.selection.ids).toEqual([other]);
+    expect(b.drawing.select([free, "no-such-shape"])).toBe(false);
+    expect(b.drawing.selection.ids).toEqual([free]);
+    expect(b.drawing.select([])).toBe(true);
+    expect(b.drawing.selection.ids).toEqual([]);
+  });
+
+  it("a hidden or a locked shape cannot be pressed to select it", () => {
+    const { b, selections } = setup();
+    const hidden = b.add(LINE, stroke);
+    b.drawing.update([{ id: hidden, hidden: true }]);
+    b.tap([50, 20]);
+    expect(selections).toEqual([]);
+    b.drawing.update([{ id: hidden, hidden: false, locked: true }]);
+    b.tap([50, 20]);
+    expect(selections).toEqual([]);
   });
 });

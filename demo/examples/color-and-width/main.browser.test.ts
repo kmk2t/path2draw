@@ -1,13 +1,15 @@
-import { draw } from "path2draw";
+import { draw, shapeAt } from "path2draw";
 import { describe, expect, inject, it, onTestFinished } from "vitest";
 import { server } from "vitest/browser";
 import {
   fixtures,
   GOLDEN_RATIO_LIMIT,
+  goldenLimit,
   drawScene as sceneDrawing,
 } from "../../testing/color-and-width-fixtures.ts";
 import { around, button, drag, frames, isDark, isWhite, openPage } from "../../testing/page.ts";
 import { compare, loadRaster, newCanvas, readRaster, writePng } from "../../testing/pixels.ts";
+import { addShape, matrixOf, shapeOf } from "../../testing/shapes.ts";
 import html from "./index.html?raw";
 
 type Rgba = readonly [number, number, number, number];
@@ -115,7 +117,7 @@ describe("style and restyle of a drawing", () => {
     document.body.append(canvas);
     const drawing = draw(canvas, { width: 800, height: 600, background: "#fff", maxPixelRatio: 1 });
     onTestFinished(() => drawing.destroy());
-    const circle = drawing.add((path) => path.arc(400, 300, 100, 0, Math.PI * 2), {
+    const circle = addShape(drawing, (path) => path.arc(400, 300, 100, 0, Math.PI * 2), {
       fillStyle: "#36c",
       strokeStyle: "#111",
       lineWidth: 4,
@@ -125,15 +127,15 @@ describe("style and restyle of a drawing", () => {
 
   it("update lays the style over the old one, takes a property away with undefined, and each update is one undo step", async () => {
     const { canvas, drawing, circle } = circleDrawing();
-    expect(drawing.update(circle, { style: { fillStyle: "#c33", lineWidth: 12 } })).toBe(circle);
-    expect(drawing.get(circle)?.style).toEqual({
+    drawing.update([{ id: circle, style: { fillStyle: "#c33", lineWidth: 12 } }]);
+    expect(shapeOf(drawing, circle)?.style).toEqual({
       fillStyle: "#c33",
       strokeStyle: "#111",
       lineWidth: 12,
     });
-    const { lineWidth = 1 } = drawing.get(circle)?.style ?? {};
-    drawing.update(circle, { style: { lineWidth: lineWidth + 8 } });
-    expect(drawing.get(circle)?.style.lineWidth).toBe(20);
+    const { lineWidth = 1 } = shapeOf(drawing, circle)?.style ?? {};
+    drawing.update([{ id: circle, style: { lineWidth: lineWidth + 8 } }]);
+    expect(shapeOf(drawing, circle)?.style.lineWidth).toBe(20);
     await frames();
     const center = [400, 300] as const;
     const insideOutline = [400 + 100 + 8, 300] as const;
@@ -142,18 +144,18 @@ describe("style and restyle of a drawing", () => {
     expect(isDark(canvas, ...insideOutline)).toBe(true);
     expect(isWhite(canvas, ...outsideOutline)).toBe(true);
 
-    drawing.update(circle, { style: { fillStyle: undefined } });
-    expect(drawing.get(circle)?.style.fillStyle).toBeUndefined();
+    drawing.update([{ id: circle, style: { fillStyle: undefined } }]);
+    expect(shapeOf(drawing, circle)?.style.fillStyle).toBeUndefined();
     await frames();
     expect(isWhite(canvas, ...center)).toBe(true);
     drawing.undo();
-    expect(drawing.get(circle)?.style.fillStyle).toBe("#c33");
+    expect(shapeOf(drawing, circle)?.style.fillStyle).toBe("#c33");
     await frames();
     expect(around(canvas, ...center).every(red)).toBe(true);
-    expect(drawing.paths[0]).toBe(circle);
+    expect(drawing.shapes[0]?.id).toBe(circle);
     drawing.undo();
     drawing.undo();
-    expect(drawing.get(circle)?.style).toEqual({
+    expect(shapeOf(drawing, circle)?.style).toEqual({
       fillStyle: "#36c",
       strokeStyle: "#111",
       lineWidth: 4,
@@ -162,9 +164,10 @@ describe("style and restyle of a drawing", () => {
 
   it("get gives the style a shape was added with, and the identity until it moves", () => {
     const { drawing } = circleDrawing();
-    const bare = drawing.add("M0 0L10 10", { strokeStyle: "#111" });
-    expect(drawing.get(bare)?.style).toEqual({ strokeStyle: "#111" });
-    expect(drawing.get(bare)?.transform.isIdentity).toBe(true);
+    const bare = addShape(drawing, "M0 0L10 10", { strokeStyle: "#111" });
+    expect(shapeOf(drawing, bare)?.style).toEqual({ strokeStyle: "#111" });
+    expect(shapeOf(drawing, bare)?.transform).toBeUndefined();
+    expect(matrixOf(shapeOf(drawing, bare)).isIdentity).toBe(true);
   });
 });
 
@@ -212,7 +215,7 @@ describe("the canvas matches the golden images (testing/golden; UPDATE_GOLDEN=1 
         await writePng(file, copy.canvas);
         return;
       }
-      expect(diff.ratio, diff.message).toBeLessThan(GOLDEN_RATIO_LIMIT);
+      expect(diff.ratio, diff.message).toBeLessThan(goldenLimit(name));
     });
   }
 });
@@ -229,7 +232,7 @@ describe("without Path2D (as in a canvas library for Node), the canvas draws eac
         await loadRaster(url as string),
         rasterOf(canvas),
       );
-      expect(ratio, message).toBeLessThan(GOLDEN_RATIO_LIMIT);
+      expect(ratio, message).toBeLessThan(goldenLimit(name));
     });
   }
 
@@ -277,13 +280,13 @@ describe("paths of the canvas", () => {
 
   it("a freehand stroke is a standard Path2D (hit by isPointInStroke)", async () => {
     const { canvas, drawing } = sceneDrawing(fixtures.freehand);
-    const [stroke] = drawing.paths;
-    expect(stroke).toBeInstanceOf(Path2D);
+    const [stroke] = drawing.shapes;
+    const path = new Path2D(stroke?.d);
     const ctx = newCanvas(120, 120).ctx;
     ctx.lineWidth = 4;
     expect(canvas).toBeInstanceOf(HTMLCanvasElement);
-    expect(ctx.isPointInStroke(stroke as Path2D, 10, 100)).toBe(true);
-    expect(ctx.isPointInStroke(stroke as Path2D, 60, 5)).toBe(false);
-    expect(drawing.pathAt(10, 100)).toBe(stroke);
+    expect(ctx.isPointInStroke(path, 20.13, 70.19)).toBe(true);
+    expect(ctx.isPointInStroke(path, 60, 5)).toBe(false);
+    expect(shapeAt(drawing.shapes, 10, 100)).toBe(stroke);
   });
 });

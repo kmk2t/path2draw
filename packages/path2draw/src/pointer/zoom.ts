@@ -1,5 +1,5 @@
 import type { Matrix, Patch, ShapeId } from "../core/types.ts";
-import type { ZoomGestures, ZoomGesturesOptions } from "../publicInterface.ts";
+import type { CanvasChange, ZoomGestures, ZoomGesturesOptions } from "../publicInterface.ts";
 import type { Drawing } from "./attach.ts";
 import {
   frameContains,
@@ -114,11 +114,15 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
         step.commit();
       };
 
-      const zoomAround = (factor: number, clientX: number, clientY: number): void => {
+      const zoomAround = (factor: number, clientX: number, clientY: number): CanvasChange => {
         const { x, y } = drawing.pointOf({ clientX, clientY });
-        const zoom = drawing.zoom * factor;
-        const limit = max ?? drawing.maxZoom;
-        drawing.zoomAt(factor > 1 ? Math.min(zoom, Math.max(limit, drawing.zoom)) : zoom, x, y);
+        const { view } = drawing;
+        const zoom = view.zoom * factor;
+        const limit = max ?? view.maxZoom;
+        return {
+          zoom: factor > 1 ? Math.min(zoom, Math.max(limit, view.zoom)) : zoom,
+          at: { x, y },
+        };
       };
 
       const wheel = (e: WheelEvent): void => {
@@ -129,7 +133,9 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
         if (e.ctrlKey || e.metaKey) {
           e.preventDefault();
           const step = Math.max(-WHEEL_STEP_PX, Math.min(WHEEL_STEP_PX, dy));
-          zoomAround(2 ** (-step / WHEEL_PX_PER_DOUBLING), e.clientX, e.clientY);
+          drawing.changeCanvas(
+            zoomAround(2 ** (-step / WHEEL_PX_PER_DOUBLING), e.clientX, e.clientY),
+          );
         } else {
           if (e.shiftKey && !dx) [dx, dy] = [dy, 0];
           if (wheelScrollsTheDrawing(dx, dy)) e.preventDefault();
@@ -159,7 +165,7 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
       const move = (e: PointerEvent): void => {
         const now = { x: e.clientX, y: e.clientY };
         if (pan?.id === e.pointerId) {
-          drawing.panBy(pan.x - now.x, pan.y - now.y);
+          drawing.changeCanvas({ scrollBy: { x: pan.x - now.x, y: pan.y - now.y } });
           pan = { ...pan, ...now };
           return;
         }
@@ -183,10 +189,11 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
             };
             env.setDraft([resize.patch]);
           } else {
-            if (distance > 0) {
-              zoomAround(Math.hypot(now.x - other.x, now.y - other.y) / distance, mid.x, mid.y);
-            }
-            drawing.panBy(mid.x - (now.x + other.x) / 2, mid.y - (now.y + other.y) / 2);
+            drawing.changeCanvas({
+              ...(distance > 0 &&
+                zoomAround(Math.hypot(now.x - other.x, now.y - other.y) / distance, mid.x, mid.y)),
+              scrollBy: { x: mid.x - (now.x + other.x) / 2, y: mid.y - (now.y + other.y) / 2 },
+            });
           }
         }
         touches.set(e.pointerId, now);

@@ -30,18 +30,18 @@ export function mountZoomBar(container: HTMLElement, editor: Editor): Part {
     return b;
   };
   const out = button(labels.zoomOut, "−", () => {
-    drawing.zoom /= ZOOM_STEP;
+    drawing.changeCanvas({ zoom: drawing.view.zoom / ZOOM_STEP });
   });
   const reset = button(labels.resetZoom, "", () => {
-    drawing.resetView();
+    drawing.changeCanvas({ reset: true });
   });
   const showZoom = (text: string) => {
     reset.dataset.zoom = text;
     reset.setAttribute("aria-label", `${labels.resetZoom} ${text}`);
   };
-  showZoom(percent(drawing.zoom));
+  showZoom(percent(drawing.view.zoom));
   const into = button(labels.zoomIn, "+", () => {
-    drawing.zoom *= ZOOM_STEP;
+    drawing.changeCanvas({ zoom: drawing.view.zoom * ZOOM_STEP });
   });
   const status = document.createElement("span");
   status.className = "p2d-visually-hidden";
@@ -51,21 +51,23 @@ export function mountZoomBar(container: HTMLElement, editor: Editor): Part {
   element.append(status);
 
   const sync = () => {
-    const text = percent(drawing.zoom);
+    const text = percent(drawing.view.zoom);
     if (text !== reset.dataset.zoom) {
       showZoom(text);
       status.textContent = text;
     }
     for (const b of [out, reset, into]) b.disabled = editor.disabled;
   };
-  drawing.addEventListener("zoom", sync);
+  const stopView = drawing.onChange((change) => {
+    if (change.view) sync();
+  });
   const stop = editor.watch(sync);
 
   container.append(element);
   return {
     element,
     destroy() {
-      drawing.removeEventListener("zoom", sync);
+      stopView();
       stop();
       element.remove();
     },

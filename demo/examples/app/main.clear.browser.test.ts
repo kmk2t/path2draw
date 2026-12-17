@@ -18,13 +18,13 @@ describe("Clear without a question", () => {
     button("Clear")!.click();
     expect(dialog).not.toHaveBeenCalled();
     expect(root.querySelector("dialog[open]")).toBeNull();
-    expect(app.drawing.paths).toHaveLength(0);
+    expect(app.drawing.shapes).toHaveLength(0);
     const notice = part(".p2d-notice-box")!;
     expect(notice.textContent).toBe("Everything clearedUndo");
     expect(part(".p2d-notice")!.getAttribute("aria-live")).toBe("polite");
 
     part(".p2d-notice-undo")!.click();
-    expect(app.drawing.paths).toHaveLength(3);
+    expect(app.drawing.shapes).toHaveLength(3);
     expect(part(".p2d-notice-box")).toBeNull();
   });
 
@@ -40,7 +40,7 @@ describe("Clear without a question", () => {
     drawThree(canvas);
     button("Clear")!.click();
     key(root, { key: "z", ctrlKey: true });
-    expect(app.drawing.paths).toHaveLength(3);
+    expect(app.drawing.shapes).toHaveLength(3);
     expect(part(".p2d-notice-box")).toBeNull();
   });
 
@@ -49,7 +49,7 @@ describe("Clear without a question", () => {
     drawThree(canvas);
     button("Clear")!.click();
     button("Undo")!.click();
-    expect(app.drawing.paths).toHaveLength(3);
+    expect(app.drawing.shapes).toHaveLength(3);
     expect(part(".p2d-notice-box")).toBeNull();
   });
 
@@ -59,7 +59,7 @@ describe("Clear without a question", () => {
     button("Clear")!.click();
     expect(part(".p2d-notice-box")).not.toBeNull();
     drawLine(canvas);
-    expect(app.drawing.paths).toHaveLength(1);
+    expect(app.drawing.shapes).toHaveLength(1);
     expect(part(".p2d-notice-box")).toBeNull();
   });
 
@@ -103,7 +103,7 @@ describe("Clear without a question", () => {
     button("Clear")!.click();
     part(".p2d-notice-undo")!.focus();
     await userEvent.keyboard("{Enter}");
-    expect(app.drawing.paths).toHaveLength(3);
+    expect(app.drawing.shapes).toHaveLength(3);
     expect(part(".p2d-notice-box")).toBeNull();
     expect(document.activeElement).toBe(button("Undo"));
   });
@@ -114,7 +114,7 @@ describe("Clear without a question", () => {
     button("Clear")!.click();
     part(".p2d-notice-undo")!.focus();
     await userEvent.keyboard("{Control>}z{/Control}");
-    expect(app.drawing.paths).toHaveLength(3);
+    expect(app.drawing.shapes).toHaveLength(3);
     expect(part(".p2d-notice-box")).toBeNull();
     expect(document.activeElement).toBe(root);
   });
@@ -143,7 +143,7 @@ describe("Clear without a question", () => {
     await Promise.resolve();
     expect(part(".p2d-notice-box")).toBeNull();
     button("Clear")!.click();
-    await vi.waitFor(() => expect(app.drawing.paths).toHaveLength(0));
+    await vi.waitFor(() => expect(app.drawing.shapes).toHaveLength(0));
     expect(part(".p2d-notice-box")).not.toBeNull();
   });
 

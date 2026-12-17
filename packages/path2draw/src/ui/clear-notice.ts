@@ -84,7 +84,9 @@ export function mountClearNotice(container: HTMLElement, editor: Editor): ClearN
     if (undo) undo.disabled = editor.disabled;
   };
 
-  drawing.addEventListener("change", hide);
+  const stopHiding = drawing.onChange((change) => {
+    if (Object.keys(change.shapes).length > 0) hide();
+  });
   const stop = editor.watch(sync);
   container.append(element);
   return {
@@ -92,7 +94,7 @@ export function mountClearNotice(container: HTMLElement, editor: Editor): ClearN
     show,
     destroy() {
       hide();
-      drawing.removeEventListener("change", hide);
+      stopHiding();
       stop();
       element.remove();
     },

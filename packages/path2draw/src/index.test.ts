@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  type CanvasView,
   type Drawing,
   type DrawOptions,
   editTool,
@@ -7,11 +8,11 @@ import {
   isValidationError,
   lineTool,
   moveTool,
-  type PathInfo,
   type PathStyle,
-  type PathUpdate,
   penTool,
   polylineTool,
+  type ShapeData,
+  type ShapeUpdate,
   shapeTool,
   type ToBlobOptions,
   type ToSVGOptions,
@@ -21,27 +22,20 @@ import {
 } from "./index.ts";
 
 describe("public type contracts", () => {
-  it("supports symmetric addEventListener/removeEventListener, readonly inputs, and named types", () => {
+  it("supports onChange, readonly inputs, and named types", () => {
     const typeChecks = (drawing: Drawing) => {
-      const onChange = (_event: Event) => {};
-      drawing.addEventListener("change", onChange);
-      drawing.removeEventListener("change", onChange);
-      drawing.addEventListener("select", onChange);
-      drawing.removeEventListener("select", onChange);
-      drawing.addEventListener("zoom", onChange);
-      drawing.removeEventListener("zoom", onChange);
-      drawing.addEventListener("custom", null);
-      drawing.removeEventListener("custom", null);
+      const stop: () => void = drawing.onChange((_change) => {});
+      stop();
 
       const p: DOMPoint = drawing.pointOf({ clientX: 10, clientY: 20 });
       const finished: boolean = drawing.finishTool();
-      const maxZoom: number = drawing.maxZoom;
+      const view: CanvasView = drawing.view;
+      const maxZoom: number = view.maxZoom;
 
       const dash = [8, 4] as const;
       const style: PathStyle = { strokeStyle: "#000", lineDash: dash };
-      const first = drawing.paths[0];
-      const info: PathInfo | undefined = first ? drawing.get(first) : undefined;
-      const update: PathUpdate = { style, hidden: false };
+      const info: ShapeData | undefined = drawing.shapes[0];
+      const update: ShapeUpdate = { id: "a", style, hidden: false };
       const svgOpts: ToSVGOptions = { precision: 2 };
       const blobOpts: ToBlobOptions = { type: "image/png", scale: 2 };
       drawing.toSVG(svgOpts);
@@ -133,21 +127,19 @@ describe("eager tool option validation", () => {
     expect(() => eraserTool({ radius: () => 12 })).not.toThrow();
   });
 
-  it("moveTool validates tolerance, onSelect, frame, and resize eagerly", () => {
+  it("moveTool validates tolerance, frame, and resize eagerly", () => {
     expect(() => moveTool({ tolerance: "4" as never })).toThrow(TypeError);
     expect(() => moveTool({ tolerance: -1 })).toThrow(RangeError);
     expect(() => moveTool({ tolerance: 0 })).not.toThrow();
-    expect(() => moveTool({ onSelect: "fn" as never })).toThrow(TypeError);
     expect(() => moveTool({ frame: true as never })).toThrow(TypeError);
     expect(() => moveTool({ frame: longColor })).toThrow(RangeError);
     expect(() => moveTool({ frame: false })).not.toThrow();
     expect(() => moveTool({ resize: "yes" as never })).toThrow(TypeError);
   });
 
-  it("editTool validates tolerance, onSelect, and color eagerly", () => {
+  it("editTool validates tolerance and color eagerly", () => {
     expect(() => editTool({ tolerance: -1 })).toThrow(RangeError);
     expect(() => editTool({ tolerance: "4" as never })).toThrow(TypeError);
-    expect(() => editTool({ onSelect: 1 as never })).toThrow(TypeError);
     expect(() => editTool({ color: false as never })).toThrow(TypeError);
     expect(() => editTool({ color: longColor })).toThrow(RangeError);
   });

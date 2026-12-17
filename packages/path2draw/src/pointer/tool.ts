@@ -17,17 +17,18 @@ export interface ToolEnv {
   setDraft(patches: readonly Patch[]): void;
   /**
    * Called by `moveTool` and `editTool` with the id of the picked shape, or `null` when the press
-   * hit nothing. Under `draw` it sets `drawing.selected`.
+   * hit nothing. Under `draw` it selects that shape alone (`drawing.selection`).
    * Use it when you call a tool function yourself (without `draw`).
    */
   select?(id: ShapeId | null): void;
   /**
-   * The id of the selected shape, or `null`. `editTool` reads it to know whose points to show and
-   * to grab; without it, it selects and moves shapes but never edits points.
-   * Under `draw` it can be the id of a shape that is not in the scene at the moment: a
-   * removed shape stays selected, so that an undo that brings it back brings the selection back.
+   * The id of the selected shape while one shape alone is selected, or `null`. `editTool` reads
+   * it to know whose points to show and to grab; without it, it selects and moves shapes but never
+   * edits points.
    */
   selected?(): ShapeId | null;
+  /** The ids of every selected shape, bottom to top. The tools draw one frame around them while there are several */
+  selection?(): readonly ShapeId[];
   /** How many drawing units one CSS pixel of the canvas covers. A tool uses it for sizes that are meant in pixels, such as a grab range. Without it, a tool takes 1 */
   unitsPerPixel?(): number;
   /** Asks for a redraw (at most one per frame), for when something the tool's `overlay` reads has changed */
@@ -38,11 +39,6 @@ export interface ToolEnv {
   fill?(): string | null;
   /** `drawing.lineWidth`, the width of a new line for a tool made without its own. Without it, a tool takes 2 */
   lineWidth?(): number;
-  /**
-   * The `Path2D` handle (`drawing.paths`) of a shape. Set by `draw` only.
-   * `moveTool` uses it to call `MoveToolOptions.onSelect` with a `Path2D`.
-   */
-  handleOf?(id: ShapeId): Path2D | undefined;
 }
 
 /** The function inside a `Tool`. It is called when the pointer is pressed, and returns the handlers for the rest of the drag, or `null` to ignore the press. */
@@ -61,7 +57,7 @@ export interface ToolParts {
   overlay?(
     ctx: CanvasRenderingContext2D,
     scene: Scene,
-    env: Pick<ToolEnv, "selected" | "unitsPerPixel">,
+    env: Pick<ToolEnv, "selected" | "selection" | "unitsPerPixel">,
   ): void;
   /**
    * Ends the shape the tool is still building, so that the next press starts a new one

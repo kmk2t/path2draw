@@ -37,18 +37,20 @@ describe("the page errors", () => {
     const canvas = openPage(html) as HTMLCanvasElement;
     const drawing = draw(canvas, { width: 800, height: 600 });
 
-    const path = thrownBy(() => drawing.add("M 0 0 L x"));
+    const path = thrownBy(() => drawing.update([{ id: "bad", d: "M 0 0 L x" }]));
     expect(isValidationError(path)).toBe(true);
     expect(path).toBeInstanceOf(ValidationError);
     if (!isValidationError(path)) return;
     expect(path.name).toBe("ValidationError");
     expect(path.issues[0]).toMatchObject({ path: "d", code: "invalid_path", offset: 8 });
     expect(typeof path.issues[0]?.message).toBe("string");
-    expect(drawing.paths.length).toBe(0);
+    expect(drawing.shapes.length).toBe(0);
 
-    const style = thrownBy(() => drawing.add("M 0 0 L 10 10", { lineWidth: -1 }));
+    const style = thrownBy(() =>
+      drawing.update([{ id: "wide", d: "M 0 0 L 10 10", style: { lineWidth: -1 } }]),
+    );
     expect(isValidationError(style)).toBe(true);
-    expect(drawing.paths.length).toBe(0);
+    expect(drawing.shapes.length).toBe(0);
 
     const data = thrownBy(() => draw(canvas, { data: "not saved data" as never }));
     expect(isValidationError(data)).toBe(true);

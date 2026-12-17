@@ -1,11 +1,38 @@
+import { fittedPathData, penTolerance } from "./bezier.ts";
 import { unwrap, ValidationError } from "./result.ts";
-import type { Scene } from "./types.ts";
+import type { PathShape, Scene, Shape, StrokeShape } from "./types.ts";
 import { isObj, validateScene } from "./validate.ts";
 
 const SCHEMA: Scene["schema"] = 1;
 
 export function sceneToData(scene: Scene): Scene {
   return structuredClone(scene);
+}
+
+/**
+ * A pen line kept as points by an earlier version, as the path the pen writes now on release: the
+ * same curve fitting, the width as saved, and no pressures.
+ */
+export function strokeAsPath(stroke: StrokeShape): PathShape {
+  const { type: _type, points, pressures: _pressures, ...rest } = stroke;
+  const pts = points.length === 2 ? [...points, ...points] : points;
+  const tolerance = penTolerance(stroke.style.lineWidth ?? 1);
+  return { ...rest, type: "path", d: fittedPathData(pts, tolerance) };
+}
+
+/** The scene with each pen line kept as points turned into a path ({@link strokeAsPath}); the same scene if it has none */
+export function withPathsOnly(scene: Scene): Scene {
+  const shapes = Object.values(scene.shapes);
+  if (!shapes.some((shape) => shape.type === "stroke")) return scene;
+  return {
+    ...scene,
+    shapes: Object.fromEntries(
+      shapes.map((shape): [string, Shape] => [
+        shape.id,
+        shape.type === "stroke" ? strokeAsPath(shape) : shape,
+      ]),
+    ),
+  };
 }
 
 export function sceneFromData(data: unknown): Scene {

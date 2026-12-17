@@ -90,8 +90,8 @@ export interface Editor extends EventTarget {
   /** Like `setColor`, for the line width. */
   setWidth(width: number): void;
   /**
-   * Calls the listener now, and after every change of the editor and every `"change"` and
-   * `"select"` of the drawing. Returns a function that stops it.
+   * Calls the listener now, and after every change of the editor, and of the shapes or the
+   * selection of the drawing. Returns a function that stops it.
    */
   watch(listener: () => void): () => void;
   /** Stops every `watch`. The drawing stays as it is: it belongs to the code that made it. */
@@ -217,7 +217,7 @@ class DrawingEditor extends EventTarget implements Editor {
     const next = this.#find(id);
     if (next === this.#tool) return;
     this.#tool = next;
-    if (!next.selects) this.drawing.select(null);
+    if (!next.selects) this.drawing.select([]);
     this.#makeTool();
     this.#changed();
   }
@@ -252,12 +252,12 @@ class DrawingEditor extends EventTarget implements Editor {
   watch(listener: () => void): () => void {
     const call = () => listener();
     this.addEventListener("change", call);
-    this.drawing.addEventListener("change", call);
-    this.drawing.addEventListener("select", call);
+    const stopDrawing = this.drawing.onChange((change) => {
+      if (change.selection || Object.keys(change.shapes).length > 0) listener();
+    });
     const stop = () => {
       this.removeEventListener("change", call);
-      this.drawing.removeEventListener("change", call);
-      this.drawing.removeEventListener("select", call);
+      stopDrawing();
       this.#stops.delete(stop);
     };
     this.#stops.add(stop);
@@ -290,9 +290,9 @@ class DrawingEditor extends EventTarget implements Editor {
     pickPainter = () => this.tools.find((t) => t.paints),
   ): void {
     if (this.#destroyed || this.#disabled) return;
-    const selected = this.drawing.selected;
-    if (selected) {
-      this.drawing.update(selected, { style });
+    const { ids } = this.drawing.selection;
+    if (ids.length > 0) {
+      this.drawing.update(ids.map((id) => ({ id, style })));
       return;
     }
     setCurrent();

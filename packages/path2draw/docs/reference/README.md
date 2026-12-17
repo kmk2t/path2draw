@@ -6,14 +6,14 @@ The pages below list every function and type the package exports, with its signa
 
 | Import | Names | For |
 | --- | --- | --- |
-| [`path2draw`](path2draw.md) | 30 | Drawing on your own `<canvas>`, with `draw` and the tools, undo, saving and export. |
+| [`path2draw`](path2draw.md) | 37 | Drawing on your own `<canvas>`, with `draw` and the tools, undo, saving and export. |
 | [`path2draw/ui`](path2draw-ui.md) | 10 | The whole drawing app in one call, its CSS included, with `mountDrawingApp` or `openDrawingAppDialog`. |
 
 ## `path2draw`
 
-Functions: [`draw`](path2draw.md#draw), [`editTool`](path2draw.md#edittool), [`eraserTool`](path2draw.md#erasertool), [`isValidationError`](path2draw.md#isvalidationerror), [`lineTool`](path2draw.md#linetool), [`moveTool`](path2draw.md#movetool), [`penTool`](path2draw.md#pentool), [`polylineTool`](path2draw.md#polylinetool), [`shapeTool`](path2draw.md#shapetool), [`zoomGestures`](path2draw.md#zoomgestures)
+Functions: [`draw`](path2draw.md#draw), [`editTool`](path2draw.md#edittool), [`eraserTool`](path2draw.md#erasertool), [`isValidationError`](path2draw.md#isvalidationerror), [`lineTool`](path2draw.md#linetool), [`moveTool`](path2draw.md#movetool), [`penTool`](path2draw.md#pentool), [`polylineTool`](path2draw.md#polylinetool), [`shapeAt`](path2draw.md#shapeat), [`shapeTool`](path2draw.md#shapetool), [`zoomGestures`](path2draw.md#zoomgestures)
 
-Types: [`Drawing`](path2draw.md#drawing), [`DrawingData`](path2draw.md#drawingdata), [`DrawOptions`](path2draw.md#drawoptions), [`EditToolOptions`](path2draw.md#edittooloptions), [`EraserToolOptions`](path2draw.md#erasertooloptions), [`LineToolOptions`](path2draw.md#linetooloptions), [`MoveToolOptions`](path2draw.md#movetooloptions), [`PathInfo`](path2draw.md#pathinfo), [`PathStyle`](path2draw.md#pathstyle), [`PathUpdate`](path2draw.md#pathupdate), [`PenToolOptions`](path2draw.md#pentooloptions), [`ShapeInput`](path2draw.md#shapeinput), [`ShapeToolOptions`](path2draw.md#shapetooloptions), [`ToBlobOptions`](path2draw.md#tobloboptions), [`Tool`](path2draw.md#tool), [`ToSVGOptions`](path2draw.md#tosvgoptions), [`ValidationError`](path2draw.md#validationerror), [`ValidationIssue`](path2draw.md#validationissue), [`ZoomGestures`](path2draw.md#zoomgestures), [`ZoomGesturesOptions`](path2draw.md#zoomgesturesoptions)
+Types: [`CanvasChange`](path2draw.md#canvaschange), [`CanvasView`](path2draw.md#canvasview), [`Drawing`](path2draw.md#drawing), [`DrawingChange`](path2draw.md#drawingchange), [`DrawingData`](path2draw.md#drawingdata), [`DrawOptions`](path2draw.md#drawoptions), [`EditToolOptions`](path2draw.md#edittooloptions), [`EraserToolOptions`](path2draw.md#erasertooloptions), [`LineToolOptions`](path2draw.md#linetooloptions), [`MoveToolOptions`](path2draw.md#movetooloptions), [`PathStyle`](path2draw.md#pathstyle), [`PenToolOptions`](path2draw.md#pentooloptions), [`ShapeChanges`](path2draw.md#shapechanges), [`ShapeData`](path2draw.md#shapedata), [`ShapeDraft`](path2draw.md#shapedraft), [`ShapeProps`](path2draw.md#shapeprops), [`ShapeSelection`](path2draw.md#shapeselection), [`ShapeToolOptions`](path2draw.md#shapetooloptions), [`ShapeUpdate`](path2draw.md#shapeupdate), [`ToBlobOptions`](path2draw.md#tobloboptions), [`Tool`](path2draw.md#tool), [`ToSVGOptions`](path2draw.md#tosvgoptions), [`ValidationError`](path2draw.md#validationerror), [`ValidationIssue`](path2draw.md#validationissue), [`ZoomGestures`](path2draw.md#zoomgestures), [`ZoomGesturesOptions`](path2draw.md#zoomgesturesoptions)
 
 ## `path2draw/ui`
 
@@ -29,10 +29,10 @@ Types: [`AppTool`](path2draw-ui.md#apptool), [`DrawingApp`](path2draw-ui.md#draw
 
 | Page                                                   | Minified | Gzip  |
 | ------------------------------------------------------ | -------- | ----- |
-| `draw`, `penTool`, `eraserTool`                        | 58 kB    | 22 kB |
-| All seven tools                                        | 77 kB    | 29 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 197 kB   | 67 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 203 kB   | 68 kB |
+| `draw`, `penTool`, `eraserTool`                        | 61 kB    | 23 kB |
+| All seven tools                                        | 78 kB    | 30 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 199 kB   | 67 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 205 kB   | 69 kB |
 
 <!-- /generated:size-pages -->
 
@@ -42,11 +42,11 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 
 | Tool           | Added to                                        | Gzip    |
 | -------------- | ----------------------------------------------- | ------- |
-| `lineTool`     | the pen and the eraser                          | +0.3 kB |
+| `lineTool`     | the pen and the eraser                          | +0.2 kB |
 | `polylineTool` | the pen and the eraser                          | +0.7 kB |
 | `zoomGestures` | the pen and the eraser                          | +1.6 kB |
-| `editTool`     | the pen, the eraser, `moveTool` and `shapeTool` | +4.5 kB |
+| `editTool`     | the pen, the eraser, `moveTool` and `shapeTool` | +3.7 kB |
 
 <!-- /generated:size-tools -->
 
-The app of `path2draw/ui` adds <!-- generated:size-app-added -->37 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so all nine are always in it.
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->38 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so all nine are always in it.

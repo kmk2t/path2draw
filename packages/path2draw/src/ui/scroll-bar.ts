@@ -69,7 +69,7 @@ export function mountScrollBar(
     if (free <= 0 || unitsPerPixel <= 0) return;
     const next = (Math.max(0, Math.min(free, position)) / free) * room;
     const delta = (next - start) / unitsPerPixel;
-    drawing.panBy(horizontal ? delta : 0, horizontal ? 0 : delta);
+    drawing.changeCanvas({ scrollBy: { x: horizontal ? delta : 0, y: horizontal ? 0 : delta } });
   };
 
   let grab: { id: number; offset: number } | null = null;
@@ -117,7 +117,9 @@ export function mountScrollBar(
   element.addEventListener("pointermove", move);
   element.addEventListener("pointerup", up);
   element.addEventListener("pointercancel", up);
-  drawing.addEventListener("zoom", sync);
+  const stopView = drawing.onChange((change) => {
+    if (change.view) sync();
+  });
   keys?.addEventListener("keydown", onKey);
   const observer = new ResizeObserver(sync);
   observer.observe(canvas);
@@ -130,7 +132,7 @@ export function mountScrollBar(
     destroy() {
       observer.disconnect();
       keys?.removeEventListener("keydown", onKey);
-      drawing.removeEventListener("zoom", sync);
+      stopView();
       element.remove();
     },
   };

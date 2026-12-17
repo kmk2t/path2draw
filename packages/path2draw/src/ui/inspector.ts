@@ -1,5 +1,6 @@
-import { isValidationError, type PathStyle } from "../index.ts";
+import { isValidationError, type PathStyle, type ShapeData } from "../index.ts";
 import { createColorControl } from "./color-control.ts";
+import { drawnPathData, reshaped } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
 import {
   buildBoxPath,
@@ -16,7 +17,7 @@ import {
 import { createSvgIcon, type SvgChild } from "./svg.ts";
 
 interface Shape {
-  readonly path: Path2D;
+  readonly data: ShapeData;
   readonly style: PathStyle;
   readonly d: string | undefined;
   readonly transform: DOMMatrix;
@@ -34,10 +35,12 @@ interface Section {
 interface Env {
   readonly editor: Editor;
   readonly id: string;
-  readonly colors: WeakMap<Path2D, { strokeStyle?: string; fillStyle?: string }>;
+  readonly colors: Map<string, { strokeStyle?: string; fillStyle?: string }>;
   readonly advancedColor: boolean;
   shape(): Shape | null;
   restyle(style: PathStyle): void;
+  /** Gives the shape new path data in the form the canvas shows it (see `reshaped`) */
+  reshape(shape: Shape, d: string): void;
 }
 
 export interface Inspector {
@@ -103,7 +106,7 @@ function colorSection(env: Env, key: ColorKey): Section {
   noneLabel.append(none, labels.none);
 
   const restore = (shape: Shape) =>
-    env.colors.get(shape.path)?.[key] ?? shape.style[other] ?? editor.color;
+    env.colors.get(shape.data.id)?.[key] ?? shape.style[other] ?? editor.color;
 
   const control = createColorControl({
     id: `${id}-${key}-color`,
@@ -136,7 +139,7 @@ function colorSection(env: Env, key: ColorKey): Section {
     fill(shape) {
       const value = shape.style[key];
       if (value !== undefined) {
-        env.colors.set(shape.path, { ...env.colors.get(shape.path), [key]: value });
+        env.colors.set(shape.data.id, { ...env.colors.get(shape.data.id), [key]: value });
       }
       control.sync(value, restore(shape), false);
       none.checked = value === undefined;
@@ -506,9 +509,12 @@ function geometrySection(env: Env): Section {
     if (!found) return;
     const by = value - found.bounds[axis];
     const [dx, dy] = axis === "x" ? [by, 0] : [0, by];
-    drawing.update(found.shape.path, {
-      transform: new DOMMatrix().translate(dx, dy).multiply(found.shape.transform),
-    });
+    drawing.update([
+      {
+        id: found.shape.data.id,
+        transform: new DOMMatrix().translate(dx, dy).multiply(found.shape.transform),
+      },
+    ]);
   };
   const resize = (axis: "width" | "height") => (value: number) => {
     const found = open();
@@ -530,7 +536,7 @@ function geometrySection(env: Env): Section {
           bounds.width > 0 ? width / bounds.width : 1,
           bounds.height > 0 ? height / bounds.height : 1,
         );
-    drawing.update(shape.path, { shape: serializePath(next) });
+    env.reshape(shape, serializePath(next));
   };
   const round = (value: number) => {
     const found = open();
@@ -538,9 +544,7 @@ function geometrySection(env: Env): Section {
     if (!found || !box || box.kind === "ellipse") return;
     const { x, y, width, height } = box;
     const kind = value > 0 ? "roundRect" : "rect";
-    drawing.update(found.shape.path, {
-      shape: serializePath(buildBoxPath(kind, x, y, width, height, value)),
-    });
+    env.reshape(found.shape, serializePath(buildBoxPath(kind, x, y, width, height, value)));
   };
 
   const make = (
@@ -620,7 +624,7 @@ const PAIRS: Readonly<Record<string, readonly PointPair[]>> = {
 
 function pointsSection(env: Env) {
   const { editor, id } = env;
-  const { drawing, labels } = editor;
+  const { labels } = editor;
   const element = el("details", "p2d-inspector-details");
   element.dataset.section = "points";
   const list = el("div", "p2d-points");
@@ -659,7 +663,7 @@ function pointsSection(env: Env) {
             pair[axis] = value;
             const next = edit(found.commands, index, pair[0] as number, pair[1] as number);
             const d = next && serializePath(next);
-            if (d && d !== found.shape.d) drawing.update(found.shape.path, { shape: d });
+            if (d && d !== found.shape.d) env.reshape(found.shape, d);
           },
           radius ? "0.01" : undefined,
         );
@@ -738,7 +742,7 @@ function pathSection(env: Env): Section {
   toggle.onclick = () => {
     const found = openShape(env);
     const next = found && toggleClosedPath(found.commands);
-    if (found && next) drawing.update(found.shape.path, { shape: serializePath(next) });
+    if (found && next) env.reshape(found.shape, serializePath(next));
   };
   edit.onclick = () => editor.setTool("edit");
   const unwatch = editor.watch(() => {
@@ -752,7 +756,7 @@ function pathSection(env: Env): Section {
   const problem = (d: string): Problem | null => {
     if (!d.trim()) return { index: 0, message: "path data must start with M or m" };
     try {
-      drawing.preview(d);
+      drawing.preview({ d });
       drawing.preview(null);
       return null;
     } catch (e) {
@@ -779,7 +783,7 @@ function pathSection(env: Env): Section {
     if (found && fromKey) text.setSelectionRange(found.index, found.index);
     if (found || !shape || text.value === shown || editor.disabled) return;
     try {
-      drawing.update(shape.path, { shape: text.value });
+      env.reshape(shape, text.value);
     } catch (e) {
       if (!isValidationError(e)) throw e;
       report(problemOf(e.issues[0]));
@@ -858,17 +862,20 @@ export function makeInspector(editor: Editor, advancedColor = true): Inspector {
   const env: Env = {
     editor,
     id,
-    colors: new WeakMap(),
+    colors: new Map(),
     advancedColor,
     shape: () => shape,
     restyle(style) {
       if (!shape || editor.disabled) return;
       try {
-        drawing.update(shape.path, { style });
+        drawing.update([{ id: shape.data.id, style }]);
       } catch (e) {
         if (!isValidationError(e)) throw e;
         showAll(shape);
       }
+    },
+    reshape(on, d) {
+      drawing.update([reshaped(on.data, d)]);
     },
   };
   const sections: Section[] = [
@@ -885,20 +892,23 @@ export function makeInspector(editor: Editor, advancedColor = true): Inspector {
   return {
     element,
     update(name) {
-      const path = drawing.selected;
-      const now = path && drawing.get(path);
+      const { ids, shapes } = drawing.selection;
+      const now = ids.length === 1 ? shapes[0] : undefined;
       element.disabled = editor.disabled;
       element.hidden = !now;
-      if (!path || !now) {
+      if (!now) {
         shape = null;
         named = "";
         return;
       }
       title.textContent = name;
-      const { style, d, transform, bounds } = now;
+      const { style } = now;
+      const d = drawnPathData(now);
+      const { bounds } = drawing.selection;
+      const transform = new DOMMatrix(now.transform?.slice());
       const key = JSON.stringify([style, d, transform.toString(), bounds]);
-      if (path === shape?.path && key === seen) return;
-      shape = { path, style, d, transform, bounds };
+      if (now.id === shape?.data.id && key === seen) return;
+      shape = { data: now, style, d, transform, bounds };
       seen = key;
       if (name !== named) {
         named = name;

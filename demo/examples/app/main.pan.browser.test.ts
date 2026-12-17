@@ -2,6 +2,7 @@ import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
 import { describe, expect, it, vi } from "vitest";
 import { key } from "../../testing/app-main-mount.ts";
 import { paperBox } from "../../testing/paper.ts";
+import { addShape } from "../../testing/shapes.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
 
 type At = { clientX: number; clientY: number };
@@ -147,7 +148,7 @@ describe("panning the paper in the room", () => {
   it("zoomed to 300%, the canvas is still the room and the paper is bigger than the room", async () => {
     const { canvas, drawing, room, paper } = await setup();
     const before = paper().width;
-    drawing.zoom = 3;
+    drawing.changeCanvas({ zoom: 3 });
     await frames();
     sameBox(canvas.getBoundingClientRect(), room(), 0.5);
     expect(Math.abs(paper().width - 3 * before)).toBeLessThanOrEqual(1);
@@ -161,8 +162,8 @@ describe("panning the paper in the room", () => {
     pan(0, -80);
     expect(Math.abs(paper().top - (before.top - 80))).toBeLessThanOrEqual(2);
     expect(Math.abs(paper().left - before.left)).toBeLessThanOrEqual(2);
-    expect(drawing.paths).toHaveLength(0);
-    expect(drawing.zoom).toBeCloseTo(1, 1);
+    expect(drawing.shapes).toHaveLength(0);
+    expect(drawing.view.zoom).toBeCloseTo(1, 1);
   });
 
   it("two fingers move the paper also when one or both of them are on the desk", async () => {
@@ -176,14 +177,14 @@ describe("panning the paper in the room", () => {
     const moved = a.paper();
     expect(Math.abs(moved.left - (p.left - 30))).toBeLessThanOrEqual(3);
     expect(Math.abs(moved.top - (p.top - 60))).toBeLessThanOrEqual(3);
-    expect(a.drawing.paths).toHaveLength(0);
+    expect(a.drawing.shapes).toHaveLength(0);
 
     const b = await setup();
     const y = b.paper().bottom + 60;
     const x = b.room().left + b.room().width / 2;
     b.twoFingers(b.pair(x, y, 60), b.pair(x, y, 180), 30);
-    expect(b.drawing.zoom).toBeGreaterThan(2);
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.view.zoom).toBeGreaterThan(2);
+    expect(b.drawing.shapes).toHaveLength(0);
   });
 
   it("however far two fingers move it, an edge of the paper stops in the middle of the room", async () => {
@@ -210,7 +211,7 @@ describe("panning the paper in the room", () => {
         expect(c.y).toBeLessThanOrEqual(961);
       }
       expect(Math.abs(centerPoint()[axis] - end)).toBeLessThanOrEqual(3);
-      drawing.zoom = 3;
+      drawing.changeCanvas({ zoom: 3 });
       pan(dx, dy, from);
       const c = centerPoint();
       expect(c.x).toBeGreaterThanOrEqual(-1);
@@ -235,7 +236,7 @@ describe("panning the paper in the room", () => {
     }
     pointer("pointerup", at(x + 40, y - 40), one);
     pointer("pointerup", at(x + 100, y - 40), two);
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
     expect(Math.abs(paper().top - (p.top - 40))).toBeLessThanOrEqual(3);
   });
 
@@ -249,7 +250,7 @@ describe("panning the paper in the room", () => {
     for (let y = startY - 6; y > endY; y -= 6) pointer("pointermove", at(x, y), one);
     pointer("pointermove", at(x, endY), one);
     pointer("pointerup", at(x, endY), one);
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
     await frames();
     const box = canvas.getBoundingClientRect();
     const k = canvas.width / box.width;
@@ -277,20 +278,20 @@ describe("panning the paper in the room", () => {
     const start = paper();
     pan(40, -70);
     expect(Math.abs(paper().left - start.left)).toBeGreaterThan(20);
-    expect(drawing.zoom).toBeCloseTo(1, 1);
+    expect(drawing.view.zoom).toBeCloseTo(1, 1);
     part(".p2d-zoom-button[data-zoom]")!.click();
     sameBox(paper(), start, 0.5);
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.view.zoom).toBe(1);
 
-    drawing.zoom = 3;
-    drawing.panBy(50, 70);
+    drawing.changeCanvas({ zoom: 3 });
+    drawing.changeCanvas({ scrollBy: { x: 50, y: 70 } });
     const event = key(root, { key: "0" });
     expect(event.defaultPrevented).toBe(true);
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.view.zoom).toBe(1);
     sameBox(paper(), start, 0.5);
 
     expect(key(root, { key: "0" }).defaultPrevented).toBe(true);
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.view.zoom).toBe(1);
     sameBox(paper(), start, 0.5);
   });
 
@@ -332,7 +333,7 @@ describe("panning the paper in the room", () => {
     sameBox(paper(), start, 0.5);
     twoFingers(pair(195, 700, 60), pair(195, 700, 180), 30);
     sameBox(paper(), start, 0.5);
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.view.zoom).toBe(1);
   });
 
   it("at 100% with the whole paper in the room, the wheel and the keys are left to the page", async () => {
@@ -355,7 +356,7 @@ describe("panning the paper in the room", () => {
 
   it("zoomed in, the arrow keys scroll on the paper and do not go into the margin; a fitting axis stays in the middle", async () => {
     const { drawing, room, paper, press, pan } = await setup();
-    drawing.zoom = 1.5;
+    drawing.changeCanvas({ zoom: 1.5 });
     await frames();
     const right = press("ArrowRight", 40);
     expect(right.slice(0, 5).every((e) => e.defaultPrevented)).toBe(true);
@@ -433,18 +434,18 @@ describe("panning the paper in the room", () => {
     const { app, canvas, paper, pointer } = await setup({ scrollBeyond: undefined }, 1000, 500);
     const { drawing } = app;
     app.tool = "move";
-    const path = drawing.add("M1000 300L1400 300L1400 600L1000 600Z", {
+    const path = addShape(drawing, "M1000 300L1400 300L1400 600L1000 600Z", {
       strokeStyle: "#000",
       lineWidth: 8,
       fillStyle: "#ffd43b",
     });
-    drawing.select(path);
+    drawing.select([path]);
     drawing.redraw();
     await frames();
     const p = paper();
     const scale = p.width / 1280;
     const client = (x: number, y: number) => at(p.left + x * scale, p.top + y * scale);
-    const before = drawing.get(drawing.paths[0]!)!.bounds!;
+    const before = drawing.selection.bounds!;
     const corner = client(1404, 604);
     const handle = at(corner.clientX + 4, corner.clientY + 4);
     expect(handle.clientX).toBeGreaterThan(p.right);
@@ -467,7 +468,7 @@ describe("panning the paper in the room", () => {
       pointer("pointermove", at(handle.clientX + 8 * i, handle.clientY + 6 * i));
     }
     pointer("pointerup", at(handle.clientX + 40, handle.clientY + 30));
-    const after = drawing.get(drawing.paths[0]!)!.bounds!;
+    const after = drawing.selection.bounds!;
     expect(after.width).toBeGreaterThan(before.width);
     expect(after.height).toBeGreaterThan(before.height);
     expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(2);
@@ -478,7 +479,7 @@ describe("panning the paper in the room", () => {
     const { root, drawing, pan } = await setup();
     expect(await axeViolations(root)).toEqual([]);
     pan(30, -40);
-    drawing.zoom = 2;
+    drawing.changeCanvas({ zoom: 2 });
     await frames();
     expect(await axeViolations(root)).toEqual([]);
   });

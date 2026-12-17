@@ -150,7 +150,7 @@ export function mountPalette(
                 mode: "compact",
                 editor,
                 onInput: (color) => {
-                  if (!editor.drawing.selected) applyColor(color, true);
+                  if (editor.drawing.selection.ids.length === 0) applyColor(color, true);
                 },
                 onCommit: (color) => applyColor(color),
               });
@@ -176,7 +176,7 @@ export function mountPalette(
                   if (!noneLabel.parentElement) legend.after(noneLabel);
                   noneInput.disabled =
                     editor.disabled ||
-                    (editor.drawing.selected !== null && style.color === undefined);
+                    (editor.drawing.selection.ids.length > 0 && style.color === undefined);
                   noneInput.checked = style.fill === undefined;
                 } else {
                   noneLabel.remove();

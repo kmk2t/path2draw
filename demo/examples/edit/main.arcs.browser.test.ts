@@ -9,6 +9,7 @@ import {
   white,
   type XY,
 } from "../../testing/edit-board.ts";
+
 import { absoluteD } from "../../testing/path-d.ts";
 
 const STYLE = RECT_STYLE;
@@ -102,10 +103,10 @@ describe("editTool: an ellipse and a rounded rectangle have the 8 handles of a r
   it("a corner moves in both directions, and the corner across from it stays", () => {
     for (const [name, d, box] of FORMS) {
       const b = withShape(d);
-      const style = b.drawing.get(b.pathOf(0))?.style;
+      const style = b.shapeOf(0).style;
       b.drag([300, 250], [340, 290]);
       sameD(b, box(100, 100, 340, 290));
-      expect(b.drawing.get(b.pathOf(0))?.style, name).toEqual(style);
+      expect(b.shapeOf(0).style, name).toEqual(style);
       expect(b.handleAt(340, 290), name).toBe(true);
       b.drag([100, 100], [90, 80]);
       sameD(b, box(90, 80, 340, 290));

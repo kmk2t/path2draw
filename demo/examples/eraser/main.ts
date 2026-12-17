@@ -40,18 +40,31 @@ for (const part of [false, true]) {
   });
 }
 button("undo").addEventListener("click", () => drawing.undo());
-drawing.watch(() => {
+const sync = () => {
   button("undo").disabled = !drawing.canUndo;
-});
+};
+sync();
+drawing.onChange(sync);
 
-drawing.add("M100 150L700 150", { strokeStyle: "#111", lineWidth: 6, lineCap: "round" });
-drawing.add("M100 300C250 200 450 400 700 300", { strokeStyle: "#e03131", lineWidth: 6 });
-drawing.add("M100 450H300V540H100Z", {
-  fillStyle: "#74c0fc",
-  strokeStyle: "#1c7ed6",
-  lineWidth: 5,
-});
-drawing.add((path) => path.arc(550, 490, 60, 0, Math.PI * 2), {
-  strokeStyle: "#111",
-  lineWidth: 6,
-});
+drawing.update([
+  {
+    id: "line",
+    d: "M100 150L700 150",
+    style: { strokeStyle: "#111", lineWidth: 6, lineCap: "round" },
+  },
+  {
+    id: "curve",
+    d: "M100 300C250 200 450 400 700 300",
+    style: { strokeStyle: "#e03131", lineWidth: 6 },
+  },
+  {
+    id: "box",
+    d: "M100 450H300V540H100Z",
+    style: { fillStyle: "#74c0fc", strokeStyle: "#1c7ed6", lineWidth: 5 },
+  },
+  {
+    id: "circle",
+    d: (path) => path.arc(550, 490, 60, 0, Math.PI * 2),
+    style: { strokeStyle: "#111", lineWidth: 6 },
+  },
+]);

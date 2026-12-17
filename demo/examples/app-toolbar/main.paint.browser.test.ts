@@ -2,6 +2,7 @@ import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { inApp, THEMES } from "../../testing/app-toolbar-app.ts";
+import { addShape } from "../../testing/shapes.ts";
 import { axeViolations } from "../../testing/ui.ts";
 
 const RED = "#e03131";
@@ -26,11 +27,14 @@ function setup(options: DrawingAppOptions = {}, width = 1000, height = 640) {
 describe("the button of the color and the width", () => {
   it("shows the color and the width of the selected shape, and the ones of the next line again after it", () => {
     const { app, dot, bar } = setup({ tool: "move" });
-    const shape = app.drawing.add("M100 100L300 300", { strokeStyle: "#0ca678", lineWidth: 9 });
-    app.drawing.select(shape);
+    const shape = addShape(app.drawing, "M100 100L300 300", {
+      strokeStyle: "#0ca678",
+      lineWidth: 9,
+    });
+    app.drawing.select([shape]);
     expect(dot().style.getPropertyValue("--p2d-swatch")).toBe("#0ca678");
     expect(bar().style.getPropertyValue("--p2d-line")).toBe("9");
-    app.drawing.select(null);
+    app.drawing.select([]);
     expect(dot().style.getPropertyValue("--p2d-swatch")).toBe("#1f2328");
     expect(bar().style.getPropertyValue("--p2d-line")).toBe("5");
   });
@@ -109,7 +113,7 @@ describe("the colors and the widths of the app, behind one button", () => {
     await userEvent.click(canvas, { position: { x: 60, y: 60 } });
 
     expect(panel().matches(":popover-open")).toBe(false);
-    expect(app.drawing.paths).toHaveLength(1);
+    expect(app.drawing.shapes).toHaveLength(1);
   });
 
   it("shows only the width without colors, only the color without widths, and is left out without both", () => {
@@ -195,13 +199,13 @@ describe("the colors and the widths of the app, behind one button", () => {
     expect(fillDot.dataset.empty).toBe("true");
     expect(dot().dataset.empty).toBeUndefined();
 
-    const fillOnly = app.drawing.add("M10 10L60 10L60 60Z", { fillStyle: RED });
-    app.drawing.select(fillOnly);
+    const fillOnly = addShape(app.drawing, "M10 10L60 10L60 60Z", { fillStyle: RED });
+    app.drawing.select([fillOnly]);
     expect(dot().dataset.empty).toBe("true");
     expect(fillDot.dataset.empty).toBeUndefined();
     expect(fillDot.style.getPropertyValue("--p2d-fill")).toBe(RED);
 
-    app.drawing.select(null);
+    app.drawing.select([]);
     await userEvent.click(button());
     await userEvent.click(fillTarget());
     await userEvent.click(face("Blue"));

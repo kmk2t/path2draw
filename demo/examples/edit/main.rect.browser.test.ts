@@ -11,6 +11,7 @@ import {
   sameD,
   type XY,
 } from "../../testing/edit-board.ts";
+
 import { absoluteD } from "../../testing/path-d.ts";
 
 const RECT = "M100 100L300 100L300 250L100 250Z";
@@ -89,10 +90,10 @@ describe("editTool: a rectangle has 8 handles", () => {
 
   it("a corner moves in both directions, and the corner across from it stays", () => {
     const b = withRect();
-    const style = b.drawing.get(b.pathOf(0))?.style;
+    const style = b.shapeOf(0).style;
     b.drag([300, 250], [340, 290]);
     sameD(b, box(100, 100, 340, 290));
-    expect(b.drawing.get(b.pathOf(0))?.style).toEqual(style);
+    expect(b.shapeOf(0).style).toEqual(style);
     expect(b.handleAt(340, 290)).toBe(true);
     b.drag([100, 100], [90, 80]);
     sameD(b, box(90, 80, 340, 290));
@@ -131,11 +132,11 @@ describe("editTool: a rectangle has 8 handles", () => {
   it("the style, the order and the id stay: the other shapes are not touched", () => {
     const other = box(500, 100, 700, 250);
     const b = editBoard([path(RECT, { style: RECT_STYLE }), path(other, { style: RECT_STYLE })]);
-    const styles = b.drawing.paths.map((p) => b.drawing.get(p)?.style);
+    const styles = b.drawing.shapes.map((s) => s.style);
     b.tap([200, 175]);
     b.drag([100, 250], [60, 300]);
-    expect(b.drawing.paths).toHaveLength(2);
-    expect(b.drawing.paths.map((p) => b.drawing.get(p)?.style)).toEqual(styles);
+    expect(b.drawing.shapes).toHaveLength(2);
+    expect(b.drawing.shapes.map((s) => s.style)).toEqual(styles);
     sameD(b, box(60, 100, 300, 300));
     sameD(b, other, 1);
   });
@@ -288,7 +289,7 @@ describe("editTool: a rectangle has 8 handles", () => {
     b.drag([200, 100 - 11 * unit], [200, 100 - 31 * unit]);
     sameD(b, box(100, 100 - 20 * unit, 300, 250));
     b.drawing.undo();
-    b.drawing.select(null);
+    b.drawing.select([]);
     b.drag([200, 100 - 13 * unit], [200, 100 - 33 * unit]);
     sameD(b, RECT);
     expect(b.isMoved()).toBe(false);
@@ -318,7 +319,7 @@ describe("editTool: a rectangle has 8 handles", () => {
 describe("editTool: a shape of straight lines", () => {
   it("moving a corner changes the path data only; the style and a closed shape stay", () => {
     const b = editBoard([path(SKEWED, { style: RECT_STYLE })]);
-    const style = b.drawing.get(b.pathOf(0))?.style;
+    const style = b.shapeOf(0).style;
     b.tap([200, 100]);
     for (const [x, y] of [
       [100, 100],
@@ -332,7 +333,7 @@ describe("editTool: a shape of straight lines", () => {
 
     b.drag([300, 100], [350, 80]);
     sameD(b, "M100 100l250 -20l-50 170l-180 0z");
-    expect(b.drawing.get(b.pathOf(0))?.style).toEqual(style);
+    expect(b.shapeOf(0).style).toEqual(style);
     expect(b.chosenHandleAt(350, 80)).toBe(true);
     expect(b.handleAt(300, 100)).toBe(false);
 
@@ -373,10 +374,10 @@ describe("editTool: a shape of straight lines", () => {
     expect(one.selected()).toBe(0);
     one.drag([500, 100], [500, 250]);
     sameD(one, "M100 100l400 150");
-    expect(one.drawing.get(one.pathOf(0))?.style).toEqual(blue);
+    expect(one.shapeOf(0).style).toEqual(blue);
     one.drag([100, 100], [50, 60]);
     sameD(one, "M50 60l450 190");
-    expect(one.drawing.paths).toHaveLength(1);
+    expect(one.drawing.shapes).toHaveLength(1);
     one.drawing.undo();
     sameD(one, "M100 100l400 150");
     one.drawing.undo();
@@ -387,7 +388,7 @@ describe("editTool: a shape of straight lines", () => {
     many.drag([400, 100], [450, 150]);
     sameD(many, "M100 100l350 50l-50 250l-300 0");
     many.pressTwice([425, 275]);
-    expect(many.drawing.paths).toHaveLength(1);
+    expect(many.drawing.shapes).toHaveLength(1);
     sameD(many, "M100 100l350 50l-25 125l-25 125l-300 0");
     many.pressTwice([450, 150]);
     sameD(many, "M100 100l325 175l-25 125l-300 0");

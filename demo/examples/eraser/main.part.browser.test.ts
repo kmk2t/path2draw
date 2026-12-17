@@ -41,7 +41,7 @@ function penLine(b: Board, lineWidth: number, ...points: Xy[]) {
   b.drawing.tool = penTool({ lineWidth, strokeStyle: "#111111" });
   b.drag(...points);
   b.drawing.tool = partEraser();
-  return b.drawing.paths.at(-1) as Path2D;
+  return b.drawing.shapes.at(-1)!.id;
 }
 
 function wave(y: number, step: number, from = 100, to = 700): string {
@@ -58,9 +58,9 @@ describe("the part eraser on a line", () => {
   it("does not cut a hidden or a locked line, and writes nothing", () => {
     const b = start();
     b.line(LINE, { lineWidth: LINE_WIDTH });
-    b.drawing.update(b.drawing.paths[0] as Path2D, { hidden: true });
+    b.drawing.update([{ id: b.drawing.shapes[0]!.id, hidden: true }]);
     b.line(LINE);
-    b.drawing.update(b.drawing.paths[1] as Path2D, { locked: true });
+    b.drawing.update([{ id: b.drawing.shapes[1]!.id, locked: true }]);
     const before = b.ds();
     const changes = b.changes();
     b.drag(...across(400));
@@ -123,7 +123,7 @@ describe("the part eraser on a line", () => {
     b.line(d);
     const before = b.image();
     for (const x of [250, 450]) b.drag([x, 220], [x, 340]);
-    expect(b.drawing.paths).toHaveLength(3);
+    expect(b.drawing.shapes).toHaveLength(3);
 
     const after = b.image();
     const column = (x: number): [number, number][] =>
@@ -153,16 +153,16 @@ describe("the part eraser on a line", () => {
     b.drawing.tool = penTool({ lineWidth: LINE_WIDTH });
     b.tap([300, 200]);
     b.drawing.tool = partEraser();
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
     b.tap([305, 205]);
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
   });
 
   it("a line the pen drew splits in two in the middle, and the parts keep its width", () => {
     const b = start();
     const points: Xy[] = Array.from({ length: 31 }, (_, i): Xy => [100 + i * 20, 100]);
     const pen = penLine(b, 10, ...points);
-    const style = b.drawing.get(pen)?.style;
+    const style = b.drawing.getByIds([pen])[0]?.style;
     b.drag([400, 60], [400, 140]);
     expect(b.ds()).toHaveLength(2);
     for (const part of b.shapes()) expect(part.style).toEqual(style);
@@ -439,7 +439,7 @@ describe("the part eraser on an arc", () => {
     ];
     b.drag(...top);
     b.drag([550, 70], [550, 130]);
-    expect(b.drawing.paths).toHaveLength(2);
+    expect(b.drawing.shapes).toHaveLength(2);
     expectOnTheOutline(roundRect, b.ds().slice(0, 1), top);
     const picture = b.image();
     expect(isWhite(b.colorAt(picture, 200, 100))).toBe(true);
@@ -641,7 +641,7 @@ describe("the part eraser and the rest of the drawing", () => {
     b.line("M0 60L100 60", { lineWidth: 2 });
     b.down([50, 20]);
     b.move([50, 60]);
-    b.drawing.remove(a);
+    b.drawing.remove([a]);
     b.up([50, 60]);
     expect(b.ds()).toEqual(["M0 60L45 60", "M55 60L100 60"]);
   });
@@ -650,7 +650,7 @@ describe("the part eraser and the rest of the drawing", () => {
     const b = board(partEraser(4));
     const a = b.line("M0 20L100 20", { lineWidth: 2 });
     b.down([50, 20]);
-    b.drawing.update(a, { shape: "M0 60L100 60" });
+    b.drawing.update([{ id: a, d: "M0 60L100 60" }]);
     b.up([50, 60]);
     expect(b.ds()).toEqual(["M0 60L45 60", "M55 60L100 60"]);
   });
@@ -658,11 +658,13 @@ describe("the part eraser and the rest of the drawing", () => {
   it("a moved shape is cut where it is shown, and its parts stay moved", () => {
     const b = start();
     const moved = b.line("M100 100L500 100");
-    b.drawing.update(moved, { transform: { a: 1, d: 1, e: 50, f: 200 } });
+    b.drawing.update([{ id: moved, transform: [1, 0, 0, 1, 50, 200] }]);
     b.drag([300, 70], [300, 130]);
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
     b.drag([350, 270], [350, 330]);
-    expect(b.ds()).toEqual([`M150 300L${350 - REACH} 300`, `M${350 + REACH} 300L550 300`]);
+    // The parts keep the move: their path data stays where it was drawn, and each keeps the transform
+    expect(b.ds()).toEqual([`M100 100L${300 - REACH} 100`, `M${300 + REACH} 100L500 100`]);
+    for (const part of b.shapes()) expect(part.transform).toEqual([1, 0, 0, 1, 50, 200]);
     const picture = b.image();
     expect(isWhite(b.colorAt(picture, 350, 300))).toBe(true);
     expect(isBlack(b.colorAt(picture, 250, 300))).toBe(true);
@@ -672,13 +674,12 @@ describe("the part eraser and the rest of the drawing", () => {
   it("a resized shape is cut as wide as the radius in drawing units", () => {
     const b = board(partEraser(8));
     const big = b.line("M0 50L100 50", { lineWidth: 2 });
-    b.drawing.update(big, { transform: { a: 4, d: 4 } });
+    b.drawing.update([{ id: big, transform: [4, 0, 0, 4, 0, 0] }]);
     b.tap([200, 200]);
-    const lineHalfWidth = (2 * 4) / 2;
-    expect(b.ds()).toEqual([
-      `M0 200L${200 - 8 - lineHalfWidth} 200`,
-      `M${200 + 8 + lineHalfWidth} 200L400 200`,
-    ]);
+    // Shown, the cut is 8 units plus half the line (2 * 4 / 2) from the tap: 3 units of its own path data
+    const reach = (8 + (2 * 4) / 2) / 4;
+    expect(b.ds()).toEqual([`M0 50L${50 - reach} 50`, `M${50 + reach} 50L100 50`]);
+    for (const part of b.shapes()) expect(part.transform).toEqual([4, 0, 0, 4, 0, 0]);
   });
 
   it("a drawing that was edited is saved and loaded as it is", () => {
@@ -690,7 +691,7 @@ describe("the part eraser and the rest of the drawing", () => {
     const again = board(null, { data: JSON.parse(text) });
     expect(JSON.stringify(again.drawing.toJSON())).toBe(text);
     expect(again.drawing.toSVG()).toBe(b.drawing.toSVG());
-    expect(again.drawing.paths).toHaveLength(b.drawing.paths.length);
+    expect(again.drawing.shapes).toHaveLength(b.drawing.shapes.length);
   });
 });
 
@@ -730,9 +731,9 @@ describe("the part eraser speed", () => {
     }
     const along = (i: number): Xy => [i * 4, i * 3];
     measure("part eraser move, 2000 shapes", b, [0, 0], along);
-    expect(b.drawing.paths).toHaveLength(2000);
+    expect(b.drawing.shapes).toHaveLength(2000);
     dragAll(b, [0, 0], along);
-    expect(b.drawing.paths.length).not.toBe(2000);
+    expect(b.drawing.shapes.length).not.toBe(2000);
   });
 
   it("a drag over 50 strokes of 300 points each fits in a 16ms frame", () => {
@@ -740,8 +741,8 @@ describe("the part eraser speed", () => {
     for (let i = 0; i < 50; i++) b.line(wave(100 + i * 8, 2), { lineWidth: 2 });
     const across = (i: number): Xy => [100 + i * 3, 40 + i * 5];
     measure("part eraser move, 50 long strokes", b, [100, 40], across);
-    expect(b.drawing.paths).toHaveLength(50);
+    expect(b.drawing.shapes).toHaveLength(50);
     dragAll(b, [100, 40], across);
-    expect(b.drawing.paths.length).toBeGreaterThanOrEqual(100);
+    expect(b.drawing.shapes.length).toBeGreaterThanOrEqual(100);
   });
 });

@@ -15,7 +15,7 @@ describe("editTool: a double click on a handle removes that point", () => {
     sameD(b, WITHOUT_THE_CORNER);
     expect(b.steps()).toBe(1);
     expect(b.selected()).toBe(0);
-    expect(b.picked.at(-1)).toBe(b.drawing.selected);
+    expect(b.picked.at(-1)).toBe(b.drawing.selection.ids[0] ?? null);
 
     b.pressTwice([100, 100]);
     b.pressTwice([280, 260]);
@@ -59,7 +59,7 @@ describe("editTool: a double click on the line adds a point there", () => {
     sameD(b, "M100 100l100 0l100 0l0 200");
     expect(b.steps()).toBe(1);
     expect(b.selected()).toBe(0);
-    expect(b.picked.at(-1)).toBe(b.drawing.selected);
+    expect(b.picked.at(-1)).toBe(b.drawing.selection.ids[0] ?? null);
 
     b.drag([200, 100], [200, 160]);
     sameD(b, "M100 100l100 60l100 -60l0 200");
@@ -204,7 +204,9 @@ describe("editTool: what counts as a double click", () => {
   it("the point goes when the second press is released, not before, and a move before the release changes nothing more", () => {
     const b = selectedPolygon();
     const activeAtEachChange: boolean[] = [];
-    b.drawing.addEventListener("change", () => activeAtEachChange.push(b.drawing.active));
+    b.drawing.onChange((change) => {
+      if (Object.keys(change.shapes).length > 0) activeAtEachChange.push(b.drawing.active);
+    });
     b.tap(corner, { time: 20_000 });
     b.down(corner, { time: 20_100 });
     expect(b.drawing.active).toBe(true);
@@ -214,7 +216,7 @@ describe("editTool: what counts as a double click", () => {
 
     b.up([340, 160], { time: 20_200 });
     sameD(b, WITHOUT_THE_CORNER);
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
     expect(activeAtEachChange.length).toBeGreaterThan(0);
     expect(activeAtEachChange).not.toContain(true);
     expect(b.steps()).toBe(1);
@@ -233,9 +235,9 @@ describe("editTool: what counts as a double click", () => {
     const b = selectedPolygon();
     b.tap(corner, { time: 20_000 });
     b.down(corner, { time: 20_100 });
-    b.drawing.remove(b.drawing.selected as Path2D);
+    b.drawing.remove(b.drawing.selection.ids);
     b.up(corner, { time: 20_200 });
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     expect(b.steps()).toBe(1);
     b.drawing.undo();
     sameD(b, POLYGON);

@@ -1,6 +1,7 @@
 import { type Drawing, draw, editTool, moveTool, penTool, zoomGestures } from "path2draw";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { uncaptured } from "../../testing/page.ts";
+import { addShape, matrixOf, shapeOf } from "../../testing/shapes.ts";
 
 const LEFT = 20;
 const TOP = 30;
@@ -78,10 +79,10 @@ describe("zoomGestures", () => {
     const { drawing, wheel, pointAt } = setup();
     const at = clientOf(300, 200);
     expect(wheel(at, { deltaY: -100, ctrlKey: true })).toBe(false);
-    expect(drawing.zoom).toBeGreaterThan(1);
+    expect(drawing.view.zoom).toBeGreaterThan(1);
     expect(pointAt(at)).toMatchObject(near({ x: 300, y: 200 }));
     wheel(at, { deltaY: 100, metaKey: true });
-    expect(drawing.zoom).toBeCloseTo(1);
+    expect(drawing.view.zoom).toBeCloseTo(1);
   });
 
   it("at zoom 1 the wheel is left to the page; zoomed in it scrolls the view", () => {
@@ -89,7 +90,7 @@ describe("zoomGestures", () => {
     const at = clientOf(0, 0);
     expect(wheel(at, { deltaY: 40 })).toBe(true);
     expect(pointAt(at)).toMatchObject(near({ x: 0, y: 0 }));
-    drawing.zoomAt(2, 0, 0);
+    drawing.changeCanvas({ zoom: 2, at: { x: 0, y: 0 } });
     expect(wheel(at, { deltaY: 40 })).toBe(false);
     expect(pointAt(at)).toMatchObject(near({ x: 0, y: 40 }));
     expect(wheel(at, { deltaY: 30, shiftKey: true })).toBe(false);
@@ -99,7 +100,7 @@ describe("zoomGestures", () => {
   it("scrolls the view by the wheel when the drawing is scrollable even at zoom 1", () => {
     const { drawing, wheel, pointAt } = setup({ height: 1200, fit: "width" });
     const at = clientOf(0, 0);
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.view.zoom).toBe(1);
     expect(wheel(at, { deltaY: 40 })).toBe(false);
     expect(pointAt(at).y).toBeGreaterThan(0);
     const small = setup();
@@ -109,18 +110,18 @@ describe("zoomGestures", () => {
   it("goes up to max, and a max below 1 is refused", () => {
     const { drawing, wheel } = setup({ zoom: zoomGestures({ max: 3 }) });
     for (let i = 0; i < 20; i++) wheel(clientOf(400, 300), { deltaY: -100, ctrlKey: true });
-    expect(drawing.zoom).toBe(3);
+    expect(drawing.view.zoom).toBe(3);
     expect(() => zoomGestures({ max: 0.5 })).toThrow(RangeError);
 
     const high = setup({ zoom: zoomGestures({ max: 16 }), maxZoom: 16 });
     for (let i = 0; i < 40; i++) high.wheel(clientOf(400, 300), { deltaY: -100, ctrlKey: true });
-    expect(high.drawing.zoom).toBe(16);
+    expect(high.drawing.view.zoom).toBe(16);
 
     const explicit = setup({ maxZoom: 12 });
     for (let i = 0; i < 40; i++) {
       explicit.wheel(clientOf(400, 300), { deltaY: -100, ctrlKey: true });
     }
-    expect(explicit.drawing.zoom).toBe(12);
+    expect(explicit.drawing.view.zoom).toBe(12);
   });
 
   it("a two-finger pinch zooms in, and the line of the first finger does not stay", () => {
@@ -131,23 +132,23 @@ describe("zoomGestures", () => {
     pointer("pointerdown", { clientX: 210, clientY: 100 }, two);
     expect(drawing.active).toBe(false);
     pointer("pointermove", { clientX: 310, clientY: 100 }, two);
-    expect(drawing.zoom).toBeCloseTo(2);
+    expect(drawing.view.zoom).toBeCloseTo(2);
     pointer("pointerup", { clientX: 310, clientY: 100 }, two);
     pointer("pointermove", { clientX: 150, clientY: 150 }, one);
     pointer("pointerup", { clientX: 150, clientY: 150 }, one);
     expect(drawing.active).toBe(false);
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
   });
 
   it("two fingers moving together scroll the view", () => {
     const { drawing, pointer, pointAt } = setup();
-    drawing.zoomAt(2, 400, 300);
+    drawing.changeCanvas({ zoom: 2, at: { x: 400, y: 300 } });
     const before = pointAt({ clientX: 200, clientY: 150 });
     pointer("pointerdown", { clientX: 150, clientY: 150 }, one);
     pointer("pointerdown", { clientX: 250, clientY: 150 }, two);
     pointer("pointermove", { clientX: 130, clientY: 150 }, one);
     pointer("pointermove", { clientX: 230, clientY: 150 }, two);
-    expect(drawing.zoom).toBeCloseTo(2);
+    expect(drawing.view.zoom).toBeCloseTo(2);
     expect(pointAt({ clientX: 180, clientY: 150 })).toMatchObject(near(before));
   });
 
@@ -157,43 +158,43 @@ describe("zoomGestures", () => {
     pointer("pointerdown", { clientX: 100, clientY: 100 }, one);
     pointer("pointerdown", { clientX: 200, clientY: 100 }, pen);
     pointer("pointermove", { clientX: 300, clientY: 100 }, pen);
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.view.zoom).toBe(1);
     expect(drawing.active).toBe(true);
   });
 
   it("dragging with Space held down or with the middle button scrolls and draws nothing", () => {
     const { drawing, pointer, pointAt } = setup();
-    drawing.zoomAt(2, 0, 0);
+    drawing.changeCanvas({ zoom: 2, at: { x: 0, y: 0 } });
     pointer("pointerenter", clientOf(0, 0));
     expect(space("keydown").defaultPrevented).toBe(true);
     pointer("pointerdown", { clientX: 200, clientY: 200 });
     pointer("pointermove", { clientX: 180, clientY: 190 });
     pointer("pointerup", { clientX: 180, clientY: 190 });
     space("keyup");
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
     expect(pointAt(clientOf(0, 0))).toMatchObject(near({ x: 20, y: 10 }));
     const middle = { button: 1, buttons: 4 };
     pointer("pointerdown", { clientX: 200, clientY: 200 }, middle);
     pointer("pointermove", { clientX: 190, clientY: 200 }, middle);
     pointer("pointerup", { clientX: 190, clientY: 200 }, middle);
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
     expect(pointAt(clientOf(0, 0))).toMatchObject(near({ x: 30, y: 10 }));
     pointer("pointerdown", { clientX: 200, clientY: 200 });
     pointer("pointermove", { clientX: 260, clientY: 200 });
     pointer("pointerup", { clientX: 260, clientY: 200 });
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
   });
 
   it("a finger draws while Space is held down", () => {
     const { drawing, pointer } = setup();
-    drawing.zoomAt(2, 0, 0);
+    drawing.changeCanvas({ zoom: 2, at: { x: 0, y: 0 } });
     pointer("pointerenter", clientOf(0, 0));
     space("keydown");
     pointer("pointerdown", { clientX: 200, clientY: 200 }, one);
     pointer("pointermove", { clientX: 260, clientY: 200 }, one);
     pointer("pointerup", { clientX: 260, clientY: 200 }, one);
     space("keyup");
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
   });
 
   it("leaves Space to the page while the pointer is elsewhere, and to a text field", () => {
@@ -211,7 +212,7 @@ describe("zoomGestures", () => {
     const { drawing, canvas, wheel } = setup();
     drawing.destroy();
     expect(wheel(clientOf(400, 300), { deltaY: -100, ctrlKey: true })).toBe(true);
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.view.zoom).toBe(1);
     expect(canvas.isConnected).toBe(true);
   });
 });
@@ -219,8 +220,8 @@ describe("zoomGestures", () => {
 describe("zoomGestures: two fingers on the selected shape", () => {
   const IDENTITY = [1, 0, 0, 1, 0, 0];
   const closeTo = (values: number[]) => values.map((v) => expect.closeTo(v, 6));
-  const matrixOf = (drawing: Drawing, path: Path2D) => {
-    const { a, b, c, d, e, f } = drawing.get(path)?.transform ?? new DOMMatrix();
+  const matrixNumbers = (drawing: Drawing, id: string) => {
+    const { a, b, c, d, e, f } = matrixOf(shapeOf(drawing, id));
     return [a, b, c, d, e, f];
   };
 
@@ -230,9 +231,9 @@ describe("zoomGestures: two fingers on the selected shape", () => {
     const style = filled
       ? { strokeStyle: "#000", lineWidth: 2, fillStyle: "#fff" }
       : { strokeStyle: "#000", lineWidth: 2 };
-    const rect = board.drawing.add("M100 100L300 100L300 200L100 200Z", style);
-    board.drawing.select(rect);
-    const matrix = () => matrixOf(board.drawing, rect);
+    const rect = addShape(board.drawing, "M100 100L300 100L300 200L100 200Z", style);
+    board.drawing.select([rect]);
+    const matrix = () => matrixNumbers(board.drawing, rect);
     const pinch = (end = "pointerup") => {
       board.pointer("pointerdown", clientOf(180, 150), one);
       board.pointer("pointerdown", clientOf(220, 150), two);
@@ -246,28 +247,28 @@ describe("zoomGestures: two fingers on the selected shape", () => {
   it("resize the shape around the point between them, as one undo step, and do not zoom", () => {
     const { drawing, pinch, matrix, rect } = selectedRect();
     pinch();
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.view.zoom).toBe(1);
     expect(matrix()).toEqual(closeTo([2, 0, 0, 2, -200, -150]));
-    expect(drawing.selected).not.toBeNull();
+    expect(drawing.selection.ids).toHaveLength(1);
     drawing.undo();
     expect(matrix()).toEqual(IDENTITY);
-    expect(drawing.paths).toHaveLength(1);
-    expect(drawing.get(rect)).toBeDefined();
+    expect(drawing.shapes).toHaveLength(1);
+    expect(shapeOf(drawing, rect)).toBeDefined();
   });
 
   it("also when the first finger lands where the shape is not drawn, inside its frame", () => {
     const { drawing, pinch, matrix } = selectedRect({ filled: false });
     pinch();
     expect(matrix()[0]).toBeCloseTo(2, 6);
-    expect(drawing.selected).not.toBeNull();
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.selection.ids).toHaveLength(1);
+    expect(drawing.view.zoom).toBe(1);
   });
 
   it("under editTool, which resizes with two fingers too", () => {
     const { drawing, pinch, matrix } = selectedRect({ tool: editTool() });
     pinch();
     expect(matrix()[0]).toBeCloseTo(2, 6);
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.view.zoom).toBe(1);
   });
 
   it("zoom the canvas when a finger is outside the frame", () => {
@@ -275,7 +276,7 @@ describe("zoomGestures: two fingers on the selected shape", () => {
     pointer("pointerdown", clientOf(180, 150), one);
     pointer("pointerdown", clientOf(400, 150), two);
     pointer("pointermove", clientOf(620, 150), two);
-    expect(drawing.zoom).toBeCloseTo(2, 6);
+    expect(drawing.view.zoom).toBeCloseTo(2, 6);
     expect(matrix()).toEqual(IDENTITY);
   });
 
@@ -287,7 +288,7 @@ describe("zoomGestures: two fingers on the selected shape", () => {
   ] as [string, Options][])("zoom the canvas when %s", (_, options) => {
     const { drawing, pinch, matrix } = selectedRect(options);
     pinch();
-    expect(drawing.zoom).toBeCloseTo(2, 6);
+    expect(drawing.view.zoom).toBeCloseTo(2, 6);
     expect(matrix()).toEqual(IDENTITY);
   });
 
@@ -296,6 +297,6 @@ describe("zoomGestures: two fingers on the selected shape", () => {
     pinch("pointercancel");
     expect(matrix()).toEqual(IDENTITY);
     drawing.undo();
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
   });
 });

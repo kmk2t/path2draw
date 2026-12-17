@@ -1,6 +1,6 @@
 /**
  * Drawing on your own `<canvas>`, with `draw` and the tools, undo, saving and export.
- * Every shape is a standard `Path2D`.
+ * Every shape is SVG path data with an id you can keep.
  *
  * @remarks
  * `draw(canvas, options)` returns the drawing. `penTool`, `lineTool`, `polylineTool`,
@@ -9,9 +9,10 @@
  * `path2draw/ui`.
  *
  * `draw` returns the drawing, an object with everything below: the tool and the color, the history
- * (undo, redo, clear), the shapes (`add`, `paths`, `remove`, styles), the selection, export
- * (SVG, PNG and saved data), and the view (zoom and fit). Errors for invalid path data, a style
- * or saved data are a `ValidationError`.
+ * (undo, redo), the shapes (`shapes`, `getByIds`, `update`, `remove`), the selection (`selection`,
+ * `select`), the view (`view`, `changeCanvas`), `onChange`, and export (SVG, PNG and saved data).
+ * `shapeAt` finds the shape at a point. Errors for invalid path data, a style or saved data are a
+ * `ValidationError`.
  *
  * Browsers. The tests run in current Chromium, Firefox and WebKit (through Playwright) on every
  * change: all of them in Chromium, and the tests of pointer input, the size of the canvas and the
@@ -39,24 +40,31 @@ import { lineTool } from "./pointer/line.ts";
 import { moveTool } from "./pointer/move.ts";
 import { penTool } from "./pointer/pen.ts";
 import { polylineTool } from "./pointer/polyline.ts";
+import { shapeAt } from "./pointer/shape-at.ts";
 import { shapeTool } from "./pointer/shape-tool.ts";
 import { zoomGestures } from "./pointer/zoom.ts";
 import type * as Public from "./publicInterface.ts";
 
 export type {
+  CanvasChange,
+  CanvasView,
   Drawing,
+  DrawingChange,
   DrawingData,
   DrawOptions,
   EditToolOptions,
   EraserToolOptions,
   LineToolOptions,
   MoveToolOptions,
-  PathInfo,
   PathStyle,
-  PathUpdate,
   PenToolOptions,
-  ShapeInput,
+  ShapeChanges,
+  ShapeData,
+  ShapeDraft,
+  ShapeProps,
+  ShapeSelection,
   ShapeToolOptions,
+  ShapeUpdate,
   ToBlobOptions,
   Tool,
   ToSVGOptions,
@@ -74,6 +82,7 @@ export {
   moveTool,
   penTool,
   polylineTool,
+  shapeAt,
   shapeTool,
   ValidationError,
   zoomGestures,
@@ -87,6 +96,7 @@ lineTool satisfies typeof Public.lineTool;
 moveTool satisfies typeof Public.moveTool;
 penTool satisfies typeof Public.penTool;
 polylineTool satisfies typeof Public.polylineTool;
+shapeAt satisfies typeof Public.shapeAt;
 shapeTool satisfies typeof Public.shapeTool;
 ValidationError satisfies typeof Public.ValidationError;
 zoomGestures satisfies typeof Public.zoomGestures;

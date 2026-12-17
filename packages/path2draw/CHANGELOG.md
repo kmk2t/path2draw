@@ -6,15 +6,73 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Shapes are plain data with ids (Breaking)
+
+`path2draw`: a shape is now named by an id (a string) instead of a `Path2D`, and read as plain data (`ShapeData`: `id`, `z`, `d`, `style`, and `transform`, `hidden` and `locked` when it has them). `drawing.shapes` lists them in the order they are drawn, and the same object stays until the shape changes. You choose the id of a shape you add (`crypto.randomUUID()` fits); a tool's shape gets one the drawing makes. The id stays the same through edits, `undo()` and `redo()`.
+
+**Breaking:** code that reads or changes the shapes, the selection or the zoom of a drawing needs changes. What to change is listed under "Breaking: moving from 0.0.6" at the end of this version. Saved drawings and the options of `mountDrawingApp` and `openDrawingAppDialog` stay as they are.
+
+A drawing now has one member for each thing you do with it. Each takes the ids it acts on and works on its own: no other member has to be called first, and a shape need not be selected to be changed.
+
+- **Change shapes:** `update(shapes)` writes shapes by id. Each item is merged into the shape with its `id` (only the properties it names change), or added as a new shape when no shape has that id. `remove(ids)` removes shapes. Each call is one undo step.
+- **Select:** `select(ids)`, and `selection` has what is selected: its `ids`, the `shapes` and `bounds`, the box around them.
+- **Read the shapes you name:** `getByIds(ids)`.
+- **Read every shape:** `shapes`, bottom to top, to list, draw or download them.
+- **Change the canvas:** `changeCanvas({ fit, zoom, at, scrollBy, reset })` changes how the canvas shows the drawing, and `view` has the fit, the zoom and the largest zoom. The tool and the pen keep their own properties (`tool`, `color`, `fill`, `lineWidth`).
+- **Hear what changed:** `onChange(listener)` is called with the shapes that changed, and whether the selection or the view changed.
+- The function `shapeAt(shapes, x, y)` gives the topmost shape at a point.
+
+```ts
+const id = crypto.randomUUID();
+drawing.update([{ id, d: "M10 10h80v60h-80z", style: { strokeStyle: "#000" } }]); // adds it
+drawing.update([{ id, style: { fillStyle: "red" }, transform: [1, 0, 0, 1, 40, 0] }]); // changes it
+drawing.select([id]);
+drawing.onChange((change) => {
+  if (Object.keys(change.shapes).length > 0)
+    localStorage.setItem("drawing", JSON.stringify(drawing));
+});
+```
+
+The [reference](./docs/reference/path2draw.md) has each member with what it takes, gives and throws.
+
+### Other changes
+
 - `path2draw/ui`: in a room 640px wide or more, the zoom bar no longer covers the paper at 100%. Where the paper leaves no room for the bar beside or under it (a paper as tall as the room with narrow margins at its sides), the app keeps a strip under the room for the bar and shows the paper whole in the rest of the room. The bar stays at the bottom right corner of the room; a paper that fills the room, a narrow room and a paper with room for the bar are unchanged.
 - `path2draw/ui`: the canvas of the app is now the whole drawing area (the room), and the paper moves inside it. Two fingers move the paper and pinch to zoom anywhere in the room, on the paper or beside it, also at 100% and when the whole paper is in view; before, a finger beside the paper did not count, so the other finger drew a line, and two fingers beside the paper zoomed the page. The paper moves until one of its edges is in the middle of the room. One finger still draws, and a line may start beside the paper (only what is on the paper shows).
 - `path2draw/ui`: zoomed in, the drawing fills the room instead of staying inside the box the paper had at 100%.
 - `path2draw/ui`: the middle button of the zoom bar and the `0` key put the paper back where it started as well as the zoom back to 100%.
 - `path2draw/ui`: the zoom bar, the notice after Clear and the scroll bars sit at the edges of the room, not of the paper, so they stay in place while the paper moves. The wheel, the arrow keys, PageUp, PageDown, Home, End and the scroll bars work when they did before and still stop at the edges of the paper.
-- `path2draw/ui`: `app.drawing.fit` is `{ width }` for every `fit` of the app (it was `"contain"` or `"width"` for those fits), and `app.drawing.pointOf` gives a point outside the drawing for a place beside the paper. The canvas element (`.p2d-app-canvas`) is as large as the room; the box of the paper is `.p2d-app-paper`.
-- `path2draw`: `draw` takes `panMargin`, a number from 0 to 1, for a canvas that is larger than the drawing (with `fit: { width }`): a drawing smaller than the view starts in the middle of the canvas, and `panBy`, `zoomAt`, two fingers and a drag with the middle button or with Space may move the view past the edges of the drawing by that fraction (with 0.5, until an edge of the drawing is in the middle of the canvas). The wheel still stops at the edges of the drawing. Without it nothing changes.
-- `path2draw`: `drawing.resetView()` puts the view back where it starts: zoom 1 and the first scroll position.
+- `path2draw/ui`: `app.drawing.view.fit` is `{ width }` for every `fit` of the app (it was `"contain"` or `"width"` for those fits), and `app.drawing.pointOf` gives a point outside the drawing for a place beside the paper. The canvas element (`.p2d-app-canvas`) is as large as the room; the box of the paper is `.p2d-app-paper`.
+- `path2draw`: `draw` takes `panMargin`, a number from 0 to 1, for a canvas that is larger than the drawing (with `fit: { width }`): a drawing smaller than the view starts in the middle of the canvas, and `changeCanvas` with `scrollBy` or with `zoom` and `at`, two fingers and a drag with the middle button or with Space may move the view past the edges of the drawing by that fraction (with 0.5, until an edge of the drawing is in the middle of the canvas). The wheel still stops at the edges of the drawing. Without it nothing changes.
+- `path2draw`: `drawing.changeCanvas({ reset: true })` puts the view back where it starts: zoom 1 and the first scroll position.
 - `path2draw`: with `fit: "width"` or `fit: { width }`, the frame and the handles of the selected shape are drawn outside the drawing too, so a shape that extends beyond an edge can be grabbed there. The shapes are still cut at the edge.
+
+### Breaking: moving from 0.0.6
+
+`path2draw`: what code written for 0.0.6 used, and what to use now.
+
+| Before                                                                                 | Now                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `paths: Path2D[]`                                                                      | `shapes: readonly ShapeData[]`, bottom to top. A `Path2D` is `new Path2D(shape.d)`; as before, it is the outline before the move or resize, which `shape.transform` has                                                                                                                                                                                                                             |
+| `get(path)`, type `PathInfo`                                                           | `getByIds([id])[0]`, a `ShapeData`. `d` is now the path data before the move or resize (it was the path data as shown). `transform` is 6 numbers, not a `DOMMatrix`, and is left out while the shape is not moved. `hidden` and `locked` are there only when `true`. The box of the selected shapes is `selection.bounds`                                                                           |
+| `add(shape, style)`, type `ShapeInput`                                                 | `update([{ id, d, style }])`                                                                                                                                                                                                                                                                                                                                                                        |
+| `update(path, changes)`, type `PathUpdate`                                             | `update([{ id, ...changes }])` (`shape` is now `d`). `transform` also takes a rotation, a skew or a flip                                                                                                                                                                                                                                                                                            |
+| `reorder(path, index)`                                                                 | `update([{ id, z: { above: otherId } }])`, or `{ below: otherId }`                                                                                                                                                                                                                                                                                                                                  |
+| `remove(path)`, `clear()`                                                              | `remove([id])`; every shape: `remove(drawing.shapes.map((shape) => shape.id))`. `clear()` also cancelled a drag and cleared the preview: call `cancel()` first for that                                                                                                                                                                                                                             |
+| `fit`, `zoom` (read and set), `maxZoom`, `zoomAt(zoom, x, y)`, `panBy(dx, dy)`         | Read `view.fit`, `view.zoom`, `view.maxZoom`. Change them with `changeCanvas({ fit })`, `changeCanvas({ zoom })`, `changeCanvas({ zoom, at: { x, y } })`, `changeCanvas({ scrollBy: { x: dx, y: dy } })`                                                                                                                                                                                            |
+| `pathAt(x, y)`                                                                         | the function `shapeAt(drawing.shapes, x, y)`                                                                                                                                                                                                                                                                                                                                                        |
+| `selected`, `select(path \| null)`, the `onSelect` option of `moveTool` and `editTool` | `selection` (`ids`, `shapes`, `bounds`), `select(ids)` (`select([])` selects nothing), and `selection: true` in `onChange`                                                                                                                                                                                                                                                                          |
+| the `"change"`, `"select"` and `"zoom"` events, `watch`                                | `onChange(listener)`, which returns the function that stops it. The listener gets what changed: `shapes` (the changed shapes by id, empty when none changed), and `selection` and `view` (`true` when they changed). What a tool changes comes in one call when the press ends (no need to skip `active`). Unlike `watch`, it is not called at once when it is set: read the drawing yourself first |
+| `preview(shape, style)`                                                                | `preview({ d, style })`                                                                                                                                                                                                                                                                                                                                                                             |
+
+- `Drawing` is no longer an `EventTarget`.
+- Every item of `update` has an `id`, and `update` returns nothing. An item whose id is not in the drawing adds a shape. An invalid item throws and nothing of the call is written.
+- `update` and `remove` act on the ids they are given, whether or not the shapes are selected, keep the preview, and are one undo step each, also while a tool is pressed. `remove` returns the ids it removed.
+- While a tool is pressed, `selection` has the selected shapes as they are drawn (its `shapes` and its `bounds`), so an outline drawn in `afterDraw` follows a shape that is being moved or resized, as it did with `get`. Only `selection` does: `shapes`, `getByIds` and `onChange` get the change once, when the press ends, and until then a shape in `selection.shapes` is not the same object as in `shapes`.
+- `select` leaves out an id it cannot select (a shape that is not there, hidden or locked) and selects the others; it returns `false` then. Hiding, locking or removing a shape takes it out of the selection.
+- Lines that an earlier version saved as points become path data when they are loaded. What `toJSON()` saves now has only path data, and a saved drawing still loads.
+- Unchanged: `DrawingData` and saved drawings, the options of `mountDrawingApp` and `openDrawingAppDialog`, `PathStyle`, `Tool` and the tool functions (except `onSelect`), `tool`, `color`, `fill`, `lineWidth`, `pointOf`, the `fit`, `maxZoom` and `zoom` options of `draw` and `zoomGestures`, `undo`, `redo`, `canUndo`, `canRedo`, `toSVG`, `toBlob`, `toJSON` and `destroy`.
+- `path2draw/ui`: the details of a shape show it as it is drawn, with its `transform` applied, so a rotated shape shows its real points and box. Changing its path data, its points or its size writes it again without a `transform`, with the line width and the dash scaled to look the same. The arrow keys, `[` and `]`, and X and Y move a rotated or skewed shape too.
 
 ## [0.0.6] - 2026-12-13
 

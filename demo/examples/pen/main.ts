@@ -27,11 +27,15 @@ color.addEventListener("input", () => {
 });
 button("undo").addEventListener("click", () => drawing.undo());
 button("redo").addEventListener("click", () => drawing.redo());
-button("clear").addEventListener("click", () => drawing.clear());
+button("clear").addEventListener("click", () => {
+  drawing.remove(drawing.shapes.map((shape) => shape.id));
+});
 
-// Runs now and after every change: the buttons are disabled when they would do nothing.
-drawing.watch(() => {
+// Run now and after every change: the buttons are disabled when they would do nothing.
+const sync = () => {
   button("undo").disabled = !drawing.canUndo;
   button("redo").disabled = !drawing.canRedo;
-  button("clear").disabled = drawing.paths.length === 0;
-});
+  button("clear").disabled = drawing.shapes.length === 0;
+};
+sync();
+drawing.onChange(sync);

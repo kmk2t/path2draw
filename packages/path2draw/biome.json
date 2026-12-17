@@ -225,6 +225,35 @@
       }
     },
     {
+      "includes": ["src/ui/drawn.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../core/**",
+                      "../canvas/**",
+                      "../pointer/**",
+                      "!../pointer/shape-d.ts",
+                      "!../pointer/shape-data.ts",
+                      "path2draw",
+                      "path2draw/*",
+                      "node:*"
+                    ],
+                    "message": "src/ui/drawn.ts reads of the inside of path2draw only the form a shape is drawn in (../pointer/shape-d.ts, ../pointer/shape-data.ts); the rest of path2draw/ui uses only the main entry"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["src/ui.ts"],
       "linter": {
         "rules": {

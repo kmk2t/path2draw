@@ -11,11 +11,13 @@ const drawing = draw(canvas, {
   background: "#fff",
   tool: penTool({ lineWidth: 4 }),
 });
-drawing.add("M100 450C250 150 400 600 700 200", {
-  strokeStyle: "#1c7ed6",
-  lineWidth: 8,
-  lineCap: "round",
-});
+drawing.update([
+  {
+    id: "curve",
+    d: "M100 450C250 150 400 600 700 200",
+    style: { strokeStyle: "#1c7ed6", lineWidth: 8, lineCap: "round" },
+  },
+]);
 
 function download(blob: Blob, name: string) {
   const link = document.createElement("a");
@@ -47,7 +49,11 @@ button("copy").addEventListener("click", async () => {
 });
 
 button("undo").addEventListener("click", () => drawing.undo());
-drawing.watch(() => {
+const sync = () => {
   button("undo").disabled = !drawing.canUndo;
   output.textContent = drawing.toSVG();
+};
+sync();
+drawing.onChange((change) => {
+  if (Object.keys(change.shapes).length > 0) sync();
 });

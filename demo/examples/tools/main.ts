@@ -21,7 +21,13 @@ const drawing = draw(canvas, {
   lineWidth: 4,
   tool: penTool(),
 });
-drawing.add("M80 70H260V190H80Z", { fillStyle: "#a5d8ff", strokeStyle: "#1c7ed6", lineWidth: 4 });
+drawing.update([
+  {
+    id: "box",
+    d: "M80 70H260V190H80Z",
+    style: { fillStyle: "#a5d8ff", strokeStyle: "#1c7ed6", lineWidth: 4 },
+  },
+]);
 
 // Every option has a default: a tool draws in drawing.color and drawing.lineWidth.
 const tools: Record<string, () => Tool | null> = {
@@ -47,6 +53,8 @@ for (const [id, makeTool] of Object.entries(tools)) {
 }
 
 button("undo").addEventListener("click", () => drawing.undo());
-drawing.watch(() => {
+const sync = () => {
   button("undo").disabled = !drawing.canUndo;
-});
+};
+sync();
+drawing.onChange(sync);

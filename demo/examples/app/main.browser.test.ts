@@ -59,8 +59,8 @@ describe("mountDrawingApp", () => {
     expect(canvas.getAttribute("role")).toBe("img");
     expect(canvas.getAttribute("aria-label")).toBe("Drawing");
     drawLine(canvas);
-    expect(app.drawing.paths).toHaveLength(1);
-    expect(app.drawing.get(app.drawing.paths[0] as Path2D)?.style.strokeStyle).toBe("#1f2328");
+    expect(app.drawing.shapes).toHaveLength(1);
+    expect(app.drawing.shapes[0]?.style.strokeStyle).toBe("#1f2328");
   });
 
   it("returns the drawing, disabled, theme, tool and destroy, and nothing else", () => {
@@ -105,7 +105,7 @@ describe("mountDrawingApp", () => {
       lang: "ja",
     });
     drawLine(canvas);
-    const style = app.drawing.get(app.drawing.paths[0] as Path2D)?.style;
+    const style = app.drawing.shapes[0]?.style;
     expect([style?.strokeStyle, style?.lineWidth]).toEqual(["#abcdef", 12]);
     expect(canvas.getAttribute("aria-label")).toBe("絵");
     expect(root.querySelector(".p2d-app-hint")?.textContent).toBe("ここに描いてください");
@@ -139,16 +139,16 @@ describe("mountDrawingApp", () => {
     app.disabled = true;
     expect(app.disabled).toBe(true);
     drawLine(canvas);
-    expect(app.drawing.paths).toHaveLength(1);
+    expect(app.drawing.shapes).toHaveLength(1);
     const enabled = [...root.querySelectorAll<HTMLButtonElement>("button, input, fieldset")].filter(
       (e) => !e.matches(":disabled"),
     );
     expect(enabled).toEqual([toggle(), root.querySelector(".p2d-layers-close")]);
     key(root, { key: "z", ctrlKey: true });
-    expect(app.drawing.paths).toHaveLength(1);
+    expect(app.drawing.shapes).toHaveLength(1);
     app.disabled = false;
     drawLine(canvas);
-    expect(app.drawing.paths).toHaveLength(2);
+    expect(app.drawing.shapes).toHaveLength(2);
   });
 
   it("destroy takes everything away: the container is empty again, and the keys do nothing", () => {
@@ -169,9 +169,9 @@ describe("mountDrawingApp", () => {
     const { app, root, canvas } = setup();
     drawLine(canvas);
     key(document.body, { key: "z", ctrlKey: true });
-    expect(app.drawing.paths).toHaveLength(1);
+    expect(app.drawing.shapes).toHaveLength(1);
     key(root, { key: "z", ctrlKey: true });
-    expect(app.drawing.paths).toHaveLength(0);
+    expect(app.drawing.shapes).toHaveLength(0);
   });
 
   it("takes the focus when you start drawing, so the keys work after a stroke", () => {

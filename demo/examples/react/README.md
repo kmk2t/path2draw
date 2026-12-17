@@ -8,7 +8,7 @@ Two React components to copy into an app. They are type-checked with the rest of
 Both follow the same rules:
 
 - **Attach in an effect, and take it away in the cleanup** (`drawing.destroy()`, `app.destroy()`). React's Strict Mode mounts a component twice in development; with the cleanup, the first one is gone before the second comes.
-- **Keep the drawing out of the state.** It changes on every pointer move and draws on the canvas by itself. Keep it in a ref, and copy into state only what the UI shows (`canUndo`, `paths.length`), inside `watch`.
+- **Keep the drawing out of the state.** It changes on every pointer move and draws on the canvas by itself. Keep it in a ref, and copy into state only what the UI shows (`canUndo`, `shapes.length`), once at the start and inside `onChange`.
 - **A drawing does not outlive its canvas.** To keep it when the component unmounts, save `drawing.toJSON()` before `destroy()`, and pass it as `data` the next time.
 
 ## SSR frameworks (Next.js, Nuxt, SvelteKit)

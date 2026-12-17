@@ -2,6 +2,7 @@ import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { inApp, LINE, lastStyle, stroke } from "../../testing/app-toolbar-app.ts";
+import { addShape, shapeOf } from "../../testing/shapes.ts";
 import { axeViolations } from "../../testing/ui.ts";
 
 const BLUE = "#1c7ed6";
@@ -24,7 +25,7 @@ function setup(options: DrawingAppOptions = {}) {
     slider().value = String(value);
     slider().dispatchEvent(new Event(type, { bubbles: true }));
   };
-  const shape = (d: string, style: Record<string, unknown>) => made.app.drawing.add(d, style);
+  const shape = (d: string, style: Record<string, unknown>) => addShape(made.app.drawing, d, style);
   return { ...made, widths, slider, sample, number, dot, face, checked, slide, shape };
 }
 
@@ -79,28 +80,28 @@ describe("the slider of the line widths", () => {
     expect([slider().value, number().textContent]).toEqual(["12", "12"]);
 
     const selected = shape("M100 100L300 300", { strokeStyle: BLUE, lineWidth: 2.5 });
-    app.drawing.select(selected);
+    app.drawing.select([selected]);
     expect(number().textContent).toBe("2.5");
-    app.drawing.select(null);
+    app.drawing.select([]);
     expect([slider().value, number().textContent]).toEqual(["12", "12"]);
   });
 
   it("changes a selected shape once, when it is let go: one step of Undo, and the width of the next line stays", () => {
     const { app, number, slide, shape } = setup({ tool: "move" });
     const selected = shape("M100 100L300 300", { strokeStyle: BLUE, lineWidth: 2 });
-    app.drawing.select(selected);
+    app.drawing.select([selected]);
 
     slide(9);
     slide(20);
     slide(31);
     expect(number().textContent).toBe("31");
-    expect(app.drawing.get(selected)?.style.lineWidth).toBe(2);
+    expect(shapeOf(app.drawing, selected)?.style.lineWidth).toBe(2);
     slide(31, "change");
 
-    expect(app.drawing.get(selected)?.style.lineWidth).toBe(31);
+    expect(shapeOf(app.drawing, selected)?.style.lineWidth).toBe(31);
     expect(app.drawing.lineWidth).toBe(5);
     app.drawing.undo();
-    expect(app.drawing.get(selected)?.style.lineWidth).toBe(2);
+    expect(shapeOf(app.drawing, selected)?.style.lineWidth).toBe(2);
   });
 
   it("moves with the arrow keys", async () => {
@@ -166,15 +167,15 @@ describe("the dots of the line widths", () => {
     const { app, dot, face, shape } = setup({ tool: "move", lineWidth: 5 });
     const other = shape("M10 10L50 50", { strokeStyle: BLUE, lineWidth: 2 });
     const selected = shape("M100 100L300 300", { strokeStyle: BLUE, lineWidth: 2 });
-    app.drawing.select(selected);
+    app.drawing.select([selected]);
 
     await userEvent.click(face(dot("Medium")));
 
-    expect(app.drawing.get(selected)?.style.lineWidth).toBe(5);
-    expect(app.drawing.get(other)?.style.lineWidth).toBe(2);
+    expect(shapeOf(app.drawing, selected)?.style.lineWidth).toBe(5);
+    expect(shapeOf(app.drawing, other)?.style.lineWidth).toBe(2);
     expect(app.drawing.lineWidth).toBe(5);
     await userEvent.click(face(dot("Thick")));
-    expect(app.drawing.get(selected)?.style.lineWidth).toBe(12);
+    expect(shapeOf(app.drawing, selected)?.style.lineWidth).toBe(12);
     expect(app.drawing.lineWidth).toBe(5);
   });
 
@@ -184,11 +185,11 @@ describe("the dots of the line widths", () => {
     const odd = shape("M100 100L300 300", { strokeStyle: BLUE, lineWidth: 7 });
     expect(checked()).toEqual(["Medium"]);
 
-    app.drawing.select(thin);
+    app.drawing.select([thin]);
     expect(checked()).toEqual(["Thin"]);
-    app.drawing.select(odd);
+    app.drawing.select([odd]);
     expect(checked()).toEqual([]);
-    app.drawing.select(null);
+    app.drawing.select([]);
     expect(checked()).toEqual(["Medium"]);
     expect(app.drawing.lineWidth).toBe(5);
   });

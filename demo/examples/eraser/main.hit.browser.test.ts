@@ -1,3 +1,4 @@
+import { shapeAt } from "path2draw";
 import { describe, expect, it } from "vitest";
 import { server } from "vitest/browser";
 import { type Board, board } from "../../testing/eraser-board.ts";
@@ -13,10 +14,10 @@ const RECT = "M10 10H60V60H10Z";
 const lineStyle = { strokeStyle: "#000000", lineWidth: 10, lineCap: "round" } as const;
 const fill = { fillStyle: "#ff0000" } as const;
 
-const hits = (b: Board, path: Path2D, x: number, y: number, tolerance = 0) =>
-  b.drawing.pathAt(x, y, tolerance) === path;
+const hits = (b: Board, id: string, x: number, y: number, tolerance = 0) =>
+  shapeAt(b.drawing.shapes, x, y, tolerance)?.id === id;
 
-describe("pathAt on a line", () => {
+describe("shapeAt on a line", () => {
   it("hits on the line, and inside and outside the edge of the width", () => {
     const b = board(null);
     const line = b.add(LINE, lineStyle);
@@ -41,8 +42,8 @@ describe("pathAt on a line", () => {
     expect(hits(b, line, 50, 57, 2)).toBe(true);
     expect(hits(b, line, 50, 58, 2)).toBe(false);
     expect(hits(b, line, 50, 57, 0)).toBe(false);
-    expect(b.drawing.pathAt(50, 58)).toBe(line);
-    expect(b.drawing.pathAt(50, 60)).toBeUndefined();
+    expect(shapeAt(b.drawing.shapes, 50, 58)?.id).toBe(line);
+    expect(shapeAt(b.drawing.shapes, 50, 60)?.id).toBeUndefined();
   });
 
   it("hits a dashed line in the gaps too", () => {
@@ -54,7 +55,7 @@ describe("pathAt on a line", () => {
   });
 });
 
-describe("pathAt on a filled shape", () => {
+describe("shapeAt on a filled shape", () => {
   it("hits inside and not outside", () => {
     const b = board(null);
     const rect = b.add(RECT, fill);
@@ -80,7 +81,7 @@ describe("pathAt on a filled shape", () => {
     expect(hits(b, evenodd, 10, 10)).toBe(true);
     expect(hits(b, evenodd, 50, 50, 25)).toBe(true);
     expect(hits(b, evenodd, 50, 50, 15)).toBe(false);
-    b.drawing.remove(evenodd);
+    b.drawing.remove([evenodd]);
     const nonzero = b.add(d, { fillStyle: "#000000", fillRule: "nonzero" });
     expect(hits(b, nonzero, 50, 50)).toBe(true);
   });
@@ -107,11 +108,11 @@ describe("pathAt on a filled shape", () => {
   });
 });
 
-describe("pathAt on a shape that was moved or resized", () => {
+describe("shapeAt on a shape that was moved or resized", () => {
   it("follows a move", () => {
     const b = board(null);
     const rect = b.add(RECT, fill);
-    b.drawing.update(rect, { transform: { a: 1, d: 1, e: 100, f: 0 } });
+    b.drawing.update([{ id: rect, transform: [1, 0, 0, 1, 100, 0] }]);
     expect(hits(b, rect, 130, 30)).toBe(true);
     expect(hits(b, rect, 30, 30)).toBe(false);
   });
@@ -120,10 +121,10 @@ describe("pathAt on a shape that was moved or resized", () => {
     const b = board(null);
     const rect = b.add(RECT, fill);
     const line = b.add(LINE, lineStyle);
-    b.drawing.update(rect, { transform: { a: 2, d: 2 } });
+    b.drawing.update([{ id: rect, transform: [2, 0, 0, 2, 0, 0] }]);
     expect(hits(b, rect, 100, 100)).toBe(true);
     expect(hits(b, rect, 130, 130)).toBe(false);
-    b.drawing.update(line, { transform: { a: 2, d: 2 } });
+    b.drawing.update([{ id: line, transform: [2, 0, 0, 2, 0, 0] }]);
     expect(hits(b, line, 100, 108)).toBe(true);
     expect(hits(b, line, 100, 112)).toBe(false);
   });
@@ -131,41 +132,41 @@ describe("pathAt on a shape that was moved or resized", () => {
   it("takes the tolerance in drawing units, also on a resized shape", () => {
     const b = board(null);
     const line = b.add(LINE, lineStyle);
-    b.drawing.update(line, { transform: { a: 4, d: 4 } });
+    b.drawing.update([{ id: line, transform: [4, 0, 0, 4, 0, 0] }]);
     const edge = 50 * 4 + (10 * 4) / 2;
     expect(hits(b, line, 200, edge + 3, 4)).toBe(true);
     expect(hits(b, line, 200, edge + 5, 4)).toBe(false);
   });
 });
 
-describe("pathAt among several shapes", () => {
+describe("shapeAt among several shapes", () => {
   it("skips a hidden or locked shape, and finds the one under it", () => {
     const b = board(null);
     const low = b.add(RECT, { fillStyle: "#ff0000" });
     const hidden = b.add(RECT, { fillStyle: "#0000ff" });
     const locked = b.add(RECT, { fillStyle: "#0000ff" });
-    b.drawing.update(hidden, { hidden: true });
-    b.drawing.update(locked, { locked: true });
-    expect(b.drawing.pathAt(30, 30)).toBe(low);
-    b.drawing.remove(low);
-    expect(b.drawing.pathAt(30, 30)).toBeUndefined();
+    b.drawing.update([{ id: hidden, hidden: true }]);
+    b.drawing.update([{ id: locked, locked: true }]);
+    expect(shapeAt(b.drawing.shapes, 30, 30)?.id).toBe(low);
+    b.drawing.remove([low]);
+    expect(shapeAt(b.drawing.shapes, 30, 30)?.id).toBeUndefined();
   });
 
   it("of overlapping shapes, finds the one on top, and follows reorder", () => {
     const b = board(null);
     const low = b.add(RECT, { fillStyle: "#ff0000" });
     const high = b.add(RECT, { fillStyle: "#0000ff" });
-    expect(b.drawing.pathAt(30, 30)).toBe(high);
-    expect(b.drawing.pathAt(300, 300)).toBeUndefined();
-    b.drawing.reorder(high, 0);
-    expect(b.drawing.pathAt(30, 30)).toBe(low);
+    expect(shapeAt(b.drawing.shapes, 30, 30)?.id).toBe(high);
+    expect(shapeAt(b.drawing.shapes, 300, 300)?.id).toBeUndefined();
+    b.drawing.update([{ id: high, z: { below: low } }]);
+    expect(shapeAt(b.drawing.shapes, 30, 30)?.id).toBe(low);
   });
 
   it("when the top shape is missed, finds the one below", () => {
     const b = board(null);
     const low = b.add(RECT, { fillStyle: "#ff0000" });
     b.add("M200 200L220 200", { strokeStyle: "#000000" });
-    expect(b.drawing.pathAt(30, 30)).toBe(low);
+    expect(shapeAt(b.drawing.shapes, 30, 30)?.id).toBe(low);
   });
 });
 
@@ -211,7 +212,7 @@ function minDistance(p: readonly number[], x: number, y: number): number {
   return best;
 }
 
-describe("pathAt compared with the distance to the line", () => {
+describe("shapeAt compared with the distance to the line", () => {
   it("points sufficiently near and sufficiently far from a line (round cap) give the right answer", () => {
     const b = board(null);
     const rand = rng(1);
@@ -240,15 +241,15 @@ describe("pathAt compared with the distance to the line", () => {
           d <= reach,
         );
       }
-      b.drawing.remove(path);
+      b.drawing.remove([path]);
     }
     expect(near).toBeGreaterThan(100);
     expect(far).toBeGreaterThan(100);
   });
 });
 
-describe("pathAt speed", () => {
-  it("with 2000 shapes (100 points each), pathAt at 20 locations stays fast", () => {
+describe("shapeAt speed", () => {
+  it("with 2000 shapes (100 points each), shapeAt at 20 locations stays fast", () => {
     const b = board(null);
     const rand = rng(7);
     for (let i = 0; i < 2000; i++) {
@@ -261,8 +262,8 @@ describe("pathAt speed", () => {
     }
     const run = () => {
       const t0 = performance.now();
-      for (let i = 0; i < 20; i++) b.drawing.pathAt(700 + i * 10, 600, 4);
-      for (let i = 0; i < 20; i++) b.drawing.pathAt(i * 40, 5000, 4);
+      for (let i = 0; i < 20; i++) shapeAt(b.drawing.shapes, 700 + i * 10, 600, 4)?.id;
+      for (let i = 0; i < 20; i++) shapeAt(b.drawing.shapes, i * 40, 5000, 4)?.id;
       return performance.now() - t0;
     };
     const medianOf = (times: number[]) => times.sort((a, c) => a - c)[times.length >> 1] as number;
@@ -270,7 +271,7 @@ describe("pathAt speed", () => {
     const median = medianOf(Array.from({ length: 7 }, run));
     const machine = machineNow("shapes");
     console.info(
-      `pathAt: first ${first.toFixed(1)}ms / median of 2nd and later ${median.toFixed(1)}ms on ${describeMachine(machine)}`,
+      `shapeAt: first ${first.toFixed(1)}ms / median of 2nd and later ${median.toFixed(1)}ms on ${describeMachine(machine)}`,
     );
     const limits = PATH_AT_LIMITS_MS[server.browser === "chromium" ? "chromium" : "other"];
     expect(median).toBeLessThan(limits.median * machine.slowness);

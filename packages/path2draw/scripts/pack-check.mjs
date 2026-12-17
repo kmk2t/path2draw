@@ -186,7 +186,7 @@ const drawing = draw(document.querySelector("canvas")!, { width: 800, height: 60
 document.querySelector("#eraser")!.addEventListener("click", () => {
   drawing.tool = eraserTool({ radius: 8 });
 });
-drawing.watch(() => console.log(drawing.canUndo, drawing.paths.length));
+drawing.onChange(() => console.log(drawing.canUndo, drawing.shapes.length));
 `,
 );
 const readme = readFileSync(resolve(root, "README.md"), "utf8");

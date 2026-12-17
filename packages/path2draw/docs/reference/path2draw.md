@@ -3,7 +3,7 @@
 <!-- Made by `bun run api` from the public interface (src/publicInterface.ts). Do not edit: change it and run it again. -->
 
 Drawing on your own `<canvas>`, with `draw` and the tools, undo, saving and export.
-Every shape is a standard `Path2D`.
+Every shape is SVG path data with an id you can keep.
 
 `draw(canvas, options)` returns the drawing. `penTool`, `lineTool`, `polylineTool`,
 `shapeTool`, `eraserTool`, `moveTool` and `editTool` make the tools you assign to
@@ -11,9 +11,10 @@ Every shape is a standard `Path2D`.
 `path2draw/ui`.
 
 `draw` returns the drawing, an object with everything below: the tool and the color, the history
-(undo, redo, clear), the shapes (`add`, `paths`, `remove`, styles), the selection, export
-(SVG, PNG and saved data), and the view (zoom and fit). Errors for invalid path data, a style
-or saved data are a `ValidationError`.
+(undo, redo), the shapes (`shapes`, `getByIds`, `update`, `remove`), the selection (`selection`,
+`select`), the view (`view`, `changeCanvas`), `onChange`, and export (SVG, PNG and saved data).
+`shapeAt` finds the shape at a point. Errors for invalid path data, a style or saved data are a
+`ValidationError`.
 
 Browsers. The tests run in current Chromium, Firefox and WebKit (through Playwright) on every
 change: all of them in Chromium, and the tests of pointer input, the size of the canvas and the
@@ -39,33 +40,40 @@ import { … } from "path2draw";
 | [`draw`](#draw) | Makes `canvas` a drawing surface. |
 | [`editTool`](#edittool) | Selects the shape that is pressed and shows its points as handles; drag a handle to move that point, or drag the shape to move all of it. |
 | [`eraserTool`](#erasertool) | Removes every shape it touches (the whole shape, not a part of it), as one undo step when the pointer is released. |
-| [`isValidationError`](#isvalidationerror) | `true` if `error` is a [`ValidationError`](#validationerror) thrown by `drawing.add`, `drawing.preview`, `drawing.update` or `draw` for invalid path data, an invalid style, or `data` that is not a saved drawing. |
+| [`isValidationError`](#isvalidationerror) | `true` if `error` is a [`ValidationError`](#validationerror) thrown by `drawing.update`, `drawing.preview` or `draw` for invalid path data, an invalid style, or `data` that is not a saved drawing. |
 | [`lineTool`](#linetool) | Adds a straight line from the press point to the release point. |
-| [`moveTool`](#movetool) | Picks the topmost shape under the pointer and moves it. |
+| [`moveTool`](#movetool) | Selects the topmost shape under the pointer and moves it. |
 | [`penTool`](#pentool) | Draws a freehand line with round ends. |
 | [`polylineTool`](#polylinetool) | Draws a line of straight pieces, one point at a time. |
+| [`shapeAt`](#shapeat) | The topmost shape of `shapes` at a point, hit as the built-in tools hit a shape. |
 | [`shapeTool`](#shapetool) | Adds a shape that fits the box with the press point and the release point as opposite corners. |
 | [`zoomGestures`](#zoomgestures) | Zooming and scrolling by hand, for the `zoom` option of [`draw`](#draw). |
 
 | Types | |
 | --- | --- |
+| [`CanvasChange`](#canvaschange) | A change of how the canvas shows the drawing, for [`Drawing.changeCanvas`](#drawingchangecanvas). |
+| [`CanvasView`](#canvasview) | How the canvas shows the drawing now. |
 | [`Drawing`](#drawing) | What [`draw`](#draw) returns. |
+| [`DrawingChange`](#drawingchange) | What changed, for the listener of [`Drawing.onChange`](#drawingonchange). |
 | [`DrawingData`](#drawingdata) | A saved drawing. |
 | [`DrawOptions`](#drawoptions) | What `draw` takes besides the canvas. |
 | [`EditToolOptions`](#edittooloptions) | What `editTool` takes. |
 | [`EraserToolOptions`](#erasertooloptions) | What `eraserTool` takes. |
 | [`LineToolOptions`](#linetooloptions) | What `lineTool` takes. |
 | [`MoveToolOptions`](#movetooloptions) | What `moveTool` takes. |
-| [`PathInfo`](#pathinfo) | What [`Drawing.get`](#drawingget) returns for a shape in the drawing. |
 | [`PathStyle`](#pathstyle) | How a shape is painted. |
-| [`PathUpdate`](#pathupdate) | What [`Drawing.update`](#drawingupdate) takes to change a shape. |
 | [`PenToolOptions`](#pentooloptions) | What `penTool` takes. |
-| [`ShapeInput`](#shapeinput) | SVG path data such as `"M0 0L10 10"`, or a function that draws on a `CanvasPath`. |
+| [`ShapeChanges`](#shapechanges) | Shapes by id, to carry changes between copies of a drawing. |
+| [`ShapeData`](#shapedata) | One shape, as plain JSON. |
+| [`ShapeDraft`](#shapedraft) | What [`Drawing.preview`](#drawingpreview) draws. |
+| [`ShapeProps`](#shapeprops) | The properties of a [`ShapeData`](#shapedata) that [`Drawing.update`](#drawingupdate) writes. |
+| [`ShapeSelection`](#shapeselection) | What is selected, for the parts of a UI that show or act on the selection. |
 | [`ShapeToolOptions`](#shapetooloptions) | What `shapeTool` takes. |
+| [`ShapeUpdate`](#shapeupdate) | An item of [`Drawing.update`](#drawingupdate). |
 | [`ToBlobOptions`](#tobloboptions) | What [`Drawing.toBlob`](#drawingtoblob) takes. |
 | [`Tool`](#tool) | A tool for [`Drawing.tool`](#drawingtool). |
 | [`ToSVGOptions`](#tosvgoptions) | What [`Drawing.toSVG`](#drawingtosvg) takes. |
-| [`ValidationError`](#validationerror) | Thrown by [`Drawing.add`](#drawingadd), [`Drawing.preview`](#drawingpreview), [`Drawing.update`](#drawingupdate) and [`draw`](#draw) when path data, a style or saved drawing data fails validation. |
+| [`ValidationError`](#validationerror) | Thrown by [`Drawing.update`](#drawingupdate), [`Drawing.preview`](#drawingpreview) and [`draw`](#draw) when path data, a style or saved drawing data fails validation. |
 | [`ValidationIssue`](#validationissue) | One problem found during validation. |
 | [`ZoomGestures`](#zoomgestures) | Gestures that zoom and scroll the view, for the `zoom` option of `draw`. |
 | [`ZoomGesturesOptions`](#zoomgesturesoptions) | What `zoomGestures` takes. |
@@ -86,7 +94,7 @@ It returns the [`Drawing`](#drawing), the object with everything else.
 The drawing starts blank, `width` × `height` drawing units (by default the canvas's CSS size
 when it is attached), or from `options.data`, a drawing saved with [`Drawing.toJSON`](#drawingtojson) (it has
 its own size and background, so `width`, `height` and `background` are not used then). The
-returned drawing fires a `"change"` event after each change; a preview does not fire it.
+returned drawing calls the listeners of [`Drawing.onChange`](#drawingonchange) after each change made on it.
 
 What it does to the canvas:
 
@@ -109,15 +117,23 @@ What it throws:
  not a saved drawing (nothing is attached). Its `issues` are `readonly ValidationIssue[]`, each
  with `path`, `message`, an optional machine-readable `code` and, for SVG path syntax errors, a
  0-based `offset`.
-- `TypeError`: a wrong argument or option type (in [`Drawing.add`](#drawingadd), [`Drawing.preview`](#drawingpreview),
- `draw`, the tool functions including `shapeTool({ shape })`, [`zoomGestures`](#zoomgestures), and setters
- such as [`Drawing.fit`](#drawingfit)); no `width` or `height`, no `data` and a canvas with no CSS size;
- a non-number passed to [`Drawing.zoom`](#drawingzoom), [`Drawing.zoomAt`](#drawingzoomat) or [`Drawing.panBy`](#drawingpanby).
+- `TypeError`: a wrong argument or option type (in [`Drawing.update`](#drawingupdate), [`Drawing.remove`](#drawingremove),
+ [`Drawing.getByIds`](#drawinggetbyids), [`Drawing.select`](#drawingselect), [`Drawing.preview`](#drawingpreview),
+ [`Drawing.changeCanvas`](#drawingchangecanvas), [`Drawing.onChange`](#drawingonchange), [`shapeAt`](#shapeat), `draw`, the tool
+ functions including `shapeTool({ shape })`, [`zoomGestures`](#zoomgestures), and setters such as
+ [`Drawing.color`](#drawingcolor)); no `width` or `height`, no `data` and a canvas with no CSS size.
 - `RangeError`: a numeric or length option out of range (`width`, `height`, `lineWidth`,
  `color`, `fill`, `historyLimit`, `maxPixelRatio`, `maxZoom`, `panMargin`, `zoomGestures`, tool
- options); a
- `NaN` or infinite number passed to `zoom`, `zoomAt` or `panBy`; [`Drawing.update`](#drawingupdate) with a
- `transform` that rotates, skews, flips or stretches.
+ options); a `NaN` or infinite number passed to [`Drawing.changeCanvas`](#drawingchangecanvas);
+ [`Drawing.update`](#drawingupdate) with a `transform` that has a number that is not finite, or with a `z`
+ of `{ above }` or `{ below }` that names no shape in the drawing.
+
+| Parameter | |
+| --- | --- |
+| `canvas` | The canvas to turn into a drawing surface. |
+| `options` | The options of the drawing (see [`DrawOptions`](#drawoptions)). All of them are optional. |
+
+**Returns:** The [`Drawing`](#drawing) on `canvas`
 
 **Throws:**
 
@@ -157,16 +173,6 @@ point, or drag the shape to move all of it. Each drag is one undo step, written 
  chosen part to bend it, so that the spot you pressed follows the pointer (a `l` becomes a
  `c`), and a smooth point at either end turns the control point beside it. A drag on a line
  that is not chosen moves the whole shape. Only the parts a drag touches change in `d`.
-- A pen stroke saved by an earlier version (points): it stays a stroke of the same points; no
- point is dropped and the line is not smoothed again. The points that keep its shape are the
- handles (40 at most), chosen when it is selected, and they stay the same handles while the
- stroke keeps its number of points. Drag a handle and the points between the handles before
- and after it move with it, less the farther they are along the line from it; those two
- handles and the points beyond them stay. A part between two handles is chosen as on a curve,
- and a drag on it bends it: the spot you pressed follows the pointer, the points of the part
- move by `sin(π·s/S) / sin(π·f/S)` (`s` along the part from its start, `S` its length, `f` the
- spot, kept within 1/6 and 5/6 of `S`), and its two handles stay. It has no control points.
- A stroke of one point, or of points all at one place (a tap), has no handles.
 - A rectangle (`M L L L Z` with its sides parallel to the axes): 8 handles, the corners and the
  middles of the sides. The opposite corner or side stays, and a drag past it turns the
  rectangle over. It stays a rectangle, at least 2 units wide and high. The side handles show
@@ -191,24 +197,30 @@ point, or drag the shape to move all of it. Each drag is one undo step, written 
 Two presses in a row, a double click or a double tap, add or remove a point of the selected
 shape: on a handle they remove that point, and on the line between two handles they add one
 there. This is for a pen line and any other shape of curves or straight lines with one part (one
-`M`) and for a pen stroke saved by an earlier version, not for a rectangle. On a path, a point
-added is where the line was pressed: the part is split there, so the shape does not change, and
-the new point is chosen (its control points show). A point removed joins the two parts beside
-it into one `c`, which keeps the direction of the two outer control points and is fitted to the
-line that was there (two straight parts become one straight part); at the end of an open line
-the part is removed, and no other part changes in `d`. An open line keeps 2 points at least and a
-closed shape 3. A pen stroke gets a point at the nearest spot of the line it draws, between the
-two points there, and that point is a handle (it has the pressure of the point before it); on
-a handle, the points between the handles before and after it go, that handle with them, and
-the pressures of those points too. The two presses count as one when they are within 350 ms
-and 12 CSS pixels (24 for touch) of each other and the shape was selected before the first of
-them. Each point added or removed is one undo step, written when the second press is released.
+`M`), not for a rectangle. A point added is where the line was pressed: the part is split there,
+so the shape does not change, and the new point is chosen (its control points show). A point
+removed joins the two parts beside it into one `c`, which keeps the direction of the two outer
+control points and is fitted to the line that was there (two straight parts become one straight
+part); at the end of an open line the part is removed, and no other part changes in `d`. An open
+line keeps 2 points at least and a closed shape 3. The two presses count as one when they are
+within 350 ms and 12 CSS pixels (24 for touch) of each other and the shape was selected before
+the first of them. Each point added or removed is one undo step, written when the second press
+is released.
 
-The selected shape has a dashed frame around it, as with [`moveTool`](#movetool). Moving a point gives
-the shape a new `Path2D`; [`Drawing.selected`](#drawingselected) is the current one, and `"select"` fires
-again. A press on nothing clears the
-selection. The handles are 5 CSS pixels in radius and are grabbed within 12 pixels (22 for
-touch), whatever the size the canvas is shown at.
+The selected shape has a dashed frame around it, as with [`moveTool`](#movetool). Moving a point keeps
+the id of the shape, so the ids of [`Drawing.selection`](#drawingselection) stay as they are. A press on nothing
+clears the selection. The handles are 5 CSS pixels in radius and are grabbed within 12 pixels
+(22 for touch), whatever the size the canvas is shown at.
+
+The tool edits one shape at a time: a press selects the pressed shape alone. While several
+shapes are selected (with [`Drawing.select`](#drawingselect)), it draws one frame around them and shows no
+handles, until a press selects one.
+
+| Parameter | |
+| --- | --- |
+| `options` | The options of the tool (see [`EditToolOptions`](#edittooloptions)). All of them are optional. |
+
+**Returns:** A [`Tool`](#tool) to assign to [`Drawing.tool`](#drawingtool)
 
 **Throws:** `TypeError` or `RangeError` if an option is invalid
 
@@ -227,8 +239,8 @@ With `part: true` it erases only the part of a line it touches. It works on pen 
 outlines made of straight lines, curves and arcs (a rectangle, a rounded rectangle or an ellipse
 from [`shapeTool`](#shapetool), a polyline, or a Bézier curve you added):
 
-- A line erased in the middle becomes two shapes, each with a `Path2D` of its own. The first
- part keeps the place of the line in `paths`, and the others go just above it. A closed outline
+- A line erased in the middle becomes two shapes. The first part keeps the id of the line and
+ its `z`, and the others are new shapes just above it. A closed outline
  becomes an open line.
 - A curve is cut where the circle of the eraser meets it, and what is left draws the same curve
  as before. A part with a curve is written as `M x y` and then relative `c`, `l` and `z`
@@ -241,10 +253,14 @@ from [`shapeTool`](#shapetool), a polyline, or a Bézier curve you added):
  left as it is (without `part`, the eraser removes it). A fill that covers nothing (a dot or a
  straight line, all of whose points are on one line) does not count: such a line is cut like a
  line without a fill.
-- One drag is one undo step, and `undo()` brings back the one shape, with the `Path2D` it had.
-- What is left of a line of points saved by an earlier version is saved as points about one
- unit apart, with its width and without the pressures. A dashed line starts its dashes again at
- each cut.
+- One drag is one undo step, and `undo()` brings back the one shape.
+- A dashed line starts its dashes again at each cut.
+
+| Parameter | |
+| --- | --- |
+| `options` | The options of the tool (see [`EraserToolOptions`](#erasertooloptions)). All of them are optional. |
+
+**Returns:** A [`Tool`](#tool) to assign to [`Drawing.tool`](#drawingtool)
 
 **Throws:** `TypeError` or `RangeError` if `part` or `radius` is invalid
 
@@ -256,10 +272,16 @@ function isValidationError(error: unknown): error is ValidationError;
 
 **Examples:** [edit](https://kmk2t.github.io/path2draw/examples/edit/) ([source](../../../../demo/examples/edit/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts))
 
-`true` if `error` is a [`ValidationError`](#validationerror) thrown by `drawing.add`, `drawing.preview`,
-`drawing.update` or `draw` for invalid path data, an invalid style, or `data` that is not a
+`true` if `error` is a [`ValidationError`](#validationerror) thrown by `drawing.update`, `drawing.preview`
+or `draw` for invalid path data, an invalid style, or `data` that is not a
 saved drawing. It narrows the type so that `error.issues` (including `path`, `message`, `code`
 and `offset`) can be read without a cast, even across multiple copies of the package.
+
+| Parameter | |
+| --- | --- |
+| `error` | The value to check, usually what a `catch` block got. |
+
+**Returns:** `true` if `error` is a [`ValidationError`](#validationerror), `false` otherwise
 
 ### `lineTool`
 
@@ -273,6 +295,12 @@ Adds a straight line from the press point to the release point.
 Without options it draws in `drawing.color` and `drawing.lineWidth`, read when each line
 starts, with round ends.
 
+| Parameter | |
+| --- | --- |
+| `options` | The options of the tool (see [`LineToolOptions`](#linetooloptions)). All of them are optional. |
+
+**Returns:** A [`Tool`](#tool) to assign to [`Drawing.tool`](#drawingtool)
+
 **Throws:** `TypeError` or `RangeError` if `strokeStyle`, `lineWidth`, `lineCap` or `minLength` is invalid
 
 ### `moveTool`
@@ -283,17 +311,28 @@ function moveTool(options?: MoveToolOptions): Tool;
 
 **Examples:** [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
-Picks the topmost shape under the pointer and moves it. The move is one undo step, written on
+Selects the topmost shape under the pointer and moves it. The move is one undo step, written on
 release.
 
-The shape keeps its `Path2D`; the `transform` of [`Drawing.get`](#drawingget) tells where it is now. The
-picked shape is the selected one ([`Drawing.selected`](#drawingselected)), and has a dashed frame around it.
+A press on a shape selects it alone ([`Drawing.selection`](#drawingselection)), and a press on nothing clears
+the selection. A hidden or locked shape is never selected. The `transform` of a shape in
+[`Drawing.shapes`](#drawingshapes) tells where it is now; while the shape is dragged, only
+[`Drawing.selection`](#drawingselection) has it where it is drawn (see [`ShapeSelection`](#shapeselection)). The selected
+shape has a dashed frame around it; while several shapes are selected (with
+[`Drawing.select`](#drawingselect)), one frame goes around them all, without handles, until a press selects
+one.
 
 The selected shape has a square handle at each corner of its frame. Dragging one resizes the
 shape with the opposite corner in place, keeping its proportions; the line width grows and
 shrinks with it. It is one undo step, written on release, and the shape stays at least 4 CSS
 pixels on screen. The handles are 8 CSS pixels and are grabbed within 12 (22 for touch); on a
 shape smaller than 24 pixels they sit outside the frame, so that the shape can still be moved.
+
+| Parameter | |
+| --- | --- |
+| `options` | The options of the tool (see [`MoveToolOptions`](#movetooloptions)). All of them are optional. |
+
+**Returns:** A [`Tool`](#tool) to assign to [`Drawing.tool`](#drawingtool)
 
 **Throws:** `TypeError` or `RangeError` if an option is invalid
 
@@ -315,6 +354,12 @@ line width and one CSS pixel (at least half a pixel). It has no points and no pr
 that, only its `lineWidth`, and nothing converts it again. One `undo()` removes it. A tap is a
 dot, `M x y l0.01 0`. With a pressure-sensitive pen, the line width follows the average pressure
 of the line.
+
+| Parameter | |
+| --- | --- |
+| `options` | The options of the tool (see [`PenToolOptions`](#pentooloptions)). All of them are optional. |
+
+**Returns:** A [`Tool`](#tool) to assign to [`Drawing.tool`](#drawingtool)
 
 **Throws:** `TypeError` or `RangeError` if `strokeStyle`, `lineWidth` or `minDistance` is invalid
 
@@ -355,7 +400,41 @@ shape was removed, was moved (it has a `transform`), or has anything but `M` and
 data. [`editTool`](#edittool) moves, adds and removes the points of such a line and bends its parts, and
 [`eraserTool`](#erasertool) with `part: true` cuts it.
 
+| Parameter | |
+| --- | --- |
+| `options` | The options of the tool, the same as those of [`lineTool`](#linetool) (see [`LineToolOptions`](#linetooloptions)). All of them are optional. |
+
+**Returns:** A [`Tool`](#tool) to assign to [`Drawing.tool`](#drawingtool)
+
 **Throws:** `TypeError` or `RangeError` if `strokeStyle`, `lineWidth`, `lineCap` or `minLength` is invalid
+
+### `shapeAt`
+
+```ts
+function shapeAt(shapes: readonly ShapeData[], x: number, y: number, tolerance?: number): ShapeData | undefined;
+```
+
+**Examples:** [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts))
+
+The topmost shape of `shapes` at a point, hit as the built-in tools hit a shape: for a tool of
+your own, or a click handler, that acts on the shape under the pointer.
+
+It looks at the path, the transform and the width of the line of each shape. A line is hit
+within half its `lineWidth` plus `tolerance`, a filled shape inside it, and a hidden or locked
+shape never. Get the point from a pointer event with [`Drawing.pointOf`](#drawingpointof). It is not a member
+of [`Drawing`](#drawing): it works on any list of shapes, such as [`Drawing.shapes`](#drawingshapes) or
+[`ShapeSelection.shapes`](#shapeselection).
+
+| Parameter | |
+| --- | --- |
+| `shapes` | The shapes to look in, bottom to top (the order of [`Drawing.shapes`](#drawingshapes)). |
+| `x` | The x of the point, in the drawing's coordinates. |
+| `y` | The y of the point, in the drawing's coordinates. |
+| `tolerance` | How far from a shape still counts as a hit, in drawing units. Default 4. |
+
+**Returns:** The topmost shape at the point, or `undefined` if there is none
+
+**Throws:** `TypeError` if `shapes` is not an array, or `x`, `y` or `tolerance` is not a number
 
 ### `shapeTool`
 
@@ -382,6 +461,12 @@ drag). [`editTool`](#edittool) gives these shapes the 8 handles of a rectangle, 
 - An ellipse is written as a closed path of two `A` arcs, with no calculation of its own:
  `M110 50A50 30 0 0 1 10 50A50 30 0 0 1 110 50Z`. A box that is almost square (the short side
  is at least 92% of the long side) also becomes a circle.
+
+| Parameter | |
+| --- | --- |
+| `options` | The options of the tool (see [`ShapeToolOptions`](#shapetooloptions)). All of them are optional. |
+
+**Returns:** A [`Tool`](#tool) to assign to [`Drawing.tool`](#drawingtool)
 
 **Throws:**
 
@@ -413,7 +498,13 @@ What the gestures do:
 - Under `moveTool` or `editTool`, two fingers inside the frame of the selected shape resize
  the shape instead (see `pinchResizesSelection`).
 
-Without them `drawing.zoom`, `zoomAt` and `panBy` still work, and the page has none of this code.
+Without them `drawing.changeCanvas` still works, and the page has none of this code.
+
+| Parameter | |
+| --- | --- |
+| `options` | The options of the gestures (see [`ZoomGesturesOptions`](#zoomgesturesoptions)), such as `max` and `pinchResizesSelection`. All of them are optional. |
+
+**Returns:** The value to pass as the `zoom` option of [`draw`](#draw)
 
 **Throws:**
 
@@ -422,28 +513,75 @@ Without them `drawing.zoom`, `zoomAt` and `panBy` still work, and the page has n
 
 ## Types
 
+### `CanvasChange`
+
+```ts
+interface CanvasChange { … }
+```
+
+A change of how the canvas shows the drawing, for [`Drawing.changeCanvas`](#drawingchangecanvas). Each property is
+optional, and only the ones given change. They are done in this order: `reset`, `fit`, `zoom`,
+`scrollBy`.
+
+| Member | Type | |
+| --- | --- | --- |
+| `at?` | `{ readonly x: number; readonly y: number; }` | The drawing point that stays at the same place on the canvas while zooming, in drawing units (a `DOMPoint` from [`Drawing.pointOf`](#drawingpointof) fits), as far as the view can go. Default: the middle of the view. Read only with `zoom` |
+| `fit?` | `"contain" \| "width" \| { readonly width: number; }` | How the drawing fits the canvas at zoom 1. It keeps the zoom and the shapes, and clamps the scrolled place.<br><br>- `"contain"` (the default): the whole drawing fills the canvas. Give the canvas the aspect  ratio of the drawing, or it looks stretched (`draw` warns once). - `{ width }`: the canvas shows this many drawing units across, with the same scale in both  directions, and any aspect ratio is fine. Scroll any part that extends beyond the canvas with  `scrollBy` (or the wheel and two fingers of `zoomGestures`). A smaller drawing sits at the  left or top on that axis (in the middle with [`DrawOptions.panMargin`](#drawoptionspanmargin)), with nothing  drawn outside it. - `"width"`: shorthand for `{ width: drawing.width }`. Use it for a long drawing, such as a  screenshot of a whole page, on a canvas of the size of the screen: the drawing scrolls up and  down, and one shorter than the canvas sits at the top. For example  `draw(canvas, { width: 1280, height: 5000, fit: "width", zoom: zoomGestures() })`, then  `drawing.changeCanvas({ scrollBy: { x: 0, y: 400 } })` shows 400 CSS pixels further down.<br><br>[`Drawing.view`](#drawingview) keeps the form it was set in, and another object with the same width leaves the view as it is. |
+| `reset?` | `boolean` | `true` puts the view back where it starts: zoom 1, scrolled to the left and top (a drawing smaller than the view is in the middle with [`DrawOptions.panMargin`](#drawoptionspanmargin)). With `panMargin`, the view then follows the canvas again until it is zoomed or scrolled |
+| `scrollBy?` | `{ readonly x: number; readonly y: number; }` | Scrolls the view by CSS pixels, as `window.scrollBy` does. It stops at the edges of the drawing, or past them by [`DrawOptions.panMargin`](#drawoptionspanmargin). At zoom 1, it scrolls on any axis where the drawing extends beyond the view set by `fit` |
+| `zoom?` | `number` | The new zoom: 1 uses the scale of `fit`, up to [`CanvasView.maxZoom`](#canvasview). A finite number out of that range goes to the nearest end. Lines keep their width in drawing units, so they look thicker zoomed in |
+
+### `CanvasView`
+
+```ts
+interface CanvasView { … }
+```
+
+How the canvas shows the drawing now: the fit, the zoom and the largest zoom.
+[`Drawing.view`](#drawingview) has it, and [`Drawing.changeCanvas`](#drawingchangecanvas) changes it.
+
+It is only the view: it is not in `toJSON`, `toSVG` or `toBlob`, and is not an undo step. It is
+the same object until the view changes, and [`Drawing.onChange`](#drawingonchange) then gets `view: true`.
+
+| Member | Type | |
+| --- | --- | --- |
+| `fit` | `"contain" \| "width" \| { readonly width: number; }` | How the drawing fits the canvas at zoom 1 (see [`CanvasChange.fit`](#canvaschange)), in the form it was set in |
+| `maxZoom` | `number` | The largest zoom: the `maxZoom` option of [`draw`](#draw), 8 by default |
+| `zoom` | `number` | How much the canvas is zoomed in: 1 uses the scale of `fit`, and it goes up to `maxZoom` |
+
 ### `Drawing`
 
 ```ts
-interface Drawing extends EventTarget { … }
+interface Drawing { … }
 ```
 
-What [`draw`](#draw) returns: the drawing on one canvas. Its state is [`Drawing.paths`](#drawingpaths), a list
-of `Path2D`; the other members change it, read it, undo it and export it.
-It is an `EventTarget` that fires `"change"` after each change.
+**Examples:** [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts))
 
-A `Path2D` is also the handle you pass back to [`Drawing.remove`](#drawingremove) and the other methods. A
-method that takes a `Path2D` returns `false` or `undefined` for one that is not in the drawing,
-and does nothing.
+What [`draw`](#draw) returns: the drawing on one canvas.
 
-To keep undo and redo buttons in step, call [`Drawing.watch`](#drawingwatch): it runs now and after every
-change, so the buttons are right from the first moment and you set their `disabled` from
-[`Drawing.canUndo`](#drawingcanundo), [`Drawing.canRedo`](#drawingcanredo) and `paths.length`.
+Its members, by what you do with them:
 
-What a `Path2D` promises: a shape keeps its `Path2D` for as long as its geometry is the same.
-Moving it, resizing it or changing its style keeps it, and `undo()` and `redo()` bring a shape
-back with the `Path2D` it had. When the geometry changes ([`editTool`](#edittool) moves a point,
-[`Drawing.update`](#drawingupdate) with a `shape`), the old `Path2D` leaves `paths` and a new one enters.
+- Change shapes (add, change, move in the stack): [`Drawing.update`](#drawingupdate); remove them:
+ [`Drawing.remove`](#drawingremove). One undo step per call; [`Drawing.undo`](#drawingundo) and [`Drawing.redo`](#drawingredo).
+- Select: [`Drawing.select`](#drawingselect), and read what is selected in [`Drawing.selection`](#drawingselection).
+- Read the shapes you name: [`Drawing.getByIds`](#drawinggetbyids).
+- Read every shape, to show or download them: [`Drawing.shapes`](#drawingshapes), [`Drawing.toSVG`](#drawingtosvg),
+ [`Drawing.toBlob`](#drawingtoblob) and [`Drawing.toJSON`](#drawingtojson).
+- Change the canvas: how it shows the drawing (the fit, the zoom and the scrolled place) with
+ [`Drawing.changeCanvas`](#drawingchangecanvas), read in [`Drawing.view`](#drawingview). Apart from it, as they are about
+ what the next press draws: the tool and the pen ([`Drawing.tool`](#drawingtool), [`Drawing.color`](#drawingcolor),
+ [`Drawing.fill`](#drawingfill), [`Drawing.lineWidth`](#drawinglinewidth)). And what is shown besides the shapes
+ ([`Drawing.preview`](#drawingpreview), [`Drawing.redraw`](#drawingredraw)).
+- Hear what changed on this drawing: [`Drawing.onChange`](#drawingonchange).
+
+Each member works on its own: it needs no other member to be called first, and acts only on
+what you pass it. [`Drawing.update`](#drawingupdate) changes the shapes it names, selected or not, and
+[`Drawing.select`](#drawingselect) changes only the selection.
+
+A shape is named by its id, a string that stays the same for as long as the shape is in the
+drawing, whatever changes: keep it for as long as you like. A method that takes ids skips one
+that is not in the drawing, and says so in what it returns. To hit-test the shapes, use
+[`shapeAt`](#shapeat).
 
 #### `Drawing.active`
 
@@ -452,54 +590,6 @@ readonly active: boolean;
 ```
 
 `true` while a drag is in progress
-
-#### `Drawing.add`
-
-```ts
-add(shape: ShapeInput, style?: PathStyle): Path2D;
-```
-
-Adds a shape on top, as one undo step, and clears the preview.
-
-The shape is SVG path data (a string with absolute or relative commands) or a function that
-draws on a `CanvasPath`, the path methods that `Path2D` and a canvas context share (`moveTo`,
-`lineTo`, `arc`, `bezierCurveTo`, …). The style has the property names of
-`CanvasRenderingContext2D`; see [`PathStyle`](#pathstyle). A shape with neither `fillStyle` nor
-`strokeStyle` draws nothing and cannot be hit.
-
-| Parameter | |
-| --- | --- |
-| `shape` | What to draw: SVG path data, or a function that draws on the `CanvasPath` it is given (see [`ShapeInput`](#shapeinput)). A `Path2D` object cannot be passed in. |
-| `style` | Canvas property names (`fillStyle`, `strokeStyle`, `lineWidth`, …). |
-
-**Returns:** The `Path2D` that `add` creates for the shape. It is in `paths`, and it is the same
-object that `remove` and `pathAt` use.
-
-**Throws:**
-
-- An error that `isValidationError` recognizes (its `name` is `"ValidationError"`), and
-  writes nothing, if the path data or the style is invalid.
-- `TypeError` if `shape` is neither a string nor a function
-
-#### `Drawing.addEventListener`
-
-```ts
-addEventListener(type: "change", listener: (event: Event) => void, options?: boolean | AddEventListenerOptions): void;
-addEventListener(type: "select", listener: (event: Event) => void, options?: boolean | AddEventListenerOptions): void;
-addEventListener(type: "zoom", listener: (event: Event) => void, options?: boolean | AddEventListenerOptions): void;
-addEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions): void;
-```
-
-`"change"` is a plain `Event`, fired after the drawing changed (a tool, `add`, `remove`,
-`update`, `reorder`, `clear`, `undo`, `redo`). A preview does not fire it
-
-`"select"` is a plain `Event`, fired after `selected` changed: another shape was selected, the
-selection was cleared, the selected shape was removed, or it got another `Path2D` (its points
-were edited, or `undo()` or `redo()` changed them back). Read `drawing.selected` in the listener
-
-`"zoom"` is a plain `Event`, fired after `zoom`, `fit` or the scrolled place of the view changed
-
-The `addEventListener` of `EventTarget`, for any other event type
 
 #### `Drawing.cancel`
 
@@ -515,7 +605,7 @@ Cancels the drag in progress and clears the preview. Nothing the drag did stays 
 readonly canRedo: boolean;
 ```
 
-`true` if there is something to redo. Use it with [`Drawing.watch`](#drawingwatch) to disable a Redo button
+`true` if there is something to redo. Read it in [`Drawing.onChange`](#drawingonchange) to disable a Redo button
 
 #### `Drawing.canUndo`
 
@@ -523,17 +613,44 @@ readonly canRedo: boolean;
 readonly canUndo: boolean;
 ```
 
-`true` if there is something to undo. Use it with [`Drawing.watch`](#drawingwatch) to disable an Undo button
+`true` if there is something to undo. Read it in [`Drawing.onChange`](#drawingonchange) to disable an Undo button
 
-#### `Drawing.clear`
+#### `Drawing.changeCanvas`
 
 ```ts
-clear(): void;
+changeCanvas(change: CanvasChange): void;
 ```
 
-Removes every shape, as one undo step: one `undo()` brings them all back, with the same
-`Path2D` objects. It first cancels a drag in progress and clears the preview. The size and
-the background stay. Does nothing (no undo step, no `"change"` event) if the drawing is empty
+Changes how the canvas shows the drawing: the fit, the zoom and the scrolled place, in one
+call.
+
+It is only the view: the shapes, the selection, the tool, the preview and the undo history stay
+as they are, and no undo step is made. It needs nothing else to be called first.
+[`Drawing.onChange`](#drawingonchange) gets `view: true` once if the view changed. The view never shows
+anything outside the drawing, unless [`DrawOptions.panMargin`](#drawoptionspanmargin) lets it.
+```ts
+drawing.changeCanvas({ zoom: 2 }); // around the middle of the view
+drawing.changeCanvas({ zoom: drawing.view.zoom * 1.25, at: drawing.pointOf(event) }); // around the pointer
+drawing.changeCanvas({ scrollBy: { x: 0, y: 400 } }); // 400 CSS pixels further down
+drawing.changeCanvas({ fit: "width" });
+drawing.changeCanvas({ reset: true }); // zoom 1, back where it starts
+```
+
+The tool and the pen ([`Drawing.tool`](#drawingtool), [`Drawing.color`](#drawingcolor), [`Drawing.fill`](#drawingfill),
+[`Drawing.lineWidth`](#drawinglinewidth)) are not part of it: they say what the next press draws, not how the
+canvas shows the drawing, so each keeps a property of its own.
+
+| Parameter | |
+| --- | --- |
+| `change` | What to change: only the properties given change (see [`CanvasChange`](#canvaschange)). |
+
+**Throws:**
+
+- `TypeError`, and changes nothing, if `change` is not an object, `reset` is not a
+  boolean, `fit` has another form, `at` or `scrollBy` is not an object, or a number of `zoom`,
+  `at` or `scrollBy` is not a number
+- `RangeError`, and changes nothing, if such a number is not finite, or a `fit` width is
+  not greater than zero
 
 #### `Drawing.color`
 
@@ -544,7 +661,7 @@ color: string;
 The color of the next line (a CSS color) that `penTool`, `lineTool`, `polylineTool` and
 `shapeTool` draw, unless the tool was made with its own `strokeStyle`. Default `"#000"`. The
 line being drawn and the shapes already drawn keep their color, and setting it makes no undo
-step and no `"change"` event. To recolor a shape, use [`Drawing.update`](#drawingupdate).
+step and no call of [`Drawing.onChange`](#drawingonchange). To recolor a shape, use [`Drawing.update`](#drawingupdate).
 
 **Throws:**
 
@@ -557,7 +674,8 @@ step and no `"change"` event. To recolor a shape, use [`Drawing.update`](#drawin
 destroy(): void;
 ```
 
-Removes the listeners and observers. After `destroy()`, setters and mutating methods are no-ops and no `"change"`, `"select"` or `"zoom"` events fire.
+Removes the listeners and observers. After `destroy()`, setters and mutating methods are
+no-ops, and the listeners of [`Drawing.onChange`](#drawingonchange) are not called again.
 
 It takes back everything [`draw`](#draw) did to the canvas. Call it before you drop the canvas, or
 to attach another drawing to the same canvas.
@@ -574,7 +692,7 @@ The fill color (a CSS color) of the next line or shape that `penTool`, `polyline
 open path: as if its last point were joined to its first by a line that is not drawn. The line itself
 stays open. `lineTool` draws one straight piece, which has no inside, and does not read it.
 Shapes already drawn and shapes being drawn keep their fill, and setting it makes no undo
-step and no `"change"` event. To recolor a shape, use [`Drawing.update`](#drawingupdate).
+step and no call of [`Drawing.onChange`](#drawingonchange). To recolor a shape, use [`Drawing.update`](#drawingupdate).
 
 **Throws:**
 
@@ -593,75 +711,25 @@ in the drawing.
 
 **Returns:** `true` if the tool had a shape in progress to finish, `false` otherwise
 
-#### `Drawing.fit`
+#### `Drawing.getByIds`
 
 ```ts
-fit: "contain" | "width" | {
-    readonly width: number;
-  };
+getByIds(ids: readonly string[]): ShapeData[];
 ```
 
-How the drawing fits the canvas at zoom 1.
+The shapes with these ids, in the order of `ids`: to read a shape a row of a list stands for,
+or the shapes another part of your UI keeps the ids of.
 
-- `"contain"` (the default): the whole drawing fills the canvas. Give the canvas the aspect
- ratio of the drawing, or it looks stretched (`draw` warns once).
-- `{ width }`: the canvas shows this many drawing units across, with the same scale in both
- directions. Scroll any part that extends beyond the canvas with `panBy` (or the wheel and two
- fingers of `zoomGestures`). A smaller drawing sits at the left or top on that axis (in the
- middle with [`DrawOptions.panMargin`](#drawoptionspanmargin)), with nothing drawn outside it.
-- `"width"`: shorthand for `{ width: drawing.width }`. Use it for a long page, such as a
- full-page screenshot, on a canvas of the size of the screen.
-
-It is only the view, like [`Drawing.zoom`](#drawingzoom): setting it keeps the zoom and the shapes,
-clamps the scroll position, and fires a `"zoom"` event if the fit changed. The getter keeps the
-form used to set it, and setting another object with the same width leaves the view as it is.
-
-A long drawing, such as a screenshot of a whole page, is a thin strip when all of it fits the
-canvas. With `"width"`, zoom 1 is the width of the drawing across the canvas, so the canvas can
-be the size of the screen and the drawing scrolls up and down; a drawing shorter than the
-canvas sits at the top, with nothing below it. For example
-`draw(canvas, { width: 1280, height: 5000, fit: "width", zoom: zoomGestures() })`, then
-`drawing.panBy(0, 400)` shows 400 CSS pixels further down. With `{ width: 1000 }`, zoom 1 shows
-1000 drawing units across the canvas, and the canvas can have any aspect ratio. A drawing that
-extends beyond the view scrolls on that axis, and `"width"` has the same effect as
-`{ width: drawing.width }`. Changing it at any time keeps the shapes, the undo history and the
-zoom.
-
-**Throws:**
-
-- `TypeError` for another fit or a non-numeric width
-- `RangeError` for a width that is not finite and greater than zero
-
-#### `Drawing.get`
-
-```ts
-get(path: Path2D): PathInfo | undefined;
-```
-
-What the drawing has for a shape, read in one call.
-
-The returned [`PathInfo`](#pathinfo) has:
-
-- `d`: its SVG path data as the canvas shows it: a move or a resize is in the numbers, and a
- pen stroke gives the curve it is drawn with. Numbers have at most 2 decimals and the commands
- are absolute (`M`, `L`, `Q`, `C`, `A`, `Z`), so the text can differ from what `add` was
- given. Every shape has one now; a kind of shape that has none may be added later, so handle
- `undefined`.
-- `style`: how it is painted: the style it was added with (a tool's style for a shape a tool
- made), with the changes of `update`.
-- `transform`: where it is now: the transform the drawing applies to its `Path2D` when it
- paints it. The identity until the shape is moved; while `moveTool` drags the shape, it is
- the transform the canvas shows. Apply it when you use the `Path2D` yourself, for example
- `ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f)` before `ctx.stroke(path)` or
- `ctx.isPointInPath(path, x, y)`.
-- `hidden` and `locked`: its flags (see [`Drawing.update`](#drawingupdate)).
+An id that is not in the drawing is left out, so `getByIds([id])[0]` is `undefined` for a
+shape that is gone. The shapes are the same objects as in [`Drawing.shapes`](#drawingshapes).
 
 | Parameter | |
 | --- | --- |
-| `path` | The `Path2D` of the shape, from `paths`, `add` or `pathAt`. |
+| `ids` | The ids of the shapes, in the order you want them. |
 
-**Returns:** A new object on every call, with a copy of the style and a new `DOMMatrix` (changing
-them does not change the shape), or `undefined` if `path` is not in the drawing
+**Returns:** The shapes that are in the drawing, in the order of `ids`
+
+**Throws:** `TypeError` if `ids` is not an array of strings
 
 #### `Drawing.height`
 
@@ -685,54 +753,44 @@ tool's own `lineWidth` instead of `strokeStyle`. Default 2.
 - `TypeError` when set to something that is not a number
 - `RangeError` when set to something that is not a finite number greater than 0
 
-#### `Drawing.maxZoom`
+#### `Drawing.onChange`
 
 ```ts
-readonly maxZoom: number;
+onChange(listener: (change: DrawingChange) => void): () => void;
 ```
 
-The largest zoom `drawing.zoom` and `drawing.zoomAt` allow. Default 8
+Calls `listener` after the drawing changed here, with what changed ([`DrawingChange`](#drawingchange)):
+after a tool drew, erased, moved or selected, after [`Drawing.update`](#drawingupdate),
+[`Drawing.remove`](#drawingremove), [`Drawing.select`](#drawingselect), `undo()` and `redo()`, and after the view
+changed ([`Drawing.changeCanvas`](#drawingchangecanvas), or a gesture of [`zoomGestures`](#zoomgestures)). Returns a
+function that stops the calls.
 
-#### `Drawing.panBy`
-
+Use it to keep your UI in step (the Undo button, a list of the shapes, the color of the
+selected shape, the zoom shown), to save after each change, and to send the changed shapes to
+the other copies of the drawing.
 ```ts
-panBy(dx: number, dy: number): void;
+const stop = drawing.onChange((change) => {
+  undoButton.disabled = !drawing.canUndo;
+  if (Object.keys(change.shapes).length > 0) save(JSON.stringify(drawing));
+  if (change.selection) showSelection(drawing.selection);
+  if (change.view) showZoom(drawing.view.zoom);
+});
 ```
 
-Scrolls the view by CSS pixels, as `window.scrollBy` does: a positive `dx` shows more of the
-right side. It stops at the edges of the drawing, or past them by
-[`DrawOptions.panMargin`](#drawoptionspanmargin). At zoom 1, it scrolls on any axis where the drawing extends
-beyond the view set by [`Drawing.fit`](#drawingfit).
+- It is called for what is done on this drawing, by the person at it or by your code.
+- The shapes that change while a tool is pressed come in one call when the press ends; a
+ press that is cancelled changes no shape. The selection and the view come when they change.
+- Something that changed nothing makes no call, and setting the tool, the pen or a preview
+ makes none. It is not called at once: read the drawing yourself to set up your UI.
+- The listener may call the methods of the drawing.
 
-**Throws:**
+| Parameter | |
+| --- | --- |
+| `listener` | Called with what changed. |
 
-- `TypeError` if `dx` or `dy` is not a number
-- `RangeError` if `dx` or `dy` is not a finite number
+**Returns:** A function that stops the calls. Calling it again does nothing
 
-#### `Drawing.pathAt`
-
-```ts
-pathAt(x: number, y: number, tolerance?: number): Path2D | undefined;
-```
-
-The topmost shape at a point in the drawing's coordinates, or `undefined`. `tolerance` defaults to 4.
-
-It uses the platform's `isPointInPath` and `isPointInStroke`, with each shape's own style and
-transform. A line is hit within half its `lineWidth` plus `tolerance`; a filled shape inside
-it. Use [`Drawing.pointOf`](#drawingpointof) to get the point from a pointer event.
-
-#### `Drawing.paths`
-
-```ts
-readonly paths: readonly Path2D[];
-```
-
-The shapes as `Path2D`, bottom to top. The same array object until the drawing changes.
-
-A shape keeps its `Path2D` while its geometry is the same (moving and restyling keep it),
-so a `Path2D` holds the outline as it was added: read where the shape is now with
-[`Drawing.get`](#drawingget), which also tells how it is painted.
-A stroke that a tool is still drawing is not in it until the drag ends.
+**Throws:** `TypeError` if `listener` is not a function
 
 #### `Drawing.pointOf`
 
@@ -745,31 +803,39 @@ pointOf(event: Readonly<{
 
 Converts viewport coordinates (such as a `MouseEvent`, `PointerEvent`, `Touch`, or `{ clientX, clientY }`) to a point in the drawing's coordinates, through the zoom
 
+| Parameter | |
+| --- | --- |
+| `event` | The event, touch or object that has the `clientX` and `clientY` of the point. |
+
+**Returns:** The point in the drawing's coordinates
+
 #### `Drawing.preview`
 
 ```ts
-preview(shape: ShapeInput, style?: PathStyle): void;
+preview(shape: ShapeDraft): void;
 preview(shape: null): void;
 ```
 
-Shows one shape on top without adding it (no `paths`, no undo step, no `"change"` event).
-The next `preview`, `add`, `preview(null)` or `cancel()` replaces it.
-
-It is the draft of a tool of your own; see [`Tool`](#tool).
+Shows one shape on top without adding it (not in `shapes`, no undo step, no call of
+[`Drawing.onChange`](#drawingonchange)): the draft of a tool of your own while it is dragged (see
+[`Tool`](#tool)). The next `preview`, `preview(null)` or `cancel()` replaces it.
 
 | Parameter | |
 | --- | --- |
-| `shape` | What to draw, as for [`Drawing.add`](#drawingadd) (see [`ShapeInput`](#shapeinput)). A `Path2D` object cannot be passed in. `null` clears the preview. |
-| `style` | Canvas property names, as for [`Drawing.add`](#drawingadd). |
+| `shape` | What to draw ([`ShapeDraft`](#shapedraft)): `d`, and any of `style` and `transform`, as for a new shape of [`Drawing.update`](#drawingupdate) but with no `id`. `z`, `hidden` and `locked` are not read. |
 
-**Returns:** Nothing: a preview is not a shape, so there is no `Path2D` to return.
+**Returns:** Nothing: a preview is not a shape, so it has no id.
 
 **Throws:**
 
-- An error that `isValidationError` recognizes, for invalid path data or style.
-- `TypeError` if `shape` is neither a string, a function nor `null`
+- An error that `isValidationError` recognizes, for invalid path data, style or transform.
+- `TypeError` if `shape` is neither an object with a `d` nor `null`
 
 Clears the preview. Does nothing if there is none
+
+| Parameter | |
+| --- | --- |
+| `shape` | `null`, to clear the preview. |
 
 #### `Drawing.redo`
 
@@ -790,92 +856,85 @@ Redraws now. Needed only when something `beforeDraw` or `afterDraw` reads has ch
 #### `Drawing.remove`
 
 ```ts
-remove(path: Path2D): boolean;
+remove(ids: readonly string[]): string[];
 ```
 
-Removes the shape of `path`, as one undo step. Returns `false` if it is not in the drawing
+Removes the shapes with these ids, as one undo step, with one call of [`Drawing.onChange`](#drawingonchange).
 
-#### `Drawing.removeEventListener`
-
+It needs nothing else to be called first: a shape is removed whether or not it is selected,
+and the tool and a preview stay as they are (a removed shape leaves the selection). It is one
+undo step of its own, also while a tool is pressed, and `undo()` brings the shapes back with
+the same ids and the same place in the stack.
 ```ts
-removeEventListener(type: "change", listener: (event: Event) => void, options?: boolean | EventListenerOptions): void;
-removeEventListener(type: "select", listener: (event: Event) => void, options?: boolean | EventListenerOptions): void;
-removeEventListener(type: "zoom", listener: (event: Event) => void, options?: boolean | EventListenerOptions): void;
-removeEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions): void;
+drawing.remove([id]);
+drawing.remove(drawing.shapes.map((shape) => shape.id)); // every shape
 ```
-
-Removes a `"change"` listener added with [`Drawing.addEventListener`](#drawingaddeventlistener)
-
-Removes a `"select"` listener added with [`Drawing.addEventListener`](#drawingaddeventlistener)
-
-Removes a `"zoom"` listener added with [`Drawing.addEventListener`](#drawingaddeventlistener)
-
-The `removeEventListener` of `EventTarget`, for any other event type
-
-#### `Drawing.reorder`
-
-```ts
-reorder(path: Path2D, index: number): boolean;
-```
-
-Moves a shape to another place in `paths`, as one undo step. The shape keeps its `Path2D`.
-If it is already there, nothing happens: no undo step and no `"change"` event.
 
 | Parameter | |
 | --- | --- |
-| `path` | The `Path2D` of the shape, from `paths`, `add` or `pathAt`. |
-| `index` | Where it goes in `paths`: `0` is the bottom, `paths.length - 1` the top. A number out of that range goes to the nearest end. |
+| `ids` | The ids of the shapes to remove, in any order. |
 
-**Returns:** `true` if the shape is in the drawing (also when it did not have to move), `false` if it is not
+**Returns:** The ids of the shapes removed. An id that no shape in the drawing has is left out, and
+a call that removes nothing makes no undo step and no call of `onChange`
 
-#### `Drawing.resetView`
-
-```ts
-resetView(): void;
-```
-
-Puts the view back where it starts: zoom 1, scrolled to the left and top (a drawing smaller
-than the view is in the middle with [`DrawOptions.panMargin`](#drawoptionspanmargin)). It fires a `"zoom"` event
-if the zoom or the place changed. With `panMargin`, the view then follows the canvas again
-until it is zoomed or scrolled.
+**Throws:** `TypeError`, and removes nothing, if `ids` is not an array of strings
 
 #### `Drawing.select`
 
 ```ts
-select(path: Path2D | null): boolean;
+select(ids: readonly string[]): boolean;
 ```
 
-Selects a shape, or nothing with `null`. Nothing is written: no undo step and no `"change"`
-event. A `"select"` event fires if `selected` changed.
+Selects these shapes and no others; `[]` selects nothing. It changes only the selection:
+nothing is written, no undo step is made, and no other member needs it to have been called.
+[`Drawing.onChange`](#drawingonchange) gets `selection: true` if the selection changed.
+
+An id that cannot be selected is left out, and the others are selected: an id that no shape
+in the drawing has, and the id of a hidden or locked shape. An id named twice counts once.
 
 | Parameter | |
 | --- | --- |
-| `path` | The `Path2D` of the shape, from `paths`, `add` or `pathAt`, or `null`. |
+| `ids` | The ids of the shapes, in any order. |
 
-**Returns:** `false`, and the selection stays as it was, if `path` is not in the drawing, or if
-its shape is hidden or locked
+**Returns:** `true` if every id was selected, `false` if some were left out
 
-#### `Drawing.selected`
+**Throws:** `TypeError` if `ids` is not an array of strings
+
+#### `Drawing.selection`
 
 ```ts
-readonly selected: Path2D | null;
+readonly selection: ShapeSelection;
 ```
 
-The selected shape, as the `Path2D` it has now, or `null`. [`moveTool`](#movetool) and
-[`editTool`](#edittool) select the shape that is pressed, and [`Drawing.select`](#drawingselect) selects one from
-your code.
+The selected shapes: their ids, the shapes themselves and the box around them. Read it to
+show the selection. [`moveTool`](#movetool) and [`editTool`](#edittool) select the shapes that are pressed,
+and [`Drawing.select`](#drawingselect) selects from your code.
 
-The selection belongs to the drawing, not to the tool, and stays when you change the tool. It
-becomes `null` when the shape is removed, hidden or locked. [`moveTool`](#movetool) and
-[`editTool`](#edittool) draw a dashed frame around the selected shape; with another tool, or none,
-nothing marks it, so mark it your own way (see [`DrawOptions.afterDraw`](#drawoptionsafterdraw)). A `Path2D` holds
-the outline as it was added and does not change when the shape is moved: apply
-[`PathInfo.transform`](#pathinfo) before you draw or hit-test it on your own context.
+No other member reads it: [`Drawing.update`](#drawingupdate) and the others take the ids they act on, so a
+shape can be changed whether or not it is selected.
 
-Read it when you need it instead of keeping the `Path2D`: when `editTool` moves, adds or
-removes a point of the shape, the shape gets a new `Path2D` (and `undo()` gives it the old one
-back), and `selected` is always the one that is in `paths`. It is `null` once the shape is
-removed (`remove`, `clear`, an undo of its `add`). Changing the tool keeps the selection
+The selection belongs to the drawing, not to the tool, and stays when you change the tool. A
+shape leaves it when it is removed, hidden or locked; the other shapes stay selected. It is
+not saved, not sent and not an undo step, so it is not a property of [`ShapeData`](#shapedata).
+[`moveTool`](#movetool) and [`editTool`](#edittool) draw a dashed frame around it; with another tool, or
+none, nothing marks it, so mark it your own way (see [`DrawOptions.afterDraw`](#drawoptionsafterdraw)).
+
+#### `Drawing.shapes`
+
+```ts
+readonly shapes: readonly ShapeData[];
+```
+
+Every shape of the drawing, bottom to top: what is drawn, as plain JSON ([`ShapeData`](#shapedata)).
+Read it to show the shapes in your own way (a list of layers: `[...shapes].reverse()` is top
+to bottom), to tell whether the drawing is empty (`shapes.length === 0`), and to download or
+send the whole drawing.
+
+The order is the order of `z`: the place of a shape in the stack is its `z`, not its index
+here, so moving a shape changes its own `z` alone, and a list needs no sort. It is the same
+array until the drawing changes, and a shape that did not change is the same object in the
+next array. A line that a tool is still drawing is not in it until the drag ends. To read the
+shapes you name, use [`Drawing.getByIds`](#drawinggetbyids); what is selected is [`Drawing.selection`](#drawingselection).
 
 #### `Drawing.toBlob`
 
@@ -894,13 +953,15 @@ as [`DrawOptions.beforeDraw`](#drawoptionsbeforedraw) to `beforeDraw` here.
 | --- | --- |
 | `options` | The names follow `canvas.toBlob`. `type`: the image format (a MIME type; default `"image/png"`; a format the browser cannot produce falls back to PNG). `quality`: 0 to 1, for lossy formats such as JPEG and WebP. `scale`: the pixel scale factor (default 1); the image is the drawing's width and height × `scale` pixels. `beforeDraw`: called after the background and before the shapes, as on the screen. |
 
+**Returns:** A promise of the image, a `Blob`
+
 #### `Drawing.toJSON`
 
 ```ts
 toJSON(): DrawingData;
 ```
 
-The drawing as plain data, for saving: the size, the background and the shapes in `paths`.
+The drawing as plain data, for saving: the size, the background and the shapes.
 A stroke that a tool is still drawing, the preview and the undo history are not in it.
 `JSON.stringify(drawing)` calls this, so that one call gives the text to keep. To continue
 from it, pass it as the `data` option of `draw`.
@@ -931,6 +992,8 @@ cannot be loaded back into a drawing: to edit a drawing again later, save it wit
 | --- | --- |
 | `options` | `precision`: the number of decimal places for numbers (0 to 20, default 6); path data is written as is, without rounding. |
 
+**Returns:** The SVG text of the drawing
+
 #### `Drawing.undo`
 
 ```ts
@@ -939,80 +1002,73 @@ undo(): void;
 
 Undoes the last step. Does nothing if there is nothing to undo.
 
-One drag of a tool, [`Drawing.add`](#drawingadd), [`Drawing.remove`](#drawingremove), [`Drawing.clear`](#drawingclear),
-[`Drawing.update`](#drawingupdate) and [`Drawing.reorder`](#drawingreorder) are each one undo step; 200 steps are kept
-unless [`DrawOptions.historyLimit`](#drawoptionshistorylimit) says otherwise. Undo brings back what Clear removed,
-with the same `Path2D` objects. The canvas is redrawn at most once per animation frame, so call
+One drag of a tool, one [`Drawing.update`](#drawingupdate) and one [`Drawing.remove`](#drawingremove) are each one undo
+step, however many shapes they change; 200 steps are kept unless
+[`DrawOptions.historyLimit`](#drawoptionshistorylimit) says otherwise. Undo brings back what was removed, with the
+same ids. The canvas is redrawn at most once per animation frame, so call
 [`Drawing.redraw`](#drawingredraw) right after if you read pixels at once.
 
 #### `Drawing.update`
 
 ```ts
-update(path: Path2D, changes: PathUpdate): Path2D | undefined;
+update(shapes: readonly ShapeUpdate[]): void;
 ```
 
-Changes a shape, as one undo step. Only what `changes` names changes, and if the shape
-already is as asked, nothing happens: no undo step and no `"change"` event.
+Writes shapes by id, as one undo step, with one call of [`Drawing.onChange`](#drawingonchange): each item
+is merged into the shape with its `id`, or added as a new shape if no shape has that id yet.
+The items are the shapes as you want them: each one is a [`ShapeData`](#shapedata) with only the
+properties to change. To remove shapes, use [`Drawing.remove`](#drawingremove).
 
-Use it to recolor or restyle a shape that is already there. What can change:
+- The shape with the item's `id` gets the properties the item names, and keeps the others.
+ A [`ShapeData`](#shapedata) can be passed as it is.
+- If no shape has the `id`, a new shape is added with it: on top unless the item has a `z`,
+ not hidden and not locked unless it says so, and with no `transform` unless it has one. It
+ needs `d`. You choose the id: any string of 1 to 64 letters, digits, `_` or `-` that no
+ other shape has, such as `crypto.randomUUID()`. The shapes a tool draws get an id that the
+ drawing makes.
+- `z` moves a shape in the stack: `{ above: id }` or `{ below: id }`.
 
-- `style` is laid over the style the shape has: the properties it names are replaced and the
- others stay (a pen stroke keeps its `lineCap` and `lineJoin` when you change only its
- `strokeStyle`). A property set to `undefined` is removed, so `{ style: { fillStyle:
- undefined } }` takes the fill away. A `lineWidth` replaces the width the pen pressure made.
-- `transform` moves and resizes the shape: it replaces where the shape is drawn (the
- `transform` of [`Drawing.get`](#drawingget)). It is a scale, the same across and down, and a move:
- `{ a: 2, d: 2, e: 10, f: 0 }` or `new DOMMatrix().translate(10, 0).scale(2)`; `b` and `c`
- are 0. The line width grows and shrinks with the shape.
-- `hidden` and `locked` hide or lock the shape, or show or unlock it. A hidden shape is not
- drawn and is not in `toSVG` and `toBlob`. A locked shape is drawn. Neither is found by
- `pathAt`, touched by a tool (an eraser goes over it) or selected by [`Drawing.select`](#drawingselect);
- if the selected shape gets hidden or locked, the selection is cleared. Both stay in `paths`
- and in `toJSON`, and `remove` and `clear` still remove them.
-- `shape` gives the shape new geometry: SVG path data, or a function that draws on the
- `CanvasPath` it is given (see [`ShapeInput`](#shapeinput)). The shape keeps its place in `paths`, its
- style and its flags, and gets a new `Path2D` (returned; `selected` follows it, with a
- `"select"` event). Its move or resize is cleared, since `shape` says where it is drawn; a
- resized shape keeps its look, because the scale is multiplied into its `lineWidth` and
- `lineDash`. A pen stroke becomes a path: its pressure is gone. `undo()` gives back the old
- shape with its old `Path2D`. Path data that is the `d` of [`Drawing.get`](#drawingget) (or, for an
- unmoved path, the path data it has) changes nothing. With `shape`, the `style` and the
- `transform` of the same call apply to the new geometry.
-
-Without `shape`, the geometry does not change, so the shape keeps its place in `paths` and
-its `Path2D`. A style that [`Drawing.add`](#drawingadd) would reject throws the same error and changes
-nothing. To build the new value from the old one, read it with [`Drawing.get`](#drawingget) first.
+It needs nothing else to be called first, and changes nothing but the shapes it names: a shape
+changes whether or not it is selected, and the selection, the tool and a preview stay as they
+are. It is one undo step of its own, also while a tool is pressed. The items are written in
+their order, so an item can name a shape that an earlier one added or moved. If a shape
+already is as asked, nothing happens for it, and a call that changes nothing makes no undo
+step and no call of `onChange`.
+```ts
+const id = crypto.randomUUID();
+drawing.update([{ id, d: "M10 10h80v60h-80z", style: { strokeStyle: "#000" } }]); // adds it
+drawing.update([{ id, style: { fillStyle: "red" } }, { id: otherId, style: { fillStyle: "red" } }]);
+drawing.update([{ id, transform: [1, 0, 0, 1, 40, 0] }]);
+drawing.update([{ id, z: { below: otherId } }]);
+```
 
 | Parameter | |
 | --- | --- |
-| `path` | The `Path2D` of the shape, from `paths`, `add` or `pathAt`. |
-| `changes` | What to change: any of `style`, `transform`, `hidden`, `locked` and `shape`. |
-
-**Returns:** The `Path2D` the shape has now: `path` itself, or a new one when `shape` changed the
-geometry. `undefined`, with nothing written, if `path` is not in the drawing (or, with
-`shape`, if its shape has no path data)
+| `shapes` | The shapes to write, each with its `id`. |
 
 **Throws:**
 
-- An error that `isValidationError` recognizes, and writes nothing, if a property of
-  `style` is unknown or a value is out of range, or if the path data of `shape` is invalid (its
-  message says at which character and why, and `issues` has the same)
-- `RangeError`, and writes nothing, for a `transform` that is not finite, or that flips,
-  skews, rotates or stretches the shape
-- `TypeError` if `shape` is neither a string nor a function
+- An error that `isValidationError` recognizes (its `name` is `"ValidationError"`), and
+  writes nothing, if an id, a path data, a style or a `z` string is invalid. Its message names
+  the item (such as `shapes[1]`) and says what is wrong, and its `issues` have the same for code
+  (for path data, the `offset` of the character)
+- `RangeError`, and writes nothing, for a `transform` with a number that is not finite,
+  or a `z` of `{ above }` or `{ below }` that names no shape in the drawing
+- `TypeError`, and writes nothing, if `shapes` is not an array of objects, an item has
+  no `id`, an item for a shape that is not in the drawing has no `d`, or a property has another
+  type than [`ShapeProps`](#shapeprops) gives it (a `d` that is neither a string nor a function, such as
+  a `Path2D`; a `style` that is not an object; a `transform` that is not 6 numbers; a `z` of
+  another form; a `hidden` or `locked` that is not a boolean). Its message names the item too
 
-#### `Drawing.watch`
+#### `Drawing.view`
 
 ```ts
-watch(listener: () => void): () => void;
+readonly view: CanvasView;
 ```
 
-Calls `listener` now, and again after every change to the drawing (the same moments as the `"change"` event).
-Returns a function that stops the calls.
-
-Use it to keep your UI in step with the drawing, for example the `disabled` state of an Undo
-button. It is the `"change"` event plus one call at the start, so the buttons are right from
-the first moment, with nothing to add to the HTML.
+How the canvas shows the drawing now: the fit, the zoom and the largest zoom. Read it to show
+the zoom (`` `${Math.round(drawing.view.zoom * 100)}%` ``) or to disable a button at the
+largest zoom. Change it with [`Drawing.changeCanvas`](#drawingchangecanvas).
 
 #### `Drawing.width`
 
@@ -1022,38 +1078,20 @@ readonly width: number;
 
 The width of the drawing, in drawing units
 
-#### `Drawing.zoom`
+### `DrawingChange`
 
 ```ts
-zoom: number;
+interface DrawingChange { … }
 ```
 
-How much the canvas is zoomed in: 1 (the default) uses the scale of [`Drawing.fit`](#drawingfit),
-up to [`Drawing.maxZoom`](#drawingmaxzoom) (8 by default). A finite number out of that
-range goes to the nearest end. Setting it zooms around the middle of the view.
-It is only the view: it is not in `toJSON`, `toSVG` or `toBlob`, and makes no undo step and
-no `"change"` event (a `"zoom"` event instead). Lines keep their width in drawing units, so
-they look thicker zoomed in.
+What changed, for the listener of [`Drawing.onChange`](#drawingonchange): the shapes, the selection and the
+view, as they were changed on this drawing (by the person at it, or by your code).
 
-**Throws:**
-
-- `TypeError` when set to something that is not a number
-- `RangeError` when set to `NaN` or an infinite number
-
-#### `Drawing.zoomAt`
-
-```ts
-zoomAt(zoom: number, x: number, y: number): void;
-```
-
-Zooms so that the drawing point (`x`, `y`) stays at the same place on the canvas, as far as
-the view can go: it never shows anything outside the drawing, unless
-[`DrawOptions.panMargin`](#drawoptionspanmargin) lets it.
-
-**Throws:**
-
-- `TypeError` if `zoom`, `x` or `y` is not a number
-- `RangeError` if `zoom`, `x` or `y` is not a finite number
+| Member | Type | |
+| --- | --- | --- |
+| `selection` | `boolean` | `true` if the selection changed (which shapes are selected, or a selected shape): read [`Drawing.selection`](#drawingselection) again |
+| `shapes` | `ShapeChanges` | The shapes that changed, by id: a shape that was added or changed, whole, or `null` for one that is gone. Empty when no shape changed. Save them, or send them to the other copies of the drawing |
+| `view` | `boolean` | `true` if the zoom, the fit or the scrolled place of the view changed: read [`Drawing.view`](#drawingview) again |
 
 ### `DrawingData`
 
@@ -1068,8 +1106,9 @@ takes.
 
 `JSON.stringify(drawing)` gives the drawing as text (it calls `toJSON()`), and `data` starts a
 drawing from it again. Keep it wherever text goes: `localStorage`, a file, a database. To save
-after every change, listen for the `"change"` event, and skip it while [`Drawing.active`](#drawingactive) is
-`true`: a stroke that is still being drawn is saved when it ends.
+after every change, save in [`Drawing.onChange`](#drawingonchange) when a shape changed
+(`Object.keys(change.shapes).length > 0`): a stroke that is still being drawn comes when it ends,
+and a change of the selection or the view alone has no shapes.
 
 It is plain JSON (`JSON.stringify` and `JSON.parse` keep all of it) with a `schema` number, the
 number of the format. It holds the size, the background and every shape, each with its style, its
@@ -1083,7 +1122,8 @@ build or edit one yourself; more may be added inside it. Only `schema` is part o
 
 Data saved by one version of path2draw is read by every later version: when the format changes,
 `schema` goes up, and the older numbers are still read. An older version is not promised to read
-data from a newer one.
+data from a newer one. A pen line kept as points (`"stroke"`) by an earlier version is read as
+the path the pen writes now: its points become path data, and its pressures are dropped.
 
 Data you do not trust can be passed in. `draw` checks all of it before it touches the canvas, and
 throws a [`ValidationError`](#validationerror) if something is wrong. Loading runs no code and puts no string
@@ -1113,12 +1153,16 @@ Called after each redraw with a context in drawing coordinates. Use it for overl
 eraser cursor or a selection outline. Only the canvas shows it; it is not in `toJSON`, `toSVG`
 or `toBlob`.
 
-To outline the selected shape in your own way (for example with `moveTool({ frame: false })`),
-keep [`Drawing.selected`](#drawingselected) in a variable from the `"select"` event, because this function
-first runs inside `draw`, before the drawing has its value. Then read [`Drawing.get`](#drawingget) for
-it, apply its `transform` with `ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f)`, and call
-`ctx.stroke(path)`. It runs after every redraw, so the outline follows the shape while it is
-dragged.
+To outline the selected shapes in your own way (for example with `moveTool({ frame: false })`),
+read [`Drawing.selection`](#drawingselection) here. This function first runs inside `draw`, before `draw`
+returns, so keep the drawing in a `let` and draw nothing while it is unset. Then, for each of
+the selected `shapes`, apply its `transform` with `ctx.transform(...transform)` if there is
+one, and call `ctx.stroke(new Path2D(d))`. It runs after every redraw, so the outline follows
+a shape while it is dragged.
+
+| Parameter | |
+| --- | --- |
+| `ctx` | The context to draw on, in drawing coordinates. |
 
 #### `DrawOptions.background`
 
@@ -1143,6 +1187,10 @@ together. Only the canvas shows it; it is not in `toJSON`, `toSVG` or `toBlob`. 
 picture in the image too, pass the same function to [`ToBlobOptions.beforeDraw`](#tobloboptionsbeforedraw). The
 drawing app does this for you with [`DrawingAppOptions.backgroundImage`](path2draw-ui.md#drawingappoptions). Call
 [`Drawing.redraw`](#drawingredraw) when what it reads changed.
+
+| Parameter | |
+| --- | --- |
+| `ctx` | The context to draw on, in drawing coordinates. |
 
 #### `DrawOptions.color`
 
@@ -1186,7 +1234,7 @@ fit?: "contain" | "width" | {
   };
 ```
 
-How the drawing fits the canvas at zoom 1, as for [`Drawing.fit`](#drawingfit). Default `"contain"`
+How the drawing fits the canvas at zoom 1, as for the `fit` of [`CanvasChange`](#canvaschange). Default `"contain"`
 
 #### `DrawOptions.height`
 
@@ -1202,7 +1250,7 @@ The height of the drawing, in drawing units. Default: the canvas's CSS height wh
 historyLimit?: number;
 ```
 
-The number of undo steps kept (an integer of 0 or more). Default 200. One drag, `add`, `remove`, `clear`, `update` and `reorder` are each one step
+The number of undo steps kept (an integer of 0 or more). Default 200. One drag, one `update` and one `remove` are each one step
 
 #### `DrawOptions.lineWidth`
 
@@ -1226,7 +1274,7 @@ Upper limit for `devicePixelRatio` when sizing the canvas bitmap (a positive fin
 maxZoom?: number;
 ```
 
-The largest zoom `drawing.zoom` and `drawing.zoomAt` allow (a finite number of at least 1).
+The largest zoom [`Drawing.changeCanvas`](#drawingchangecanvas) allows (a finite number of at least 1).
 Default 8, or `zoomGestures({ max })` if that is larger and `maxZoom` is omitted
 
 #### `DrawOptions.panMargin`
@@ -1244,17 +1292,17 @@ desk, with `fit: { width }`. With a number, on each axis:
 
 - A drawing smaller than the view starts in the middle of the canvas instead of at the left or
  top (also with 0).
-- [`Drawing.panBy`](#drawingpanby), [`Drawing.zoomAt`](#drawingzoomat), two fingers, and a drag with the middle
- button or with Space held down may move the view past each edge of the drawing by this
- fraction of the view or of the drawing, whichever is shorter. With 0.5, an edge of the
- drawing can come to the middle of the canvas and no further, so part of the drawing is
+- [`Drawing.changeCanvas`](#drawingchangecanvas) (`scrollBy`, and `zoom` with `at`), two fingers, and a drag with
+ the middle button or with Space held down may move the view past each edge of the drawing
+ by this fraction of the view or of the drawing, whichever is shorter. With 0.5, an edge of
+ the drawing can come to the middle of the canvas and no further, so part of the drawing is
  always in view. With 0, a drawing smaller than the view stays in the middle.
 - The wheel of [`zoomGestures`](#zoomgestures) still stops at the edges of the drawing.
 
 Until the view is zoomed or scrolled, it follows the canvas: when the canvas is resized or
-[`Drawing.fit`](#drawingfit) is set, the drawing is put back where it starts (in the middle, when it is
-smaller). [`Drawing.resetView`](#drawingresetview) goes back to that state. Nothing is drawn outside the
-drawing but the frame and the handles of the selected shape.
+the fit is changed, the drawing is put back where it starts (in the middle, when it is
+smaller). `changeCanvas({ reset: true })` goes back to that state. Nothing is drawn outside the
+drawing but the frame and the handles of the selection.
 
 #### `DrawOptions.tool`
 
@@ -1280,7 +1328,7 @@ zoom?: ZoomGestures | null;
 ```
 
 Gestures that zoom and scroll the view: pass `zoomGestures()` for Ctrl or ⌘ + wheel, a pinch
-and two-finger scrolling. Default: none (`drawing.zoom` still works)
+and two-finger scrolling. Default: none (`drawing.changeCanvas` still works)
 
 ### `EditToolOptions`
 
@@ -1290,34 +1338,10 @@ interface EditToolOptions { … }
 
 What `editTool` takes. Every option has a default, so `editTool()` works.
 
-#### `EditToolOptions.color`
-
-```ts
-color?: string;
-```
-
-The color of the point handles, control points, chosen segments and the dashed frame around
-the selected shape (a CSS color). Unlike `moveTool`'s `frame`, it cannot be turned off
-because the handles are required to edit points. Default `"#2563eb"`
-
-#### `EditToolOptions.onSelect`
-
-```ts
-onSelect?(selected: Path2D | null): void;
-```
-
-Called with the `Path2D` of the selected shape (the one in `drawing.paths`): on each press
-that selects a shape or, with `null`, nothing, and again after a point was moved, added or
-removed, because the shape has a new `Path2D` then. `drawing.selected` is the same value, also
-after an undo.
-
-#### `EditToolOptions.tolerance`
-
-```ts
-tolerance?: number | ((event: PointerEvent) => number);
-```
-
-How far from a shape a press still selects it (drawing units). A function gets the pointer event of the press (`pointerType`, `pressure`), so it can make the range larger for touch. Default 4
+| Member | Type | |
+| --- | --- | --- |
+| `color?` | `string` | The color of the point handles, control points, chosen segments and the dashed frame around the selected shape (a CSS color). Unlike `moveTool`'s `frame`, it cannot be turned off because the handles are required to edit points. Default `"#2563eb"` |
+| `tolerance?` | `number \| ((event: PointerEvent) => number)` | How far from a shape a press still selects it (drawing units). A function gets the pointer event of the press (`pointerType`, `pressure`), so it can make the range larger for touch. Default 4 |
 
 ### `EraserToolOptions`
 
@@ -1355,60 +1379,11 @@ interface MoveToolOptions { … }
 
 What `moveTool` takes.
 
-#### `MoveToolOptions.frame`
-
-```ts
-frame?: string | false;
-```
-
-The color of the dashed frame the tool draws around the selected shape (a CSS color), or
-`false` for no frame, when you show the selection yourself. Unlike `editTool`'s `color`
-(which also colors the point handles and cannot be turned off), `frame` controls only the
-selection outline. Default `"#2563eb"`
-
-#### `MoveToolOptions.onSelect`
-
-```ts
-onSelect?(selected: Path2D | null): void;
-```
-
-Called on each press with the `Path2D` of the picked shape (the one in `drawing.paths`), or `null` when the press hit nothing.
-Keep it to remove the shape (`drawing.remove`) or to outline it (the `transform` of `drawing.get`).
-`drawing.selected` is the same shape afterwards.
-
-#### `MoveToolOptions.resize`
-
-```ts
-resize?: boolean;
-```
-
-`false` leaves out the handles at the corners of the selected shape that resize it, and the
-two-finger resize of `zoomGestures`. Default `true`
-
-#### `MoveToolOptions.tolerance`
-
-```ts
-tolerance?: number | ((event: PointerEvent) => number);
-```
-
-How far from a shape still counts as a hit (drawing units). A function gets the pointer event of the press (`pointerType`, `pressure`), so it can make the range larger for touch. Default 4
-
-### `PathInfo`
-
-```ts
-interface PathInfo { … }
-```
-
-What [`Drawing.get`](#drawingget) returns for a shape in the drawing.
-
 | Member | Type | |
 | --- | --- | --- |
-| `bounds` | `DOMRectReadOnly \| null` | The bounding box of the shape as the canvas shows it, in drawing units, with `transform` applied (a new `DOMRectReadOnly`). It follows the curve itself and leaves out the width of the line. `null` if the shape has no drawing commands. |
-| `d` | `string \| undefined` | The SVG path data as the canvas shows it, or `undefined` if the shape has none. |
-| `hidden` | `boolean` | `true` if the shape is hidden. |
-| `locked` | `boolean` | `true` if the shape is locked. |
-| `style` | `PathStyle` | How the shape is painted (a copy; changing it does not change the shape). |
-| `transform` | `DOMMatrix` | Where the shape is now (a new `DOMMatrix`; changing it does not change the shape). |
+| `frame?` | `string \| false` | The color of the dashed frame the tool draws around the selection (a CSS color), or `false` for no frame, when you show the selection yourself. Unlike `editTool`'s `color` (which also colors the point handles and cannot be turned off), `frame` controls only the selection outline. Default `"#2563eb"` |
+| `resize?` | `boolean` | `false` leaves out the handles at the corners of the selected shape that resize it, and the two-finger resize of `zoomGestures`. Default `true` |
+| `tolerance?` | `number \| ((event: PointerEvent) => number)` | How far from a shape still counts as a hit (drawing units). A function gets the pointer event of the press (`pointerType`, `pressure`), so it can make the range larger for touch. Default 4 |
 
 ### `PathStyle`
 
@@ -1423,7 +1398,7 @@ what `setLineDash` takes, `fillRule` what `fill` takes).
 
 A shape with neither `fillStyle` nor `strokeStyle` draws nothing and cannot be hit.
 
-[`Drawing.add`](#drawingadd), [`Drawing.preview`](#drawingpreview) and [`Drawing.update`](#drawingupdate) take an object literal
+[`Drawing.update`](#drawingupdate) and [`Drawing.preview`](#drawingpreview) take an object literal
 without this type. Name the type when you keep a style in a variable, because TypeScript widens
 `lineCap: "round"` to `string`, and those methods reject it: `const style: PathStyle = { lineCap:
 "round" }`, or `{ lineCap: "round" } satisfies PathStyle`.
@@ -1441,22 +1416,6 @@ without this type. Name the type when you keep a style in a variable, because Ty
 | `miterLimit?` | `number` | How far a `"miter"` corner may extend before it is cut off. Default 10 |
 | `strokeStyle?` | `string` | The line color (a CSS color). Without it the outline is not drawn |
 
-### `PathUpdate`
-
-```ts
-interface PathUpdate { … }
-```
-
-What [`Drawing.update`](#drawingupdate) takes to change a shape.
-
-| Member | Type | |
-| --- | --- | --- |
-| `hidden?` | `boolean` | Hide (`true`) or show (`false`) the shape. |
-| `locked?` | `boolean` | Lock (`true`) or unlock (`false`) the shape. |
-| `shape?` | `ShapeInput` | New geometry for the shape (creates a new `Path2D`). |
-| `style?` | `PathStyle` | Style properties laid over the shape's current style (`undefined` removes a property). |
-| `transform?` | `DOMMatrix2DInit` | New uniform scale and translation (`a === d > 0`, `b === c === 0`). |
-
 ### `PenToolOptions`
 
 ```ts
@@ -1471,20 +1430,99 @@ What `penTool` takes. Every option has a default, so `penTool()` works.
 | `minDistance?` | `number` | Points closer than this to the previous one are skipped (drawing units). Default 0.75 |
 | `strokeStyle?` | `string` | The line color (a CSS color). Default: `drawing.color` when a line starts |
 
-### `ShapeInput`
+### `ShapeChanges`
 
 ```ts
-type ShapeInput = string | ((path: CanvasPath) => void);
+type ShapeChanges = Readonly<Record<string, ShapeData | null>>;
 ```
 
-SVG path data such as `"M0 0L10 10"`, or a function that draws on a `CanvasPath`. Not a `Path2D`.
+Shapes by id, to carry changes between copies of a drawing: a [`ShapeData`](#shapedata) for a shape as
+it is now, `null` for one that is gone; a shape not named did not change. Plain JSON.
+[`DrawingChange.shapes`](#drawingchange) is one.
 
-Path data is a string with absolute or relative commands. A `Path2D` object is not a shape: the
-methods that take one throw `TypeError` for anything that is not a string or a function.
+### `ShapeData`
 
-The function is called once with a `CanvasPath` and draws on it (`moveTo`, `lineTo`, `arc`,
-`ellipse`, `arcTo`, `roundRect`, `rect`, `bezierCurveTo`, …; `Path2D` and a canvas context share
-these methods). This is what `add`, `preview` and `drawing.update` take.
+```ts
+interface ShapeData { … }
+```
+
+One shape, as plain JSON: how you read a shape, and (with the same property names) how you
+write one.
+
+You read it in [`Drawing.shapes`](#drawingshapes) (every shape), [`Drawing.getByIds`](#drawinggetbyids) (the shapes you
+name), [`ShapeSelection.shapes`](#shapeselection) (the selected ones) and [`DrawingChange.shapes`](#drawingchange) (the
+ones that changed), and write it with [`Drawing.update`](#drawingupdate). It holds what the saved data holds
+for a shape, so it can be saved or sent as it is. Every shape is SVG path data (a pen line too,
+once the pen is lifted), so no property says what kind of shape it is. The object is frozen, and
+stays the same object until the shape changes, so `===` tells what changed.
+
+| Member | Type | |
+| --- | --- | --- |
+| `d` | `string` | The SVG path data, before `transform` (a move or a resize is not in its numbers). `new Path2D(d)` draws or hit-tests it on a context of your own, after `transform` |
+| `hidden?` | `true` | `true` while the shape is hidden: not drawn, exported, hit or selected. Never `false` |
+| `id` | `string` | The id of the shape: what [`Drawing.update`](#drawingupdate), [`Drawing.remove`](#drawingremove), [`Drawing.getByIds`](#drawinggetbyids) and [`Drawing.select`](#drawingselect) take. You choose it when you add a shape with [`Drawing.update`](#drawingupdate) (`crypto.randomUUID()` fits); a tool's shape gets one the drawing makes. It stays the same while the shape is in the drawing, whatever changes, also through `undo()` and `redo()`. 1 to 64 letters, digits, `_` or `-` |
+| `locked?` | `true` | `true` while the shape is locked: drawn and exported, but not hit or selected. Never `false` |
+| `style` | `PathStyle` | How the shape is painted |
+| `transform?` | `readonly [number, number, number, number, number, number]` | Where the shape is drawn, as the `a, b, c, d, e, f` of a `DOMMatrix`; left out while it is drawn where its path data is. `ctx.transform(...transform)` applies it, and `new DOMMatrix(transform?.slice())` makes a `DOMMatrix` of it |
+| `z` | `string` | The place of the shape in the stack: shapes are drawn from the smallest `z` to the largest (as strings; the same `z` in the order of the ids). It is a key that sorts between the keys of the shapes around it, not a count, so moving a shape changes its own `z` alone. Move a shape with a `z` of `{ above: id }` or `{ below: id }` in [`Drawing.update`](#drawingupdate) |
+
+### `ShapeDraft`
+
+```ts
+interface ShapeDraft extends ShapeProps { … }
+```
+
+What [`Drawing.preview`](#drawingpreview) draws: a shape that is not in the drawing, so it has no `id`.
+
+| Member | Type | |
+| --- | --- | --- |
+| `d` | `string \| ((path: CanvasPath) => void)` | The path data to draw, or a function that draws it (see [`ShapeProps.d`](#shapeprops)) |
+
+### `ShapeProps`
+
+```ts
+interface ShapeProps { … }
+```
+
+The properties of a [`ShapeData`](#shapedata) that [`Drawing.update`](#drawingupdate) writes: the same names with
+the same meaning, each optional; only the ones named change. Each also takes a form easier to
+write than the one a [`ShapeData`](#shapedata) has.
+
+| Member | Type | |
+| --- | --- | --- |
+| `d?` | `string \| ((path: CanvasPath) => void)` | New path data, before `transform` (the shape keeps its transform unless the item gives one too). Or a function that draws on the `CanvasPath` it is given (`moveTo`, `arc`, `bezierCurveTo`, …), called once: the shape gets the path data of what it drew. Not a `Path2D` |
+| `hidden?` | `boolean` | Hide (`true`) or show (`false`) the shape |
+| `locked?` | `boolean` | Lock (`true`) or unlock (`false`) the shape |
+| `style?` | `PathStyle` | Laid over the current style: the properties named are replaced, the others stay, and one set to `undefined` is removed |
+| `transform?` | `readonly [number, number, number, number, number, number] \| DOMMatrix2DInit` | Where the shape is drawn: the 6 numbers of [`ShapeData`](#shapedata), or an object with `a` to `f` such as a `DOMMatrix`. Any finite numbers (move, resize, rotate, skew, flip; the line is transformed too). The identity is kept as no `transform` |
+| `z?` | `string \| { readonly above: string; } \| { readonly below: string; }` | The place in the stack. `{ above: id }` puts the shape just above the shape with that id, `{ below: id }` just below it: to move it one step, to the top or bottom, or to where a row of a list was dropped. A string is a `z` as [`ShapeData`](#shapedata) has it (a shape read elsewhere). Left out: a shape stays where it is, and a new shape goes on top |
+
+### `ShapeSelection`
+
+```ts
+interface ShapeSelection { … }
+```
+
+What is selected, for the parts of a UI that show or act on the selection: which shapes, the
+shapes themselves, and the box around them. [`Drawing.selection`](#drawingselection) has it.
+
+It is the same object until the selection or a selected shape changes, and
+[`Drawing.onChange`](#drawingonchange) then gets `selection: true`. It is not part of [`ShapeData`](#shapedata): it is
+not saved, sent or undone.
+
+Its `shapes` are the same objects as in [`Drawing.shapes`](#drawingshapes), except while a tool is pressed.
+Then they are the selected shapes as the canvas draws them: a shape that [`moveTool`](#movetool) or
+[`editTool`](#edittool) is moving, resizing or reshaping follows the pointer here (in its `transform` or
+its `d`, and in `bounds`), so an outline drawn in [`DrawOptions.afterDraw`](#drawoptionsafterdraw) follows it too.
+Following the pointer makes no call of `onChange`: [`Drawing.shapes`](#drawingshapes),
+[`Drawing.getByIds`](#drawinggetbyids) and [`Drawing.onChange`](#drawingonchange) get the change once, when the press ends,
+and a press that is cancelled puts the shapes back.
+
+| Member | Type | |
+| --- | --- | --- |
+| `bounds` | `DOMRectReadOnly \| null` | The box around the selected shapes as the canvas shows them (with their transforms; the curves, not the line widths), in drawing units: to resize the selection around its center, and to show the position and the size of the selected shape. `null` while nothing is selected. Worked out when it is read |
+| `ids` | `readonly string[]` | The ids of the selected shapes, bottom to top; empty while nothing is selected |
+| `shapes` | `readonly ShapeData[]` | The selected shapes, in the order of `ids`: to show their values, and to write a value made from each one's own (move each from where it is). While a tool is pressed, as they are drawn (see [`ShapeSelection`](#shapeselection)) |
 
 ### `ShapeToolOptions`
 
@@ -1501,6 +1539,20 @@ What `shapeTool` takes. Every option has a default, so `shapeTool()` works.
 | `minSize?` | `number` | Shapes smaller than this (both width and height) are dropped (drawing units). Default 2 |
 | `shape?` | `"rect" \| "roundRect" \| "ellipse"` | The shape to draw. Default `"rect"` |
 | `strokeStyle?` | `string` | The line color (a CSS color). Default: `drawing.color` when a shape starts |
+
+### `ShapeUpdate`
+
+```ts
+interface ShapeUpdate extends ShapeProps { … }
+```
+
+An item of [`Drawing.update`](#drawingupdate): the shape with this `id`, merged into the shape that has it,
+or added if none has it (then `d` is needed). A [`ShapeData`](#shapedata) fits as it is. To add a copy
+of a shape you read, give it a new `id` (and leave out its `z`, to put the copy on top).
+
+| Member | Type | |
+| --- | --- | --- |
+| `id` | `string` | The id of the shape to write: the shape that has it changes, or a new shape gets it. For a new shape, choose one that no other shape has (`crypto.randomUUID()` fits) |
 
 ### `ToBlobOptions`
 
@@ -1520,6 +1572,10 @@ Called after the background and before the shapes, with a context in drawing uni
 [`DrawOptions.beforeDraw`](#drawoptionsbeforedraw) is on the screen. Pass the same function to put the picture
 under the lines in the image too. The context is an `OffscreenCanvasRenderingContext2D` where
 the browser has `OffscreenCanvas`
+
+| Parameter | |
+| --- | --- |
+| `ctx` | The context to draw on, in drawing coordinates. |
 
 #### `ToBlobOptions.quality`
 
@@ -1583,10 +1639,11 @@ CSS pixels.
 
 A tool of your own is ordinary pointer code. Set `drawing.tool = null` so that no built-in tool
 reacts, listen to the canvas, convert each event with [`Drawing.pointOf`](#drawingpointof), show a draft with
-[`Drawing.preview`](#drawingpreview) on `pointermove` (it is not in `paths`, is not an undo step and fires no
-`"change"`), and finish with [`Drawing.add`](#drawingadd) on `pointerup`, which is one undo step and
-clears the preview. Call `canvas.setPointerCapture` on `pointerdown` so that the drag goes on
-outside the canvas. To put your own tool in the drawing app, see [`AppTool`](path2draw-ui.md#apptool).
+[`Drawing.preview`](#drawingpreview) on `pointermove` (it is not in `shapes`, is not an undo step and calls no
+`onChange`), and finish on `pointerup` with `preview(null)` and [`Drawing.update`](#drawingupdate) of an item
+with a new `id`, which adds the shape as one undo step. Call `canvas.setPointerCapture` on
+`pointerdown` so that the drag goes on outside the canvas. To put your own tool in the drawing
+app, see [`AppTool`](path2draw-ui.md#apptool).
 
 | Member | Type | |
 | --- | --- | --- |
@@ -1610,7 +1667,7 @@ What [`Drawing.toSVG`](#drawingtosvg) takes.
 class ValidationError extends Error
 ```
 
-Thrown by [`Drawing.add`](#drawingadd), [`Drawing.preview`](#drawingpreview), [`Drawing.update`](#drawingupdate) and [`draw`](#draw)
+Thrown by [`Drawing.update`](#drawingupdate), [`Drawing.preview`](#drawingpreview) and [`draw`](#draw)
 when path data, a style or saved drawing data fails validation. Its `issues` list every problem found.
 
 Nothing is written when it is thrown, and for `data` nothing is done to the canvas, so you can
@@ -1678,5 +1735,5 @@ What `zoomGestures` takes. Every option has a default, so `zoomGestures()` works
 
 | Member | Type | |
 | --- | --- | --- |
-| `max?` | `number` | The largest zoom the gestures go to. Default: `drawing.maxZoom` (8 unless `draw` was given another `maxZoom`) |
+| `max?` | `number` | The largest zoom the gestures go to. Default: `drawing.view.maxZoom` (8 unless `draw` was given another `maxZoom`) |
 | `pinchResizesSelection?` | `boolean` | Under `moveTool` or `editTool`, two fingers that both go down inside the frame of the selected shape resize the shape instead of zooming: it grows and shrinks around the point between them, as one undo step written when a finger lifts. `false` makes two fingers always zoom. Default `true` |

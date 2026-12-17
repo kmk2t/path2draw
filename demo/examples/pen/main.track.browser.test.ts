@@ -40,7 +40,7 @@ describe("the pointer on a drawing", () => {
     fire(canvas, "pointerdown", [100, 200], { button: 2, buttons: 2 });
     fire(canvas, "pointermove", [300, 200], { button: 2, buttons: 2 });
     fire(canvas, "pointerup", [300, 200], { button: 2 });
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
   });
 
   it("gives the point in drawing units, also when the canvas is shown smaller", () => {
@@ -81,7 +81,7 @@ describe("the pointer on a drawing", () => {
     move.getCoalescedEvents = () => [at([200, 300]), at([400, 100]), at([600, 300])];
     canvas.dispatchEvent(move);
     fire(canvas, "pointerup", [600, 300]);
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
     await frames();
     expect(inkAt(canvas, 400, 100, 6)).toBeGreaterThan(0);
   });
@@ -92,23 +92,23 @@ describe("the pointer on a drawing", () => {
     fire(canvas, "pointermove", [500, 100]);
     fire(canvas, "pointercancel", [500, 100]);
     fire(canvas, "pointerup", [500, 100]);
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
     expect(drawing.canUndo).toBe(false);
     fire(canvas, "pointerdown", [100, 200]);
     fire(canvas, "pointerup", [500, 200]);
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
   });
 
   it("pointerup ends the line", () => {
     const { canvas, drawing } = setup(lineTool());
     fire(canvas, "pointerdown", [100, 100]);
     fire(canvas, "pointermove", [500, 100]);
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
     fire(canvas, "pointerup", [500, 100]);
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
     fire(canvas, "pointermove", [700, 100]);
     fire(canvas, "pointerup", [700, 100]);
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
   });
 
   it("with a tool, a press is taken (no scrolling, no context menu); with none, it is left to the page", () => {
@@ -123,7 +123,7 @@ describe("the pointer on a drawing", () => {
     const press = fire(canvas, "pointerdown", [100, 100]);
     fire(canvas, "pointerup", [300, 100]);
     expect(press.defaultPrevented).toBe(false);
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
   });
 
   it("nothing is drawn after destroy", () => {
@@ -132,6 +132,6 @@ describe("the pointer on a drawing", () => {
     fire(canvas, "pointerdown", [100, 100]);
     fire(canvas, "pointermove", [500, 100]);
     fire(canvas, "pointerup", [500, 100]);
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
   });
 });

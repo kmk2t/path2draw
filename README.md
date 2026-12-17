@@ -1,6 +1,6 @@
 # path2draw
 
-Hand drawing on a `<canvas>`, with undo. Every shape is a `Path2D`. No dependencies.
+Hand drawing on a `<canvas>`, with undo. Every shape is SVG path data with an id. No dependencies.
 
 [![CI](https://github.com/kmk2t/path2draw/actions/workflows/ci.yml/badge.svg)](https://github.com/kmk2t/path2draw/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![npm](https://img.shields.io/npm/v/path2draw)](https://www.npmjs.com/package/path2draw)
 

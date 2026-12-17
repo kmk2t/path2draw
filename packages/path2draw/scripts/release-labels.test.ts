@@ -81,7 +81,7 @@ describe("directions", () => {
     const ways = directions(parseSurface(surface));
     const of = (key: string) => [...(ways.get(key) ?? [])].sort();
     expect(of("path2draw:DrawOptions")).toEqual(["in"]);
-    expect(of("path2draw:PathInfo")).toEqual(["out"]);
+    expect(of("path2draw:ShapeSelection")).toEqual(["out"]);
     expect(of("path2draw:Drawing")).toEqual(["out"]);
     expect(of("path2draw:DrawingData")).toEqual(["in", "out"]);
     expect(of("path2draw:Tool")).toEqual(["in", "out"]);
@@ -155,16 +155,16 @@ describe("the library", () => {
       ["path2draw:draw(3) param mode: string"],
       [`-${fitOption}`, 'path2draw:DrawOptions.fit property?: "contain"'],
       [
-        "-path2draw:PathInfo.hidden property readonly: boolean",
-        'path2draw:PathInfo.hidden property readonly: boolean | "partly"',
+        "-path2draw:ShapeSelection.bounds property readonly: DOMRectReadOnly | null",
+        "path2draw:ShapeSelection.bounds property readonly: DOMRectReadOnly | null | undefined",
       ],
       [
         "-path2draw:Drawing.color property: string",
         "path2draw:Drawing.color property readonly: string",
       ],
       [
-        "-path2draw:Drawing.get() returns: PathInfo | undefined",
-        "path2draw:Drawing.get() returns: PathInfo | null | undefined",
+        "-path2draw:shapeAt() returns: ShapeData | undefined",
+        "path2draw:shapeAt() returns: ShapeData | null | undefined",
       ],
     ];
     for (const lines of cases) {

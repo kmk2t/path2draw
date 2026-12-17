@@ -205,6 +205,14 @@ const sceneOf = {
  */
 export const GOLDEN_RATIO_LIMIT = navigator.userAgent.includes("Chrome") ? 0.005 : 0.01;
 
+/**
+ * The limit for the golden image `name`. The pen lines of "freehand" are saved as points and loaded as
+ * path data: long cubic curves, and the edge of the thin one is drawn about a pixel apart along the curve
+ * by WebKit and by Chromium (about 1% of the picture), so 2% there outside Chromium.
+ */
+export const goldenLimit = (name: string): number =>
+  name === "freehand" && !navigator.userAgent.includes("Chrome") ? 0.02 : GOLDEN_RATIO_LIMIT;
+
 export const fixtures = sceneOf as unknown as Record<keyof typeof sceneOf, DrawingData>;
 
 export function drawScene(scene: DrawingData) {
