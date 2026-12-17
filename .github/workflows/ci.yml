@@ -2,8 +2,8 @@ name: CI
 
 on:
   pull_request:
-    # labeled: the label ci:full runs the browser jobs on a pull request. It is an exception, only for a failure
-    # that shows up on CI alone; check on your machine and with the light CI first.
+    # labeled: the label release:fix runs the browser jobs on a pull request. It is only for a pull request that
+    # fixes a failure of the CI of Release, and a maintainer removes it when the fix is done (CONTRIBUTING.md, "CI").
     types: [opened, synchronize, reopened, labeled]
   # Release passes full: true, so the browser jobs run before a tag is made.
   # There is no run by hand, and no run on a push to main.
@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The job names are the required checks of main; on a pull request without ci:full the browser jobs
+  # The job names are the required checks of main; on a pull request without release:fix the browser jobs
   # are skipped, and the required one counts as passed.
   #
   # A pull request of Dependabot (its author) that changes only the package.json files and bun.lock runs only the
@@ -90,7 +90,7 @@ jobs:
 
   browser-demo:
     name: browser tests of the example pages (${{ matrix.browser }})
-    if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+    if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -134,7 +134,7 @@ jobs:
 
   browser-examples:
     name: the examples (Chromium, WebKit)
-    if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+    if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -161,7 +161,7 @@ jobs:
   browser:
     name: browser tests (Chromium, WebKit, Firefox)
     needs: [browser-demo, browser-examples]
-    if: ${{ !cancelled() && (inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+    if: ${{ !cancelled() && (inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -176,7 +176,7 @@ jobs:
 
   demo-shots:
     name: demo pictures (Chromium)
-    if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+    if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
