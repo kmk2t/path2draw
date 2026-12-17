@@ -30,8 +30,8 @@ const SIZES = [
   },
 ];
 const PREVIEW = { viewport: { width: 1024, height: 760 }, deviceScaleFactor: 1 };
-const CANVAS = ".p2d-app-canvas, #board";
-const PAPER = ".p2d-app-paper, #board";
+const CANVAS = ".p2d-app-canvas, #board, #ann-board";
+const PAPER = ".p2d-app-paper, #board, #ann-board";
 const HELLO =
   "M0 92C16 86 37 46 39 22C40 5 26 3 26 22C26 50 26 80 26 100C26 80 36 58 47 58C58 58 58 75 58 88" +
   "C58 97 64 101 72 97C84 91 98 76 96 66C94 54 78 56 78 76C78 94 92 102 106 96" +
@@ -234,6 +234,39 @@ const AFTER_STROKE = {
     }
     await page.locator("#disabled").check();
     await until(page, "app.disabled", allDisabled, "#app");
+  },
+  async room(page) {
+    const lines = (canvas) =>
+      page.locator(canvas).evaluate((canvas) => {
+        const copy = new OffscreenCanvas(canvas.width, canvas.height);
+        const ctx = copy.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(canvas, 0, 0);
+        const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        let blue = 0;
+        let orange = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i] < 100 && data[i + 2] > 150) blue++;
+          else if (data[i] > 200 && data[i + 2] < 100) orange++;
+        }
+        return { blue: blue > 0, orange: orange > 0 };
+      });
+    if (!(await lines("#bo-board")).blue) throw new Error("Ann's line does not show on Bo's copy");
+    await page.locator("#bo-board").scrollIntoViewIfNeeded();
+    const box = await page.locator("#bo-board").boundingBox();
+    const y = box.y + box.height * 0.85;
+    await page.mouse.move(box.x + box.width * 0.25, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.5, y + 6, { steps: 6 });
+    await page.mouse.move(box.x + box.width * 0.75, y, { steps: 6 });
+    await page.mouse.up();
+    await frames(page);
+    if (!(await lines("#ann-board")).orange)
+      throw new Error("Bo's line does not show on Ann's copy");
+    await until(
+      page,
+      "the status naming who sent",
+      () => document.querySelector("#status").textContent === "Bo sent 1 shape.",
+    );
   },
 };
 

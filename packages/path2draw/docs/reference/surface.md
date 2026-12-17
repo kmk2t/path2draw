@@ -5,6 +5,30 @@
 Every public name of each import, with its parameters, return type and members, one line each, in the form `<import>:<name>[.<member>] <kind>[ readonly][ <name>][?][: <type>]`. The check of the release labels in CI compares this page between the base and the head of a pull request (CONTRIBUTING.md, Release labels). To read the API, see [the reference](README.md).
 
 ```text
+path2draw/room:Room interface
+path2draw/room:Room.destroy method
+path2draw/room:Room.destroy() returns: void
+path2draw/room:Room.join method
+path2draw/room:Room.join() returns: void
+path2draw/room:Room.receive method
+path2draw/room:Room.receive() returns: boolean
+path2draw/room:Room.receive(1) param message: RoomMessage
+path2draw/room:RoomMember interface
+path2draw/room:RoomMember.color property readonly?: string
+path2draw/room:RoomMember.cursor property readonly: { readonly x: number; readonly y: number; } | null
+path2draw/room:RoomMember.id property readonly: string
+path2draw/room:RoomMember.name property readonly?: string
+path2draw/room:RoomMember.selected property readonly: readonly string[]
+path2draw/room:RoomMessage type: { readonly type: "edit"; readonly member?: RoomMember; readonly shapes: ShapeChanges; } | { readonly type: "join"; readonly member: RoomMember; } | { readonly type: "move"; readonly member: RoomMember; } | { readonly type: "leave"; readonly id: string; }
+path2draw/room:RoomOptions interface
+path2draw/room:RoomOptions.color property readonly?: string
+path2draw/room:RoomOptions.id property readonly: string
+path2draw/room:RoomOptions.name property readonly?: string
+path2draw/room:RoomOptions.send property readonly: (message: RoomMessage) => void
+path2draw/room:createRoom function
+path2draw/room:createRoom() returns: Room
+path2draw/room:createRoom(1) param drawing: Drawing
+path2draw/room:createRoom(2) param options: RoomOptions
 path2draw/ui:AppTool type: { readonly id: ToolName; readonly paints?: boolean; readonly selects?: boolean; readonly icon?: string | (() => SVGElement); readonly label?: string; readonly key?: string; readonly group?: string; make?(context: { readonly reach: (event: PointerEvent) => number; }): Tool; } | { readonly id: string & {}; readonly paints: boolean; readonly selects: boolean; readonly icon: string | (() => SVGElement); readonly label: string; readonly key?: string; readonly group?: string; make(context: { readonly reach: (event: PointerEvent) => number; }): Tool; }
 path2draw/ui:DrawingApp interface
 path2draw/ui:DrawingApp.destroy method

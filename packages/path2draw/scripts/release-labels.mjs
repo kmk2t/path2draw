@@ -24,6 +24,7 @@ const OUT = "out";
 const PARTIAL = "in?";
 const TYPE_KINDS = new Set(["interface", "type", "class", "enum"]);
 const BOTH = new Set([IN, OUT]);
+const GIVEN_BACK = new Set(["Drawing"]);
 
 export function keyParts(key) {
   const m =
@@ -125,7 +126,7 @@ export function directions(records) {
       if (parts.param !== undefined) {
         if (parts.owner)
           give(r.type, parent?.kind === "constructor" ? new Set([IN]) : flip(ownerWays));
-        else give(r.type, new Set([IN]));
+        else if (!GIVEN_BACK.has(r.type?.trim() ?? "")) give(r.type, new Set([IN]));
       } else if (parts.returns) {
         give(r.type, parts.owner ? ownerWays : new Set([OUT]));
       } else if (parts.heritage || parts.types) {
