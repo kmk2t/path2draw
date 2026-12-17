@@ -917,6 +917,11 @@
     font: inherit;
   }
 
+  .p2d-inspector ::placeholder {
+    color: var(--_p2d-muted);
+    opacity: 1;
+  }
+
   .p2d-inspector [type="number"] {
     flex: 0 1 5rem;
   }

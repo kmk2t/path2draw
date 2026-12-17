@@ -126,6 +126,56 @@ describe("moveTool: a dashed box selects what it touches", () => {
   });
 });
 
+describe("moveTool: a press of a hand that shook", () => {
+  const TOUCH = { pointerType: "touch" } as const;
+  const OPEN_LINE = "M100 300L300 500";
+
+  it("on nothing clears the selection and selects nothing, though the small box touches the bounds of a shape", () => {
+    const { b, a } = setup();
+    const line = b.add(OPEN_LINE, { strokeStyle: "#111111", lineWidth: LINE_WIDTH });
+    b.tap([150, 150]);
+    expect(ids(b)).toEqual([a]);
+    b.drag([120, 480], [123, 481]);
+    expect(ids(b)).toEqual([]);
+    b.tap([150, 150]);
+    b.drag(TOUCH, [120, 480], [125, 484]);
+    expect(ids(b)).toEqual([]);
+
+    b.drag([120, 480], [124, 477]);
+    expect(ids(b)).toEqual([line]);
+    b.drag(TOUCH, [120, 480], [127, 474]);
+    expect(ids(b)).toEqual([line]);
+  });
+
+  it("measures the shake in CSS pixels, whatever the size the canvas is shown at", () => {
+    const { b } = setup(400);
+    const line = b.add(OPEN_LINE, { strokeStyle: "#111111", lineWidth: LINE_WIDTH });
+    b.drag([120, 480], [126, 480]);
+    expect(ids(b)).toEqual([]);
+    b.drag([120, 480], [130, 480]);
+    expect(ids(b)).toEqual([line]);
+  });
+
+  it("on one of several selected shapes selects it alone and moves nothing", () => {
+    const { b, a, bb } = setup();
+    b.drawing.select([a, bb]);
+    const changes = b.changes();
+    b.drag([350, 150], [352, 151]);
+    expect(ids(b)).toEqual([bb]);
+    expect(transformOf(b, a)).toEqual(IDENTITY);
+    expect(transformOf(b, bb)).toEqual(IDENTITY);
+    expect(b.changes()).toBe(changes);
+  });
+
+  it("still moves one selected shape by a pixel", () => {
+    const { b, a } = setup();
+    b.tap([150, 150]);
+    b.drag([150, 150], [151, 150]);
+    expect(ids(b)).toEqual([a]);
+    expect(transformOf(b, a)).toEqual([1, 0, 0, 1, 1, 0]);
+  });
+});
+
 describe("moveTool: several shapes selected", () => {
   it("dragging one of them moves all by the same amount, as one undo step", () => {
     const { b, a, bb, c } = setup();

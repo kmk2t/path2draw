@@ -1210,6 +1210,10 @@ export interface MoveToolOptions {
  *   adds them to the selection. A press on nothing, without a drag, clears the selection.
  * - A hidden or locked shape is never selected.
  *
+ * For the two "without a drag" above, a press that ends within 4 CSS pixels of where it started
+ * (8 for touch) is not a drag: a hand that shakes selects the shape alone, or clears the
+ * selection, and moves nothing. One shape that is selected alone moves with any drag.
+ *
  * The `transform` of a shape in {@link Drawing.shapes} tells where it is now; while the shapes are
  * dragged, only {@link Drawing.selection} has them where they are drawn (see
  * {@link ShapeSelection}). The selection has a dashed frame around it: around the one shape, or
@@ -1455,7 +1459,10 @@ export interface Labels {
   readonly resetZoom: string;
   /** The title of the details while several shapes are selected. `{count}` is how many there are. */
   readonly shapesSelected: string;
-  /** What a field of the details shows while the selected shapes do not share its value. */
+  /**
+   * What the width and the opacity of the details show while the selected shapes do not share the
+   * value.
+   */
   readonly mixed: string;
   /** The name of the line color of the selected shape, in the details under the list of shapes. */
   readonly lineColor: string;
@@ -1730,9 +1737,9 @@ export interface ExportedFile {
  * and `edit`, Delete and Escape do nothing for a selection; without `undo`, Ctrl + Z does nothing;
  * `zoom: false` leaves out `+`, `-` and `0`. In the list of shapes, ↑ and ↓ move the focus,
  * Alt + ↑ and Alt + ↓ move the shape, Enter and Space select it (with Shift, the rows from the
- * last selected one to it; with Ctrl, it is added to the selection or taken out), Delete removes
- * it, H hides it and L locks it. In the path data of the selected shape, Ctrl + Enter applies it and Escape puts it
- * back.
+ * last pressed one to it; with Ctrl, it is added to the selection or taken out), Delete removes
+ * it, H hides it and L locks it. In the path data of the selected shape, Ctrl + Enter applies it
+ * and Escape puts it back.
  *
  * Theming and CSS contract. The app's styles live in the cascade layer `@layer path2draw-ui`, so
  * any unlayered page CSS, or custom properties set on the container, override them cleanly. These
@@ -1869,7 +1876,8 @@ export interface DrawingAppOptions {
    * The list shows each shape with a name, and lets you select, reorder, hide, lock and remove it.
    * A press on a row selects that shape; with Shift held down it selects the rows from the last
    * pressed one to it, and with Ctrl (Cmd on a Mac) it adds the row to the selection or takes it
-   * out. Every selected row is marked. The buttons and the keys of a row (hide, lock, remove,
+   * out. After a selection made on the canvas, Shift selects the rows from the shape selected
+   * last. Every selected row is marked. The buttons and the keys of a row (hide, lock, remove,
    * reorder) work on the shape of that row alone.
    * On a narrow container it opens as a sheet from the bottom.
    */
@@ -1909,10 +1917,13 @@ export interface DrawingAppOptions {
    * Nothing selected: the details are not shown. Each change is one step of Undo.
    *
    * Several shapes selected: a title says how many, and the details are the line color, the fill
-   * color, the width and the opacity. A value the shapes do not share shows as **Mixed**. A
-   * change is written to every selected shape, as one step of Undo. A **None** box is disabled
-   * while checking it would leave one of the shapes with neither a line nor a fill.
-   * The other parts (Style details, Position & size, Path data) show while one shape is selected.
+   * color, the width and the opacity. A width or an opacity the shapes do not share shows as
+   * **Mixed**. A color they do not share shows as the color of the first selected shape that has
+   * one, and Enter in its field gives that color to all of them. A change is written to every
+   * selected shape, as one step of Undo. A **None** box is disabled while checking it would leave
+   * one of the shapes with neither a line nor a fill, and is half checked while only some of the
+   * shapes have the color. The other parts (Style details, Position & size, Path data) show while
+   * one shape is selected.
    *
    * - A color (line and fill alike) is a **None** box, a swatch and a text field. The field takes
    *   any CSS color (`#e03131`, `rgb()`, `rgba()`, `hsl()`, a name), also one with an alpha, which

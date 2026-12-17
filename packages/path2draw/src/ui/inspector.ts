@@ -150,16 +150,15 @@ function colorSection(env: Env, key: ColorKey): Section {
         env.colors.set(shape.id, { ...env.colors.get(shape.id), [key]: value });
       }
     }
-    const [first] = values;
-    const shared = values.every((value) => value === first);
+    const shown = values.find((value) => value !== undefined);
     control.sync(
-      shared ? first : undefined,
+      shown,
       restore(shapes[0] as ShapeData),
       false,
       undefined,
-      shared ? undefined : labels.mixed,
+      values.some((value) => value !== shown),
     );
-    none.checked = values.every((value) => value === undefined);
+    none.checked = shown === undefined;
     none.indeterminate = !none.checked && values.includes(undefined);
     const last = shapes.some(
       (shape) => shape.style[key] !== undefined && shape.style[other] === undefined,

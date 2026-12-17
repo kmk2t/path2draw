@@ -325,6 +325,10 @@ What a press selects ([`Drawing.selection`](#drawingselection)):
  adds them to the selection. A press on nothing, without a drag, clears the selection.
 - A hidden or locked shape is never selected.
 
+For the two "without a drag" above, a press that ends within 4 CSS pixels of where it started
+(8 for touch) is not a drag: a hand that shakes selects the shape alone, or clears the
+selection, and moves nothing. One shape that is selected alone moves with any drag.
+
 The `transform` of a shape in [`Drawing.shapes`](#drawingshapes) tells where it is now; while the shapes are
 dragged, only [`Drawing.selection`](#drawingselection) has them where they are drawn (see
 [`ShapeSelection`](#shapeselection)). The selection has a dashed frame around it: around the one shape, or

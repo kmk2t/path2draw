@@ -1,5 +1,6 @@
 import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { fire, setup as setupInspector, typeInto } from "../../testing/app-inspector-fields.ts";
 import { shapeOf } from "../../testing/shapes.ts";
 
@@ -66,20 +67,72 @@ describe("the details of several selected shapes", () => {
     expect([styleDetails(), geometry(), details()].map(visible)).toEqual([true, true, true]);
   });
 
-  it("says Mixed for each value the shapes do not share", () => {
-    const { drawing, both, line, text, width, opacity, output } = setup();
+  it("says Mixed for a width and an opacity the shapes do not share", () => {
+    const { drawing, both, line, width, opacity, output } = setup();
     drawing.update([
       { id: line, style: { strokeStyle: "#e03131", lineWidth: 5, globalAlpha: 0.5 } },
     ]);
     drawing.select(both);
-    for (const i of [0, 1]) {
-      expect(text(i).value).toBe("");
-      expect(text(i).placeholder).toBe("Mixed");
-    }
     expect(width().value).toBe("");
     expect(width().placeholder).toBe("Mixed");
     expect(output().value).toBe("Mixed");
     expect(opacity().getAttribute("aria-valuetext")).toBe("Mixed");
+  });
+
+  it.each(["light", "dark"] as const)(
+    "writes Mixed in the color of the labels, not the paler one of the browser: %s",
+    (theme) => {
+      const { drawing, both, width } = setup({ theme });
+      drawing.select(both);
+      const label = width().parentElement?.firstElementChild as HTMLElement;
+      const placeholder = getComputedStyle(width(), "::placeholder");
+      expect(label).not.toBe(width());
+      expect([placeholder.color, placeholder.opacity]).toEqual([
+        getComputedStyle(label).color,
+        "1",
+      ]);
+    },
+  );
+
+  it("shows a color the shapes do not share as the color of the first shape that has one, in the swatch and in the field alike", () => {
+    const { drawing, both, swatch, text } = setup();
+    drawing.select(both);
+    expect([swatch(0).value, text(0).value, text(0).placeholder]).toEqual([
+      "#e03131",
+      "#e03131",
+      "",
+    ]);
+    expect([swatch(1).value, text(1).value, text(1).placeholder]).toEqual([
+      "#ffd43b",
+      "#ffd43b",
+      "",
+    ]);
+  });
+
+  it("Enter in the field of a color the shapes do not share gives the shown color to all of them, with one Undo", async () => {
+    const { drawing, both, line, rect, text } = setup();
+    drawing.select(both);
+    text(0).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(shapeOf(drawing, line)?.style.strokeStyle).toBe("#e03131");
+    expect(shapeOf(drawing, rect)?.style.strokeStyle).toBe("#e03131");
+    expect(drawing.canUndo).toBe(true);
+    drawing.undo();
+    expect(shapeOf(drawing, rect)?.style.strokeStyle).toBe("#1c7ed6");
+  });
+
+  it("Enter in the field of a color every shape has writes nothing", async () => {
+    const { drawing, same, text } = setup();
+    drawing.select(same);
+    const before = drawing.toJSON();
+    let changes = 0;
+    drawing.onChange((change) => {
+      if (Object.keys(change.shapes).length > 0) changes++;
+    });
+    text(0).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(changes).toBe(0);
+    expect(drawing.toJSON()).toEqual(before);
   });
 
   it("shows the values the shapes share", () => {

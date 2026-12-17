@@ -416,23 +416,24 @@ export function mountLayers(
     else if (action === "delete") drawing.remove([row.id]);
   };
 
-  /** The row pressed last without Shift: Shift selects the rows from it to the one pressed. */
-  let anchor: string | null = null;
+  let pressedWithoutShift: string | undefined;
   const choose = (row: Row, keys: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
-    const from = anchor === null ? -1 : order.findIndex((r) => r.id === anchor);
+    const { ids } = drawing.selection;
+    const stillSelected = pressedWithoutShift !== undefined && ids.includes(pressedWithoutShift);
+    const rangeStart = stillSelected ? pressedWithoutShift : ids.at(-1);
+    const from = order.findIndex((r) => r.id === rangeStart);
     if (keys.shiftKey && from >= 0) {
       const to = order.indexOf(row);
       const [lo, hi] = from < to ? [from, to] : [to, from];
       drawing.select(order.slice(lo, hi + 1).map((r) => r.id));
       return;
     }
-    const { ids } = drawing.selection;
     if (keys.ctrlKey || keys.metaKey) {
       drawing.select(ids.includes(row.id) ? ids.filter((id) => id !== row.id) : [...ids, row.id]);
     } else {
       drawing.select([row.id]);
     }
-    anchor = row.id;
+    pressedWithoutShift = row.id;
   };
 
   list.addEventListener("click", (event) => {

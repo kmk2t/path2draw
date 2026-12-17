@@ -65,6 +65,24 @@ describe("selecting several shapes in the list", () => {
     expect(selected()).toEqual(ofShapes(3, 4, 5));
   });
 
+  it("starts the range at the selected shape after a selection made outside the list", () => {
+    const { click, selected, ofShapes, drawing } = setup();
+    click(1);
+    drawing.select(ofShapes(4));
+    click(6, { shiftKey: true });
+    expect(selected()).toEqual(ofShapes(4, 5, 6));
+  });
+
+  it("selects the row alone with Shift while nothing is selected", () => {
+    const { click, selected, ofShapes, drawing } = setup();
+    click(2);
+    drawing.select([]);
+    click(4, { shiftKey: true });
+    expect(selected()).toEqual(ofShapes(4));
+    click(6, { shiftKey: true });
+    expect(selected()).toEqual(ofShapes(4, 5, 6));
+  });
+
   it("adds a row to the selection with Ctrl+click and takes it off with a second one", () => {
     const { click, selected, ofShapes } = setup();
     click(1);

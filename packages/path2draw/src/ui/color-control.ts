@@ -26,13 +26,12 @@ export interface ColorControlOptions {
 
 export interface ColorControl {
   readonly element: HTMLElement;
-  /** `placeholder` is what the text field shows while `value` is `undefined` (the field mode only) */
   sync(
     value: string | undefined,
     fallback: string,
     disabled: boolean,
     detailsColor?: string,
-    placeholder?: string,
+    valueIsOfOnlySomeShapes?: boolean,
   ): void;
   setError(message: string | null): void;
   destroy(): void;
@@ -306,10 +305,11 @@ function createField(options: ColorControlOptions): ColorControl {
   if (more) element.append(more.element);
 
   let shown = "";
+  let enterGivesShownToAll: boolean | undefined;
   const commit = () => {
     const value = text.value.trim();
     setError(null);
-    if (value === shown) return;
+    if (value === shown && !enterGivesShownToAll) return;
     if (!value) {
       if (options.onClear) options.onClear();
       else text.value = shown;
@@ -332,10 +332,10 @@ function createField(options: ColorControlOptions): ColorControl {
 
   return {
     element,
-    sync(value, fallback, disabled, start, placeholder) {
+    sync(value, fallback, disabled, start, valueIsOfOnlySomeShapes) {
       shown = value ?? "";
       text.value = shown;
-      text.placeholder = placeholder ?? "";
+      enterGivesShownToAll = valueIsOfOnlySomeShapes;
       const parsed = parseColor(value ?? fallback);
       if (parsed) swatch.value = toHex(parsed);
       swatch.disabled = text.disabled = disabled;
