@@ -211,11 +211,12 @@
                       "../core/**",
                       "../canvas/**",
                       "../pointer/**",
+                      "!../pointer/internals.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
                     ],
-                    "message": "path2draw/ui uses only the main entry of path2draw (../index.ts) and the public interface (../publicInterface.ts), and no Node module"
+                    "message": "path2draw/ui uses only the main entry of path2draw (../index.ts), the public interface (../publicInterface.ts) and the internals of a drawing that no entry exports (../pointer/internals.ts), and no Node module"
                   }
                 ]
               }

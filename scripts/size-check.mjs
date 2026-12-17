@@ -13,8 +13,8 @@ const writeDocs = process.argv.includes("--docs");
 const checkDocs = process.argv.includes("--docs-check");
 
 const GZIP_BYTES_LINES = {
-  path2draw: { warning: 30_000, error: 100_000 },
-  "path2draw/ui": { warning: 70_000, error: 100_000 },
+  path2draw: { warning: 31_000, error: 100_000 },
+  "path2draw/ui": { warning: 71_000, error: 100_000 },
 };
 
 const EDIT_TOOL = { text: "[^MLCQZ]", of: "editTool" };

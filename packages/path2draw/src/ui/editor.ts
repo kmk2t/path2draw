@@ -1,4 +1,5 @@
-import type { Drawing } from "../index.ts";
+import type { Drawing, DrawingChange } from "../index.ts";
+import { onWrite } from "../pointer/internals.ts";
 import { sameColor } from "./color.ts";
 import { type Labels, resolveLabels } from "./labels.ts";
 import type { ToolContext, ToolDef } from "./tools.ts";
@@ -252,12 +253,15 @@ class DrawingEditor extends EventTarget implements Editor {
   watch(listener: () => void): () => void {
     const call = () => listener();
     this.addEventListener("change", call);
-    const stopDrawing = this.drawing.onChange((change) => {
+    const onShapesOrSelection = (change: DrawingChange) => {
       if (change.selection || Object.keys(change.shapes).length > 0) listener();
-    });
+    };
+    const stopDrawing = this.drawing.onChange(onShapesOrSelection);
+    const stopWrites = onWrite(this.drawing, onShapesOrSelection);
     const stop = () => {
       this.removeEventListener("change", call);
       stopDrawing();
+      stopWrites();
       this.#stops.delete(stop);
     };
     this.#stops.add(stop);

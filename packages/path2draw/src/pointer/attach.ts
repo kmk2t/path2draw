@@ -20,8 +20,9 @@ import {
 import { fromDOMMatrix2DInit, IDENTITY, type Matrix } from "../core/matrix.ts";
 import { createSceneStore } from "../core/memory-store.ts";
 import { parsePathData } from "../core/parse.ts";
+import { sameValues, withChanges } from "../core/shape-changes.ts";
 import type { SceneStore } from "../core/store.ts";
-import { isObj } from "../core/validate.ts";
+import { isObj, validateShape } from "../core/validate.ts";
 import type {
   CanvasChange,
   CanvasView,
@@ -40,6 +41,7 @@ import type {
 } from "../publicInterface.ts";
 import { bitmapSize } from "./bitmap-size.ts";
 import { createHitTester, touchable } from "./hit.ts";
+import { internals } from "./internals.ts";
 import { shapeGeometry } from "./shape-d.ts";
 import { shapeDataOf, shapeFromData } from "./shape-data.ts";
 import { ShapePaths } from "./shape-paths.ts";
@@ -469,6 +471,21 @@ function selectionOf(shapes: readonly ShapeData[]): ShapeSelection {
   });
 }
 
+function shapeToWrite(id: ShapeId, value: unknown): PathShape | undefined {
+  let shape: PathShape;
+  try {
+    shape = { type: "path", ...(structuredClone(value) as object) } as PathShape;
+  } catch {
+    return undefined;
+  }
+  return validateShape(shape).ok &&
+    shape.type === "path" &&
+    shape.id === id &&
+    !parsePathData(shape.d).error
+    ? shape
+    : undefined;
+}
+
 function createHitContext(): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D {
   const surface =
     typeof OffscreenCanvas === "function"
@@ -657,19 +674,41 @@ export function attachDrawingToStore(
     const selectionChanged = selection !== publishedSelection;
     publishedSelection = selection;
     if (!shapesChanged && !selectionChanged && !viewChanged) return;
-    const change: DrawingChange = Object.freeze({
-      shapes: Object.freeze(shapes),
-      selection: selectionChanged,
-      view: viewChanged,
-    });
-    for (const listener of [...listeners]) {
-      if (!listeners.has(listener)) continue;
+    callAll(listeners, shapes, selectionChanged, viewChanged);
+  };
+  const callAll = (
+    to: Set<(change: DrawingChange) => void>,
+    shapes: Record<string, ShapeData | null>,
+    selection: boolean,
+    view: boolean,
+  ): void => {
+    const change: DrawingChange = Object.freeze({ shapes: Object.freeze(shapes), selection, view });
+    for (const listener of [...to]) {
+      if (!to.has(listener)) continue;
       try {
         listener(change);
       } catch (error) {
         reportError(error);
       }
     }
+  };
+  const writeListeners = new Set<(change: DrawingChange) => void>();
+  const publishOnlyWritten = (ids: readonly ShapeId[], selectionChanged: boolean): void => {
+    const { byId } = currentShapes();
+    const published = new Map(publishedShapes);
+    const shapes: Record<string, ShapeData | null> = {};
+    let shapesChanged = false;
+    for (const id of ids) {
+      const shape = byId.get(id);
+      if (published.get(id) === shape) continue;
+      shapes[id] = shape ?? null;
+      shapesChanged = true;
+      if (shape) published.set(id, shape);
+      else published.delete(id);
+    }
+    publishedShapes = published;
+    if (selectionChanged) publishedSelection = currentSelection();
+    if (shapesChanged || selectionChanged) callAll(writeListeners, shapes, selectionChanged, false);
   };
 
   /** Writes patches as one undo step of their own, also while a tool is pressed. */
@@ -1299,6 +1338,7 @@ export function attachDrawingToStore(
       tracker.cancel();
       destroyed = true;
       listeners.clear();
+      writeListeners.clear();
       attachedCanvases.delete(canvas);
       gestures?.destroy();
       tracker.destroy();
@@ -1319,11 +1359,49 @@ export function attachDrawingToStore(
   const previousTouchAction = canvas.style.touchAction;
   const hadStyleAttribute = canvas.hasAttribute("style");
   canvas.style.touchAction = "none";
+  let writing = false;
   const unsubscribe = store.onChange(() => {
     schedule();
-    if (destroyed) return;
+    if (destroyed || writing) return;
     pruneSelection();
     notify();
+  });
+  internals.set(drawing, {
+    writeShapes(input) {
+      if (destroyed) return false;
+      let all = true;
+      const changes: Record<ShapeId, Shape | null> = {};
+      let any = false;
+      for (const [id, value] of Object.entries(input)) {
+        const now = shapeWithId(id);
+        const shape = value === null ? null : shapeToWrite(id, value);
+        if (shape === undefined) all = false;
+        else if (shape ? !sameValues(now, shape) : now) {
+          changes[id] = shape;
+          any = true;
+        }
+      }
+      if (!any) return all;
+      if (dragBase) dragBase = { ...dragBase, shapes: withChanges(dragBase.shapes, changes) };
+      writing = true;
+      try {
+        store.writeOutsideHistory(changes);
+      } finally {
+        writing = false;
+      }
+      const selected = selectedIds;
+      pruneSelection();
+      publishOnlyWritten(Object.keys(changes), selectedIds !== selected);
+      return all;
+    },
+    onWrite(listener) {
+      if (destroyed) return () => {};
+      const own = (change: DrawingChange): void => listener(change);
+      writeListeners.add(own);
+      return () => {
+        writeListeners.delete(own);
+      };
+    },
   });
   const observer = new ResizeObserver(resize);
   // Safari throws on box: "device-pixel-content-box"
