@@ -121,10 +121,10 @@ it("reads every line of docs/reference/surface.md", () => {
   const lines = page.split("```text\n")[1]?.split("\n```")[0]?.split("\n") ?? [];
   const records = parseSurface(page);
   expect(records.size).toBe(lines.length);
-  expect(records.get("path2draw:Drawing.paths")).toMatchObject({
+  expect(records.get("path2draw:Drawing.shapes")).toMatchObject({
     kind: "property",
     readonly: true,
-    type: "readonly Path2D[]",
+    type: "readonly ShapeData[]",
   });
 });
 

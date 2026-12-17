@@ -36,7 +36,7 @@ function wcag2ContrastRatio(a: string, b: string): number {
 function themeColors(theme: "light" | "dark") {
   const { app, root, canvas } = setup({ theme });
   drawLine(canvas);
-  app.drawing.select(app.drawing.paths[0] as Path2D);
+  app.drawing.select([app.drawing.shapes[0]!.id]);
   const style = getComputedStyle(root);
   const color = (name: string) => {
     const value = style.getPropertyValue(`--_p2d-${name}`).trim();

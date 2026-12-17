@@ -1,15 +1,15 @@
 import { renderToBlob } from "../canvas/blob.ts";
 import { clearScene, drawShapes } from "../canvas/draw.ts";
-import { sceneFromData, sceneToData } from "../core/data.ts";
+import { sceneFromData, sceneToData, strokeAsPath, withPathsOnly } from "../core/data.ts";
 import {
   newShapeId,
   type Patch,
   PathData,
+  type PathShape,
   renderToSVG,
   type Scene,
   type Shape,
   type ShapeId,
-  type ShapeProps,
   type Style,
   sortedShapes,
   topZ,
@@ -17,25 +17,31 @@ import {
   ValidationError,
   zBetween,
 } from "../core/index.ts";
-import { determinant, fromDOMMatrix2DInit, IDENTITY, type Matrix } from "../core/matrix.ts";
+import { fromDOMMatrix2DInit, IDENTITY, type Matrix } from "../core/matrix.ts";
 import { createSceneStore } from "../core/memory-store.ts";
 import { parsePathData } from "../core/parse.ts";
 import type { SceneStore } from "../core/store.ts";
-import { isObj, validateStyle } from "../core/validate.ts";
+import { isObj } from "../core/validate.ts";
 import type {
+  CanvasChange,
+  CanvasView,
   Drawing,
+  DrawingChange,
   DrawingData,
   DrawOptions,
-  PathInfo,
   PathStyle,
-  PathUpdate,
-  ShapeInput,
+  ShapeChanges,
+  ShapeData,
+  ShapeDraft,
+  ShapeSelection,
+  ShapeUpdate,
   ToBlobOptions,
   ToSVGOptions,
 } from "../publicInterface.ts";
 import { bitmapSize } from "./bitmap-size.ts";
 import { createHitTester, touchable } from "./hit.ts";
-import { shapeGeometry, shapePathData } from "./shape-d.ts";
+import { shapeGeometry } from "./shape-d.ts";
+import { shapeDataOf, shapeFromData } from "./shape-data.ts";
 import { ShapePaths } from "./shape-paths.ts";
 import { MAX_COLOR_LENGTH, type Tool, type ToolEnv, toolFunction } from "./tool.ts";
 import {
@@ -50,13 +56,18 @@ import { scrollOnDrawing, type ViewRange, viewRange } from "./view-range.ts";
 import type { ZoomGesturesFunction, ZoomGesturesParts } from "./zoom.ts";
 
 export type {
+  CanvasChange,
+  CanvasView,
   Drawing,
+  DrawingChange,
   DrawingData,
   DrawOptions,
-  PathInfo,
   PathStyle,
-  PathUpdate,
-  ShapeInput,
+  ShapeChanges,
+  ShapeData,
+  ShapeDraft,
+  ShapeSelection,
+  ShapeUpdate,
   ToBlobOptions,
   ToSVGOptions,
 };
@@ -79,44 +90,29 @@ export type AttachDrawingToStoreOptions = Pick<
   | "afterDraw"
 >;
 
-interface ShapeChanges {
-  style?: Style;
-  transform?: Matrix;
-  hidden?: boolean;
-  locked?: boolean;
-  shape?: ShapeInput;
-}
+type Fit = CanvasView["fit"];
 
 interface DrawingParts {
   getTool(): Tool | null;
-  pen: { color: string; fill: string | null; lineWidth: number };
-  maxZoom: number;
-  view(): View;
-  setView(zoom: number, x: number, y: number): void;
-  resetView(): void;
-  shown(): { width: number; height: number };
-  getFit(): Fit;
-  setFit(fit: Fit): void;
-  unitsPerPixel(): { x: number; y: number };
   setTool(tool: Tool | null): void;
+  pen: { color: string; fill: string | null; lineWidth: number };
+  view(): CanvasView;
+  changeCanvas(change: CanvasChange): void;
   finishTool(): boolean;
   isActive(): boolean;
   store: SceneStore;
   pointOf(event: Readonly<{ clientX: number; clientY: number }>): DOMPoint;
-  paths(): readonly Path2D[];
   sceneWithoutDrag(): Scene;
-  add(shape: ShapeInput, style?: Style): Path2D;
-  remove(path: Path2D): boolean;
-  clear(): void;
-  pathAt(x: number, y: number, tolerance?: number): Path2D | undefined;
-  update(path: Path2D, changes: ShapeChanges): Path2D | undefined;
-  reorder(path: Path2D, index: number): boolean;
-  selected(): Path2D | null;
-  select(path: Path2D | null): boolean;
-  shownShape(path: Path2D): Shape | undefined;
-  preview(shape: ShapeInput | null, style?: Style): void;
+  shapes(): readonly ShapeData[];
+  getByIds(ids: readonly string[]): ShapeData[];
+  update(items: readonly ShapeUpdate[]): void;
+  remove(ids: readonly string[]): string[];
+  selection(): ShapeSelection;
+  select(ids: readonly string[]): boolean;
+  preview(shape: ShapeDraft | null): void;
   cancel(): void;
   redraw(): void;
+  onChange(listener: (change: DrawingChange) => void): () => void;
   destroy(): void;
   isDestroyed(): boolean;
 }
@@ -133,11 +129,10 @@ function hasUndo(store: SceneStore): store is SceneStore & UndoMembers {
   return "undo" in store || "redo" in store;
 }
 
-class DrawingImpl extends EventTarget implements Drawing {
+class DrawingImpl implements Drawing {
   readonly #parts: DrawingParts;
 
   constructor(parts: DrawingParts) {
-    super();
     this.#parts = parts;
   }
 
@@ -168,47 +163,11 @@ class DrawingImpl extends EventTarget implements Drawing {
     if (this.#parts.isDestroyed()) return;
     this.#parts.pen.lineWidth = checkLineWidth(next);
   }
-  get fit(): Fit {
-    return this.#parts.getFit();
+  get view(): CanvasView {
+    return this.#parts.view();
   }
-  set fit(next: Fit) {
-    if (this.#parts.isDestroyed()) return;
-    this.#parts.setFit(checkFit("drawing.fit", next));
-  }
-  get zoom(): number {
-    return this.#parts.view().zoom;
-  }
-  set zoom(next: number) {
-    if (this.#parts.isDestroyed()) return;
-    checkZoom("zoom", next);
-    const { x, y } = this.#parts.view();
-    const shown = this.#parts.shown();
-    this.zoomAt(next, x + shown.width / 2, y + shown.height / 2);
-  }
-  get maxZoom(): number {
-    return this.#parts.maxZoom;
-  }
-  zoomAt(zoom: number, x: number, y: number): void {
-    if (this.#parts.isDestroyed()) return;
-    checkZoom("zoomAt", zoom);
-    checkFinite("zoomAt", x, y);
-    const view = this.#parts.view();
-    const next = Math.min(this.#parts.maxZoom, Math.max(1, zoom));
-    this.#parts.setView(
-      next,
-      x - ((x - view.x) * view.zoom) / next,
-      y - ((y - view.y) * view.zoom) / next,
-    );
-  }
-  panBy(dx: number, dy: number): void {
-    if (this.#parts.isDestroyed()) return;
-    checkFinite("panBy", dx, dy);
-    const { zoom, x, y } = this.#parts.view();
-    const units = this.#parts.unitsPerPixel();
-    if (units.x > 0 && units.y > 0) this.#parts.setView(zoom, x + dx * units.x, y + dy * units.y);
-  }
-  resetView(): void {
-    this.#parts.resetView();
+  changeCanvas(change: CanvasChange): void {
+    this.#parts.changeCanvas(change);
   }
   get active(): boolean {
     return this.#parts.isActive();
@@ -249,54 +208,26 @@ class DrawingImpl extends EventTarget implements Drawing {
   pointOf(event: Readonly<{ clientX: number; clientY: number }>): DOMPoint {
     return this.#parts.pointOf(event);
   }
-  get paths(): readonly Path2D[] {
-    return this.#parts.paths();
+  get shapes(): readonly ShapeData[] {
+    return this.#parts.shapes();
   }
-  add(shape: ShapeInput, style?: Style): Path2D {
-    return this.#parts.add(shape, style);
+  getByIds(ids: readonly string[]): ShapeData[] {
+    return this.#parts.getByIds(ids);
   }
-  remove(path: Path2D): boolean {
-    return this.#parts.remove(path);
+  update(shapes: readonly ShapeUpdate[]): void {
+    this.#parts.update(shapes);
   }
-  clear(): void {
-    this.#parts.clear();
+  remove(ids: readonly string[]): string[] {
+    return this.#parts.remove(ids);
   }
-  pathAt(x: number, y: number, tolerance?: number): Path2D | undefined {
-    return this.#parts.pathAt(x, y, tolerance);
+  get selection(): ShapeSelection {
+    return this.#parts.selection();
   }
-  get(path: Path2D): PathInfo | undefined {
-    const shape = this.#parts.shownShape(path);
-    if (!shape) return undefined;
-    const { style } = shape;
-    const geometry = shapeGeometry(shape);
-    const box = geometry?.bounds;
-    return {
-      d: geometry?.d,
-      style: { ...style, ...(style.lineDash ? { lineDash: [...style.lineDash] } : {}) },
-      transform: new DOMMatrix([...(shape.transform ?? IDENTITY)]),
-      bounds: box ? new DOMRectReadOnly(box.x, box.y, box.width, box.height) : null,
-      hidden: !!shape.hidden,
-      locked: !!shape.locked,
-    };
+  select(ids: readonly string[]): boolean {
+    return this.#parts.select(ids);
   }
-  update(path: Path2D, changes: PathUpdate): Path2D | undefined {
-    const { transform, ...rest } = changes;
-    return this.#parts.update(
-      path,
-      transform === undefined ? rest : { ...rest, transform: checkScaleAndMove(transform) },
-    );
-  }
-  reorder(path: Path2D, index: number): boolean {
-    return this.#parts.reorder(path, index);
-  }
-  get selected(): Path2D | null {
-    return this.#parts.selected();
-  }
-  select(path: Path2D | null): boolean {
-    return this.#parts.select(path);
-  }
-  preview(shape: ShapeInput | null, style?: Style): void {
-    this.#parts.preview(shape, style);
+  preview(shape: ShapeDraft | null): void {
+    this.#parts.preview(shape);
   }
   cancel(): void {
     this.#parts.cancel();
@@ -310,21 +241,8 @@ class DrawingImpl extends EventTarget implements Drawing {
   destroy(): void {
     this.#parts.destroy();
   }
-  watch(listener: () => void): () => void {
-    if (this.#parts.isDestroyed()) {
-      listener();
-      return () => {};
-    }
-    const listenerOfThisWatch = (): void => listener();
-    const stop = (): void => this.removeEventListener("change", listenerOfThisWatch);
-    this.addEventListener("change", listenerOfThisWatch);
-    try {
-      listener();
-    } catch (error) {
-      stop();
-      throw error;
-    }
-    return stop;
+  onChange(listener: (change: DrawingChange) => void): () => void {
+    return this.#parts.onChange(listener);
   }
 }
 
@@ -338,20 +256,6 @@ function cloneStyle(style: Style): Style {
 }
 
 const attachedCanvases = new WeakSet<HTMLCanvasElement>();
-
-function styleAtScale(style: Style, scale: number): Style {
-  const times = (n: number): number => +(n * scale).toPrecision(12);
-  const { strokeStyle, lineWidth, lineDash, lineDashOffset } = style;
-  return {
-    ...style,
-    ...(scale !== 1 &&
-      (strokeStyle !== undefined || lineWidth !== undefined) && {
-        lineWidth: times(lineWidth ?? 1),
-      }),
-    ...(lineDash && { lineDash: lineDash.map(times) }),
-    ...(lineDashOffset !== undefined && { lineDashOffset: times(lineDashOffset) }),
-  };
-}
 
 function checkColor(color: unknown, member = "drawing.color"): string {
   if (typeof color !== "string") {
@@ -377,34 +281,30 @@ function checkLineWidth(width: unknown): number {
   return width;
 }
 
-type Fit = Drawing["fit"];
-
 function checkFit(member: string, fit: unknown): Fit {
   if (fit === "contain" || fit === "width") return fit;
   if (typeof fit === "object" && fit !== null && "width" in fit) {
-    return { width: checkPositive(`${member}.width`, fit.width) };
+    return Object.freeze({ width: checkPositive(`${member}.width`, fit.width) });
   }
   throw new TypeError(`${member}: pass "contain", "width" or { width }`);
 }
 
-function checkZoom(member: string, zoom: unknown): void {
-  if (typeof zoom !== "number") {
-    throw new TypeError(`drawing.${member}: pass a number as the zoom`);
+function checkFinite(member: string, value: unknown): number {
+  if (typeof value !== "number") {
+    throw new TypeError(`${member}: pass a number`);
   }
-  if (!Number.isFinite(zoom)) {
-    throw new RangeError(`drawing.${member}: pass a finite number as the zoom`);
+  if (!Number.isFinite(value)) {
+    throw new RangeError(`${member}: pass a finite number`);
   }
+  return value;
 }
 
-function checkFinite(member: string, ...values: unknown[]): void {
-  for (const value of values) {
-    if (typeof value !== "number") {
-      throw new TypeError(`drawing.${member}: pass finite numbers`);
-    }
-    if (!Number.isFinite(value)) {
-      throw new RangeError(`drawing.${member}: pass finite numbers`);
-    }
+function checkPoint(member: string, point: unknown): { x: number; y: number } {
+  if (typeof point !== "object" || point === null) {
+    throw new TypeError(`${member}: pass an object with x and y`);
   }
+  const { x, y } = point as { x?: unknown; y?: unknown };
+  return { x: checkFinite(`${member}.x`, x), y: checkFinite(`${member}.y`, y) };
 }
 
 function checkPositive(member: string, value: unknown): number {
@@ -437,24 +337,136 @@ function checkPanMargin(value: unknown): number {
   return value;
 }
 
-function checkScaleAndMove(transform: DOMMatrix2DInit): Matrix {
-  const m = fromDOMMatrix2DInit(transform);
-  const [a, b, c, d] = m;
-  if (!(m.every(Number.isFinite) && a > 0 && b === 0 && c === 0 && a === d)) {
-    throw new RangeError(
-      "drawing.update: pass a scale and a move as `transform`: finite, a = d > 0, b = c = 0",
-    );
+function checkIds(member: string, ids: unknown): readonly string[] {
+  if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) {
+    throw new TypeError(`${member}: pass an array of ids (strings)`);
   }
-  return m;
+  return ids;
 }
 
-function patchesThatNumberTheZInOrder(shapes: readonly Shape[]): Patch[] {
-  const width = shapes.length.toString(36).length;
-  return shapes.map((s, i) => ({
-    op: "update",
-    id: s.id,
-    props: { z: `${i.toString(36).padStart(width, "0")}V` },
-  }));
+/** The path data of `d`: a string, or what a function draws on a `CanvasPath`. */
+function pathDataOf(d: unknown, member: string): string {
+  let data: string;
+  if (typeof d === "string") data = d;
+  else {
+    if (typeof d !== "function") {
+      throw new TypeError(
+        `${member}: pass SVG path data (a string) or a function that draws on a CanvasPath as d; a Path2D object cannot be passed in`,
+      );
+    }
+    const recorder = new PathData();
+    d(recorder);
+    data = recorder.toString();
+  }
+  const { error } = parsePathData(data);
+  if (error) {
+    const at =
+      error.index < data.length
+        ? `at character ${error.index + 1} of ${data.length}`
+        : "at the end of the path data";
+    throw new ValidationError(
+      [{ path: "d", code: "invalid_path", offset: error.index, message: error.message }],
+      `d: ${error.message} (${at})`,
+    );
+  }
+  return data;
+}
+
+/** The 6 numbers of a `transform` of `ShapeProps`: a tuple, or an object with `a` to `f`. */
+function matrixOf(transform: unknown, member: string): Matrix {
+  let m: number[];
+  if (Array.isArray(transform)) {
+    if (transform.length !== 6 || !transform.every((n) => typeof n === "number")) {
+      throw new TypeError(
+        `${member}: pass 6 numbers, or an object with a to f such as a DOMMatrix`,
+      );
+    }
+    m = [...transform];
+  } else if (typeof transform === "object" && transform !== null) {
+    m = [...fromDOMMatrix2DInit(transform as DOMMatrix2DInit)];
+    if (!m.every((n) => typeof n === "number")) {
+      throw new TypeError(`${member}: pass numbers as a to f`);
+    }
+  } else {
+    throw new TypeError(`${member}: pass 6 numbers, or an object with a to f such as a DOMMatrix`);
+  }
+  if (!m.every(Number.isFinite)) {
+    throw new RangeError(`${member}: pass finite numbers`);
+  }
+  return m as unknown as Matrix;
+}
+
+const isIdentity = (m: Matrix): boolean => m.every((n, i) => n === IDENTITY[i]);
+
+function checkFlag(member: string, value: unknown): boolean | undefined {
+  if (value !== undefined && typeof value !== "boolean") {
+    throw new TypeError(`${member}: pass true or false`);
+  }
+  return value;
+}
+
+function sameStyle(a: Style, b: Style): boolean {
+  const aKeys = Object.keys(a).filter((k) => a[k as keyof Style] !== undefined);
+  const bKeys = Object.keys(b).filter((k) => b[k as keyof Style] !== undefined);
+  return (
+    aKeys.length === bKeys.length &&
+    aKeys.every((k) => JSON.stringify(a[k as keyof Style]) === JSON.stringify(b[k as keyof Style]))
+  );
+}
+
+function sameShape(a: PathShape, b: Shape): boolean {
+  return (
+    b.type === "path" &&
+    a.d === b.d &&
+    a.z === b.z &&
+    !a.hidden === !b.hidden &&
+    !a.locked === !b.locked &&
+    (a.transform ?? IDENTITY).every((n, i) => n === (b.transform ?? IDENTITY)[i]) &&
+    sameStyle(a.style, b.style)
+  );
+}
+
+/** `count` z values in order, all different, for when shapes share the z a shape has to go between. */
+function zInOrder(count: number): string[] {
+  const width = count.toString(36).length;
+  return Array.from({ length: count }, (_, i) => `${i.toString(36).padStart(width, "0")}V`);
+}
+
+function boundsOf(shapes: readonly ShapeData[]): DOMRectReadOnly | null {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const data of shapes) {
+    const box = shapeGeometry(shapeFromData(data))?.bounds;
+    if (!box) continue;
+    minX = Math.min(minX, box.x);
+    minY = Math.min(minY, box.y);
+    maxX = Math.max(maxX, box.x + box.width);
+    maxY = Math.max(maxY, box.y + box.height);
+  }
+  return minX <= maxX && minY <= maxY
+    ? new DOMRectReadOnly(minX, minY, maxX - minX, maxY - minY)
+    : null;
+}
+
+const NOTHING_SELECTED: ShapeSelection = Object.freeze({
+  ids: Object.freeze([]),
+  shapes: Object.freeze([]),
+  bounds: null,
+});
+
+function selectionOf(shapes: readonly ShapeData[]): ShapeSelection {
+  if (shapes.length === 0) return NOTHING_SELECTED;
+  let bounds: DOMRectReadOnly | null | undefined;
+  return Object.freeze({
+    ids: Object.freeze(shapes.map((shape) => shape.id)),
+    shapes: Object.freeze([...shapes]),
+    get bounds() {
+      if (bounds === undefined) bounds = boundsOf(shapes);
+      return bounds;
+    },
+  });
 }
 
 function createHitContext(): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D {
@@ -470,7 +482,7 @@ function createHitContext(): CanvasRenderingContext2D | OffscreenCanvasRendering
 function createStore(canvas: HTMLCanvasElement, options: DrawOptions): SceneStore {
   const { data, background, historyLimit } = options;
   const limit = historyLimit === undefined ? {} : { historyLimit };
-  if (data !== undefined) return createSceneStore(sceneFromData(data), limit);
+  if (data !== undefined) return createSceneStore(withPathsOnly(sceneFromData(data)), limit);
   const explicitWidth =
     options.width === undefined ? undefined : checkPositive("draw: width", options.width);
   const explicitHeight =
@@ -537,16 +549,15 @@ export function attachDrawingToStore(
   let draft: readonly Patch[] = [];
   const previewId = newShapeId();
   let dragBase: Scene | null = null;
-  // A tool may write more than once while it ends (the pen writes its curves, then the step commits):
-  // `"change"` waits for the end, so that a drag fires it once
+  // A tool may write more than once while it ends (the pen writes its curves, then the step
+  // commits): `onChange` waits for the end, so that a drag makes one call
   let ending = false;
   let changedWhileEnding = false;
-  let handles: { scene: Scene | null; base: Scene | null; list: readonly Path2D[] } = {
-    scene: null,
-    base: null,
-    list: [],
-  };
 
+  const shapeWithId = (id: ShapeId | null, { shapes } = store.getScene()): Shape | undefined =>
+    id !== null && Object.hasOwn(shapes, id) ? shapes[id] : undefined;
+
+  /** The scene without the shapes a drag in progress has added (the line the pen is drawing). */
   let settledMemo: { scene: Scene; base: Scene; value: Scene } | null = null;
   const settled = (): Scene => {
     const scene = store.getScene();
@@ -561,51 +572,120 @@ export function attachDrawingToStore(
     return value;
   };
 
-  const currentPaths = (): readonly Path2D[] => {
+  let shapesMemo: {
+    scene: Scene;
+    list: readonly ShapeData[];
+    byId: Map<string, ShapeData>;
+  } | null = null;
+  const currentShapes = (): NonNullable<typeof shapesMemo> => {
+    const scene = settled();
+    if (shapesMemo?.scene === scene) return shapesMemo;
+    const next = sortedShapes(scene).map(shapeDataOf);
+    const before = shapesMemo?.list;
+    const same = before && next.length === before.length && next.every((s, i) => s === before[i]);
+    const list = same ? before : Object.freeze(next);
+    shapesMemo = {
+      scene,
+      list,
+      byId: same && shapesMemo ? shapesMemo.byId : new Map(list.map((s) => [s.id, s])),
+    };
+    return shapesMemo;
+  };
+
+  let selectedIds: readonly ShapeId[] = [];
+  let selectionMemo: ShapeSelection = NOTHING_SELECTED;
+  const currentSelection = (): ShapeSelection => {
+    const { list, byId } = currentShapes();
+    const shapes =
+      selectedIds.length < 2
+        ? selectedIds.flatMap((id) => byId.get(id) ?? [])
+        : list.filter((shape) => selectedIds.includes(shape.id));
+    const before = selectionMemo.shapes;
+    if (shapes.length === before.length && shapes.every((s, i) => s === before[i])) {
+      return selectionMemo;
+    }
+    selectionMemo = selectionOf(shapes);
+    return selectionMemo;
+  };
+  /** Keeps the ids of the shapes that can be selected. */
+  const setSelectedIds = (ids: Iterable<ShapeId>): void => {
     const scene = store.getScene();
-    if (handles.scene === scene && handles.base === dragBase) return handles.list;
-    const next = sortedShapes(settled()).map((shape) => cache.get(shape));
-    const same = next.length === handles.list.length && next.every((p, i) => p === handles.list[i]);
-    handles = { scene, base: dragBase, list: same ? handles.list : next };
-    return handles.list;
+    selectedIds = [...new Set(ids)].filter((id) => touchableIn(scene, id));
+  };
+  const pruneSelection = (): void => {
+    if (selectedIds.length === 0) return;
+    const scene = store.getScene();
+    if (selectedIds.every((id) => touchableIn(scene, id))) return;
+    selectedIds = selectedIds.filter((id) => touchableIn(scene, id));
+  };
+  const touchableIn = (scene: Scene, id: ShapeId): boolean => {
+    const shape = shapeWithId(id, scene);
+    return !!shape && touchable(shape);
   };
 
-  const shapeOf = (path: Path2D): Shape | undefined => cache.shapeOf(path, settled().shapes);
-
-  const shapeWithId = (id: ShapeId | null, { shapes } = store.getScene()): Shape | undefined =>
-    id !== null && Object.hasOwn(shapes, id) ? shapes[id] : undefined;
-
-  const handleOf = (id: ShapeId | null): Path2D | undefined => {
-    const shape = shapeWithId(id);
-    return shape && cache.get(shape);
-  };
-
-  const pathData = (shape: ShapeInput, method: string): string => {
-    let d: string;
-    if (typeof shape === "string") d = shape;
-    else {
-      if (typeof shape !== "function") {
-        throw new TypeError(
-          `drawing.${method}: pass SVG path data (a string) or a function that draws on a CanvasPath; a Path2D object cannot be passed in`,
-        );
+  const listeners = new Set<(change: DrawingChange) => void>();
+  let publishedShapes = currentShapes().byId;
+  let publishedSelection = currentSelection();
+  let viewChangedWhileEnding = false;
+  /** Calls the listeners of `onChange` with what changed since the last call. */
+  const notify = (viewChanged = false): void => {
+    if (destroyed) return;
+    if (ending) {
+      changedWhileEnding = true;
+      viewChangedWhileEnding ||= viewChanged;
+      return;
+    }
+    const { list, byId } = currentShapes();
+    const shapes: Record<string, ShapeData | null> = {};
+    let shapesChanged = false;
+    if (byId !== publishedShapes) {
+      for (const shape of list) {
+        if (publishedShapes.get(shape.id) !== shape) {
+          shapes[shape.id] = shape;
+          shapesChanged = true;
+        }
       }
-      const recorder = new PathData();
-      shape(recorder);
-      d = recorder.toString();
+      for (const id of publishedShapes.keys()) {
+        if (!byId.has(id)) {
+          shapes[id] = null;
+          shapesChanged = true;
+        }
+      }
+      publishedShapes = byId;
     }
-    const { error } = parsePathData(d);
-    if (error) {
-      const at =
-        error.index < d.length
-          ? `at character ${error.index + 1} of ${d.length}`
-          : "at the end of the path data";
-      throw new ValidationError(
-        [{ path: "d", code: "invalid_path", offset: error.index, message: error.message }],
-        `d: ${error.message} (${at})`,
-      );
+    const selection = currentSelection();
+    const selectionChanged = selection !== publishedSelection;
+    publishedSelection = selection;
+    if (!shapesChanged && !selectionChanged && !viewChanged) return;
+    const change: DrawingChange = Object.freeze({
+      shapes: Object.freeze(shapes),
+      selection: selectionChanged,
+      view: viewChanged,
+    });
+    for (const listener of [...listeners]) {
+      if (!listeners.has(listener)) continue;
+      try {
+        listener(change);
+      } catch (error) {
+        reportError(error);
+      }
     }
-    return d;
   };
+
+  /** Writes patches as one undo step of their own, also while a tool is pressed. */
+  const writeAsItsOwnStep = (patches: readonly Patch[]): void => {
+    if (dragBase) {
+      let base = dragBase;
+      for (const patch of patches) {
+        const r = tryApplyPatch(base, patch);
+        if (r.ok) base = r.value;
+      }
+      dragBase = base;
+    }
+    if (store.applyAsOwnStep) store.applyAsOwnStep(patches);
+    else store.apply(patches);
+  };
+
   let frame = 0;
   let destroyed = false;
   let zoomed: View = { zoom: 1, x: 0, y: 0 };
@@ -648,15 +728,53 @@ export function attachDrawingToStore(
     return true;
   };
 
-  const view = (): Scene => {
+  let viewMemo: CanvasView | null = null;
+  const currentView = (): CanvasView => {
+    if (viewMemo?.fit !== fit || viewMemo.zoom !== zoomed.zoom) {
+      viewMemo = Object.freeze({ fit, zoom: zoomed.zoom, maxZoom });
+    }
+    return viewMemo;
+  };
+
+  let shownMemo: { base: Scene; draft: readonly Patch[]; scene: Scene } | null = null;
+  const shownScene = (): Scene => {
     const base = store.getScene();
     if (draft.length === 0) return base;
+    if (shownMemo?.base === base && shownMemo.draft === draft) return shownMemo.scene;
     let scene = base;
     for (const patch of draft) {
       const r = tryApplyPatch(scene, patch);
       if (r.ok) scene = r.value;
     }
+    shownMemo = { base, draft, scene };
     return scene;
+  };
+
+  /**
+   * The selection as the canvas shows it: while a tool is pressed, a selected shape that it moves
+   * or resizes is as it is drawn now, though `shapes` and `onChange`
+   * get it when the press ends.
+   */
+  let shownSelectionMemo: {
+    scene: Scene;
+    committed: ShapeSelection;
+    value: ShapeSelection;
+  } | null = null;
+  const shownSelection = (): ShapeSelection => {
+    const committed = currentSelection();
+    if (draft.length === 0 || committed.shapes.length === 0) return committed;
+    const scene = shownScene();
+    if (shownSelectionMemo?.scene === scene && shownSelectionMemo.committed === committed) {
+      return shownSelectionMemo.value;
+    }
+    const shapes = committed.shapes.map((shape) => {
+      const shown = shapeWithId(shape.id, scene);
+      return shown ? shapeDataOf(shown) : shape;
+    });
+    const same = shapes.every((shape, i) => shape === committed.shapes[i]);
+    const value = same ? committed : selectionOf(shapes);
+    shownSelectionMemo = { scene, committed, value };
+    return value;
   };
 
   const drawNow = (): void => {
@@ -665,7 +783,7 @@ export function attachDrawingToStore(
       frame = 0;
     }
     if (destroyed || canvas.width === 0 || canvas.height === 0) return;
-    const scene = view();
+    const scene = shownScene();
     const { zoom, x, y } = zoomed;
     const base = baseWidth(scene.width);
     const sx = (canvas.width / (base ?? scene.width)) * zoom;
@@ -727,28 +845,17 @@ export function attachDrawingToStore(
     schedule();
   };
 
-  let selectedIdAlsoWhileItsShapeIsGone: ShapeId | null = null;
-  let selectedPath: Path2D | null = null;
-  const updateSelectedPathAndFireSelect = (): void => {
-    if (destroyed) return;
-    const shape = shapeWithId(selectedIdAlsoWhileItsShapeIsGone);
-    if (shape && !touchable(shape)) selectedIdAlsoWhileItsShapeIsGone = null;
-    const path = handleOf(selectedIdAlsoWhileItsShapeIsGone) ?? null;
-    if (path === selectedPath) return;
-    selectedPath = path;
-    schedule();
-    drawing.dispatchEvent(new Event("select"));
-  };
   const envSharedByEveryDragAndOverlay = {
     store,
     hit,
-    handleOf,
     select(id: ShapeId | null): void {
       if (destroyed) return;
-      selectedIdAlsoWhileItsShapeIsGone = id;
-      updateSelectedPathAndFireSelect();
+      setSelectedIds(id === null ? [] : [id]);
+      schedule();
+      notify();
     },
-    selected: () => selectedIdAlsoWhileItsShapeIsGone,
+    selected: () => (selectedIds.length === 1 ? (selectedIds[0] as ShapeId) : null),
+    selection: () => selectedIds,
     unitsPerPixel: () => unitsPerPixel().x,
     redraw: schedule,
     color: () => pen.color,
@@ -802,13 +909,18 @@ export function attachDrawingToStore(
     warnAspect(store.getScene());
   };
 
+  /** While `changeCanvas` runs, the view changes without a call of `onChange` each: it makes one at the end */
+  let changingCanvas = false;
+  let viewMovedWhileChangingCanvas = false;
   const show = (zoom: number, x: number, y: number, force = false): boolean => {
     const same = zoom === zoomed.zoom && x === zoomed.x && y === zoomed.y;
     if (same && !force) return false;
     zoomed = { zoom, x, y };
     schedule();
-    drawing.dispatchEvent(new Event("zoom"));
-    return !same;
+    if (same) return false;
+    if (changingCanvas) viewMovedWhileChangingCanvas = true;
+    else notify(true);
+    return true;
   };
 
   const rangesAt = (zoom: number): { x: ViewRange; y: ViewRange } => {
@@ -845,6 +957,228 @@ export function attachDrawingToStore(
     const range = rangesAt(zoom);
     if (viewNotMovedYet) show(zoom, range.x.home, range.y.home, force);
     else show(zoom, within(range.x, x), within(range.y, y), force);
+  };
+
+  const changeCanvas = (change: CanvasChange): void => {
+    if (destroyed) return;
+    const member = "drawing.changeCanvas";
+    if (typeof change !== "object" || change === null) {
+      throw new TypeError(`${member}: pass an object, such as { zoom: 2 }`);
+    }
+    const reset = change.reset;
+    if (reset !== undefined && typeof reset !== "boolean") {
+      throw new TypeError(`${member}: reset: pass true or false`);
+    }
+    const nextFit = change.fit === undefined ? undefined : checkFit(`${member}: fit`, change.fit);
+    const zoom =
+      change.zoom === undefined ? undefined : checkFinite(`${member}: zoom`, change.zoom);
+    const at = change.at === undefined ? undefined : checkPoint(`${member}: at`, change.at);
+    const scrollBy =
+      change.scrollBy === undefined
+        ? undefined
+        : checkPoint(`${member}: scrollBy`, change.scrollBy);
+
+    const fitBefore = fit;
+    changingCanvas = true;
+    viewMovedWhileChangingCanvas = false;
+    try {
+      if (reset) {
+        viewNotMovedYet = true;
+        const range = rangesAt(1);
+        show(1, range.x.home, range.y.home);
+      }
+      if (
+        nextFit !== undefined &&
+        nextFit !== fit &&
+        !(typeof nextFit === "object" && typeof fit === "object" && nextFit.width === fit.width)
+      ) {
+        fit = nextFit;
+        placeViewAfterCanvasOrFitChanged(true);
+        warnAspect(store.getScene());
+      }
+      if (zoom !== undefined) {
+        const area = shown();
+        const point = at ?? { x: zoomed.x + area.width / 2, y: zoomed.y + area.height / 2 };
+        const next = Math.min(maxZoom, Math.max(1, zoom));
+        setView(
+          next,
+          point.x - ((point.x - zoomed.x) * zoomed.zoom) / next,
+          point.y - ((point.y - zoomed.y) * zoomed.zoom) / next,
+        );
+      }
+      if (scrollBy) {
+        const units = unitsPerPixel();
+        if (units.x > 0 && units.y > 0) {
+          setView(zoomed.zoom, zoomed.x + scrollBy.x * units.x, zoomed.y + scrollBy.y * units.y);
+        }
+      }
+    } finally {
+      changingCanvas = false;
+    }
+    if (viewMovedWhileChangingCanvas || fit !== fitBefore) notify(true);
+  };
+
+  const getByIds = (ids: readonly string[]): ShapeData[] => {
+    checkIds("drawing.getByIds", ids);
+    const { byId } = currentShapes();
+    return ids.flatMap((id) => byId.get(id) ?? []);
+  };
+
+  const update = (items: readonly ShapeUpdate[]): void => {
+    if (destroyed) return;
+    if (!Array.isArray(items)) {
+      throw new TypeError("drawing.update: pass an array of shapes, each with its id");
+    }
+    let work = store.getScene();
+    const patches: Patch[] = [];
+    const write = (patch: Patch): void => {
+      const r = tryApplyPatch(work, patch);
+      if (!r.ok) throw new ValidationError(r.issues);
+      work = r.value;
+      patches.push(patch);
+    };
+    for (const [i, item] of items.entries()) {
+      const member = `drawing.update: shapes[${i}]`;
+      if (typeof item !== "object" || item === null) {
+        throw new TypeError(`${member}: pass an object with an id`);
+      }
+      const { id } = item;
+      if (typeof id !== "string") {
+        throw new TypeError(`${member}: pass the id of the shape as a string`);
+      }
+      const found = shapeWithId(id, work);
+      const old = found && (found.type === "stroke" ? strokeAsPath(found) : found);
+      const d = item.d === undefined ? undefined : pathDataOf(item.d, member);
+      if (!old && d === undefined) {
+        throw new TypeError(
+          `${member}: no shape has the id "${id}", so it is a new shape and needs d`,
+        );
+      }
+      const hidden = checkFlag(`${member}.hidden`, item.hidden);
+      const locked = checkFlag(`${member}.locked`, item.locked);
+      const transform =
+        item.transform === undefined ? undefined : matrixOf(item.transform, `${member}.transform`);
+      if (item.style !== undefined && !isObj(item.style)) {
+        throw new TypeError(`${member}.style: pass an object`);
+      }
+      const style = cloneStyle({ ...old?.style, ...item.style } as Style);
+
+      let z: string | undefined;
+      const place = item.z;
+      if (typeof place === "string") z = place;
+      else if (place !== undefined) {
+        const above = isObj(place) && "above" in place;
+        const target = isObj(place)
+          ? (place as { above?: unknown; below?: unknown })[above ? "above" : "below"]
+          : undefined;
+        if (typeof target !== "string") {
+          throw new TypeError(`${member}.z: pass a z string, { above: id } or { below: id }`);
+        }
+        if (target === id && old) z = old.z;
+        else {
+          const sorted = sortedShapes(work);
+          const others = sorted.filter((shape) => shape.id !== id);
+          const k = others.findIndex((shape) => shape.id === target);
+          if (k < 0) {
+            throw new RangeError(`${member}.z: no shape in the drawing has the id "${target}"`);
+          }
+          const at = above ? k + 1 : k;
+          // already just above (or below) the target: it keeps its z, and nothing changes
+          if (old && sorted.findIndex((shape) => shape.id === id) === at) z = old.z;
+          else {
+            const lower = others[at - 1]?.z ?? null;
+            const upper = others[at]?.z ?? null;
+            if (lower !== null && lower === upper) {
+              const numbers = zInOrder(others.length + 1);
+              const renumbered = others.toSpliced(at, 0, { id, z: "" } as Shape);
+              for (const [n, shape] of renumbered.entries()) {
+                const next = numbers[n] as string;
+                if (shape.id === id) z = next;
+                else if (shape.z !== next)
+                  write({ op: "update", id: shape.id, props: { z: next } });
+              }
+            } else {
+              z = zBetween(lower, upper);
+            }
+          }
+        }
+      }
+
+      const nextTransform = transform ?? old?.transform;
+      const isHidden = hidden ?? !!old?.hidden;
+      const isLocked = locked ?? !!old?.locked;
+      const shape: PathShape = {
+        type: "path",
+        id,
+        z: z ?? old?.z ?? topZ(work),
+        d: d ?? (old as PathShape).d,
+        style,
+        ...(nextTransform && !isIdentity(nextTransform) && { transform: nextTransform }),
+        ...(isHidden && { hidden: true as const }),
+        ...(isLocked && { locked: true as const }),
+      };
+      const current = shapeWithId(id, work);
+      if (current && sameShape(shape, current)) continue;
+      write({ op: "put", shape });
+    }
+    if (patches.length > 0) writeAsItsOwnStep(patches);
+  };
+
+  const remove = (ids: readonly string[]): string[] => {
+    checkIds("drawing.remove", ids);
+    if (destroyed) return [];
+    const scene = settled();
+    const removed = [...new Set(ids)].filter((id) => shapeWithId(id, scene));
+    if (removed.length > 0) {
+      writeAsItsOwnStep(removed.map((id): Patch => ({ op: "delete", id })));
+    }
+    return removed;
+  };
+
+  const select = (ids: readonly string[]): boolean => {
+    checkIds("drawing.select", ids);
+    if (destroyed) return false;
+    const asked = new Set(ids);
+    const scene = settled();
+    setSelectedIds([...asked].filter((id) => shapeWithId(id, scene)));
+    schedule();
+    notify();
+    return selectedIds.length === asked.size;
+  };
+
+  const preview = (shape: ShapeDraft | null): void => {
+    if (destroyed) return;
+    if (shape === null) {
+      if (draft.length > 0) setDraft([]);
+      return;
+    }
+    if (typeof shape !== "object" || shape === undefined) {
+      throw new TypeError("drawing.preview: pass an object with d, or null");
+    }
+    const d = pathDataOf(shape.d, "drawing.preview");
+    let transform: Matrix | undefined;
+    if (shape.transform !== undefined) {
+      try {
+        transform = matrixOf(shape.transform, "transform");
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new ValidationError([{ path: "transform", message }]);
+      }
+    }
+    const patch: Patch = {
+      op: "put",
+      shape: {
+        type: "path",
+        id: previewId,
+        z: topZ(store.getScene()),
+        d,
+        style: cloneStyle(shape.style ?? {}),
+        ...(transform && !isIdentity(transform) && { transform }),
+      },
+    };
+    const checked = tryApplyPatch(store.getScene(), patch);
+    if (!checked.ok) throw new ValidationError(checked.issues);
+    setDraft([patch]);
   };
 
   const tracker = trackPointer(canvas, {
@@ -886,12 +1220,13 @@ export function attachDrawingToStore(
           dragBase = null;
           ending = true;
           changedWhileEnding = false;
+          viewChangedWhileEnding = false;
           try {
             inner.end?.(last);
           } finally {
             ending = false;
             finish();
-            if (changedWhileEnding && !destroyed) drawing.dispatchEvent(new Event("change"));
+            if (changedWhileEnding) notify(viewChangedWhileEnding);
           }
         },
         cancel() {
@@ -908,36 +1243,15 @@ export function attachDrawingToStore(
 
   const drawing: DrawingImpl = new DrawingImpl({
     getTool: () => tool,
-    pen,
-    maxZoom,
-    view: () => zoomed,
-    setView,
-    shown: () => shown(),
-    getFit: () => fit,
-    setFit(next) {
-      if (
-        destroyed ||
-        next === fit ||
-        (typeof next === "object" && typeof fit === "object" && next.width === fit.width)
-      )
-        return;
-      fit = next;
-      placeViewAfterCanvasOrFitChanged(true);
-      warnAspect(store.getScene());
-    },
-    resetView() {
-      if (destroyed) return;
-      viewNotMovedYet = true;
-      const range = rangesAt(1);
-      show(1, range.x.home, range.y.home);
-    },
-    unitsPerPixel,
     setTool(next) {
       if (destroyed) return;
       tracker.cancel();
       tool = next;
       schedule();
     },
+    pen,
+    view: currentView,
+    changeCanvas,
     finishTool() {
       if (destroyed || !tool) return false;
       const finish = toolFunction(tool).finish;
@@ -955,179 +1269,37 @@ export function attachDrawingToStore(
       );
       return new DOMPoint(x, y);
     },
-    paths: currentPaths,
     sceneWithoutDrag: settled,
-    add(shape, style = {}) {
-      if (destroyed) return new Path2D();
-      const d = pathData(shape, "add");
-      const id = newShapeId();
-      const added: Shape = {
-        type: "path",
-        id,
-        z: topZ(store.getScene()),
-        d,
-        style: cloneStyle(style),
-      };
-      store.apply({ op: "put", shape: added });
-      if (draft.length > 0) setDraft([]);
-      return cache.get(shapeWithId(id) ?? added);
-    },
-    remove(path) {
-      if (destroyed) return false;
-      const shape = shapeOf(path);
-      if (!shape) return false;
-      store.apply({ op: "delete", id: shape.id });
-      return true;
-    },
-    clear() {
-      if (destroyed) return;
-      tracker.cancel();
-      if (draft.length > 0) setDraft([]);
-      const ids = Object.keys(store.getScene().shapes);
-      if (ids.length > 0) store.apply(ids.map((id): Patch => ({ op: "delete", id })));
-    },
-    pathAt(x, y, tolerance = 4) {
-      const shape = hit.pick(settled(), x, y, tolerance);
-      return shape && cache.get(shape);
-    },
-    update(path, changes) {
-      if (destroyed) return undefined;
-      if (changes.style !== undefined) {
-        const checked = validateStyle(changes.style);
-        if (!checked.ok) throw new ValidationError(checked.issues);
-      }
-      const d = changes.shape === undefined ? undefined : pathData(changes.shape, "update");
-      const old = shapeOf(path);
-      if (!old) return undefined;
-
-      let style: Style = old.style;
-      let transform = old.transform;
-      let reshaped = false;
-      if (d !== undefined) {
-        const shown = shapePathData(old);
-        if (shown === undefined) return undefined;
-        reshaped = d !== shown && !(!old.transform && old.type === "path" && d === old.d);
-        if (reshaped) {
-          const scale = old.transform ? Math.sqrt(Math.abs(determinant(old.transform))) : 1;
-          style = styleAtScale(old.style, scale);
-          transform = undefined;
-        }
-      }
-      const props: ShapeProps = {};
-      if (changes.style !== undefined) {
-        const before: Record<string, unknown> = { ...style };
-        const next: Record<string, unknown> = cloneStyle({
-          ...before,
-          ...changes.style,
-        }) as Record<string, unknown>;
-        const same =
-          Object.keys(next).length === Object.keys(before).length &&
-          Object.entries(next).every(
-            ([key, v]) => JSON.stringify(v) === JSON.stringify(before[key]),
-          );
-        if (!same) {
-          style = next as Style;
-          props.style = style;
-        }
-      }
-      if (changes.transform !== undefined) {
-        const before = transform ?? IDENTITY;
-        const asked = changes.transform;
-        if (asked.some((v, i) => v !== before[i])) {
-          const identity = asked.every((v, i) => v === IDENTITY[i]);
-          transform = identity ? undefined : asked;
-          props.transform = transform ?? null;
-        }
-      }
-      const flags = { hidden: !!old.hidden, locked: !!old.locked };
-      for (const key of ["hidden", "locked"] as const) {
-        const asked = changes[key];
-        if (asked !== undefined && !asked !== !old[key]) {
-          flags[key] = asked;
-          props[key] = asked ? true : null;
-        }
-      }
-
-      if (reshaped && d !== undefined) {
-        const { id, z } = old;
-        const shape: Shape = {
-          type: "path",
-          id,
-          z,
-          d,
-          style,
-          ...(transform ? { transform } : {}),
-          ...(flags.hidden ? { hidden: true as const } : {}),
-          ...(flags.locked ? { locked: true as const } : {}),
-        };
-        store.apply({ op: "put", shape });
-        return cache.get(shapeWithId(id) ?? shape);
-      }
-      if (Object.keys(props).length > 0) store.apply({ op: "update", id: old.id, props });
-      return path;
-    },
-    reorder(path, index) {
-      if (destroyed) return false;
-      const shape = shapeOf(path);
-      if (!shape) return false;
-      const shapes = sortedShapes(settled());
-      const to = Math.max(0, Math.min(shapes.length - 1, Math.round(index) || 0));
-      if (shapes[to] === shape) return true;
-      const others = shapes.filter((s) => s !== shape);
-      const below = others[to - 1]?.z ?? null;
-      const above = others[to]?.z ?? null;
-      const neighborsShareTheirZ = below !== null && below === above;
-      if (neighborsShareTheirZ) {
-        others.splice(to, 0, shape);
-        store.apply(patchesThatNumberTheZInOrder(others));
-      } else {
-        store.apply({ op: "update", id: shape.id, props: { z: zBetween(below, above) } });
-      }
-      return true;
-    },
-    selected: () => selectedPath,
-    select(path) {
-      if (destroyed) return false;
-      const shape = path ? shapeOf(path) : null;
-      if (shape === undefined || (shape && !touchable(shape))) return false;
-      envSharedByEveryDragAndOverlay.select(shape?.id ?? null);
-      return true;
-    },
-    shownShape(path) {
-      const shape = shapeOf(path);
-      return shape && (shapeWithId(shape.id, view()) ?? shape);
-    },
-    preview(shape, style = {}) {
-      if (destroyed) return;
-      if (shape === null) {
-        if (draft.length > 0) setDraft([]);
-        return;
-      }
-      const patch: Patch = {
-        op: "put",
-        shape: {
-          type: "path",
-          id: previewId,
-          z: topZ(store.getScene()),
-          d: pathData(shape, "preview"),
-          style: cloneStyle(style),
-        },
-      };
-      const checked = tryApplyPatch(store.getScene(), patch);
-      if (!checked.ok) throw new ValidationError(checked.issues);
-      setDraft([patch]);
-    },
+    shapes: () => currentShapes().list,
+    getByIds,
+    update,
+    remove,
+    selection: shownSelection,
+    select,
+    preview,
     cancel() {
       if (destroyed) return;
       tracker.cancel();
       if (draft.length > 0) setDraft([]);
     },
     redraw: drawNow,
+    onChange(listener) {
+      if (typeof listener !== "function") {
+        throw new TypeError("drawing.onChange: pass a function");
+      }
+      if (destroyed) return () => {};
+      const own = (change: DrawingChange): void => listener(change);
+      listeners.add(own);
+      return () => {
+        listeners.delete(own);
+      };
+    },
     isDestroyed: () => destroyed,
     destroy() {
       if (destroyed) return;
       tracker.cancel();
       destroyed = true;
+      listeners.clear();
       attachedCanvases.delete(canvas);
       gestures?.destroy();
       tracker.destroy();
@@ -1151,9 +1323,8 @@ export function attachDrawingToStore(
   const unsubscribe = store.onChange(() => {
     schedule();
     if (destroyed) return;
-    updateSelectedPathAndFireSelect();
-    if (ending) changedWhileEnding = true;
-    else drawing.dispatchEvent(new Event("change"));
+    pruneSelection();
+    notify();
   });
   const observer = new ResizeObserver(resize);
   // Safari throws on box: "device-pixel-content-box"

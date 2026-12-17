@@ -149,12 +149,18 @@ function drawViaAdd(fn: (p: PathOps) => void) {
     drawing.destroy();
     canvas.remove();
   });
-  drawing.add((path) => fn(path as unknown as PathOps), {
-    fillStyle: FILL,
-    strokeStyle: STROKE,
-    lineWidth: 3,
-    lineJoin: "round",
-  });
+  drawing.update([
+    {
+      id: "shape",
+      d: (path) => fn(path as unknown as PathOps),
+      style: {
+        fillStyle: FILL,
+        strokeStyle: STROKE,
+        lineWidth: 3,
+        lineJoin: "round",
+      },
+    },
+  ]);
   drawing.redraw();
   return readRaster(canvas.getContext("2d") as CanvasRenderingContext2D, SIZE, SIZE);
 }

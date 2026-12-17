@@ -2,6 +2,7 @@ import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
 import { server, userEvent } from "vitest/browser";
 import { inApp, LINE, lastStyle, stroke, THEMES } from "../../testing/app-toolbar-app.ts";
+import { addShape, shapeOf } from "../../testing/shapes.ts";
 import { axeViolations } from "../../testing/ui.ts";
 
 const RED = "#e03131";
@@ -25,8 +26,8 @@ function setup(options: DrawingAppOptions = {}, width = 1000, height = 640) {
   const custom = () => palette.querySelector<HTMLInputElement>("input[type=color]");
   const target = (kind: "stroke" | "fill") =>
     palette.querySelector<HTMLButtonElement>(`.p2d-target[data-target="${kind}"]`)!;
-  const shape = (d: string, style: Record<string, unknown>) => made.app.drawing.add(d, style);
-  const select = (path: Path2D | null) => made.app.drawing.select(path);
+  const shape = (d: string, style: Record<string, unknown>) => addShape(made.app.drawing, d, style);
+  const select = (id: string | null) => made.app.drawing.select(id ? [id] : []);
   return { ...made, palette, swatch, face, checked, custom, target, shape, select };
 }
 
@@ -75,8 +76,8 @@ describe("the colors of the app", () => {
 
     await userEvent.click(face(swatch("Red")));
 
-    expect(app.drawing.get(selected)?.style.strokeStyle).toBe(RED);
-    expect(app.drawing.get(other)?.style.strokeStyle).toBe(BLUE);
+    expect(shapeOf(app.drawing, selected)?.style.strokeStyle).toBe(RED);
+    expect(shapeOf(app.drawing, other)?.style.strokeStyle).toBe(BLUE);
     expect(app.drawing.color).toBe(BLACK);
     expect(checked()).toEqual(["Red"]);
     expect(app.tool).toBe("move");
@@ -136,7 +137,7 @@ describe("the colors of the app", () => {
 
     await userEvent.click(face(swatch("Black")));
 
-    expect(app.drawing.get(selected)?.style.strokeStyle).toBe(BLACK);
+    expect(shapeOf(app.drawing, selected)?.style.strokeStyle).toBe(BLACK);
   });
 
   it("switches back to the pen when a color is pressed with a tool that does not paint", async () => {
@@ -217,13 +218,13 @@ describe("the colors of the app", () => {
       field.value = passed;
       input(field);
     }
-    expect(app.drawing.get(selected)?.style.strokeStyle).toBe(BLUE);
+    expect(shapeOf(app.drawing, selected)?.style.strokeStyle).toBe(BLUE);
     input(field, "change");
 
-    expect(app.drawing.get(selected)?.style.strokeStyle).toBe(PURPLE);
+    expect(shapeOf(app.drawing, selected)?.style.strokeStyle).toBe(PURPLE);
     expect(app.drawing.color).toBe(BLACK);
     app.drawing.undo();
-    expect(app.drawing.get(selected)?.style.strokeStyle).toBe(BLUE);
+    expect(shapeOf(app.drawing, selected)?.style.strokeStyle).toBe(BLUE);
   });
 
   it("shows the color input as a swatch of its color with a rainbow ring, which a press opens", async () => {
@@ -331,24 +332,24 @@ describe("the fill of the colors", () => {
 
     await userEvent.click(target("fill"));
     await userEvent.click(face(swatch("Red")));
-    expect(app.drawing.get(selected)?.style.fillStyle).toBe(RED);
+    expect(shapeOf(app.drawing, selected)?.style.fillStyle).toBe(RED);
     expect(app.drawing.fill).toBeNull();
 
     const field = custom()!;
     field.value = "#111111";
     input(field);
-    expect(app.drawing.get(selected)?.style.fillStyle).toBe(RED);
+    expect(shapeOf(app.drawing, selected)?.style.fillStyle).toBe(RED);
     field.value = PURPLE;
     input(field, "change");
-    expect(app.drawing.get(selected)?.style.fillStyle).toBe(PURPLE);
+    expect(shapeOf(app.drawing, selected)?.style.fillStyle).toBe(PURPLE);
 
     app.drawing.undo();
-    expect(app.drawing.get(selected)?.style.fillStyle).toBe(RED);
+    expect(shapeOf(app.drawing, selected)?.style.fillStyle).toBe(RED);
 
     await userEvent.click(face(swatch("None")));
-    expect(app.drawing.get(selected)?.style.fillStyle).toBeUndefined();
+    expect(shapeOf(app.drawing, selected)?.style.fillStyle).toBeUndefined();
     app.drawing.undo();
-    expect(app.drawing.get(selected)?.style.fillStyle).toBe(RED);
+    expect(shapeOf(app.drawing, selected)?.style.fillStyle).toBe(RED);
   });
 
   it("disables None in Fill when the selected shape has no stroke, and everything while the app is disabled", async () => {
@@ -445,13 +446,13 @@ describe("the details of a color", () => {
     type(alpha(), "10", false);
     type(alpha(), "20", false);
     type(alpha(), "30", false);
-    expect(app.drawing.get(selected)?.style.strokeStyle).toBe(BLUE);
+    expect(shapeOf(app.drawing, selected)?.style.strokeStyle).toBe(BLUE);
     input(alpha(), "change");
-    expect(app.drawing.get(selected)?.style.strokeStyle).toBe("rgba(28, 126, 214, 0.3)");
+    expect(shapeOf(app.drawing, selected)?.style.strokeStyle).toBe("rgba(28, 126, 214, 0.3)");
     expect(app.drawing.toSVG()).toContain("rgba(28, 126, 214, 0.3)");
     expect(app.drawing.color).toBe(BLACK);
     app.drawing.undo();
-    expect(app.drawing.get(selected)?.style.strokeStyle).toBe(BLUE);
+    expect(shapeOf(app.drawing, selected)?.style.strokeStyle).toBe(BLUE);
     expect(alpha().value).toBe("100");
   });
 
@@ -466,13 +467,13 @@ describe("the details of a color", () => {
     target("fill").dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(alpha().value).toBe("40");
     type(alpha(), "70");
-    expect(app.drawing.get(selected)?.style.fillStyle).toBe("rgba(255, 0, 0, 0.7)");
+    expect(shapeOf(app.drawing, selected)?.style.fillStyle).toBe("rgba(255, 0, 0, 0.7)");
     custom()!.value = PURPLE;
     input(custom()!, "change");
-    expect(app.drawing.get(selected)?.style.fillStyle).toBe("rgba(112, 72, 232, 0.7)");
+    expect(shapeOf(app.drawing, selected)?.style.fillStyle).toBe("rgba(112, 72, 232, 0.7)");
     app.drawing.undo();
     app.drawing.undo();
-    expect(app.drawing.get(selected)?.style.fillStyle).toBe("rgba(255, 0, 0, 0.4)");
+    expect(shapeOf(app.drawing, selected)?.style.fillStyle).toBe("rgba(255, 0, 0, 0.4)");
   });
 
   it("types a color as HEX, RGB or HSL, each with its own numbers, and switches between them", () => {
@@ -595,10 +596,10 @@ describe("the details of a color", () => {
     const selected = shape("M100 100L300 300", { strokeStyle: BLUE, lineWidth: 5 });
     select(selected);
     recent()[1]!.click();
-    expect(app.drawing.get(selected)?.style.strokeStyle).toBe("#0ca678");
+    expect(shapeOf(app.drawing, selected)?.style.strokeStyle).toBe("#0ca678");
     expect(recent()[0]?.dataset.color).toBe("#0ca678");
     app.drawing.undo();
-    expect(app.drawing.get(selected)?.style.strokeStyle).toBe(BLUE);
+    expect(shapeOf(app.drawing, selected)?.style.strokeStyle).toBe(BLUE);
   });
 
   it("shows the color input as the color that was typed", () => {

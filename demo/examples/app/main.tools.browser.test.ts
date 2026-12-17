@@ -3,6 +3,7 @@ import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { drawLine, fire, frames, key, setup } from "../../testing/app-main-mount.ts";
+import { addShape } from "../../testing/shapes.ts";
 import { later } from "../../testing/ui.ts";
 
 const shapesOf = (data: unknown) =>
@@ -68,7 +69,7 @@ describe("the line tool of the app", () => {
     click(A);
     click(B);
     click(C);
-    expect(app.drawing.paths).toHaveLength(1);
+    expect(app.drawing.shapes).toHaveLength(1);
     expect(commands()).toEqual(["MLL"]);
     expect(names()).toEqual(["Line"]);
   });
@@ -82,7 +83,7 @@ describe("the line tool of the app", () => {
     expect(commands()).toEqual(["ML"]);
     app.drawing.undo();
     app.drawing.undo();
-    expect(app.drawing.paths).toHaveLength(0);
+    expect(app.drawing.shapes).toHaveLength(0);
   });
 
   it("ends the line with a double press, Enter or Escape, and the next press starts another", () => {
@@ -91,15 +92,15 @@ describe("the line tool of the app", () => {
     click(B);
     click(B);
     click(C);
-    expect(app.drawing.paths).toHaveLength(2);
+    expect(app.drawing.shapes).toHaveLength(2);
 
     expect(key(canvas, "Enter").defaultPrevented).toBe(true);
     click(D);
-    expect(app.drawing.paths).toHaveLength(3);
+    expect(app.drawing.shapes).toHaveLength(3);
 
     expect(key(canvas, "Escape").defaultPrevented).toBe(true);
     click(A);
-    expect(app.drawing.paths).toHaveLength(4);
+    expect(app.drawing.shapes).toHaveLength(4);
     expect(names()).toEqual(["Line 4", "Line 3", "Line 2", "Line 1"]);
   });
 
@@ -111,7 +112,7 @@ describe("the line tool of the app", () => {
     click(A);
     expect(commands()).toEqual(["MLLZ"]);
     click(D);
-    expect(app.drawing.paths).toHaveLength(2);
+    expect(app.drawing.shapes).toHaveLength(2);
   });
 
   it("starts a new line when you switch to another tool and back", () => {
@@ -121,7 +122,7 @@ describe("the line tool of the app", () => {
     key(canvas, "p");
     key(canvas, "l");
     click(C);
-    expect(app.drawing.paths).toHaveLength(2);
+    expect(app.drawing.shapes).toHaveLength(2);
   });
 
   it("leaves Enter to a button that has the focus", () => {
@@ -131,23 +132,23 @@ describe("the line tool of the app", () => {
     const button = container.querySelector<HTMLElement>("button")!;
     expect(key(button, "Enter").defaultPrevented).toBe(false);
     click(C);
-    expect(app.drawing.paths).toHaveLength(1);
+    expect(app.drawing.shapes).toHaveLength(1);
   });
 
   it("ends the line with Escape while a shape is selected, as the other tools clear the selection", () => {
     const { app, canvas, click, key } = mount();
     click(A);
     click(B);
-    app.drawing.select(app.drawing.paths[0] as Path2D);
+    app.drawing.select([app.drawing.shapes[0]!.id]);
     expect(key(canvas, "Escape").defaultPrevented).toBe(true);
     click(C);
-    expect(app.drawing.paths).toHaveLength(2);
+    expect(app.drawing.shapes).toHaveLength(2);
 
     key(canvas, "v");
-    app.drawing.select(app.drawing.paths[0] as Path2D);
-    expect(app.drawing.selected).not.toBeNull();
+    app.drawing.select([app.drawing.shapes[0]!.id]);
+    expect(app.drawing.selection.ids).toHaveLength(1);
     key(canvas, "Escape");
-    expect(app.drawing.selected).toBeNull();
+    expect(app.drawing.selection.ids).toEqual([]);
   });
 
   it("does not take Escape when there is no line to end, so a dialog can close", () => {
@@ -163,7 +164,7 @@ describe("the line tool of the app", () => {
     const { app, drag } = mount([{ id: "line", make: () => lineTool() }]);
     drag(A, B);
     drag(C, D);
-    expect(app.drawing.paths).toHaveLength(2);
+    expect(app.drawing.shapes).toHaveLength(2);
   });
 });
 
@@ -185,11 +186,11 @@ describe("an ellipse and a rounded rectangle with the other tools", () => {
       [100, 100],
       [300, 250],
     ]);
-    expect(app.drawing.paths).toHaveLength(1);
+    expect(app.drawing.shapes).toHaveLength(1);
     const d = () => shapesOf(app.drawing.toJSON())[0]?.d as string;
     const moved = () => {
-      const moved = app.drawing.get(app.drawing.paths[0] as Path2D)?.transform;
-      return [Math.round(moved?.e ?? Number.NaN), Math.round(moved?.f ?? Number.NaN)];
+      const moved = app.drawing.shapes[0]?.transform;
+      return [Math.round(moved?.[4] ?? 0), Math.round(moved?.[5] ?? 0)];
     };
     return { app, canvas, drag, d, d0: d(), moved };
   }
@@ -225,7 +226,7 @@ describe("an ellipse and a rounded rectangle with the other tools", () => {
           [edge[0], edge[1]],
           [edge[0] + 1, edge[1]],
         ]);
-        expect(app.drawing.paths).toHaveLength(1);
+        expect(app.drawing.shapes).toHaveLength(1);
         expect(d()).not.toBe(d0);
         expect(d()).toMatch(/^M[\d.]+ [\d.]+[lc][-\d. lc]+$/);
         app.drawing.undo();
@@ -281,10 +282,10 @@ describe("the ellipse tool and the rounded rectangle tool of the app", () => {
     const { app, canvas, draw, names } = mount("ja");
     key(canvas, { key: "o" });
     draw();
-    expect(app.drawing.paths).toHaveLength(1);
+    expect(app.drawing.shapes).toHaveLength(1);
     expect(names()).toEqual(["楕円"]);
     app.drawing.undo();
-    expect(app.drawing.paths).toHaveLength(0);
+    expect(app.drawing.shapes).toHaveLength(0);
     expect(names()).toEqual([]);
   });
 
@@ -312,10 +313,10 @@ describe("the ellipse tool and the rounded rectangle tool of the app", () => {
     const { app, canvas, draw, names } = mount("ja");
     key(canvas, { key: "R", shiftKey: true });
     draw();
-    expect(app.drawing.paths).toHaveLength(1);
+    expect(app.drawing.shapes).toHaveLength(1);
     expect(names()).toEqual(["四角"]);
     app.drawing.undo();
-    expect(app.drawing.paths).toHaveLength(0);
+    expect(app.drawing.shapes).toHaveLength(0);
     expect(names()).toEqual([]);
   });
 
@@ -346,9 +347,9 @@ describe("the colors, the widths and the tools that the app starts with", () => 
   const RED = "#e03131";
   const BLUE = "#1c7ed6";
   const shape = (app: ReturnType<typeof setup>["app"], color: string) =>
-    app.drawing.add("M100 100L300 300", { strokeStyle: color, lineWidth: 5 });
-  const styleOf = (app: ReturnType<typeof setup>["app"], path: Path2D) =>
-    app.drawing.get(path)?.style;
+    addShape(app.drawing, "M100 100L300 300", { strokeStyle: color, lineWidth: 5 });
+  const styleOf = (app: ReturnType<typeof setup>["app"], id: string) =>
+    app.drawing.getByIds([id])[0]?.style;
 
   it("starts with the first tool, the first color, no fill and the middle width, and gives the drawing its tool", () => {
     const { app, root } = setup();
@@ -390,7 +391,7 @@ describe("the colors, the widths and the tools that the app starts with", () => 
       const { app, root } = setup({ tool: "move" });
       const other = shape(app, BLUE);
       const selected = shape(app, BLUE);
-      app.drawing.select(selected);
+      app.drawing.select([selected]);
       const tool = app.drawing.tool;
 
       radio(root, "palette", RED).click();
@@ -400,16 +401,16 @@ describe("the colors, the widths and the tools that the app starts with", () => 
       expect(styleOf(app, other)).toMatchObject({ strokeStyle: BLUE, lineWidth: 5 });
       expect([app.drawing.color, app.drawing.lineWidth, app.tool]).toEqual(["#1f2328", 5, "move"]);
       expect(app.drawing.tool).toBe(tool);
-      expect(app.drawing.selected).toBe(selected);
+      expect(app.drawing.selection.ids).toEqual([selected]);
     });
 
     it("restyle the selected shape again with the color that is already current", () => {
       const { app, root } = setup({ tool: "move", color: RED });
       const selected = shape(app, BLUE);
-      app.drawing.select(selected);
+      app.drawing.select([selected]);
       radio(root, "palette", RED).click();
       expect(styleOf(app, selected)?.strokeStyle).toBe(RED);
-      app.drawing.update(selected, { style: { strokeStyle: BLUE } });
+      app.drawing.update([{ id: selected, style: { strokeStyle: BLUE } }]);
       radio(root, "palette", RED).click();
       expect(styleOf(app, selected)?.strokeStyle).toBe(RED);
     });
@@ -422,7 +423,7 @@ describe("the colors, the widths and the tools that the app starts with", () => 
       expect([app.drawing.color, app.drawing.lineWidth]).toEqual([RED, 12]);
       expect(app.drawing.tool).toBe(tool);
       drawLine(canvas);
-      expect(styleOf(app, app.drawing.paths[0] as Path2D)).toMatchObject({
+      expect(styleOf(app, app.drawing.shapes[0]!.id)).toMatchObject({
         strokeStyle: RED,
         lineWidth: 12,
       });
@@ -452,18 +453,18 @@ describe("the colors, the widths and the tools that the app starts with", () => 
       const { app, root, canvas } = setup({ tool: "rect", fill: BLUE });
       expect(app.drawing.fill).toBe(BLUE);
       drawLine(canvas);
-      expect(styleOf(app, app.drawing.paths[0] as Path2D)?.fillStyle).toBe(BLUE);
+      expect(styleOf(app, app.drawing.shapes[0]!.id)?.fillStyle).toBe(BLUE);
 
       pickFill(root, "none");
       expect(app.drawing.fill).toBeNull();
       drawLine(canvas);
-      expect(styleOf(app, app.drawing.paths[1] as Path2D)?.fillStyle).toBeUndefined();
+      expect(styleOf(app, app.drawing.shapes[1]!.id)?.fillStyle).toBeUndefined();
     });
 
     it("restyles the selected shape in one undo step, and keeps the fill of the next shape", () => {
       const { app, root } = setup({ tool: "move" });
       const selected = shape(app, BLUE);
-      app.drawing.select(selected);
+      app.drawing.select([selected]);
 
       pickFill(root, RED);
       expect(styleOf(app, selected)?.fillStyle).toBe(RED);
@@ -497,11 +498,11 @@ describe("the colors, the widths and the tools that the app starts with", () => 
     it("clears the selection when the new tool does not select, and keeps it when it does", () => {
       const { app } = setup({ tools: ["pen", "move", "edit"], tool: "move" });
       const selected = shape(app, BLUE);
-      app.drawing.select(selected);
+      app.drawing.select([selected]);
       app.tool = "edit";
-      expect(app.drawing.selected).toBe(selected);
+      expect(app.drawing.selection.ids).toEqual([selected]);
       app.tool = "pen";
-      expect(app.drawing.selected).toBeNull();
+      expect(app.drawing.selection.ids).toEqual([]);
     });
 
     it("gives the drawing the new tool", () => {
@@ -516,7 +517,7 @@ describe("the colors, the widths and the tools that the app starts with", () => 
   it("while disabled, takes the tool from the drawing, ignores the lists, and gives a tool back", () => {
     const { app, root, canvas } = setup({ tool: "move" });
     const selected = shape(app, BLUE);
-    app.drawing.select(selected);
+    app.drawing.select([selected]);
 
     app.disabled = true;
     expect(app.drawing.tool).toBeNull();
@@ -531,7 +532,7 @@ describe("the colors, the widths and the tools that the app starts with", () => 
     ]);
     expect(styleOf(app, selected)?.strokeStyle).toBe(BLUE);
     drawLine(canvas);
-    expect(app.drawing.paths).toHaveLength(1);
+    expect(app.drawing.shapes).toHaveLength(1);
 
     app.disabled = false;
     expect(app.drawing.tool).not.toBeNull();

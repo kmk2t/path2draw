@@ -11,7 +11,13 @@ const drawing = draw(canvas, {
   tool: penTool({ lineWidth: 4 }),
   zoom: zoomGestures(),
 });
-drawing.add("M60 50H200V170H60Z", { fillStyle: "#74c0fc", strokeStyle: "#1c7ed6", lineWidth: 4 });
+drawing.update([
+  {
+    id: "box",
+    d: "M60 50H200V170H60Z",
+    style: { fillStyle: "#74c0fc", strokeStyle: "#1c7ed6", lineWidth: 4 },
+  },
+]);
 
 // The Move tool: press a shape to select it, drag a corner handle to resize it.
 const tools = { pen: () => penTool({ lineWidth: 4 }), move: () => moveTool() };
@@ -24,24 +30,23 @@ for (const [id, makeTool] of Object.entries(tools)) {
   });
 }
 
-// Your own buttons set drawing.zoom, from 1 (the whole drawing) to 8.
+// Your own buttons change the zoom with changeCanvas, from 1 (the whole drawing) to 8.
 button("zoom-in").addEventListener("click", () => {
-  drawing.zoom *= 1.25;
+  drawing.changeCanvas({ zoom: drawing.view.zoom * 1.25 });
 });
 button("zoom-out").addEventListener("click", () => {
-  drawing.zoom /= 1.25;
+  drawing.changeCanvas({ zoom: drawing.view.zoom / 1.25 });
 });
 button("reset").addEventListener("click", () => {
-  drawing.zoom = 1;
+  drawing.changeCanvas({ zoom: 1 });
 });
 button("undo").addEventListener("click", () => drawing.undo());
 
-// "zoom" fires after every change of the view, a pinch too. watch runs after every change.
-drawing.addEventListener("zoom", () => {
-  button("reset").textContent = `${Math.round(drawing.zoom * 100)}%`;
-  button("zoom-out").disabled = drawing.zoom <= 1;
-});
-drawing.watch(() => {
+// onChange runs after every change: change.view is true when the view moved, by a pinch too.
+const sync = () => {
+  button("reset").textContent = `${Math.round(drawing.view.zoom * 100)}%`;
+  button("zoom-out").disabled = drawing.view.zoom <= 1;
   button("undo").disabled = !drawing.canUndo;
-});
-button("zoom-out").disabled = true;
+};
+sync();
+drawing.onChange(sync);

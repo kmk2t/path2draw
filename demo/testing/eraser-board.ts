@@ -45,7 +45,15 @@ export function board(tool: Tool | null, { shownWidth = WIDTH, data, zoom }: Boa
     canvas.remove();
   });
   let changes = 0;
-  drawing.addEventListener("change", () => changes++);
+  drawing.onChange((change) => {
+    if (Object.keys(change.shapes).length > 0) changes++;
+  });
+  let added = 0;
+  const add = (d: string, style: PathStyle): string => {
+    const id = `shape-${++added}`;
+    drawing.update([{ id, d, style }]);
+    return id;
+  };
   const unitsPerPixel = WIDTH / shownWidth;
 
   const down = ([x, y]: Xy, init: PointerEventInit = {}) => fire(canvas, "pointerdown", x, y, init);
@@ -62,12 +70,7 @@ export function board(tool: Tool | null, { shownWidth = WIDTH, data, zoom }: Boa
     up(rest.at(-1) ?? first, init);
   }
 
-  const shapes = () =>
-    drawing.paths.map((path) => {
-      const info = drawing.get(path);
-      if (!info) throw new Error("a path of drawing.paths that drawing.get does not know");
-      return { path, ...info, d: absoluteD(info.d) };
-    });
+  const shapes = () => drawing.shapes.map((shape) => ({ ...shape, d: absoluteD(shape.d) }));
   const ds = () => shapes().map((shape) => shape.d);
 
   function image(): ImageData {
@@ -87,8 +90,8 @@ export function board(tool: Tool | null, { shownWidth = WIDTH, data, zoom }: Boa
     drawing,
     canvas,
     unitsPerPixel,
-    add: (d: string, style: PathStyle) => drawing.add(d, style),
-    line: (d: string, style: PathStyle = {}) => drawing.add(d, { ...LINE_STYLE, ...style }),
+    add,
+    line: (d: string, style: PathStyle = {}) => add(d, { ...LINE_STYLE, ...style }),
     down,
     move,
     up,

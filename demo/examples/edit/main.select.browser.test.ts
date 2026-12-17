@@ -24,7 +24,7 @@ describe("editTool: selecting", () => {
     const b = editBoard([path(RECT, { style: RECT_STYLE })]);
     b.tap([200, 100]);
     expect(b.selected()).toBe(0);
-    expect(b.picked).toEqual([b.drawing.selected]);
+    expect(b.picked).toEqual([b.drawing.selection.ids[0]]);
 
     b.down([600, 500]);
     expect(b.drawing.active).toBe(false);
@@ -53,7 +53,9 @@ describe("editTool: selecting", () => {
   it("selecting writes nothing: no undo step and no change event", () => {
     const b = editBoard([path(RECT, { style: RECT_STYLE })]);
     let changes = 0;
-    b.drawing.addEventListener("change", () => changes++);
+    b.drawing.onChange((change) => {
+      if (Object.keys(change.shapes).length > 0) changes++;
+    });
     b.tap([200, 100]);
     b.tap([600, 500]);
     b.tap([200, 100]);
@@ -90,10 +92,11 @@ describe("editTool: selecting", () => {
   it("a press on a handle without a move writes nothing, also for a long stroke", () => {
     const points = wave(200);
     const b = editBoard([stroke(points)]);
+    const before = b.d();
     const at: XY = [points[0] as number, points[1] as number];
     b.tap(at);
     b.tap(at);
-    expect(b.saved().points).toEqual(points);
+    expect(b.d()).toBe(before);
     expect(b.drawing.canUndo).toBe(false);
     const rect = editBoard([path(RECT, { style: RECT_STYLE })]);
     rect.tap([200, 100]);
@@ -252,16 +255,16 @@ describe("editTool: the dashed frame around the selected shape", () => {
   it("goes when the selected shape is removed", () => {
     const b = setup();
     b.tap([200, 100]);
-    expect(b.drawing.remove(b.drawing.selected as Path2D)).toBe(true);
+    expect(b.drawing.remove(b.drawing.selection.ids)).toHaveLength(1);
     expect(b.selected()).toBeNull();
     expect(b.dashedFrameAround(frameOf(b, RECT_BOX))).toBe(false);
   });
 
   it("shows for a shape selected from your code, and goes when the selection is cleared", () => {
     const b = setup();
-    expect(b.drawing.select(b.pathOf(0))).toBe(true);
+    expect(b.drawing.select([b.idOf(0)])).toBe(true);
     expect(b.dashedFrameAround(frameOf(b, RECT_BOX))).toBe(true);
-    b.drawing.select(null);
+    b.drawing.select([]);
     expect(b.dashedFrameAround(frameOf(b, RECT_BOX))).toBe(false);
   });
 
@@ -331,7 +334,8 @@ describe("editTool: the dashed frame around the selected shape", () => {
       b.tap([200, 100]);
       expect(b.dashedFrameAround(frameOf(b, RECT_BOX))).toBe(true);
       expect(b.handleCounts().nodes).toBe(4);
-      b.drawing.update(b.drawing.selected as Path2D, change);
+      b.drawing.update([{ id: b.drawing.selection.ids[0]!, ...change }]);
+      expect(b.drawing.selection.ids).toEqual([]);
       expect(b.dashedFrameAround(frameOf(b, RECT_BOX))).toBe(false);
       expect(b.handleCounts().nodes).toBe(0);
       expect(b.handleAt(300, 100)).toBe(false);
@@ -368,11 +372,11 @@ describe("editTool and two fingers", () => {
     canvas.setPointerCapture = () => {};
     document.body.append(canvas);
     const drawing = draw(canvas, { width: 800, height: 600, tool: editTool(), zoom });
-    const rect = drawing.add(RECT, RECT_STYLE);
-    drawing.select(rect);
+    drawing.update([{ id: "rect", d: RECT, style: RECT_STYLE }]);
+    drawing.select(["rect"]);
     return { canvas, drawing };
   };
-  const widthOf = (d: ReturnType<typeof draw>) => d.get(d.selected as Path2D)?.bounds?.width ?? 0;
+  const widthOf = (d: ReturnType<typeof draw>) => d.selection.bounds?.width ?? 0;
 
   it("lets two fingers resize the selected shape", () => {
     const { canvas, drawing } = setup(zoomGestures());
@@ -384,7 +388,7 @@ describe("editTool and two fingers", () => {
     pinch(canvas, "pointerup", 1, 100, 150);
     pinch(canvas, "pointerup", 2, 300, 150);
     expect(widthOf(drawing)).toBeGreaterThan(width * 1.5);
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.view.zoom).toBe(1);
     expect(drawing.canUndo).toBe(true);
     drawing.undo();
     expect(widthOf(drawing)).toBeCloseTo(width, 3);
@@ -401,7 +405,7 @@ describe("editTool and two fingers", () => {
     pinch(canvas, "pointerup", 1, 100, 150);
     pinch(canvas, "pointerup", 2, 300, 150);
     expect(widthOf(drawing)).toBeCloseTo(width, 3);
-    expect(drawing.zoom).toBeGreaterThan(1);
+    expect(drawing.view.zoom).toBeGreaterThan(1);
     drawing.destroy();
   });
 });

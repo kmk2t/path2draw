@@ -168,6 +168,16 @@ path2draw/ui:mountDrawingApp(2) param options?: DrawingAppOptions
 path2draw/ui:openDrawingAppDialog function
 path2draw/ui:openDrawingAppDialog() returns: Promise<DrawingAppDialogResult | null>
 path2draw/ui:openDrawingAppDialog(1) param options?: DrawingAppDialogOptions
+path2draw:CanvasChange interface
+path2draw:CanvasChange.at property readonly?: { readonly x: number; readonly y: number; }
+path2draw:CanvasChange.fit property readonly?: "contain" | "width" | { readonly width: number; }
+path2draw:CanvasChange.reset property readonly?: boolean
+path2draw:CanvasChange.scrollBy property readonly?: { readonly x: number; readonly y: number; }
+path2draw:CanvasChange.zoom property readonly?: number
+path2draw:CanvasView interface
+path2draw:CanvasView.fit property readonly: "contain" | "width" | { readonly width: number; }
+path2draw:CanvasView.maxZoom property readonly: number
+path2draw:CanvasView.zoom property readonly: number
 path2draw:DrawOptions interface
 path2draw:DrawOptions.afterDraw method?
 path2draw:DrawOptions.afterDraw() returns: void
@@ -191,59 +201,27 @@ path2draw:DrawOptions.width property?: number
 path2draw:DrawOptions.zoom property?: ZoomGestures | null
 path2draw:Drawing interface
 path2draw:Drawing.active property readonly: boolean
-path2draw:Drawing.add method
-path2draw:Drawing.add() returns: Path2D
-path2draw:Drawing.add(1) param shape: ShapeInput
-path2draw:Drawing.add(2) param style?: PathStyle
-path2draw:Drawing.addEventListener method
-path2draw:Drawing.addEventListener#2 method
-path2draw:Drawing.addEventListener#2() returns: void
-path2draw:Drawing.addEventListener#2(1) param type: "select"
-path2draw:Drawing.addEventListener#2(2) param listener: (event: Event) => void
-path2draw:Drawing.addEventListener#2(3) param options?: boolean | AddEventListenerOptions
-path2draw:Drawing.addEventListener#3 method
-path2draw:Drawing.addEventListener#3() returns: void
-path2draw:Drawing.addEventListener#3(1) param type: "zoom"
-path2draw:Drawing.addEventListener#3(2) param listener: (event: Event) => void
-path2draw:Drawing.addEventListener#3(3) param options?: boolean | AddEventListenerOptions
-path2draw:Drawing.addEventListener#4 method
-path2draw:Drawing.addEventListener#4() returns: void
-path2draw:Drawing.addEventListener#4(1) param type: string
-path2draw:Drawing.addEventListener#4(2) param listener: EventListenerOrEventListenerObject | null
-path2draw:Drawing.addEventListener#4(3) param options?: boolean | AddEventListenerOptions
-path2draw:Drawing.addEventListener() returns: void
-path2draw:Drawing.addEventListener(1) param type: "change"
-path2draw:Drawing.addEventListener(2) param listener: (event: Event) => void
-path2draw:Drawing.addEventListener(3) param options?: boolean | AddEventListenerOptions
 path2draw:Drawing.canRedo property readonly: boolean
 path2draw:Drawing.canUndo property readonly: boolean
 path2draw:Drawing.cancel method
 path2draw:Drawing.cancel() returns: void
-path2draw:Drawing.clear method
-path2draw:Drawing.clear() returns: void
+path2draw:Drawing.changeCanvas method
+path2draw:Drawing.changeCanvas() returns: void
+path2draw:Drawing.changeCanvas(1) param change: CanvasChange
 path2draw:Drawing.color property: string
 path2draw:Drawing.destroy method
 path2draw:Drawing.destroy() returns: void
 path2draw:Drawing.fill property: string | null
 path2draw:Drawing.finishTool method
 path2draw:Drawing.finishTool() returns: boolean
-path2draw:Drawing.fit property: "contain" | "width" | { readonly width: number; }
-path2draw:Drawing.get method
-path2draw:Drawing.get() returns: PathInfo | undefined
-path2draw:Drawing.get(1) param path: Path2D
+path2draw:Drawing.getByIds method
+path2draw:Drawing.getByIds() returns: ShapeData[]
+path2draw:Drawing.getByIds(1) param ids: readonly string[]
 path2draw:Drawing.height property readonly: number
 path2draw:Drawing.lineWidth property: number
-path2draw:Drawing.maxZoom property readonly: number
-path2draw:Drawing.panBy method
-path2draw:Drawing.panBy() returns: void
-path2draw:Drawing.panBy(1) param dx: number
-path2draw:Drawing.panBy(2) param dy: number
-path2draw:Drawing.pathAt method
-path2draw:Drawing.pathAt() returns: Path2D | undefined
-path2draw:Drawing.pathAt(1) param x: number
-path2draw:Drawing.pathAt(2) param y: number
-path2draw:Drawing.pathAt(3) param tolerance?: number
-path2draw:Drawing.paths property readonly: readonly Path2D[]
+path2draw:Drawing.onChange method
+path2draw:Drawing.onChange() returns: () => void
+path2draw:Drawing.onChange(1) param listener: (change: DrawingChange) => void
 path2draw:Drawing.pointOf method
 path2draw:Drawing.pointOf() returns: DOMPoint
 path2draw:Drawing.pointOf(1) param event: Readonly<{ clientX: number; clientY: number; }>
@@ -252,45 +230,19 @@ path2draw:Drawing.preview#2 method
 path2draw:Drawing.preview#2() returns: void
 path2draw:Drawing.preview#2(1) param shape: null
 path2draw:Drawing.preview() returns: void
-path2draw:Drawing.preview(1) param shape: ShapeInput
-path2draw:Drawing.preview(2) param style?: PathStyle
+path2draw:Drawing.preview(1) param shape: ShapeDraft
 path2draw:Drawing.redo method
 path2draw:Drawing.redo() returns: void
 path2draw:Drawing.redraw method
 path2draw:Drawing.redraw() returns: void
 path2draw:Drawing.remove method
-path2draw:Drawing.remove() returns: boolean
-path2draw:Drawing.remove(1) param path: Path2D
-path2draw:Drawing.removeEventListener method
-path2draw:Drawing.removeEventListener#2 method
-path2draw:Drawing.removeEventListener#2() returns: void
-path2draw:Drawing.removeEventListener#2(1) param type: "select"
-path2draw:Drawing.removeEventListener#2(2) param listener: (event: Event) => void
-path2draw:Drawing.removeEventListener#2(3) param options?: boolean | EventListenerOptions
-path2draw:Drawing.removeEventListener#3 method
-path2draw:Drawing.removeEventListener#3() returns: void
-path2draw:Drawing.removeEventListener#3(1) param type: "zoom"
-path2draw:Drawing.removeEventListener#3(2) param listener: (event: Event) => void
-path2draw:Drawing.removeEventListener#3(3) param options?: boolean | EventListenerOptions
-path2draw:Drawing.removeEventListener#4 method
-path2draw:Drawing.removeEventListener#4() returns: void
-path2draw:Drawing.removeEventListener#4(1) param type: string
-path2draw:Drawing.removeEventListener#4(2) param listener: EventListenerOrEventListenerObject | null
-path2draw:Drawing.removeEventListener#4(3) param options?: boolean | EventListenerOptions
-path2draw:Drawing.removeEventListener() returns: void
-path2draw:Drawing.removeEventListener(1) param type: "change"
-path2draw:Drawing.removeEventListener(2) param listener: (event: Event) => void
-path2draw:Drawing.removeEventListener(3) param options?: boolean | EventListenerOptions
-path2draw:Drawing.reorder method
-path2draw:Drawing.reorder() returns: boolean
-path2draw:Drawing.reorder(1) param path: Path2D
-path2draw:Drawing.reorder(2) param index: number
-path2draw:Drawing.resetView method
-path2draw:Drawing.resetView() returns: void
+path2draw:Drawing.remove() returns: string[]
+path2draw:Drawing.remove(1) param ids: readonly string[]
 path2draw:Drawing.select method
 path2draw:Drawing.select() returns: boolean
-path2draw:Drawing.select(1) param path: Path2D | null
-path2draw:Drawing.selected property readonly: Path2D | null
+path2draw:Drawing.select(1) param ids: readonly string[]
+path2draw:Drawing.selection property readonly: ShapeSelection
+path2draw:Drawing.shapes property readonly: readonly ShapeData[]
 path2draw:Drawing.toBlob method
 path2draw:Drawing.toBlob() returns: Promise<Blob>
 path2draw:Drawing.toBlob(1) param options?: ToBlobOptions
@@ -303,27 +255,18 @@ path2draw:Drawing.tool property: Tool | null
 path2draw:Drawing.undo method
 path2draw:Drawing.undo() returns: void
 path2draw:Drawing.update method
-path2draw:Drawing.update() returns: Path2D | undefined
-path2draw:Drawing.update(1) param path: Path2D
-path2draw:Drawing.update(2) param changes: PathUpdate
-path2draw:Drawing.watch method
-path2draw:Drawing.watch() returns: () => void
-path2draw:Drawing.watch(1) param listener: () => void
+path2draw:Drawing.update() returns: void
+path2draw:Drawing.update(1) param shapes: readonly ShapeUpdate[]
+path2draw:Drawing.view property readonly: CanvasView
 path2draw:Drawing.width property readonly: number
-path2draw:Drawing.zoom property: number
-path2draw:Drawing.zoomAt method
-path2draw:Drawing.zoomAt() returns: void
-path2draw:Drawing.zoomAt(1) param zoom: number
-path2draw:Drawing.zoomAt(2) param x: number
-path2draw:Drawing.zoomAt(3) param y: number
+path2draw:DrawingChange interface
+path2draw:DrawingChange.selection property readonly: boolean
+path2draw:DrawingChange.shapes property readonly: ShapeChanges
+path2draw:DrawingChange.view property readonly: boolean
 path2draw:DrawingData interface
 path2draw:DrawingData.schema property readonly: number
-path2draw:Drawing[extends] extends: EventTarget
 path2draw:EditToolOptions interface
 path2draw:EditToolOptions.color property?: string
-path2draw:EditToolOptions.onSelect method?
-path2draw:EditToolOptions.onSelect() returns: void
-path2draw:EditToolOptions.onSelect(1) param selected: Path2D | null
 path2draw:EditToolOptions.tolerance property?: number | ((event: PointerEvent) => number)
 path2draw:EraserToolOptions interface
 path2draw:EraserToolOptions.part property?: boolean
@@ -335,18 +278,8 @@ path2draw:LineToolOptions.minLength property?: number
 path2draw:LineToolOptions.strokeStyle property?: string
 path2draw:MoveToolOptions interface
 path2draw:MoveToolOptions.frame property?: string | false
-path2draw:MoveToolOptions.onSelect method?
-path2draw:MoveToolOptions.onSelect() returns: void
-path2draw:MoveToolOptions.onSelect(1) param selected: Path2D | null
 path2draw:MoveToolOptions.resize property?: boolean
 path2draw:MoveToolOptions.tolerance property?: number | ((event: PointerEvent) => number)
-path2draw:PathInfo interface
-path2draw:PathInfo.bounds property readonly: DOMRectReadOnly | null
-path2draw:PathInfo.d property readonly: string | undefined
-path2draw:PathInfo.hidden property readonly: boolean
-path2draw:PathInfo.locked property readonly: boolean
-path2draw:PathInfo.style property readonly: PathStyle
-path2draw:PathInfo.transform property readonly: DOMMatrix
 path2draw:PathStyle interface
 path2draw:PathStyle.fillRule property?: "nonzero" | "evenodd"
 path2draw:PathStyle.fillStyle property?: string
@@ -358,23 +291,42 @@ path2draw:PathStyle.lineJoin property?: "bevel" | "round" | "miter"
 path2draw:PathStyle.lineWidth property?: number
 path2draw:PathStyle.miterLimit property?: number
 path2draw:PathStyle.strokeStyle property?: string
-path2draw:PathUpdate interface
-path2draw:PathUpdate.hidden property readonly?: boolean
-path2draw:PathUpdate.locked property readonly?: boolean
-path2draw:PathUpdate.shape property readonly?: ShapeInput
-path2draw:PathUpdate.style property readonly?: PathStyle
-path2draw:PathUpdate.transform property readonly?: DOMMatrix2DInit
 path2draw:PenToolOptions interface
 path2draw:PenToolOptions.lineWidth property?: number
 path2draw:PenToolOptions.minDistance property?: number
 path2draw:PenToolOptions.strokeStyle property?: string
-path2draw:ShapeInput type: string | ((path: CanvasPath) => void)
+path2draw:ShapeChanges type: Readonly<Record<string, ShapeData | null>>
+path2draw:ShapeData interface
+path2draw:ShapeData.d property readonly: string
+path2draw:ShapeData.hidden property readonly?: true
+path2draw:ShapeData.id property readonly: string
+path2draw:ShapeData.locked property readonly?: true
+path2draw:ShapeData.style property readonly: PathStyle
+path2draw:ShapeData.transform property readonly?: readonly [number, number, number, number, number, number]
+path2draw:ShapeData.z property readonly: string
+path2draw:ShapeDraft interface
+path2draw:ShapeDraft.d property readonly: string | ((path: CanvasPath) => void)
+path2draw:ShapeDraft[extends] extends: ShapeProps
+path2draw:ShapeProps interface
+path2draw:ShapeProps.d property readonly?: string | ((path: CanvasPath) => void)
+path2draw:ShapeProps.hidden property readonly?: boolean
+path2draw:ShapeProps.locked property readonly?: boolean
+path2draw:ShapeProps.style property readonly?: PathStyle
+path2draw:ShapeProps.transform property readonly?: readonly [number, number, number, number, number, number] | DOMMatrix2DInit
+path2draw:ShapeProps.z property readonly?: string | { readonly above: string; } | { readonly below: string; }
+path2draw:ShapeSelection interface
+path2draw:ShapeSelection.bounds property readonly: DOMRectReadOnly | null
+path2draw:ShapeSelection.ids property readonly: readonly string[]
+path2draw:ShapeSelection.shapes property readonly: readonly ShapeData[]
 path2draw:ShapeToolOptions interface
 path2draw:ShapeToolOptions.fillStyle property?: string | null
 path2draw:ShapeToolOptions.lineWidth property?: number
 path2draw:ShapeToolOptions.minSize property?: number
 path2draw:ShapeToolOptions.shape property?: "rect" | "roundRect" | "ellipse"
 path2draw:ShapeToolOptions.strokeStyle property?: string
+path2draw:ShapeUpdate interface
+path2draw:ShapeUpdate.id property readonly: string
+path2draw:ShapeUpdate[extends] extends: ShapeProps
 path2draw:ToBlobOptions interface
 path2draw:ToBlobOptions.beforeDraw method?
 path2draw:ToBlobOptions.beforeDraw() returns: void
@@ -427,6 +379,12 @@ path2draw:penTool(1) param options?: PenToolOptions
 path2draw:polylineTool function
 path2draw:polylineTool() returns: Tool
 path2draw:polylineTool(1) param options?: LineToolOptions
+path2draw:shapeAt function
+path2draw:shapeAt() returns: ShapeData | undefined
+path2draw:shapeAt(1) param shapes: readonly ShapeData[]
+path2draw:shapeAt(2) param x: number
+path2draw:shapeAt(3) param y: number
+path2draw:shapeAt(4) param tolerance?: number
 path2draw:shapeTool function
 path2draw:shapeTool() returns: Tool
 path2draw:shapeTool(1) param options?: ShapeToolOptions

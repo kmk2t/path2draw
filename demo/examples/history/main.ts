@@ -13,7 +13,10 @@ const drawing = draw(canvas, {
 
 button("undo").addEventListener("click", () => drawing.undo());
 button("redo").addEventListener("click", () => drawing.redo());
-button("clear").addEventListener("click", () => drawing.clear()); // one undo step: undo() brings everything back
+// remove is one undo step: undo() brings everything back.
+button("clear").addEventListener("click", () => {
+  drawing.remove(drawing.shapes.map((shape) => shape.id));
+});
 
 // Leave the keys alone while the user types in a field: there they undo the typing.
 const isTyping = (target: EventTarget | null) =>
@@ -30,11 +33,13 @@ document.addEventListener("keydown", (event) => {
   else drawing.undo();
 });
 
-// watch runs once now and after every change, so the buttons and the hint are right from the start.
-drawing.watch(() => {
-  const empty = drawing.paths.length === 0;
+// Run once now and after every change, so the buttons and the hint are right from the start.
+const sync = () => {
+  const empty = drawing.shapes.length === 0;
   button("undo").disabled = !drawing.canUndo;
   button("redo").disabled = !drawing.canRedo;
   button("clear").disabled = empty;
   hint.hidden = !empty; // "Draw here", until the first stroke
-});
+};
+sync();
+drawing.onChange(sync);

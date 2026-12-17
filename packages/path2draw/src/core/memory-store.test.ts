@@ -3,7 +3,7 @@ import { storeContract } from "../../testing/store-contract.ts";
 import { validationError } from "../../testing/validation-error.ts";
 import { createSceneStore } from "./memory-store.ts";
 
-type Patch = Parameters<ReturnType<typeof createSceneStore>["apply"]>[0];
+type Patch = Parameters<ReturnType<typeof createSceneStore>["applyAsOwnStep"]>[0][number];
 
 storeContract("createSceneStore", () => {
   const store = createSceneStore({ width: 100, height: 100 });
@@ -134,5 +134,52 @@ describe("createSceneStore", () => {
     store.undo();
     store.redo();
     expect(n).toBe(2);
+  });
+});
+
+describe("createSceneStore().applyAsOwnStep", () => {
+  it("writes the patches as one undo step, and tells the listeners once", () => {
+    const store = createSceneStore({ width: 10, height: 10 });
+    let n = 0;
+    store.onChange(() => n++);
+    store.applyAsOwnStep([stroke("a"), stroke("b")]);
+    expect(ids(store)).toEqual(["a", "b"]);
+    expect(n).toBe(1);
+    store.undo();
+    expect(ids(store)).toEqual([]);
+    store.redo();
+    expect(ids(store)).toEqual(["a", "b"]);
+  });
+
+  it("writes nothing if one patch is invalid", () => {
+    const store = createSceneStore({ width: 10, height: 10 });
+    const bad = { op: "bogus", id: "a" } as unknown as Patch;
+    expect(() => store.applyAsOwnStep([stroke("a"), bad])).toThrow(validationError());
+    expect(ids(store)).toEqual([]);
+    expect(store.canUndo).toBe(false);
+  });
+
+  it("while a step is open, is a step of its own before it, and a cancel of the open step keeps it", () => {
+    const store = createSceneStore({ width: 10, height: 10 });
+    const step = store.beginStep();
+    store.apply(stroke("a"));
+    store.applyAsOwnStep([stroke("b")]);
+    expect(ids(store)).toEqual(["a", "b"]);
+    step.cancel();
+    expect(ids(store)).toEqual(["b"]);
+    store.undo();
+    expect(ids(store)).toEqual([]);
+  });
+
+  it("while a step is open, undo takes back the open step first and then the own step", () => {
+    const store = createSceneStore({ width: 10, height: 10 });
+    const step = store.beginStep();
+    store.apply(stroke("a"));
+    store.applyAsOwnStep([stroke("b")]);
+    step.commit();
+    store.undo();
+    expect(ids(store)).toEqual(["b"]);
+    store.undo();
+    expect(ids(store)).toEqual([]);
   });
 });

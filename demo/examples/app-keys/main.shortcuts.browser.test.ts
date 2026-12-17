@@ -3,6 +3,7 @@ import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { dragOn, LINE, mountApp, press } from "../../testing/app-layers-mount.ts";
+import { addShape, idsOf } from "../../testing/shapes.ts";
 import { later } from "../../testing/ui.ts";
 
 function setup(options: DrawingAppOptions = {}) {
@@ -25,9 +26,9 @@ describe("the keys of the app", () => {
     dragOn(canvas, LINE);
 
     expect(press(root, "z", { ctrlKey: true }).defaultPrevented).toBe(true);
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
     press(root, "z", { metaKey: true });
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
   });
 
   it("redoes with Ctrl+Shift+Z, Meta+Shift+Z, Ctrl+Y and Meta+Y", () => {
@@ -36,13 +37,13 @@ describe("the keys of the app", () => {
     for (let i = 0; i < 4; i++) drawing.undo();
 
     press(root, "Z", { ctrlKey: true, shiftKey: true });
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
     press(root, "Z", { metaKey: true, shiftKey: true });
-    expect(drawing.paths).toHaveLength(2);
+    expect(drawing.shapes).toHaveLength(2);
     press(root, "y", { ctrlKey: true });
-    expect(drawing.paths).toHaveLength(3);
+    expect(drawing.shapes).toHaveLength(3);
     press(root, "y", { metaKey: true });
-    expect(drawing.paths).toHaveLength(4);
+    expect(drawing.shapes).toHaveLength(4);
   });
 
   it("does not take Ctrl+Alt+Z, and Z alone is not Undo", () => {
@@ -50,43 +51,43 @@ describe("the keys of the app", () => {
     dragOn(canvas, LINE);
     expect(press(root, "z", { ctrlKey: true, altKey: true }).defaultPrevented).toBe(false);
     expect(press(root, "z").defaultPrevented).toBe(false);
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
   });
 
   it("leaves out the keys of Undo and Redo with undo: false", () => {
     const { canvas, drawing, root } = setup({ undo: false });
     dragOn(canvas, LINE);
     expect(press(root, "z", { ctrlKey: true }).defaultPrevented).toBe(false);
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
   });
 
   it("removes the selected shape with Delete and with Backspace, and leaves the key alone if none is selected", () => {
     const { drawing, root } = setup();
-    const a = drawing.add("M10 10L50 50", { strokeStyle: "#000", lineWidth: 2 });
-    const b = drawing.add("M20 20L90 90", { strokeStyle: "#000", lineWidth: 2 });
-    drawing.add("M30 30L80 20", { strokeStyle: "#000", lineWidth: 2 });
+    const a = addShape(drawing, "M10 10L50 50", { strokeStyle: "#000", lineWidth: 2 });
+    const b = addShape(drawing, "M20 20L90 90", { strokeStyle: "#000", lineWidth: 2 });
+    addShape(drawing, "M30 30L80 20", { strokeStyle: "#000", lineWidth: 2 });
 
     expect(press(root, "Delete").defaultPrevented).toBe(false);
-    expect(drawing.paths).toHaveLength(3);
+    expect(drawing.shapes).toHaveLength(3);
 
-    drawing.select(a);
+    drawing.select([a]);
     expect(press(root, "Delete").defaultPrevented).toBe(true);
-    expect(drawing.paths).toHaveLength(2);
-    expect(drawing.paths).not.toContain(a);
+    expect(drawing.shapes).toHaveLength(2);
+    expect(idsOf(drawing)).not.toContain(a);
 
-    drawing.select(b);
+    drawing.select([b]);
     press(root, "Backspace");
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
   });
 
   it("takes the selection off with Escape", () => {
     const { drawing, root } = setup();
-    const shape = drawing.add("M10 10L50 50", { strokeStyle: "#000", lineWidth: 2 });
-    drawing.select(shape);
+    const shape = addShape(drawing, "M10 10L50 50", { strokeStyle: "#000", lineWidth: 2 });
+    drawing.select([shape]);
 
     expect(press(root, "Escape").defaultPrevented).toBe(true);
-    expect(drawing.selected).toBeNull();
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.selection.ids).toEqual([]);
+    expect(drawing.shapes).toHaveLength(1);
     expect(press(root, "Escape").defaultPrevented).toBe(false);
   });
 
@@ -148,8 +149,8 @@ describe("the keys of the app", () => {
   it("does nothing while a text field, a text area, a select or an editable element has the focus", () => {
     const { canvas, drawing, app, field } = setup();
     dragOn(canvas, LINE);
-    const shape = drawing.paths[0] as Path2D;
-    drawing.select(shape);
+    const shape = idsOf(drawing)[0] as string;
+    drawing.select([shape]);
     const targets = [
       field("input", { type: "text" }),
       field("input"),
@@ -168,8 +169,8 @@ describe("the keys of the app", () => {
         expect(press(target, key, init).defaultPrevented).toBe(false);
       }
     }
-    expect(drawing.paths).toHaveLength(1);
-    expect(drawing.selected).toBe(shape);
+    expect(drawing.shapes).toHaveLength(1);
+    expect(drawing.selection.ids).toEqual([shape]);
     expect(app.tool).toBe("pen");
   });
 
@@ -182,7 +183,7 @@ describe("the keys of the app", () => {
     press(radio, "l");
     expect(app.tool).toBe("line");
     press(radio, "z", { ctrlKey: true });
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
     press(field("input", { type: "color" }), "r");
     expect(app.tool).toBe("rect");
     press(field("button"), "e");
@@ -196,12 +197,12 @@ describe("the keys of the app", () => {
 
     expect(press(root, "z", { ctrlKey: true }).defaultPrevented).toBe(false);
     press(root, "l");
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
     expect(app.tool).toBe("pen");
 
     app.disabled = false;
     press(root, "z", { ctrlKey: true });
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
   });
 
   it("does nothing for a key that another handler already took", () => {
@@ -211,7 +212,7 @@ describe("the keys of the app", () => {
 
     press(canvas, "z", { ctrlKey: true });
 
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
   });
 
   it("hears the keys while the focus is in the app, and nowhere else, with shortcuts: true", () => {
@@ -237,7 +238,7 @@ describe("the keys of the app", () => {
       expect(press(target, "z", { ctrlKey: true }).defaultPrevented).toBe(false);
       press(target, "l");
     }
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
     expect(app.tool).toBe("pen");
   });
 
@@ -249,6 +250,6 @@ describe("the keys of the app", () => {
     await userEvent.keyboard("v");
     expect(app.tool).toBe("move");
     await userEvent.keyboard("{Control>}z{/Control}");
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
   });
 });

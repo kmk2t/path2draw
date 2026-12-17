@@ -2,6 +2,7 @@ import { penTool } from "path2draw";
 import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
 import { describe, expect, it, vi } from "vitest";
 import { drawLine, fire, frame, frames, key, setup } from "../../testing/app-main-mount.ts";
+import { addShape } from "../../testing/shapes.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
 
 describe("the options of mountDrawingApp", () => {
@@ -21,7 +22,7 @@ describe("the options of mountDrawingApp", () => {
       expect(pen.title).toBe("Marker (P)");
       drawLine(canvas);
       expect(make).toHaveBeenCalled();
-      expect(app.drawing.get(app.drawing.paths[0] as Path2D)?.style.lineWidth).toBe(30);
+      expect(app.drawing.shapes[0]?.style.lineWidth).toBe(30);
     });
 
     it.each([
@@ -53,7 +54,7 @@ describe("the options of mountDrawingApp", () => {
         expect(part(selector), selector).toBeNull();
       }
       drawLine(canvas);
-      const style = app.drawing.get(app.drawing.paths[0] as Path2D)?.style;
+      const style = app.drawing.shapes[0]?.style;
       expect([style?.strokeStyle, style?.lineWidth]).toEqual(["#e03131", 9]);
     });
 
@@ -88,24 +89,24 @@ describe("the options of mountDrawingApp", () => {
 
       it("is in the palette and in the details of the selected shape, line and fill: four places", () => {
         const { app, root } = setup();
-        const shape = app.drawing.add("M20 20L100 20L100 100Z", {
+        const shape = addShape(app.drawing, "M20 20L100 20L100 100Z", {
           strokeStyle: "#e03131",
           fillStyle: "#ffd43b",
           lineWidth: 3,
         });
-        app.drawing.select(shape);
+        app.drawing.select([shape]);
         expect(root.querySelectorAll(`.p2d-palette ${MORE}`)).toHaveLength(1);
         expect(root.querySelectorAll(`.p2d-inspector ${MORE}`)).toHaveLength(2);
       });
 
       it("customColor: false leaves out the details and the recent colors, in the palette and in the details of the shape", () => {
         const { app, root } = setup({ customColor: false });
-        const shape = app.drawing.add("M20 20L100 20L100 100Z", {
+        const shape = addShape(app.drawing, "M20 20L100 20L100 100Z", {
           strokeStyle: "#e03131",
           fillStyle: "#ffd43b",
           lineWidth: 3,
         });
-        app.drawing.select(shape);
+        app.drawing.select([shape]);
         expect(root.querySelector(MORE)).toBeNull();
         expect(root.querySelector(".p2d-color-recent")).toBeNull();
         expect(root.querySelectorAll(".p2d-inspector .p2d-color-field")).toHaveLength(2);
@@ -113,12 +114,12 @@ describe("the options of mountDrawingApp", () => {
 
       it("share the recent colors: one picked in the palette is there in the details of the shape, and the other way round", () => {
         const { app, root } = setup();
-        const shape = app.drawing.add("M20 20L100 20L100 100Z", {
+        const shape = addShape(app.drawing, "M20 20L100 20L100 100Z", {
           strokeStyle: "#e03131",
           fillStyle: "#ffd43b",
           lineWidth: 3,
         });
-        app.drawing.select(shape);
+        app.drawing.select([shape]);
         const chips = (selector: string) =>
           [...root.querySelectorAll<HTMLElement>(`${selector} .p2d-color-chip`)].map(
             (c) => c.dataset.color,
@@ -126,28 +127,28 @@ describe("the options of mountDrawingApp", () => {
         expect(chips(".p2d-inspector")).toEqual([]);
 
         change(inside(root, `.p2d-palette ${MORE} input[type="text"]`), "#0ca678");
-        expect(app.drawing.get(shape)?.style.strokeStyle).toBe("#0ca678");
+        expect(app.drawing.getByIds([shape])[0]?.style.strokeStyle).toBe("#0ca678");
         expect(chips(".p2d-palette")).toEqual(["#0ca678"]);
         expect(chips(".p2d-inspector")).toEqual(["#0ca678", "#0ca678"]);
 
         const fillMore = root.querySelectorAll<HTMLElement>(`.p2d-inspector ${MORE}`)[1]!;
         change(fillMore.querySelector<HTMLInputElement>('input[type="text"]')!, "#f783ac");
-        expect(app.drawing.get(shape)?.style.fillStyle).toBe("#f783ac");
+        expect(app.drawing.getByIds([shape])[0]?.style.fillStyle).toBe("#f783ac");
         expect(chips(".p2d-palette")).toEqual(["#f783ac", "#0ca678"]);
         fillMore.querySelectorAll<HTMLButtonElement>(".p2d-color-chip")[1]!.click();
-        expect(app.drawing.get(shape)?.style.fillStyle).toBe("#0ca678");
+        expect(app.drawing.getByIds([shape])[0]?.style.fillStyle).toBe("#0ca678");
         app.drawing.undo();
-        expect(app.drawing.get(shape)?.style.fillStyle).toBe("#f783ac");
+        expect(app.drawing.getByIds([shape])[0]?.style.fillStyle).toBe("#f783ac");
       });
 
       it("make a color see-through in the details of the shape, in the SVG too, and Undo takes it back once", () => {
         const { app, root } = setup();
-        const shape = app.drawing.add("M20 20L100 20L100 100Z", {
+        const shape = addShape(app.drawing, "M20 20L100 20L100 100Z", {
           strokeStyle: "#e03131",
           fillStyle: "#ffd43b",
           lineWidth: 3,
         });
-        app.drawing.select(shape);
+        app.drawing.select([shape]);
         const [line, fill] = [...root.querySelectorAll<HTMLElement>(`.p2d-inspector ${MORE}`)];
         const alpha = (more: HTMLElement) =>
           more.querySelector<HTMLInputElement>('input[type="range"]')!;
@@ -155,19 +156,19 @@ describe("the options of mountDrawingApp", () => {
           alpha(fill!).value = value;
           alpha(fill!).dispatchEvent(new Event("input", { bubbles: true }));
         }
-        expect(app.drawing.get(shape)?.style.fillStyle).toBe("#ffd43b");
+        expect(app.drawing.getByIds([shape])[0]?.style.fillStyle).toBe("#ffd43b");
         alpha(fill!).dispatchEvent(new Event("change", { bubbles: true }));
-        expect(app.drawing.get(shape)?.style.fillStyle).toBe("rgba(255, 212, 59, 0.3)");
+        expect(app.drawing.getByIds([shape])[0]?.style.fillStyle).toBe("rgba(255, 212, 59, 0.3)");
         change(alpha(line!), "50");
-        expect(app.drawing.get(shape)?.style.strokeStyle).toBe("rgba(224, 49, 49, 0.5)");
+        expect(app.drawing.getByIds([shape])[0]?.style.strokeStyle).toBe("rgba(224, 49, 49, 0.5)");
         const svg = app.drawing.toSVG();
         expect(svg).toContain("rgba(255, 212, 59, 0.3)");
         expect(svg).toContain("rgba(224, 49, 49, 0.5)");
         app.drawing.undo();
-        expect(app.drawing.get(shape)?.style.strokeStyle).toBe("#e03131");
-        expect(app.drawing.get(shape)?.style.fillStyle).toBe("rgba(255, 212, 59, 0.3)");
+        expect(app.drawing.getByIds([shape])[0]?.style.strokeStyle).toBe("#e03131");
+        expect(app.drawing.getByIds([shape])[0]?.style.fillStyle).toBe("rgba(255, 212, 59, 0.3)");
         app.drawing.undo();
-        expect(app.drawing.get(shape)?.style.fillStyle).toBe("#ffd43b");
+        expect(app.drawing.getByIds([shape])[0]?.style.fillStyle).toBe("#ffd43b");
       });
 
       it("has no accessibility problems that axe-core finds, unfolded, light or dark, in English or Japanese", async () => {
@@ -176,12 +177,12 @@ describe("the options of mountDrawingApp", () => {
           ["dark", "ja"],
         ] as const) {
           const { app, root, container } = setup({ lang, theme });
-          const shape = app.drawing.add("M20 20L100 20L100 100Z", {
+          const shape = addShape(app.drawing, "M20 20L100 20L100 100Z", {
             strokeStyle: "#e03131",
             fillStyle: "#ffd43b",
             lineWidth: 3,
           });
-          app.drawing.select(shape);
+          app.drawing.select([shape]);
           for (const more of root.querySelectorAll<HTMLDetailsElement>(MORE)) more.open = true;
           const button = root.querySelector<HTMLButtonElement>(".p2d-paint-button")!;
           button.click();
@@ -192,12 +193,12 @@ describe("the options of mountDrawingApp", () => {
 
       it("fits a screen 390px wide, with the details of the palette and of the shape unfolded", async () => {
         const { app, root, part } = setup({}, 390, 700);
-        const shape = app.drawing.add("M20 20L100 20L100 100Z", {
+        const shape = addShape(app.drawing, "M20 20L100 20L100 100Z", {
           strokeStyle: "#e03131",
           fillStyle: "#ffd43b",
           lineWidth: 3,
         });
-        app.drawing.select(shape);
+        app.drawing.select([shape]);
         part(".p2d-paint-button")!.click();
         await frames();
         const panel = part(".p2d-paint-panel")!;
@@ -223,12 +224,12 @@ describe("the options of mountDrawingApp", () => {
       it("fits the side panel of the shape at 390px and at 1280px, unfolded, without a sideways scroll", async () => {
         for (const width of [390, 1280]) {
           const { app, part, toggle } = setup({}, width, 700);
-          const shape = app.drawing.add("M20 20L100 20L100 100Z", {
+          const shape = addShape(app.drawing, "M20 20L100 20L100 100Z", {
             strokeStyle: "#e03131",
             fillStyle: "#ffd43b",
             lineWidth: 3,
           });
-          app.drawing.select(shape);
+          app.drawing.select([shape]);
           if (width < 640) toggle().click();
           await frames();
           const side = part(".p2d-app-side")!;
@@ -253,7 +254,7 @@ describe("the options of mountDrawingApp", () => {
       input.value = "#0ca678";
       input.dispatchEvent(new Event("input", { bubbles: true }));
       drawLine(canvas);
-      expect(app.drawing.get(app.drawing.paths[0] as Path2D)?.style.strokeStyle).toBe("#0ca678");
+      expect(app.drawing.shapes[0]?.style.strokeStyle).toBe("#0ca678");
     });
 
     it("undo: false leaves out Undo and Redo and their keys, and keeps Clear", () => {
@@ -263,7 +264,7 @@ describe("the options of mountDrawingApp", () => {
       expect(button("Clear")).not.toBeNull();
       drawLine(canvas);
       expect(key(root, { key: "z", ctrlKey: true }).defaultPrevented).toBe(false);
-      expect(app.drawing.paths).toHaveLength(1);
+      expect(app.drawing.shapes).toHaveLength(1);
     });
 
     it("clear: false leaves out Clear", () => {
@@ -305,15 +306,15 @@ describe("the options of mountDrawingApp", () => {
     it("Delete and Escape work only when a tool selects", () => {
       const without = setup({ tools: ["pen", "eraser"] });
       drawLine(without.canvas);
-      without.app.drawing.select(without.app.drawing.paths[0] as Path2D);
+      without.app.drawing.select([without.app.drawing.shapes[0]!.id]);
       expect(key(without.root, { key: "Delete" }).defaultPrevented).toBe(false);
-      expect(without.app.drawing.paths).toHaveLength(1);
+      expect(without.app.drawing.shapes).toHaveLength(1);
 
       const withMove = setup({ tools: ["pen", "move"] });
       drawLine(withMove.canvas);
-      withMove.app.drawing.select(withMove.app.drawing.paths[0] as Path2D);
+      withMove.app.drawing.select([withMove.app.drawing.shapes[0]!.id]);
       key(withMove.root, { key: "Delete" });
-      expect(withMove.app.drawing.paths).toHaveLength(0);
+      expect(withMove.app.drawing.shapes).toHaveLength(0);
     });
 
     it("shortcuts: false binds no key", () => {
@@ -321,7 +322,7 @@ describe("the options of mountDrawingApp", () => {
       drawLine(canvas);
       key(root, { key: "z", ctrlKey: true });
       key(root, { key: "e" });
-      expect(app.drawing.paths).toHaveLength(1);
+      expect(app.drawing.shapes).toHaveLength(1);
       expect(canvas.dataset.tool).toBe("pen");
     });
   });
@@ -358,22 +359,16 @@ describe("the options of mountDrawingApp", () => {
     const immediate = setup({ width: 400, height: 400, fill: "#1c7ed6", tool: "rect" });
     expect(immediate.app.drawing.fill).toBe("#1c7ed6");
     drawLine(immediate.canvas);
-    expect(
-      immediate.app.drawing.get(immediate.app.drawing.paths[0] as Path2D)?.style.fillStyle,
-    ).toBe("#1c7ed6");
+    expect(immediate.app.drawing.shapes[0]?.style.fillStyle).toBe("#1c7ed6");
 
     const deferred = setup({ fill: "#2f9e44", tool: "roundRect" });
     expect(deferred.app.drawing.fill).toBe("#2f9e44");
     drawLine(deferred.canvas);
-    expect(deferred.app.drawing.get(deferred.app.drawing.paths[0] as Path2D)?.style.fillStyle).toBe(
-      "#2f9e44",
-    );
+    expect(deferred.app.drawing.shapes[0]?.style.fillStyle).toBe("#2f9e44");
 
     deferred.app.tool = "ellipse";
     drawLine(deferred.canvas);
-    expect(deferred.app.drawing.get(deferred.app.drawing.paths[1] as Path2D)?.style.fillStyle).toBe(
-      "#2f9e44",
-    );
+    expect(deferred.app.drawing.shapes[1]?.style.fillStyle).toBe("#2f9e44");
 
     deferred.app.tool = "line";
     fire(deferred.canvas, "pointerdown", [0.2, 0.2]);
@@ -382,9 +377,7 @@ describe("the options of mountDrawingApp", () => {
     fire(deferred.canvas, "pointerup", [0.5, 0.5]);
     fire(deferred.canvas, "pointerdown", [0.2, 0.2]);
     fire(deferred.canvas, "pointerup", [0.2, 0.2]);
-    expect(deferred.app.drawing.get(deferred.app.drawing.paths[2] as Path2D)?.style.fillStyle).toBe(
-      "#2f9e44",
-    );
+    expect(deferred.app.drawing.shapes[2]?.style.fillStyle).toBe("#2f9e44");
   });
 });
 

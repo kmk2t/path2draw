@@ -77,7 +77,7 @@ export function mountExport(
   let sync = () => {};
   const nameOf = (format: "svg" | "png") =>
     format === "svg" ? labels.downloadSvg : labels.downloadPng;
-  const disabled = () => busy || drawing.paths.length === 0;
+  const disabled = () => busy || drawing.shapes.length === 0;
   const save = async (format: "svg" | "png") => {
     if (busy) return;
     busy = true;

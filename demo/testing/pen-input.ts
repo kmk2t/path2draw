@@ -56,8 +56,10 @@ export interface Board {
   tap(at: XY, who?: Pointer): void;
   drag(from: XY, to: XY, who?: Pointer): void;
   stroke(points: readonly XY[], who?: Pointer): void;
+  /** drawing.shapes.length after each onChange that changed shapes */
   changes: number[];
-  selects: (Path2D | null)[];
+  /** The id selected alone (or null) after each onChange that changed the selection */
+  selects: (string | null)[];
   pixel(at: XY): Rgba;
   inked(at: XY, r?: number): boolean;
 }
@@ -66,9 +68,11 @@ export function board(options: DrawOptions = {}, canvas = newCanvas()): Board {
   const drawing = draw(canvas, { width: WIDTH, height: HEIGHT, ...options });
   later(() => drawing.destroy());
   const changes: number[] = [];
-  const selects: (Path2D | null)[] = [];
-  drawing.addEventListener("change", () => changes.push(drawing.paths.length));
-  drawing.addEventListener("select", () => selects.push(drawing.selected));
+  const selects: (string | null)[] = [];
+  drawing.onChange((change) => {
+    if (Object.keys(change.shapes).length > 0) changes.push(drawing.shapes.length);
+    if (change.selection) selects.push(drawing.selection.ids[0] ?? null);
+  });
   const fire: Board["fire"] = (type, [x, y], who = mouse(), init = {}) => {
     const event = new PointerEvent(type, {
       bubbles: true,
@@ -196,8 +200,12 @@ export interface Saved {
 export const saved = (drawing: Drawing): Saved => JSON.parse(JSON.stringify(drawing)) as Saved;
 export const shapesOf = (drawing: Drawing): SavedShape[] => Object.values(saved(drawing).shapes);
 
-export function boxOf(drawing: Drawing, path: Path2D) {
-  const rect = drawing.get(path)?.bounds;
+/** The box of the shape, as selection.bounds gives it (the selection is put back after) */
+export function boxOf(drawing: Drawing, id: string) {
+  const before = drawing.selection.ids;
+  drawing.select([id]);
+  const rect = drawing.selection.bounds;
+  drawing.select(before);
   return rect && [rect.x, rect.y, rect.width, rect.height];
 }
 

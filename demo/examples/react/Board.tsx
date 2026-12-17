@@ -12,9 +12,11 @@ export function Board() {
     if (!canvas) return;
     const drawing = draw(canvas, { tool: penTool(), background: "#fff" });
     drawingRef.current = drawing;
-    drawing.watch(() => setCanUndo(drawing.canUndo)); // copy what the UI shows into state
+    // copy what the UI shows into state, now and after every change
+    setCanUndo(drawing.canUndo);
+    drawing.onChange(() => setCanUndo(drawing.canUndo));
     return () => {
-      drawing.destroy(); // the listeners and observers go; `watch` is not called again
+      drawing.destroy(); // the listeners and observers go; `onChange` is not called again
       drawingRef.current = null;
     };
   }, []);

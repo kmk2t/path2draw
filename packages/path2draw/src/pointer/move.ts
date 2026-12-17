@@ -16,7 +16,6 @@ import {
 import {
   checkOptionalBoolean,
   checkOptionalColor,
-  checkOptionalFunction,
   checkOptionalNumberOrFunction,
   defineTool,
   type Tool,
@@ -60,7 +59,6 @@ function cornerHandlesOf(shape: Shape, unitsPerCssPx: number): CornerHandles | n
 
 export function moveTool(options: MoveToolOptions = {}): Tool {
   checkOptionalNumberOrFunction("moveTool", "tolerance", options.tolerance, false);
-  checkOptionalFunction("moveTool", "onSelect", options.onSelect);
   if (options.frame !== false) checkOptionalColor("moveTool", "frame", options.frame);
   checkOptionalBoolean("moveTool", "resize", options.resize);
   const frame = options.frame ?? DEFAULT_SELECTION_COLOR;
@@ -150,7 +148,7 @@ function moveFunction(options: MoveToolOptions, resize: boolean): ToolFunction {
   return (first, env) => {
     const resizing = resize ? resizeDrag(first, env) : null;
     if (resizing) return resizing;
-    const { store, hit, setDraft, select, handleOf } = env;
+    const { store, hit, setDraft, select } = env;
     const tolerance =
       typeof options.tolerance === "function"
         ? options.tolerance(first.event)
@@ -158,14 +156,11 @@ function moveFunction(options: MoveToolOptions, resize: boolean): ToolFunction {
     const picked = hit.pick(store.getScene(), first.x, first.y, tolerance);
     if (!picked) {
       select?.(null);
-      if (handleOf) options.onSelect?.(null);
       return null;
     }
     const id = picked.id;
     const base: Matrix = picked.transform ?? IDENTITY;
     select?.(id);
-    const handle = handleOf?.(id);
-    if (handle) options.onSelect?.(handle);
 
     const moved = (p: { x: number; y: number }): Patch => {
       const [a, b, c, d, e, f] = base;

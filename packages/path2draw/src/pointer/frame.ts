@@ -91,12 +91,56 @@ export const toolResizesWithTwoFingers = (tool: unknown): boolean =>
 
 type OverlayArguments = Parameters<NonNullable<ToolParts["overlay"]>>;
 
+/** One frame, with its sides along the axes, around several selected shapes. */
+function strokeFrameAroundShapes(
+  ctx: OverlayArguments[0],
+  shapes: readonly Shape[],
+  unitsPerCssPx: number,
+  color: string,
+): void {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const shape of shapes) {
+    const box = selectionBoxOf(shape, unitsPerCssPx);
+    if (!box) continue;
+    for (const [x, y] of cornersOf(box, 0)) {
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+    }
+  }
+  if (!(minX <= maxX && minY <= maxY)) return;
+  const gap = FRAME_GAP_CSS_PX * unitsPerCssPx;
+  const dash = FRAME_DASH_CSS_PX * unitsPerCssPx;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = FRAME_LINE_WIDTH_CSS_PX * unitsPerCssPx;
+  ctx.setLineDash([dash, dash]);
+  ctx.strokeRect(minX - gap, minY - gap, maxX - minX + gap * 2, maxY - minY + gap * 2);
+  ctx.restore();
+}
+
+/**
+ * Draws the dashed frame around the selection, and returns the selected shape while one shape
+ * alone is selected (the shape its handles go on).
+ */
 export function strokeFrameAroundSelectedShape(
   ctx: OverlayArguments[0],
   scene: OverlayArguments[1],
   env: OverlayArguments[2],
   color: string,
 ): Shape | undefined {
+  const several = (env.selection?.() ?? []).flatMap((id) => {
+    const shape = shapeIn(scene, id);
+    return shape && touchable(shape) ? [shape] : [];
+  });
+  if (several.length > 1) {
+    strokeFrameAroundShapes(ctx, several, env.unitsPerPixel?.() ?? 1, color);
+    return undefined;
+  }
   const selected = selectedIn(scene, env);
   const box = selected && selectionBoxOf(selected, env.unitsPerPixel?.() ?? 1);
   if (box) {

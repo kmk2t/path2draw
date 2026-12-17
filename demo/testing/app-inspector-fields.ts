@@ -5,12 +5,15 @@ import { mountApp } from "./app-layers-mount.ts";
 export function setup(options: DrawingAppOptions = {}) {
   const parts = mountApp(options);
   const { drawing, root } = parts;
-  const line = drawing.add("M10 10L100 100", { strokeStyle: "#e03131", lineWidth: 5 });
-  const rect = drawing.add("M200 200L300 200L300 300L200 300Z", {
-    strokeStyle: "#1c7ed6",
-    fillStyle: "#ffd43b",
-    lineWidth: 2,
-  });
+  const [line, rect] = ["line", "rect"];
+  drawing.update([
+    { id: line, d: "M10 10L100 100", style: { strokeStyle: "#e03131", lineWidth: 5 } },
+    {
+      id: rect,
+      d: "M200 200L300 200L300 300L200 300Z",
+      style: { strokeStyle: "#1c7ed6", fillStyle: "#ffd43b", lineWidth: 2 },
+    },
+  ]);
   const part = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector) as T;
   const inspector = () => part<HTMLFieldSetElement>(".p2d-inspector");
   const rows = () => [...inspector().querySelectorAll<HTMLElement>(".p2d-inspector-row")];

@@ -1,6 +1,7 @@
 import { mountDrawingApp } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
+import { addShape } from "../../testing/shapes.ts";
 import { later } from "../../testing/ui.ts";
 
 describe("Shadow DOM focus and keyboard handling", () => {
@@ -44,15 +45,15 @@ describe("Shadow DOM focus and keyboard handling", () => {
 
   it("layers.ts: keeps focus on the moved layer row after Alt+ArrowDown inside Shadow DOM", async () => {
     const { shadow, app } = setupShadowApp();
-    app.drawing.add("M10 10L40 40", { strokeStyle: "#000", lineWidth: 2 });
-    const top = app.drawing.add("M50 50L90 90", { strokeStyle: "#000", lineWidth: 2 });
+    addShape(app.drawing, "M10 10L40 40", { strokeStyle: "#000", lineWidth: 2 });
+    const top = addShape(app.drawing, "M50 50L90 90", { strokeStyle: "#000", lineWidth: 2 });
 
     const rows = () => [...shadow.querySelectorAll<HTMLElement>(".p2d-layer-row")];
     rows()[0]!.focus();
     expect(shadow.activeElement).toBe(rows()[0]);
 
     await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
-    expect(app.drawing.paths[0]).toBe(top);
+    expect(app.drawing.shapes[0]!.id).toBe(top);
     expect(shadow.activeElement).toBe(rows()[1]);
   });
 
@@ -88,17 +89,17 @@ describe("Shadow DOM focus and keyboard handling", () => {
     custom.focus();
     expect(shadow.activeElement).toBe(custom);
 
-    const shape = app.drawing.add("M10 10L50 50", { strokeStyle: "#abcdef", lineWidth: 2 });
-    app.drawing.select(shape);
+    const shape = addShape(app.drawing, "M10 10L50 50", { strokeStyle: "#abcdef", lineWidth: 2 });
+    app.drawing.select([shape]);
     expect(custom.value).toBe("#123456");
 
     const fillBtn = shadow.querySelector<HTMLButtonElement>('.p2d-target[data-target="fill"]')!;
     fillBtn.click();
-    const filled = app.drawing.add("M20 20L60 60Z", {
+    const filled = addShape(app.drawing, "M20 20L60 60Z", {
       strokeStyle: "#000000",
       fillStyle: "#fedcba",
     });
-    app.drawing.select(filled);
+    app.drawing.select([filled]);
     expect(custom.value).toBe("#123456");
   });
 
@@ -132,12 +133,13 @@ describe("Shadow DOM focus and keyboard handling", () => {
   it("zoom.ts: pans with Space+drag when canvas is focused inside Shadow DOM", () => {
     const { shadow, app, canvas } = setupShadowApp();
     canvas.tabIndex = 0;
-    app.drawing.zoom = 2;
+    app.drawing.changeCanvas({ zoom: 2 });
     canvas.focus();
     expect(shadow.activeElement).toBe(canvas);
 
     let zoomEvents = 0;
-    app.drawing.addEventListener("zoom", () => {
+    app.drawing.onChange((c) => {
+      if (!c.view) return;
       zoomEvents += 1;
     });
 
@@ -184,8 +186,8 @@ describe("Shadow DOM focus and keyboard handling", () => {
 
   it("shortcuts.ts: resizes selected shape without mutating document.body inside Shadow DOM", async () => {
     const { shadow, app } = setupShadowApp();
-    const shape = app.drawing.add("M20 20L100 100", { strokeStyle: "#000", lineWidth: 2 });
-    app.drawing.select(shape);
+    const shape = addShape(app.drawing, "M20 20L100 100", { strokeStyle: "#000", lineWidth: 2 });
+    app.drawing.select([shape]);
 
     let bodyMutations = 0;
     const observer = new MutationObserver(() => {
@@ -199,7 +201,7 @@ describe("Shadow DOM focus and keyboard handling", () => {
       );
       await new Promise((r) => setTimeout(r, 20));
       expect(bodyMutations).toBe(0);
-      expect(app.drawing.get(shape)?.transform.a).toBeCloseTo(1.1, 4);
+      expect(app.drawing.getByIds([shape])[0]?.transform?.[0]).toBeCloseTo(1.1, 4);
     } finally {
       observer.disconnect();
     }

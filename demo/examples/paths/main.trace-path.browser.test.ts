@@ -27,12 +27,16 @@ function rasters(d: string, mode: "fill" | "stroke", evenodd: boolean): [Raster,
     drawing.destroy();
     canvas.remove();
   });
-  drawing.add(
-    d,
-    mode === "fill"
-      ? { fillStyle: "#c33", fillRule: evenodd ? "evenodd" : "nonzero" }
-      : { strokeStyle: "#136", lineWidth: 3 },
-  );
+  drawing.update([
+    {
+      id: "shape",
+      d,
+      style:
+        mode === "fill"
+          ? { fillStyle: "#c33", fillRule: evenodd ? "evenodd" : "nonzero" }
+          : { strokeStyle: "#136", lineWidth: 3 },
+    },
+  ]);
   drawing.redraw();
   const withPath2D = readRaster(ctx, SIZE, SIZE);
   withoutPath2D(() => drawing.redraw());

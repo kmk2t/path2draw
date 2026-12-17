@@ -1,6 +1,7 @@
 import { draw, moveTool, penTool, zoomGestures } from "path2draw";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { frames, uncaptured } from "../../testing/page.ts";
+import { addShape } from "../../testing/shapes.ts";
 
 const LEFT = 20;
 const TOP = 30;
@@ -68,7 +69,7 @@ describe("panMargin", () => {
     const { drawing, centerPoint, topLeftPoint } = setup();
     expect(centerPoint()).toMatchObject(near({ x: 400, y: 300 }));
     expect(topLeftPoint()).toMatchObject(near({ x: -400, y: -300 }));
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.view.zoom).toBe(1);
   });
 
   it("two fingers move the drawing until its edge is in the middle of the canvas, and leave no line", () => {
@@ -84,10 +85,10 @@ describe("panMargin", () => {
     pointer("pointerdown", { clientX: 200, clientY: 100 }, two);
     moveBoth(10, 200);
     expect(centerPoint()).toMatchObject(near({ x: 0, y: 0 }));
-    expect(drawing.zoom).toBeCloseTo(1, 6);
+    expect(drawing.view.zoom).toBeCloseTo(1, 6);
     pointer("pointerup", { clientX: 2100, clientY: 2100 }, one);
     pointer("pointerup", { clientX: 2200, clientY: 2100 }, two);
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
 
     pointer("pointerdown", { clientX: 2100, clientY: 2100 }, one);
     pointer("pointerdown", { clientX: 2200, clientY: 2100 }, two);
@@ -99,40 +100,40 @@ describe("panMargin", () => {
     expect(centerPoint()).toMatchObject(near({ x: 800, y: 600 }));
     pointer("pointerup", { clientX: -1900, clientY: -1900 }, one);
     pointer("pointerup", { clientX: -1800, clientY: -1900 }, two);
-    expect(drawing.paths).toHaveLength(0);
-    expect(drawing.zoom).toBeCloseTo(1, 6);
+    expect(drawing.shapes).toHaveLength(0);
+    expect(drawing.view.zoom).toBeCloseTo(1, 6);
   });
 
-  it("resetView goes back to the start and fires one zoom event", () => {
+  it("reset goes back to the start and fires one view change", () => {
     const { drawing, centerPoint } = setup();
-    let zooms = 0;
-    drawing.addEventListener("zoom", () => {
-      zooms++;
+    let views = 0;
+    drawing.onChange((change) => {
+      if (change.view) views++;
     });
-    drawing.panBy(10000, 0);
-    drawing.zoom = 3;
-    zooms = 0;
-    drawing.resetView();
-    expect(drawing.zoom).toBe(1);
+    drawing.changeCanvas({ scrollBy: { x: 10000, y: 0 } });
+    drawing.changeCanvas({ zoom: 3 });
+    views = 0;
+    drawing.changeCanvas({ reset: true });
+    expect(drawing.view.zoom).toBe(1);
     expect(centerPoint()).toMatchObject(near({ x: 400, y: 300 }));
-    expect(zooms).toBe(1);
-    drawing.resetView();
-    expect(zooms).toBe(1);
+    expect(views).toBe(1);
+    drawing.changeCanvas({ reset: true });
+    expect(views).toBe(1);
   });
 
-  it("resetView without panMargin is zoom 1 at the left and top", () => {
+  it("reset without panMargin is zoom 1 at the left and top", () => {
     const { drawing, topLeftPoint } = setup({ panMargin: undefined, fit: "contain" });
-    drawing.zoomAt(2, 400, 300);
-    drawing.resetView();
-    expect(drawing.zoom).toBe(1);
+    drawing.changeCanvas({ zoom: 2, at: { x: 400, y: 300 } });
+    drawing.changeCanvas({ reset: true });
+    expect(drawing.view.zoom).toBe(1);
     expect(topLeftPoint()).toMatchObject(near({ x: 0, y: 0 }));
-    let zooms = 0;
-    drawing.addEventListener("zoom", () => {
-      zooms++;
+    let views = 0;
+    drawing.onChange((change) => {
+      if (change.view) views++;
     });
     drawing.destroy();
-    expect(() => drawing.resetView()).not.toThrow();
-    expect(zooms).toBe(0);
+    expect(() => drawing.changeCanvas({ reset: true })).not.toThrow();
+    expect(views).toBe(0);
   });
 
   it("keeps the drawing in the middle when the canvas is resized, until the view is moved", async () => {
@@ -144,7 +145,7 @@ describe("panMargin", () => {
     await vi.waitFor(() => {
       expect(middle(600, 500)).toMatchObject(near({ x: 400, y: 300 }));
     });
-    drawing.panBy(40, 0);
+    drawing.changeCanvas({ scrollBy: { x: 40, y: 0 } });
     const kept = topLeftPoint();
     const width = canvas.width;
     canvas.style.width = "500px";
@@ -169,7 +170,7 @@ describe("panMargin", () => {
     const wheelMany = (init: WheelEventInit, times = 20) => {
       for (let i = 0; i < times; i++) expect(wheel(init)).toBe(false);
     };
-    drawing.zoomAt(4, 400, 300);
+    drawing.changeCanvas({ zoom: 4, at: { x: 400, y: 300 } });
     expect(topLeftPoint()).toMatchObject(near({ x: 200, y: 150 }));
     wheelMany({ deltaY: -500 });
     wheelMany({ deltaX: -500 });
@@ -191,11 +192,11 @@ describe("panMargin", () => {
     }
     pointer("pointerup", { clientX: 3100, clientY: 3100 }, one);
     pointer("pointerup", { clientX: other + 3000, clientY: 3100 }, two);
-    expect(drawing.zoom).toBeCloseTo(4, 6);
+    expect(drawing.view.zoom).toBeCloseTo(4, 6);
     const edge = topLeftPoint();
     expect(edge.x).toBeCloseTo(-200, 0);
     expect(edge.y).toBeCloseTo(-150, 0);
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
 
     expect(wheel({ deltaY: -40 })).toBe(false);
     expect(wheel({ deltaX: -40 })).toBe(false);
@@ -220,7 +221,7 @@ describe("panMargin", () => {
         draw(canvas, { width: 800, height: 600, panMargin: panMargin as never }),
       ).toThrow(error);
       const drawing = draw(canvas, { width: 800, height: 600 });
-      expect(drawing.zoom).toBe(1);
+      expect(drawing.view.zoom).toBe(1);
       drawing.destroy();
       canvas.remove();
     },
@@ -228,20 +229,20 @@ describe("panMargin", () => {
 
   it.each([0, 1])("accepts panMargin %d", (panMargin) => {
     const { drawing } = setup({ panMargin });
-    expect(drawing.zoom).toBe(1);
+    expect(drawing.view.zoom).toBe(1);
   });
 
   it("panMargin 0 keeps a smaller drawing in the middle and does not let it move", () => {
     const { drawing, centerPoint } = setup({ panMargin: 0 });
     expect(centerPoint()).toMatchObject(near({ x: 400, y: 300 }));
-    drawing.panBy(500, 500);
-    drawing.panBy(-500, -500);
+    drawing.changeCanvas({ scrollBy: { x: 500, y: 500 } });
+    drawing.changeCanvas({ scrollBy: { x: -500, y: -500 } });
     expect(centerPoint()).toMatchObject(near({ x: 400, y: 300 }));
   });
 
   it("shows the frame and the handles of the selected shape outside the drawing, and the shape only inside", () => {
     const { canvas, drawing, topLeftPoint } = setup({ tool: moveTool() });
-    const path = drawing.add("M700 200L900 200L900 400L700 400Z", {
+    const path = addShape(drawing, "M700 200L900 200L900 400L700 400Z", {
       strokeStyle: "#000",
       lineWidth: 8,
       fillStyle: "#f00",
@@ -267,7 +268,7 @@ describe("panMargin", () => {
     expect(alphaAt(750, 300)).toBeGreaterThan(0);
     expect(alphaAt(850, 300)).toBe(0);
     expect(alphaAt(900, 200, 8)).toBe(0);
-    drawing.select(path);
+    drawing.select([path]);
     drawing.redraw();
     expect(alphaAt(900, 200, 8)).toBeGreaterThan(0);
     expect(alphaAt(850, 300)).toBe(0);

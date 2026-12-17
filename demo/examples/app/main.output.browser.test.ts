@@ -22,7 +22,7 @@ describe("what the app gives back", () => {
       fire(canvas, "pointerup", [0.5, 0.6]);
       expect(onChange).toHaveBeenCalledTimes(1);
       expect(onChange).toHaveBeenLastCalledWith(app.drawing.toJSON());
-      expect(app.drawing.paths).toHaveLength(2);
+      expect(app.drawing.shapes).toHaveLength(2);
     });
 
     it("is called once for Undo, for Clear and for hiding a shape in the list", async () => {
@@ -35,7 +35,7 @@ describe("what the app gives back", () => {
       expect(onChange).toHaveBeenCalledTimes(1);
       button("Clear")!.click();
       await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
-      expect(app.drawing.paths).toHaveLength(0);
+      expect(app.drawing.shapes).toHaveLength(0);
       button("Undo")!.click();
       onChange.mockClear();
       side().querySelector<HTMLButtonElement>('button[aria-label="Hide"]')!.click();
@@ -107,7 +107,7 @@ describe("what the app gives back", () => {
     button("Clear")!.click();
     await Promise.resolve();
     expect(confirmClear).toHaveBeenCalledTimes(1);
-    expect(app.drawing.paths).toHaveLength(1);
+    expect(app.drawing.shapes).toHaveLength(1);
   });
 
   describe("storageKey", () => {
@@ -128,7 +128,7 @@ describe("what the app gives back", () => {
       first.app.destroy();
 
       const second = setup({ storageKey: KEY }, 500, 500);
-      expect(second.app.drawing.paths).toHaveLength(1);
+      expect(second.app.drawing.shapes).toHaveLength(1);
       expect([second.app.drawing.width, second.app.drawing.height]).toEqual([width, height]);
       expect(second.app.drawing.canUndo).toBe(false);
     });
@@ -171,7 +171,7 @@ describe("what the app gives back", () => {
       drawLine(canvas);
       vi.advanceTimersByTime(SAVE_DELAY_MS);
       expect(localStorage.getItem(KEY)).not.toBeNull();
-      app.drawing.clear();
+      app.drawing.remove(app.drawing.shapes.map((s) => s.id));
       vi.advanceTimersByTime(SAVE_DELAY_MS);
       expect(localStorage.getItem(KEY)).toBeNull();
     });
@@ -184,9 +184,9 @@ describe("what the app gives back", () => {
       forget();
       localStorage.setItem(KEY, text);
       const { app, canvas } = setup({ storageKey: KEY });
-      expect(app.drawing.paths).toHaveLength(0);
+      expect(app.drawing.shapes).toHaveLength(0);
       drawLine(canvas);
-      expect(app.drawing.paths).toHaveLength(1);
+      expect(app.drawing.shapes).toHaveLength(1);
     });
 
     it("starts from data, not from the saved drawing, when both are there", () => {
@@ -201,7 +201,7 @@ describe("what the app gives back", () => {
       other.app.destroy();
 
       const { app } = setup({ storageKey: KEY, data });
-      expect(app.drawing.paths).toHaveLength(1);
+      expect(app.drawing.shapes).toHaveLength(1);
       expect([app.drawing.width, app.drawing.height]).toEqual([300, 200]);
     });
   });

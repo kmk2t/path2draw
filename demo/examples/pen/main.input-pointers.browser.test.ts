@@ -1,6 +1,7 @@
 import { moveTool, penTool } from "path2draw";
 import { describe, expect, it, vi } from "vitest";
 import { board, boxOf, finger, mouse, type Pointer, pen, saved } from "../../testing/pen-input.ts";
+import { addShape } from "../../testing/shapes.ts";
 import { later } from "../../testing/ui.ts";
 
 const setup = (options: { touchAction?: string; tool?: ReturnType<typeof penTool> } = {}) => {
@@ -30,7 +31,7 @@ function penStroke(b: ReturnType<typeof setup>, y: number, pressure: number, lif
 }
 
 const widthOf = (b: ReturnType<typeof setup>, index: number): number =>
-  b.drawing.get(b.drawing.paths[index] as Path2D)?.style.lineWidth as number;
+  b.drawing.shapes[index]?.style.lineWidth as number;
 
 describe("pen", () => {
   it("the pressure of a pen changes the width of the line, and a mouse and a touch give the width asked for", () => {
@@ -53,7 +54,7 @@ describe("pen", () => {
       ],
       finger(1, true),
     );
-    expect(b.drawing.paths).toHaveLength(4);
+    expect(b.drawing.shapes).toHaveLength(4);
     expect(widthOf(b, 0)).toBeLessThan(widthOf(b, 1));
     expect(widthOf(b, 2)).toBe(10);
     expect(widthOf(b, 3)).toBe(10);
@@ -83,19 +84,20 @@ describe("pen", () => {
     const lines = Object.values(data.shapes);
     expect(lines).toHaveLength(2);
     expect(data).toEqual(JSON.parse(JSON.stringify(b.drawing.toJSON())));
-    for (const line of lines) expect(line.d ?? line.points).toBeTruthy();
-    const [first, second] = b.drawing.paths as [Path2D, Path2D];
-    expect(b.drawing.get(first)?.d).toMatch(/^M100 100/);
-    expect(b.drawing.get(second)?.d).toMatch(/^M100 300/);
-    expect(b.drawing.get(second)?.d).toMatch(/300 300$/);
+    for (const line of lines) expect(line.d).toBeTruthy();
+    const [first, second] = b.drawing.shapes;
+    expect(first?.d).toMatch(/^M100 100/);
+    expect(second?.d).toMatch(/^M100 300/);
+    // The curve is relative: it ends 200 right of its start, which is 300 300
+    expect(second?.d).toMatch(/ 200 0$/);
   });
 
   it("a pen stroke is one undo step, and the line goes away with it", () => {
     const b = setup();
     penStroke(b, 100, 0.5);
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
     b.drawing.undo();
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     expect(b.drawing.canUndo).toBe(false);
   });
 
@@ -109,13 +111,13 @@ describe("pen", () => {
         },
       }),
     });
-    const line = b.drawing.add("M100 100L300 100", { strokeStyle: "#000", lineWidth: 4 });
+    const line = addShape(b.drawing, "M100 100L300 100", { strokeStyle: "#000", lineWidth: 4 });
     b.fire("pointerdown", [200, 120], mouse(0));
     b.fire("pointerup", [200, 120], mouse(0));
-    expect(b.drawing.selected).toBeNull();
+    expect(b.drawing.selection.ids).toEqual([]);
     b.fire("pointerdown", [200, 120], finger(1, true));
     b.fire("pointerup", [200, 120], finger(1, true));
-    expect(b.drawing.selected).toBe(line);
+    expect(b.drawing.selection.ids).toEqual([line]);
     b.fire("pointerdown", [200, 100], pen, { pressure: 0.5 });
     b.fire("pointerup", [200, 100], pen, { pressure: 0 });
     expect(seen.map((s) => s.pointerType)).toEqual(["mouse", "touch", "pen"]);
@@ -145,11 +147,11 @@ describe("touch", () => {
     b.fire("pointerup", [300, 100], finger(1, true));
 
     expect(errors).toEqual([]);
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
     expect(b.drawing.active).toBe(false);
     expect(b.drawing.toSVG()).not.toMatch(/\b500\b/);
     b.drawing.undo();
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     expect(b.drawing.canUndo).toBe(false);
   });
 
@@ -157,28 +159,30 @@ describe("touch", () => {
     const b = setup();
     b.fire("pointerdown", [100, 100], finger(2, false));
     b.fire("pointerup", [100, 100], finger(2, false));
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     expect(b.drawing.canUndo).toBe(false);
   });
 
   it("pointercancel (the system took the gesture) leaves no line and no undo step", () => {
     const b = setup();
     const changes = vi.fn();
-    b.drawing.addEventListener("change", changes);
+    b.drawing.onChange((c) => {
+      if (Object.keys(c.shapes).length > 0) changes();
+    });
     b.fire("pointerdown", [100, 100], finger(1, true));
     b.fire("pointermove", [200, 150], finger(1, true));
     b.fire("pointermove", [300, 100], finger(1, true));
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     b.fire("pointercancel", [300, 100], finger(1, true));
 
     expect(b.drawing.active).toBe(false);
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     expect(b.drawing.canUndo).toBe(false);
     expect(b.drawing.toSVG()).not.toMatch(/<(path|polyline)/);
 
     const settled = changes.mock.calls.length;
     b.fire("pointerup", [300, 100], finger(1, true));
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     expect(changes).toHaveBeenCalledTimes(settled);
     b.stroke(
       [
@@ -187,7 +191,7 @@ describe("touch", () => {
       ],
       finger(3, true),
     );
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
   });
 });
 
@@ -199,7 +203,7 @@ describe("mouse", () => {
       b.fire("pointermove", [200, 100], mouse(button));
       b.fire("pointerup", [200, 100], mouse(button));
       expect(down.defaultPrevented).toBe(false);
-      expect(b.drawing.paths).toHaveLength(0);
+      expect(b.drawing.shapes).toHaveLength(0);
       expect(b.drawing.active).toBe(false);
     }
     expect(b.drawing.canUndo).toBe(false);
@@ -211,7 +215,7 @@ describe("mouse", () => {
       ],
       mouse(0),
     );
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
   });
 
   it("the line goes on when the pointer leaves the canvas and comes back", () => {
@@ -229,30 +233,32 @@ describe("mouse", () => {
     b.fire("pointermove", [600, 200], who);
     b.fire("pointerup", [500, 200], who);
 
-    expect(b.drawing.paths).toHaveLength(1);
-    const box = boxOf(b.drawing, b.drawing.paths[0] as Path2D);
+    expect(b.drawing.shapes).toHaveLength(1);
+    const box = boxOf(b.drawing, b.drawing.shapes[0]?.id as string);
     expect((box?.[0] ?? 0) + (box?.[2] ?? 0)).toBeGreaterThan(850);
     b.drawing.undo();
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
   });
 
   it("changing drawing.tool in the middle of a drag cancels it", () => {
     const b = setup();
     const changes = vi.fn();
-    b.drawing.addEventListener("change", changes);
+    b.drawing.onChange((c) => {
+      if (Object.keys(c.shapes).length > 0) changes();
+    });
     b.fire("pointerdown", [100, 100], mouse(0));
     b.fire("pointermove", [200, 150], mouse(0));
     expect(b.drawing.active).toBe(true);
 
     b.drawing.tool = moveTool();
     expect(b.drawing.active).toBe(false);
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     expect(b.drawing.canUndo).toBe(false);
 
     const settled = changes.mock.calls.length;
     b.fire("pointermove", [300, 150], mouse(0));
     b.fire("pointerup", [300, 150], mouse(0));
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     expect(b.drawing.canUndo).toBe(false);
     expect(changes).toHaveBeenCalledTimes(settled);
   });
@@ -263,7 +269,9 @@ describe("destroy", () => {
     const b = withTouchAction("pan-y");
     expect(b.canvas.style.touchAction).toBe("none");
     const changes = vi.fn();
-    b.drawing.addEventListener("change", changes);
+    b.drawing.onChange((c) => {
+      if (Object.keys(c.shapes).length > 0) changes();
+    });
 
     b.drawing.destroy();
     expect(b.canvas.style.touchAction).toBe("pan-y");
@@ -274,7 +282,7 @@ describe("destroy", () => {
     b.fire("pointerdown", [100, 300], pen, { pressure: 0.5 });
     b.fire("pointerup", [200, 300], pen, { pressure: 0 });
     expect(down.defaultPrevented).toBe(false);
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     expect(b.drawing.canUndo).toBe(false);
     expect(changes).not.toHaveBeenCalled();
   });
@@ -284,13 +292,15 @@ describe("destroy", () => {
     const changes = vi.fn();
     b.fire("pointerdown", [100, 100], pen, { pressure: 0.5 });
     b.fire("pointermove", [200, 100], pen, { pressure: 0.5 });
-    b.drawing.addEventListener("change", changes);
+    b.drawing.onChange((c) => {
+      if (Object.keys(c.shapes).length > 0) changes();
+    });
     b.drawing.destroy();
     expect(b.canvas.style.touchAction).toBe("");
     const settled = changes.mock.calls.length;
     b.fire("pointerup", [200, 100], pen, { pressure: 0 });
     b.drawing.undo();
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
     expect(b.drawing.canUndo).toBe(false);
     expect(changes).toHaveBeenCalledTimes(settled);
   });

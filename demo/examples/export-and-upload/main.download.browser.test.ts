@@ -89,7 +89,7 @@ describe("the Download control of the app", () => {
     app.disabled = true;
     expect(trigger().disabled).toBe(true);
     app.disabled = false;
-    app.drawing.clear();
+    app.drawing.remove(app.drawing.shapes.map((s) => s.id));
     expect(trigger().disabled).toBe(true);
   });
 

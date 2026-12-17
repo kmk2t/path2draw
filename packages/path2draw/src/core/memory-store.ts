@@ -11,6 +11,7 @@ export interface SceneStoreOptions {
 
 /** A `SceneStore` that keeps the scene in memory, with undo and redo. */
 export interface MemorySceneStore extends SceneStore {
+  applyAsOwnStep(patches: readonly Patch[]): void;
   undo(): void;
   redo(): void;
   readonly canUndo: boolean;
@@ -99,6 +100,31 @@ export function createSceneStore(
       const before = scene;
       scene = next;
       if (!step) record(before);
+      emit();
+    },
+    applyAsOwnStep(patches) {
+      let next = scene;
+      for (const patch of patches) {
+        const r = tryApplyPatch(next, patch);
+        if (!r.ok) throw new ValidationError(r.issues);
+        next = r.value;
+      }
+      if (next === scene) return;
+      const before = scene;
+      scene = next;
+      if (step) {
+        let under = step.before;
+        for (const patch of patches) {
+          const r = tryApplyPatch(under, patch);
+          if (r.ok) under = r.value;
+        }
+        if (under !== step.before) {
+          undone.push(step.before);
+          if (undone.length > limit) undone.shift();
+          redone.length = 0;
+          step.before = under;
+        }
+      } else record(before);
       emit();
     },
     appendPoints(id: ShapeId, points, pressures) {

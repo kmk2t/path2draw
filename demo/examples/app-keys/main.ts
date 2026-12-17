@@ -8,8 +8,10 @@ const app = mountDrawingApp(document.querySelector("#app")!, {
 });
 
 // Something to undo, move and delete.
-app.drawing.add("M120 200H420V340H120Z", {
-  strokeStyle: "#1c7ed6",
-  fillStyle: "#a5d8ff",
-  lineWidth: 5,
-});
+app.drawing.update([
+  {
+    id: "box",
+    d: "M120 200H420V340H120Z",
+    style: { strokeStyle: "#1c7ed6", fillStyle: "#a5d8ff", lineWidth: 5 },
+  },
+]);

@@ -1,6 +1,7 @@
 import { type DrawOptions, lineTool, penTool, shapeTool, type Tool } from "path2draw";
 import { describe, expect, it } from "vitest";
 import { board } from "../../testing/pen-input.ts";
+import { shapeOf } from "../../testing/shapes.ts";
 
 function setup(options: DrawOptions = {}) {
   const b = board(options);
@@ -10,8 +11,7 @@ function setup(options: DrawOptions = {}) {
     between?.();
     b.fire("pointermove", [300, 300]);
     b.fire("pointerup", [300, 300]);
-    const last = b.drawing.paths.at(-1);
-    return last && b.drawing.get(last)?.style;
+    return b.drawing.shapes.at(-1)?.style;
   };
   return { ...b, drag };
 }
@@ -60,16 +60,16 @@ describe("drawing.color and drawing.lineWidth", () => {
   it('do not change the shapes already drawn, and make no undo step and no "change" event', () => {
     const { drawing, drag, changes } = setup({ tool: penTool() });
     drag();
-    const [shape] = drawing.paths as [Path2D];
+    const id = drawing.shapes[0]?.id as string;
     changes.length = 0;
 
     drawing.color = "#e03131";
     drawing.lineWidth = 9;
 
     expect(changes).toEqual([]);
-    expect(drawing.get(shape)?.style).toMatchObject({ strokeStyle: "#000", lineWidth: 2 });
+    expect(shapeOf(drawing, id)?.style).toMatchObject({ strokeStyle: "#000", lineWidth: 2 });
     drawing.undo();
-    expect(drawing.paths).toEqual([]);
+    expect(drawing.shapes).toEqual([]);
     expect(drawing.canUndo).toBe(false);
     expect(drawing).toMatchObject({ color: "#e03131", lineWidth: 9 });
   });
@@ -127,15 +127,15 @@ describe("drawing.fill", () => {
   it('does not change existing shapes, and makes no undo step and no "change" event', () => {
     const { drawing, drag, changes } = setup({ tool: shapeTool() });
     drag();
-    const [shape] = drawing.paths as [Path2D];
+    const id = drawing.shapes[0]?.id as string;
     changes.length = 0;
 
     drawing.fill = "#e03131";
 
     expect(changes).toEqual([]);
-    expect(drawing.get(shape)?.style.fillStyle).toBeUndefined();
+    expect(shapeOf(drawing, id)?.style.fillStyle).toBeUndefined();
     drawing.undo();
-    expect(drawing.paths).toEqual([]);
+    expect(drawing.shapes).toEqual([]);
     expect(drawing.canUndo).toBe(false);
     expect(drawing.fill).toBe("#e03131");
   });

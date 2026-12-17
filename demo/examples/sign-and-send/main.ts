@@ -20,7 +20,7 @@ const send = (_png: Blob) => new Promise((done) => setTimeout(done, 800));
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (app.drawing.paths.length === 0) {
+  if (app.drawing.shapes.length === 0) {
     status.textContent = "Sign first.";
     return;
   }

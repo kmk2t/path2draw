@@ -4,14 +4,15 @@ import { createEditor } from "./editor.ts";
 import { allTools } from "./tools.ts";
 
 function fakeDrawing(): Drawing {
-  return Object.assign(new EventTarget(), {
+  return {
     tool: null,
     color: "#000",
     fill: null,
     lineWidth: 2,
-    selected: null,
-    select() {},
-  }) as unknown as Drawing;
+    selection: { ids: [], shapes: [], bounds: null },
+    select: () => true,
+    onChange: () => () => {},
+  } as unknown as Drawing;
 }
 
 describe("editor.setFill", () => {

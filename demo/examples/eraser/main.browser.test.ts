@@ -127,14 +127,14 @@ describe("eraserTool", () => {
     const b = board(eraserTool({ radius: 4 }));
     const hidden = b.line("M0 20L100 20", thin);
     const locked = b.line("M0 20L100 20", thin);
-    b.drawing.update(hidden, { hidden: true });
-    b.drawing.update(locked, { locked: true });
+    b.drawing.update([{ id: hidden, hidden: true }]);
+    b.drawing.update([{ id: locked, locked: true }]);
     const changes = b.changes();
     b.down([10, 20]);
     b.move([90, 20]);
     expect(isBlack(b.pixel(50, 20))).toBe(true);
     b.up([90, 20]);
-    expect(b.drawing.paths).toHaveLength(2);
+    expect(b.drawing.shapes).toHaveLength(2);
     expect(b.changes()).toBe(changes);
   });
 
@@ -156,7 +156,7 @@ describe("eraserTool", () => {
     b.line("M0 60L100 60", thin);
     b.down([10, 20]);
     b.move([10, 60]);
-    b.drawing.remove(a);
+    b.drawing.remove([a]);
     b.up([10, 60]);
     expect(b.ds()).toEqual([]);
     b.drawing.undo();
@@ -166,20 +166,20 @@ describe("eraserTool", () => {
   it("hits a shape that has been moved, where it is shown", () => {
     const b = board(eraserTool({ radius: 4 }));
     const moved = b.line("M0 0L10 0", thin);
-    b.drawing.update(moved, { transform: { a: 1, d: 1, e: 20, f: 50 } });
+    b.drawing.update([{ id: moved, transform: [1, 0, 0, 1, 20, 50] }]);
     b.tap([0, 0]);
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
     b.tap([25, 50]);
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
   });
 
   it("does not erase a filled path where it is not, though inside its bounding box", () => {
     const b = board(eraserTool({ radius: 4 }));
     b.add("M0 0H100L0 100Z", { fillStyle: "#000000" });
     b.tap([90, 90]);
-    expect(b.drawing.paths).toHaveLength(1);
+    expect(b.drawing.shapes).toHaveLength(1);
     b.tap([20, 20]);
-    expect(b.drawing.paths).toHaveLength(0);
+    expect(b.drawing.shapes).toHaveLength(0);
   });
 
   it("removes the whole shape without part, and only the piece it touches with part: true", () => {
@@ -223,6 +223,6 @@ describe("eraserTool speed", () => {
     console.log(`eraser move: ${report}`);
     expect(p95).toBeLessThan(MOVE_LIMITS.p95);
     expect(median).toBeLessThan(MOVE_LIMITS.median);
-    expect(b.drawing.paths).toHaveLength(2000);
+    expect(b.drawing.shapes).toHaveLength(2000);
   });
 });

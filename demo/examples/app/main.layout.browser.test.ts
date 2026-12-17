@@ -1,3 +1,4 @@
+import { addShape } from "../../testing/shapes.ts";
 /// <reference types="@vitest/browser-playwright" />
 
 import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
@@ -63,8 +64,8 @@ describe("the app", () => {
       const onViolation = (event: SecurityPolicyViolationEvent) => violations.push(event);
       doc.addEventListener("securitypolicyviolation", onViolation);
       later(() => doc.removeEventListener("securitypolicyviolation", onViolation));
-      const shape = app.drawing.add("M20 20L100 100", { strokeStyle: "#000", lineWidth: 2 });
-      app.drawing.select(shape);
+      const shape = addShape(app.drawing, "M20 20L100 100", { strokeStyle: "#000", lineWidth: 2 });
+      app.drawing.select([shape]);
       root.dispatchEvent(
         new KeyboardEvent("keydown", { key: "]", bubbles: true, cancelable: true }),
       );

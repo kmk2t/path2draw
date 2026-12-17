@@ -10,8 +10,7 @@ import {
 import { type Command, serializeCommands } from "../core/commands.ts";
 import { applyToPoint, IDENTITY, invert, type Matrix } from "../core/matrix.ts";
 import { parsePathData } from "../core/parse.ts";
-import { traceStroke } from "../core/stroke.ts";
-import type { PathShape, Shape, ShapeId, ShapeProps, StrokeShape } from "../core/types.ts";
+import type { PathShape, Shape, ShapeId, ShapeProps } from "../core/types.ts";
 import type { EditToolOptions } from "../publicInterface.ts";
 import {
   DEFAULT_SELECTION_COLOR,
@@ -23,7 +22,6 @@ import {
 import { ellipseData, roundRectData } from "./shapes.ts";
 import {
   checkOptionalColor,
-  checkOptionalFunction,
   checkOptionalNumberOrFunction,
   defineTool,
   type Tool,
@@ -33,75 +31,6 @@ import type { Drag, PointerSample } from "./track.ts";
 export type { EditToolOptions };
 
 type FlatXYPairs = readonly number[];
-
-type NearestOnSegment = [distance: number, x: number, y: number];
-
-function nearestOnSegment(
-  x: number,
-  y: number,
-  fromX: number,
-  fromY: number,
-  toX: number,
-  toY: number,
-): NearestOnSegment {
-  const dx = toX - fromX;
-  const dy = toY - fromY;
-  const lengthSquared = dx * dx + dy * dy;
-  const along = lengthSquared
-    ? Math.max(0, Math.min(1, ((x - fromX) * dx + (y - fromY) * dy) / lengthSquared))
-    : 0;
-  const nearX = fromX + along * dx;
-  const nearY = fromY + along * dy;
-  return [Math.hypot(x - nearX, y - nearY), nearX, nearY];
-}
-
-function indicesKeptByRamerDouglasPeucker(points: FlatXYPairs, tolerance: number): number[] {
-  const last = points.length / 2 - 1;
-  const kept = [0, last];
-  const spans = [[0, last]];
-  for (const [from, to] of spans as [number, number][]) {
-    let farthest = tolerance;
-    let farthestIndex = -1;
-    for (let i = from + 1; i < to; i++) {
-      const [distance] = nearestOnSegment(
-        ...xyAt(points, i * 2),
-        ...xyAt(points, from * 2),
-        ...xyAt(points, to * 2),
-      );
-      if (distance > farthest) {
-        farthest = distance;
-        farthestIndex = i;
-      }
-    }
-    if (farthestIndex >= 0) {
-      kept.push(farthestIndex);
-      spans.push([from, farthestIndex], [farthestIndex, to]);
-    }
-  }
-  return kept.sort((a, b) => a - b);
-}
-
-export function indicesOfHandlePoints(points: FlatXYPairs, lineWidth: number): number[] {
-  const SMALLEST_THINNING_TOLERANCE = 2;
-  const NEXT_TOLERANCE_IS_COARSER_BY = 1.5;
-  const LONG_STROKE_HAS_MORE_POINTS_THAN = 60;
-  const MOST_HANDLES_OF_A_LONG_STROKE = 40;
-  const count = points.length / 2;
-  const everyPoint = Array.from({ length: count }, (_, i) => i);
-  if (count < 3) return everyPoint;
-
-  let tolerance = Math.max(SMALLEST_THINNING_TOLERANCE, lineWidth / 2);
-  let shapeKeeping = indicesKeptByRamerDouglasPeucker(points, tolerance);
-  if (count <= LONG_STROKE_HAS_MORE_POINTS_THAN) {
-    const denseAsThePenMadeIt = shapeKeeping.length * 2 <= count;
-    return denseAsThePenMadeIt ? shapeKeeping : everyPoint;
-  }
-  while (shapeKeeping.length > MOST_HANDLES_OF_A_LONG_STROKE) {
-    tolerance *= NEXT_TOLERANCE_IS_COARSER_BY;
-    shapeKeeping = indicesKeptByRamerDouglasPeucker(points, tolerance);
-  }
-  return shapeKeeping;
-}
 
 type XY = readonly [number, number];
 type Loose = readonly [string, ...number[]];
@@ -144,106 +73,7 @@ interface Handles {
   };
 }
 
-type KeptHandles = Record<string, number[]>;
-
 const bendAt = (t: number): number => Math.min(5 / 6, Math.max(1 / 6, t));
-
-function strokeHandles(shape: StrokeShape, kept: KeptHandles): Handles | null {
-  const { id, points, pressures } = shape;
-  const count = points.length / 2;
-  const along = [0];
-  for (let i = 1; i < count; i++) {
-    along[i] =
-      (along[i - 1] as number) +
-      Math.hypot(
-        (points[i * 2] as number) - (points[i * 2 - 2] as number),
-        (points[i * 2 + 1] as number) - (points[i * 2 - 1] as number),
-      );
-  }
-  const lengthTo = (i: number): number => along[i] as number;
-  const keyOf = (pointCount: number): string => `${id} ${pointCount}`;
-  kept[keyOf(count)] ??= indicesOfHandlePoints(points, shape.style.lineWidth ?? 1).filter(
-    (i, k, shaping) => !k || lengthTo(i) > lengthTo(shaping[k - 1] as number),
-  );
-  const at = kept[keyOf(count)] as number[];
-  if (at.length < 2) return null;
-  const traced: number[] = [];
-  const lineTo = (x: number, y: number) => traced.push(x, y, x, y, x, y);
-  traceStroke(
-    { moveTo: lineTo, lineTo, bezierCurveTo: (...numbers) => traced.push(...numbers) },
-    shape,
-  );
-  const curvesFromPointToPoint = (from: number, to: number): number[] =>
-    traced.slice(from * 6 + 4, to * 6 + 6);
-  const moved =
-    (from: number, to: number, weight: (i: number) => number): Pull =>
-    (dx, dy) => ({
-      points: points.map(
-        (n, j) => n + (j >> 1 > from && j >> 1 < to ? (j % 2 ? dy : dx) * weight(j >> 1) : 0),
-      ),
-    });
-  const write = (next: number[], nextPressures: number[] | undefined, nextAt: number[]) => {
-    kept[keyOf(next.length / 2)] = nextAt;
-    return { points: next, ...(nextPressures && { pressures: nextPressures }) };
-  };
-  const spotIn = (segment: number, t: number): [number, number] => {
-    const spot = (at[segment] as number) + t;
-    const i = Math.min(Math.floor(spot), (at[segment + 1] as number) - 1);
-    return [i, spot - i];
-  };
-  return {
-    spots: at.flatMap((i) => xyAt(points, i * 2)),
-    move(handle, dx, dy) {
-      const self = at[handle] as number;
-      const [before, after] = [at[handle - 1], at[handle + 1]];
-      return moved(before ?? -1, after ?? count, (i) => {
-        const end = i < self ? before : after;
-        return end === undefined
-          ? 1
-          : (lengthTo(i) - lengthTo(end)) / (lengthTo(self) - lengthTo(end));
-      })(dx, dy);
-    },
-    curve: {
-      segments: at.slice(1).map((to, k) => ({
-        command: k,
-        from: k,
-        to: k + 1,
-        cubic: curvesFromPointToPoint(at[k] as number, to),
-      })),
-      bend(segment, t) {
-        const start = lengthTo(at[segment] as number);
-        const span = lengthTo(at[segment + 1] as number) - start;
-        const [i, u] = spotIn(segment, t);
-        const pressed = lengthTo(i) + u * (lengthTo(i + 1) - lengthTo(i)) - start;
-        const peak = Math.sin(Math.PI * bendAt(pressed / span));
-        return moved(
-          at[segment] as number,
-          at[segment + 1] as number,
-          (k) => Math.sin((Math.PI * (lengthTo(k) - start)) / span) / peak,
-        );
-      },
-    },
-    addRemove: {
-      remove(handle) {
-        const from = (at[handle - 1] ?? -1) + 1;
-        const gone = (at[handle + 1] ?? count) - from;
-        return write(
-          points.toSpliced(from * 2, gone * 2),
-          pressures?.toSpliced(from, gone),
-          at.toSpliced(handle, 1).map((i) => (i < from ? i : i - gone)),
-        );
-      },
-      add(segment, t) {
-        const [i, u] = spotIn(segment, t);
-        return write(
-          points.toSpliced(i * 2 + 2, 0, ...pointAt(curvesFromPointToPoint(i, i + 1), u)),
-          pressures?.toSpliced(i + 1, 0, pressures[i] as number),
-          at.map((k) => (k > i ? k + 1 : k)).toSpliced(segment + 1, 0, i + 1),
-        );
-      },
-    },
-  };
-}
 
 type Box = readonly [x0: number, y0: number, x1: number, y1: number];
 
@@ -627,15 +457,14 @@ function nearestSegment(
   return nearest;
 }
 
-function handlesOf(shape: Shape, unitsPerCssPx: number, kept: KeptHandles): Handles | null {
+function handlesOf(shape: Shape, unitsPerCssPx: number): Handles | null {
   const collapsedByItsTransform = !invert(shape.transform ?? IDENTITY);
-  if (collapsedByItsTransform) return null;
-  return shape.type === "stroke" ? strokeHandles(shape, kept) : pathHandles(shape, unitsPerCssPx);
+  if (collapsedByItsTransform || shape.type !== "path") return null;
+  return pathHandles(shape, unitsPerCssPx);
 }
 
 export function editTool(options: EditToolOptions = {}): Tool {
   checkOptionalNumberOrFunction("editTool", "tolerance", options.tolerance, false);
-  checkOptionalFunction("editTool", "onSelect", options.onSelect);
   checkOptionalColor("editTool", "color", options.color);
   // The numbers come first in this scope: the minifier writes them where they are used
   const HANDLE_RADIUS_CSS_PX = 5;
@@ -655,7 +484,6 @@ export function editTool(options: EditToolOptions = {}): Tool {
   const FEWEST_POINTS_OF_A_CLOSED_SHAPE = 3;
   const SAME_DISTANCE_WITHIN = 1e-6;
   const color = options.color ?? DEFAULT_SELECTION_COLOR;
-  const kept: KeptHandles = {};
   let pressBefore: PointerSample | undefined;
   let selectedAtThePressBefore: ShapeId | undefined;
   let chosen: Chosen | undefined;
@@ -666,7 +494,7 @@ export function editTool(options: EditToolOptions = {}): Tool {
   };
   return defineTool(
     (press, env) => {
-      const { store, hit, setDraft, handleOf } = env;
+      const { store, hit, setDraft } = env;
       const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
       const touch = press.pointerType === "touch";
       const scene = store.getScene();
@@ -720,7 +548,7 @@ export function editTool(options: EditToolOptions = {}): Tool {
       };
 
       const selected = selectedIn(scene, env);
-      const handles = selected && handlesOf(selected, unitsPerCssPx, kept);
+      const handles = selected && handlesOf(selected, unitsPerCssPx);
       const curve = handles?.curve;
       const chosenNow = chosenOf(selected, handles ?? null);
       const choose = (node: number, segments: readonly number[], nodes?: number): void => {
@@ -741,10 +569,6 @@ export function editTool(options: EditToolOptions = {}): Tool {
       if (handles) {
         const inverse = invert(matrix) ?? IDENTITY;
         const [a, b, c, d] = inverse;
-        const tellThePathAfterTheEdit = (): void => {
-          const pathAfterTheEdit = handleOf?.(selected.id);
-          if (pathAfterTheEdit) options.onSelect?.(pathAfterTheEdit);
-        };
         const at = handles.spots;
         const range = (touch ? GRAB_RANGE_TOUCH_CSS_PX : GRAB_RANGE_CSS_PX) * unitsPerCssPx;
         const candidates: [XY, number, Pull][] = [
@@ -784,7 +608,7 @@ export function editTool(options: EditToolOptions = {}): Tool {
             style: { ...selected.style, strokeStyle: "#000", fillStyle: undefined },
           };
           let props: ShapeProps | null = null;
-          let afterAdding = tellThePathAfterTheEdit;
+          let afterAdding: (() => void) | undefined;
           if (grabbed >= 0) {
             const fewest = closed ? FEWEST_POINTS_OF_A_CLOSED_SHAPE : FEWEST_POINTS_OF_AN_OPEN_LINE;
             if (count > fewest) props = points.remove(grabbed);
@@ -793,7 +617,6 @@ export function editTool(options: EditToolOptions = {}): Tool {
             if (near.away <= range && hit.test(outlineOnly, press.x, press.y, tolerance)) {
               props = points.add(near.segment, near.t);
               afterAdding = () => {
-                tellThePathAfterTheEdit();
                 choose(
                   (curve.segments[near.segment] as Segment).to || count,
                   [near.segment, near.segment + 1],
@@ -823,14 +646,12 @@ export function editTool(options: EditToolOptions = {}): Tool {
             selected.id,
             touch ? TOUCH_MOVES_AFTER_CSS_PX * unitsPerCssPx : 0,
             (dx, dy) => pulled(a * dx + c * dy, b * dx + d * dy),
-            tellThePathAfterTheEdit,
           );
         }
       }
 
       const picked = hit.pick(scene, press.x, press.y, tolerance);
       env.select?.(picked?.id ?? null);
-      if (handleOf) options.onSelect?.((picked && handleOf(picked.id)) ?? null);
       if (picked?.id !== selected?.id) chosen = undefined;
       if (!picked) return null;
       const [a, b, c, d, e, f] = picked.transform ?? IDENTITY;
@@ -852,7 +673,7 @@ export function editTool(options: EditToolOptions = {}): Tool {
       overlay(ctx, scene, env) {
         const shape = strokeFrameAroundSelectedShape(ctx, scene, env, color);
         const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
-        const handles = shape && handlesOf(shape, unitsPerCssPx, kept);
+        const handles = shape && handlesOf(shape, unitsPerCssPx);
         if (!handles) return;
         const matrix = shape.transform ?? IDENTITY;
         const at = handles.spots;

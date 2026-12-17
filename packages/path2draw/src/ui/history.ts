@@ -61,11 +61,12 @@ export function mountHistory(
             {
               name: labels.clear,
               icon: svg("M4 7h16M10 3h4M6 7l1 13h10l1-13M10 11v5M14 11v5"),
-              disabled: () => drawing.paths.length === 0,
+              disabled: () => drawing.shapes.length === 0,
               click: async () => {
                 if (confirmClear && !(await confirmClear())) return;
                 if (destroyed || editor.disabled) return;
-                drawing.clear();
+                drawing.cancel();
+                drawing.remove(drawing.shapes.map((shape) => shape.id));
                 onClear?.();
               },
             },

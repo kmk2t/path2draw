@@ -28,9 +28,13 @@ for (const [id, makeTool] of Object.entries(tools)) {
 
 button("undo").addEventListener("click", () => drawing.undo());
 button("redo").addEventListener("click", () => drawing.redo());
-button("clear").addEventListener("click", () => drawing.clear());
-drawing.watch(() => {
+button("clear").addEventListener("click", () => {
+  drawing.remove(drawing.shapes.map((shape) => shape.id));
+});
+const sync = () => {
   button("undo").disabled = !drawing.canUndo;
   button("redo").disabled = !drawing.canRedo;
-  button("clear").disabled = drawing.paths.length === 0;
-});
+  button("clear").disabled = drawing.shapes.length === 0;
+};
+sync();
+drawing.onChange(sync);

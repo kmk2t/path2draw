@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import sample from "../../testing/fixtures/drawing-schema-1.json" with { type: "json" };
 import { sampleScene } from "../../testing/scene.ts";
 import { validationError } from "../../testing/validation-error.ts";
-import { sceneFromData, sceneToData } from "./data.ts";
+import { sceneFromData, sceneToData, strokeAsPath, withPathsOnly } from "./data.ts";
 
 type Scene = ReturnType<typeof sceneFromData>;
 type Shape = Scene["shapes"][string];
@@ -226,5 +226,53 @@ describe("any valid drawing survives the round trip", () => {
         expect(Object.keys(read.shapes).length).toBe(Object.keys(original.shapes).length);
       }),
     );
+  });
+});
+
+describe("withPathsOnly", () => {
+  it("turns each pen line kept as points into a path, and keeps everything else", () => {
+    const scene: Scene = sampleScene();
+    scene.shapes.b = { ...(scene.shapes.b as Shape), hidden: true, locked: true };
+    const read = withPathsOnly(scene);
+    const { a, b } = read.shapes;
+    expect(a).toBe(scene.shapes.a);
+    if (b?.type !== "path") throw new Error("the stroke is not a path");
+    expect(b.d).toMatch(/^M/);
+    expect(b).toEqual({
+      type: "path",
+      id: "b",
+      z: "V",
+      d: b.d,
+      hidden: true,
+      locked: true,
+      style: scene.shapes.b?.style,
+    });
+  });
+
+  it("turns the strokes of the saved file into paths and keeps the paths as they are", () => {
+    const scene = sceneFromData(sample);
+    const read = withPathsOnly(scene);
+    expect(Object.values(read.shapes).every((s) => s.type === "path")).toBe(true);
+    for (const shape of Object.values(scene.shapes)) {
+      if (shape.type === "path") expect(read.shapes[shape.id]).toBe(shape);
+      else {
+        expect(read.shapes[shape.id]).toMatchObject({
+          id: shape.id,
+          z: shape.z,
+          style: shape.style,
+        });
+      }
+    }
+  });
+
+  it("gives back the same scene when it has no stroke", () => {
+    const scene: Scene = sampleScene();
+    delete scene.shapes.b;
+    expect(withPathsOnly(scene)).toBe(scene);
+  });
+
+  it("turns a stroke of one point into a dot that is still drawn", () => {
+    const one = strokeAsPath({ type: "stroke", id: "p", z: "a", points: [3, 4], style: {} });
+    expect(one.d).toMatch(/^M3 4/);
   });
 });

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   fixtures,
   GOLDEN_RATIO_LIMIT,
+  goldenLimit,
   drawScene as sceneDrawing,
 } from "../../testing/color-and-width-fixtures.ts";
 import { stubEncoder } from "../../testing/encoder.ts";
@@ -128,7 +129,7 @@ describe("toSVG", () => {
     canvas.style.cssText = "width:400px;aspect-ratio:4/3";
     document.body.append(canvas);
     const drawing = draw(canvas, { width: 800, height: 600 });
-    drawing.add("M10 10L90 10", { strokeStyle: "#111" });
+    drawing.update([{ id: "line", d: "M10 10L90 10", style: { strokeStyle: "#111" } }]);
     expect(drawing.toSVG()).toMatch(/^<svg\b[\s\S]*<path\b/);
     drawing.destroy();
   });
@@ -143,7 +144,7 @@ describe("toSVG", () => {
         await loadRaster(url as string),
         await svgRaster(drawing.toSVG(), SIZE, SIZE),
       );
-      expect(ratio, message).toBeLessThan(GOLDEN_RATIO_LIMIT);
+      expect(ratio, message).toBeLessThan(goldenLimit(name));
     });
   }
 });

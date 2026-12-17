@@ -26,10 +26,15 @@ color.addEventListener("input", () => {
   drawing.color = color.value;
 });
 button("undo").addEventListener("click", () => drawing.undo());
-button("clear").addEventListener("click", () => drawing.clear()); // one undo step
-
-// watch runs now and after every change: the buttons follow the drawing.
-drawing.watch(() => {
-  button("undo").disabled = !drawing.canUndo;
-  button("clear").disabled = drawing.paths.length === 0;
+// remove takes the ids of the shapes, and is one undo step.
+button("clear").addEventListener("click", () => {
+  drawing.remove(drawing.shapes.map((shape) => shape.id));
 });
+
+// Run now and after every change: the buttons follow the drawing.
+const sync = () => {
+  button("undo").disabled = !drawing.canUndo;
+  button("clear").disabled = drawing.shapes.length === 0;
+};
+sync();
+drawing.onChange(sync);

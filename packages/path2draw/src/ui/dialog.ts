@@ -185,7 +185,7 @@ function show(
     try {
       const data = drawing.toJSON();
       const svg = drawing.toSVG({ precision: 2 });
-      const empty = drawing.paths.length === 0;
+      const empty = drawing.shapes.length === 0;
       const png = await drawingPng(drawing, options.backgroundImage);
       finish({ data, png, svg, empty });
     } catch (error) {

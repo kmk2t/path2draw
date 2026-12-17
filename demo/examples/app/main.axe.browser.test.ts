@@ -8,7 +8,7 @@ describe("the app", () => {
       it(`wide, ${theme}`, async () => {
         const { app, root, canvas } = setup({ theme }, 1000);
         drawLine(canvas);
-        app.drawing.select(app.drawing.paths[0] as Path2D);
+        app.drawing.select([app.drawing.shapes[0]!.id]);
         expect(await axeViolations(root)).toEqual([]);
       });
 
@@ -18,7 +18,7 @@ describe("the app", () => {
             const { app, root, canvas, toggle } = setup({ theme, lang: labels }, width, 700);
             drawLine(canvas);
             if (width < 640) toggle().click();
-            app.drawing.select(app.drawing.paths[0] as Path2D);
+            app.drawing.select([app.drawing.shapes[0]!.id]);
             for (const details of root.querySelectorAll(".p2d-inspector details")) {
               (details as HTMLDetailsElement).open = true;
             }

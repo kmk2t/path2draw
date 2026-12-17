@@ -1,5 +1,7 @@
 import {
+  type CanvasView,
   type Drawing,
+  type DrawingChange,
   type DrawingData,
   draw,
   isValidationError,
@@ -238,7 +240,9 @@ const barIsAtTheBottom = (stage: HTMLElement, bar: HTMLElement): boolean => {
   return bar.getBoundingClientRect().top - room.top > room.height / 2;
 };
 
-const EMPTY_PATHS: readonly Path2D[] = [];
+const NOTHING: readonly never[] = Object.freeze([]);
+const NOTHING_SELECTED = Object.freeze({ ids: NOTHING, shapes: NOTHING, bounds: null });
+const VIEW_BEFORE_THE_DRAWING = Object.freeze({ fit: "contain", zoom: 1, maxZoom: 8 });
 
 function createDeferredDrawing(
   width: number,
@@ -252,11 +256,7 @@ function createDeferredDrawing(
   let pendingColor = initialColor;
   let pendingFill = initialFill;
   let pendingLineWidth = initialLineWidth;
-  const listeners: {
-    type: string;
-    listener: EventListenerOrEventListenerObject | null;
-    options: boolean | AddEventListenerOptions | undefined;
-  }[] = [];
+  const listeners = new Map<(change: DrawingChange) => void, () => void>();
 
   const proxy = new Proxy({} as Drawing, {
     get(_target, prop) {
@@ -273,12 +273,8 @@ function createDeferredDrawing(
           return pendingFill;
         case "lineWidth":
           return pendingLineWidth;
-        case "fit":
-          return "contain";
-        case "zoom":
-          return 1;
-        case "maxZoom":
-          return 8;
+        case "view":
+          return VIEW_BEFORE_THE_DRAWING;
         case "width":
           return width;
         case "height":
@@ -287,40 +283,24 @@ function createDeferredDrawing(
         case "canUndo":
         case "canRedo":
           return false;
-        case "paths":
-          return EMPTY_PATHS;
-        case "selected":
-          return null;
-        case "addEventListener":
-          return (
-            type: string,
-            listener: EventListenerOrEventListenerObject | null,
-            opts?: boolean | AddEventListenerOptions,
-          ) => {
-            listeners.push({ type, listener, options: opts });
+        case "shapes":
+          return NOTHING;
+        case "selection":
+          return NOTHING_SELECTED;
+        case "getByIds":
+          return () => [];
+        case "onChange":
+          return (listener: (change: DrawingChange) => void) => {
+            const own = (change: DrawingChange) => listener(change);
+            let stop = () => {
+              listeners.delete(own);
+            };
+            listeners.set(own, () => stop());
+            return () => {
+              stop();
+              stop = () => {};
+            };
           };
-        case "removeEventListener":
-          return (
-            type: string,
-            listener: EventListenerOrEventListenerObject | null,
-            opts?: boolean | EventListenerOptions,
-          ) => {
-            const capture = typeof opts === "boolean" ? opts : (opts?.capture ?? false);
-            for (let i = listeners.length - 1; i >= 0; i--) {
-              const entry = listeners[i];
-              if (!entry) continue;
-              const entryCapture =
-                typeof entry.options === "boolean"
-                  ? entry.options
-                  : (entry.options?.capture ?? false);
-              if (entry.type === type && entry.listener === listener && entryCapture === capture) {
-                listeners.splice(i, 1);
-                break;
-              }
-            }
-          };
-        case "dispatchEvent":
-          return () => true;
         case "toJSON":
           return () => ({ schema: 1, width, height, shapes: {} });
         default:
@@ -347,8 +327,10 @@ function createDeferredDrawing(
     }),
     attach(drawing: Drawing) {
       real = drawing;
-      for (const entry of listeners.splice(0)) {
-        drawing.addEventListener(entry.type, entry.listener, entry.options);
+      for (const own of [...listeners.keys()]) {
+        listeners.delete(own);
+        const stopReal = drawing.onChange(own);
+        listeners.set(own, stopReal);
       }
     },
   };
@@ -629,7 +611,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       });
     }
 
-    const fitTheRoom = (width: number, height: number): Drawing["fit"] => {
+    const fitTheRoom = (width: number, height: number): CanvasView["fit"] => {
       const paperSize = { width, height };
       const whole = roomOf(stage);
       let fitted = fitOf(whole, paperSize, fit, scrollBeyond);
@@ -730,12 +712,16 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     const scrollBars: ScrollBar[] = [];
     const redrawWithTheFitOfTheNewRoom = () => mountedDrawing.redraw();
     const followRoom = () => {
-      mountedDrawing.fit = fitTheRoom(mountedDrawing.width, mountedDrawing.height);
+      mountedDrawing.changeCanvas({ fit: fitTheRoom(mountedDrawing.width, mountedDrawing.height) });
       followPaper();
       for (const bar of scrollBars) bar.sync();
       redrawWithTheFitOfTheNewRoom();
     };
-    listen(mountedDrawing, "zoom", followPaper);
+    stops.push(
+      mountedDrawing.onChange((change) => {
+        if (change.view) followPaper();
+      }),
+    );
     canvas.hidden = false;
     followRoom();
 
@@ -752,7 +738,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     if (keys) stops.push(bindShortcuts(mountedEditor, keys, canvas, { undo, zoom }));
 
     const update = () => {
-      hint.hidden = image !== undefined || mountedDrawing.paths.length > 0 || mountedDrawing.active;
+      hint.hidden =
+        image !== undefined || mountedDrawing.shapes.length > 0 || mountedDrawing.active;
       canvas.dataset.tool = mountedEditor.tool;
     };
     stops.push(mountedEditor.watch(update));
@@ -767,7 +754,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       clearTimeout(saveTimer);
       saveTimer = undefined;
       try {
-        if (mountedDrawing.paths.length === 0) localStorage.removeItem(storageKey);
+        if (mountedDrawing.shapes.length === 0) localStorage.removeItem(storageKey);
         else localStorage.setItem(storageKey, JSON.stringify(mountedDrawing));
       } catch {
         // localStorage throws where the browser blocks it or it is full: the drawing is not kept
@@ -781,14 +768,16 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       stops.push(flushPendingSave);
     }
     if (storageKey !== undefined || onChange) {
-      listen(mountedDrawing, "change", () => {
-        if (mountedDrawing.active) return;
-        if (storageKey !== undefined) {
-          clearTimeout(saveTimer);
-          saveTimer = setTimeout(flushPendingSave, SAVE_DELAY_MS);
-        }
-        onChange?.(mountedDrawing.toJSON());
-      });
+      stops.push(
+        mountedDrawing.onChange((change) => {
+          if (Object.keys(change.shapes).length === 0) return;
+          if (storageKey !== undefined) {
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(flushPendingSave, SAVE_DELAY_MS);
+          }
+          onChange?.(mountedDrawing.toJSON());
+        }),
+      );
     }
 
     return {

@@ -3,6 +3,7 @@ import { cdp, server } from "vitest/browser";
 import { FIELD_CHECK_WAIT, fire, setup, typeInto } from "../../testing/app-inspector-fields.ts";
 import { theme } from "../../testing/app-layers-mount.ts";
 import { frames } from "../../testing/page.ts";
+import { addShape } from "../../testing/shapes.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
 
 const axeCases =
@@ -30,7 +31,7 @@ describe("the details of the selected shape and axe-core", () => {
       });
       theme(container, name);
       container.style.color = name === "dark" ? "#e6e8eb" : "#1f2328";
-      drawing.select(line);
+      drawing.select([line]);
       for (const m of inspector().querySelectorAll<HTMLDetailsElement>(".p2d-color-more"))
         m.open = true;
       await frames();
@@ -59,7 +60,7 @@ describe("the details of the selected shape and axe-core", () => {
         noneOf,
       } = setup({ theme: name, ...(lang ? { lang } : {}) });
       theme(container, name);
-      drawing.select(line);
+      drawing.select([line]);
       expect(noneOf(0).disabled).toBe(true);
       fire(text(0), "", "change");
       expect(text(0).getAttribute("aria-invalid")).toBe("true");
@@ -68,12 +69,12 @@ describe("the details of the selected shape and axe-core", () => {
         "M50 400C100 300 150 500 200 400Q250 300 300 400",
         "M10 10A20 10 0 0 1 60 40",
       ]) {
-        drawing.select(drawing.add(d, { strokeStyle: "#000" }));
+        drawing.select([addShape(drawing, d, { strokeStyle: "#000" })]);
         details().open = true;
         (details().querySelector("details") as HTMLDetailsElement).open = true;
         expect(await axeViolations(container)).toEqual([]);
       }
-      drawing.select(rect);
+      drawing.select([rect]);
       details().open = true;
       styleDetails().open = true;
       geometry().open = true;
@@ -103,7 +104,7 @@ describe.runIf(server.browser === "chromium")("in forced colors (Windows high co
     await emulate("active");
     later(() => void emulate("none"));
     const { drawing, line, opacity, noneOf, text } = setup();
-    drawing.select(line);
+    drawing.select([line]);
     const range = getComputedStyle(opacity());
     expect(opacity().checkVisibility()).toBe(true);
     expect(Number.parseFloat(range.height)).toBeGreaterThanOrEqual(32);

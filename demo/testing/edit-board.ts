@@ -1,6 +1,6 @@
 import { type Drawing, draw, type EditToolOptions, editTool, type PathStyle } from "path2draw";
 import { afterEach, expect } from "vitest";
-import { absoluteD, readD } from "./path-d.ts";
+import { absoluteD } from "./path-d.ts";
 
 export type XY = readonly [number, number];
 export type Who = "mouse" | "pen" | "touch";
@@ -57,7 +57,8 @@ export interface BoardOptions {
 
 export function editBoard(shapes: readonly Spec[], options: BoardOptions = {}) {
   const units = options.unitsPerPixel ?? 2;
-  const picked: (Path2D | null)[] = [];
+  /** The id selected alone (or null) after each onChange that changed the selection */
+  const picked: (string | null)[] = [];
   const canvas = document.createElement("canvas");
   canvas.style.cssText = `position:fixed;left:0;top:0;width:${SIZE.width / units}px;height:${SIZE.height / units}px`;
   canvas.setPointerCapture = () => {}; // synthetic pointers cannot be captured
@@ -88,10 +89,16 @@ export function editBoard(shapes: readonly Spec[], options: BoardOptions = {}) {
       background: "#fff",
       shapes: savedShapes,
     }) as never,
-    tool: editTool({ onSelect: (p) => picked.push(p), ...options.tool }),
+    tool: editTool({ ...options.tool }),
   });
   boards.push(drawing);
-  if (options.selected !== undefined) drawing.select(drawing.paths[options.selected] as Path2D);
+  drawing.onChange((change) => {
+    if (change.selection) picked.push(drawing.selection.ids[0] ?? null);
+  });
+  if (options.selected !== undefined) {
+    const shape = drawing.shapes[options.selected];
+    if (shape) drawing.select([shape.id]);
+  }
 
   const ctx = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
   const pixelsPerUnit = () => canvas.width / SIZE.width;
@@ -145,16 +152,13 @@ export function editBoard(shapes: readonly Spec[], options: BoardOptions = {}) {
   const pressSoonAfter = (where: XY, input: Input & { after?: number } = {}): void =>
     tap(where, { ...input, time: now + (input.after ?? 100) });
 
-  const pathOf = (i: number): Path2D => {
-    const found = drawing.paths[i];
+  const shapeOf = (i: number) => {
+    const found = drawing.shapes[i];
     if (!found) throw new Error(`no shape ${i}`);
     return found;
   };
-  const d = (i = 0): string => drawing.get(pathOf(i))?.d ?? "";
-  const matrix = (i = 0): number[] => {
-    const m = drawing.get(pathOf(i))?.transform as DOMMatrix;
-    return [m.a, m.b, m.c, m.d, m.e, m.f];
-  };
+  const d = (i = 0): string => shapeOf(i).d;
+  const matrix = (i = 0): number[] => [...(shapeOf(i).transform ?? IDENTITY)];
   const isMoved = (i = 0): boolean => matrix(i).some((n, k) => n !== IDENTITY[k]);
   const saved = (i = 0) => {
     const all = JSON.parse(JSON.stringify(drawing.toJSON())).shapes as Record<
@@ -164,8 +168,10 @@ export function editBoard(shapes: readonly Spec[], options: BoardOptions = {}) {
     const sorted = Object.values(all).sort((p, q) => (p.z < q.z ? -1 : 1));
     return sorted[i] as (typeof sorted)[number];
   };
-  const selected = (): number | null =>
-    drawing.selected ? drawing.paths.indexOf(drawing.selected) : null;
+  const selected = (): number | null => {
+    const { ids } = drawing.selection;
+    return ids.length === 1 ? drawing.shapes.findIndex((shape) => shape.id === ids[0]) : null;
+  };
   const steps = (): number => {
     let count = 0;
     while (drawing.canUndo) {
@@ -296,40 +302,16 @@ export function editBoard(shapes: readonly Spec[], options: BoardOptions = {}) {
     shareOfLineInColor,
     dashedFrameAround,
     handleCounts,
-    pathOf,
+    shapeOf,
+    idOf: (i: number): string => shapeOf(i).id,
   };
 }
 
 export type Board = ReturnType<typeof editBoard>;
 
-function shownWith(d: string, m: readonly number[]): string {
-  const [a, b, c, dd, e, f] = m as [number, number, number, number, number, number];
-  if (m.every((n, k) => n === IDENTITY[k])) return d;
-  return readD(d)
-    .map(([letter, ...n]) => {
-      if (letter === "A") {
-        const [rx, ry, turn, large, sweep, x, y] = n as [
-          number,
-          number,
-          number,
-          number,
-          number,
-          number,
-          number,
-        ];
-        const end = [a * x + c * y + e, b * x + dd * y + f];
-        return `A${[rx * Math.hypot(a, b), ry * Math.hypot(c, dd), turn, large, sweep, ...end].join(" ")}`;
-      }
-      const moved = n.flatMap((x, k) =>
-        k % 2 ? [] : [a * x + c * (n[k + 1] as number) + e, b * x + dd * (n[k + 1] as number) + f],
-      );
-      return letter + moved.join(" ");
-    })
-    .join("");
-}
-
+/** The path data of shape `i` is `expected` (both in absolute commands; the transform is not in it) */
 export const sameD = (b: Board, expected: string, i = 0): void =>
-  expect(absoluteD(b.d(i))).toBe(absoluteD(shownWith(expected, b.matrix(i))));
+  expect(absoluteD(b.d(i))).toBe(absoluteD(expected));
 
 export const tokensOf = (d: string): string[] => d.match(/[a-zA-Z][^a-zA-Z]*/g) ?? [];
 export const lettersOf = (d: string): string =>

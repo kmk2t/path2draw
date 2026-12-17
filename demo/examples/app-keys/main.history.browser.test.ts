@@ -42,11 +42,11 @@ describe("the history buttons of the app", () => {
     expect(disabled()).toEqual(["Redo"]);
 
     await userEvent.click(button("Undo"));
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
     expect(disabled()).toEqual(["Undo", "Clear"]);
 
     await userEvent.click(button("Redo"));
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
     expect(disabled()).toEqual(["Redo"]);
   });
 
@@ -56,10 +56,10 @@ describe("the history buttons of the app", () => {
     dragOn(canvas, LINE.toReversed());
 
     await userEvent.click(button("Clear"));
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
 
     await userEvent.click(button("Undo"));
-    expect(drawing.paths).toHaveLength(2);
+    expect(drawing.shapes).toHaveLength(2);
   });
 
   it("keeps the drawing when confirmClear returns false, and clears it when it returns true", async () => {
@@ -70,13 +70,13 @@ describe("the history buttons of the app", () => {
 
     await userEvent.click(button("Clear"));
     expect(confirmClear).toHaveBeenCalledTimes(1);
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
 
     await userEvent.click(button("Clear"));
     expect(confirmClear).toHaveBeenCalledTimes(2);
-    expect(drawing.paths).toHaveLength(0);
+    expect(drawing.shapes).toHaveLength(0);
     await userEvent.click(button("Undo"));
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
   });
 
   it("waits for a promise from confirmClear", async () => {
@@ -84,12 +84,12 @@ describe("the history buttons of the app", () => {
     dragOn(canvas, LINE);
     await userEvent.click(button("Clear"));
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
 
     const yes = setup({ confirmClear: () => Promise.resolve(true) });
     dragOn(yes.canvas, LINE);
     await userEvent.click(yes.button("Clear"));
-    await vi.waitFor(() => expect(yes.drawing.paths).toHaveLength(0));
+    await vi.waitFor(() => expect(yes.drawing.shapes).toHaveLength(0));
   });
 
   it("does not clear if the app was destroyed while the question was open", async () => {
@@ -105,7 +105,7 @@ describe("the history buttons of the app", () => {
     app.destroy();
     answer(true);
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(drawing.paths).toHaveLength(1);
+    expect(drawing.shapes).toHaveLength(1);
   });
 
   it("leaves out the Clear button with clear: false", () => {

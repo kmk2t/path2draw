@@ -61,8 +61,7 @@ export const LINE = [
 ] as const;
 
 export function lastStyle(app: ReturnType<typeof inApp>["app"]) {
-  const path = app.drawing.paths.at(-1);
-  return path && app.drawing.get(path)?.style;
+  return app.drawing.shapes.at(-1)?.style;
 }
 
 export const THEMES = ["light", "dark"] as const;

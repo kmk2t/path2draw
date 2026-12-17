@@ -16,6 +16,8 @@ export interface HitTester {
   test(shape: Shape, x: number, y: number, tolerance?: number): boolean;
   /** Of the shapes that are hit, the topmost (largest `z`) one. Hidden and locked shapes are skipped */
   pick(scene: Scene, x: number, y: number, tolerance?: number): Shape | undefined;
+  /** As `pick`, in shapes ordered from bottom to top */
+  pickIn(ordered: readonly Shape[], x: number, y: number, tolerance?: number): Shape | undefined;
 }
 
 interface LocalBox {
@@ -217,8 +219,12 @@ export function createHitTester(
     }
   }
 
-  function pick(scene: Scene, x: number, y: number, tolerance = 0): Shape | undefined {
-    const ordered = sortedShapes(scene);
+  function pickIn(
+    ordered: readonly Shape[],
+    x: number,
+    y: number,
+    tolerance = 0,
+  ): Shape | undefined {
     for (let i = ordered.length - 1; i >= 0; i--) {
       const shape = ordered[i] as Shape;
       if (touchable(shape) && test(shape, x, y, tolerance)) return shape;
@@ -226,5 +232,9 @@ export function createHitTester(
     return undefined;
   }
 
-  return { test, pick };
+  function pick(scene: Scene, x: number, y: number, tolerance = 0): Shape | undefined {
+    return pickIn(sortedShapes(scene), x, y, tolerance);
+  }
+
+  return { test, pick, pickIn };
 }

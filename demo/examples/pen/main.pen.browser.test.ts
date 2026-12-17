@@ -35,7 +35,7 @@ describe("penTool: a tap", () => {
     const { canvas, drawing } = setup();
     tap(canvas, 300, 200);
     await frames();
-    expect(drawing.paths.length).toBe(1);
+    expect(drawing.shapes.length).toBe(1);
     const k = canvas.width / 800;
     const inside = inkAt(canvas, 300, 200, 20);
     const area = Math.PI * (LINE_WIDTH / 2) ** 2 * k * k;
@@ -49,7 +49,7 @@ describe("penTool: a tap", () => {
     tap(canvas, 300, 200);
     tap(canvas, 520.5, 410.25);
     await frames();
-    expect(drawing.paths.length).toBe(2);
+    expect(drawing.shapes.length).toBe(2);
     const ctx = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
     const shown = readRaster(ctx, canvas.width, canvas.height);
     const { ratio, message } = await compare(

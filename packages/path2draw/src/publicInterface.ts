@@ -13,7 +13,7 @@ export interface ValidationIssue {
 }
 
 /**
- * Thrown by {@link Drawing.add}, {@link Drawing.preview}, {@link Drawing.update} and {@link draw}
+ * Thrown by {@link Drawing.update}, {@link Drawing.preview} and {@link draw}
  * when path data, a style or saved drawing data fails validation. Its `issues` list every problem found.
  *
  * @remarks
@@ -35,10 +35,13 @@ export declare class ValidationError extends Error {
   constructor(issues: readonly ValidationIssue[], message?: string);
 }
 /**
- * `true` if `error` is a {@link ValidationError} thrown by `drawing.add`, `drawing.preview`,
- * `drawing.update` or `draw` for invalid path data, an invalid style, or `data` that is not a
+ * `true` if `error` is a {@link ValidationError} thrown by `drawing.update`, `drawing.preview`
+ * or `draw` for invalid path data, an invalid style, or `data` that is not a
  * saved drawing. It narrows the type so that `error.issues` (including `path`, `message`, `code`
  * and `offset`) can be read without a cast, even across multiple copies of the package.
+ *
+ * @param error The value to check, usually what a `catch` block got.
+ * @returns `true` if `error` is a {@link ValidationError}, `false` otherwise
  */
 export declare function isValidationError(error: unknown): error is ValidationError;
 /**
@@ -73,9 +76,9 @@ export declare function isValidationError(error: unknown): error is ValidationEr
  *
  * A tool of your own is ordinary pointer code. Set `drawing.tool = null` so that no built-in tool
  * reacts, listen to the canvas, convert each event with {@link Drawing.pointOf}, show a draft with
- * {@link Drawing.preview} on `pointermove` (it is not in `paths`, is not an undo step and fires no
- * `"change"`), and finish with {@link Drawing.add} on `pointerup`, which is one undo step and
- * clears the preview. Call `canvas.setPointerCapture` on `pointerdown` so that the drag goes on
+ * {@link Drawing.preview} on `pointermove` (it is not in `shapes`, is not an undo step and calls no
+ * `onChange`), and finish on `pointerup` with `preview(null)` and {@link Drawing.update} of an item with a new `id`,
+ * which adds the shape as one undo step. Call `canvas.setPointerCapture` on `pointerdown` so that the drag goes on
  * outside the canvas. To put your own tool in the drawing app, see {@link AppTool}.
  */
 export interface Tool {
@@ -84,7 +87,7 @@ export interface Tool {
 }
 /** What `zoomGestures` takes. Every option has a default, so `zoomGestures()` works. */
 export interface ZoomGesturesOptions {
-  /** The largest zoom the gestures go to. Default: `drawing.maxZoom` (8 unless `draw` was given another `maxZoom`) */
+  /** The largest zoom the gestures go to. Default: `drawing.view.maxZoom` (8 unless `draw` was given another `maxZoom`) */
   max?: number;
   /**
    * Under `moveTool` or `editTool`, two fingers that both go down inside the frame of the
@@ -121,8 +124,11 @@ export interface ZoomGestures {
  * - Under `moveTool` or `editTool`, two fingers inside the frame of the selected shape resize
  *   the shape instead (see `pinchResizesSelection`).
  *
- * Without them `drawing.zoom`, `zoomAt` and `panBy` still work, and the page has none of this code.
+ * Without them `drawing.changeCanvas` still works, and the page has none of this code.
  *
+ * @param options The options of the gestures (see {@link ZoomGesturesOptions}), such as `max` and
+ * `pinchResizesSelection`. All of them are optional.
+ * @returns The value to pass as the `zoom` option of {@link draw}
  * @throws `TypeError` if `max` is not a number or `pinchResizesSelection` is not a boolean
  * @throws `RangeError` if `max` is not a finite number of at least 1
  */
@@ -145,6 +151,8 @@ export interface ToBlobOptions {
    * {@link DrawOptions.beforeDraw} is on the screen. Pass the same function to put the picture
    * under the lines in the image too. The context is an `OffscreenCanvasRenderingContext2D` where
    * the browser has `OffscreenCanvas`
+   *
+   * @param ctx The context to draw on, in drawing coordinates.
    */
   beforeDraw?(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D): void;
 }
@@ -155,7 +163,7 @@ export interface ToBlobOptions {
  * @remarks
  * A shape with neither `fillStyle` nor `strokeStyle` draws nothing and cannot be hit.
  *
- * {@link Drawing.add}, {@link Drawing.preview} and {@link Drawing.update} take an object literal
+ * {@link Drawing.update} and {@link Drawing.preview} take an object literal
  * without this type. Name the type when you keep a style in a variable, because TypeScript widens
  * `lineCap: "round"` to `string`, and those methods reject it: `const style: PathStyle = { lineCap:
  * "round" }`, or `{ lineCap: "round" } satisfies PathStyle`.
@@ -189,8 +197,8 @@ export interface PathStyle {
  * @remarks
  * `JSON.stringify(drawing)` gives the drawing as text (it calls `toJSON()`), and `data` starts a
  * drawing from it again. Keep it wherever text goes: `localStorage`, a file, a database. To save
- * after every change, listen for the `"change"` event, and skip it while {@link Drawing.active} is
- * `true`: a stroke that is still being drawn is saved when it ends.
+ * after every change, save in {@link Drawing.onChange} when its `shapes` is not empty: a stroke
+ * that is still being drawn comes when it ends.
  *
  * It is plain JSON (`JSON.stringify` and `JSON.parse` keep all of it) with a `schema` number, the
  * number of the format. It holds the size, the background and every shape, each with its style, its
@@ -204,7 +212,8 @@ export interface PathStyle {
  *
  * Data saved by one version of path2draw is read by every later version: when the format changes,
  * `schema` goes up, and the older numbers are still read. An older version is not promised to read
- * data from a newer one.
+ * data from a newer one. A pen line kept as points (`"stroke"`) by an earlier version is read as
+ * the path the pen writes now: its points become path data, and its pressures are dropped.
  *
  * Data you do not trust can be passed in. `draw` checks all of it before it touches the canvas, and
  * throws a {@link ValidationError} if something is wrong. Loading runs no code and puts no string
@@ -217,52 +226,248 @@ export interface DrawingData {
   readonly schema: number;
 }
 /**
- * SVG path data such as `"M0 0L10 10"`, or a function that draws on a `CanvasPath`. Not a `Path2D`.
+ * One shape, as plain JSON: how you read a shape, and (with the same property names) how you
+ * write one.
  *
  * @remarks
- * Path data is a string with absolute or relative commands. A `Path2D` object is not a shape: the
- * methods that take one throw `TypeError` for anything that is not a string or a function.
- *
- * The function is called once with a `CanvasPath` and draws on it (`moveTo`, `lineTo`, `arc`,
- * `ellipse`, `arcTo`, `roundRect`, `rect`, `bezierCurveTo`, …; `Path2D` and a canvas context share
- * these methods). This is what `add`, `preview` and `drawing.update` take.
+ * You read it in {@link Drawing.shapes} (every shape), {@link Drawing.getByIds} (the shapes you
+ * name), {@link ShapeSelection.shapes} (the selected ones) and {@link DrawingChange.shapes} (the
+ * ones that changed), and write it with {@link Drawing.update}. It holds what the saved data holds
+ * for a shape, so it can be saved or sent as it is. Every shape is SVG path data (a pen line too, once the pen is lifted), so no property
+ * says what kind of shape it is. The object is frozen, and stays the same object until the shape
+ * changes, so `===` tells what changed.
  */
-export type ShapeInput = string | ((path: CanvasPath) => void);
-/**
- * What {@link Drawing.get} returns for a shape in the drawing.
- */
-export interface PathInfo {
-  /** The SVG path data as the canvas shows it, or `undefined` if the shape has none. */
-  readonly d: string | undefined;
-  /** How the shape is painted (a copy; changing it does not change the shape). */
-  readonly style: PathStyle;
-  /** Where the shape is now (a new `DOMMatrix`; changing it does not change the shape). */
-  readonly transform: DOMMatrix;
+export interface ShapeData {
   /**
-   * The bounding box of the shape as the canvas shows it, in drawing units, with `transform`
-   * applied (a new `DOMRectReadOnly`). It follows the curve itself and leaves out the width of
-   * the line. `null` if the shape has no drawing commands.
+   * The id of the shape: what {@link Drawing.update}, {@link Drawing.remove},
+   * {@link Drawing.getByIds} and {@link Drawing.select} take. You choose it when you add a shape
+   * with {@link Drawing.update} (`crypto.randomUUID()` fits); a tool's shape gets one the drawing
+   * makes. It stays the same while the shape is in the drawing, whatever changes, also through
+   * `undo()` and `redo()`. 1 to 64 letters, digits, `_` or `-`
    */
-  readonly bounds: DOMRectReadOnly | null;
-  /** `true` if the shape is hidden. */
-  readonly hidden: boolean;
-  /** `true` if the shape is locked. */
-  readonly locked: boolean;
+  readonly id: string;
+  /**
+   * The place of the shape in the stack: shapes are drawn from the smallest `z` to the largest
+   * (as strings; the same `z` in the order of the ids). It is a key that sorts between the keys
+   * of the shapes around it, not a count, so moving a shape changes its own `z` alone. Move a
+   * shape with a `z` of `{ above: id }` or `{ below: id }` in {@link Drawing.update}
+   */
+  readonly z: string;
+  /**
+   * The SVG path data, before `transform` (a move or a resize is not in its numbers).
+   * `new Path2D(d)` draws or hit-tests it on a context of your own, after `transform`
+   */
+  readonly d: string;
+  /** How the shape is painted */
+  readonly style: PathStyle;
+  /**
+   * Where the shape is drawn, as the `a, b, c, d, e, f` of a `DOMMatrix`; left out while it is
+   * drawn where its path data is. `ctx.transform(...transform)` applies it, and
+   * `new DOMMatrix(transform?.slice())` makes a `DOMMatrix` of it
+   */
+  readonly transform?: readonly [number, number, number, number, number, number];
+  /** `true` while the shape is hidden: not drawn, exported, hit or selected. Never `false` */
+  readonly hidden?: true;
+  /** `true` while the shape is locked: drawn and exported, but not hit or selected. Never `false` */
+  readonly locked?: true;
 }
 /**
- * What {@link Drawing.update} takes to change a shape.
+ * Shapes by id, to carry changes between copies of a drawing: a {@link ShapeData} for a shape as
+ * it is now, `null` for one that is gone; a shape not named did not change. Plain JSON.
+ * {@link DrawingChange.shapes} is one, and the `edit` message of `path2draw/room` carries one.
  */
-export interface PathUpdate {
-  /** Style properties laid over the shape's current style (`undefined` removes a property). */
+export type ShapeChanges = Readonly<Record<string, ShapeData | null>>;
+/**
+ * The properties of a {@link ShapeData} that {@link Drawing.update} writes: the same names with
+ * the same meaning, each optional; only the ones named change. Each also takes a form easier to
+ * write than the one a {@link ShapeData} has.
+ */
+export interface ShapeProps {
+  /**
+   * New path data, before `transform` (the shape keeps its transform unless the item gives one
+   * too). Or a function that draws on the `CanvasPath` it is given (`moveTo`, `arc`,
+   * `bezierCurveTo`, …), called once: the shape gets the path data of what it drew. Not a `Path2D`
+   */
+  readonly d?: string | ((path: CanvasPath) => void);
+  /** Laid over the current style: the properties named are replaced, the others stay, and one set to `undefined` is removed */
   readonly style?: PathStyle;
-  /** New uniform scale and translation (`a === d > 0`, `b === c === 0`). */
-  readonly transform?: DOMMatrix2DInit;
-  /** Hide (`true`) or show (`false`) the shape. */
+  /**
+   * Where the shape is drawn: the 6 numbers of {@link ShapeData}, or an object with `a` to `f`
+   * such as a `DOMMatrix`. Any finite numbers (move, resize, rotate, skew, flip; the line is
+   * transformed too). The identity is kept as no `transform`
+   */
+  readonly transform?: readonly [number, number, number, number, number, number] | DOMMatrix2DInit;
+  /**
+   * The place in the stack. `{ above: id }` puts the shape just above the shape with that id,
+   * `{ below: id }` just below it: to move it one step, to the top or bottom, or to where a row of
+   * a list was dropped. A string is a `z` as {@link ShapeData} has it (a shape read elsewhere).
+   * Left out: a shape stays where it is, and a new shape goes on top
+   */
+  readonly z?:
+    | string
+    | {
+        /** The id of the shape to put this one just above */
+        readonly above: string;
+      }
+    | {
+        /** The id of the shape to put this one just below */
+        readonly below: string;
+      };
+  /** Hide (`true`) or show (`false`) the shape */
   readonly hidden?: boolean;
-  /** Lock (`true`) or unlock (`false`) the shape. */
+  /** Lock (`true`) or unlock (`false`) the shape */
   readonly locked?: boolean;
-  /** New geometry for the shape (creates a new `Path2D`). */
-  readonly shape?: ShapeInput;
+}
+/**
+ * An item of {@link Drawing.update}: the shape with this `id`, merged into the shape that has it,
+ * or added if none has it (then `d` is needed). A {@link ShapeData} fits as it is. To add a copy
+ * of a shape you read, give it a new `id` (and leave out its `z`, to put the copy on top).
+ */
+export interface ShapeUpdate extends ShapeProps {
+  /**
+   * The id of the shape to write: the shape that has it changes, or a new shape gets it. For a new
+   * shape, choose one that no other shape has (`crypto.randomUUID()` fits)
+   */
+  readonly id: string;
+}
+/** What {@link Drawing.preview} draws: a shape that is not in the drawing, so it has no `id`. */
+export interface ShapeDraft extends ShapeProps {
+  /** The path data to draw, or a function that draws it (see {@link ShapeProps.d}) */
+  readonly d: string | ((path: CanvasPath) => void);
+}
+/**
+ * What is selected, for the parts of a UI that show or act on the selection: which shapes, the
+ * shapes themselves, and the box around them. {@link Drawing.selection} has it.
+ *
+ * @remarks
+ * It is the same object until the selection or a selected shape changes, and
+ * {@link Drawing.onChange} then gets `selection: true`. It is not part of {@link ShapeData}: it is
+ * not saved, sent or undone.
+ *
+ * While a tool is pressed, the selected shapes are as the canvas draws them: a shape that
+ * {@link moveTool} or {@link editTool} is moving or resizing follows the pointer here, so an
+ * outline drawn in {@link DrawOptions.afterDraw} follows it too. {@link Drawing.shapes},
+ * {@link Drawing.getByIds} and {@link Drawing.onChange} get the change when the press ends.
+ */
+export interface ShapeSelection {
+  /** The ids of the selected shapes, bottom to top; empty while nothing is selected. */
+  readonly ids: readonly string[];
+  /** The selected shapes, in the order of `ids`: to show their values, and to write a value made from each one's own (move each from where it is) */
+  readonly shapes: readonly ShapeData[];
+  /**
+   * The box around the selected shapes as the canvas shows them (with their transforms; the
+   * curves, not the line widths), in drawing units: to resize the selection around its center, and
+   * to show the position and the size of the selected shape. `null` while nothing is selected.
+   * Worked out when it is read
+   */
+  readonly bounds: DOMRectReadOnly | null;
+}
+/**
+ * What changed, for the listener of {@link Drawing.onChange}: the shapes, the selection and the
+ * view, as they were changed on this drawing (by the person at it, or by your code).
+ */
+export interface DrawingChange {
+  /**
+   * The shapes that changed, by id: a shape that was added or changed, whole, or `null` for one
+   * that is gone. Empty when no shape changed. Save them, or send them to the other copies of the
+   * drawing
+   */
+  readonly shapes: ShapeChanges;
+  /** `true` if the selection changed (which shapes are selected, or a selected shape): read {@link Drawing.selection} again */
+  readonly selection: boolean;
+  /** `true` if the zoom, the fit or the scrolled place of the view changed: read {@link Drawing.view} again */
+  readonly view: boolean;
+}
+/**
+ * How the canvas shows the drawing now: the fit, the zoom and the largest zoom.
+ * {@link Drawing.view} has it, and {@link Drawing.changeCanvas} changes it.
+ *
+ * @remarks
+ * It is only the view: it is not in `toJSON`, `toSVG` or `toBlob`, and is not an undo step. It is
+ * the same object until the view changes, and {@link Drawing.onChange} then gets `view: true`.
+ */
+export interface CanvasView {
+  /** How the drawing fits the canvas at zoom 1 (see {@link CanvasChange.fit}), in the form it was set in */
+  readonly fit:
+    | "contain"
+    | "width"
+    | {
+        /** How many drawing units the width of the canvas shows at zoom 1 */
+        readonly width: number;
+      };
+  /** How much the canvas is zoomed in: 1 uses the scale of `fit`, and it goes up to `maxZoom` */
+  readonly zoom: number;
+  /** The largest zoom: the `maxZoom` option of {@link draw}, 8 by default */
+  readonly maxZoom: number;
+}
+/**
+ * A change of how the canvas shows the drawing, for {@link Drawing.changeCanvas}. Each property is
+ * optional, and only the ones given change. They are done in this order: `reset`, `fit`, `zoom`,
+ * `scrollBy`.
+ */
+export interface CanvasChange {
+  /**
+   * `true` puts the view back where it starts: zoom 1, scrolled to the left and top (a drawing
+   * smaller than the view is in the middle with {@link DrawOptions.panMargin}). With `panMargin`,
+   * the view then follows the canvas again until it is zoomed or scrolled
+   */
+  readonly reset?: boolean;
+  /**
+   * How the drawing fits the canvas at zoom 1. It keeps the zoom and the shapes, and clamps the
+   * scrolled place.
+   *
+   * @remarks
+   * - `"contain"` (the default): the whole drawing fills the canvas. Give the canvas the aspect
+   *   ratio of the drawing, or it looks stretched (`draw` warns once).
+   * - `{ width }`: the canvas shows this many drawing units across, with the same scale in both
+   *   directions, and any aspect ratio is fine. Scroll any part that extends beyond the canvas with
+   *   `scrollBy` (or the wheel and two fingers of `zoomGestures`). A smaller drawing sits at the
+   *   left or top on that axis (in the middle with {@link DrawOptions.panMargin}), with nothing
+   *   drawn outside it.
+   * - `"width"`: shorthand for `{ width: drawing.width }`. Use it for a long drawing, such as a
+   *   screenshot of a whole page, on a canvas of the size of the screen: the drawing scrolls up and
+   *   down, and one shorter than the canvas sits at the top. For example
+   *   `draw(canvas, { width: 1280, height: 5000, fit: "width", zoom: zoomGestures() })`, then
+   *   `drawing.changeCanvas({ scrollBy: { x: 0, y: 400 } })` shows 400 CSS pixels further down.
+   *
+   * {@link Drawing.view} keeps the form it was set in, and another object with the same width
+   * leaves the view as it is.
+   */
+  readonly fit?:
+    | "contain"
+    | "width"
+    | {
+        /** How many drawing units the width of the canvas shows at zoom 1 */
+        readonly width: number;
+      };
+  /**
+   * The new zoom: 1 uses the scale of `fit`, up to {@link CanvasView.maxZoom}. A finite number out
+   * of that range goes to the nearest end. Lines keep their width in drawing units, so they look
+   * thicker zoomed in
+   */
+  readonly zoom?: number;
+  /**
+   * The drawing point that stays at the same place on the canvas while zooming, in drawing units
+   * (a `DOMPoint` from {@link Drawing.pointOf} fits), as far as the view can go. Default: the middle
+   * of the view. Read only with `zoom`
+   */
+  readonly at?: {
+    /** The x of the point, in drawing units */
+    readonly x: number;
+    /** The y of the point, in drawing units */
+    readonly y: number;
+  };
+  /**
+   * Scrolls the view by CSS pixels, as `window.scrollBy` does. It stops at the edges of the
+   * drawing, or past them by {@link DrawOptions.panMargin}. At zoom 1, it scrolls on any axis where
+   * the drawing extends beyond the view set by `fit`
+   */
+  readonly scrollBy?: {
+    /** How far to scroll sideways: positive shows more of the right side */
+    readonly x: number;
+    /** How far to scroll up or down: positive shows more of the bottom */
+    readonly y: number;
+  };
 }
 /** What `draw` takes besides the canvas. */
 export interface DrawOptions {
@@ -290,7 +495,7 @@ export interface DrawOptions {
    * `draw` throw the error that `isValidationError` recognizes
    */
   data?: DrawingData | undefined;
-  /** The number of undo steps kept (an integer of 0 or more). Default 200. One drag, `add`, `remove`, `clear`, `update` and `reorder` are each one step */
+  /** The number of undo steps kept (an integer of 0 or more). Default 200. One drag, one `update` and one `remove` are each one step */
   historyLimit?: number;
   /** The tool that handles the next press. `null` (the default) means the canvas only displays */
   tool?: Tool | null;
@@ -302,16 +507,22 @@ export interface DrawOptions {
   lineWidth?: number;
   /**
    * Gestures that zoom and scroll the view: pass `zoomGestures()` for Ctrl or ⌘ + wheel, a pinch
-   * and two-finger scrolling. Default: none (`drawing.zoom` still works)
+   * and two-finger scrolling. Default: none (`drawing.changeCanvas` still works)
    */
   zoom?: ZoomGestures | null;
   /**
-   * The largest zoom `drawing.zoom` and `drawing.zoomAt` allow (a finite number of at least 1).
+   * The largest zoom {@link Drawing.changeCanvas} allows (a finite number of at least 1).
    * Default 8, or `zoomGestures({ max })` if that is larger and `maxZoom` is omitted
    */
   maxZoom?: number;
-  /** How the drawing fits the canvas at zoom 1, as for {@link Drawing.fit}. Default `"contain"` */
-  fit?: "contain" | "width" | { readonly width: number };
+  /** How the drawing fits the canvas at zoom 1, as for the `fit` of {@link CanvasChange}. Default `"contain"` */
+  fit?:
+    | "contain"
+    | "width"
+    | {
+        /** How many drawing units the width of the canvas shows at zoom 1 */
+        readonly width: number;
+      };
   /** Upper limit for `devicePixelRatio` when sizing the canvas bitmap (a positive finite number). Default 3 */
   maxPixelRatio?: number;
   /**
@@ -325,7 +536,7 @@ export interface DrawOptions {
    *
    * - A drawing smaller than the view starts in the middle of the canvas instead of at the left or
    *   top (also with 0).
-   * - {@link Drawing.panBy}, {@link Drawing.zoomAt}, two fingers, and a drag with the middle
+   * - {@link Drawing.changeCanvas} (`scrollBy`, and `zoom` with `at`), two fingers, and a drag with the middle
    *   button or with Space held down may move the view past each edge of the drawing by this
    *   fraction of the view or of the drawing, whichever is shorter. With 0.5, an edge of the
    *   drawing can come to the middle of the canvas and no further, so part of the drawing is
@@ -333,9 +544,9 @@ export interface DrawOptions {
    * - The wheel of {@link zoomGestures} still stops at the edges of the drawing.
    *
    * Until the view is zoomed or scrolled, it follows the canvas: when the canvas is resized or
-   * {@link Drawing.fit} is set, the drawing is put back where it starts (in the middle, when it is
-   * smaller). {@link Drawing.resetView} goes back to that state. Nothing is drawn outside the
-   * drawing but the frame and the handles of the selected shape.
+   * the fit is changed, the drawing is put back where it starts (in the middle, when it is
+   * smaller). `changeCanvas({ reset: true })` goes back to that state. Nothing is drawn outside the
+   * drawing but the frame and the handles of the selection.
    */
   panMargin?: number;
   /**
@@ -349,6 +560,8 @@ export interface DrawOptions {
    * picture in the image too, pass the same function to {@link ToBlobOptions.beforeDraw}. The
    * drawing app does this for you with {@link DrawingAppOptions.backgroundImage}. Call
    * {@link Drawing.redraw} when what it reads changed.
+   *
+   * @param ctx The context to draw on, in drawing coordinates.
    */
   beforeDraw?(ctx: CanvasRenderingContext2D): void;
   /**
@@ -357,42 +570,53 @@ export interface DrawOptions {
    * or `toBlob`.
    *
    * @remarks
-   * To outline the selected shape in your own way (for example with `moveTool({ frame: false })`),
-   * keep {@link Drawing.selected} in a variable from the `"select"` event, because this function
-   * first runs inside `draw`, before the drawing has its value. Then read {@link Drawing.get} for
-   * it, apply its `transform` with `ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f)`, and call
-   * `ctx.stroke(path)`. It runs after every redraw, so the outline follows the shape while it is
-   * dragged.
+   * To outline the selected shapes in your own way (for example with `moveTool({ frame: false })`),
+   * read {@link Drawing.selection} here. This function first runs inside `draw`, before `draw`
+   * returns, so keep the drawing in a `let` and draw nothing while it is unset. Then, for each of
+   * the selected `shapes`, apply its `transform` with `ctx.transform(...transform)` if there is
+   * one, and call `ctx.stroke(new Path2D(d))`. It runs after every redraw, so the outline follows
+   * a shape while it is dragged.
+   *
+   * @param ctx The context to draw on, in drawing coordinates.
    */
   afterDraw?(ctx: CanvasRenderingContext2D): void;
 }
 /**
- * What {@link draw} returns: the drawing on one canvas. Its state is {@link Drawing.paths}, a list
- * of `Path2D`; the other members change it, read it, undo it and export it.
- * It is an `EventTarget` that fires `"change"` after each change.
+ * What {@link draw} returns: the drawing on one canvas.
  *
  * @remarks
- * A `Path2D` is also the handle you pass back to {@link Drawing.remove} and the other methods. A
- * method that takes a `Path2D` returns `false` or `undefined` for one that is not in the drawing,
- * and does nothing.
+ * Its members, by what you do with them:
  *
- * To keep undo and redo buttons in step, call {@link Drawing.watch}: it runs now and after every
- * change, so the buttons are right from the first moment and you set their `disabled` from
- * {@link Drawing.canUndo}, {@link Drawing.canRedo} and `paths.length`.
+ * - Change shapes (add, change, move in the stack): {@link Drawing.update}; remove them:
+ *   {@link Drawing.remove}. One undo step per call; {@link Drawing.undo} and {@link Drawing.redo}.
+ * - Select: {@link Drawing.select}, and read what is selected in {@link Drawing.selection}.
+ * - Read the shapes you name: {@link Drawing.getByIds}.
+ * - Read every shape, to show or download them: {@link Drawing.shapes}, {@link Drawing.toSVG},
+ *   {@link Drawing.toBlob} and {@link Drawing.toJSON}.
+ * - Change the canvas: how it shows the drawing (the fit, the zoom and the scrolled place) with
+ *   {@link Drawing.changeCanvas}, read in {@link Drawing.view}. Apart from it, as they are about
+ *   what the next press draws: the tool and the pen ({@link Drawing.tool}, {@link Drawing.color},
+ *   {@link Drawing.fill}, {@link Drawing.lineWidth}). And what is shown besides the shapes
+ *   ({@link Drawing.preview}, {@link Drawing.redraw}).
+ * - Hear what changed on this drawing: {@link Drawing.onChange}.
  *
- * What a `Path2D` promises: a shape keeps its `Path2D` for as long as its geometry is the same.
- * Moving it, resizing it or changing its style keeps it, and `undo()` and `redo()` bring a shape
- * back with the `Path2D` it had. When the geometry changes ({@link editTool} moves a point,
- * {@link Drawing.update} with a `shape`), the old `Path2D` leaves `paths` and a new one enters.
+ * Each member works on its own: it needs no other member to be called first, and acts only on
+ * what you pass it. {@link Drawing.update} changes the shapes it names, selected or not, and
+ * {@link Drawing.select} changes only the selection.
+ *
+ * A shape is named by its id, a string that stays the same for as long as the shape is in the
+ * drawing, whatever changes: keep it for as long as you like. A method that takes ids skips one
+ * that is not in the drawing, and says so in what it returns. To hit-test the shapes, use
+ * {@link shapeAt}; to keep copies of the drawing in step, use `path2draw/room`.
  */
-export interface Drawing extends EventTarget {
+export interface Drawing {
   /** The current tool. Setting it cancels a drag that is in progress. `null` means the canvas only displays */
   tool: Tool | null;
   /**
    * The color of the next line (a CSS color) that `penTool`, `lineTool`, `polylineTool` and
    * `shapeTool` draw, unless the tool was made with its own `strokeStyle`. Default `"#000"`. The
    * line being drawn and the shapes already drawn keep their color, and setting it makes no undo
-   * step and no `"change"` event. To recolor a shape, use {@link Drawing.update}.
+   * step and no call of {@link Drawing.onChange}. To recolor a shape, use {@link Drawing.update}.
    *
    * @throws `TypeError` when set to something that is not a string
    * @throws `RangeError` when the string is longer than 200 characters
@@ -405,7 +629,7 @@ export interface Drawing extends EventTarget {
    * open path: as if its last point were joined to its first by a line that is not drawn. The line itself
    * stays open. `lineTool` draws one straight piece, which has no inside, and does not read it.
    * Shapes already drawn and shapes being drawn keep their fill, and setting it makes no undo
-   * step and no `"change"` event. To recolor a shape, use {@link Drawing.update}.
+   * step and no call of {@link Drawing.onChange}. To recolor a shape, use {@link Drawing.update}.
    *
    * @throws `TypeError` when set to something that is neither a string nor `null`
    * @throws `RangeError` when set to a string longer than 200 characters
@@ -420,95 +644,57 @@ export interface Drawing extends EventTarget {
    */
   lineWidth: number;
   /**
-   * How the drawing fits the canvas at zoom 1.
+   * How the canvas shows the drawing now: the fit, the zoom and the largest zoom. Read it to show
+   * the zoom (`` `${Math.round(drawing.view.zoom * 100)}%` ``) or to disable a button at the
+   * largest zoom. Change it with {@link Drawing.changeCanvas}.
+   */
+  readonly view: CanvasView;
+  /**
+   * Changes how the canvas shows the drawing: the fit, the zoom and the scrolled place, in one
+   * call.
    *
    * @remarks
-   * - `"contain"` (the default): the whole drawing fills the canvas. Give the canvas the aspect
-   *   ratio of the drawing, or it looks stretched (`draw` warns once).
-   * - `{ width }`: the canvas shows this many drawing units across, with the same scale in both
-   *   directions. Scroll any part that extends beyond the canvas with `panBy` (or the wheel and two
-   *   fingers of `zoomGestures`). A smaller drawing sits at the left or top on that axis (in the
-   *   middle with {@link DrawOptions.panMargin}), with nothing drawn outside it.
-   * - `"width"`: shorthand for `{ width: drawing.width }`. Use it for a long page, such as a
-   *   full-page screenshot, on a canvas of the size of the screen.
+   * It is only the view: the shapes, the selection, the tool, the preview and the undo history stay
+   * as they are, and no undo step is made. It needs nothing else to be called first.
+   * {@link Drawing.onChange} gets `view: true` once if the view changed. The view never shows
+   * anything outside the drawing, unless {@link DrawOptions.panMargin} lets it.
    *
-   * It is only the view, like {@link Drawing.zoom}: setting it keeps the zoom and the shapes,
-   * clamps the scroll position, and fires a `"zoom"` event if the fit changed. The getter keeps the
-   * form used to set it, and setting another object with the same width leaves the view as it is.
+   * ```ts
+   * drawing.changeCanvas({ zoom: 2 }); // around the middle of the view
+   * drawing.changeCanvas({ zoom: drawing.view.zoom * 1.25, at: drawing.pointOf(event) }); // around the pointer
+   * drawing.changeCanvas({ scrollBy: { x: 0, y: 400 } }); // 400 CSS pixels further down
+   * drawing.changeCanvas({ fit: "width" });
+   * drawing.changeCanvas({ reset: true }); // zoom 1, back where it starts
+   * ```
    *
-   * A long drawing, such as a screenshot of a whole page, is a thin strip when all of it fits the
-   * canvas. With `"width"`, zoom 1 is the width of the drawing across the canvas, so the canvas can
-   * be the size of the screen and the drawing scrolls up and down; a drawing shorter than the
-   * canvas sits at the top, with nothing below it. For example
-   * `draw(canvas, { width: 1280, height: 5000, fit: "width", zoom: zoomGestures() })`, then
-   * `drawing.panBy(0, 400)` shows 400 CSS pixels further down. With `{ width: 1000 }`, zoom 1 shows
-   * 1000 drawing units across the canvas, and the canvas can have any aspect ratio. A drawing that
-   * extends beyond the view scrolls on that axis, and `"width"` has the same effect as
-   * `{ width: drawing.width }`. Changing it at any time keeps the shapes, the undo history and the
-   * zoom.
+   * The tool and the pen ({@link Drawing.tool}, {@link Drawing.color}, {@link Drawing.fill},
+   * {@link Drawing.lineWidth}) are not part of it: they say what the next press draws, not how the
+   * canvas shows the drawing, so each keeps a property of its own.
    *
-   * @throws `TypeError` for another fit or a non-numeric width
-   * @throws `RangeError` for a width that is not finite and greater than zero
+   * @param change What to change: only the properties given change (see {@link CanvasChange}).
+   * @throws `TypeError`, and changes nothing, if `change` is not an object, `fit` has another
+   * form, or a number of `zoom`, `at` or `scrollBy` is not a number
+   * @throws `RangeError`, and changes nothing, if such a number is not finite, or a `fit` width is
+   * not greater than zero
    */
-  fit: "contain" | "width" | { readonly width: number };
-  /**
-   * How much the canvas is zoomed in: 1 (the default) uses the scale of {@link Drawing.fit},
-   * up to {@link Drawing.maxZoom} (8 by default). A finite number out of that
-   * range goes to the nearest end. Setting it zooms around the middle of the view.
-   * It is only the view: it is not in `toJSON`, `toSVG` or `toBlob`, and makes no undo step and
-   * no `"change"` event (a `"zoom"` event instead). Lines keep their width in drawing units, so
-   * they look thicker zoomed in.
-   *
-   * @throws `TypeError` when set to something that is not a number
-   * @throws `RangeError` when set to `NaN` or an infinite number
-   */
-  zoom: number;
-  /** The largest zoom `drawing.zoom` and `drawing.zoomAt` allow. Default 8 */
-  readonly maxZoom: number;
-  /**
-   * Zooms so that the drawing point (`x`, `y`) stays at the same place on the canvas, as far as
-   * the view can go: it never shows anything outside the drawing, unless
-   * {@link DrawOptions.panMargin} lets it.
-   *
-   * @throws `TypeError` if `zoom`, `x` or `y` is not a number
-   * @throws `RangeError` if `zoom`, `x` or `y` is not a finite number
-   */
-  zoomAt(zoom: number, x: number, y: number): void;
-  /**
-   * Scrolls the view by CSS pixels, as `window.scrollBy` does: a positive `dx` shows more of the
-   * right side. It stops at the edges of the drawing, or past them by
-   * {@link DrawOptions.panMargin}. At zoom 1, it scrolls on any axis where the drawing extends
-   * beyond the view set by {@link Drawing.fit}.
-   *
-   * @throws `TypeError` if `dx` or `dy` is not a number
-   * @throws `RangeError` if `dx` or `dy` is not a finite number
-   */
-  panBy(dx: number, dy: number): void;
-  /**
-   * Puts the view back where it starts: zoom 1, scrolled to the left and top (a drawing smaller
-   * than the view is in the middle with {@link DrawOptions.panMargin}). It fires a `"zoom"` event
-   * if the zoom or the place changed. With `panMargin`, the view then follows the canvas again
-   * until it is zoomed or scrolled.
-   */
-  resetView(): void;
+  changeCanvas(change: CanvasChange): void;
   /** `true` while a drag is in progress */
   readonly active: boolean;
   /** The width of the drawing, in drawing units */
   readonly width: number;
   /** The height of the drawing, in drawing units */
   readonly height: number;
-  /** `true` if there is something to undo. Use it with {@link Drawing.watch} to disable an Undo button */
+  /** `true` if there is something to undo. Read it in {@link Drawing.onChange} to disable an Undo button */
   readonly canUndo: boolean;
-  /** `true` if there is something to redo. Use it with {@link Drawing.watch} to disable a Redo button */
+  /** `true` if there is something to redo. Read it in {@link Drawing.onChange} to disable a Redo button */
   readonly canRedo: boolean;
   /**
    * Undoes the last step. Does nothing if there is nothing to undo.
    *
    * @remarks
-   * One drag of a tool, {@link Drawing.add}, {@link Drawing.remove}, {@link Drawing.clear},
-   * {@link Drawing.update} and {@link Drawing.reorder} are each one undo step; 200 steps are kept
-   * unless {@link DrawOptions.historyLimit} says otherwise. Undo brings back what Clear removed,
-   * with the same `Path2D` objects. The canvas is redrawn at most once per animation frame, so call
+   * One drag of a tool, one {@link Drawing.update} and one {@link Drawing.remove} are each one undo step, however many shapes
+   * they change; 200 steps are kept unless {@link DrawOptions.historyLimit} says otherwise. Undo
+   * brings back what was removed, with the same ids. The canvas is redrawn at most once per animation frame, so call
    * {@link Drawing.redraw} right after if you read pixels at once.
    */
   undo(): void;
@@ -524,6 +710,7 @@ export interface Drawing extends EventTarget {
    *
    * @param options `precision`: the number of decimal places for numbers (0 to 20, default 6);
    * path data is written as is, without rounding.
+   * @returns The SVG text of the drawing
    */
   toSVG(options?: ToSVGOptions): string;
   /**
@@ -540,10 +727,11 @@ export interface Drawing extends EventTarget {
    * 1, for lossy formats such as JPEG and WebP. `scale`: the pixel scale factor (default 1); the
    * image is the drawing's width and height × `scale` pixels. `beforeDraw`: called after the
    * background and before the shapes, as on the screen.
+   * @returns A promise of the image, a `Blob`
    */
   toBlob(options?: ToBlobOptions): Promise<Blob>;
   /**
-   * The drawing as plain data, for saving: the size, the background and the shapes in `paths`.
+   * The drawing as plain data, for saving: the size, the background and the shapes.
    * A stroke that a tool is still drawing, the preview and the undo history are not in it.
    * `JSON.stringify(drawing)` calls this, so that one call gives the text to keep. To continue
    * from it, pass it as the `data` option of `draw`.
@@ -551,186 +739,157 @@ export interface Drawing extends EventTarget {
    * @returns A new value on every call. It shares nothing with the drawing
    */
   toJSON(): DrawingData;
-  /** Converts viewport coordinates (such as a `MouseEvent`, `PointerEvent`, `Touch`, or `{ clientX, clientY }`) to a point in the drawing's coordinates, through the zoom */
+  /**
+   * Converts viewport coordinates (such as a `MouseEvent`, `PointerEvent`, `Touch`, or `{ clientX, clientY }`) to a point in the drawing's coordinates, through the zoom
+   *
+   * @param event The event, touch or object that has the `clientX` and `clientY` of the point.
+   * @returns The point in the drawing's coordinates
+   */
   pointOf(
     event: Readonly<{
+      /** The x of the point in the viewport, in CSS pixels */
       clientX: number;
+      /** The y of the point in the viewport, in CSS pixels */
       clientY: number;
     }>,
   ): DOMPoint;
   /**
-   * The shapes as `Path2D`, bottom to top. The same array object until the drawing changes.
+   * Every shape of the drawing, bottom to top: what is drawn, as plain JSON ({@link ShapeData}).
+   * Read it to show the shapes in your own way (a list of layers: `[...shapes].reverse()` is top
+   * to bottom), to tell whether the drawing is empty (`shapes.length === 0`), and to download or
+   * send the whole drawing.
    *
    * @remarks
-   * A shape keeps its `Path2D` while its geometry is the same (moving and restyling keep it),
-   * so a `Path2D` holds the outline as it was added: read where the shape is now with
-   * {@link Drawing.get}, which also tells how it is painted.
-   * A stroke that a tool is still drawing is not in it until the drag ends.
+   * The order is the order of `z`: the place of a shape in the stack is its `z`, not its index
+   * here, so moving a shape changes its own `z` alone, and a list needs no sort. It is the same
+   * array until the drawing changes, and a shape that did not change is the same object in the
+   * next array. A line that a tool is still drawing is not in it until the drag ends. To read the
+   * shapes you name, use {@link Drawing.getByIds}; what is selected is {@link Drawing.selection}.
    */
-  readonly paths: readonly Path2D[];
+  readonly shapes: readonly ShapeData[];
   /**
-   * Adds a shape on top, as one undo step, and clears the preview.
+   * The shapes with these ids, in the order of `ids`: to read a shape a row of a list stands for,
+   * or the shapes another part of your UI keeps the ids of.
    *
    * @remarks
-   * The shape is SVG path data (a string with absolute or relative commands) or a function that
-   * draws on a `CanvasPath`, the path methods that `Path2D` and a canvas context share (`moveTo`,
-   * `lineTo`, `arc`, `bezierCurveTo`, …). The style has the property names of
-   * `CanvasRenderingContext2D`; see {@link PathStyle}. A shape with neither `fillStyle` nor
-   * `strokeStyle` draws nothing and cannot be hit.
+   * An id that is not in the drawing is left out, so `getByIds([id])[0]` is `undefined` for a
+   * shape that is gone. The shapes are the same objects as in {@link Drawing.shapes}.
    *
-   * @param shape What to draw: SVG path data, or a function that draws on the `CanvasPath` it is
-   * given (see {@link ShapeInput}). A `Path2D` object cannot be passed in.
-   * @param style Canvas property names (`fillStyle`, `strokeStyle`, `lineWidth`, …).
-   * @returns The `Path2D` that `add` creates for the shape. It is in `paths`, and it is the same
-   * object that `remove` and `pathAt` use.
+   * @param ids The ids of the shapes, in the order you want them.
+   * @returns The shapes that are in the drawing, in the order of `ids`
+   * @throws `TypeError` if `ids` is not an array of strings
+   */
+  getByIds(ids: readonly string[]): ShapeData[];
+  /**
+   * Writes shapes by id, as one undo step, with one call of {@link Drawing.onChange}: each item
+   * is merged into the shape with its `id`, or added as a new shape if no shape has that id yet.
+   * The items are the shapes as you want them: each one is a {@link ShapeData} with only the
+   * properties to change. To remove shapes, use {@link Drawing.remove}.
+   *
+   * @remarks
+   * - The shape with the item's `id` gets the properties the item names, and keeps the others.
+   *   A {@link ShapeData} can be passed as it is.
+   * - If no shape has the `id`, a new shape is added with it: on top unless the item has a `z`,
+   *   not hidden and not locked unless it says so, and with no `transform` unless it has one. It
+   *   needs `d`. You choose the id: any string of 1 to 64 letters, digits, `_` or `-` that no
+   *   other shape has, such as `crypto.randomUUID()`. The shapes a tool draws get an id that the
+   *   drawing makes.
+   * - `z` moves a shape in the stack: `{ above: id }` or `{ below: id }`.
+   *
+   * It needs nothing else to be called first, and changes nothing but the shapes it names: a shape
+   * changes whether or not it is selected, and the selection, the tool and a preview stay as they
+   * are. It is one undo step of its own, also while a tool is pressed. The items are written in
+   * their order, so an item can name a shape that an earlier one added or moved. If a shape
+   * already is as asked, nothing happens for it, and a call that changes nothing makes no undo
+   * step and no call of `onChange`.
+   *
+   * ```ts
+   * const id = crypto.randomUUID();
+   * drawing.update([{ id, d: "M10 10h80v60h-80z", style: { strokeStyle: "#000" } }]); // adds it
+   * drawing.update([{ id, style: { fillStyle: "red" } }, { id: otherId, style: { fillStyle: "red" } }]);
+   * drawing.update([{ id, transform: [1, 0, 0, 1, 40, 0] }]);
+   * drawing.update([{ id, z: { below: otherId } }]);
+   * ```
+   *
+   * @param shapes The shapes to write, each with its `id`.
    * @throws An error that `isValidationError` recognizes (its `name` is `"ValidationError"`), and
-   * writes nothing, if the path data or the style is invalid.
-   * @throws `TypeError` if `shape` is neither a string nor a function
+   * writes nothing, if an id, a path data, a style or a `z` string is invalid (its message says
+   * where and why, and `issues` has the same)
+   * @throws `RangeError`, and writes nothing, for a `transform` with a number that is not finite,
+   * or a `z` of `{ above }` or `{ below }` that names no shape in the drawing
+   * @throws `TypeError`, and writes nothing, if `shapes` is not an array of objects, an item has
+   * no `id`, an item for a shape that is not in the drawing has no `d`, or a `d` is neither a
+   * string nor a function
    */
-  add(shape: ShapeInput, style?: PathStyle): Path2D;
-  /** Removes the shape of `path`, as one undo step. Returns `false` if it is not in the drawing */
-  remove(path: Path2D): boolean;
+  update(shapes: readonly ShapeUpdate[]): void;
   /**
-   * Removes every shape, as one undo step: one `undo()` brings them all back, with the same
-   * `Path2D` objects. It first cancels a drag in progress and clears the preview. The size and
-   * the background stay. Does nothing (no undo step, no `"change"` event) if the drawing is empty
-   */
-  clear(): void;
-  /**
-   * The topmost shape at a point in the drawing's coordinates, or `undefined`. `tolerance` defaults to 4.
+   * Removes the shapes with these ids, as one undo step, with one call of {@link Drawing.onChange}.
    *
    * @remarks
-   * It uses the platform's `isPointInPath` and `isPointInStroke`, with each shape's own style and
-   * transform. A line is hit within half its `lineWidth` plus `tolerance`; a filled shape inside
-   * it. Use {@link Drawing.pointOf} to get the point from a pointer event.
+   * It needs nothing else to be called first: a shape is removed whether or not it is selected,
+   * and the tool and a preview stay as they are (a removed shape leaves the selection). It is one
+   * undo step of its own, also while a tool is pressed, and `undo()` brings the shapes back with
+   * the same ids and the same place in the stack.
+   *
+   * ```ts
+   * drawing.remove([id]);
+   * drawing.remove(drawing.shapes.map((shape) => shape.id)); // every shape
+   * ```
+   *
+   * @param ids The ids of the shapes to remove, in any order.
+   * @returns The ids of the shapes removed. An id that no shape in the drawing has is left out, and
+   * a call that removes nothing makes no undo step and no call of `onChange`
+   * @throws `TypeError`, and removes nothing, if `ids` is not an array of strings
    */
-  pathAt(x: number, y: number, tolerance?: number): Path2D | undefined;
+  remove(ids: readonly string[]): string[];
   /**
-   * What the drawing has for a shape, read in one call.
+   * The selected shapes: their ids, the shapes themselves and the box around them. Read it to
+   * show the selection. {@link moveTool} and {@link editTool} select the shapes that are pressed,
+   * and {@link Drawing.select} selects from your code.
    *
    * @remarks
-   * The returned {@link PathInfo} has:
+   * No other member reads it: {@link Drawing.update} and the others take the ids they act on, so a
+   * shape can be changed whether or not it is selected.
    *
-   * - `d`: its SVG path data as the canvas shows it: a move or a resize is in the numbers, and a
-   *   pen stroke gives the curve it is drawn with. Numbers have at most 2 decimals and the commands
-   *   are absolute (`M`, `L`, `Q`, `C`, `A`, `Z`), so the text can differ from what `add` was
-   *   given. Every shape has one now; a kind of shape that has none may be added later, so handle
-   *   `undefined`.
-   * - `style`: how it is painted: the style it was added with (a tool's style for a shape a tool
-   *   made), with the changes of `update`.
-   * - `transform`: where it is now: the transform the drawing applies to its `Path2D` when it
-   *   paints it. The identity until the shape is moved; while `moveTool` drags the shape, it is
-   *   the transform the canvas shows. Apply it when you use the `Path2D` yourself, for example
-   *   `ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f)` before `ctx.stroke(path)` or
-   *   `ctx.isPointInPath(path, x, y)`.
-   * - `hidden` and `locked`: its flags (see {@link Drawing.update}).
-   *
-   * @param path The `Path2D` of the shape, from `paths`, `add` or `pathAt`.
-   * @returns A new object on every call, with a copy of the style and a new `DOMMatrix` (changing
-   * them does not change the shape), or `undefined` if `path` is not in the drawing
+   * The selection belongs to the drawing, not to the tool, and stays when you change the tool. A
+   * shape leaves it when it is removed, hidden or locked; the other shapes stay selected. It is
+   * not saved, not sent and not an undo step, so it is not a property of {@link ShapeData}.
+   * {@link moveTool} and {@link editTool} draw a dashed frame around it; with another tool, or
+   * none, nothing marks it, so mark it your own way (see {@link DrawOptions.afterDraw}).
    */
-  get(path: Path2D): PathInfo | undefined;
+  readonly selection: ShapeSelection;
   /**
-   * Changes a shape, as one undo step. Only what `changes` names changes, and if the shape
-   * already is as asked, nothing happens: no undo step and no `"change"` event.
+   * Selects these shapes and no others; `[]` selects nothing. It changes only the selection:
+   * nothing is written, no undo step is made, and no other member needs it to have been called.
+   * {@link Drawing.onChange} gets `selection: true` if the selection changed.
    *
    * @remarks
-   * Use it to recolor or restyle a shape that is already there. What can change:
+   * An id that cannot be selected is left out, and the others are selected: an id that no shape
+   * in the drawing has, and the id of a hidden or locked shape. An id named twice counts once.
    *
-   * - `style` is laid over the style the shape has: the properties it names are replaced and the
-   *   others stay (a pen stroke keeps its `lineCap` and `lineJoin` when you change only its
-   *   `strokeStyle`). A property set to `undefined` is removed, so `{ style: { fillStyle:
-   *   undefined } }` takes the fill away. A `lineWidth` replaces the width the pen pressure made.
-   * - `transform` moves and resizes the shape: it replaces where the shape is drawn (the
-   *   `transform` of {@link Drawing.get}). It is a scale, the same across and down, and a move:
-   *   `{ a: 2, d: 2, e: 10, f: 0 }` or `new DOMMatrix().translate(10, 0).scale(2)`; `b` and `c`
-   *   are 0. The line width grows and shrinks with the shape.
-   * - `hidden` and `locked` hide or lock the shape, or show or unlock it. A hidden shape is not
-   *   drawn and is not in `toSVG` and `toBlob`. A locked shape is drawn. Neither is found by
-   *   `pathAt`, touched by a tool (an eraser goes over it) or selected by {@link Drawing.select};
-   *   if the selected shape gets hidden or locked, the selection is cleared. Both stay in `paths`
-   *   and in `toJSON`, and `remove` and `clear` still remove them.
-   * - `shape` gives the shape new geometry: SVG path data, or a function that draws on the
-   *   `CanvasPath` it is given (see {@link ShapeInput}). The shape keeps its place in `paths`, its
-   *   style and its flags, and gets a new `Path2D` (returned; `selected` follows it, with a
-   *   `"select"` event). Its move or resize is cleared, since `shape` says where it is drawn; a
-   *   resized shape keeps its look, because the scale is multiplied into its `lineWidth` and
-   *   `lineDash`. A pen stroke becomes a path: its pressure is gone. `undo()` gives back the old
-   *   shape with its old `Path2D`. Path data that is the `d` of {@link Drawing.get} (or, for an
-   *   unmoved path, the path data it has) changes nothing. With `shape`, the `style` and the
-   *   `transform` of the same call apply to the new geometry.
-   *
-   * Without `shape`, the geometry does not change, so the shape keeps its place in `paths` and
-   * its `Path2D`. A style that {@link Drawing.add} would reject throws the same error and changes
-   * nothing. To build the new value from the old one, read it with {@link Drawing.get} first.
-   *
-   * @param path The `Path2D` of the shape, from `paths`, `add` or `pathAt`.
-   * @param changes What to change: any of `style`, `transform`, `hidden`, `locked` and `shape`.
-   * @returns The `Path2D` the shape has now: `path` itself, or a new one when `shape` changed the
-   * geometry. `undefined`, with nothing written, if `path` is not in the drawing (or, with
-   * `shape`, if its shape has no path data)
-   * @throws An error that `isValidationError` recognizes, and writes nothing, if a property of
-   * `style` is unknown or a value is out of range, or if the path data of `shape` is invalid (its
-   * message says at which character and why, and `issues` has the same)
-   * @throws `RangeError`, and writes nothing, for a `transform` that is not finite, or that flips,
-   * skews, rotates or stretches the shape
-   * @throws `TypeError` if `shape` is neither a string nor a function
+   * @param ids The ids of the shapes, in any order.
+   * @returns `true` if every id was selected, `false` if some were left out
+   * @throws `TypeError` if `ids` is not an array of strings
    */
-  update(path: Path2D, changes: PathUpdate): Path2D | undefined;
+  select(ids: readonly string[]): boolean;
   /**
-   * Moves a shape to another place in `paths`, as one undo step. The shape keeps its `Path2D`.
-   * If it is already there, nothing happens: no undo step and no `"change"` event.
+   * Shows one shape on top without adding it (not in `shapes`, no undo step, no call of
+   * {@link Drawing.onChange}): the draft of a tool of your own while it is dragged (see
+   * {@link Tool}). The next `preview`, `preview(null)` or `cancel()`
+   * replaces it.
    *
-   * @param path The `Path2D` of the shape, from `paths`, `add` or `pathAt`.
-   * @param index Where it goes in `paths`: `0` is the bottom, `paths.length - 1` the top. A number
-   * out of that range goes to the nearest end.
-   * @returns `true` if the shape is in the drawing (also when it did not have to move), `false` if it is not
+   * @param shape What to draw ({@link ShapeDraft}): `d`, and any of `style` and `transform`, as for
+   * a new shape of {@link Drawing.update} but with no `id`. `z`, `hidden` and `locked` are not read.
+   * @returns Nothing: a preview is not a shape, so it has no id.
+   * @throws An error that `isValidationError` recognizes, for invalid path data, style or transform.
+   * @throws `TypeError` if `shape` is neither an object with a `d` nor `null`
    */
-  reorder(path: Path2D, index: number): boolean;
+  preview(shape: ShapeDraft): void;
   /**
-   * The selected shape, as the `Path2D` it has now, or `null`. {@link moveTool} and
-   * {@link editTool} select the shape that is pressed, and {@link Drawing.select} selects one from
-   * your code.
+   * Clears the preview. Does nothing if there is none
    *
-   * @remarks
-   * The selection belongs to the drawing, not to the tool, and stays when you change the tool. It
-   * becomes `null` when the shape is removed, hidden or locked. {@link moveTool} and
-   * {@link editTool} draw a dashed frame around the selected shape; with another tool, or none,
-   * nothing marks it, so mark it your own way (see {@link DrawOptions.afterDraw}). A `Path2D` holds
-   * the outline as it was added and does not change when the shape is moved: apply
-   * {@link PathInfo.transform} before you draw or hit-test it on your own context.
-   *
-   * Read it when you need it instead of keeping the `Path2D`: when `editTool` moves, adds or
-   * removes a point of the shape, the shape gets a new `Path2D` (and `undo()` gives it the old one
-   * back), and `selected` is always the one that is in `paths`. It is `null` once the shape is
-   * removed (`remove`, `clear`, an undo of its `add`). Changing the tool keeps the selection
+   * @param shape `null`, to clear the preview.
    */
-  readonly selected: Path2D | null;
-  /**
-   * Selects a shape, or nothing with `null`. Nothing is written: no undo step and no `"change"`
-   * event. A `"select"` event fires if `selected` changed.
-   *
-   * @param path The `Path2D` of the shape, from `paths`, `add` or `pathAt`, or `null`.
-   * @returns `false`, and the selection stays as it was, if `path` is not in the drawing, or if
-   * its shape is hidden or locked
-   */
-  select(path: Path2D | null): boolean;
-  /**
-   * Shows one shape on top without adding it (no `paths`, no undo step, no `"change"` event).
-   * The next `preview`, `add`, `preview(null)` or `cancel()` replaces it.
-   *
-   * @remarks
-   * It is the draft of a tool of your own; see {@link Tool}.
-   *
-   * @param shape What to draw, as for {@link Drawing.add} (see {@link ShapeInput}). A `Path2D`
-   * object cannot be passed in. `null` clears the preview.
-   * @param style Canvas property names, as for {@link Drawing.add}.
-   * @returns Nothing: a preview is not a shape, so there is no `Path2D` to return.
-   * @throws An error that `isValidationError` recognizes, for invalid path data or style.
-   * @throws `TypeError` if `shape` is neither a string, a function nor `null`
-   */
-  preview(shape: ShapeInput, style?: PathStyle): void;
-  /** Clears the preview. Does nothing if there is none */
   preview(shape: null): void;
   /** Cancels the drag in progress and clears the preview. Nothing the drag did stays in the drawing or in the undo history */
   cancel(): void;
@@ -745,7 +904,7 @@ export interface Drawing extends EventTarget {
   /** Redraws now. Needed only when something `beforeDraw` or `afterDraw` reads has changed */
   redraw(): void;
   /**
-   * Removes the listeners and observers. After `destroy()`, setters and mutating methods are no-ops and no `"change"`, `"select"` or `"zoom"` events fire.
+   * Removes the listeners and observers. After `destroy()`, setters and mutating methods are no-ops and `onChange` calls no listener again.
    *
    * @remarks
    * It takes back everything {@link draw} did to the canvas. Call it before you drop the canvas, or
@@ -753,70 +912,29 @@ export interface Drawing extends EventTarget {
    */
   destroy(): void;
   /**
-   * Calls `listener` now, and again after every change to the drawing (the same moments as the `"change"` event).
-   * Returns a function that stops the calls.
+   * Calls `listener` after the drawing changed here, with what changed ({@link DrawingChange}):
+   * after a tool drew, erased, moved or selected, after {@link Drawing.update},
+   * {@link Drawing.select}, `undo()` and `redo()`, and after the view moved. Returns a function
+   * that stops the calls.
    *
    * @remarks
-   * Use it to keep your UI in step with the drawing, for example the `disabled` state of an Undo
-   * button. It is the `"change"` event plus one call at the start, so the buttons are right from
-   * the first moment, with nothing to add to the HTML.
+   * Use it to keep your UI in step (the Undo button, a list of the shapes, the color of the
+   * selected shape, the zoom shown), to save after each change, and to send the changed shapes to
+   * the other copies of the drawing.
+   *
+   * - It is called only for what is done on this drawing. The shapes that `path2draw/room` writes
+   *   for a change made in another copy do not call it, so what it gets can go straight to the
+   *   other copies, and nothing comes back.
+   * - The shapes that change while a tool is pressed come in one call when the press ends; a
+   *   press that is cancelled changes no shape. The selection and the view come when they change.
+   * - Something that changed nothing makes no call, and setting the tool, the pen or a preview
+   *   makes none. It is not called at once: read the drawing yourself to set up your UI.
+   * - The listener may call the methods of the drawing.
+   *
+   * @param listener Called with what changed.
+   * @returns A function that stops the calls.
    */
-  watch(listener: () => void): () => void;
-  /**
-   * `"change"` is a plain `Event`, fired after the drawing changed (a tool, `add`, `remove`,
-   * `update`, `reorder`, `clear`, `undo`, `redo`). A preview does not fire it
-   */
-  addEventListener(
-    type: "change",
-    listener: (event: Event) => void,
-    options?: boolean | AddEventListenerOptions,
-  ): void;
-  /**
-   * `"select"` is a plain `Event`, fired after `selected` changed: another shape was selected, the
-   * selection was cleared, the selected shape was removed, or it got another `Path2D` (its points
-   * were edited, or `undo()` or `redo()` changed them back). Read `drawing.selected` in the listener
-   */
-  addEventListener(
-    type: "select",
-    listener: (event: Event) => void,
-    options?: boolean | AddEventListenerOptions,
-  ): void;
-  /** `"zoom"` is a plain `Event`, fired after `zoom`, `fit` or the scrolled place of the view changed */
-  addEventListener(
-    type: "zoom",
-    listener: (event: Event) => void,
-    options?: boolean | AddEventListenerOptions,
-  ): void;
-  /** The `addEventListener` of `EventTarget`, for any other event type */
-  addEventListener(
-    type: string,
-    listener: EventListenerOrEventListenerObject | null,
-    options?: boolean | AddEventListenerOptions,
-  ): void;
-  /** Removes a `"change"` listener added with {@link Drawing.addEventListener} */
-  removeEventListener(
-    type: "change",
-    listener: (event: Event) => void,
-    options?: boolean | EventListenerOptions,
-  ): void;
-  /** Removes a `"select"` listener added with {@link Drawing.addEventListener} */
-  removeEventListener(
-    type: "select",
-    listener: (event: Event) => void,
-    options?: boolean | EventListenerOptions,
-  ): void;
-  /** Removes a `"zoom"` listener added with {@link Drawing.addEventListener} */
-  removeEventListener(
-    type: "zoom",
-    listener: (event: Event) => void,
-    options?: boolean | EventListenerOptions,
-  ): void;
-  /** The `removeEventListener` of `EventTarget`, for any other event type */
-  removeEventListener(
-    type: string,
-    listener: EventListenerOrEventListenerObject | null,
-    options?: boolean | EventListenerOptions,
-  ): void;
+  onChange(listener: (change: DrawingChange) => void): () => void;
 }
 /**
  * Makes `canvas` a drawing surface: it shows the drawing and runs `options.tool` on pointer input.
@@ -826,7 +944,7 @@ export interface Drawing extends EventTarget {
  * The drawing starts blank, `width` × `height` drawing units (by default the canvas's CSS size
  * when it is attached), or from `options.data`, a drawing saved with {@link Drawing.toJSON} (it has
  * its own size and background, so `width`, `height` and `background` are not used then). The
- * returned drawing fires a `"change"` event after each change; a preview does not fire it.
+ * returned drawing calls the listeners of {@link Drawing.onChange} after each change made on it.
  *
  * What it does to the canvas:
  *
@@ -849,16 +967,18 @@ export interface Drawing extends EventTarget {
  *   not a saved drawing (nothing is attached). Its `issues` are `readonly ValidationIssue[]`, each
  *   with `path`, `message`, an optional machine-readable `code` and, for SVG path syntax errors, a
  *   0-based `offset`.
- * - `TypeError`: a wrong argument or option type (in {@link Drawing.add}, {@link Drawing.preview},
- *   `draw`, the tool functions including `shapeTool({ shape })`, {@link zoomGestures}, and setters
- *   such as {@link Drawing.fit}); no `width` or `height`, no `data` and a canvas with no CSS size;
- *   a non-number passed to {@link Drawing.zoom}, {@link Drawing.zoomAt} or {@link Drawing.panBy}.
+ * - `TypeError`: a wrong argument or option type (in {@link Drawing.update}, {@link Drawing.remove},
+ *   {@link Drawing.preview}, {@link Drawing.changeCanvas}, `draw`, the tool functions including
+ *   `shapeTool({ shape })`, {@link zoomGestures}, and setters such as {@link Drawing.color}); no
+ *   `width` or `height`, no `data` and a canvas with no CSS size.
  * - `RangeError`: a numeric or length option out of range (`width`, `height`, `lineWidth`,
  *   `color`, `fill`, `historyLimit`, `maxPixelRatio`, `maxZoom`, `panMargin`, `zoomGestures`, tool
- *   options); a
- *   `NaN` or infinite number passed to `zoom`, `zoomAt` or `panBy`; {@link Drawing.update} with a
- *   `transform` that rotates, skews, flips or stretches.
+ *   options); a `NaN` or infinite number passed to {@link Drawing.changeCanvas};
+ *   {@link Drawing.update} with a `transform` that has a number that is not finite.
  *
+ * @param canvas The canvas to turn into a drawing surface.
+ * @param options The options of the drawing (see {@link DrawOptions}). All of them are optional.
+ * @returns The {@link Drawing} on `canvas`
  * @throws `TypeError` if `width` or `height` is left out, there is no `data`, and the canvas
  * has no CSS size (it is not in the document, or it is hidden), or if any option has the wrong type
  * @throws `RangeError` if `width`, `height`, `background`, `color`, `fill`, `lineWidth`,
@@ -868,17 +988,34 @@ export interface Drawing extends EventTarget {
  * @throws `Error` if `canvas` already has an active drawing (call {@link Drawing.destroy} first)
  */
 export declare function draw(canvas: HTMLCanvasElement, options?: DrawOptions): Drawing;
+/**
+ * The topmost shape of `shapes` at a point, hit as the built-in tools hit a shape: for a tool of
+ * your own, or a click handler, that acts on the shape under the pointer.
+ *
+ * @remarks
+ * It looks at the path, the transform and the width of the line of each shape. A line is hit
+ * within half its `lineWidth` plus `tolerance`, a filled shape inside it, and a hidden or locked
+ * shape never. Get the point from a pointer event with {@link Drawing.pointOf}. It is not a member
+ * of {@link Drawing}: it works on any list of shapes, such as {@link Drawing.shapes} or
+ * {@link ShapeSelection.shapes}.
+ *
+ * @param shapes The shapes to look in, bottom to top (the order of {@link Drawing.shapes}).
+ * @param x The x of the point, in the drawing's coordinates.
+ * @param y The y of the point, in the drawing's coordinates.
+ * @param tolerance How far from a shape still counts as a hit, in drawing units. Default 4.
+ * @returns The topmost shape at the point, or `undefined` if there is none
+ * @throws `TypeError` if `shapes` is not an array, or `x`, `y` or `tolerance` is not a number
+ */
+export declare function shapeAt(
+  shapes: readonly ShapeData[],
+  x: number,
+  y: number,
+  tolerance?: number,
+): ShapeData | undefined;
 /** What `editTool` takes. Every option has a default, so `editTool()` works. */
 export interface EditToolOptions {
   /** How far from a shape a press still selects it (drawing units). A function gets the pointer event of the press (`pointerType`, `pressure`), so it can make the range larger for touch. Default 4 */
   tolerance?: number | ((event: PointerEvent) => number);
-  /**
-   * Called with the `Path2D` of the selected shape (the one in `drawing.paths`): on each press
-   * that selects a shape or, with `null`, nothing, and again after a point was moved, added or
-   * removed, because the shape has a new `Path2D` then. `drawing.selected` is the same value, also
-   * after an undo.
-   */
-  onSelect?(selected: Path2D | null): void;
   /**
    * The color of the point handles, control points, chosen segments and the dashed frame around
    * the selected shape (a CSS color). Unlike `moveTool`'s `frame`, it cannot be turned off
@@ -908,16 +1045,6 @@ export interface EditToolOptions {
  *   chosen part to bend it, so that the spot you pressed follows the pointer (a `l` becomes a
  *   `c`), and a smooth point at either end turns the control point beside it. A drag on a line
  *   that is not chosen moves the whole shape. Only the parts a drag touches change in `d`.
- * - A pen stroke saved by an earlier version (points): it stays a stroke of the same points; no
- *   point is dropped and the line is not smoothed again. The points that keep its shape are the
- *   handles (40 at most), chosen when it is selected, and they stay the same handles while the
- *   stroke keeps its number of points. Drag a handle and the points between the handles before
- *   and after it move with it, less the farther they are along the line from it; those two
- *   handles and the points beyond them stay. A part between two handles is chosen as on a curve,
- *   and a drag on it bends it: the spot you pressed follows the pointer, the points of the part
- *   move by `sin(π·s/S) / sin(π·f/S)` (`s` along the part from its start, `S` its length, `f` the
- *   spot, kept within 1/6 and 5/6 of `S`), and its two handles stay. It has no control points.
- *   A stroke of one point, or of points all at one place (a tap), has no handles.
  * - A rectangle (`M L L L Z` with its sides parallel to the axes): 8 handles, the corners and the
  *   middles of the sides. The opposite corner or side stays, and a drag past it turns the
  *   rectangle over. It stays a rectangle, at least 2 units wide and high. The side handles show
@@ -942,24 +1069,27 @@ export interface EditToolOptions {
  * Two presses in a row, a double click or a double tap, add or remove a point of the selected
  * shape: on a handle they remove that point, and on the line between two handles they add one
  * there. This is for a pen line and any other shape of curves or straight lines with one part (one
- * `M`) and for a pen stroke saved by an earlier version, not for a rectangle. On a path, a point
+ * `M`), not for a rectangle. A point
  * added is where the line was pressed: the part is split there, so the shape does not change, and
  * the new point is chosen (its control points show). A point removed joins the two parts beside
  * it into one `c`, which keeps the direction of the two outer control points and is fitted to the
  * line that was there (two straight parts become one straight part); at the end of an open line
  * the part is removed, and no other part changes in `d`. An open line keeps 2 points at least and a
- * closed shape 3. A pen stroke gets a point at the nearest spot of the line it draws, between the
- * two points there, and that point is a handle (it has the pressure of the point before it); on
- * a handle, the points between the handles before and after it go, that handle with them, and
- * the pressures of those points too. The two presses count as one when they are within 350 ms
+ * closed shape 3. The two presses count as one when they are within 350 ms
  * and 12 CSS pixels (24 for touch) of each other and the shape was selected before the first of
  * them. Each point added or removed is one undo step, written when the second press is released.
  *
- * The selected shape has a dashed frame around it, as with {@link moveTool}. Moving a point gives
- * the shape a new `Path2D`; {@link Drawing.selected} is the current one, and `"select"` fires
- * again. A press on nothing clears the
+ * The selected shape has a dashed frame around it, as with {@link moveTool}. Moving a point keeps
+ * the id of the shape, so the ids of {@link Drawing.selection} stay as they are. A press on nothing clears the
  * selection. The handles are 5 CSS pixels in radius and are grabbed within 12 pixels (22 for
  * touch), whatever the size the canvas is shown at.
+ *
+ * The tool edits one shape at a time: a press selects the pressed shape alone. While several
+ * shapes are selected (with {@link Drawing.select}), it draws one frame around them and shows no
+ * handles, until a press selects one.
+ *
+ * @param options The options of the tool (see {@link EditToolOptions}). All of them are optional.
+ * @returns A {@link Tool} to assign to {@link Drawing.tool}
  * @throws `TypeError` or `RangeError` if an option is invalid
  */
 export declare function editTool(options?: EditToolOptions): Tool;
@@ -979,8 +1109,8 @@ export interface EraserToolOptions {
  * outlines made of straight lines, curves and arcs (a rectangle, a rounded rectangle or an ellipse
  * from {@link shapeTool}, a polyline, or a Bézier curve you added):
  *
- * - A line erased in the middle becomes two shapes, each with a `Path2D` of its own. The first
- *   part keeps the place of the line in `paths`, and the others go just above it. A closed outline
+ * - A line erased in the middle becomes two shapes. The first part keeps the id of the line and
+ *   its `z`, and the others are new shapes just above it. A closed outline
  *   becomes an open line.
  * - A curve is cut where the circle of the eraser meets it, and what is left draws the same curve
  *   as before. A part with a curve is written as `M x y` and then relative `c`, `l` and `z`
@@ -993,11 +1123,11 @@ export interface EraserToolOptions {
  *   left as it is (without `part`, the eraser removes it). A fill that covers nothing (a dot or a
  *   straight line, all of whose points are on one line) does not count: such a line is cut like a
  *   line without a fill.
- * - One drag is one undo step, and `undo()` brings back the one shape, with the `Path2D` it had.
- * - What is left of a line of points saved by an earlier version is saved as points about one
- *   unit apart, with its width and without the pressures. A dashed line starts its dashes again at
- *   each cut.
+ * - One drag is one undo step, and `undo()` brings back the one shape.
+ * - A dashed line starts its dashes again at each cut.
  *
+ * @param options The options of the tool (see {@link EraserToolOptions}). All of them are optional.
+ * @returns A {@link Tool} to assign to {@link Drawing.tool}
  * @throws `TypeError` or `RangeError` if `part` or `radius` is invalid
  */
 export declare function eraserTool(options?: EraserToolOptions): Tool;
@@ -1017,6 +1147,8 @@ export interface LineToolOptions {
  * Without options it draws in `drawing.color` and `drawing.lineWidth`, read when each line
  * starts, with round ends.
  *
+ * @param options The options of the tool (see {@link LineToolOptions}). All of them are optional.
+ * @returns A {@link Tool} to assign to {@link Drawing.tool}
  * @throws `TypeError` or `RangeError` if `strokeStyle`, `lineWidth`, `lineCap` or `minLength` is invalid
  */
 export declare function lineTool(options?: LineToolOptions): Tool;
@@ -1025,13 +1157,7 @@ export interface MoveToolOptions {
   /** How far from a shape still counts as a hit (drawing units). A function gets the pointer event of the press (`pointerType`, `pressure`), so it can make the range larger for touch. Default 4 */
   tolerance?: number | ((event: PointerEvent) => number);
   /**
-   * Called on each press with the `Path2D` of the picked shape (the one in `drawing.paths`), or `null` when the press hit nothing.
-   * Keep it to remove the shape (`drawing.remove`) or to outline it (the `transform` of `drawing.get`).
-   * `drawing.selected` is the same shape afterwards.
-   */
-  onSelect?(selected: Path2D | null): void;
-  /**
-   * The color of the dashed frame the tool draws around the selected shape (a CSS color), or
+   * The color of the dashed frame the tool draws around the selection (a CSS color), or
    * `false` for no frame, when you show the selection yourself. Unlike `editTool`'s `color`
    * (which also colors the point handles and cannot be turned off), `frame` controls only the
    * selection outline. Default `"#2563eb"`
@@ -1044,18 +1170,24 @@ export interface MoveToolOptions {
   resize?: boolean;
 }
 /**
- * Picks the topmost shape under the pointer and moves it. The move is one undo step, written on
+ * Selects the topmost shape under the pointer and moves it. The move is one undo step, written on
  * release.
  *
  * @remarks
- * The shape keeps its `Path2D`; the `transform` of {@link Drawing.get} tells where it is now. The
- * picked shape is the selected one ({@link Drawing.selected}), and has a dashed frame around it.
+ * A press on a shape selects it alone ({@link Drawing.selection}), and a press on nothing clears
+ * the selection. A hidden or locked shape is never selected. The `transform` of a shape in
+ * {@link Drawing.shapes} tells where it is now. The selected shape has a dashed frame around it;
+ * while several shapes are selected (with {@link Drawing.select}), one frame goes around them
+ * all, without handles, until a press selects one.
  *
  * The selected shape has a square handle at each corner of its frame. Dragging one resizes the
  * shape with the opposite corner in place, keeping its proportions; the line width grows and
  * shrinks with it. It is one undo step, written on release, and the shape stays at least 4 CSS
  * pixels on screen. The handles are 8 CSS pixels and are grabbed within 12 (22 for touch); on a
  * shape smaller than 24 pixels they sit outside the frame, so that the shape can still be moved.
+ *
+ * @param options The options of the tool (see {@link MoveToolOptions}). All of them are optional.
+ * @returns A {@link Tool} to assign to {@link Drawing.tool}
  * @throws `TypeError` or `RangeError` if an option is invalid
  */
 export declare function moveTool(options?: MoveToolOptions): Tool;
@@ -1081,6 +1213,8 @@ export interface PenToolOptions {
  * dot, `M x y l0.01 0`. With a pressure-sensitive pen, the line width follows the average pressure
  * of the line.
  *
+ * @param options The options of the tool (see {@link PenToolOptions}). All of them are optional.
+ * @returns A {@link Tool} to assign to {@link Drawing.tool}
  * @throws `TypeError` or `RangeError` if `strokeStyle`, `lineWidth` or `minDistance` is invalid
  */
 export declare function penTool(options?: PenToolOptions): Tool;
@@ -1115,6 +1249,9 @@ export declare function penTool(options?: PenToolOptions): Tool;
  * data. {@link editTool} moves, adds and removes the points of such a line and bends its parts, and
  * {@link eraserTool} with `part: true` cuts it.
  *
+ * @param options The options of the tool, the same as those of {@link lineTool} (see
+ * {@link LineToolOptions}). All of them are optional.
+ * @returns A {@link Tool} to assign to {@link Drawing.tool}
  * @throws `TypeError` or `RangeError` if `strokeStyle`, `lineWidth`, `lineCap` or `minLength` is invalid
  */
 export declare function polylineTool(options?: LineToolOptions): Tool;
@@ -1154,6 +1291,8 @@ export interface ShapeToolOptions {
  *   `M110 50A50 30 0 0 1 10 50A50 30 0 0 1 110 50Z`. A box that is almost square (the short side
  *   is at least 92% of the long side) also becomes a circle.
  *
+ * @param options The options of the tool (see {@link ShapeToolOptions}). All of them are optional.
+ * @returns A {@link Tool} to assign to {@link Drawing.tool}
  * @throws `TypeError` if `shape` is not one of the three, or if an option has the wrong type
  * @throws `RangeError` if `strokeStyle`, `fillStyle`, `lineWidth` or `minSize` is out of range
  */
@@ -1452,8 +1591,19 @@ export type AppTool =
       /**
        * Makes the path2draw tool when the tool is picked. `reach(event)` is how far from the
        * pointer a shape is hit: 16 for a finger, 8 for a mouse or a pen.
+       *
+       * @param context What the app gives the tool: `reach`.
+       * @returns The tool to use while this tool is picked.
        */
-      make?(context: { readonly reach: (event: PointerEvent) => number }): Tool;
+      make?(context: {
+        /**
+         * How far from the pointer a shape is hit for this press: 16 for a finger, 8 for a mouse
+         * or a pen
+         * @param event The pointer event of the press
+         * @returns The distance
+         */
+        readonly reach: (event: PointerEvent) => number;
+      }): Tool;
     }
   | {
       /** A unique name for the custom tool, such as `"marker"`. */
@@ -1473,8 +1623,19 @@ export type AppTool =
       /**
        * Makes the path2draw tool when the tool is picked. `reach(event)` is how far from the
        * pointer a shape is hit: 16 for a finger, 8 for a mouse or a pen.
+       *
+       * @param context What the app gives the tool: `reach`.
+       * @returns The tool to use while this tool is picked.
        */
-      make(context: { readonly reach: (event: PointerEvent) => number }): Tool;
+      make(context: {
+        /**
+         * How far from the pointer a shape is hit for this press: 16 for a finger, 8 for a mouse
+         * or a pen
+         * @param event The pointer event of the press
+         * @returns The distance
+         */
+        readonly reach: (event: PointerEvent) => number;
+      }): Tool;
     };
 /**
  * A file of the drawing, made by the Download control (SVG or PNG) of {@link mountDrawingApp}.
@@ -1575,7 +1736,9 @@ export interface DrawingAppOptions {
     | readonly (
         | string
         | {
+            /** The color, a CSS color such as `"#e03131"`. */
             readonly value: string;
+            /** The name of the color, which screen readers read and tooltips show. */
             readonly label: string;
           }
       )[]
@@ -1617,7 +1780,9 @@ export interface DrawingAppOptions {
     | readonly (
         | number
         | {
+            /** The line width, in drawing units. */
             readonly value: number;
+            /** The name of the width. */
             readonly label: string;
           }
       )[]
@@ -1699,7 +1864,7 @@ export interface DrawingAppOptions {
    * - **None** takes the line or the fill away, so a shape can be only a fill or only a line. It
    *   puts back the color the shape had before (then the other color, then the color of the app).
    *   The last one of the two cannot be taken away: its None box is disabled ("Keep line or
-   *   fill"). A shape added with `drawing.add(d, {})` has neither; both boxes are checked and
+   *   fill"). A shape added with `drawing.update([{ id, d, style: {} }])` has neither; both boxes are checked and
    *   either can be unchecked. While there is no line, the width is disabled.
    * - The line width is a number over 0. The opacity (`globalAlpha`) is a slider from 0% to 100%;
    *   the shape gets it once, when the slider is let go. 100% is written as no `globalAlpha`.
@@ -1712,7 +1877,7 @@ export interface DrawingAppOptions {
    *   picture each, so they do not rely on color. **Miter limit** is a number over 0 (10 when not
    *   set), and is disabled unless the corners are Sharp. **Fill rule** (Nonzero, Even-odd) is
    *   disabled while there is no fill. A choice of the default is written as no value.
-   * - **Position & size** is a closed part with the box of the shape ({@link PathInfo.bounds}, in
+   * - **Position & size** is a closed part with the box of the shape ({@link ShapeSelection.bounds}, in
    *   drawing units, two decimals). **X** and **Y** move the shape with its `transform`. **W** and
    *   **H** resize it from its top left corner, and the lock button beside them (**Lock aspect
    *   ratio**, on at first) keeps the two in proportion; both are at least 1 (anything smaller,
@@ -1723,6 +1888,10 @@ export interface DrawingAppOptions {
    *   any other path is scaled point by point (an arc becomes the scaled ellipse). **Corner
    *   radius** shows for a rectangle and a rounded rectangle written as {@link shapeTool} writes
    *   them: 0 is a rectangle, more is a rounded rectangle, up to half of the shorter side.
+   * - The path data, the points and the box are those of the shape as it is drawn: its `d` with
+   *   its `transform` applied. A change to any of them writes the shape again with that path data
+   *   and no `transform`, in one {@link Drawing.update}, with the line width and the dash scaled
+   *   so that the line looks as it did.
    * - **Path data** has two buttons and a closed **Points** list above the path data. **Close
    *   path** / **Open path** adds or takes away the closing `Z` of one line of `M L Q C` (two sides
    *   or more, or one curve); it is not there for a rectangle, a rounded rectangle, an ellipse, a
@@ -1827,7 +1996,7 @@ export interface DrawingAppOptions {
    *
    * 100% on the zoom bar is the drawing as it fits. Until the view is zoomed or moved, the paper
    * is put back where it starts when the room changes size. The scroll bar and the page keys
-   * work with `zoom: false` too. `app.drawing.fit` is `{ width }` for every fit: the number of
+   * work with `zoom: false` too. `app.drawing.view.fit` is `{ width }` for every fit: the number of
    * drawing units the room shows across at 100%.
    */
   fit?: "contain" | "width" | "auto";
@@ -1845,7 +2014,12 @@ export interface DrawingAppOptions {
    * keys with no shape selected, PageUp, PageDown, Home and End scroll vertically. The bars and
    * page keys also work with `zoom: false`, and Tab can focus the canvas for keyboard scrolling.
    */
-  scrollBeyond?: { width: number; height: number };
+  scrollBeyond?: {
+    /** The width of the reference size, in drawing units (a finite number greater than zero) */
+    width: number;
+    /** The height of the reference size, in drawing units (a finite number greater than zero) */
+    height: number;
+  };
   /** The drawing to start from, what `drawing.toJSON()` returned. It wins over the saved drawing of `storageKey`. */
   data?: DrawingData;
   /**
@@ -1879,7 +2053,7 @@ export interface DrawingApp {
    *
    * @remarks
    * The canvas is the whole room of the app and the drawing is the paper on it, so its
-   * {@link Drawing.fit} is always `{ width }` (the app sets it from its own `fit`), and
+   * fit ({@link CanvasView.fit}) is always `{ width }` (the app sets it from its own `fit`), and
    * {@link Drawing.pointOf} gives a point outside the drawing for a place beside the paper.
    *
    * To send the drawing once instead of after every change (a form, a "Done" button), read it when
@@ -1991,6 +2165,10 @@ export interface DrawingApp {
  *
  * The drawing itself is pixels on a canvas: a screen reader cannot read what was drawn. The list
  * of shapes gives each shape a name and the keys to reach it.
+ *
+ * @param container The element to add the app to.
+ * @param options The options of the app (see {@link DrawingAppOptions}). All of them are optional.
+ * @returns The {@link DrawingApp}, to switch its tool or theme and to take it away with `destroy()`
  */
 export declare function mountDrawingApp(
   container: Element,
@@ -2058,6 +2236,11 @@ export interface DrawingAppDialogResult {
  * behind does not scroll: the dialog and its backdrop have `overscroll-behavior: contain` (a
  * browser that ignores it on a box that does not scroll, such as Safari, may move the page a
  * little), and the app leaves the style of the page alone.
+ *
+ * @param options The options of the app and of the dialog (see {@link DrawingAppDialogOptions}).
+ * All of them are optional.
+ * @returns A promise of a {@link DrawingAppDialogResult} after "Done", or of `null` after Cancel,
+ * Escape, the back gesture, a click outside, or `signal`
  */
 export declare function openDrawingAppDialog(
   options?: DrawingAppDialogOptions,

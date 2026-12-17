@@ -10,11 +10,12 @@ import {
 import { dragOn, mountApp } from "../../testing/app-layers-mount.ts";
 import { paperInBitmap } from "../../testing/paper.ts";
 import { nodesOf } from "../../testing/path-d.ts";
+import { addShape, idsOf, shapeOf } from "../../testing/shapes.ts";
 
 describe("the path data of the selected shape", () => {
   it("puts the path data in a closed details, in a monospace field of at most 8 lines", () => {
     const { drawing, line, details, textarea } = setup();
-    drawing.select(line);
+    drawing.select([line]);
     expect(details().open).toBe(false);
     details().open = true;
     const style = getComputedStyle(textarea());
@@ -25,36 +26,35 @@ describe("the path data of the selected shape", () => {
 
   it("gives the shape the path data with Apply, as one undo step that keeps its place", async () => {
     const { drawing, line, details, textarea, button } = setup();
-    drawing.select(line);
+    drawing.select([line]);
     details().open = true;
     await typeInto(textarea(), "M10 10L200 40");
     await userEvent.click(button("Apply"));
-    const next = drawing.paths[0] as Path2D;
-    expect(next).not.toBe(line);
-    expect(drawing.get(next)?.d).toBe("M10 10L200 40");
-    expect(drawing.selected).toBe(next);
+    expect(idsOf(drawing)[0]).toBe(line);
+    expect(shapeOf(drawing, line)?.d).toBe("M10 10L200 40");
+    expect(drawing.selection.ids).toEqual([line]);
     expect(textarea().value).toBe("M10 10L200 40");
     drawing.undo();
-    expect(drawing.paths[0]).toBe(line);
+    expect(idsOf(drawing)[0]).toBe(line);
     expect(textarea().value).toBe("M10 10L100 100");
   });
 
   it("applies with Ctrl+Enter and when the field is left", async () => {
     const { drawing, details, textarea, width, line } = setup();
-    drawing.select(line);
+    drawing.select([line]);
     details().open = true;
     await typeInto(textarea(), "M0 0L50 50{Control>}{Enter}{/Control}");
-    expect(drawing.get(drawing.selected as Path2D)?.d).toBe("M0 0L50 50");
+    expect(drawing.selection.shapes[0]?.d).toBe("M0 0L50 50");
     await typeInto(textarea(), "M5 5L60 60");
     width().focus();
-    expect(drawing.get(drawing.selected as Path2D)?.d).toBe("M5 5L60 60");
+    expect(drawing.selection.shapes[0]?.d).toBe("M5 5L60 60");
   });
 
   it(
     "says where wrong path data goes wrong while typing, and does not change the shape",
     async () => {
       const { drawing, line, details, textarea, button } = setup();
-      drawing.select(line);
+      drawing.select([line]);
       details().open = true;
       const before = drawing.toJSON();
       await typeInto(textarea(), "M10 10L20 x");
@@ -81,13 +81,13 @@ describe("the path data of the selected shape", () => {
 
   it("puts the path data of the shape back with Revert and with Escape, which goes no further", async () => {
     const { drawing, line, details, textarea, button, container } = setup();
-    drawing.select(line);
+    drawing.select([line]);
     details().open = true;
     await typeInto(textarea(), "M1 1L2 x");
     await userEvent.click(button("Revert"));
     expect(textarea().value).toBe("M10 10L100 100");
     expect(textarea().hasAttribute("aria-invalid")).toBe(false);
-    expect(drawing.paths[0]).toBe(line);
+    expect(idsOf(drawing)[0]).toBe(line);
 
     const escapes = vi.fn();
     container.addEventListener("keydown", (e) => escapes(e.defaultPrevented));
@@ -95,7 +95,7 @@ describe("the path data of the selected shape", () => {
     await userEvent.keyboard("{Escape}");
     expect(textarea().value).toBe("M10 10L100 100");
     expect(escapes).toHaveBeenLastCalledWith(true);
-    expect(drawing.selected).toBe(line);
+    expect(drawing.selection.ids).toEqual([line]);
   });
 });
 
@@ -134,9 +134,9 @@ describe("points, closing and the edit tool", () => {
       points().querySelector<HTMLButtonElement>(".p2d-points-all") as HTMLButtonElement;
     const quick = (name: string) =>
       [...t.details().querySelectorAll("button")].find((b) => b.textContent === name && !b.hidden);
-    const info = () => t.drawing.get(t.drawing.selected as Path2D);
-    const show = (path: Path2D) => {
-      t.drawing.select(path);
+    const info = () => shapeOf(t.drawing, t.drawing.selection.ids[0] as string);
+    const show = (path: string) => {
+      t.drawing.select([path]);
       t.details().open = true;
       points().open = true;
     };
@@ -145,7 +145,7 @@ describe("points, closing and the edit tool", () => {
 
   it("is a closed details in the path section, with a row for each command", () => {
     const { drawing, line, details, points, rows, field } = opened();
-    drawing.select(line);
+    drawing.select([line]);
     expect(points().open).toBe(false);
     expect(details().contains(points())).toBe(true);
     expect(points().querySelector("summary")?.textContent).toBe("Points");
@@ -168,13 +168,13 @@ describe("points, closing and the edit tool", () => {
     expect(field(0, "X").value).toBe("10");
     drawing.undo();
     drawing.undo();
-    expect(drawing.paths[0]).toBe(line);
+    expect(idsOf(drawing)[0]).toBe(line);
     expect(info()?.d).toBe("M10 10L100 100");
   });
 
   it("changes the control points and the radii on their own, and not to 0", () => {
     const { drawing, show, field, set, info } = opened();
-    const curve = drawing.add("M50 400C100 300 150 500 200 400Q250 300 300 400", {
+    const curve = addShape(drawing, "M50 400C100 300 150 500 200 400Q250 300 300 400", {
       strokeStyle: "#000",
     });
     show(curve);
@@ -184,7 +184,7 @@ describe("points, closing and the edit tool", () => {
     set(2, "Q Y", "250");
     expect(info()?.d).toBe("M50 400C110 300 150 510 200 400Q250 250 300 400");
     expect(field(1, "C1 X").value).toBe("110");
-    const arc = drawing.add("M10 10A20 10 0 0 1 60 40L100 100", { strokeStyle: "#000" });
+    const arc = addShape(drawing, "M10 10A20 10 0 0 1 60 40L100 100", { strokeStyle: "#000" });
     show(arc);
     set(1, "RX", "30");
     expect(info()?.d).toBe("M10 10A30 10 0 0 1 60 40L100 100");
@@ -194,14 +194,15 @@ describe("points, closing and the edit tool", () => {
   });
 
   it("moves the curves beside a point of a pen line and no other number, and the edit tool goes on from there", () => {
-    const { app, drawing, canvas, show, rows, field, set, info } = opened();
+    const { app, drawing, canvas, show, rows, field, set, textarea } = opened();
+    const shown = () => textarea().value;
     app.tool = "pen";
     dragOn(canvas, WAVE);
-    const wave = drawing.paths.at(-1) as Path2D;
+    const wave = drawing.shapes.at(-1)?.id as string;
     show(wave);
     const drawn = savedD(drawing);
     expect(drawn).toMatch(/^M[\d.]+ [\d.]+c/);
-    const before = info()?.d;
+    const before = shown();
     const count = commandsOf(before).length;
     expect(count).toBeGreaterThan(5);
     expect(rows().length).toBe(Math.min(count, 30));
@@ -209,21 +210,21 @@ describe("points, closing and the edit tool", () => {
     const [ax, ay] = [Number(field(k, "X").value), Number(field(k, "Y").value)];
 
     set(k, "X", r2(ax + 25));
-    expect(changedAt(before, info()?.d)).toEqual([k, k + 1]);
+    expect(changedAt(before, shown())).toEqual([k, k + 1]);
     expect([field(k, "X").value, field(k, "Y").value]).toEqual([r2(ax + 25), r2(ay)]);
     drawing.undo();
-    expect(info()?.d).toBe(before);
+    expect(shown()).toBe(before);
     expect(savedD(drawing)).toBe(drawn);
 
     set(k, "C1 Y", "123");
-    expect(changedAt(before, info()?.d)).toEqual([k]);
+    expect(changedAt(before, shown())).toEqual([k]);
     drawing.undo();
     set(k, "C2 X", "321");
-    expect(changedAt(before, info()?.d)).toEqual([k]);
+    expect(changedAt(before, shown())).toEqual([k]);
     drawing.undo();
 
     set(k, "Y", r2(ay + 30));
-    const edited = info()?.d;
+    const edited = shown();
     const letters = commandsOf(edited)
       .map((c) => c[0])
       .join("");
@@ -231,7 +232,7 @@ describe("points, closing and the edit tool", () => {
     const nodes = nodesOf(edited);
     const node: [number, number] = [nodes[2 * k] as number, nodes[2 * k + 1] as number];
     dragOn(canvas, [node, [node[0] + 12, node[1] - 20]]);
-    const after = info()?.d;
+    const after = shown();
     expect(
       commandsOf(after)
         .map((c) => c[0])
@@ -246,7 +247,7 @@ describe("points, closing and the edit tool", () => {
 
   it("closes and opens a polyline as one undo step, and the closing side gets the line", async () => {
     const { drawing, canvas, show, quick, info } = opened();
-    const open = drawing.add(POLYLINE, {
+    const open = addShape(drawing, POLYLINE, {
       strokeStyle: "#000000",
       fillStyle: "#ffd43b",
       lineWidth: 10,
@@ -270,7 +271,7 @@ describe("points, closing and the edit tool", () => {
     expect(quick("Close path")).toBeUndefined();
     await vi.waitFor(() => expect(side()).toEqual([0, 0, 0]));
     drawing.undo();
-    expect(drawing.paths.at(-1)).toBe(open);
+    expect(drawing.shapes.at(-1)?.id).toBe(open);
     expect(info()?.d).toBe(POLYLINE);
     quick("Close path")?.click();
     quick("Open path")?.click();
@@ -280,7 +281,7 @@ describe("points, closing and the edit tool", () => {
   it("has no Close path for a box, an arc, a line of one side or more than one line", () => {
     const { drawing, show, rect, line, quick } = opened();
     const paths = ["M0 0A5 5 0 0 1 10 0L20 20", "M0 0L10 0M20 20L30 30L40 20"].map((d) =>
-      drawing.add(d, { strokeStyle: "#000" }),
+      addShape(drawing, d, { strokeStyle: "#000" }),
     );
     for (const path of [rect, line, ...paths]) {
       show(path);
@@ -296,7 +297,7 @@ describe("points, closing and the edit tool", () => {
     expect(button.getAttribute("aria-pressed")).toBe("false");
     button.click();
     expect(app.tool).toBe("edit");
-    expect(drawing.selected).toBe(line);
+    expect(drawing.selection.ids).toEqual([line]);
     expect(button.getAttribute("aria-pressed")).toBe("true");
     app.tool = "pen";
     expect(button.getAttribute("aria-pressed")).toBe("false");
@@ -304,14 +305,15 @@ describe("points, closing and the edit tool", () => {
 
   it("leaves the edit button out when the app has no edit tool", () => {
     const { drawing, root } = mountApp({ tools: ["pen"] });
-    const path = drawing.add("M10 10L100 100", { strokeStyle: "#000" });
-    drawing.select(path);
+    const path = addShape(drawing, "M10 10L100 100", { strokeStyle: "#000" });
+    drawing.select([path]);
     expect(root.querySelector<HTMLElement>(".p2d-edit-points")?.hidden).toBe(true);
   });
 
   it("shows 30 rows of a long path, all with the button, and starts over for another shape", () => {
     const { drawing, show, rows, more, line, rect, info } = opened();
-    const long = drawing.add(
+    const long = addShape(
+      drawing,
       `M0 0${Array.from({ length: 39 }, (_, i) => `L${i + 1} ${(i % 2) * 10}`).join("")}`,
       { strokeStyle: "#000" },
     );
@@ -323,11 +325,11 @@ describe("points, closing and the edit tool", () => {
     expect(rows()).toHaveLength(40);
     expect(more().hidden).toBe(true);
     expect(document.activeElement).toBe(rows()[30]?.querySelector("input"));
-    drawing.select(line);
+    drawing.select([line]);
     expect(rows()).toHaveLength(2);
-    drawing.select(long);
+    drawing.select([long]);
     expect(rows()).toHaveLength(30);
-    drawing.select(rect);
+    drawing.select([rect]);
     expect(more().hidden).toBe(true);
     expect(info()?.d).toBe("M200 200L300 200L300 300L200 300Z");
   });

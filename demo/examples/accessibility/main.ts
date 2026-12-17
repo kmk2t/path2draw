@@ -14,14 +14,18 @@ const drawing = draw(canvas, {
 // Real <button>s can be reached and pressed with the keyboard without more code.
 button("undo").addEventListener("click", () => drawing.undo());
 button("redo").addEventListener("click", () => drawing.redo());
-button("clear").addEventListener("click", () => drawing.clear());
+button("clear").addEventListener("click", () => {
+  drawing.remove(drawing.shapes.map((shape) => shape.id));
+});
 
 // Say in text what the canvas shows only as pixels. A screen reader reads the status when it changes.
-drawing.watch(() => {
+const sync = () => {
   button("undo").disabled = !drawing.canUndo;
   button("redo").disabled = !drawing.canRedo;
-  button("clear").disabled = drawing.paths.length === 0;
-  if (drawing.active) return; // not while a stroke is being drawn
-  const count = drawing.paths.length;
+  button("clear").disabled = drawing.shapes.length === 0;
+  const count = drawing.shapes.length;
   status.textContent = count === 0 ? "The drawing is empty." : `Shapes in the drawing: ${count}.`;
-});
+};
+sync();
+// onChange runs after each change, not while a stroke is being drawn.
+drawing.onChange(sync);

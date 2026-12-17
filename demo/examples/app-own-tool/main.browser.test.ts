@@ -71,7 +71,7 @@ describe("a tool of your own in the app", () => {
     key(root, { key: "m" });
     expect(canvas.dataset.tool).toBe("marker");
     drawLine(canvas);
-    expect(app.drawing.get(app.drawing.paths[0] as Path2D)?.style).toMatchObject({
+    expect(app.drawing.shapes[0]?.style).toMatchObject({
       strokeStyle: app.drawing.color,
       lineWidth: 20,
     });

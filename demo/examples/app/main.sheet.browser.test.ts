@@ -2,6 +2,7 @@ import { mountDrawingApp } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { drawLine, frames, key, setup } from "../../testing/app-main-mount.ts";
+import { addShape } from "../../testing/shapes.ts";
 import { later } from "../../testing/ui.ts";
 
 describe("the app", () => {
@@ -29,7 +30,7 @@ describe("the app", () => {
       expect(event.defaultPrevented).toBe(true);
       expect(side().checkVisibility()).toBe(false);
       expect(document.activeElement).toBe(toggle());
-      expect(app.drawing.paths).toHaveLength(1);
+      expect(app.drawing.shapes).toHaveLength(1);
     });
 
     it("has a close button in the title, named Close, and a dark scrim behind the sheet", () => {
@@ -72,7 +73,7 @@ describe("the app", () => {
       expect(side().checkVisibility()).toBe(false);
       expect(toggle().getAttribute("aria-expanded")).toBe("false");
       expect(document.activeElement).toBe(toggle());
-      expect(app.drawing.paths).toHaveLength(1);
+      expect(app.drawing.shapes).toHaveLength(1);
     });
 
     it("keeps the sheet on a tap of the sheet itself, and says Close in Japanese", async () => {
@@ -139,7 +140,7 @@ describe("the app", () => {
         expect(document.activeElement).toBe(names[4]);
         await userEvent.tab({ shift: true });
         expect(document.activeElement).toBe(names[3]);
-        expect(app.drawing.paths).toHaveLength(1);
+        expect(app.drawing.shapes).toHaveLength(1);
         expect(document.activeElement).not.toBe(after);
       });
 
@@ -176,7 +177,7 @@ describe("the app", () => {
     it("names the shapes by their kind", () => {
       const { app, canvas, part } = setup({}, 1000);
       drawLine(canvas);
-      app.drawing.add("M10 10L100 100", { strokeStyle: "#000" });
+      addShape(app.drawing, "M10 10L100 100", { strokeStyle: "#000" });
       const names = () =>
         [...part(".p2d-layers")!.querySelectorAll(".p2d-layer-name")].map((n) => n.textContent);
       expect(names()).toEqual(["Line", "Pen"]);
@@ -186,9 +187,9 @@ describe("the app", () => {
       const { app, root, canvas, toggle } = setup({}, 390, 700);
       drawLine(canvas);
       toggle().click();
-      app.drawing.select(app.drawing.paths[0] as Path2D);
+      app.drawing.select([app.drawing.shapes[0]!.id]);
       key(root, { key: "Escape" });
-      expect(app.drawing.selected).toBeNull();
+      expect(app.drawing.selection.ids).toEqual([]);
       expect(toggle().getAttribute("aria-expanded")).toBe("true");
     });
 
@@ -196,7 +197,7 @@ describe("the app", () => {
       const { app, canvas, toggle, side } = setup({}, 390, 700);
       drawLine(canvas);
       toggle().click();
-      app.drawing.select(app.drawing.paths[0] as Path2D);
+      app.drawing.select([app.drawing.shapes[0]!.id]);
       const inspector = side().querySelector<HTMLElement>(".p2d-inspector")!;
       expect(inspector.checkVisibility()).toBe(true);
       const details = inspector.querySelector<HTMLDetailsElement>('details[data-section="path"]')!;
@@ -209,14 +210,14 @@ describe("the app", () => {
       expect(event.defaultPrevented).toBe(true);
       expect(textarea.value).toBe(shown);
       expect(side().checkVisibility()).toBe(true);
-      expect(app.drawing.selected).toBe(app.drawing.paths[0]);
+      expect(app.drawing.selection.ids).toEqual([app.drawing.shapes[0]!.id]);
     });
 
     it("scrolls the whole sheet, so the details come after the list", () => {
       const { app, toggle, side } = setup({}, 390, 700);
-      for (let i = 0; i < 8; i++) app.drawing.add(`M${i} 0L${i} 50`, { strokeStyle: "#000" });
+      for (let i = 0; i < 8; i++) addShape(app.drawing, `M${i} 0L${i} 50`, { strokeStyle: "#000" });
       toggle().click();
-      app.drawing.select(app.drawing.paths[0] as Path2D);
+      app.drawing.select([app.drawing.shapes[0]!.id]);
       const layers = side().querySelector<HTMLElement>(".p2d-layers")!;
       expect(layers.scrollHeight).toBeGreaterThan(layers.clientHeight);
       const list = side().querySelector<HTMLElement>(".p2d-layer-list")!;
@@ -230,7 +231,7 @@ describe("the app", () => {
     it("inspector: false leaves out the details, and layers: false the whole list", () => {
       const { app, canvas, part } = setup({ inspector: false }, 1000);
       drawLine(canvas);
-      app.drawing.select(app.drawing.paths[0] as Path2D);
+      app.drawing.select([app.drawing.shapes[0]!.id]);
       expect(part(".p2d-layers")).not.toBeNull();
       expect(part(".p2d-inspector")).toBeNull();
       const without = setup({ layers: false, inspector: true }, 1000);
@@ -330,7 +331,7 @@ describe("the slot of the shapes in the app", () => {
     fire("pointerdown", 0.2, 0.2);
     fire("pointermove", 0.5, 0.4);
     fire("pointerup", 0.6, 0.5);
-    expect(app.drawing.paths).toHaveLength(1);
+    expect(app.drawing.shapes).toHaveLength(1);
     const [shape] = Object.values(
       (app.drawing.toJSON() as unknown as { shapes: Record<string, { d: string }> }).shapes,
     );

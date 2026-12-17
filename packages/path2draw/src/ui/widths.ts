@@ -56,7 +56,7 @@ export function mountWidths(
           const pick = () => editor.setWidth(Number(input.value));
           input.addEventListener("input", () => {
             show(Number(input.value));
-            if (!editor.drawing.selected) pick();
+            if (editor.drawing.selection.ids.length === 0) pick();
           });
           input.addEventListener("change", pick);
           return () => {
