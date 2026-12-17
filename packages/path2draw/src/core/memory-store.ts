@@ -173,9 +173,10 @@ export function createSceneStore(
         return shapes === s.shapes ? s : { ...s, shapes };
       };
       for (const list of [undone, redone]) list.splice(0, list.length, ...list.map(write));
-      if (step) step.before = write(step.before);
       const before = scene;
       scene = write(scene);
+      // An open step that has changed nothing yet stays one that commits no undo step
+      if (step) step.before = step.before === before ? scene : write(step.before);
       if (scene !== before) emit();
     },
     onChange(listener) {

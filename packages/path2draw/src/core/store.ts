@@ -1,4 +1,4 @@
-import type { ShapeChanges } from "./shape-changes.ts";
+import type { SceneShapeChanges } from "./shape-changes.ts";
 import type { Patch, Scene, ShapeId } from "./types.ts";
 
 /** What a tool reads and writes. `bindScene` (Yjs) and `createSceneStore` both implement it. */
@@ -25,7 +25,7 @@ export interface SceneStore {
    * history, without an undo step of its own: undo, redo and `cancel()` keep what it wrote, and
    * `canUndo` and `canRedo` stay as they are. Tells the listeners once if the scene changed.
    */
-  writeOutsideHistory(changes: ShapeChanges): void;
+  writeOutsideHistory(changes: SceneShapeChanges): void;
   /** Returns a function that removes the listener. */
   onChange(listener: () => void): () => void;
 }

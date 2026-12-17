@@ -3,11 +3,11 @@ import { isObj } from "./validate.ts";
 
 type Shapes = Scene["shapes"];
 
-/** Shapes by id to write whole: a shape to put, `null` to remove one. */
-export type ShapeChanges = Readonly<Record<ShapeId, Shape | null>>;
+/** Shapes of the scene by id to write whole (the scene's form of `ShapeChanges`): a shape to put, `null` to remove one. */
+export type SceneShapeChanges = Readonly<Record<ShapeId, Shape | null>>;
 
 /** `shapes` with `changes` written; the same object when they change nothing in it. */
-export function withChanges(shapes: Shapes, changes: ShapeChanges): Shapes {
+export function withChanges(shapes: Shapes, changes: SceneShapeChanges): Shapes {
   let next = shapes;
   for (const [id, shape] of Object.entries(changes)) {
     const has = Object.hasOwn(next, id);

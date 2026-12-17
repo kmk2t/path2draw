@@ -243,6 +243,17 @@ describe("createSceneStore: writeOutsideHistory, the shapes another copy of the 
     expect(store.canUndo).toBe(false);
   });
 
+  it("a step that changed nothing but saw a write commits no undo step", () => {
+    const store = createSceneStore({ width: 10, height: 10 });
+    draw(store, "a");
+    store.undo();
+    const step = store.beginStep();
+    store.writeOutsideHistory({ x: shapeOf("x") });
+    step.commit();
+    expect([store.canUndo, store.canRedo]).toEqual([false, true]);
+    expect(ids(store)).toEqual(["x"]);
+  });
+
   it("works with historyLimit 0, and does nothing for a shape that is not there", () => {
     const store = createSceneStore({ width: 10, height: 10 }, { historyLimit: 0 });
     let n = 0;

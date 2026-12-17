@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { sampleScene } from "../../testing/scene.ts";
-import { createSceneStore } from "./memory-store.ts";
 import { sameValues, withChanges } from "./shape-changes.ts";
 import type { Scene, Shape } from "./types.ts";
 
@@ -74,28 +73,5 @@ describe("sameValues", () => {
 
   it("is false for a missing shape", () => {
     expect(sameValues(undefined, a)).toBe(false);
-  });
-});
-
-describe("a write outside the history, as the store does it", () => {
-  it("does not change canUndo or canRedo, and stays after undo(), redo() and a cancelled step", () => {
-    const store = createSceneStore(sample());
-    const step = store.beginStep();
-    store.apply({ op: "delete", id: "a" });
-    step.commit();
-    store.undo();
-    expect([store.canUndo, store.canRedo]).toEqual([false, true]);
-    store.writeOutsideHistory({ c: line, b: null });
-    expect([store.canUndo, store.canRedo]).toEqual([false, true]);
-    store.redo();
-    expect(Object.keys(store.getScene().shapes)).toEqual(["c"]);
-    store.undo();
-    expect(Object.keys(store.getScene().shapes).sort()).toEqual(["a", "c"]);
-
-    const cancelled = store.beginStep();
-    store.apply({ op: "delete", id: "a" });
-    store.writeOutsideHistory({ d: { ...line, id: "d" } });
-    cancelled.cancel();
-    expect(Object.keys(store.getScene().shapes).sort()).toEqual(["a", "c", "d"]);
   });
 });

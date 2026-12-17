@@ -649,9 +649,9 @@ export function attachDrawingToStore(
   let publishedSelection = currentSelection();
   let viewChangedWhileEnding = false;
   /** Calls the listeners of `onChange` with what changed since the last call. */
-  const notify = (viewChanged = false, to = listeners): void => {
+  const notify = (viewChanged = false): void => {
     if (destroyed) return;
-    if (ending && to === listeners) {
+    if (ending) {
       changedWhileEnding = true;
       viewChangedWhileEnding ||= viewChanged;
       return;
@@ -678,11 +678,15 @@ export function attachDrawingToStore(
     const selectionChanged = selection !== publishedSelection;
     publishedSelection = selection;
     if (!shapesChanged && !selectionChanged && !viewChanged) return;
-    const change: DrawingChange = Object.freeze({
-      shapes: Object.freeze(shapes),
-      selection: selectionChanged,
-      view: viewChanged,
-    });
+    callAll(listeners, shapes, selectionChanged, viewChanged);
+  };
+  const callAll = (
+    to: Set<(change: DrawingChange) => void>,
+    shapes: Record<string, ShapeData | null>,
+    selection: boolean,
+    view: boolean,
+  ): void => {
+    const change: DrawingChange = Object.freeze({ shapes: Object.freeze(shapes), selection, view });
     for (const listener of [...to]) {
       if (!to.has(listener)) continue;
       try {
@@ -691,6 +695,29 @@ export function attachDrawingToStore(
         reportError(error);
       }
     }
+  };
+  const writeListeners = new Set<(change: DrawingChange) => void>();
+  /**
+   * Calls the listeners of `onWrite` with what a write changed: the shapes `ids`, and the selection
+   * if the write took a selected shape away. Marks only that as told, so what else changed still
+   * goes to `onChange` (a write while a tool ends, before `onChange` is called).
+   */
+  const notifyWrite = (ids: readonly ShapeId[], selectionChanged: boolean): void => {
+    const { byId } = currentShapes();
+    const published = new Map(publishedShapes);
+    const shapes: Record<string, ShapeData | null> = {};
+    let shapesChanged = false;
+    for (const id of ids) {
+      const shape = byId.get(id);
+      if (published.get(id) === shape) continue;
+      shapes[id] = shape ?? null;
+      shapesChanged = true;
+      if (shape) published.set(id, shape);
+      else published.delete(id);
+    }
+    publishedShapes = published;
+    if (selectionChanged) publishedSelection = currentSelection();
+    if (shapesChanged || selectionChanged) callAll(writeListeners, shapes, selectionChanged, false);
   };
 
   /** Writes patches as one undo step of their own, also while a tool is pressed. */
@@ -1341,13 +1368,12 @@ export function attachDrawingToStore(
   const previousTouchAction = canvas.style.touchAction;
   const hadStyleAttribute = canvas.hasAttribute("style");
   canvas.style.touchAction = "none";
-  const writeListeners = new Set<(change: DrawingChange) => void>();
   let writing = false;
   const unsubscribe = store.onChange(() => {
     schedule();
-    if (destroyed) return;
+    if (destroyed || writing) return;
     pruneSelection();
-    notify(false, writing ? writeListeners : listeners);
+    notify();
   });
   internals.set(drawing, {
     writeShapes(input) {
@@ -1372,6 +1398,9 @@ export function attachDrawingToStore(
       } finally {
         writing = false;
       }
+      const selected = selectedIds;
+      pruneSelection();
+      notifyWrite(Object.keys(changes), selectedIds !== selected);
       return all;
     },
     onWrite(listener) {
