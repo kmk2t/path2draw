@@ -5,9 +5,9 @@ type Mapping = Pick<Drawing, "pointOf" | "width" | "height">;
 const drawings = new WeakMap<HTMLCanvasElement, Mapping>();
 
 /**
- * Lets paperBox read the paper from the drawing itself. The box of `.p2d-app-paper` is rounded to
- * the layout unit of the browser (1/64 px; 1/60 px in Firefox), so a pointer placed from it lands
- * a little beside the point that the drawing maps it to when the paper does not sit on whole pixels.
+ * The box of `.p2d-app-paper` is rounded to the layout unit of the browser (1/64 px; 1/60 px in
+ * Firefox), so a pointer placed from it lands a little beside the point that the drawing maps it to
+ * when the paper does not sit on whole pixels.
  */
 export function measurePaperWith(canvas: HTMLCanvasElement, drawing: Mapping): void {
   drawings.set(canvas, drawing);

@@ -200,8 +200,6 @@ describe.runIf(server.browser === "chromium")("fingers of a touch screen on the 
       Math.max(...rowAcrossTheLine(y).filter((_, i) => i % 4 === 3));
     expect(alphaAround(onDesk - 10)).toBe(0);
     expect(alphaAround(start.bottom + 10)).toBe(0);
-    // The line is thinner than 2 px on this paper, so how dark one pixel of it is depends on where
-    // the line falls between pixels; the ink across it does not
     const inkAcross = (y: number) => {
       const data = rowAcrossTheLine(y);
       let ink = 0;
