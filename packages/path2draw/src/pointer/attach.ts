@@ -471,10 +471,6 @@ function selectionOf(shapes: readonly ShapeData[]): ShapeSelection {
   });
 }
 
-/**
- * A copy of a `ShapeData` as a shape of the scene with the id `id`, checked as saved data is;
- * `undefined` if it is broken, has another id, or is not path data (a `"stroke"`).
- */
 function shapeToWrite(id: ShapeId, value: unknown): PathShape | undefined {
   let shape: PathShape;
   try {
@@ -697,12 +693,7 @@ export function attachDrawingToStore(
     }
   };
   const writeListeners = new Set<(change: DrawingChange) => void>();
-  /**
-   * Calls the listeners of `onWrite` with what a write changed: the shapes `ids`, and the selection
-   * if the write took a selected shape away. Marks only that as told, so what else changed still
-   * goes to `onChange` (a write while a tool ends, before `onChange` is called).
-   */
-  const notifyWrite = (ids: readonly ShapeId[], selectionChanged: boolean): void => {
+  const publishOnlyWritten = (ids: readonly ShapeId[], selectionChanged: boolean): void => {
     const { byId } = currentShapes();
     const published = new Map(publishedShapes);
     const shapes: Record<string, ShapeData | null> = {};
@@ -1400,7 +1391,7 @@ export function attachDrawingToStore(
       }
       const selected = selectedIds;
       pruneSelection();
-      notifyWrite(Object.keys(changes), selectedIds !== selected);
+      publishOnlyWritten(Object.keys(changes), selectedIds !== selected);
       return all;
     },
     onWrite(listener) {

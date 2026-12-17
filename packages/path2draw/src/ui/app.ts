@@ -259,9 +259,7 @@ function createDeferredDrawing(
   let pendingLineWidth = initialLineWidth;
   type Listener = (change: DrawingChange) => void;
   type Subscribe = (drawing: Drawing, listener: Listener) => () => void;
-  /** The listeners given before the drawing is made, and how each subscribes to it. */
   const waiting = new Map<Listener, Subscribe>();
-  /** The functions that stop the listeners of `waiting`, once the drawing is made. */
   const stops = new Map<Listener, () => void>();
   const later =
     (subscribe: Subscribe) =>

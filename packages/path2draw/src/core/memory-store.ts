@@ -174,9 +174,9 @@ export function createSceneStore(
       };
       for (const list of [undone, redone]) list.splice(0, list.length, ...list.map(write));
       const before = scene;
+      const stepChangedNothing = step?.before === before;
       scene = write(scene);
-      // An open step that has changed nothing yet stays one that commits no undo step
-      if (step) step.before = step.before === before ? scene : write(step.before);
+      if (step) step.before = stepChangedNothing ? scene : write(step.before);
       if (scene !== before) emit();
     },
     onChange(listener) {
