@@ -4,6 +4,7 @@ import { COLOR_LIMIT, colorOfId, type Peer } from "./peers.ts";
 
 interface Ink {
   readonly color: string;
+  readonly tag: string;
   readonly text: string;
 }
 
@@ -39,7 +40,11 @@ function inkOf(color: string): Ink | null {
           const over = (channel: number) => channel * alpha + 255 * (1 - alpha);
           const light =
             0.2126 * linear(over(r)) + 0.7152 * linear(over(g)) + 0.0722 * linear(over(b));
-          ink = { color, text: light < 0.179 ? "#fff" : "#000" };
+          ink = {
+            color,
+            tag: a === 255 ? color : `rgb(${over(r)} ${over(g)} ${over(b)})`,
+            text: light < 0.179 ? "#fff" : "#000",
+          };
         }
       }
     }
@@ -52,7 +57,7 @@ const inkOfPeer = (peer: Peer): Ink => {
   const own = peer.color === undefined ? null : inkOf(peer.color);
   if (own) return own;
   const color = colorOfId(peer.id);
-  return inkOf(color) ?? { color, text: "#fff" };
+  return inkOf(color) ?? { color, tag: color, text: "#fff" };
 };
 
 interface Outline {
@@ -83,19 +88,35 @@ function tag(
   x: number,
   y: number,
   unitsPerPixel: number,
+  drawing: Drawing,
+  cursor = false,
 ) {
+  const { a, d, e, f } = ctx.getTransform();
+  const left = Math.max(0, -e / a);
+  const top = Math.max(0, -f / d);
+  const right = Math.min(drawing.width, (ctx.canvas.width - e) / a);
+  const bottom = Math.min(drawing.height, (ctx.canvas.height - f) / d);
+  const available = (right - left) / unitsPerPixel;
+  if (available <= 10 || x < left || x > right || y < top || y > bottom) return;
+
   ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(unitsPerPixel, unitsPerPixel);
   ctx.font = FONT;
   ctx.textBaseline = "middle";
-  const width = ctx.measureText(name).width + 10;
-  ctx.fillStyle = ink.color;
+  const width = Math.min(ctx.measureText(name).width + 10, available);
+  const maxX = right - width * unitsPerPixel;
+  const maxY = bottom - 18 * unitsPerPixel;
+  const beside = x + 10 * unitsPerPixel;
+  const below = y + 16 * unitsPerPixel;
+  const tagX = cursor ? (beside <= maxX ? beside : x - (width + 4) * unitsPerPixel) : x;
+  const tagY = cursor && below <= maxY ? below : y - 20 * unitsPerPixel;
+  ctx.translate(Math.max(left, Math.min(maxX, tagX)), Math.max(top, Math.min(maxY, tagY)));
+  ctx.scale(unitsPerPixel, unitsPerPixel);
+  ctx.fillStyle = ink.tag;
   ctx.beginPath();
   ctx.roundRect(0, 0, width, 18, 4);
   ctx.fill();
   ctx.fillStyle = ink.text;
-  ctx.fillText(name, 5, 9.5);
+  ctx.fillText(name, 5, 9.5, width - 10);
   ctx.restore();
 }
 
@@ -128,10 +149,9 @@ export function paintPeers(
         top = Math.min(top, bounds.y);
       }
     }
-    if (peer.name && Number.isFinite(left))
-      tags.push([ink, peer.name, left, Math.max(top - 20 * unitsPerPixel, 0)]);
+    if (peer.name && Number.isFinite(left)) tags.push([ink, peer.name, left, top]);
   }
-  for (const [ink, name, x, y] of tags) tag(ctx, ink, name, x, y, unitsPerPixel);
+  for (const [ink, name, x, y] of tags) tag(ctx, ink, name, x, y, unitsPerPixel, drawing);
   for (const [{ cursor, name }, ink] of cursors) {
     if (!cursor) continue;
     arrow ??= new Path2D(ARROW_D);
@@ -144,14 +164,6 @@ export function paintPeers(
     ctx.fillStyle = ink.color;
     ctx.fill(arrow);
     ctx.restore();
-    if (name)
-      tag(
-        ctx,
-        ink,
-        name,
-        cursor.x + 10 * unitsPerPixel,
-        cursor.y + 16 * unitsPerPixel,
-        unitsPerPixel,
-      );
+    if (name) tag(ctx, ink, name, cursor.x, cursor.y, unitsPerPixel, drawing, true);
   }
 }

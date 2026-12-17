@@ -63,9 +63,8 @@
         <p class="lead">
           Two copies of one drawing, as two people would have them: Ann draws in blue, Bo in orange. Each copy is in a
           room. When you lift the pen, the room hands the line to <code>send</code>, and the other one's
-          <code>receive</code> writes it. Here <code>send</code> gives it straight to the other copy; over a network it
-          would go through a WebSocket. Undo takes back only your own changes. The room also shows where the other one
-          points, and which lines they have selected.
+          <code>receive</code> writes it. This page connects its two copies directly. To connect separate tabs or devices,
+          pass the messages through a connection such as a WebSocket. Undo takes back only your own changes.
         </p>
         <p class="meta">
           <code>path2draw</code>
@@ -106,9 +105,9 @@
             <code>toBlob()</code> and <code>toJSON()</code> never have it.
           </li>
           <li>
-            Pick Move and select a line on one copy: the other one outlines it in your color and leaves it alone. Its
-            pen, erasers and Move skip that line until you select something else, or leave. A line you selected first
-            stays yours.
+            Pick Move and select a line on one copy. The other copy outlines it in your color, and its Eraser and
+            Move skip it. To try the lock, erase the line from the other copy, then tap a blank spot with Move on the
+            first copy and try erasing again. A line you selected first stays yours.
           </li>
           <li>
             <code>createRoom</code> sends where you are in <code>join</code>, <code>edit</code> and

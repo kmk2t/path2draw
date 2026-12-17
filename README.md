@@ -35,7 +35,7 @@ The package exports only these three import paths. React, Vue, Svelte and SSR fr
 
 ## Draw together
 
-`createRoom` of `path2draw/room` puts a drawing in a room, so that people who draw on copies of the same drawing get each other's changes. Each change you finish (a line when you lift the pen, a move, an undo) goes to your `send` as one message of plain JSON, and `receive` writes the changes of the others. So do where your pointer is and which shapes you have selected, so that the others see your cursor and your selection. What `receive` writes is not sent again and is not in your undo: undo takes back only your own changes. Two drawings on one page, each one's `send` given to the other's `receive`:
+`createRoom` of `path2draw/room` puts a drawing in a room, so that people who draw on copies of the same drawing get each other's changes. Each change you finish (a line when you lift the pen, a move, an undo) goes to your `send` as one message of plain JSON, and `receive` writes the changes of the others. The room also sends your cursor position and selected shape IDs so others can see your cursor and selection. Only your own edits go into your undo history and out through `send`. Two drawings on one page, each one's `send` given to the other's `receive`:
 
 ```ts
 import { draw, penTool } from "path2draw";
@@ -54,7 +54,9 @@ The room has no connection of its own. Between two computers, give `send` and `r
 const socket = new WebSocket("wss://example.com/rooms/42");
 const room = createRoom(drawing, {
   id: crypto.randomUUID(),
-  send: (message) => socket.send(JSON.stringify(message)),
+  send: (message) => {
+    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+  },
 });
 socket.addEventListener("open", () => room.join());
 socket.addEventListener("message", (event) => room.receive(JSON.parse(event.data)));

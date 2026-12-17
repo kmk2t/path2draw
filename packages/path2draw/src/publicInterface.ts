@@ -2435,10 +2435,10 @@ export interface Room {
    * (an `"edit"` too) sets what the room knows of that member, and a `"join"` is answered with one
    * `"move"` of yours. See {@link createRoom} for what is shown of the others.
    *
-   * What comes from the network can be passed as it is: the message is checked, and a cast is safe
-   * (`room.receive(JSON.parse(text) as RoomMessage)`). It never throws. A message with your own id
-   * changes nothing, so a server may send your own messages back to you. After
-   * {@link Room.destroy} it does nothing.
+   * Parse JSON before passing it to `receive`: the room checks the decoded value
+   * (`room.receive(JSON.parse(text) as RoomMessage)`). If your `send` callback throws while
+   * answering a join, the error propagates to the caller. A message with your own id changes
+   * nothing. After {@link Room.destroy} it does nothing.
    *
    * @param message A message as the `send` of another room got it.
    * @returns `true` if the message was taken: an `"edit"` whose shapes were all written (or were
