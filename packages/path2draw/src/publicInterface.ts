@@ -92,9 +92,9 @@ export interface ZoomGesturesOptions {
   max?: number;
   /**
    * Under `moveTool` or `editTool`, two fingers that both go down inside the frame of the
-   * selected shape resize the shape instead of zooming: it grows and shrinks around the point
-   * between them, as one undo step written when a finger lifts. `false` makes two fingers always
-   * zoom. Default `true`
+   * selection resize the selected shapes instead of zooming: they grow and shrink around the
+   * point between the fingers, as one undo step written when a finger lifts. `false` makes two
+   * fingers always zoom. Default `true`
    */
   pinchResizesSelection?: boolean;
 }
@@ -122,8 +122,8 @@ export interface ZoomGestures {
  *   only while the pointer is over the canvas or the canvas has focus.
  * - Two fingers pinch to zoom and move to scroll. A line the first finger started is cancelled,
  *   so nothing of it stays. A pen draws as usual.
- * - Under `moveTool` or `editTool`, two fingers inside the frame of the selected shape resize
- *   the shape instead (see `pinchResizesSelection`).
+ * - Under `moveTool` or `editTool`, two fingers inside the frame of the selection resize the
+ *   selected shapes instead (see `pinchResizesSelection`).
  *
  * Without them `drawing.changeCanvas` still works, and the page has none of this code.
  *
@@ -1110,8 +1110,8 @@ export interface EditToolOptions {
  * (22 for touch), whatever the size the canvas is shown at.
  *
  * The tool edits one shape at a time: a press selects the pressed shape alone. While several
- * shapes are selected (with {@link Drawing.select}), it draws one frame around them and shows no
- * handles, until a press selects one.
+ * shapes are selected (with {@link Drawing.select} or {@link moveTool}), it draws one frame around
+ * them and shows no handles, until a press selects one.
  *
  * @param options The options of the tool (see {@link EditToolOptions}). All of them are optional.
  * @returns A {@link Tool} to assign to {@link Drawing.tool}
@@ -1189,29 +1189,39 @@ export interface MoveToolOptions {
    */
   frame?: string | false;
   /**
-   * `false` leaves out the handles at the corners of the selected shape that resize it, and the
+   * `false` leaves out the handles at the corners of the selection that resize it, and the
    * two-finger resize of `zoomGestures`. Default `true`
    */
   resize?: boolean;
 }
 /**
- * Selects the topmost shape under the pointer and moves it. The move is one undo step, written on
- * release.
+ * Selects the topmost shape under the pointer and moves it; with several shapes selected, it
+ * moves and resizes them together. A move is one undo step, written on release.
  *
  * @remarks
- * A press on a shape selects it alone ({@link Drawing.selection}), and a press on nothing clears
- * the selection. A hidden or locked shape is never selected. The `transform` of a shape in
- * {@link Drawing.shapes} tells where it is now; while the shape is dragged, only
- * {@link Drawing.selection} has it where it is drawn (see {@link ShapeSelection}). The selected
- * shape has a dashed frame around it; while several shapes are selected (with
- * {@link Drawing.select}), one frame goes around them all, without handles, until a press selects
- * one.
+ * What a press selects ({@link Drawing.selection}):
  *
- * The selected shape has a square handle at each corner of its frame. Dragging one resizes the
- * shape with the opposite corner in place, keeping its proportions; the line width grows and
- * shrinks with it. It is one undo step, written on release, and the shape stays at least 4 CSS
+ * - A press on a shape selects it alone. With Shift held down, it adds the shape to the selection,
+ *   or takes it out if it is in it.
+ * - A press on one of several selected shapes keeps them all selected, so that a drag moves them
+ *   together; let go without a drag and that shape alone is selected.
+ * - A drag that starts on nothing draws a dashed box, and on release selects the shapes whose
+ *   bounding box (as {@link ShapeSelection.bounds} works it out) the box touches; with Shift, it
+ *   adds them to the selection. A press on nothing, without a drag, clears the selection.
+ * - A hidden or locked shape is never selected.
+ *
+ * The `transform` of a shape in {@link Drawing.shapes} tells where it is now; while the shapes are
+ * dragged, only {@link Drawing.selection} has them where they are drawn (see
+ * {@link ShapeSelection}). The selection has a dashed frame around it: around the one shape, or
+ * one frame, with its sides along the axes, around all of the selected shapes. A drag moves every
+ * selected shape by the same amount.
+ *
+ * The frame has a square handle at each corner. Dragging one resizes the selected shapes together
+ * with the opposite corner in place, keeping their proportions; the line widths grow and shrink
+ * with them. A move or a resize of several shapes is one undo step, written on release, and
+ * {@link Drawing.onChange} gets all of them in one call. The selection stays at least 4 CSS
  * pixels on screen. The handles are 8 CSS pixels and are grabbed within 12 (22 for touch); on a
- * shape smaller than 24 pixels they sit outside the frame, so that the shape can still be moved.
+ * selection smaller than 24 pixels they sit outside the frame, so that it can still be moved.
  *
  * @param options The options of the tool (see {@link MoveToolOptions}). All of them are optional.
  * @returns A {@link Tool} to assign to {@link Drawing.tool}
@@ -1443,6 +1453,10 @@ export interface Labels {
   readonly zoomOut: string;
   /** The name of the button that shows the zoom as a percentage and puts it back to 100%. */
   readonly resetZoom: string;
+  /** The title of the details while several shapes are selected. `{count}` is how many there are. */
+  readonly shapesSelected: string;
+  /** What a field of the details shows while the selected shapes do not share its value. */
+  readonly mixed: string;
   /** The name of the line color of the selected shape, in the details under the list of shapes. */
   readonly lineColor: string;
   /** The name of the fill color of the selected shape. */
@@ -1683,23 +1697,29 @@ export interface ExportedFile {
  * The options of {@link mountDrawingApp}. Every part is on by default, and every option is optional.
  *
  * @remarks
+ * Selection. The move tool and the list of shapes select one shape or several (see
+ * {@link moveTool}). What the toolbar (color, fill, width) and the keys do to the selected shape,
+ * they do to every selected shape, as one step of Undo.
+ *
  * Keys. By default they are heard while the focus is in the app, so the keys of the rest of the
  * page stay as they are; the app takes the focus when you start drawing. `shortcuts: "window"` hears
  * them on the whole page. `Ctrl` below is `Cmd` on a Mac.
  *
  * - Ctrl + Z: Undo. Ctrl + Shift + Z, Ctrl + Y: Redo.
- * - Delete, Backspace: remove the selected shape.
+ * - Delete, Backspace: remove the selected shapes, as one step of Undo.
+ * - Ctrl + A: select every shape that can be selected, with the move tool (nothing in an app
+ *   without `move`).
  * - Escape: end the line being drawn; with none, clear the selection, close the sheet of shapes or,
  *   in a dialog, cancel. Enter (on the canvas or the page): end the line being drawn.
  * - P, L, R, Shift + R, O: Pen, Line, Rect, Rounded rect, Ellipse. E, Shift + E, V, A: Eraser, Part
  *   eraser, Move, Edit. The keys of the tools change the face of a slot as well.
  * - `+` or `=`, `-`, `0`: zoom in, zoom out (1.25 times each), back to 100% with the paper where
  *   it started.
- * - `]`, `[`: the selected shape 1.1 times bigger, smaller (around its center). Each press is one
- *   step of Undo.
- * - Arrow keys (Shift: 10 times as far): the selected shape moves 1 unit; with nothing selected,
- *   the view scrolls 50px while it is zoomed in or the paper is bigger than the room (otherwise
- *   the page scrolls). They stop at the edges of the paper.
+ * - `]`, `[`: the selected shapes 1.1 times bigger, smaller (together, around the center of the
+ *   selection). Each press is one step of Undo.
+ * - Arrow keys (Shift: 10 times as far): the selected shapes move 1 unit, as one step of Undo;
+ *   with nothing selected, the view scrolls 50px while it is zoomed in or the paper is bigger
+ *   than the room (otherwise the page scrolls). They stop at the edges of the paper.
  * - PageUp, PageDown, Home, End: scroll vertically while the app shows part of a long or big
  *   drawing (see `fit` and `scrollBeyond`), as far as the top and the bottom of the paper.
  *
@@ -1709,8 +1729,9 @@ export interface ExportedFile {
  * still presses it). Escape ends a line that is being drawn wherever the focus is. Without `move`
  * and `edit`, Delete and Escape do nothing for a selection; without `undo`, Ctrl + Z does nothing;
  * `zoom: false` leaves out `+`, `-` and `0`. In the list of shapes, ↑ and ↓ move the focus,
- * Alt + ↑ and Alt + ↓ move the shape, Enter and Space select it, Delete removes it, H hides it and
- * L locks it. In the path data of the selected shape, Ctrl + Enter applies it and Escape puts it
+ * Alt + ↑ and Alt + ↓ move the shape, Enter and Space select it (with Shift, the rows from the
+ * last selected one to it; with Ctrl, it is added to the selection or taken out), Delete removes
+ * it, H hides it and L locks it. In the path data of the selected shape, Ctrl + Enter applies it and Escape puts it
  * back.
  *
  * Theming and CSS contract. The app's styles live in the cascade layer `@layer path2draw-ui`, so
@@ -1846,13 +1867,17 @@ export interface DrawingAppOptions {
    *
    * @remarks
    * The list shows each shape with a name, and lets you select, reorder, hide, lock and remove it.
+   * A press on a row selects that shape; with Shift held down it selects the rows from the last
+   * pressed one to it, and with Ctrl (Cmd on a Mac) it adds the row to the selection or takes it
+   * out. Every selected row is marked. The buttons and the keys of a row (hide, lock, remove,
+   * reorder) work on the shape of that row alone.
    * On a narrow container it opens as a sheet from the bottom.
    */
   layers?: boolean;
   /**
    * False leaves out the zoom bar, the keys that zoom (`+`, `-`, `0`) and the gestures (pinch,
    * Ctrl or ⌘ + wheel, moving the paper with two fingers). The paper then stays where it is. The
-   * keys that resize and move the selected shape stay. The default is true.
+   * keys that resize and move the selected shapes stay. The default is true.
    *
    * @remarks
    * The canvas is the whole room of the app, with the paper on it like a sheet on a desk. Two
@@ -1882,6 +1907,12 @@ export interface DrawingAppOptions {
    *
    * @remarks
    * Nothing selected: the details are not shown. Each change is one step of Undo.
+   *
+   * Several shapes selected: a title says how many, and the details are the line color, the fill
+   * color, the width and the opacity. A value the shapes do not share shows as **Mixed**. A
+   * change is written to every selected shape, as one step of Undo. A **None** box is disabled
+   * while checking it would leave one of the shapes with neither a line nor a fill.
+   * The other parts (Style details, Position & size, Path data) show while one shape is selected.
    *
    * - A color (line and fill alike) is a **None** box, a swatch and a text field. The field takes
    *   any CSS color (`#e03131`, `rgb()`, `rgba()`, `hsl()`, a name), also one with an alpha, which
@@ -2165,7 +2196,7 @@ export interface DrawingApp {
  *   a popover with `role="menu"` of two `menuitem`s. Escape in a panel or a menu closes only that,
  *   gives the focus back to its button, and leaves a dialog around the app open.
  * - Every button that shows only an icon has an `aria-label`, and a `title` that names its key.
- *   Hide and Lock are `aria-pressed`; the row of the selected shape is `aria-current`; the button
+ *   Hide and Lock are `aria-pressed`; the rows of the selected shapes are `aria-current`; the button
  *   of the sheet has `aria-expanded` and `aria-controls`.
  * - The focus shows as a ring (`:focus-visible`). A button is 44px on a touch screen and 32px
  *   otherwise. The colors meet WCAG AA, light and dark. The list of shapes is `role="list"`.

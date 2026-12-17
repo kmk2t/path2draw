@@ -843,9 +843,9 @@ export function attachDrawingToStore(
   const envSharedByEveryDragAndOverlay = {
     store,
     hit,
-    select(id: ShapeId | null): void {
+    select(ids: readonly ShapeId[]): void {
       if (destroyed) return;
-      setSelectedIds(id === null ? [] : [id]);
+      setSelectedIds(ids);
       schedule();
       notify();
     },

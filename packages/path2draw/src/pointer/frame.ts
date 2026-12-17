@@ -1,5 +1,6 @@
 import { applyToPoint, IDENTITY, invert, type Matrix, scaleOf } from "../core/matrix.ts";
-import type { Scene, Shape, ShapeId } from "../core/types.ts";
+import type { SceneStore } from "../core/store.ts";
+import type { Patch, Scene, Shape, ShapeId } from "../core/types.ts";
 import { localBox, touchable } from "./hit.ts";
 import type { ToolEnv, ToolParts } from "./tool.ts";
 
@@ -16,6 +17,31 @@ export const selectedIn = (scene: Scene, env: Pick<ToolEnv, "selected">): Shape 
   const shape = shapeIn(scene, env.selected?.());
   return shape && touchable(shape) ? shape : undefined;
 };
+
+/**
+ * The selected shapes that a tool can touch, in the order of the selection. Without
+ * `env.selection`, the shape of `env.selected`.
+ */
+export function selectedShapesIn(
+  scene: Scene,
+  env: Pick<ToolEnv, "selected" | "selection">,
+): Shape[] {
+  const ids = env.selection?.() ?? [env.selected?.()];
+  return ids.flatMap((id) => {
+    const shape = shapeIn(scene, id);
+    return shape && touchable(shape) ? [shape] : [];
+  });
+}
+
+/** Writes the patches of the shapes that are still in the drawing as one undo step. */
+export function writeExisting(store: SceneStore, patches: readonly Patch[]): void {
+  const { shapes } = store.getScene();
+  const kept = patches.filter((patch) => patch.op === "update" && Object.hasOwn(shapes, patch.id));
+  if (kept.length === 0) return;
+  const step = store.beginStep();
+  store.apply(kept);
+  step.commit();
+}
 
 export const scaledAround = (matrix: Matrix, factor: number, x: number, y: number): Matrix => {
   const [a, b, c, d, e, f] = matrix;
@@ -56,6 +82,34 @@ export function selectionBoxOf(shape: Shape, unitsPerCssPx: number): SelectionBo
   };
 }
 
+/**
+ * The box of the frame around the shapes: around the one shape in its own coordinates, or one box,
+ * with its sides along the axes, around several.
+ */
+export function selectionBoxOfShapes(
+  shapes: readonly Shape[],
+  unitsPerCssPx: number,
+): SelectionBox | null {
+  const [only] = shapes;
+  if (shapes.length === 1 && only) return selectionBoxOf(only, unitsPerCssPx);
+  const corners = shapes.flatMap((shape) => {
+    const box = selectionBoxOf(shape, unitsPerCssPx);
+    return box ? cornersOf(box, 0) : [];
+  });
+  if (corners.length === 0) return null;
+  const xs = corners.map(([x]) => x);
+  const ys = corners.map(([, y]) => y);
+  return {
+    matrix: IDENTITY,
+    scale: 1,
+    minX: Math.min(...xs),
+    minY: Math.min(...ys),
+    maxX: Math.max(...xs),
+    maxY: Math.max(...ys),
+    gap: FRAME_GAP_CSS_PX * unitsPerCssPx,
+  };
+}
+
 const SMALLEST_RESIZED_SIDE_CSS_PX = 4;
 
 export function smallestFactor(box: SelectionBox, unitsPerCssPx: number): number {
@@ -91,68 +145,53 @@ export const toolResizesWithTwoFingers = (tool: unknown): boolean =>
 
 type OverlayArguments = Parameters<NonNullable<ToolParts["overlay"]>>;
 
-/** One frame, with its sides along the axes, around several selected shapes. */
-function strokeFrameAroundShapes(
+/** A dashed rectangle in the units of the context, such as the box of a drag that selects. */
+export function strokeDashedRect(
   ctx: OverlayArguments[0],
-  shapes: readonly Shape[],
   unitsPerCssPx: number,
   color: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
 ): void {
-  let minX = Number.POSITIVE_INFINITY;
-  let minY = Number.POSITIVE_INFINITY;
-  let maxX = Number.NEGATIVE_INFINITY;
-  let maxY = Number.NEGATIVE_INFINITY;
-  for (const shape of shapes) {
-    const box = selectionBoxOf(shape, unitsPerCssPx);
-    if (!box) continue;
-    for (const [x, y] of cornersOf(box, 0)) {
-      minX = Math.min(minX, x);
-      minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x);
-      maxY = Math.max(maxY, y);
-    }
-  }
-  if (!(minX <= maxX && minY <= maxY)) return;
-  const gap = FRAME_GAP_CSS_PX * unitsPerCssPx;
   const dash = FRAME_DASH_CSS_PX * unitsPerCssPx;
   ctx.save();
   ctx.strokeStyle = color;
   ctx.lineWidth = FRAME_LINE_WIDTH_CSS_PX * unitsPerCssPx;
   ctx.setLineDash([dash, dash]);
-  ctx.strokeRect(minX - gap, minY - gap, maxX - minX + gap * 2, maxY - minY + gap * 2);
+  ctx.strokeRect(x, y, width, height);
   ctx.restore();
 }
 
+export interface FramedSelection {
+  /** The selected shapes that a tool can touch */
+  readonly shapes: readonly Shape[];
+  readonly box: SelectionBox;
+}
+
 /**
- * Draws the dashed frame around the selection, and returns the selected shape while one shape
- * alone is selected (the shape its handles go on).
+ * Draws the dashed frame around the selection (around the one shape, or one frame around several)
+ * unless `color` is `false`, and returns the shapes and the box of the frame.
  */
-export function strokeFrameAroundSelectedShape(
+export function strokeFrameAroundSelection(
   ctx: OverlayArguments[0],
   scene: OverlayArguments[1],
   env: OverlayArguments[2],
-  color: string,
-): Shape | undefined {
-  const several = (env.selection?.() ?? []).flatMap((id) => {
-    const shape = shapeIn(scene, id);
-    return shape && touchable(shape) ? [shape] : [];
-  });
-  if (several.length > 1) {
-    strokeFrameAroundShapes(ctx, several, env.unitsPerPixel?.() ?? 1, color);
-    return undefined;
-  }
-  const selected = selectedIn(scene, env);
-  const box = selected && selectionBoxOf(selected, env.unitsPerPixel?.() ?? 1);
-  if (box) {
-    const unitsPerShapeCssPx = (env.unitsPerPixel?.() ?? 1) / box.scale;
-    const dash = FRAME_DASH_CSS_PX * unitsPerShapeCssPx;
+  color: string | false,
+): FramedSelection | undefined {
+  const shapes = selectedShapesIn(scene, env);
+  const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
+  const box = selectionBoxOfShapes(shapes, unitsPerCssPx);
+  if (!box) return undefined;
+  if (color !== false) {
     const { gap } = box;
     ctx.save();
     ctx.transform(...box.matrix);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = FRAME_LINE_WIDTH_CSS_PX * unitsPerShapeCssPx;
-    ctx.setLineDash([dash, dash]);
-    ctx.strokeRect(
+    strokeDashedRect(
+      ctx,
+      unitsPerCssPx / box.scale,
+      color,
       box.minX - gap,
       box.minY - gap,
       box.maxX - box.minX + gap * 2,
@@ -160,5 +199,5 @@ export function strokeFrameAroundSelectedShape(
     );
     ctx.restore();
   }
-  return selected;
+  return { shapes, box };
 }

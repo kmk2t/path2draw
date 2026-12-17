@@ -2,6 +2,7 @@ import {
   type DrawingData,
   type DrawOptions,
   draw,
+  editTool,
   eraserTool,
   isValidationError,
   moveTool,
@@ -264,7 +265,7 @@ describe("drawing.toJSON", () => {
 
   it("a press that no tool takes is not a drag: active stays false", () => {
     const b = blank();
-    b.drawing.tool = moveTool();
+    b.drawing.tool = editTool();
     b.fire("pointerdown", EMPTY_PLACE);
     expect(b.drawing.active).toBe(false);
     b.fire("pointerup", EMPTY_PLACE);

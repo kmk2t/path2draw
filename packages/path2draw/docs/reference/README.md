@@ -30,9 +30,9 @@ Types: [`AppTool`](path2draw-ui.md#apptool), [`DrawingApp`](path2draw-ui.md#draw
 | Page                                                   | Minified | Gzip  |
 | ------------------------------------------------------ | -------- | ----- |
 | `draw`, `penTool`, `eraserTool`                        | 61 kB    | 23 kB |
-| All seven tools                                        | 78 kB    | 30 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 199 kB   | 67 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 205 kB   | 69 kB |
+| All seven tools                                        | 79 kB    | 30 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 201 kB   | 68 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 207 kB   | 70 kB |
 
 <!-- /generated:size-pages -->
 
@@ -44,8 +44,8 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | -------------- | ----------------------------------------------- | ------- |
 | `lineTool`     | the pen and the eraser                          | +0.2 kB |
 | `polylineTool` | the pen and the eraser                          | +0.7 kB |
-| `zoomGestures` | the pen and the eraser                          | +1.6 kB |
-| `editTool`     | the pen, the eraser, `moveTool` and `shapeTool` | +3.7 kB |
+| `zoomGestures` | the pen and the eraser                          | +1.8 kB |
+| `editTool`     | the pen, the eraser, `moveTool` and `shapeTool` | +3.8 kB |
 
 <!-- /generated:size-tools -->
 
