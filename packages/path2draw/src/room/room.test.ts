@@ -1,43 +1,17 @@
-import { describe, expect, it, vi } from "vitest";
-// colocation-ignore: a room writes through the internals of a drawing, which a fake drawing has to have
-import { internals } from "../pointer/internals.ts";
-import type {
-  Drawing,
-  DrawingChange,
-  RoomMessage,
-  RoomOptions,
-  ShapeChanges,
-  ShapeData,
-} from "../publicInterface.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Drawing, RoomMessage, RoomOptions, ShapeData } from "../publicInterface.ts";
+import { fakeDrawing, stubFrames } from "./fake-drawing.ts";
 import { createRoom } from "./room.ts";
+
+beforeEach(() => {
+  stubFrames();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const LINE: ShapeData = { id: "a", z: "a", d: "M0 0L10 10", style: { strokeStyle: "#111" } };
 const member = (id: string) => ({ id, cursor: null, selected: [] });
-
-function fakeDrawing(written = true) {
-  const listeners = new Set<(change: DrawingChange) => void>();
-  const drawing = {
-    onChange(listener: (change: DrawingChange) => void) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  } as unknown as Drawing;
-  const writes: ShapeChanges[] = [];
-  internals.set(drawing, {
-    writeShapes(changes) {
-      writes.push(changes);
-      return written;
-    },
-    onWrite: () => () => {},
-    freezeShapes: () => {},
-    frozenShapes: () => new Set(),
-    onFreeze: () => () => {},
-  });
-  const change = (shapes: ShapeChanges, more: Partial<DrawingChange> = {}) => {
-    for (const listener of listeners) listener({ shapes, selection: false, view: false, ...more });
-  };
-  return { drawing, writes, change, listening: () => listeners.size };
-}
 
 function setup(options: Partial<RoomOptions> = {}, written = true) {
   const fake = fakeDrawing(written);

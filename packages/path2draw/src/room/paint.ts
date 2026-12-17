@@ -1,0 +1,157 @@
+import { drawnShape } from "../pointer/internals.ts";
+import type { Drawing, ShapeData } from "../publicInterface.ts";
+import { COLOR_LIMIT, colorOfId, type Peer } from "./peers.ts";
+
+interface Ink {
+  readonly color: string;
+  readonly text: string;
+}
+
+const inks = new Map<string, Ink | null>();
+let probe: CanvasRenderingContext2D | null | undefined;
+
+const linear = (channel: number): number => {
+  const value = channel / 255;
+  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+};
+
+function inkOf(color: string): Ink | null {
+  const known = inks.get(color);
+  if (known !== undefined) return known;
+  if (inks.size > 200) inks.clear();
+  let ink: Ink | null = null;
+  if (color.length <= COLOR_LIMIT) {
+    probe ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    const context = probe;
+    if (context) {
+      // A value that is not a color leaves what was there: it shows when the start differs
+      const read = (start: string) => {
+        context.fillStyle = start;
+        context.fillStyle = color;
+        return context.fillStyle;
+      };
+      if (read("#010203") === read("#040506")) {
+        context.clearRect(0, 0, 1, 1);
+        context.fillRect(0, 0, 1, 1);
+        const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data;
+        if (a > 0) {
+          const alpha = a / 255;
+          const over = (channel: number) => channel * alpha + 255 * (1 - alpha);
+          const light =
+            0.2126 * linear(over(r)) + 0.7152 * linear(over(g)) + 0.0722 * linear(over(b));
+          ink = { color, text: light < 0.179 ? "#fff" : "#000" };
+        }
+      }
+    }
+  }
+  inks.set(color, ink);
+  return ink;
+}
+
+const inkOfPeer = (peer: Peer): Ink => {
+  const own = peer.color === undefined ? null : inkOf(peer.color);
+  if (own) return own;
+  const color = colorOfId(peer.id);
+  return inkOf(color) ?? { color, text: "#fff" };
+};
+
+interface Outline {
+  readonly path: Path2D;
+  readonly bounds: { readonly x: number; readonly y: number } | null;
+}
+const outlines = new WeakMap<ShapeData, Outline>();
+
+function outlineOf(data: ShapeData): Outline {
+  let outline = outlines.get(data);
+  if (!outline) {
+    const geometry = drawnShape(data);
+    outline = { path: new Path2D(geometry?.d ?? ""), bounds: geometry?.bounds ?? null };
+    outlines.set(data, outline);
+  }
+  return outline;
+}
+
+const FONT = "12px system-ui, sans-serif";
+const OUTLINE_WIDTH = 3;
+const ARROW_D = "M0 0L0 16L4 12.2L7 19L9.6 17.9L6.7 11.3L11.8 11.3Z";
+let arrow: Path2D | undefined;
+
+function tag(
+  ctx: CanvasRenderingContext2D,
+  ink: Ink,
+  name: string,
+  x: number,
+  y: number,
+  unitsPerPixel: number,
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(unitsPerPixel, unitsPerPixel);
+  ctx.font = FONT;
+  ctx.textBaseline = "middle";
+  const width = ctx.measureText(name).width + 10;
+  ctx.fillStyle = ink.color;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, width, 18, 4);
+  ctx.fill();
+  ctx.fillStyle = ink.text;
+  ctx.fillText(name, 5, 9.5);
+  ctx.restore();
+}
+
+export function paintPeers(
+  ctx: CanvasRenderingContext2D,
+  unitsPerPixel: number,
+  drawing: Drawing,
+  peers: Iterable<Peer>,
+): void {
+  const taken = new Set<string>();
+  const tags: [Ink, string, number, number][] = [];
+  const cursors: [Peer, Ink][] = [];
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  for (const peer of peers) {
+    const ink = inkOfPeer(peer);
+    if (peer.cursor) cursors.push([peer, ink]);
+    const ids = peer.selected.filter((id) => !taken.has(id));
+    for (const id of ids) taken.add(id);
+    let left = Number.POSITIVE_INFINITY;
+    let top = Number.POSITIVE_INFINITY;
+    ctx.strokeStyle = ink.color;
+    ctx.lineWidth = OUTLINE_WIDTH * unitsPerPixel;
+    for (const data of ids.length > 0 ? drawing.getByIds(ids) : []) {
+      if (data.hidden) continue;
+      const { path, bounds } = outlineOf(data);
+      ctx.stroke(path);
+      if (bounds) {
+        left = Math.min(left, bounds.x);
+        top = Math.min(top, bounds.y);
+      }
+    }
+    if (peer.name && Number.isFinite(left))
+      tags.push([ink, peer.name, left, Math.max(top - 20 * unitsPerPixel, 0)]);
+  }
+  for (const [ink, name, x, y] of tags) tag(ctx, ink, name, x, y, unitsPerPixel);
+  for (const [{ cursor, name }, ink] of cursors) {
+    if (!cursor) continue;
+    arrow ??= new Path2D(ARROW_D);
+    ctx.save();
+    ctx.translate(cursor.x, cursor.y);
+    ctx.scale(unitsPerPixel, unitsPerPixel);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#fff";
+    ctx.stroke(arrow);
+    ctx.fillStyle = ink.color;
+    ctx.fill(arrow);
+    ctx.restore();
+    if (name)
+      tag(
+        ctx,
+        ink,
+        name,
+        cursor.x + 10 * unitsPerPixel,
+        cursor.y + 16 * unitsPerPixel,
+        unitsPerPixel,
+      );
+  }
+}

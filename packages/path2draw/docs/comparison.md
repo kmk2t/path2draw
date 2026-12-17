@@ -34,5 +34,5 @@ How path2draw differs:
 
 - **Text, selecting several shapes with the pointer, and rotating a shape by hand.** A `transform` written with `drawing.update` can rotate a shape.
 - **Loading into a drawing that is already attached.** `data` is an option of `draw`: call `destroy()` and attach again.
-- **Sync** between pages or users. Only single-user local drawing and JSON snapshots (`drawing.toJSON()`) exist.
+- **A connection, or a merge, between pages or users.** `path2draw/room` passes each change on as a JSON message and shows the cursors and selections of the others, but it connects to nothing, does not merge two changes to one shape, and does not catch up someone who comes in later. Bring the connection, and a CRDT if you need one.
 - **A stable scene format.** Only what `drawing.toJSON()` saves is promised to stay readable ([`DrawingData`](reference/path2draw.md#drawingdata)); use it as an opaque value.

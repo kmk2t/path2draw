@@ -41,7 +41,7 @@ import type {
 } from "../publicInterface.ts";
 import { bitmapSize } from "./bitmap-size.ts";
 import { createHitTester, touchable } from "./hit.ts";
-import { internals } from "./internals.ts";
+import { internals, type Painter } from "./internals.ts";
 import { shapeGeometry } from "./shape-d.ts";
 import { shapeDataOf, shapeFromData } from "./shape-data.ts";
 import { ShapePaths } from "./shape-paths.ts";
@@ -695,6 +695,7 @@ export function attachDrawingToStore(
     }
   };
   const writeListeners = new Set<(change: DrawingChange) => void>();
+  const painters = new Set<Painter>();
   const freezeListeners = new Set<(change: DrawingChange) => void>();
   const listenerOf =
     (to: Set<(change: DrawingChange) => void>) =>
@@ -875,6 +876,9 @@ export function attachDrawingToStore(
         if (tool) toolFunction(tool).overlay?.(ctx, scene, envSharedByEveryDragAndOverlay);
       });
       if (options.afterDraw) paintPart(shapesStopAtTheEdge, () => options.afterDraw?.(ctx));
+      for (const painter of painters) {
+        paintPart(shapesStopAtTheEdge, () => painter(ctx, unitsPerPixel().x));
+      }
     } finally {
       ctx.restore();
     }
@@ -1356,6 +1360,7 @@ export function attachDrawingToStore(
       listeners.clear();
       writeListeners.clear();
       freezeListeners.clear();
+      painters.clear();
       attachedCanvases.delete(canvas);
       gestures?.destroy();
       tracker.destroy();
@@ -1426,6 +1431,15 @@ export function attachDrawingToStore(
     },
     frozenShapes: () => frozen,
     onFreeze: listenerOf(freezeListeners),
+    canvas,
+    onPaint(painter) {
+      if (destroyed) return () => {};
+      painters.add(painter);
+      schedule();
+      return () => {
+        painters.delete(painter);
+      };
+    },
   });
   const observer = new ResizeObserver(resize);
   // Safari throws on box: "device-pixel-content-box"

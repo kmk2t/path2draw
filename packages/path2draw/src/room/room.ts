@@ -1,5 +1,7 @@
-import { writeShapes } from "../pointer/internals.ts";
+import { canvasOf, freezeShapes, onPaint, onWrite, writeShapes } from "../pointer/internals.ts";
 import type { Drawing, Room, RoomMember, RoomMessage, RoomOptions } from "../publicInterface.ts";
+import { paintPeers } from "./paint.ts";
+import { type Peer, peerOf } from "./peers.ts";
 
 const inARoom = new WeakSet<Drawing>();
 
@@ -53,34 +55,134 @@ export function createRoom(drawing: Drawing, options: RoomOptions): Room {
     throw new Error("createRoom: the drawing is already in a room; destroy that room first");
   }
 
-  const me: RoomMember = Object.freeze({
-    id,
-    ...(name !== undefined && { name }),
-    ...(color !== undefined && { color }),
-    cursor: null,
-    selected: Object.freeze([]),
-  });
   let open = true;
+  let cursor: RoomMember["cursor"] = null;
+  let told = JSON.stringify([null, []]);
+  const peers = new Map<string, Peer>();
+  let frame = 0;
+  let repaint = false;
+
+  const meNow = (): RoomMember => {
+    const selected = Object.freeze([...drawing.selection.ids]);
+    told = JSON.stringify([cursor, selected]);
+    return Object.freeze({
+      id,
+      ...(name !== undefined && { name }),
+      ...(color !== undefined && { color }),
+      cursor,
+      selected,
+    });
+  };
+  const flush = (): void => {
+    frame = 0;
+    if (!open) return;
+    if (JSON.stringify([cursor, drawing.selection.ids]) !== told) {
+      send({ type: "move", member: meNow() });
+    }
+    if (repaint) {
+      repaint = false;
+      drawing.redraw();
+    }
+  };
+  const nextFrame = (): void => {
+    if (!frame && open) frame = requestAnimationFrame(flush);
+  };
+  const show = (): void => {
+    repaint = true;
+    nextFrame();
+  };
+
+  const freezeSelectedByPeers = (): void => {
+    const yours = new Set(drawing.selection.ids);
+    const ids = new Set<string>();
+    for (const peer of peers.values()) {
+      for (const shape of peer.selected) if (!yours.has(shape)) ids.add(shape);
+    }
+    freezeShapes(drawing, ids);
+  };
+  const forget = (): void => {
+    peers.clear();
+    freezeSelectedByPeers();
+    show();
+  };
+  const selectionChanged = (): void => {
+    freezeSelectedByPeers();
+    nextFrame();
+  };
+
+  const watchPointer = (): (() => void) => {
+    const canvas = canvasOf(drawing);
+    const move = (event: PointerEvent): void => {
+      const { x, y } = drawing.pointOf(event);
+      const on = x >= 0 && x <= drawing.width && y >= 0 && y <= drawing.height;
+      cursor = on ? Object.freeze({ x, y }) : null;
+      nextFrame();
+    };
+    const leave = (): void => {
+      cursor = null;
+      nextFrame();
+    };
+    canvas?.addEventListener("pointermove", move);
+    canvas?.addEventListener("pointerleave", leave);
+    return () => {
+      canvas?.removeEventListener("pointermove", move);
+      canvas?.removeEventListener("pointerleave", leave);
+    };
+  };
+
   const stopListening = drawing.onChange((change) => {
     if (Object.keys(change.shapes).length > 0) {
-      send({ type: "edit", member: me, shapes: change.shapes });
+      send({ type: "edit", member: meNow(), shapes: change.shapes });
     }
+    if (change.selection) selectionChanged();
   });
   inARoom.add(drawing);
+  const stops = [
+    stopListening,
+    onWrite(drawing, (change) => {
+      if (change.selection) selectionChanged();
+    }),
+    watchPointer(),
+    onPaint(drawing, (ctx, unitsPerPixel) =>
+      paintPeers(ctx, unitsPerPixel, drawing, peers.values()),
+    ),
+  ];
 
   return {
     receive(message: RoomMessage): boolean {
       if (!open || !isMessage(message)) return false;
-      if (senderId(message) === id || message.type !== "edit") return true;
-      return writeShapes(drawing, message.shapes);
+      if (senderId(message) === id) return true;
+      if (message.type === "leave") {
+        if (peers.delete(message.id)) {
+          freezeSelectedByPeers();
+          show();
+        }
+        return true;
+      }
+      if (message.member) {
+        const peer = peerOf(message.member);
+        if (peers.get(peer.id)?.signature !== peer.signature) {
+          peers.set(peer.id, peer);
+          freezeSelectedByPeers();
+          show();
+        }
+        if (message.type === "join") send({ type: "move", member: meNow() });
+      }
+      return message.type === "edit" ? writeShapes(drawing, message.shapes) : true;
     },
     join() {
-      if (open) send({ type: "join", member: me });
+      if (!open) return;
+      forget();
+      send({ type: "join", member: meNow() });
     },
     destroy() {
       if (!open) return;
       open = false;
-      stopListening();
+      for (const stop of stops) stop();
+      if (frame) cancelAnimationFrame(frame);
+      peers.clear();
+      freezeShapes(drawing, []);
+      drawing.redraw();
       inARoom.delete(drawing);
       send({ type: "leave", id });
     },

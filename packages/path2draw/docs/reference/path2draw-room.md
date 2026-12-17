@@ -55,6 +55,26 @@ What the room does with its drawing:
  `receive` wrote.
 - It writes what the others changed, when you give it their `"edit"` ([`Room.receive`](#roomreceive)): it
  is no undo step of yours, and it shows at once, also while you are drawing.
+- It tells the others where you are: your pointer over the drawing (in drawing units, `null`
+ while it is off the drawing) and the ids you have selected, in a `"move"` once a frame at
+ most and not for the values it last sent, and with each `"edit"` and `"join"`. It answers the
+ `"join"` of someone else with one `"move"`, and ignores messages with your own id.
+- It shows the others on your drawing, on the canvas only (not in `shapes`, `toJSON()`,
+ `toSVG()`, `toBlob()` or a download): each member's cursor as an arrow with the name beside
+ it, in the member's color, the same size at any zoom and only over the drawing; and an outline
+ in that color around the shapes the member has selected, with the name once above them.
+ A shape that two members have selected is outlined for the one the room heard of first. The
+ name is cut at 24 characters and drawn as text. A color that is not a CSS color is replaced
+ by one made from the id, and the name is drawn in black or white, whichever is read on the
+ color.
+- It keeps the shapes the others have selected from your tools and from `select`, as a locked
+ shape is: you cannot erase, move or edit them while someone else has them selected, and
+ `select` returns `false` for them. Shapes you had selected first stay yours, and the others
+ cannot take them. `update`, `remove`, `undo`, `redo` and `receive` still change them, and the
+ drawing, its `toJSON()` and its `onChange` do not tell that a shape is kept. It lets go
+ when the member selects other shapes, leaves (`"leave"`), or when you call
+ [`Room.join`](#roomjoin) or [`Room.destroy`](#roomdestroy). A member that was heard of is never dropped for
+ being quiet: only a `"leave"`, or [`Room.join`](#roomjoin), forgets it.
 
 What it leaves to you:
 
@@ -102,7 +122,8 @@ destroy(): void;
 ```
 
 Leaves the room: sends your `"leave"` and stops listening to the drawing, so that nothing more
-is sent or written. The drawing itself stays as it is, and can be put in a room again.
+is sent or written. The cursors and outlines of the others go from the drawing, and the shapes
+kept for them are let go. The drawing itself stays as it is, and can be put in a room again.
 
 #### `Room.join`
 
@@ -110,9 +131,11 @@ is sent or written. The drawing itself stays as it is, and can be put in a room 
 join(): void;
 ```
 
-Tells the others that you are in the room: sends a `"join"`. Call it when your connection
-opens, and again when it opens again. Your changes are sent, and those of the others written,
-whether you call it or not.
+Tells the others that you are in the room: first forgets the members it knew (their cursors
+and outlines go, and the shapes kept for them are let go), then sends a `"join"` with where
+you are. The others answer with a `"move"` each, so you get to know them again. Call it when
+your connection opens, and again when it opens again. Your changes are sent, and those of the
+others written, whether you call it or not.
 
 #### `Room.receive`
 
@@ -143,7 +166,9 @@ An `"edit"` is what another copy of the drawing changed, so it is written in ano
 - Each shape is checked as the shapes of [`DrawOptions.data`](path2draw.md#drawoptionsdata) are. A shape that is not
  valid is skipped, and the others are written.
 
-A `"join"`, a `"move"` and a `"leave"` are checked, and change nothing.
+A `"join"`, a `"move"` and a `"leave"` do not change the shapes. A message that has a `member`
+(an `"edit"` too) sets what the room knows of that member, and a `"join"` is answered with one
+`"move"` of yours. See [`createRoom`](#createroom) for what is shown of the others.
 
 What comes from the network can be passed as it is: the message is checked, and a cast is safe
 (`room.receive(JSON.parse(text) as RoomMessage)`). It never throws. A message with your own id
@@ -171,10 +196,10 @@ someone else in the ones it receives.
 | Member | Type | |
 | --- | --- | --- |
 | `color?` | `string` | The color of the member (a CSS color), as [`RoomOptions.color`](#roomoptions) gave it. Left out without one |
-| `cursor` | `{ readonly x: number; readonly y: number; } \| null` | Where the pointer of the member is, in drawing units. `null` while it is not on the drawing. A room does not follow the pointer yet: it always sends `null` |
+| `cursor` | `{ readonly x: number; readonly y: number; } \| null` | Where the pointer of the member is, in drawing units. `null` while it is not on the drawing. A room sends where the pointer of its own drawing is, and shows the cursor of each member it hears of at this place |
 | `id` | `string` | The id of the member: unique in the room. 1 to 64 characters |
 | `name?` | `string` | The name of the member, as [`RoomOptions.name`](#roomoptions) gave it. Left out without one |
-| `selected` | `readonly string[]` | The ids of the shapes the member has selected (the `ids` of [`Drawing.selection`](path2draw.md#drawingselection)). Empty while there are none. A room does not follow the selection yet: it always sends none |
+| `selected` | `readonly string[]` | The ids of the shapes the member has selected (the `ids` of [`Drawing.selection`](path2draw.md#drawingselection)). Empty while there are none. A room sends the selection of its own drawing, outlines these shapes on its drawing in the color of the member, and leaves them alone (see [`createRoom`](#createroom)) |
 
 ### `RoomMessage`
 
@@ -203,16 +228,20 @@ One message of a room: one thing that happened in it. Plain JSON, so it can be s
  as [`Drawing.onChange`](path2draw.md#drawingonchange) gets them. A room that receives it writes them in its drawing (see
  [`Room.receive`](#roomreceive)). An `"edit"` with no `member` is a change from somewhere else, such as a
  CRDT that merges the copies of the drawing.
-- `"join"`: the member came into the room, or came back.
+- `"join"`: the member came into the room, or came back. The ones who are there answer it with
+ a `"move"`, so the new member gets to know them.
 - `"move"`: the pointer or the selection of the member changed.
 - `"leave"`: the member with this id is gone.
 
-A room sends an `"edit"` for each change you make, a `"join"` from [`Room.join`](#roomjoin) and a
-`"leave"` from [`Room.destroy`](#roomdestroy). It sends no `"move"` yet.
+A room sends an `"edit"` for each change you make, a `"join"` from [`Room.join`](#roomjoin), a
+`"move"` when your pointer or your selection changes (once a frame at most, and not for the
+values it last sent), and a `"leave"` from [`Room.destroy`](#roomdestroy). An `"edit"` and a `"join"`
+carry where you are now.
 
-A room checks the form of each message it receives. It writes the shapes of an `"edit"`, and
-does nothing more with a `"join"`, a `"move"` or a `"leave"`: read them yourself to show who
-is in the room.
+A room checks the form of each message it receives. It writes the shapes of an `"edit"`. Every
+message that has a `member` also tells it who is in the room and where they are: it shows the
+cursor and the selection of each member, and a `"leave"` takes the member away (see
+[`createRoom`](#createroom)). A message with your own id changes nothing.
 
 ### `RoomOptions`
 

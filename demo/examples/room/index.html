@@ -7,7 +7,7 @@
     <title>Room · path2draw examples</title>
     <meta
       name="description"
-      content="Two copies of one drawing joined by createRoom of path2draw/room: what you draw on one shows on the other, and each keeps its own undo."
+      content="Two copies of one drawing joined by createRoom of path2draw/room: what you draw on one shows on the other, with the cursor and the selection of the other one, and each keeps its own undo."
     />
     <link
       rel="icon"
@@ -64,7 +64,8 @@
           Two copies of one drawing, as two people would have them: Ann draws in blue, Bo in orange. Each copy is in a
           room. When you lift the pen, the room hands the line to <code>send</code>, and the other one's
           <code>receive</code> writes it. Here <code>send</code> gives it straight to the other copy; over a network it
-          would go through a WebSocket. Undo takes back only your own changes.
+          would go through a WebSocket. Undo takes back only your own changes. The room also shows where the other one
+          points, and which lines they have selected.
         </p>
         <p class="meta">
           <code>path2draw</code>
@@ -98,6 +99,23 @@
           </div>
         </div>
         <p class="status" id="status" role="status">Draw on either copy: the other one gets each line when you lift the pen.</p>
+        <ul class="notes">
+          <li>
+            Move the pointer over one copy: the other one shows your cursor with your name, in your color. It is the
+            same size at any zoom, and it is drawn on the canvas only, so <code>toSVG()</code>,
+            <code>toBlob()</code> and <code>toJSON()</code> never have it.
+          </li>
+          <li>
+            Pick Move and select a line on one copy: the other one outlines it in your color and leaves it alone. Its
+            pen, erasers and Move skip that line until you select something else, or leave. A line you selected first
+            stays yours.
+          </li>
+          <li>
+            <code>createRoom</code> sends where you are in <code>join</code>, <code>edit</code> and
+            <code>move</code> messages, and shows who it hears of. It never forgets someone by time: a
+            <code>leave</code> message, or <code>join()</code> again, does.
+          </li>
+        </ul>
       </main>
     </div>
     <script type="module" src="./main.ts"></script>

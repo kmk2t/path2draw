@@ -1,4 +1,7 @@
-import type { Drawing, DrawingChange, ShapeChanges } from "../publicInterface.ts";
+import type { Bounds } from "../core/bounds.ts";
+import type { Drawing, DrawingChange, ShapeChanges, ShapeData } from "../publicInterface.ts";
+import { shapeGeometry } from "./shape-d.ts";
+import { shapeFromData } from "./shape-data.ts";
 
 /**
  * What the modules of this package reach in a drawing besides its public members. No entry of
@@ -15,6 +18,8 @@ export interface DrawingInternals {
   frozenShapes(): ReadonlySet<string>;
   /** See {@link onFreeze}. */
   onFreeze(listener: () => void): () => void;
+  readonly canvas: HTMLCanvasElement;
+  onPaint(painter: Painter): () => void;
 }
 
 /** The internals of each drawing `draw` made, and of the drawing `path2draw/ui` stands in with. */
@@ -67,4 +72,20 @@ export function frozenShapes(drawing: Drawing | undefined): ReadonlySet<string> 
  */
 export function onFreeze(drawing: Drawing, listener: () => void): () => void {
   return internals.get(drawing)?.onFreeze(listener) ?? (() => {});
+}
+
+export function canvasOf(drawing: Drawing): HTMLCanvasElement | undefined {
+  return internals.get(drawing)?.canvas;
+}
+
+export function drawnShape(
+  data: ShapeData,
+): { readonly d: string; readonly bounds: Readonly<Bounds> | null } | undefined {
+  return shapeGeometry(shapeFromData(data));
+}
+
+export type Painter = (ctx: CanvasRenderingContext2D, unitsPerPixel: number) => void;
+
+export function onPaint(drawing: Drawing, painter: Painter): () => void {
+  return internals.get(drawing)?.onPaint(painter) ?? (() => {});
 }

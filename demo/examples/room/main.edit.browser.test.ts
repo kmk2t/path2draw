@@ -63,7 +63,11 @@ describe("a room sends your changes as edits", () => {
     const [edit] = edits();
     expect(edit).toEqual({
       type: "edit",
-      member: { id: "me", cursor: null, selected: [] },
+      member: {
+        id: "me",
+        cursor: { x: expect.closeTo(300, 0), y: expect.closeTo(140, 0) },
+        selected: [],
+      },
       shapes: { [idsOf(b)[0] as string]: b.drawing.shapes[0] },
     });
   });

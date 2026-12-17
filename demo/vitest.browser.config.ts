@@ -15,6 +15,7 @@ const webkitAndFirefox = testsOf([
   "app-inspector",
   "app-keys",
   "app-zoom",
+  "room",
 ]);
 const webkitOnly = testsOf([
   "save-and-restore",
