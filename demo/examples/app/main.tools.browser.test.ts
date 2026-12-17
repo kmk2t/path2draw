@@ -171,7 +171,7 @@ describe("the line tool of the app", () => {
 describe("an ellipse and a rounded rectangle with the other tools", () => {
   const theAppFitsTheRoomThatTheFirstRowOfTheListMadeNarrower = frames;
 
-  function mount(shapeKey: KeyboardEventInit) {
+  async function mount(shapeKey: KeyboardEventInit) {
     const { app, canvas } = setup();
     const { width, height } = app.drawing;
     const at = ([x, y]: readonly [number, number]): [number, number] => [x / width, y / height];
@@ -187,6 +187,7 @@ describe("an ellipse and a rounded rectangle with the other tools", () => {
       [300, 250],
     ]);
     expect(app.drawing.shapes).toHaveLength(1);
+    await theAppFitsTheRoomThatTheFirstRowOfTheListMadeNarrower();
     const d = () => shapesOf(app.drawing.toJSON())[0]?.d as string;
     const moved = () => {
       const moved = app.drawing.shapes[0]?.transform;
@@ -208,8 +209,7 @@ describe("an ellipse and a rounded rectangle with the other tools", () => {
   for (const { name, shapeKey, edge, handleless } of SHAPES) {
     describe(name, () => {
       it("moves with the move tool, and its path data stays the same", async () => {
-        const { canvas, drag, d, d0, moved } = mount(shapeKey);
-        await theAppFitsTheRoomThatTheFirstRowOfTheListMadeNarrower();
+        const { canvas, drag, d, d0, moved } = await mount(shapeKey);
         key(canvas, { key: "v" });
         drag([
           [edge[0], edge[1]],
@@ -219,8 +219,8 @@ describe("an ellipse and a rounded rectangle with the other tools", () => {
         expect(d()).toBe(d0);
       });
 
-      it("loses only the touched part of its outline to the part eraser, as one undo step", () => {
-        const { app, canvas, drag, d, d0 } = mount(shapeKey);
+      it("loses only the touched part of its outline to the part eraser, as one undo step", async () => {
+        const { app, canvas, drag, d, d0 } = await mount(shapeKey);
         key(canvas, { key: "E", shiftKey: true });
         drag([
           [edge[0], edge[1]],
@@ -233,8 +233,8 @@ describe("an ellipse and a rounded rectangle with the other tools", () => {
         expect(d()).toBe(d0);
       });
 
-      it("has no handles for the edit tool: a press on its outline moves the whole shape", () => {
-        const { canvas, drag, d, d0, moved } = mount(shapeKey);
+      it("has no handles for the edit tool: a press on its outline moves the whole shape", async () => {
+        const { canvas, drag, d, d0, moved } = await mount(shapeKey);
         key(canvas, { key: "a" });
         drag([
           [handleless[0], handleless[1]],

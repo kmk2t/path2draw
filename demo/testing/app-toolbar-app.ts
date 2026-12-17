@@ -1,7 +1,7 @@
 import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
 import { afterEach } from "vitest";
 import { frames } from "./page.ts";
-import { paperBox } from "./paper.ts";
+import { measurePaperWith, paperBox } from "./paper.ts";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -25,6 +25,7 @@ export function inApp(options: DrawingAppOptions = {}, width = 1000, height = 64
   const canvas = root?.querySelector<HTMLCanvasElement>(".p2d-app-canvas");
   if (!root || !canvas) throw new Error("the app did not mount");
   canvas.setPointerCapture = () => {}; // synthetic pointers cannot be captured
+  measurePaperWith(canvas, app.drawing);
   return { container, app, root, canvas };
 }
 

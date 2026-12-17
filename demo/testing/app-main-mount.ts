@@ -1,5 +1,5 @@
 import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
-import { paperBox } from "./paper.ts";
+import { measurePaperWith, paperBox } from "./paper.ts";
 import { later } from "./ui.ts";
 
 export const KEY = "path2draw-app-test";
@@ -31,6 +31,7 @@ export function setup(
   const root = container.querySelector(".p2d-app") as HTMLElement;
   const canvas = root.querySelector(".p2d-app-canvas") as HTMLCanvasElement;
   canvas.setPointerCapture = () => {}; // synthetic pointers cannot be captured
+  measurePaperWith(canvas, app.drawing);
   const part = (selector: string) => root.querySelector<HTMLElement>(selector);
   const button = (name: string) =>
     (part(`button[aria-label="${name}"]`) ??

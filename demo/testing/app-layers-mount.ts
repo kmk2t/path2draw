@@ -1,5 +1,5 @@
 import { type DrawingApp, type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
-import { paperBox } from "./paper.ts";
+import { measurePaperWith, paperBox } from "./paper.ts";
 import { later } from "./ui.ts";
 
 type Point = readonly [x: number, y: number];
@@ -21,6 +21,7 @@ export function mountApp(options: DrawingAppOptions = {}, width = 1000, height =
   const root = container.querySelector<HTMLElement>(".p2d-app") as HTMLElement;
   const canvas = root.querySelector<HTMLCanvasElement>(".p2d-app-canvas") as HTMLCanvasElement;
   canvas.setPointerCapture = () => {}; // synthetic pointers cannot be captured
+  measurePaperWith(canvas, app.drawing);
   return { container, app, drawing: app.drawing, root, canvas };
 }
 

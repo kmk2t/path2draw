@@ -183,29 +183,35 @@ describe.runIf(server.browser === "chromium")("fingers of a touch screen on the 
   });
 
   it("draws a line that one finger starts on the desk, and shows it only on the paper", async () => {
-    const { drawing, canvas, start, middle, onDesk } = await setup();
+    const { drawing, canvas, paper, start, middle, onDesk } = await setup();
     await oneFinger([middle, onDesk], [middle, start.bottom - 80]);
     expect(drawing.shapes).toHaveLength(1);
     const box = canvas.getBoundingClientRect();
     const scale = canvas.width / box.width;
     const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
-    const alphaAround = (y: number) => {
-      const { data } = ctx.getImageData(
+    const rowAcrossTheLine = (y: number) =>
+      ctx.getImageData(
         Math.round((middle - box.left - 6) * scale),
         Math.round((y - box.top) * scale),
         Math.round(12 * scale),
         1,
-      );
-      return Math.max(...data.filter((_, i) => i % 4 === 3));
-    };
+      ).data;
+    const alphaAround = (y: number) =>
+      Math.max(...rowAcrossTheLine(y).filter((_, i) => i % 4 === 3));
     expect(alphaAround(onDesk - 10)).toBe(0);
     expect(alphaAround(start.bottom + 10)).toBe(0);
-    const [r, g, b] = ctx.getImageData(
-      Math.round((middle - box.left) * scale),
-      Math.round((start.bottom - 40 - box.top) * scale),
-      1,
-      1,
-    ).data;
-    expect(Math.max(r ?? 255, g ?? 255, b ?? 255)).toBeLessThan(100);
+    const inkAcross = (y: number) => {
+      const data = rowAcrossTheLine(y);
+      let ink = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        ink += 1 - Math.max(data[i] ?? 255, data[i + 1] ?? 255, data[i + 2] ?? 255) / 255;
+      }
+      return ink / scale;
+    };
+    const lineWidth = drawing.shapes[0]?.style.lineWidth ?? 0;
+    expect(inkAcross(start.bottom - 40)).toBeCloseTo(
+      (lineWidth * paper().width) / drawing.width,
+      0,
+    );
   });
 });
