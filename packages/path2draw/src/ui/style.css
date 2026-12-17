@@ -717,7 +717,7 @@
     background: color-mix(in srgb, var(--_p2d-accent) 16%, var(--_p2d-surface));
   }
 
-  .p2d-layer-row:is([data-hidden], [data-locked]),
+  .p2d-layer-row:is([data-hidden], [data-locked], [data-frozen]),
   .p2d-layers[data-disabled] .p2d-layer-row {
     cursor: default;
   }
@@ -749,7 +749,8 @@
     cursor: grabbing;
   }
 
-  .p2d-layers[data-disabled] .p2d-layer-grip {
+  .p2d-layers[data-disabled] .p2d-layer-grip,
+  .p2d-layer-row[data-frozen] .p2d-layer-grip {
     opacity: 0.45;
     cursor: default;
   }
@@ -775,7 +776,7 @@
     opacity: 0.45;
   }
 
-  .p2d-layer-row[data-hidden] .p2d-layer-name {
+  .p2d-layer-row:is([data-hidden], [data-frozen]) .p2d-layer-name {
     color: var(--_p2d-muted);
   }
 

@@ -8,7 +8,14 @@ import {
   type Tool,
   zoomGestures,
 } from "../index.ts";
-import { internals, onWrite, writeShapes } from "../pointer/internals.ts";
+import {
+  freezeShapes,
+  frozenShapes,
+  internals,
+  onFreeze,
+  onWrite,
+  writeShapes,
+} from "../pointer/internals.ts";
 import type { DrawingApp, DrawingAppOptions } from "../publicInterface.ts";
 import { mountClearNotice } from "./clear-notice.ts";
 import { createEditor, type Editor } from "./editor.ts";
@@ -324,6 +331,9 @@ function createDeferredDrawing(
   internals.set(proxy, {
     writeShapes: (changes) => !!real && writeShapes(real, changes),
     onWrite: later(onWrite),
+    freezeShapes: (ids) => real && freezeShapes(real, ids),
+    frozenShapes: () => frozenShapes(real),
+    onFreeze: later(onFreeze as Subscribe),
   });
 
   return {

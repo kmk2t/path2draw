@@ -29,12 +29,14 @@ export interface Env {
   setDraft(patches: readonly Patch[]): void;
   select?(id: string | null): void;
   selected?(): string | null;
+  selection?(): readonly string[];
   unitsPerPixel?(): number;
   redraw?(): void;
   color?(): string;
   fill?(): string | null;
   lineWidth?(): number;
   handleOf?(id: string): unknown;
+  touchable?(shape: Shape): boolean;
 }
 
 /** What a tool has besides its function (`ToolParts`). */

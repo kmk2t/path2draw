@@ -19,7 +19,7 @@ import { IDENTITY, scaleOf } from "../core/matrix.ts";
 import { parsePathData } from "../core/parse.ts";
 import { round, traceStroke } from "../core/stroke.ts";
 import type { EraserToolOptions } from "./eraser.ts";
-import { touchable } from "./hit.ts";
+import { touchableFor } from "./hit.ts";
 import {
   checkOptionalNumberOrFunction,
   defineTool,
@@ -372,7 +372,8 @@ export function partEraserTool(options: EraserToolOptions = {}): Tool {
 }
 
 function partEraserFunction(options: EraserToolOptions): ToolFunction {
-  return (first, { store, hit, setDraft }) => {
+  return (first, env) => {
+    const { store, hit, setDraft } = env;
     const radius = resolvePositiveOption("eraserTool", "radius", options.radius, first.event, 8);
     const targets = new Map<Shape, Target>();
     let last: { x: number; y: number } | null = null;
@@ -389,7 +390,7 @@ function partEraserFunction(options: EraserToolOptions): ToolFunction {
         const x = from.x + ((p.x - from.x) * i) / steps;
         const y = from.y + ((p.y - from.y) * i) / steps;
         for (const shape of shapes) {
-          if (!touchable(shape) || shape.style.strokeStyle === undefined) continue;
+          if (!touchableFor(env, shape) || shape.style.strokeStyle === undefined) continue;
           const { style } = shape;
           let target = targets.get(shape);
           if (!target) {
@@ -458,7 +459,7 @@ function partEraserFunction(options: EraserToolOptions): ToolFunction {
         const scene = store.getScene();
         const notChangedBySomeoneElse = (shape: Shape): boolean => scene.shapes[shape.id] === shape;
         const patches = [...targets].flatMap(([shape, target]) =>
-          notChangedBySomeoneElse(shape) ? (target.patches ?? []) : [],
+          notChangedBySomeoneElse(shape) && touchableFor(env, shape) ? (target.patches ?? []) : [],
         );
         if (patches.length > 0) {
           const step = store.beginStep();

@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { fakeStore } from "../../testing/fake-store.ts";
+import { fakeStore, type Patch, type Shape } from "../../testing/fake-store.ts";
 import { sample, toolOn } from "../../testing/tool.ts";
 import { type EraserToolOptions, eraserTool } from "./eraser.ts";
 
@@ -39,6 +39,54 @@ describe("eraserTool radius validation", () => {
       expect(() => runDrag({ part, radius: () => 4 })).not.toThrow();
     },
   );
+});
+
+describe("eraserTool and shapes it may not touch", () => {
+  const line = (id: string, z: string): Shape => ({
+    type: "path",
+    id,
+    z,
+    d: "M10 10L50 50",
+    style: { strokeStyle: "#000", lineWidth: 2 },
+  });
+  const hit = { test: () => true, pick: () => undefined };
+  const deletes = (patches: readonly Patch[]): string[] =>
+    patches.flatMap((p) => (p.op === "delete" ? [p.id] : []));
+
+  it("skips a shape that env.touchable refuses, also in the draft", () => {
+    const store = fakeStore([line("a", "a"), line("b", "b")]);
+    const { drafts, press } = toolOn(eraserTool(), store, {
+      hit,
+      touchable: (shape) => shape.id !== "b",
+    });
+    const drag = press(sample(10, 10));
+    drag?.move?.([sample(30, 30)]);
+    drag?.end?.(sample(50, 50));
+    expect(Object.keys(store.getScene().shapes)).toEqual(["b"]);
+    for (const draft of drafts) expect(deletes(draft)).not.toContain("b");
+  });
+
+  it("keeps a shape that was locked during the press, and erases the others in one step", () => {
+    const store = fakeStore([line("a", "a"), line("b", "b")]);
+    const drag = toolOn(eraserTool(), store, { hit }).press(sample(10, 10));
+    store.apply({ op: "update", id: "a", props: { locked: true } });
+    const before = store.steps.length;
+    drag?.end?.(sample(20, 20));
+    expect(Object.keys(store.getScene().shapes)).toEqual(["a"]);
+    expect(store.steps.length).toBe(before + 1);
+  });
+
+  it("keeps a shape that env.touchable started to refuse during the press", () => {
+    const store = fakeStore([line("a", "a"), line("b", "b")]);
+    let frozen = false;
+    const drag = toolOn(eraserTool(), store, {
+      hit,
+      touchable: (shape) => !(frozen && shape.id === "a"),
+    }).press(sample(10, 10));
+    frozen = true;
+    drag?.end?.(sample(20, 20));
+    expect(Object.keys(store.getScene().shapes)).toEqual(["a"]);
+  });
 });
 
 describe("eraserTool options", () => {
