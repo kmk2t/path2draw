@@ -1,5 +1,5 @@
 import { IDENTITY } from "../core/matrix.ts";
-import type { Matrix, Patch, ShapeId } from "../core/types.ts";
+import type { Patch, Shape, ShapeId } from "../core/types.ts";
 import type { CanvasChange, ZoomGestures, ZoomGesturesOptions } from "../publicInterface.ts";
 import type { Drawing } from "./attach.ts";
 import {
@@ -34,7 +34,7 @@ interface Point {
 }
 
 interface Resize {
-  shapes: readonly { id: ShapeId; matrix: Matrix }[];
+  shapes: readonly Shape[];
   distance: number;
   around: Point;
   smallest: number;
@@ -94,7 +94,7 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
         if (!box || !frameContains(box, p.x, p.y) || !frameContains(box, q.x, q.y)) return null;
         env.select?.(shapes.map((shape) => shape.id));
         return {
-          shapes: shapes.map(({ id, transform }) => ({ id, matrix: transform ?? IDENTITY })),
+          shapes,
           distance,
           around: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 },
           smallest: smallestFactor(box, unitsPerCssPx),
@@ -103,10 +103,10 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
       };
 
       const endResize = (write: boolean): void => {
-        const patches = resize?.patches ?? [];
+        const { shapes = [], patches = [] } = resize ?? {};
         resize = null;
         env.setDraft([]);
-        if (write) writeExisting(env.store, patches);
+        if (write) writeExisting(env, shapes, patches);
       };
 
       const zoomAround = (factor: number, clientX: number, clientY: number): CanvasChange => {
@@ -177,10 +177,10 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
               smallest,
               Math.hypot(now.x - other.x, now.y - other.y) / resize.distance,
             );
-            resize.patches = shapes.map(({ id, matrix }) => ({
+            resize.patches = shapes.map(({ id, transform }) => ({
               op: "update",
               id,
-              props: { transform: scaledAround(matrix, factor, around.x, around.y) },
+              props: { transform: scaledAround(transform ?? IDENTITY, factor, around.x, around.y) },
             }));
             env.setDraft(resize.patches);
           } else {

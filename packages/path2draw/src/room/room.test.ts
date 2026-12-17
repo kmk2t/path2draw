@@ -29,6 +29,9 @@ function fakeDrawing(written = true) {
       return written;
     },
     onWrite: () => () => {},
+    freezeShapes: () => {},
+    frozenShapes: () => new Set(),
+    onFreeze: () => () => {},
   });
   const change = (shapes: ShapeChanges, more: Partial<DrawingChange> = {}) => {
     for (const listener of listeners) listener({ shapes, selection: false, view: false, ...more });

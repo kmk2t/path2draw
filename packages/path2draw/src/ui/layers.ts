@@ -1,4 +1,5 @@
 import type { PathStyle, ShapeData } from "../index.ts";
+import { frozenShapes } from "../pointer/internals.ts";
 import type { Editor } from "./editor.ts";
 import { makeInspector } from "./inspector.ts";
 import type { Labels } from "./labels.ts";
@@ -280,6 +281,8 @@ export function mountLayers(
     return row;
   };
 
+  const stopped = (row: Row): boolean => editor.disabled || frozenShapes(drawing).has(row.id);
+
   const rowOf = (target: EventTarget | null): Row | undefined => {
     const li = target instanceof Element ? target.closest(".p2d-layer-row") : null;
     return li && list.contains(li) ? byElement.get(li) : undefined;
@@ -302,8 +305,10 @@ export function mountLayers(
     }
     setAttr(li, "data-hidden", flags.hidden ? "true" : null);
     setAttr(li, "data-locked", flags.locked ? "true" : null);
+    setAttr(li, "data-frozen", frozenShapes(drawing).has(row.id) ? "true" : null);
+    const off = stopped(row);
     for (const b of [row.hide, row.lock, row.remove]) {
-      if (b.disabled !== editor.disabled) b.disabled = editor.disabled;
+      if (b.disabled !== off) b.disabled = off;
     }
 
     if (row.thumb) {
@@ -380,8 +385,14 @@ export function mountLayers(
     const selected = ids.length === 1 ? ids[0] : undefined;
     inspector?.update((selected && rows.get(selected)?.name.textContent) || "");
 
-    if (hadFocus && activeElementOf(list) !== active) {
-      if (active instanceof HTMLElement && active.isConnected && list.contains(active)) {
+    const onAButtonOfARowThatWasJustFrozen = !editor.disabled && !!active?.matches(":disabled");
+    if (hadFocus && (activeElementOf(list) !== active || onAButtonOfARowThatWasJustFrozen)) {
+      if (
+        active instanceof HTMLElement &&
+        active.isConnected &&
+        list.contains(active) &&
+        !onAButtonOfARowThatWasJustFrozen
+      ) {
         active.focus();
       } else if (roving) {
         rows.get(roving)?.element.focus();
@@ -438,7 +449,7 @@ export function mountLayers(
 
   list.addEventListener("click", (event) => {
     const row = rowOf(event.target);
-    if (!row || editor.disabled || !(event.target instanceof Element)) return;
+    if (!row || stopped(row) || !(event.target instanceof Element)) return;
     const b = event.target.closest("button");
     if (b) act(row, b.dataset.action);
     else if (!event.target.closest(".p2d-layer-grip")) choose(row, event);
@@ -463,12 +474,12 @@ export function mountLayers(
     if (key === "ArrowUp" || key === "ArrowDown") {
       const down = key === "ArrowDown";
       if (!event.altKey) focus(at + (down ? 1 : -1));
-      else if (!editor.disabled) move(row, index + (down ? -1 : 1));
+      else if (!stopped(row)) move(row, index + (down ? -1 : 1));
     } else if (event.altKey) {
       return;
     } else if (key === "Home" || key === "End") {
       focus(key === "Home" ? 0 : order.length - 1);
-    } else if (editor.disabled) {
+    } else if (stopped(row)) {
       return;
     } else if (selects) {
       choose(row, event);
@@ -566,7 +577,7 @@ export function mountLayers(
     element.removeAttribute("data-dragging");
     drop.hidden = true;
     const from = order.indexOf(d.row);
-    if (commit && from >= 0 && d.target !== from && !editor.disabled) {
+    if (commit && from >= 0 && d.target !== from && !stopped(d.row)) {
       move(d.row, order.length - 1 - d.target);
     }
   }
@@ -574,7 +585,7 @@ export function mountLayers(
   list.addEventListener("pointerdown", (event) => {
     const grip = event.target instanceof Element ? event.target.closest(".p2d-layer-grip") : null;
     const row = rowOf(grip);
-    if (!grip || !row || drag || editor.disabled || event.button !== 0) return;
+    if (!grip || !row || drag || stopped(row) || event.button !== 0) return;
     event.preventDefault();
     try {
       grip.setPointerCapture(event.pointerId);

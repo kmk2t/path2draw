@@ -1,4 +1,4 @@
-import type { Patch, Scene, ShapeId } from "../core/index.ts";
+import type { Patch, Scene, Shape, ShapeId } from "../core/index.ts";
 import type { SceneStore } from "../core/store.ts";
 import type { Tool } from "../publicInterface.ts";
 import type { HitTester } from "./hit.ts";
@@ -15,6 +15,12 @@ export interface ToolEnv {
    * The draft is cleared when the drag ends or is cancelled.
    */
   setDraft(patches: readonly Patch[]): void;
+  /**
+   * Whether a tool may change the shape now. Under `draw` it is false for a hidden, a locked and a
+   * frozen shape (`freezeShapes` of `internals.ts`). Without it, a tool takes a shape that is
+   * neither hidden nor locked.
+   */
+  touchable?(shape: Shape): boolean;
   /**
    * Called by `moveTool` and `editTool` with the ids the selection is to have: the picked shape,
    * the shapes a box touched, or none. Under `draw` it is `drawing.select`. Use it when you call a

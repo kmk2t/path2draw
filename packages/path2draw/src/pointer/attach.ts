@@ -561,7 +561,9 @@ export function attachDrawingToStore(
   if (!ctx) throw new Error("draw: cannot get a 2d context");
 
   const cache = new ShapePaths();
-  const hit = createHitTester(createHitContext(), { cache });
+  let frozen: ReadonlySet<ShapeId> = new Set();
+  const canTouch = (shape: Shape): boolean => touchable(shape) && !frozen.has(shape.id);
+  const hit = createHitTester(createHitContext(), { cache, touchable: canTouch });
   let tool: Tool | null = options.tool ?? null;
   let draft: readonly Patch[] = [];
   const previewId = newShapeId();
@@ -637,7 +639,7 @@ export function attachDrawingToStore(
   };
   const touchableIn = (scene: Scene, id: ShapeId): boolean => {
     const shape = shapeWithId(id, scene);
-    return !!shape && touchable(shape);
+    return !!shape && canTouch(shape);
   };
 
   const listeners = new Set<(change: DrawingChange) => void>();
@@ -693,6 +695,17 @@ export function attachDrawingToStore(
     }
   };
   const writeListeners = new Set<(change: DrawingChange) => void>();
+  const freezeListeners = new Set<(change: DrawingChange) => void>();
+  const listenerOf =
+    (to: Set<(change: DrawingChange) => void>) =>
+    (listener: (change: DrawingChange) => void): (() => void) => {
+      if (destroyed) return () => {};
+      const own = (change: DrawingChange): void => listener(change);
+      to.add(own);
+      return () => {
+        to.delete(own);
+      };
+    };
   const publishOnlyWritten = (ids: readonly ShapeId[], selectionChanged: boolean): void => {
     const { byId } = currentShapes();
     const published = new Map(publishedShapes);
@@ -782,6 +795,8 @@ export function attachDrawingToStore(
     if (shownMemo?.base === base && shownMemo.draft === draft) return shownMemo.scene;
     let scene = base;
     for (const patch of draft) {
+      const hiddenLockedOrFrozenSinceThePress = patch.op !== "put" && !touchableIn(scene, patch.id);
+      if (hiddenLockedOrFrozenSinceThePress) continue;
       const r = tryApplyPatch(scene, patch);
       if (r.ok) scene = r.value;
     }
@@ -882,6 +897,7 @@ export function attachDrawingToStore(
   const envSharedByEveryDragAndOverlay = {
     store,
     hit,
+    touchable: canTouch,
     select(ids: readonly ShapeId[]): void {
       if (destroyed) return;
       setSelectedIds(ids);
@@ -1339,6 +1355,7 @@ export function attachDrawingToStore(
       destroyed = true;
       listeners.clear();
       writeListeners.clear();
+      freezeListeners.clear();
       attachedCanvases.delete(canvas);
       gestures?.destroy();
       tracker.destroy();
@@ -1394,14 +1411,21 @@ export function attachDrawingToStore(
       publishOnlyWritten(Object.keys(changes), selectedIds !== selected);
       return all;
     },
-    onWrite(listener) {
-      if (destroyed) return () => {};
-      const own = (change: DrawingChange): void => listener(change);
-      writeListeners.add(own);
-      return () => {
-        writeListeners.delete(own);
-      };
+    onWrite: listenerOf(writeListeners),
+    freezeShapes(ids) {
+      if (destroyed) return;
+      const next = new Set(ids);
+      if (next.size === frozen.size && [...next].every((id) => frozen.has(id))) return;
+      frozen = next;
+      shownMemo = null;
+      const selected = selectedIds;
+      pruneSelection();
+      if (selectedIds !== selected) publishOnlyWritten([], true);
+      schedule();
+      callAll(freezeListeners, {}, false, false);
     },
+    frozenShapes: () => frozen,
+    onFreeze: listenerOf(freezeListeners),
   });
   const observer = new ResizeObserver(resize);
   // Safari throws on box: "device-pixel-content-box"

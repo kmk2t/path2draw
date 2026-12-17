@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Drawing } from "../index.ts";
+// colocation-ignore: the editor watches a drawing through its internals, which a fake drawing has to have
+import { internals } from "../pointer/internals.ts";
 import { createEditor } from "./editor.ts";
 import { allTools } from "./tools.ts";
 
@@ -14,6 +16,35 @@ function fakeDrawing(): Drawing {
     onChange: () => () => {},
   } as unknown as Drawing;
 }
+
+describe("editor.watch and frozen shapes", () => {
+  it("calls the listener when the freeze listener fires, and not after it was stopped", () => {
+    const drawing = fakeDrawing();
+    const freezeListeners = new Set<() => void>();
+    internals.set(drawing, {
+      writeShapes: () => true,
+      onWrite: () => () => {},
+      freezeShapes: () => {},
+      frozenShapes: () => new Set(),
+      onFreeze(listener) {
+        freezeListeners.add(listener);
+        return () => freezeListeners.delete(listener);
+      },
+    });
+    const editor = createEditor(drawing, { tools: allTools() });
+    let calls = 0;
+    const stop = editor.watch(() => {
+      calls++;
+    });
+    expect(calls).toBe(1);
+    for (const listener of freezeListeners) listener();
+    expect(calls).toBe(2);
+    stop();
+    expect(freezeListeners.size).toBe(0);
+    for (const listener of freezeListeners) listener();
+    expect(calls).toBe(2);
+  });
+});
 
 describe("editor.setFill", () => {
   it.each(["pen", "line"])("keeps the %s tool, and sets the fill of the next line", (tool) => {

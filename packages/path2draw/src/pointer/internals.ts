@@ -9,6 +9,12 @@ export interface DrawingInternals {
   writeShapes(changes: ShapeChanges): boolean;
   /** See {@link onWrite}. */
   onWrite(listener: (change: DrawingChange) => void): () => void;
+  /** See {@link freezeShapes}. */
+  freezeShapes(ids: Iterable<string>): void;
+  /** See {@link frozenShapes}. */
+  frozenShapes(): ReadonlySet<string>;
+  /** See {@link onFreeze}. */
+  onFreeze(listener: () => void): () => void;
 }
 
 /** The internals of each drawing `draw` made, and of the drawing `path2draw/ui` stands in with. */
@@ -33,4 +39,32 @@ export function writeShapes(drawing: Drawing, changes: ShapeChanges): boolean {
  */
 export function onWrite(drawing: Drawing, listener: (change: DrawingChange) => void): () => void {
   return internals.get(drawing)?.onWrite(listener) ?? (() => {});
+}
+
+const NOT_FROZEN: ReadonlySet<string> = new Set();
+
+/**
+ * Replaces the shapes that are frozen: the ids of the shapes someone else is editing now. A frozen
+ * shape is drawn and exported, and the tools and `select` leave it alone as they leave a locked
+ * shape (a frozen shape that is selected leaves the selection). An id may be of no shape yet: it
+ * holds once a shape with that id is there. Freezing is not part of the drawing: `toJSON()` has
+ * none of it, it is no undo step and calls no listener of `onChange`. `update`, `remove`, `undo`,
+ * `redo` and {@link writeShapes} still change a frozen shape, and `shapeAt` still finds it.
+ * Whoever freezes keeps the shapes the user has selected out of the ids.
+ */
+export function freezeShapes(drawing: Drawing, ids: Iterable<string>): void {
+  internals.get(drawing)?.freezeShapes(ids);
+}
+
+/** The ids {@link freezeShapes} got last. None for no drawing, and for one without the internals. */
+export function frozenShapes(drawing: Drawing | undefined): ReadonlySet<string> {
+  return (drawing && internals.get(drawing))?.frozenShapes() ?? NOT_FROZEN;
+}
+
+/**
+ * Calls `listener` after {@link freezeShapes} changed which shapes are frozen. Returns a function
+ * that stops it.
+ */
+export function onFreeze(drawing: Drawing, listener: () => void): () => void {
+  return internals.get(drawing)?.onFreeze(listener) ?? (() => {});
 }

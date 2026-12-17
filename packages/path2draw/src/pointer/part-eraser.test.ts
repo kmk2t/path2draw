@@ -35,3 +35,32 @@ describe("partEraserTool on a filled line", () => {
     expect(shapes.every((s) => s.style.strokeStyle !== undefined)).toBe(true);
   });
 });
+
+describe("partEraserTool and shapes it may not touch", () => {
+  const line = (): Shape => ({ type: "path", id: "a", z: "a", d: "M10 10L90 10", style: LINE });
+  const hit = { test: () => true, pick: () => undefined };
+
+  it("does not cut a line that env.touchable refuses", () => {
+    const store = fakeStore([line()]);
+    const before = store.getScene();
+    toolOn(partEraserTool({ radius: 4 }), store, { hit, touchable: () => false })
+      .press(sample(50, 10))
+      ?.end?.(sample(50, 10));
+    expect(store.getScene()).toBe(before);
+    expect(store.steps).toEqual([]);
+  });
+
+  it("leaves a line as it was when env.touchable started to refuse it during the press", () => {
+    const store = fakeStore([line()]);
+    const before = store.getScene();
+    let frozen = false;
+    const drag = toolOn(partEraserTool({ radius: 4 }), store, {
+      hit,
+      touchable: () => !frozen,
+    }).press(sample(50, 10));
+    frozen = true;
+    drag?.end?.(sample(50, 10));
+    expect(store.getScene()).toBe(before);
+    expect(store.steps).toEqual([]);
+  });
+});
