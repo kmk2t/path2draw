@@ -20,8 +20,9 @@ import {
 import { fromDOMMatrix2DInit, IDENTITY, type Matrix } from "../core/matrix.ts";
 import { createSceneStore } from "../core/memory-store.ts";
 import { parsePathData } from "../core/parse.ts";
+import { sameValues, withChanges } from "../core/shape-changes.ts";
 import type { SceneStore } from "../core/store.ts";
-import { isObj } from "../core/validate.ts";
+import { isObj, validateShape } from "../core/validate.ts";
 import type {
   CanvasChange,
   CanvasView,
@@ -40,6 +41,7 @@ import type {
 } from "../publicInterface.ts";
 import { bitmapSize } from "./bitmap-size.ts";
 import { createHitTester, touchable } from "./hit.ts";
+import { internals } from "./internals.ts";
 import { shapeGeometry } from "./shape-d.ts";
 import { shapeDataOf, shapeFromData } from "./shape-data.ts";
 import { ShapePaths } from "./shape-paths.ts";
@@ -469,6 +471,25 @@ function selectionOf(shapes: readonly ShapeData[]): ShapeSelection {
   });
 }
 
+/**
+ * A copy of a `ShapeData` as a shape of the scene with the id `id`, checked as saved data is;
+ * `undefined` if it is broken, has another id, or is not path data (a `"stroke"`).
+ */
+function shapeToWrite(id: ShapeId, value: unknown): PathShape | undefined {
+  let shape: PathShape;
+  try {
+    shape = { type: "path", ...(structuredClone(value) as object) } as PathShape;
+  } catch {
+    return undefined;
+  }
+  return validateShape(shape).ok &&
+    shape.type === "path" &&
+    shape.id === id &&
+    !parsePathData(shape.d).error
+    ? shape
+    : undefined;
+}
+
 function createHitContext(): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D {
   const surface =
     typeof OffscreenCanvas === "function"
@@ -628,9 +649,9 @@ export function attachDrawingToStore(
   let publishedSelection = currentSelection();
   let viewChangedWhileEnding = false;
   /** Calls the listeners of `onChange` with what changed since the last call. */
-  const notify = (viewChanged = false): void => {
+  const notify = (viewChanged = false, to = listeners): void => {
     if (destroyed) return;
-    if (ending) {
+    if (ending && to === listeners) {
       changedWhileEnding = true;
       viewChangedWhileEnding ||= viewChanged;
       return;
@@ -662,8 +683,8 @@ export function attachDrawingToStore(
       selection: selectionChanged,
       view: viewChanged,
     });
-    for (const listener of [...listeners]) {
-      if (!listeners.has(listener)) continue;
+    for (const listener of [...to]) {
+      if (!to.has(listener)) continue;
       try {
         listener(change);
       } catch (error) {
@@ -1299,6 +1320,7 @@ export function attachDrawingToStore(
       tracker.cancel();
       destroyed = true;
       listeners.clear();
+      writeListeners.clear();
       attachedCanvases.delete(canvas);
       gestures?.destroy();
       tracker.destroy();
@@ -1319,11 +1341,47 @@ export function attachDrawingToStore(
   const previousTouchAction = canvas.style.touchAction;
   const hadStyleAttribute = canvas.hasAttribute("style");
   canvas.style.touchAction = "none";
+  const writeListeners = new Set<(change: DrawingChange) => void>();
+  let writing = false;
   const unsubscribe = store.onChange(() => {
     schedule();
     if (destroyed) return;
     pruneSelection();
-    notify();
+    notify(false, writing ? writeListeners : listeners);
+  });
+  internals.set(drawing, {
+    writeShapes(input) {
+      if (destroyed) return false;
+      let all = true;
+      const changes: Record<ShapeId, Shape | null> = {};
+      let any = false;
+      for (const [id, value] of Object.entries(input)) {
+        const now = shapeWithId(id);
+        const shape = value === null ? null : shapeToWrite(id, value);
+        if (shape === undefined) all = false;
+        else if (shape ? !sameValues(now, shape) : now) {
+          changes[id] = shape;
+          any = true;
+        }
+      }
+      if (!any) return all;
+      if (dragBase) dragBase = { ...dragBase, shapes: withChanges(dragBase.shapes, changes) };
+      writing = true;
+      try {
+        store.writeOutsideHistory(changes);
+      } finally {
+        writing = false;
+      }
+      return all;
+    },
+    onWrite(listener) {
+      if (destroyed) return () => {};
+      const own = (change: DrawingChange): void => listener(change);
+      writeListeners.add(own);
+      return () => {
+        writeListeners.delete(own);
+      };
+    },
   });
   const observer = new ResizeObserver(resize);
   // Safari throws on box: "device-pixel-content-box"

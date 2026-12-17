@@ -183,3 +183,73 @@ describe("createSceneStore().applyAsOwnStep", () => {
     expect(ids(store)).toEqual([]);
   });
 });
+
+describe("createSceneStore: writeOutsideHistory, the shapes another copy of the drawing wrote", () => {
+  type Shape = Extract<Patch, { op: "put" }>["shape"];
+  const shapeOf = (id: string): Shape => (stroke(id) as { shape: Shape }).shape;
+
+  it("does not change canUndo or canRedo, and tells listeners once", () => {
+    const store = createSceneStore({ width: 10, height: 10 });
+    draw(store, "a");
+    draw(store, "b");
+    store.undo();
+    let n = 0;
+    store.onChange(() => n++);
+    store.writeOutsideHistory({ x: shapeOf("x") });
+    expect([store.canUndo, store.canRedo, n]).toEqual([true, true, 1]);
+    expect(ids(store)).toEqual(["a", "x"]);
+  });
+
+  it("a shape written after your own step stays after your undo() and redo()", () => {
+    const store = createSceneStore({ width: 10, height: 10 });
+    draw(store, "a");
+    store.writeOutsideHistory({ x: shapeOf("x") });
+    store.undo();
+    expect(ids(store)).toEqual(["x"]);
+    store.redo();
+    expect(ids(store)).toEqual(["a", "x"]);
+  });
+
+  it("a shape removed with null does not come back with undo() or redo()", () => {
+    const store = createSceneStore({ width: 10, height: 10 });
+    draw(store, "a");
+    draw(store, "b");
+    store.undo();
+    store.writeOutsideHistory({ a: null, b: null });
+    expect(ids(store)).toEqual([]);
+    store.redo();
+    expect(ids(store)).toEqual([]);
+    store.undo();
+    store.undo();
+    expect(ids(store)).toEqual([]);
+  });
+
+  it("a shape written while a step is open stays when the step is cancelled, and when it is committed and undone", () => {
+    const store = createSceneStore({ width: 10, height: 10 });
+    const cancelled = store.beginStep();
+    store.apply(stroke("a"));
+    store.writeOutsideHistory({ x: shapeOf("x") });
+    cancelled.cancel();
+    expect(ids(store)).toEqual(["x"]);
+    expect(store.canUndo).toBe(false);
+
+    const committed = store.beginStep();
+    store.apply(stroke("b"));
+    store.writeOutsideHistory({ y: shapeOf("y") });
+    committed.commit();
+    expect(ids(store)).toEqual(["b", "x", "y"]);
+    store.undo();
+    expect(ids(store)).toEqual(["x", "y"]);
+    expect(store.canUndo).toBe(false);
+  });
+
+  it("works with historyLimit 0, and does nothing for a shape that is not there", () => {
+    const store = createSceneStore({ width: 10, height: 10 }, { historyLimit: 0 });
+    let n = 0;
+    store.onChange(() => n++);
+    store.writeOutsideHistory({ none: null });
+    expect(n).toBe(0);
+    store.writeOutsideHistory({ x: shapeOf("x") });
+    expect([ids(store), store.canUndo, n]).toEqual([["x"], false, 1]);
+  });
+});

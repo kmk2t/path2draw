@@ -23,16 +23,16 @@ Types: [`AppTool`](path2draw-ui.md#apptool), [`DrawingApp`](path2draw-ui.md#draw
 
 ## Size
 
-`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 30 kB (70 kB for a page of `path2draw/ui`).
+`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 31 kB (71 kB for a page of `path2draw/ui`).
 
 <!-- generated:size-pages -->
 
 | Page                                                   | Minified | Gzip  |
 | ------------------------------------------------------ | -------- | ----- |
-| `draw`, `penTool`, `eraserTool`                        | 61 kB    | 23 kB |
-| All seven tools                                        | 79 kB    | 30 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 202 kB   | 68 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 207 kB   | 70 kB |
+| `draw`, `penTool`, `eraserTool`                        | 62 kB    | 23 kB |
+| All seven tools                                        | 80 kB    | 30 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 203 kB   | 69 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 209 kB   | 70 kB |
 
 <!-- /generated:size-pages -->
 
@@ -45,7 +45,7 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | `lineTool`     | the pen and the eraser                          | +0.2 kB |
 | `polylineTool` | the pen and the eraser                          | +0.7 kB |
 | `zoomGestures` | the pen and the eraser                          | +1.8 kB |
-| `editTool`     | the pen, the eraser, `moveTool` and `shapeTool` | +3.8 kB |
+| `editTool`     | the pen, the eraser, `moveTool` and `shapeTool` | +3.7 kB |
 
 <!-- /generated:size-tools -->
 

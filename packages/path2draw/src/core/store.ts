@@ -1,3 +1,4 @@
+import type { ShapeChanges } from "./shape-changes.ts";
 import type { Patch, Scene, ShapeId } from "./types.ts";
 
 /** What a tool reads and writes. `bindScene` (Yjs) and `createSceneStore` both implement it. */
@@ -19,6 +20,12 @@ export interface SceneStore {
    * gets `apply` instead.
    */
   applyAsOwnStep?(patches: readonly Patch[]): void;
+  /**
+   * Writes shapes whole (`null` removes one) into the scene, the open step and every scene of the
+   * history, without an undo step of its own: undo, redo and `cancel()` keep what it wrote, and
+   * `canUndo` and `canRedo` stay as they are. Tells the listeners once if the scene changed.
+   */
+  writeOutsideHistory(changes: ShapeChanges): void;
   /** Returns a function that removes the listener. */
   onChange(listener: () => void): () => void;
 }

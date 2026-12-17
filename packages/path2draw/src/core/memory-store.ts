@@ -1,5 +1,6 @@
 import { applyPatch, tryApplyPatch } from "./patch.ts";
 import { type Issue, unwrap, ValidationError } from "./result.ts";
+import { withChanges } from "./shape-changes.ts";
 import type { SceneStore } from "./store.ts";
 import type { Patch, Scene, ShapeId } from "./types.ts";
 import { validateScene } from "./validate.ts";
@@ -165,6 +166,17 @@ export function createSceneStore(
           emit();
         },
       };
+    },
+    writeOutsideHistory(changes) {
+      const write = (s: Scene): Scene => {
+        const shapes = withChanges(s.shapes, changes);
+        return shapes === s.shapes ? s : { ...s, shapes };
+      };
+      for (const list of [undone, redone]) list.splice(0, list.length, ...list.map(write));
+      if (step) step.before = write(step.before);
+      const before = scene;
+      scene = write(scene);
+      if (scene !== before) emit();
     },
     onChange(listener) {
       listeners.add(listener);

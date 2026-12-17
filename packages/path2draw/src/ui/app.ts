@@ -8,6 +8,7 @@ import {
   type Tool,
   zoomGestures,
 } from "../index.ts";
+import { internals, onWrite, writeShapes } from "../pointer/internals.ts";
 import type { DrawingApp, DrawingAppOptions } from "../publicInterface.ts";
 import { mountClearNotice } from "./clear-notice.ts";
 import { createEditor, type Editor } from "./editor.ts";
@@ -256,8 +257,24 @@ function createDeferredDrawing(
   let pendingColor = initialColor;
   let pendingFill = initialFill;
   let pendingLineWidth = initialLineWidth;
-  const listeners = new Map<(change: DrawingChange) => void, () => void>();
-
+  type Listener = (change: DrawingChange) => void;
+  type Subscribe = (drawing: Drawing, listener: Listener) => () => void;
+  /** The listeners given before the drawing is made, and how each subscribes to it. */
+  const waiting = new Map<Listener, Subscribe>();
+  /** The functions that stop the listeners of `waiting`, once the drawing is made. */
+  const stops = new Map<Listener, () => void>();
+  const later =
+    (subscribe: Subscribe) =>
+    (listener: Listener): (() => void) => {
+      if (real) return subscribe(real, listener);
+      const own: Listener = (change) => listener(change);
+      waiting.set(own, subscribe);
+      return () => {
+        waiting.delete(own);
+        stops.get(own)?.();
+        stops.delete(own);
+      };
+    };
   const proxy = new Proxy({} as Drawing, {
     get(_target, prop) {
       if (real) {
@@ -290,17 +307,7 @@ function createDeferredDrawing(
         case "getByIds":
           return () => [];
         case "onChange":
-          return (listener: (change: DrawingChange) => void) => {
-            const own = (change: DrawingChange) => listener(change);
-            let stop = () => {
-              listeners.delete(own);
-            };
-            listeners.set(own, () => stop());
-            return () => {
-              stop();
-              stop = () => {};
-            };
-          };
+          return later((drawing, listener) => drawing.onChange(listener));
         case "toJSON":
           return () => ({ schema: 1, width, height, shapes: {} });
         default:
@@ -316,6 +323,10 @@ function createDeferredDrawing(
       return true;
     },
   });
+  internals.set(proxy, {
+    writeShapes: (changes) => !!real && writeShapes(real, changes),
+    onWrite: later(onWrite),
+  });
 
   return {
     proxy,
@@ -327,11 +338,8 @@ function createDeferredDrawing(
     }),
     attach(drawing: Drawing) {
       real = drawing;
-      for (const own of [...listeners.keys()]) {
-        listeners.delete(own);
-        const stopReal = drawing.onChange(own);
-        listeners.set(own, stopReal);
-      }
+      for (const [own, subscribe] of waiting) stops.set(own, subscribe(drawing, own));
+      waiting.clear();
     },
   };
 }
