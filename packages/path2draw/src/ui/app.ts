@@ -13,6 +13,7 @@ import {
   frozenShapes,
   internals,
   onFreeze,
+  onPaint,
   onWrite,
   writeShapes,
 } from "../pointer/internals.ts";
@@ -253,6 +254,7 @@ const NOTHING_SELECTED = Object.freeze({ ids: NOTHING, shapes: NOTHING, bounds: 
 const VIEW_BEFORE_THE_DRAWING = Object.freeze({ fit: "contain", zoom: 1, maxZoom: 8 });
 
 function createDeferredDrawing(
+  canvas: HTMLCanvasElement,
   width: number,
   height: number,
   initialColor: string,
@@ -264,16 +266,16 @@ function createDeferredDrawing(
   let pendingColor = initialColor;
   let pendingFill = initialFill;
   let pendingLineWidth = initialLineWidth;
-  type Listener = (change: DrawingChange) => void;
-  type Subscribe = (drawing: Drawing, listener: Listener) => () => void;
+  type Listener = (...args: never[]) => void;
+  type Subscribe<L extends Listener = Listener> = (drawing: Drawing, listener: L) => () => void;
   const waiting = new Map<Listener, Subscribe>();
   const stops = new Map<Listener, () => void>();
   const later =
-    (subscribe: Subscribe) =>
-    (listener: Listener): (() => void) => {
+    <L extends Listener>(subscribe: Subscribe<L>) =>
+    (listener: L): (() => void) => {
       if (real) return subscribe(real, listener);
-      const own: Listener = (change) => listener(change);
-      waiting.set(own, subscribe);
+      const own = ((...args: Parameters<L>) => listener(...args)) as L;
+      waiting.set(own, subscribe as unknown as Subscribe);
       return () => {
         waiting.delete(own);
         stops.get(own)?.();
@@ -311,8 +313,12 @@ function createDeferredDrawing(
           return NOTHING_SELECTED;
         case "getByIds":
           return () => [];
+        case "redraw":
+          return () => {};
         case "onChange":
-          return later((drawing, listener) => drawing.onChange(listener));
+          return later((drawing, listener: (change: DrawingChange) => void) =>
+            drawing.onChange(listener),
+          );
         case "toJSON":
           return () => ({ schema: 1, width, height, shapes: {} });
         default:
@@ -333,7 +339,9 @@ function createDeferredDrawing(
     onWrite: later(onWrite),
     freezeShapes: (ids) => real && freezeShapes(real, ids),
     frozenShapes: () => frozenShapes(real),
-    onFreeze: later(onFreeze as Subscribe),
+    onFreeze: later(onFreeze),
+    canvas,
+    onPaint: later(onPaint),
   });
 
   return {
@@ -463,6 +471,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     const deferred = drawing
       ? undefined
       : createDeferredDrawing(
+          canvas,
           options.width ?? FALLBACK.width,
           options.height ?? FALLBACK.height,
           options.color ?? "#1f2328",

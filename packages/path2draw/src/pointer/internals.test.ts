@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Drawing } from "../publicInterface.ts";
-import { freezeShapes, frozenShapes, internals, onFreeze } from "./internals.ts";
+import {
+  canvasOf,
+  freezeShapes,
+  frozenShapes,
+  internals,
+  onFreeze,
+  onPaint,
+  type Painter,
+} from "./internals.ts";
 
 describe("freezeShapes, frozenShapes and onFreeze", () => {
   it("go through the internals of the drawing", () => {
@@ -20,6 +28,8 @@ describe("freezeShapes, frozenShapes and onFreeze", () => {
           stopped++;
         };
       },
+      canvas: {} as HTMLCanvasElement,
+      onPaint: () => () => {},
     });
 
     freezeShapes(drawing, ["a", "b"]);
@@ -43,5 +53,42 @@ describe("freezeShapes, frozenShapes and onFreeze", () => {
       const stop = onFreeze(drawing, () => {});
       expect(() => stop()).not.toThrow();
     }
+  });
+});
+
+describe("canvasOf and onPaint", () => {
+  it("go through the internals of the drawing", () => {
+    const drawing = {} as unknown as Drawing;
+    const canvas = {} as HTMLCanvasElement;
+    const painters: Painter[] = [];
+    let stopped = 0;
+    internals.set(drawing, {
+      writeShapes: () => true,
+      onWrite: () => () => {},
+      freezeShapes: () => {},
+      frozenShapes: () => new Set(),
+      onFreeze: () => () => {},
+      canvas,
+      onPaint(painter) {
+        painters.push(painter);
+        return () => {
+          stopped++;
+        };
+      },
+    });
+    expect(canvasOf(drawing)).toBe(canvas);
+    const painter = () => {};
+    const stop = onPaint(drawing, painter);
+    expect(painters).toEqual([painter]);
+    stop();
+    expect(stopped).toBe(1);
+  });
+
+  it.each([
+    ["a drawing without internals", {} as unknown as Drawing],
+    ["no drawing", undefined],
+  ])("do nothing for %s", (_, drawing) => {
+    expect(drawing && canvasOf(drawing)).toBeFalsy();
+    if (drawing) expect(() => onPaint(drawing, () => {})()).not.toThrow();
   });
 });

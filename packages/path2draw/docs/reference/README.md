@@ -49,11 +49,11 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 
 | Tool                             | Added to                                        | Gzip    |
 | -------------------------------- | ----------------------------------------------- | ------- |
-| `lineTool`                       | the pen and the eraser                          | +0.2 kB |
+| `lineTool`                       | the pen and the eraser                          | +0.3 kB |
 | `polylineTool`                   | the pen and the eraser                          | +0.7 kB |
 | `zoomGestures`                   | the pen and the eraser                          | +1.8 kB |
-| `createRoom` of `path2draw/room` | the pen and the eraser                          | +0.6 kB |
-| `editTool`                       | the pen, the eraser, `moveTool` and `shapeTool` | +3.7 kB |
+| `createRoom` of `path2draw/room` | the pen and the eraser                          | +2.0 kB |
+| `editTool`                       | the pen, the eraser, `moveTool` and `shapeTool` | +3.8 kB |
 
 <!-- /generated:size-tools -->
 

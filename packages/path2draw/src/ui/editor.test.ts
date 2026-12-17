@@ -30,6 +30,8 @@ describe("editor.watch and frozen shapes", () => {
         freezeListeners.add(listener);
         return () => freezeListeners.delete(listener);
       },
+      canvas: {} as HTMLCanvasElement,
+      onPaint: () => () => {},
     });
     const editor = createEditor(drawing, { tools: allTools() });
     let calls = 0;

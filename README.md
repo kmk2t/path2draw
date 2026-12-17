@@ -35,7 +35,7 @@ The package exports only these three import paths. React, Vue, Svelte and SSR fr
 
 ## Draw together
 
-`createRoom` of `path2draw/room` puts a drawing in a room, so that people who draw on copies of the same drawing get each other's changes. Each change you finish (a line when you lift the pen, a move, an undo) goes to your `send` as one message of plain JSON, and `receive` writes the changes of the others. What `receive` writes is not sent again and is not in your undo: undo takes back only your own changes. Two drawings on one page, each one's `send` given to the other's `receive`:
+`createRoom` of `path2draw/room` puts a drawing in a room, so that people who draw on copies of the same drawing get each other's changes. Each change you finish (a line when you lift the pen, a move, an undo) goes to your `send` as one message of plain JSON, and `receive` writes the changes of the others. So do where your pointer is and which shapes you have selected, so that the others see your cursor and your selection. What `receive` writes is not sent again and is not in your undo: undo takes back only your own changes. Two drawings on one page, each one's `send` given to the other's `receive`:
 
 ```ts
 import { draw, penTool } from "path2draw";
@@ -66,7 +66,7 @@ The room passes the changes on, and leaves the rest to you:
 
 - **Someone who comes in later** gets the changes made from then on, not the drawing so far. Give it to them: as `data` (the `drawing.toJSON()` of someone who is there, or a copy your server keeps), or as one more message, `{ type: "edit", shapes }` with every shape of `drawing.shapes` by its id.
 - **Two people who change one shape at the same time** each end up with the other's shape, because a message replaces a shape whole. To merge such changes, write the messages into a CRDT instead of sending them, and give the room what the CRDT changed: `room.receive({ type: "edit", shapes })`.
-- **The cursors of the others, and a lock on the shape someone is changing,** come in a later version. This one sends and writes the shapes only.
+- **Who is there, and what they are doing,** the room does show. Each member is sent as `{ id, name, color, cursor, selected }`. On your drawing the room draws each other member's cursor as an arrow with their name, in their color, the same size at any zoom, and an outline around the shapes they have selected. This is on the canvas only: it is not in `drawing.shapes`, `toJSON()`, `toSVG()` or `toBlob()`. While someone has a shape selected, your tools and `select` leave it alone as they leave a locked shape, and it is let go when they select something else, leave, or you call `room.join()` or `room.destroy()`. A shape you had selected first stays yours. The room never forgets a member by time: send a `"leave"` (a server can send it when the connection closes). A name is cut at 24 characters, and a color that is not a CSS color is replaced by one made from the id.
 
 ## Docs
 
