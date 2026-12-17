@@ -333,13 +333,23 @@ describe("a tool that picks: two presses in a row", () => {
   });
 
   it("a press the tool does not take is not prevented", () => {
-    const b = pickBoard();
+    const b = board({ background: "#ffffff", tool: editTool() });
     addShape(b.drawing, RECT, RECT_STYLE);
     const empty = b.fire("pointerdown", [600, 500]);
     expect(empty.defaultPrevented).toBe(false);
     b.fire("pointerup", [600, 500]);
     const on = b.fire("pointerdown", [200, 100]);
     expect(on.defaultPrevented).toBe(true);
+  });
+
+  it("moveTool takes a press on nothing, to draw the box that selects", () => {
+    const b = pickBoard();
+    addShape(b.drawing, RECT, RECT_STYLE);
+    const empty = b.fire("pointerdown", [600, 500]);
+    expect(empty.defaultPrevented).toBe(true);
+    expect(b.drawing.active).toBe(true);
+    b.fire("pointerup", [600, 500]);
+    expect(b.drawing.active).toBe(false);
   });
 
   it("a second press that is cancelled changes nothing: cancel(), a change of tool, and pointercancel", () => {

@@ -1,5 +1,6 @@
 import { IDENTITY } from "../core/matrix.ts";
-import type { Matrix, Patch, Shape } from "../core/types.ts";
+import { sortedShapes } from "../core/patch.ts";
+import type { Matrix, Patch, Scene, Shape, ShapeId } from "../core/types.ts";
 import type { MoveToolOptions } from "../publicInterface.ts";
 import {
   cornersOf,
@@ -8,11 +9,15 @@ import {
   resizesWithTwoFingers,
   type SelectionBox,
   scaledAround,
-  selectedIn,
-  selectionBoxOf,
+  selectedShapesIn,
+  selectionBoxOfShapes,
   smallestFactor,
-  strokeFrameAroundSelectedShape,
+  strokeDashedRect,
+  strokeFrameAroundSelection,
+  writeExisting,
 } from "./frame.ts";
+import { touchable } from "./hit.ts";
+import { shapeGeometry } from "./shape-d.ts";
 import {
   checkOptionalBoolean,
   checkOptionalColor,
@@ -32,6 +37,8 @@ const HANDLE_LINE_WIDTH_CSS_PX = 1.5;
 const GRAB_RANGE_CSS_PX = 12;
 const GRAB_RANGE_TOUCH_CSS_PX = 22;
 const HANDLES_GO_OUTSIDE_A_SHAPE_SMALLER_THAN_CSS_PX = 24;
+const DRAG_AFTER_CSS_PX = 4;
+const DRAG_OF_A_FINGER_AFTER_CSS_PX = 8;
 
 interface CornerHandles {
   box: SelectionBox;
@@ -39,8 +46,14 @@ interface CornerHandles {
   outside: boolean;
 }
 
-function cornerHandlesOf(shape: Shape, unitsPerCssPx: number): CornerHandles | null {
-  const box = selectionBoxOf(shape, unitsPerCssPx);
+type Marquee = readonly [PointerSample, PointerSample];
+
+const dragged = (first: PointerSample, sample: PointerSample, env: ToolEnv): boolean =>
+  Math.hypot(sample.x - first.x, sample.y - first.y) >
+  (first.pointerType === "touch" ? DRAG_OF_A_FINGER_AFTER_CSS_PX : DRAG_AFTER_CSS_PX) *
+    (env.unitsPerPixel?.() ?? 1);
+
+function cornerHandlesOf(box: SelectionBox | null, unitsPerCssPx: number): CornerHandles | null {
   if (!box) return null;
   const frame = cornersOf(box, box.gap);
   const shorterSideInCssPx =
@@ -57,25 +70,42 @@ function cornerHandlesOf(shape: Shape, unitsPerCssPx: number): CornerHandles | n
   return { box, centers, outside };
 }
 
+/** The shapes that can be selected whose bounding box (as `selection.bounds` has it) touches the box, bottom to top. */
+function touchedBy(scene: Scene, [a, b]: Marquee): ShapeId[] {
+  return sortedShapes(scene).flatMap((shape) => {
+    const box = touchable(shape) && shapeGeometry(shape)?.bounds;
+    return box &&
+      box.x <= Math.max(a.x, b.x) &&
+      box.x + box.width >= Math.min(a.x, b.x) &&
+      box.y <= Math.max(a.y, b.y) &&
+      box.y + box.height >= Math.min(a.y, b.y)
+      ? [shape.id]
+      : [];
+  });
+}
+
 export function moveTool(options: MoveToolOptions = {}): Tool {
   checkOptionalNumberOrFunction("moveTool", "tolerance", options.tolerance, false);
   if (options.frame !== false) checkOptionalColor("moveTool", "frame", options.frame);
   checkOptionalBoolean("moveTool", "resize", options.resize);
   const frame = options.frame ?? DEFAULT_SELECTION_COLOR;
   const resize = options.resize ?? true;
-  const handleColor = frame || DEFAULT_SELECTION_COLOR;
+  const color = frame || DEFAULT_SELECTION_COLOR;
+  let marquee: Marquee | undefined;
   const parts: ToolParts = {
     overlay(ctx, scene, env) {
-      const shape = frame
-        ? strokeFrameAroundSelectedShape(ctx, scene, env, frame)
-        : selectedIn(scene, env);
       const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
-      const handles = resize && shape && cornerHandlesOf(shape, unitsPerCssPx);
+      if (marquee) {
+        const [a, b] = marquee;
+        strokeDashedRect(ctx, unitsPerCssPx, color, a.x, a.y, b.x - a.x, b.y - a.y);
+      }
+      const framed = strokeFrameAroundSelection(ctx, scene, env, frame);
+      const handles = resize && framed && cornerHandlesOf(framed.box, unitsPerCssPx);
       if (!handles) return;
       const size = HANDLE_SIZE_CSS_PX * unitsPerCssPx;
       ctx.save();
       ctx.setLineDash([]);
-      ctx.strokeStyle = handleColor;
+      ctx.strokeStyle = color;
       ctx.fillStyle = "#fff";
       ctx.lineWidth = HANDLE_LINE_WIDTH_CSS_PX * unitsPerCssPx;
       ctx.beginPath();
@@ -85,17 +115,17 @@ export function moveTool(options: MoveToolOptions = {}): Tool {
       ctx.restore();
     },
   };
-  return defineTool(
-    moveFunction(options, resize),
-    resize ? resizesWithTwoFingers(parts) : frame ? parts : undefined,
-  );
+  const tool = moveFunction(options, resize, (box) => {
+    marquee = box;
+  });
+  return defineTool(tool, resize ? resizesWithTwoFingers(parts) : parts);
 }
 
 function resizeDrag(first: PointerSample, env: ToolEnv): Drag | null {
-  const { store, setDraft } = env;
-  const shape = selectedIn(store.getScene(), env);
+  const { store } = env;
+  const shapes = selectedShapesIn(store.getScene(), env);
   const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
-  const handles = shape && cornerHandlesOf(shape, unitsPerCssPx);
+  const handles = cornerHandlesOf(selectionBoxOfShapes(shapes, unitsPerCssPx), unitsPerCssPx);
   if (!handles) return null;
   const { box, centers, outside } = handles;
   if (outside && frameContains(box, first.x, first.y)) return null;
@@ -118,73 +148,106 @@ function resizeDrag(first: PointerSample, env: ToolEnv): Drag | null {
   if (!lengthSquared) return null;
   const [ox, oy] = [first.x - gx, first.y - gy];
   const smallest = smallestFactor(box, unitsPerCssPx);
-  const { id } = shape;
-  const resized = (p: { x: number; y: number }): Patch | null => {
+  return transformDrag(env, first, shapes, (matrix, p) => {
     const along = ((p.x - ox - ax) * dx + (p.y - oy - ay) * dy) / lengthSquared;
     const factor = Math.max(smallest, along);
-    if (factor === 1) return null;
-    return { op: "update", id, props: { transform: scaledAround(box.matrix, factor, ax, ay) } };
-  };
+    return factor === 1 ? null : scaledAround(matrix, factor, ax, ay);
+  });
+}
+
+/**
+ * A drag that shows the shapes with the transform `at` gives them for where the pointer is, and on
+ * release writes them as one undo step.
+ */
+function transformDrag(
+  env: ToolEnv,
+  first: PointerSample,
+  shapes: readonly Shape[],
+  at: (matrix: Matrix, p: { x: number; y: number }) => Matrix | null,
+  withoutDrag?: () => void,
+): Drag {
+  const patches = (p: { x: number; y: number }): Patch[] =>
+    shapes.flatMap(({ id, transform }) => {
+      const next = at(transform ?? IDENTITY, p);
+      return next ? [{ op: "update", id, props: { transform: next } }] : [];
+    });
   return {
     move(samples) {
-      const patch = resized(samples.at(-1) ?? first);
-      setDraft(patch ? [patch] : []);
+      env.setDraft(patches(samples.at(-1) ?? first));
     },
     end(sample) {
-      setDraft([]);
-      const patch = resized(sample);
-      if (!patch || !store.getScene().shapes[id]) return;
-      const step = store.beginStep();
-      store.apply(patch);
-      step.commit();
+      env.setDraft([]);
+      if (withoutDrag && !dragged(first, sample, env)) withoutDrag();
+      else if (sample.x !== first.x || sample.y !== first.y) {
+        writeExisting(env.store, patches(sample));
+      }
     },
     cancel() {
-      setDraft([]);
+      env.setDraft([]);
     },
   };
 }
 
-function moveFunction(options: MoveToolOptions, resize: boolean): ToolFunction {
+function marqueeDrag(first: PointerSample, env: ToolEnv, show: (marquee?: Marquee) => void): Drag {
+  const adding = first.event.shiftKey;
+  const before = adding ? selectedShapesIn(env.store.getScene(), env).map((s) => s.id) : [];
+  if (!adding) env.select?.([]);
+  const to = (last?: PointerSample): void => {
+    show(last && [first, last]);
+    env.redraw?.();
+  };
+  return {
+    move(samples) {
+      to(samples.at(-1));
+    },
+    end(sample) {
+      to();
+      env.select?.(
+        dragged(first, sample, env)
+          ? [...before, ...touchedBy(env.store.getScene(), [first, sample])]
+          : [],
+      );
+    },
+    cancel() {
+      to();
+    },
+  };
+}
+
+function moveFunction(
+  options: MoveToolOptions,
+  resize: boolean,
+  show: (marquee?: Marquee) => void,
+): ToolFunction {
   return (first, env) => {
     const resizing = resize ? resizeDrag(first, env) : null;
     if (resizing) return resizing;
-    const { store, hit, setDraft, select } = env;
+    const { store, hit } = env;
     const tolerance =
       typeof options.tolerance === "function"
         ? options.tolerance(first.event)
         : (options.tolerance ?? 4);
-    const picked = hit.pick(store.getScene(), first.x, first.y, tolerance);
-    if (!picked) {
-      select?.(null);
+    const scene = store.getScene();
+    const picked = hit.pick(scene, first.x, first.y, tolerance);
+    if (!picked) return marqueeDrag(first, env, show);
+
+    const selected = selectedShapesIn(scene, env);
+    const others = selected.filter((shape) => shape.id !== picked.id);
+    const wasSelected = others.length < selected.length;
+    const shift = first.event.shiftKey;
+    const aloneOnRelease = !shift && wasSelected && selected.length > 1;
+    if (shift && wasSelected) {
+      env.select?.(others.map((shape) => shape.id));
       return null;
     }
-    const id = picked.id;
-    const base: Matrix = picked.transform ?? IDENTITY;
-    select?.(id);
-
-    const moved = (p: { x: number; y: number }): Patch => {
-      const [a, b, c, d, e, f] = base;
-      const transform: Matrix = [a, b, c, d, e + p.x - first.x, f + p.y - first.y];
-      return { op: "update", id, props: { transform } };
-    };
-
-    return {
-      move(samples) {
-        const last = samples.at(-1);
-        if (last) setDraft([moved(last)]);
-      },
-      end(sample) {
-        setDraft([]);
-        // Pressed and released in place, or someone else deleted the shape: write nothing
-        if (sample.x === first.x && sample.y === first.y) return;
-        if (!store.getScene().shapes[id]) return;
-        const step = store.beginStep();
-        store.apply(moved(sample));
-        step.commit();
-      },
-      cancel() {
-        setDraft([]);
-      },
-    };
+    const moving = aloneOnRelease ? selected : shift ? [...selected, picked] : [picked];
+    if (!aloneOnRelease) env.select?.(moving.map((shape) => shape.id));
+    return transformDrag(
+      env,
+      first,
+      moving,
+      ([a, b, c, d, e, f], p) => [a, b, c, d, e + p.x - first.x, f + p.y - first.y],
+      aloneOnRelease ? () => env.select?.([picked.id]) : undefined,
+    );
   };
 }

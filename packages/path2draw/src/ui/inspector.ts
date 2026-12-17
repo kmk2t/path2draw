@@ -28,6 +28,8 @@ interface Section {
   readonly element: HTMLElement;
   fitsKindOf?(shape: Shape): boolean;
   fill(shape: Shape): void;
+  /** Shows the values of several selected shapes. A section without it is hidden meanwhile */
+  fillMany?(shapes: readonly ShapeData[]): void;
   reset?(): void;
   stop?(): void;
 }
@@ -37,8 +39,12 @@ interface Env {
   readonly id: string;
   readonly colors: Map<string, { strokeStyle?: string; fillStyle?: string }>;
   readonly advancedColor: boolean;
+  /** The shape while one shape alone is selected */
   shape(): Shape | null;
-  restyle(style: PathStyle): void;
+  /** Every selected shape the details show */
+  shapes(): readonly ShapeData[];
+  /** Writes the style to every selected shape, or the style that `style` makes for each, in one update */
+  restyle(style: PathStyle | ((shape: ShapeData) => PathStyle)): void;
   /** Gives the shape new path data in the form the canvas shows it (see `reshaped`) */
   reshape(shape: Shape, d: string): void;
 }
@@ -105,8 +111,8 @@ function colorSection(env: Env, key: ColorKey): Section {
   const noneLabel = el("label", "p2d-inspector-none");
   noneLabel.append(none, labels.none);
 
-  const restore = (shape: Shape) =>
-    env.colors.get(shape.data.id)?.[key] ?? shape.style[other] ?? editor.color;
+  const restore = (shape: ShapeData) =>
+    env.colors.get(shape.id)?.[key] ?? shape.style[other] ?? editor.color;
 
   const control = createColorControl({
     id: `${id}-${key}-color`,
@@ -116,37 +122,55 @@ function colorSection(env: Env, key: ColorKey): Section {
     editor,
     advanced: env.advancedColor,
     onCommit: (color) => {
-      if (!env.shape() || editor.disabled) return;
+      if (env.shapes().length === 0 || editor.disabled) return;
       if (key === "fillStyle") editor.setFill(color);
       else editor.setColor(color);
     },
     onClear() {
-      if (env.shape()?.style[other] === undefined) control.setError(labels.needStrokeOrFill);
-      else env.restyle({ [key]: undefined });
+      if (env.shapes().some((shape) => shape.style[other] === undefined)) {
+        control.setError(labels.needStrokeOrFill);
+      } else env.restyle({ [key]: undefined });
     },
   });
   none.onchange = () => {
-    const shape = env.shape();
-    if (shape) env.restyle({ [key]: none.checked ? undefined : restore(shape) });
+    env.restyle((shape) => ({
+      [key]: none.checked ? undefined : (shape.style[key] ?? restore(shape)),
+    }));
   };
 
   const line1 = row(name, noneLabel, control.element);
   line1.setAttribute("role", "group");
   line1.setAttribute("aria-labelledby", name.id);
 
-  return {
-    element: line1,
-    fill(shape) {
+  const show = (shapes: readonly ShapeData[]) => {
+    const values = shapes.map((shape) => shape.style[key]);
+    for (const shape of shapes) {
       const value = shape.style[key];
       if (value !== undefined) {
-        env.colors.set(shape.data.id, { ...env.colors.get(shape.data.id), [key]: value });
+        env.colors.set(shape.id, { ...env.colors.get(shape.id), [key]: value });
       }
-      control.sync(value, restore(shape), false);
-      none.checked = value === undefined;
-      const last = value !== undefined && shape.style[other] === undefined;
-      none.disabled = last;
-      none.title = noneLabel.title = last ? labels.needStrokeOrFill : "";
-    },
+    }
+    const shown = values.find((value) => value !== undefined);
+    control.sync(
+      shown,
+      restore(shapes[0] as ShapeData),
+      false,
+      undefined,
+      values.some((value) => value !== shown),
+    );
+    none.checked = shown === undefined;
+    none.indeterminate = !none.checked && values.includes(undefined);
+    const last = shapes.some(
+      (shape) => shape.style[key] !== undefined && shape.style[other] === undefined,
+    );
+    none.disabled = last;
+    none.title = noneLabel.title = last ? labels.needStrokeOrFill : "";
+  };
+
+  return {
+    element: line1,
+    fill: (shape) => show([shape.data]),
+    fillMany: show,
   };
 }
 
@@ -186,13 +210,18 @@ function numberSection(
   input.onkeydown = (event) => {
     if (event.key === "Enter") commit();
   };
+  const show = (styles: readonly PathStyle[]) => {
+    const values = styles.map((style) => Math.round((style[key] ?? fallback) * 100) / 100);
+    const shared = values.every((value) => value === values[0]);
+    shown = shared ? String(values[0]) : "";
+    input.value = shown;
+    input.placeholder = shared ? "" : env.editor.labels.mixed;
+    input.disabled = styles.every(off);
+  };
   return {
     element: row(name, input),
-    fill({ style }) {
-      shown = String(Math.round((style[key] ?? fallback) * 100) / 100);
-      input.value = shown;
-      input.disabled = off(style);
-    },
+    fill: ({ style }) => show([style]),
+    fillMany: (shapes) => show(shapes.map((shape) => shape.style)),
   };
 }
 
@@ -408,24 +437,28 @@ function opacitySection(env: Env): Section {
   name.htmlFor = input.id;
   const output = el("output", "p2d-inspector-value");
   output.htmlFor = input.id;
-  let shown = 100;
-  const show = (percent: number) => {
-    output.value = `${percent}%`;
-    input.setAttribute("aria-valuetext", output.value);
+  let shown: number | null = 100;
+  const say = (text: string) => {
+    output.value = text;
+    input.setAttribute("aria-valuetext", text);
   };
-  input.oninput = () => show(Math.round(Number(input.value)));
+  input.oninput = () => say(`${Math.round(Number(input.value))}%`);
   input.onchange = () => {
     const percent = Math.round(Number(input.value));
     if (percent === shown) return;
     env.restyle({ globalAlpha: percent === 100 ? undefined : percent / 100 });
   };
+  const show = (styles: readonly PathStyle[]) => {
+    const values = styles.map((style) => Math.round((style.globalAlpha ?? 1) * 100));
+    const [first = 100] = values;
+    shown = values.every((value) => value === first) ? first : null;
+    input.value = String(first);
+    say(shown === null ? env.editor.labels.mixed : `${shown}%`);
+  };
   return {
     element: row(name, input, output),
-    fill({ style }) {
-      shown = Math.round((style.globalAlpha ?? 1) * 100);
-      input.value = String(shown);
-      show(shown);
-    },
+    fill: ({ style }) => show([style]),
+    fillMany: (shapes) => show(shapes.map((shape) => shape.style)),
   };
 }
 
@@ -850,13 +883,16 @@ export function makeInspector(editor: Editor, advancedColor = true): Inspector {
   element.hidden = true;
 
   let shape: Shape | null = null;
+  let many: readonly ShapeData[] = [];
   let seen = "";
   let named = "";
-  const showAll = (on: Shape) => {
+  const showAll = () => {
     for (const section of sections) {
-      const fits = section.fitsKindOf?.(on) ?? true;
+      const fits = shape ? (section.fitsKindOf?.(shape) ?? true) : !!section.fillMany;
       section.element.hidden = !fits;
-      if (fits) section.fill(on);
+      if (!fits) continue;
+      if (shape) section.fill(shape);
+      else section.fillMany?.(many);
     }
   };
   const env: Env = {
@@ -865,13 +901,16 @@ export function makeInspector(editor: Editor, advancedColor = true): Inspector {
     colors: new Map(),
     advancedColor,
     shape: () => shape,
+    shapes: () => many,
     restyle(style) {
-      if (!shape || editor.disabled) return;
+      if (many.length === 0 || editor.disabled) return;
       try {
-        drawing.update([{ id: shape.data.id, style }]);
+        drawing.update(
+          many.map((on) => ({ id: on.id, style: typeof style === "function" ? style(on) : style })),
+        );
       } catch (e) {
         if (!isValidationError(e)) throw e;
-        showAll(shape);
+        showAll();
       }
     },
     reshape(on, d) {
@@ -892,29 +931,41 @@ export function makeInspector(editor: Editor, advancedColor = true): Inspector {
   return {
     element,
     update(name) {
-      const { ids, shapes } = drawing.selection;
-      const now = ids.length === 1 ? shapes[0] : undefined;
+      const { shapes } = drawing.selection;
       element.disabled = editor.disabled;
-      element.hidden = !now;
-      if (!now) {
-        shape = null;
-        named = "";
-        return;
+      element.hidden = shapes.length === 0;
+      let key: string;
+      let next: Shape | null = null;
+      let heading = name;
+      if (shapes.length > 1) {
+        heading = editor.labels.shapesSelected.replace("{count}", String(shapes.length));
+        key = JSON.stringify(shapes.map((on) => [on.id, on.style]));
+      } else {
+        const [now] = shapes;
+        if (!now) {
+          shape = null;
+          many = [];
+          named = "";
+          seen = "";
+          return;
+        }
+        const { style } = now;
+        const d = drawnPathData(now);
+        const { bounds } = drawing.selection;
+        const transform = new DOMMatrix(now.transform?.slice());
+        key = JSON.stringify([now.id, style, d, transform.toString(), bounds]);
+        next = { data: now, style, d, transform, bounds };
       }
-      title.textContent = name;
-      const { style } = now;
-      const d = drawnPathData(now);
-      const { bounds } = drawing.selection;
-      const transform = new DOMMatrix(now.transform?.slice());
-      const key = JSON.stringify([style, d, transform.toString(), bounds]);
-      if (now.id === shape?.data.id && key === seen) return;
-      shape = { data: now, style, d, transform, bounds };
+      title.textContent = heading;
+      if (key === seen) return;
+      shape = next;
+      many = shapes;
       seen = key;
-      if (name !== named) {
-        named = name;
+      if (heading !== named) {
+        named = heading;
         for (const section of sections) section.reset?.();
       }
-      showAll(shape);
+      showAll();
     },
     destroy() {
       for (const section of sections) section.stop?.();

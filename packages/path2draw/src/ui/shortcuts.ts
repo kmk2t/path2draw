@@ -125,14 +125,15 @@ function matches(event: KeyboardEvent, shortcut: string): boolean {
 
 /**
  * Binds the keyboard to the editor: Ctrl or Cmd+Z undoes, Ctrl or Cmd+Shift+Z and Ctrl or Cmd+Y
- * redo, Delete and Backspace remove the selected shape, Escape clears the selection, and the `key`
- * of a tool switches to it. While the tool is one that builds a shape in several presses (the line),
- * Escape, and Enter on the canvas or the page, end the shape it is building (Escape then does not
- * clear the selection). `+` or `=`, `-` and `0` zoom in, zoom out and put the view back where it
- * starts (`zoom: false` leaves them out). With a shape selected, `]` and `[` make it 1.1 times
- * bigger or smaller around its center, and the arrow keys move it 1 drawing unit (10 with Shift),
- * each as one undo step; with nothing selected the arrow keys scroll the view of `canvas` while it
- * shows part of the drawing.
+ * redo, Delete and Backspace remove the selected shapes, Escape clears the selection, Ctrl or
+ * Cmd+A switches to the tool `move` and selects every shape that can be selected (nothing without
+ * that tool), and the `key` of a tool switches to it. While the tool is one that builds a shape in
+ * several presses (the line), Escape, and Enter on the canvas or the page, end the shape it is
+ * building (Escape then does not clear the selection). `+` or `=`, `-` and `0` zoom in, zoom out
+ * and put the view back where it starts (`zoom: false` leaves them out). With shapes selected, `]`
+ * and `[` make them 1.1 times bigger or smaller around the center of the box around them, and the
+ * arrow keys move them 1 drawing unit (10 with Shift), each as one undo step; with nothing
+ * selected the arrow keys scroll the view of `canvas` while it shows part of the drawing.
  * The arrow keys work only while the focus is on the target itself, the canvas or the page, not in
  * a list or a group of buttons. Keys do nothing while a text field, a select or an editable element
  * has the focus (a radio button or a button of the parts does not count), and while the editor is
@@ -166,7 +167,11 @@ export function bindShortcuts(
       event.preventDefault();
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y")) {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && key === "a") {
+      if (!editor.tools.some((t) => t.id === "move")) return;
+      editor.setTool("move");
+      drawing.select(drawing.shapes.map((shape) => shape.id));
+    } else if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y")) {
       if (!undo) return;
       if (key === "y" || event.shiftKey) drawing.redo();
       else drawing.undo();

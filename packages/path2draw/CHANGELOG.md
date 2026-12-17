@@ -35,6 +35,23 @@ drawing.onChange((change) => {
 
 The [reference](./docs/reference/path2draw.md) has each member with what it takes, gives and throws.
 
+### Select several shapes (Breaking)
+
+The person drawing can now select several shapes and change them together.
+
+- `path2draw`: under `moveTool`, Shift + a press adds a shape to the selection or takes it out. A drag that starts on nothing draws a dashed box and selects the shapes whose bounding box it touches (with Shift, it adds them); hidden and locked shapes are left out. A press on nothing without a drag still clears the selection.
+- `path2draw`: a drag on one of several selected shapes moves them all; let go without a drag and that shape alone is selected. One frame, with its sides along the axes, goes around the selected shapes, and its corner handles resize them all together, as do two fingers of `zoomGestures` inside it. A move or a resize is one undo step, and `onChange` hears it once. A press that ends within 4 CSS pixels of where it started (8 for touch) is not a drag, here and for the box: a hand that shakes selects the shape alone, or clears the selection, and moves nothing.
+- `path2draw`: `editTool` shows its point handles while one shape is selected; while several are, it draws the frame around them, and a press selects the shape it is on.
+- `path2draw/ui`: in the list of shapes, Shift + a press (or Enter or Space) selects the rows from the last pressed one (after a selection made on the canvas, from the shape selected last), and Ctrl or Cmd + a press adds the row to the selection or takes it out. Every selected row is `aria-current`. The buttons and keys of a row (hide, lock, remove, reorder) still work on that row alone.
+- `path2draw/ui`: with several shapes selected, the details show how many there are and the line color, the fill color, the width and the opacity. A width or an opacity the shapes do not share shows as **Mixed**; a color they do not share shows as the color of the first selected shape that has one, and Enter in its field gives that color to all of them. A change is written to all of them as one step of Undo. The toolbar's color, fill and width, Delete and Backspace, the arrow keys, `[` and `]` also work on all of them, each as one step of Undo.
+- `path2draw/ui`: Ctrl or Cmd + A switches to the move tool and selects every shape that can be selected.
+
+**Breaking:**
+
+- `drawing.selection` can hold several shapes after a press or a drag of the person drawing, not only after `select(ids)`. Code that reads only `selection.ids[0]` sees one of them.
+- `moveTool` takes a press on nothing, to draw the box that selects: `drawing.active` is true while it is held, and its `pointerdown` is prevented (`defaultPrevented`), as a press on a shape always was.
+- `Labels` has two more strings, `shapesSelected` (`"{count} shapes selected"`) and `mixed` (`"Mixed"`). A full `Labels` object of your own needs them; a `Partial<Labels>` given to `labels` does not.
+
 ### Other changes
 
 - `path2draw/ui`: in a room 640px wide or more, the zoom bar no longer covers the paper at 100%. Where the paper leaves no room for the bar beside or under it (a paper as tall as the room with narrow margins at its sides), the app keeps a strip under the room for the bar and shows the paper whole in the rest of the room. The bar stays at the bottom right corner of the room; a paper that fills the room, a narrow room and a paper with room for the bar are unchanged.

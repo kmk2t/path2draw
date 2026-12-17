@@ -16,11 +16,11 @@ export interface ToolEnv {
    */
   setDraft(patches: readonly Patch[]): void;
   /**
-   * Called by `moveTool` and `editTool` with the id of the picked shape, or `null` when the press
-   * hit nothing. Under `draw` it selects that shape alone (`drawing.selection`).
-   * Use it when you call a tool function yourself (without `draw`).
+   * Called by `moveTool` and `editTool` with the ids the selection is to have: the picked shape,
+   * the shapes a box touched, or none. Under `draw` it is `drawing.select`. Use it when you call a
+   * tool function yourself (without `draw`).
    */
-  select?(id: ShapeId | null): void;
+  select?(ids: readonly ShapeId[]): void;
   /**
    * The id of the selected shape while one shape alone is selected, or `null`. `editTool` reads
    * it to know whose points to show and to grab; without it, it selects and moves shapes but never

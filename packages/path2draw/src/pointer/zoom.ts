@@ -1,13 +1,15 @@
+import { IDENTITY } from "../core/matrix.ts";
 import type { Matrix, Patch, ShapeId } from "../core/types.ts";
 import type { CanvasChange, ZoomGestures, ZoomGesturesOptions } from "../publicInterface.ts";
 import type { Drawing } from "./attach.ts";
 import {
   frameContains,
   scaledAround,
-  selectedIn,
-  selectionBoxOf,
+  selectedShapesIn,
+  selectionBoxOfShapes,
   smallestFactor,
   toolResizesWithTwoFingers,
+  writeExisting,
 } from "./frame.ts";
 import { checkOptionalBoolean, type ToolEnv } from "./tool.ts";
 
@@ -32,12 +34,11 @@ interface Point {
 }
 
 interface Resize {
-  id: ShapeId;
-  matrix: Matrix;
+  shapes: readonly { id: ShapeId; matrix: Matrix }[];
   distance: number;
   around: Point;
   smallest: number;
-  patch: Patch | null;
+  patches: Patch[];
 }
 
 const WHEEL_LINE_PX = 16;
@@ -71,7 +72,7 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
       let space = false;
       let over = false;
       const cursor = canvas.style.cursor;
-      let selectedAtTheFirstFinger: ShapeId | null = null;
+      let selectedAtTheFirstFinger: readonly ShapeId[] = [];
       let resize: Resize | null = null;
 
       const inDrawing = ({ x, y }: Point): Point => {
@@ -79,39 +80,33 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
         return { x: point.x, y: point.y };
       };
 
-      const resizeOfTheSelectedShape = (a: Point, b: Point): Resize | null => {
+      const resizeOfTheSelection = (a: Point, b: Point): Resize | null => {
         const distance = Math.hypot(a.x - b.x, a.y - b.y);
         if (!pinchResizesSelection || !distance || !toolResizesWithTwoFingers(drawing.tool)) {
           return null;
         }
-        const shape = selectedIn(env.store.getScene(), {
-          selected: () => selectedAtTheFirstFinger,
+        const shapes = selectedShapesIn(env.store.getScene(), {
+          selection: () => selectedAtTheFirstFinger,
         });
         const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
-        const box = shape && selectionBoxOf(shape, unitsPerCssPx);
+        const box = selectionBoxOfShapes(shapes, unitsPerCssPx);
         const [p, q] = [inDrawing(a), inDrawing(b)];
         if (!box || !frameContains(box, p.x, p.y) || !frameContains(box, q.x, q.y)) return null;
-        env.select?.(shape.id);
+        env.select?.(shapes.map((shape) => shape.id));
         return {
-          id: shape.id,
-          matrix: box.matrix,
+          shapes: shapes.map(({ id, transform }) => ({ id, matrix: transform ?? IDENTITY })),
           distance,
           around: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 },
           smallest: smallestFactor(box, unitsPerCssPx),
-          patch: null,
+          patches: [],
         };
       };
 
       const endResize = (write: boolean): void => {
-        const patch = resize?.patch;
+        const patches = resize?.patches ?? [];
         resize = null;
         env.setDraft([]);
-        if (!write || !patch || patch.op !== "update" || !env.store.getScene().shapes[patch.id]) {
-          return;
-        }
-        const step = env.store.beginStep();
-        env.store.apply(patch);
-        step.commit();
+        if (write) writeExisting(env.store, patches);
       };
 
       const zoomAround = (factor: number, clientX: number, clientY: number): CanvasChange => {
@@ -145,11 +140,11 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
       const down = (e: PointerEvent): void => {
         if (e.pointerType === "touch") {
           touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-          if (touches.size === 1) selectedAtTheFirstFinger = env.selected?.() ?? null;
+          if (touches.size === 1) selectedAtTheFirstFinger = [...(env.selection?.() ?? [])];
           if (touches.size === 2) {
             cancelDrag();
             const [a, b] = [...touches.values()] as [Point, Point];
-            resize = resizeOfTheSelectedShape(a, b);
+            resize = resizeOfTheSelection(a, b);
           }
         } else if (e.button === 1 || (space && e.button === 0)) {
           e.preventDefault();
@@ -177,17 +172,17 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
           const distance = Math.hypot(before.x - other.x, before.y - other.y);
           const mid = { x: (before.x + other.x) / 2, y: (before.y + other.y) / 2 };
           if (resize) {
-            const { id, matrix, around, smallest } = resize;
+            const { shapes, around, smallest } = resize;
             const factor = Math.max(
               smallest,
               Math.hypot(now.x - other.x, now.y - other.y) / resize.distance,
             );
-            resize.patch = {
+            resize.patches = shapes.map(({ id, matrix }) => ({
               op: "update",
               id,
               props: { transform: scaledAround(matrix, factor, around.x, around.y) },
-            };
-            env.setDraft([resize.patch]);
+            }));
+            env.setDraft(resize.patches);
           } else {
             drawing.changeCanvas({
               ...(distance > 0 &&

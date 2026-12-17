@@ -17,7 +17,7 @@ import {
   resizesWithTwoFingers,
   selectedIn,
   shapeIn,
-  strokeFrameAroundSelectedShape,
+  strokeFrameAroundSelection,
 } from "./frame.ts";
 import { ellipseData, roundRectData } from "./shapes.ts";
 import {
@@ -651,7 +651,7 @@ export function editTool(options: EditToolOptions = {}): Tool {
       }
 
       const picked = hit.pick(scene, press.x, press.y, tolerance);
-      env.select?.(picked?.id ?? null);
+      env.select?.(picked ? [picked.id] : []);
       if (picked?.id !== selected?.id) chosen = undefined;
       if (!picked) return null;
       const [a, b, c, d, e, f] = picked.transform ?? IDENTITY;
@@ -671,7 +671,8 @@ export function editTool(options: EditToolOptions = {}): Tool {
     },
     resizesWithTwoFingers({
       overlay(ctx, scene, env) {
-        const shape = strokeFrameAroundSelectedShape(ctx, scene, env, color);
+        const framed = strokeFrameAroundSelection(ctx, scene, env, color);
+        const shape = framed?.shapes.length === 1 ? framed.shapes[0] : undefined;
         const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
         const handles = shape && handlesOf(shape, unitsPerCssPx);
         if (!handles) return;

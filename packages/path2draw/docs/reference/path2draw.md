@@ -42,7 +42,7 @@ import { … } from "path2draw";
 | [`eraserTool`](#erasertool) | Removes every shape it touches (the whole shape, not a part of it), as one undo step when the pointer is released. |
 | [`isValidationError`](#isvalidationerror) | `true` if `error` is a [`ValidationError`](#validationerror) thrown by `drawing.update`, `drawing.preview` or `draw` for invalid path data, an invalid style, or `data` that is not a saved drawing. |
 | [`lineTool`](#linetool) | Adds a straight line from the press point to the release point. |
-| [`moveTool`](#movetool) | Selects the topmost shape under the pointer and moves it. |
+| [`moveTool`](#movetool) | Selects the topmost shape under the pointer and moves it; with several shapes selected, it moves and resizes them together. |
 | [`penTool`](#pentool) | Draws a freehand line with round ends. |
 | [`polylineTool`](#polylinetool) | Draws a line of straight pieces, one point at a time. |
 | [`shapeAt`](#shapeat) | The topmost shape of `shapes` at a point, hit as the built-in tools hit a shape. |
@@ -213,8 +213,8 @@ clears the selection. The handles are 5 CSS pixels in radius and are grabbed wit
 (22 for touch), whatever the size the canvas is shown at.
 
 The tool edits one shape at a time: a press selects the pressed shape alone. While several
-shapes are selected (with [`Drawing.select`](#drawingselect)), it draws one frame around them and shows no
-handles, until a press selects one.
+shapes are selected (with [`Drawing.select`](#drawingselect) or [`moveTool`](#movetool)), it draws one frame around
+them and shows no handles, until a press selects one.
 
 | Parameter | |
 | --- | --- |
@@ -311,22 +311,36 @@ function moveTool(options?: MoveToolOptions): Tool;
 
 **Examples:** [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
-Selects the topmost shape under the pointer and moves it. The move is one undo step, written on
-release.
+Selects the topmost shape under the pointer and moves it; with several shapes selected, it
+moves and resizes them together. A move is one undo step, written on release.
 
-A press on a shape selects it alone ([`Drawing.selection`](#drawingselection)), and a press on nothing clears
-the selection. A hidden or locked shape is never selected. The `transform` of a shape in
-[`Drawing.shapes`](#drawingshapes) tells where it is now; while the shape is dragged, only
-[`Drawing.selection`](#drawingselection) has it where it is drawn (see [`ShapeSelection`](#shapeselection)). The selected
-shape has a dashed frame around it; while several shapes are selected (with
-[`Drawing.select`](#drawingselect)), one frame goes around them all, without handles, until a press selects
-one.
+What a press selects ([`Drawing.selection`](#drawingselection)):
 
-The selected shape has a square handle at each corner of its frame. Dragging one resizes the
-shape with the opposite corner in place, keeping its proportions; the line width grows and
-shrinks with it. It is one undo step, written on release, and the shape stays at least 4 CSS
+- A press on a shape selects it alone. With Shift held down, it adds the shape to the selection,
+ or takes it out if it is in it.
+- A press on one of several selected shapes keeps them all selected, so that a drag moves them
+ together; let go without a drag and that shape alone is selected.
+- A drag that starts on nothing draws a dashed box, and on release selects the shapes whose
+ bounding box (as [`ShapeSelection.bounds`](#shapeselection) works it out) the box touches; with Shift, it
+ adds them to the selection. A press on nothing, without a drag, clears the selection.
+- A hidden or locked shape is never selected.
+
+For the two "without a drag" above, a press that ends within 4 CSS pixels of where it started
+(8 for touch) is not a drag: a hand that shakes selects the shape alone, or clears the
+selection, and moves nothing. One shape that is selected alone moves with any drag.
+
+The `transform` of a shape in [`Drawing.shapes`](#drawingshapes) tells where it is now; while the shapes are
+dragged, only [`Drawing.selection`](#drawingselection) has them where they are drawn (see
+[`ShapeSelection`](#shapeselection)). The selection has a dashed frame around it: around the one shape, or
+one frame, with its sides along the axes, around all of the selected shapes. A drag moves every
+selected shape by the same amount.
+
+The frame has a square handle at each corner. Dragging one resizes the selected shapes together
+with the opposite corner in place, keeping their proportions; the line widths grow and shrink
+with them. A move or a resize of several shapes is one undo step, written on release, and
+[`Drawing.onChange`](#drawingonchange) gets all of them in one call. The selection stays at least 4 CSS
 pixels on screen. The handles are 8 CSS pixels and are grabbed within 12 (22 for touch); on a
-shape smaller than 24 pixels they sit outside the frame, so that the shape can still be moved.
+selection smaller than 24 pixels they sit outside the frame, so that it can still be moved.
 
 | Parameter | |
 | --- | --- |
@@ -495,8 +509,8 @@ What the gestures do:
  only while the pointer is over the canvas or the canvas has focus.
 - Two fingers pinch to zoom and move to scroll. A line the first finger started is cancelled,
  so nothing of it stays. A pen draws as usual.
-- Under `moveTool` or `editTool`, two fingers inside the frame of the selected shape resize
- the shape instead (see `pinchResizesSelection`).
+- Under `moveTool` or `editTool`, two fingers inside the frame of the selection resize the
+ selected shapes instead (see `pinchResizesSelection`).
 
 Without them `drawing.changeCanvas` still works, and the page has none of this code.
 
@@ -1382,7 +1396,7 @@ What `moveTool` takes.
 | Member | Type | |
 | --- | --- | --- |
 | `frame?` | `string \| false` | The color of the dashed frame the tool draws around the selection (a CSS color), or `false` for no frame, when you show the selection yourself. Unlike `editTool`'s `color` (which also colors the point handles and cannot be turned off), `frame` controls only the selection outline. Default `"#2563eb"` |
-| `resize?` | `boolean` | `false` leaves out the handles at the corners of the selected shape that resize it, and the two-finger resize of `zoomGestures`. Default `true` |
+| `resize?` | `boolean` | `false` leaves out the handles at the corners of the selection that resize it, and the two-finger resize of `zoomGestures`. Default `true` |
 | `tolerance?` | `number \| ((event: PointerEvent) => number)` | How far from a shape still counts as a hit (drawing units). A function gets the pointer event of the press (`pointerType`, `pressure`), so it can make the range larger for touch. Default 4 |
 
 ### `PathStyle`
@@ -1736,4 +1750,4 @@ What `zoomGestures` takes. Every option has a default, so `zoomGestures()` works
 | Member | Type | |
 | --- | --- | --- |
 | `max?` | `number` | The largest zoom the gestures go to. Default: `drawing.view.maxZoom` (8 unless `draw` was given another `maxZoom`) |
-| `pinchResizesSelection?` | `boolean` | Under `moveTool` or `editTool`, two fingers that both go down inside the frame of the selected shape resize the shape instead of zooming: it grows and shrinks around the point between them, as one undo step written when a finger lifts. `false` makes two fingers always zoom. Default `true` |
+| `pinchResizesSelection?` | `boolean` | Under `moveTool` or `editTool`, two fingers that both go down inside the frame of the selection resize the selected shapes instead of zooming: they grow and shrink around the point between the fingers, as one undo step written when a finger lifts. `false` makes two fingers always zoom. Default `true` |

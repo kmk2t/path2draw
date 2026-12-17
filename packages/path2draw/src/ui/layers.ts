@@ -416,12 +416,32 @@ export function mountLayers(
     else if (action === "delete") drawing.remove([row.id]);
   };
 
+  let pressedWithoutShift: string | undefined;
+  const choose = (row: Row, keys: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
+    const { ids } = drawing.selection;
+    const stillSelected = pressedWithoutShift !== undefined && ids.includes(pressedWithoutShift);
+    const rangeStart = stillSelected ? pressedWithoutShift : ids.at(-1);
+    const from = order.findIndex((r) => r.id === rangeStart);
+    if (keys.shiftKey && from >= 0) {
+      const to = order.indexOf(row);
+      const [lo, hi] = from < to ? [from, to] : [to, from];
+      drawing.select(order.slice(lo, hi + 1).map((r) => r.id));
+      return;
+    }
+    if (keys.ctrlKey || keys.metaKey) {
+      drawing.select(ids.includes(row.id) ? ids.filter((id) => id !== row.id) : [...ids, row.id]);
+    } else {
+      drawing.select([row.id]);
+    }
+    pressedWithoutShift = row.id;
+  };
+
   list.addEventListener("click", (event) => {
     const row = rowOf(event.target);
     if (!row || editor.disabled || !(event.target instanceof Element)) return;
     const b = event.target.closest("button");
     if (b) act(row, b.dataset.action);
-    else if (!event.target.closest(".p2d-layer-grip")) drawing.select([row.id]);
+    else if (!event.target.closest(".p2d-layer-grip")) choose(row, event);
   });
 
   list.addEventListener("focusin", (event) => {
@@ -434,10 +454,11 @@ export function mountLayers(
   list.addEventListener("keydown", (event) => {
     const row = rowOf(event.target);
     if (!row || event.target !== row.element || event.isComposing || event.defaultPrevented) return;
-    if (event.ctrlKey || event.metaKey) return;
+    const key = event.key;
+    const selects = key === "Enter" || key === " ";
+    if ((event.ctrlKey || event.metaKey) && !selects) return;
     const at = order.indexOf(row);
     const index = drawing.shapes.length - 1 - at;
-    const key = event.key;
     const focus = (i: number) => order[i]?.element.focus();
     if (key === "ArrowUp" || key === "ArrowDown") {
       const down = key === "ArrowDown";
@@ -449,8 +470,8 @@ export function mountLayers(
       focus(key === "Home" ? 0 : order.length - 1);
     } else if (editor.disabled) {
       return;
-    } else if (key === "Enter" || key === " ") {
-      drawing.select([row.id]);
+    } else if (selects) {
+      choose(row, event);
     } else if (key === "Delete" || key === "Backspace") {
       drawing.remove([row.id]);
     } else if (key === "h" || key === "H") {
