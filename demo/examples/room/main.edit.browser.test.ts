@@ -146,6 +146,26 @@ describe("two drawings joined by their rooms", () => {
     expect(two.b.drawing.shapes.length).toBeGreaterThan(0);
   });
 
+  it("are the same when each send is given straight to the other's receive, as in the README", () => {
+    const ann = board(penTool({ lineWidth: 6, strokeStyle: "#111111" }));
+    const bo = board(penTool({ lineWidth: 6, strokeStyle: "#111111" }));
+    const annRoom = createRoom(ann.drawing, {
+      id: "ann",
+      send: (message) => boRoom.receive(message),
+    });
+    const boRoom = createRoom(bo.drawing, {
+      id: "bo",
+      send: (message) => annRoom.receive(message),
+    });
+    ann.drag([100, 100], [300, 100]);
+    bo.drag([100, 300], [300, 300]);
+    expect(idsOf(bo)).toHaveLength(2);
+    ann.drawing.update([{ id: idsOf(ann)[0] as string, style: { strokeStyle: "#e03131" } }]);
+    bo.drawing.undo();
+    expect(idsOf(ann)).toHaveLength(1);
+    expect(ann.drawing.toJSON()).toEqual(bo.drawing.toJSON());
+  });
+
   it("send nothing back: what receive wrote calls no onChange and is not sent", () => {
     const { one, two } = joined();
     one.b.drag([100, 100], [300, 100]);
@@ -167,6 +187,20 @@ describe("two drawings joined by their rooms", () => {
     expect(two.b.drawing.canUndo).toBe(true);
     one.b.drawing.redo();
     expect(idsOf(two.b).sort()).toEqual([own, other].sort());
+  });
+
+  it("keep a shape as it was received when you undo a change you made to it before", () => {
+    const { one, two, same } = joined();
+    one.b.drawing.update([A]);
+    one.b.drawing.update([{ id: "a", style: { strokeStyle: "#e03131" } }]);
+    two.b.drawing.update([{ id: "a", d: "M100 200L300 200" }]);
+    const received = one.b.drawing.shapes[0];
+    one.b.drawing.undo();
+    expect(one.b.drawing.shapes[0]).toEqual(received);
+    same("after the undo of the color");
+    one.b.drawing.undo();
+    expect(one.b.drawing.shapes[0]).toEqual(received);
+    expect(one.b.drawing.canUndo).toBe(false);
   });
 
   it("let you go on drawing while an edit comes in, and show it at once", () => {
@@ -330,6 +364,15 @@ describe("createRoom and destroy", () => {
     createRoom(b.drawing, { id: "again", send: (message) => again.push(message) });
     b.drag([100, 300], [300, 300]);
     expect(again.map((message) => message.type)).toEqual(["edit"]);
+  });
+
+  it("does nothing more after drawing.destroy(), and still sends its leave", () => {
+    const { b, room, sent } = member("me");
+    b.drawing.destroy();
+    expect(room.receive({ type: "edit", shapes: { a: A } })).toBe(false);
+    expect(() => room.join()).not.toThrow();
+    expect(() => room.destroy()).not.toThrow();
+    expect(sent.at(-1)).toEqual({ type: "leave", id: "me" });
   });
 
   it("throws a TypeError for options of the wrong form", () => {

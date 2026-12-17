@@ -60,6 +60,9 @@ A new import path, `path2draw/room`, with `createRoom(drawing, { id, send })`. I
 - `room.receive(message)` writes the shapes of another member's `"edit"`, outside your history: your undo takes back only your own changes, and `onChange` is not called. It returns `false`, and throws nothing, for a value that is no message and for shapes it cannot read, and skips those shapes. A message with your own id changes nothing.
 - `room.join()` sends a `"join"`, and `room.destroy()` sends a `"leave"` and stops; a drawing is in one room at a time. This version checks a `"join"`, a `"move"` and a `"leave"` it receives, and does nothing more with them.
 - The room sends and writes, and does not merge: two members who change one shape at once each end up with the other's. Give the messages to a server that passes them on, or to a CRDT, and give the room what the CRDT changed as an `"edit"` with no member.
+- The room passes on each change once, when it is made. Someone who comes in later has missed the earlier ones: give them the drawing as `data`, or as an `"edit"` with every shape.
+
+The README shows how to connect it ([Draw together](./README.md#draw-together)), the [Room example](https://kmk2t.github.io/path2draw/examples/room/) joins two canvases on one page, and the [reference](./docs/reference/path2draw-room.md) has each name.
 
 ### Other changes
 

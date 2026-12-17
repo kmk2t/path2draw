@@ -59,8 +59,11 @@ What the room does with its drawing:
 What it leaves to you:
 
 - It does not merge. An `"edit"` replaces each of its shapes whole, and the one received last
- stays. Someone who comes in later starts from the drawing you give them (`data`, or an
- `"edit"` with every shape).
+ stays: two people who change one shape at the same time each end up with the other's.
+- It does not catch anyone up. It passes on each change once, when it is made, so someone who
+ comes in later, or whose connection was down, has missed the changes made until then. Give
+ them the drawing: as [`DrawOptions.data`](path2draw.md#drawoptionsdata) (the [`Drawing.toJSON`](path2draw.md#drawingtojson) of someone who is
+ there), or as an `"edit"` with every shape of [`Drawing.shapes`](path2draw.md#drawingshapes) by its id.
 - With a CRDT that merges the drawing for you, write your `"edit"` messages into it instead of
  passing them on, and give the room what the CRDT changed as an `"edit"` with no `member`.
 
@@ -108,7 +111,8 @@ join(): void;
 ```
 
 Tells the others that you are in the room: sends a `"join"`. Call it when your connection
-opens, and again when it opens again.
+opens, and again when it opens again. Your changes are sent, and those of the others written,
+whether you call it or not.
 
 #### `Room.receive`
 
@@ -127,26 +131,33 @@ An `"edit"` is what another copy of the drawing changed, so it is written in ano
  shape. A shape whose id is not named does not change, and one that already is as given is
  left alone.
 - It is not an undo step of yours: `undo()`, `redo()` and cancelling a press do not take it
- back, and an undo step you made on such a shape before then changes nothing.
+ back. It also stays when you undo a change you made to that shape before it came: the shape
+ is then as it was received, not as it was before your change. An `undo()` or `redo()` that
+ changes no shape this way calls no [`Drawing.onChange`](path2draw.md#drawingonchange), though it changes
+ [`Drawing.canUndo`](path2draw.md#drawingcanundo) and [`Drawing.canRedo`](path2draw.md#drawingcanredo): set your Undo and Redo buttons after
+ you call them too.
 - It does not call [`Drawing.onChange`](path2draw.md#drawingonchange), and it is not sent again, so nothing goes back to
  where it came from.
 - It shows at once, also while a tool is pressed; the press goes on. A selected shape that is
  removed leaves the selection.
-- Each shape is checked as `data` is. A shape that is not valid is skipped, and the others are
- written.
+- Each shape is checked as the shapes of [`DrawOptions.data`](path2draw.md#drawoptionsdata) are. A shape that is not
+ valid is skipped, and the others are written.
 
 A `"join"`, a `"move"` and a `"leave"` are checked, and change nothing.
 
 What comes from the network can be passed as it is: the message is checked, and a cast is safe
 (`room.receive(JSON.parse(text) as RoomMessage)`). It never throws. A message with your own id
-is read over. After [`Room.destroy`](#roomdestroy) it does nothing.
+changes nothing, so a server may send your own messages back to you. After
+[`Room.destroy`](#roomdestroy) it does nothing.
 
 | Parameter | |
 | --- | --- |
 | `message` | A message as the `send` of another room got it. |
 
-**Returns:** `false` if `message` is not a message of a room (nothing changes then), if some
-shapes of an `"edit"` were skipped (the others are written), or after [`Room.destroy`](#roomdestroy)
+**Returns:** `true` if the message was taken: an `"edit"` whose shapes were all written (or were
+already as given), a `"join"`, a `"move"` or a `"leave"`, or a message with your own id.
+`false` if `message` is not a message of a room (nothing changes then), if some shapes of an
+`"edit"` were skipped (the others are written), or after [`Room.destroy`](#roomdestroy)
 
 ### `RoomMember`
 
@@ -160,10 +171,10 @@ someone else in the ones it receives.
 | Member | Type | |
 | --- | --- | --- |
 | `color?` | `string` | The color of the member (a CSS color), as [`RoomOptions.color`](#roomoptions) gave it. Left out without one |
-| `cursor` | `{ readonly x: number; readonly y: number; } \| null` | Where the pointer of the member is, in drawing units. `null` while it is not on the drawing |
+| `cursor` | `{ readonly x: number; readonly y: number; } \| null` | Where the pointer of the member is, in drawing units. `null` while it is not on the drawing. A room does not follow the pointer yet: it always sends `null` |
 | `id` | `string` | The id of the member: unique in the room. 1 to 64 characters |
 | `name?` | `string` | The name of the member, as [`RoomOptions.name`](#roomoptions) gave it. Left out without one |
-| `selected` | `readonly string[]` | The ids of the shapes the member has selected (the `ids` of [`Drawing.selection`](path2draw.md#drawingselection)). Empty while there are none |
+| `selected` | `readonly string[]` | The ids of the shapes the member has selected (the `ids` of [`Drawing.selection`](path2draw.md#drawingselection)). Empty while there are none. A room does not follow the selection yet: it always sends none |
 
 ### `RoomMessage`
 
@@ -196,8 +207,12 @@ One message of a room: one thing that happened in it. Plain JSON, so it can be s
 - `"move"`: the pointer or the selection of the member changed.
 - `"leave"`: the member with this id is gone.
 
+A room sends an `"edit"` for each change you make, a `"join"` from [`Room.join`](#roomjoin) and a
+`"leave"` from [`Room.destroy`](#roomdestroy). It sends no `"move"` yet.
+
 A room checks the form of each message it receives. It writes the shapes of an `"edit"`, and
-does nothing more with a `"join"`, a `"move"` or a `"leave"`.
+does nothing more with a `"join"`, a `"move"` or a `"leave"`: read them yourself to show who
+is in the room.
 
 ### `RoomOptions`
 
@@ -209,7 +224,7 @@ What [`createRoom`](#createroom) takes besides the drawing.
 
 | Member | Type | |
 | --- | --- | --- |
-| `color?` | `string` | Your color (a CSS color), sent with you in each message |
+| `color?` | `string` | Your color (a CSS color), for the others to show you in. It is sent with you in each message, as `member.color`, and does not change the color you draw in |
 | `id` | `string` | Your id in the room: the others tell you apart by it, so it has to be unique among the members. 1 to 64 characters |
-| `name?` | `string` | Your name, sent with you in each message |
-| `send` | `(message: RoomMessage) => void` | Called with each message of this room, once for each thing that happened here. Take it to the rooms of the others in any way you like, and give it to [`Room.receive`](#roomreceive) there. |
+| `name?` | `string` | Your name, for the others to show. It is sent with you in each message, as `member.name` |
+| `send` | `(message: RoomMessage) => void` | Called with each message of this room, once for each thing that happened here, at the moment it happened. Take it to the rooms of the others in any way you like, and give it to [`Room.receive`](#roomreceive) there. The room keeps no message for later: one that your connection cannot carry now is not sent again. |

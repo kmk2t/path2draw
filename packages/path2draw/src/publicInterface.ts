@@ -2326,14 +2326,14 @@ export interface RoomMember {
   readonly name?: string;
   /** The color of the member (a CSS color), as {@link RoomOptions.color} gave it. Left out without one */
   readonly color?: string;
-  /** Where the pointer of the member is, in drawing units. `null` while it is not on the drawing */
+  /** Where the pointer of the member is, in drawing units. `null` while it is not on the drawing. A room does not follow the pointer yet: it always sends `null` */
   readonly cursor: {
     /** The x of the pointer, in drawing units */
     readonly x: number;
     /** The y of the pointer, in drawing units */
     readonly y: number;
   } | null;
-  /** The ids of the shapes the member has selected (the `ids` of {@link Drawing.selection}). Empty while there are none */
+  /** The ids of the shapes the member has selected (the `ids` of {@link Drawing.selection}). Empty while there are none. A room does not follow the selection yet: it always sends none */
   readonly selected: readonly string[];
 }
 /**
@@ -2348,8 +2348,12 @@ export interface RoomMember {
  * - `"move"`: the pointer or the selection of the member changed.
  * - `"leave"`: the member with this id is gone.
  *
+ * A room sends an `"edit"` for each change you make, a `"join"` from {@link Room.join} and a
+ * `"leave"` from {@link Room.destroy}. It sends no `"move"` yet.
+ *
  * A room checks the form of each message it receives. It writes the shapes of an `"edit"`, and
- * does nothing more with a `"join"`, a `"move"` or a `"leave"`.
+ * does nothing more with a `"join"`, a `"move"` or a `"leave"`: read them yourself to show who
+ * is in the room.
  */
 export type RoomMessage =
   | {
@@ -2382,13 +2386,15 @@ export type RoomMessage =
 export interface RoomOptions {
   /** Your id in the room: the others tell you apart by it, so it has to be unique among the members. 1 to 64 characters */
   readonly id: string;
-  /** Your name, sent with you in each message */
+  /** Your name, for the others to show. It is sent with you in each message, as `member.name` */
   readonly name?: string;
-  /** Your color (a CSS color), sent with you in each message */
+  /** Your color (a CSS color), for the others to show you in. It is sent with you in each message, as `member.color`, and does not change the color you draw in */
   readonly color?: string;
   /**
-   * Called with each message of this room, once for each thing that happened here. Take it to the
-   * rooms of the others in any way you like, and give it to {@link Room.receive} there.
+   * Called with each message of this room, once for each thing that happened here, at the moment
+   * it happened. Take it to the rooms of the others in any way you like, and give it to
+   * {@link Room.receive} there. The room keeps no message for later: one that your connection
+   * cannot carry now is not sent again.
    */
   readonly send: (message: RoomMessage) => void;
 }
@@ -2409,28 +2415,36 @@ export interface Room {
    *   shape. A shape whose id is not named does not change, and one that already is as given is
    *   left alone.
    * - It is not an undo step of yours: `undo()`, `redo()` and cancelling a press do not take it
-   *   back, and an undo step you made on such a shape before then changes nothing.
+   *   back. It also stays when you undo a change you made to that shape before it came: the shape
+   *   is then as it was received, not as it was before your change. An `undo()` or `redo()` that
+   *   changes no shape this way calls no {@link Drawing.onChange}, though it changes
+   *   {@link Drawing.canUndo} and {@link Drawing.canRedo}: set your Undo and Redo buttons after
+   *   you call them too.
    * - It does not call {@link Drawing.onChange}, and it is not sent again, so nothing goes back to
    *   where it came from.
    * - It shows at once, also while a tool is pressed; the press goes on. A selected shape that is
    *   removed leaves the selection.
-   * - Each shape is checked as `data` is. A shape that is not valid is skipped, and the others are
-   *   written.
+   * - Each shape is checked as the shapes of {@link DrawOptions.data} are. A shape that is not
+   *   valid is skipped, and the others are written.
    *
    * A `"join"`, a `"move"` and a `"leave"` are checked, and change nothing.
    *
    * What comes from the network can be passed as it is: the message is checked, and a cast is safe
    * (`room.receive(JSON.parse(text) as RoomMessage)`). It never throws. A message with your own id
-   * is read over. After {@link Room.destroy} it does nothing.
+   * changes nothing, so a server may send your own messages back to you. After
+   * {@link Room.destroy} it does nothing.
    *
    * @param message A message as the `send` of another room got it.
-   * @returns `false` if `message` is not a message of a room (nothing changes then), if some
-   * shapes of an `"edit"` were skipped (the others are written), or after {@link Room.destroy}
+   * @returns `true` if the message was taken: an `"edit"` whose shapes were all written (or were
+   * already as given), a `"join"`, a `"move"` or a `"leave"`, or a message with your own id.
+   * `false` if `message` is not a message of a room (nothing changes then), if some shapes of an
+   * `"edit"` were skipped (the others are written), or after {@link Room.destroy}
    */
   receive(message: RoomMessage): boolean;
   /**
    * Tells the others that you are in the room: sends a `"join"`. Call it when your connection
-   * opens, and again when it opens again.
+   * opens, and again when it opens again. Your changes are sent, and those of the others written,
+   * whether you call it or not.
    */
   join(): void;
   /**
@@ -2461,8 +2475,11 @@ export interface Room {
  * What it leaves to you:
  *
  * - It does not merge. An `"edit"` replaces each of its shapes whole, and the one received last
- *   stays. Someone who comes in later starts from the drawing you give them (`data`, or an
- *   `"edit"` with every shape).
+ *   stays: two people who change one shape at the same time each end up with the other's.
+ * - It does not catch anyone up. It passes on each change once, when it is made, so someone who
+ *   comes in later, or whose connection was down, has missed the changes made until then. Give
+ *   them the drawing: as {@link DrawOptions.data} (the {@link Drawing.toJSON} of someone who is
+ *   there), or as an `"edit"` with every shape of {@link Drawing.shapes} by its id.
  * - With a CRDT that merges the drawing for you, write your `"edit"` messages into it instead of
  *   passing them on, and give the room what the CRDT changed as an `"edit"` with no `member`.
  *

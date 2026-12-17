@@ -73,6 +73,13 @@ describe("createRoom", () => {
     room.destroy();
     expect(() => createRoom(drawing, { id: "you", send: () => {} })).not.toThrow();
   });
+
+  it("does not count a value it could not listen to as a drawing in a room", () => {
+    const notADrawing = {} as Drawing;
+    const options = { id: "me", send: () => {} };
+    expect(() => createRoom(notADrawing, options)).toThrow(TypeError);
+    expect(() => createRoom(notADrawing, options)).toThrow(TypeError);
+  });
 });
 
 describe("what a room sends", () => {

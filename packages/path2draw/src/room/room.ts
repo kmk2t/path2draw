@@ -52,7 +52,6 @@ export function createRoom(drawing: Drawing, options: RoomOptions): Room {
   if (inARoom.has(drawing)) {
     throw new Error("createRoom: the drawing is already in a room; destroy that room first");
   }
-  inARoom.add(drawing);
 
   const me: RoomMember = Object.freeze({
     id,
@@ -67,6 +66,7 @@ export function createRoom(drawing: Drawing, options: RoomOptions): Room {
       send({ type: "edit", member: me, shapes: change.shapes });
     }
   });
+  inARoom.add(drawing);
 
   return {
     receive(message: RoomMessage): boolean {

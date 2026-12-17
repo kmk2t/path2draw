@@ -35,7 +35,7 @@ The package exports only these three import paths. React, Vue, Svelte and SSR fr
 
 ## Draw together
 
-`createRoom` of `path2draw/room` puts a drawing in a room. Each change you make goes to your `send` as one message of plain JSON, and `receive` writes the changes of the others. What `receive` writes is not sent again and is not in your undo: undo takes back only your own changes. Two drawings on one page, each one's `send` given to the other's `receive`:
+`createRoom` of `path2draw/room` puts a drawing in a room, so that people who draw on copies of the same drawing get each other's changes. Each change you finish (a line when you lift the pen, a move, an undo) goes to your `send` as one message of plain JSON, and `receive` writes the changes of the others. What `receive` writes is not sent again and is not in your undo: undo takes back only your own changes. Two drawings on one page, each one's `send` given to the other's `receive`:
 
 ```ts
 import { draw, penTool } from "path2draw";
@@ -60,7 +60,13 @@ socket.addEventListener("open", () => room.join());
 socket.addEventListener("message", (event) => room.receive(JSON.parse(event.data)));
 ```
 
-It works with `app.drawing` of `path2draw/ui` too. The room sends and writes the shapes, and does not merge them: when two people change one shape at once, give the messages to a CRDT and the room what the CRDT changed. The cursors of the others and a lock on the shape someone is changing come in a later version. See [the Room example](https://kmk2t.github.io/path2draw/examples/room/) ([source](demo/examples/room)) and [the reference of `path2draw/room`](packages/path2draw/docs/reference/path2draw-room.md).
+The drawing app of `path2draw/ui` goes in a room the same way: `createRoom(app.drawing, …)`. Try it in [the Room example](https://kmk2t.github.io/path2draw/examples/room/) ([source](demo/examples/room)); every name is in [the reference of `path2draw/room`](packages/path2draw/docs/reference/path2draw-room.md).
+
+The room passes the changes on, and leaves the rest to you:
+
+- **Someone who comes in later** gets the changes made from then on, not the drawing so far. Give it to them: as `data` (the `drawing.toJSON()` of someone who is there, or a copy your server keeps), or as one more message, `{ type: "edit", shapes }` with every shape of `drawing.shapes` by its id.
+- **Two people who change one shape at the same time** each end up with the other's shape, because a message replaces a shape whole. To merge such changes, write the messages into a CRDT instead of sending them, and give the room what the CRDT changed: `room.receive({ type: "edit", shapes })`.
+- **The cursors of the others, and a lock on the shape someone is changing,** come in a later version. This one sends and writes the shapes only.
 
 ## Docs
 

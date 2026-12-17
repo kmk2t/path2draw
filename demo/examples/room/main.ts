@@ -1,23 +1,27 @@
-import { type Drawing, draw, moveTool, penTool } from "path2draw";
+import { type Drawing, draw, eraserTool, moveTool, penTool } from "path2draw";
 import { createRoom, type Room, type RoomMessage } from "path2draw/room";
 
 const status = document.querySelector<HTMLElement>("#status")!;
 
 function copy(
   name: string,
+  color: string,
   send: (message: RoomMessage) => void,
 ): { drawing: Drawing; room: Room } {
   const id = name.toLowerCase();
   const $ = <E extends HTMLElement>(part: string) => document.querySelector<E>(`#${id}-${part}`)!;
+  const tools = { pen: penTool(), eraser: eraserTool(), move: moveTool() };
   const drawing = draw($<HTMLCanvasElement>("board"), {
     width: 800,
     height: 600,
     background: "#fff",
-    tool: penTool({ lineWidth: 4 }),
+    color,
+    lineWidth: 4,
+    tool: tools.pen,
   });
-  const room = createRoom(drawing, { id, name, send });
+  $("name").style.setProperty("--pen", color);
+  const room = createRoom(drawing, { id, name, color, send });
 
-  const tools = { pen: penTool({ lineWidth: 4 }), move: moveTool() };
   for (const [tool, made] of Object.entries(tools)) {
     $(tool).addEventListener("click", () => {
       drawing.tool = made;
@@ -26,15 +30,21 @@ function copy(
       }
     });
   }
-  $("undo").addEventListener("click", () => drawing.undo());
-  $("redo").addEventListener("click", () => drawing.redo());
-  // onChange is called for your own changes only: what the room writes is not one of them.
   const sync = () => {
     $<HTMLButtonElement>("undo").disabled = !drawing.canUndo;
     $<HTMLButtonElement>("redo").disabled = !drawing.canRedo;
   };
   sync();
+  // onChange is called for your own changes only: what the room writes is not one of them.
   drawing.onChange(sync);
+  $("undo").addEventListener("click", () => {
+    drawing.undo();
+    sync();
+  });
+  $("redo").addEventListener("click", () => {
+    drawing.redo();
+    sync();
+  });
   return { drawing, room };
 }
 
@@ -52,10 +62,12 @@ const carry =
 
 const ann = copy(
   "Ann",
+  "#1971c2",
   carry(() => bo.room),
 );
 const bo = copy(
   "Bo",
+  "#e8590c",
   carry(() => ann.room),
 );
 
