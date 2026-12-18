@@ -76,6 +76,42 @@ function outlineOf(data: ShapeData): Outline {
   return outline;
 }
 
+const CANVAS_DEFAULTS = {
+  lineWidth: 1,
+  lineCap: "butt",
+  lineJoin: "miter",
+  miterLimit: 10,
+  lineDashOffset: 0,
+  globalAlpha: 1,
+} as const;
+const paths = new WeakMap<ShapeData, Path2D>();
+
+// Same drawing as drawShapes (canvas/draw.ts) and the defaults of resolveStyle (core/style.ts): change
+// them together. A copy, so that a page without path2draw/room keeps its bytes.
+function paintShapes(ctx: CanvasRenderingContext2D, shapes: readonly ShapeData[]): void {
+  const order = (a: ShapeData, b: ShapeData) =>
+    a.z !== b.z ? (a.z < b.z ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  for (const data of [...shapes].sort(order)) {
+    if (data.hidden) continue;
+    const { fillStyle, fillRule, strokeStyle, lineDash, ...rest } = data.style;
+    const path = paths.get(data) ?? new Path2D(data.d);
+    paths.set(data, path);
+    ctx.save();
+    if (data.transform) ctx.transform(...data.transform);
+    Object.assign(ctx, CANVAS_DEFAULTS, rest);
+    ctx.setLineDash(lineDash ?? []);
+    if (fillStyle !== undefined) {
+      ctx.fillStyle = fillStyle;
+      ctx.fill(path, fillRule);
+    }
+    if (strokeStyle !== undefined) {
+      ctx.strokeStyle = strokeStyle;
+      ctx.stroke(path);
+    }
+    ctx.restore();
+  }
+}
+
 const FONT = "12px system-ui, sans-serif";
 const OUTLINE_WIDTH = 3;
 const ARROW_D = "M0 0L0 16L4 12.2L7 19L9.6 17.9L6.7 11.3L11.8 11.3Z";
@@ -126,21 +162,32 @@ export function paintPeers(
   drawing: Drawing,
   peers: Iterable<Peer>,
 ): void {
+  const all = [...peers];
+  for (const peer of all) {
+    const shown = peer.editing.flatMap(([, data]) => data ?? []);
+    if (shown.length > 0) paintShapes(ctx, shown);
+  }
   const taken = new Set<string>();
   const tags: [Ink, string, number, number][] = [];
   const cursors: [Peer, Ink][] = [];
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  for (const peer of peers) {
+  for (const peer of all) {
     const ink = inkOfPeer(peer);
     if (peer.cursor) cursors.push([peer, ink]);
-    const ids = peer.selected.filter((id) => !taken.has(id));
+    const edited = new Map(peer.editing);
+    const ids = [...new Set([...peer.selected, ...edited.keys()])].filter((id) => !taken.has(id));
     for (const id of ids) taken.add(id);
+    const there = ids.filter((id) => !edited.get(id));
+    const outlined = [
+      ...(there.length > 0 ? drawing.getByIds(there) : []),
+      ...ids.flatMap((id) => edited.get(id) ?? []),
+    ];
     let left = Number.POSITIVE_INFINITY;
     let top = Number.POSITIVE_INFINITY;
     ctx.strokeStyle = ink.color;
     ctx.lineWidth = OUTLINE_WIDTH * unitsPerPixel;
-    for (const data of ids.length > 0 ? drawing.getByIds(ids) : []) {
+    for (const data of outlined) {
       if (data.hidden) continue;
       const { path, bounds } = outlineOf(data);
       ctx.stroke(path);

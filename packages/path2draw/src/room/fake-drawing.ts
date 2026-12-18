@@ -2,7 +2,7 @@ import { vi } from "vitest";
 import { internals, type Painter } from "../pointer/internals.ts";
 import type { Drawing, DrawingChange, ShapeChanges, ShapeData } from "../publicInterface.ts";
 
-export function stubFrames(): () => void {
+export function stubFrames(): (time?: number) => void {
   let waiting = new Map<number, FrameRequestCallback>();
   let count = 0;
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
@@ -10,10 +10,10 @@ export function stubFrames(): () => void {
     return count;
   });
   vi.stubGlobal("cancelAnimationFrame", (id: number) => waiting.delete(id));
-  return () => {
+  return (time = 0) => {
     const callbacks = [...waiting.values()];
     waiting = new Map();
-    for (const callback of callbacks) callback(0);
+    for (const callback of callbacks) callback(time);
   };
 }
 
@@ -34,10 +34,13 @@ export function fakeDrawing(written = true) {
   const painters = new Set<Painter>();
   const frozen: (readonly string[])[] = [];
   const shapes = new Map<string, ShapeData>();
-  const state = { selected: [] as string[], redraws: 0 };
+  const state = { selected: [] as string[], redraws: 0, active: false };
   const drawing = {
     width: 800,
     height: 600,
+    get active() {
+      return state.active;
+    },
     get selection() {
       return { ids: state.selected, shapes: [], bounds: null };
     },
@@ -81,6 +84,17 @@ export function fakeDrawing(written = true) {
     drawing,
     writes,
     change,
+    pressing(changed: ShapeChanges) {
+      state.active = true;
+      change(changed);
+    },
+    lift(changed: ShapeChanges) {
+      state.active = false;
+      change(changed);
+    },
+    letGo() {
+      state.active = false;
+    },
     select(...ids: string[]) {
       state.selected = ids;
       change({}, { selection: true });

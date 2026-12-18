@@ -16,6 +16,7 @@ path2draw/room:Room.receive(1) param message: RoomMessage
 path2draw/room:RoomMember interface
 path2draw/room:RoomMember.color property readonly?: string
 path2draw/room:RoomMember.cursor property readonly: { readonly x: number; readonly y: number; } | null
+path2draw/room:RoomMember.editing property readonly?: ShapeChanges
 path2draw/room:RoomMember.id property readonly: string
 path2draw/room:RoomMember.name property readonly?: string
 path2draw/room:RoomMember.selected property readonly: readonly string[]
@@ -25,6 +26,7 @@ path2draw/room:RoomOptions.color property readonly?: string
 path2draw/room:RoomOptions.id property readonly: string
 path2draw/room:RoomOptions.name property readonly?: string
 path2draw/room:RoomOptions.send property readonly: (message: RoomMessage) => void
+path2draw/room:RoomOptions.syncThrottle property readonly?: number
 path2draw/room:createRoom function
 path2draw/room:createRoom() returns: Room
 path2draw/room:createRoom(1) param drawing: Drawing

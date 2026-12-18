@@ -442,6 +442,7 @@ function selectionOf(shapes: readonly ShapeData[]): ShapeSelection {
   });
 }
 
+// checkedShape (internals.ts) makes the same check for path2draw/room: change both together
 function shapeToWrite(id: ShapeId, value: unknown): PathShape | undefined {
   let shape: PathShape;
   try {

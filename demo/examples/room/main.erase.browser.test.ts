@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { $, around, drag, frames, isWhite, openPage, uncaptured } from "../../testing/page.ts";
+import {
+  $,
+  around,
+  drag,
+  frames,
+  isWhite,
+  openPage,
+  reduceMotion,
+  uncaptured,
+} from "../../testing/page.ts";
 import html from "./index.html?raw";
 
 const button = (id: string) => $<HTMLButtonElement>(`#${id}`);
@@ -8,6 +17,7 @@ const isBlue = (canvas: HTMLCanvasElement, x: number, y: number) =>
 
 describe("the eraser of the page room", () => {
   it("erases the other one's line on both copies, and the undo of that line then changes nothing", async () => {
+    reduceMotion();
     openPage(html);
     await import("./main.ts");
     const ann = uncaptured($<HTMLCanvasElement>("#ann-board"));

@@ -1,4 +1,6 @@
 import type { Bounds } from "../core/bounds.ts";
+import { parsePathData } from "../core/parse.ts";
+import { validateShape } from "../core/validate.ts";
 import type { Drawing, DrawingChange, ShapeChanges, ShapeData } from "../publicInterface.ts";
 import { shapeGeometry } from "./shape-d.ts";
 import { shapeFromData } from "./shape-data.ts";
@@ -82,6 +84,23 @@ export function drawnShape(
   data: ShapeData,
 ): { readonly d: string; readonly bounds: Readonly<Bounds> | null } | undefined {
   return shapeGeometry(shapeFromData(data));
+}
+
+export function checkedShape(id: string, value: unknown): ShapeData | undefined {
+  // Same check as shapeToWrite (attach.ts): change both together. A copy, so that a page without
+  // path2draw/room keeps its bytes.
+  let shape: ShapeData & { type?: unknown };
+  try {
+    shape = { type: "path", ...(structuredClone(value) as ShapeData) };
+  } catch {
+    return undefined;
+  }
+  return validateShape(shape).ok &&
+    shape.type === "path" &&
+    shape.id === id &&
+    !parsePathData(shape.d).error
+    ? shape
+    : undefined;
 }
 
 export type Painter = (ctx: CanvasRenderingContext2D, unitsPerPixel: number) => void;

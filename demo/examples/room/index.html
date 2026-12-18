@@ -7,7 +7,7 @@
     <title>Draw with someone else · path2draw examples</title>
     <meta
       name="description"
-      content="Two copies of one drawing joined by createRoom of path2draw/room: what you draw on one shows on the other, with the cursor and the selection of the other one, and each keeps its own undo."
+      content="Two copies of one drawing joined by createRoom of path2draw/room: what you draw on one shows on the other while you draw it, with the cursor and the selection of the other one, and each keeps its own undo. Bo can be a robot that draws by itself."
     />
     <link
       rel="icon"
@@ -45,6 +45,32 @@
       .toolbar .button {
         padding: 0 10px;
       }
+      .switches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 24px;
+        margin-bottom: 12px;
+      }
+      .switch {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-block-size: 24px;
+      }
+      .switch input {
+        accent-color: var(--accent);
+        margin: 0;
+        cursor: pointer;
+      }
+      .switch input:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 3px;
+      }
+      .robot-note {
+        margin: 0 0 8px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
       .copy canvas {
         display: block;
         width: 100%;
@@ -52,6 +78,10 @@
         border-radius: 10px;
         box-shadow: 0 0 0 1px var(--line);
         background: #fff;
+      }
+      .copy[data-robot] canvas {
+        /* The robot draws here: a person's pointer does not */
+        pointer-events: none;
       }
     </style>
   </head>
@@ -62,9 +92,10 @@
         <h1>Draw with someone else</h1>
         <p class="lead">
           Two copies of one drawing, as two people would have them: Ann draws in blue, Bo in orange. Each copy is in a
-          room. When you lift the pen, the room hands the line to <code>send</code>, and the other one's
-          <code>receive</code> writes it. This page connects its two copies directly. To connect separate tabs or devices,
-          pass the messages through a connection such as a WebSocket. Undo takes back only your own changes.
+          room made with <code>syncThrottle: 50</code>. While you draw, the room hands the line to <code>send</code>
+          every 50 ms at most, and the other copy shows it on its canvas. When you lift the pen, the other one's
+          <code>receive</code> writes the line. This page connects its two copies directly. To connect separate tabs or
+          devices, pass the messages through a connection such as a WebSocket. Undo takes back only your own changes.
         </p>
         <p class="meta">
           <code>path2draw</code>
@@ -73,6 +104,16 @@
         </p>
       </header>
       <main>
+        <div class="switches">
+          <div class="switch">
+            <input type="checkbox" switch id="live" checked />
+            <label for="live">Send while drawing</label>
+          </div>
+          <div class="switch">
+            <input type="checkbox" switch id="robot" checked />
+            <label for="robot">Bo is a robot</label>
+          </div>
+        </div>
         <div class="copies">
           <div class="copy" id="ann">
             <h2 id="ann-name">Ann</h2>
@@ -94,11 +135,23 @@
               <button class="button" type="button" id="bo-undo" aria-labelledby="bo-undo bo-name">Undo</button>
               <button class="button" type="button" id="bo-redo" aria-labelledby="bo-redo bo-name">Redo</button>
             </div>
+            <p class="robot-note" id="bo-robot-note">Bo draws by itself here. Turn off “Bo is a robot” to draw on it.</p>
             <canvas id="bo-board" role="img" aria-label="Bo's copy of the drawing. Draw with a mouse, a pen or a finger."></canvas>
           </div>
         </div>
-        <p class="status" id="status" role="status">Draw on either copy: the other one gets each line when you lift the pen.</p>
+        <p class="status" id="status" role="status">Draw on either copy: the other one shows your line while you draw it.</p>
         <ul class="notes">
+          <li>
+            The line you are drawing shows on the other copy as it grows, with your name tag beside it. It is on the
+            canvas only: it is not in <code>shapes</code> or the undo of the other copy until you lift the pen. Turn
+            off “Send while drawing” to send each line only when you lift the pen: the page leaves both rooms and
+            makes new ones without <code>syncThrottle</code>, and the drawings keep their shapes and undo.
+          </li>
+          <li>
+            “Bo is a robot” makes Bo draw by itself, with pointer events sent to Bo's canvas. Now and then it moves
+            one of its lines: while it does, Ann's Eraser and Move skip that line. It keeps 6 lines at most, and never
+            touches yours. It starts off when your system asks for reduced motion.
+          </li>
           <li>
             Move the pointer over one copy: the other one shows your cursor with your name, in your color. It is the
             same size at any zoom, and it is drawn on the canvas only, so <code>toSVG()</code>,
