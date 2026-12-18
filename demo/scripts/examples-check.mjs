@@ -431,6 +431,26 @@ async function writePreview(browser, base, name) {
     await page.waitForSelector(CANVAS);
     await frames(page);
     await drawHello(page, 0.5);
+    if (name === "room") {
+      // Both copies whole, side by side (the narrowest page that keeps them in a row), and the
+      // status line under them, without the notes that a cut would leave half-read
+      await page.setViewportSize({ width: 760, height: 900 });
+      await page.addStyleTag({ content: ".notes { display: none; }" });
+      await frames(page);
+      const clip = await page.evaluate((ratio) => {
+        const boxes = [...document.querySelectorAll("main .copy")].map((e) =>
+          e.getBoundingClientRect(),
+        );
+        const x = Math.min(...boxes.map((b) => b.left));
+        const y = Math.min(...boxes.map((b) => b.top));
+        const width = Math.max(...boxes.map((b) => b.right)) - x;
+        return { x, y, width, height: width / ratio };
+      }, CARD_RATIO);
+      const file = resolve(examples, name, "preview.png");
+      writeFileSync(file, await page.screenshot({ clip }));
+      console.log(file);
+      return;
+    }
     const clip = await page.evaluate((ratio) => {
       const boxes = (selector) =>
         [...document.querySelectorAll(selector)].map((e) => e.getBoundingClientRect());
