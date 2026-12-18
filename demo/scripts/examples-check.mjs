@@ -251,6 +251,8 @@ const AFTER_STROKE = {
         return { blue: blue > 0, orange: orange > 0 };
       });
     if (!(await lines("#bo-board")).blue) throw new Error("Ann's line does not show on Bo's copy");
+    // Bo is a robot at first, and a person's pointer does not reach the canvas it draws on
+    await page.locator("#robot").uncheck();
     await page.locator("#bo-board").scrollIntoViewIfNeeded();
     const box = await page.locator("#bo-board").boundingBox();
     const y = box.y + box.height * 0.85;

@@ -252,14 +252,13 @@ describe("shapeAt speed", () => {
   it("with 2000 shapes (100 points each), shapeAt at 20 locations stays fast", () => {
     const b = board(null);
     const rand = rng(7);
-    for (let i = 0; i < 2000; i++) {
-      b.add(polyline(walk(rand, 100, 800, 600)), {
-        strokeStyle: "#000000",
-        lineWidth: 4,
-        lineCap: "round",
-        lineJoin: "round",
-      });
-    }
+    const style = { ...lineStyle, lineWidth: 4, lineJoin: "round" } as const;
+    const shapes = Array.from({ length: 2000 }, (_, i) => ({
+      id: `shape-${i + 1}`,
+      d: polyline(walk(rand, 100, 800, 600)),
+      style,
+    }));
+    b.drawing.update(shapes);
     const run = () => {
       const t0 = performance.now();
       for (let i = 0; i < 20; i++) shapeAt(b.drawing.shapes, 700 + i * 10, 600, 4)?.id;
