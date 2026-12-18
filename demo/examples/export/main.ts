@@ -55,5 +55,5 @@ const sync = () => {
 };
 sync();
 drawing.onChange((change) => {
-  if (Object.keys(change.shapes).length > 0) sync();
+  if (!drawing.active && Object.keys(change.shapes).length > 0) sync();
 });

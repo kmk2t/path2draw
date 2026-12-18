@@ -1,3 +1,4 @@
+import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import { labelText } from "./labels.ts";
 import { bindMenuKeys, bindPopup, hidePopup } from "./popup.ts";
@@ -52,13 +53,11 @@ export function mountToolbar(
 ): Part {
   const { orientation = "horizontal", showLabels = true } = options;
   const name = `p2d-tool-${++toolbars}`;
-  const fieldset = document.createElement("fieldset");
-  fieldset.className = "p2d-root p2d-toolbar";
+  const fieldset = el("fieldset", "p2d-root p2d-toolbar");
   fieldset.dataset.orientation = orientation;
   if (!showLabels) fieldset.dataset.labels = "hidden";
 
-  const legend = document.createElement("legend");
-  legend.className = "p2d-visually-hidden";
+  const legend = el("legend", "p2d-visually-hidden");
   legend.textContent = editor.labels.tools;
   fieldset.append(legend);
 
@@ -73,8 +72,7 @@ export function mountToolbar(
 
   const makeSlot = (group: string, first: ToolDef) => {
     const text = labelText(editor.labels, group);
-    const box = document.createElement("div");
-    box.className = "p2d-tool-slot";
+    const box = el("div", "p2d-tool-slot");
 
     const more = document.createElement("button");
     more.type = "button";
@@ -84,8 +82,7 @@ export function mountToolbar(
     more.setAttribute("aria-haspopup", "menu");
     more.textContent = "▾";
 
-    const menu = document.createElement("div");
-    menu.className = "p2d-menu p2d-tool-menu";
+    const menu = el("div", "p2d-menu p2d-tool-menu");
     menu.setAttribute("role", "menu");
     menu.setAttribute("aria-label", text);
     box.append(more, menu);
@@ -108,8 +105,7 @@ export function mountToolbar(
 
   for (const tool of editor.tools) {
     const text = labelText(editor.labels, tool.label);
-    const label = document.createElement("label");
-    label.className = "p2d-tool";
+    const label = el("label", "p2d-tool");
     label.dataset.tool = tool.id;
     label.title = tool.key ? `${text} (${shortcutText(tool.key)})` : text;
 
@@ -121,13 +117,10 @@ export function mountToolbar(
     radios.set(tool.id, radio);
     buttons.set(tool.id, label);
 
-    const face = document.createElement("span");
-    face.className = "p2d-tool-face";
-    const icon = document.createElement("span");
-    icon.className = "p2d-icon";
+    const face = el("span", "p2d-tool-face");
+    const icon = el("span", "p2d-icon");
     setIcon(icon, tool.icon);
-    const caption = document.createElement("span");
-    caption.className = "p2d-tool-label";
+    const caption = el("span", "p2d-tool-label");
     caption.textContent = text;
     face.append(icon, caption);
 

@@ -275,4 +275,25 @@ describe("withPathsOnly", () => {
     const one = strokeAsPath({ type: "stroke", id: "p", z: "a", points: [3, 4], style: {} });
     expect(one.d).toMatch(/^M3 4/);
   });
+
+  it("joins the points with straight lines when it is asked to, for a line still being drawn", () => {
+    const stroke = {
+      type: "stroke",
+      id: "p",
+      z: "a",
+      points: [0, 0, 10, 5, 20, 5],
+      style: { lineWidth: 2 },
+    } as const;
+    const line = strokeAsPath({ ...stroke, points: [...stroke.points] }, true);
+    expect(line).toEqual({
+      id: "p",
+      z: "a",
+      type: "path",
+      style: { lineWidth: 2 },
+      d: "M0 0l10 5l10 0",
+    });
+    expect(strokeAsPath({ ...stroke, points: [...stroke.points] }).d).toMatch(/c/);
+    const dot = strokeAsPath({ ...stroke, points: [3, 4] }, true);
+    expect(dot.d).toBe("M3 4l0 0");
+  });
 });

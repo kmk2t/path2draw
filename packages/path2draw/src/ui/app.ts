@@ -19,7 +19,7 @@ import {
 } from "../pointer/internals.ts";
 import type { DrawingApp, DrawingAppOptions } from "../publicInterface.ts";
 import { mountClearNotice } from "./clear-notice.ts";
-import { createEditor, type Editor } from "./editor.ts";
+import { createEditor, type Editor, onSettled } from "./editor.ts";
 import { mountExport, paintPicture } from "./export.ts";
 import { mountHistory } from "./history.ts";
 import { injectStyle } from "./inject-style.ts";
@@ -202,7 +202,7 @@ interface Size {
 
 interface RoomFit {
   mode: "contain" | "width" | "scroll";
-  unitsAcrossTheRoomAtZoomOne: number;
+  units: number;
 }
 
 function roomOf(stage: HTMLElement): Size | undefined {
@@ -218,9 +218,9 @@ function fitOf(
   fit: NonNullable<DrawingAppOptions["fit"]>,
   page: DrawingAppOptions["scrollBeyond"],
 ): RoomFit {
-  const showing = (mode: RoomFit["mode"], unitsAcrossTheRoomAtZoomOne: number): RoomFit => ({
+  const showing = (mode: RoomFit["mode"], units: number): RoomFit => ({
     mode,
-    unitsAcrossTheRoomAtZoomOne,
+    units,
   });
   if (!room) return showing(fit === "width" ? "width" : "contain", paper.width);
   const theHeightFitsWhenTheWidthDoes = (paper.width * room.height) / room.width >= paper.height;
@@ -662,13 +662,13 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         }
       }
       stage.style.setProperty("--_p2d-strip", `${strip}px`);
-      const { mode, unitsAcrossTheRoomAtZoomOne } = fitted;
+      const { mode, units } = fitted;
       stage.dataset.p2dFit = mode;
       if (scrollBeyond && keys) {
         if (mode === "scroll") canvas.tabIndex = 0;
         else canvas.removeAttribute("tabindex");
       }
-      return { width: unitsAcrossTheRoomAtZoomOne };
+      return { width: units };
     };
 
     if (deferred) {
@@ -735,12 +735,11 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       );
     };
     const scrollBars: ScrollBar[] = [];
-    const redrawWithTheFitOfTheNewRoom = () => mountedDrawing.redraw();
     const followRoom = () => {
       mountedDrawing.changeCanvas({ fit: fitTheRoom(mountedDrawing.width, mountedDrawing.height) });
       followPaper();
       for (const bar of scrollBars) bar.sync();
-      redrawWithTheFitOfTheNewRoom();
+      mountedDrawing.redraw();
     };
     stops.push(
       mountedDrawing.onChange((change) => {
@@ -794,7 +793,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     }
     if (storageKey !== undefined || onChange) {
       stops.push(
-        mountedDrawing.onChange((change) => {
+        onSettled(mountedDrawing, (change) => {
           if (Object.keys(change.shapes).length === 0) return;
           if (storageKey !== undefined) {
             clearTimeout(saveTimer);

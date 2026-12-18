@@ -106,16 +106,16 @@ describe("moveTool picks and moves", () => {
     expect(b.changes()).toBe(changes);
   });
 
-  it("if the shape is removed in the middle of the drag, the end writes nothing more", () => {
+  it("if the shape is removed in the middle of the drag, the end tells the removal once and writes nothing more", () => {
     const { b } = setup();
     const line = b.add(LINE, stroke);
+    const changes = b.changes();
     b.down([50, 20]);
     b.move([60, 30]);
     b.drawing.remove([line]);
-    const changes = b.changes();
     b.up([70, 40]);
     expect(b.drawing.shapes).toHaveLength(0);
-    expect(b.changes()).toBe(changes);
+    expect(b.changes()).toBe(changes + 1);
     b.drawing.undo();
     expect(transformOf(b, line)).toEqual(IDENTITY);
   });

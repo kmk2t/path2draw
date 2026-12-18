@@ -1,5 +1,6 @@
 import type { PathStyle, ShapeData } from "../index.ts";
 import { frozenShapes } from "../pointer/internals.ts";
+import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import { makeInspector } from "./inspector.ts";
 import type { Labels } from "./labels.ts";
@@ -185,8 +186,7 @@ export function mountLayers(
   const { drawing, labels } = editor;
   const id = `p2d-layers-${++lists}`;
 
-  const element = document.createElement("div");
-  element.className = "p2d-root p2d-layers";
+  const element = el("div", "p2d-root p2d-layers");
 
   const button = (action: string, children: readonly SvgChild[], name: string) => {
     const b = document.createElement("button");
@@ -196,17 +196,14 @@ export function mountLayers(
     b.setAttribute("aria-label", name);
     b.title = name;
     b.tabIndex = -1;
-    const icon = document.createElement("span");
-    icon.className = "p2d-icon";
+    const icon = el("span", "p2d-icon");
     icon.append(createSvgIcon(...children));
     b.append(icon);
     return { button: b, icon };
   };
 
-  const head = document.createElement("div");
-  head.className = "p2d-layers-head";
-  const title = document.createElement("div");
-  title.className = "p2d-layers-title";
+  const head = el("div", "p2d-layers-head");
+  const title = el("div", "p2d-layers-title");
   title.id = id;
   title.textContent = labels.layers;
   head.append(title);
@@ -218,22 +215,17 @@ export function mountLayers(
     head.append(close);
   }
 
-  const body = document.createElement("div");
-  body.className = "p2d-layers-body";
-  const list = document.createElement("ul");
-  list.className = "p2d-layer-list";
+  const body = el("div", "p2d-layers-body");
+  const list = el("ul", "p2d-layer-list");
   list.setAttribute("role", "list");
   list.setAttribute("aria-labelledby", id);
-  const drop = document.createElement("div");
-  drop.className = "p2d-layer-drop";
+  const drop = el("div", "p2d-layer-drop");
   drop.hidden = true;
-  const empty = document.createElement("p");
-  empty.className = "p2d-layers-empty";
+  const empty = el("p", "p2d-layers-empty");
   empty.textContent = labels.noShapes;
   body.append(list, drop, empty);
 
-  const status = document.createElement("div");
-  status.className = "p2d-visually-hidden";
+  const status = el("div", "p2d-visually-hidden");
   status.setAttribute("aria-live", "polite");
 
   const inspector = details ? makeInspector(editor, customColor) : null;
@@ -246,11 +238,9 @@ export function mountLayers(
   let drag: Drag | null = null;
 
   const makeRow = (id: string): Row => {
-    const li = document.createElement("li");
-    li.className = "p2d-layer-row";
+    const li = el("li", "p2d-layer-row");
     li.tabIndex = -1;
-    const grip = document.createElement("span");
-    grip.className = "p2d-layer-grip";
+    const grip = el("span", "p2d-layer-grip");
     grip.append(createSvgIcon(...GRIP));
     let thumb: HTMLCanvasElement | null = null;
     if (thumbnails) {
@@ -258,8 +248,7 @@ export function mountLayers(
       thumb.className = "p2d-layer-thumb";
       thumb.setAttribute("aria-hidden", "true");
     }
-    const name = document.createElement("span");
-    name.className = "p2d-layer-name";
+    const name = el("span", "p2d-layer-name");
     const hide = button("hide", EYE, labels.hide);
     const lock = button("lock", UNLOCKED, labels.lock);
     const remove = button("delete", TRASH, labels.delete);

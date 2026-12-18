@@ -9,6 +9,8 @@ import {
 import { fromDOMMatrix2DInit } from "./matrix.ts";
 import { parsePathData } from "./parse.ts";
 
+type XY = { x: number; y: number };
+
 export interface PathDataOptions {
   /** Number of decimal places in the output (0 to 20, default 3). Recorded values are not rounded; rounding happens when writing out */
   precision?: number;
@@ -95,8 +97,7 @@ export class PathData {
 
   lineTo(x: number, y: number): void {
     if (!allFinite(x, y)) return;
-    if (this.#commands.length === 0) this.#push(["M", x, y]);
-    else this.#push(["L", x, y]);
+    this.#push([this.#commands.length === 0 ? "M" : "L", x, y]);
   }
 
   quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): void {
@@ -242,25 +243,24 @@ export class PathData {
     if (!allFinite(x, y, w, h)) return;
     const list = typeof radii === "number" || !isIterable(radii) ? [radii] : [...radii];
     if (list.length < 1 || list.length > 4) throw new RangeError("radii must have 1 to 4 entries");
-    const pts = list.map((r) => {
-      const p = typeof r === "number" ? { x: r, y: r } : { x: r.x ?? 0, y: r.y ?? 0 };
-      return p;
-    });
+    const pts = list.map((r) =>
+      typeof r === "number" ? { x: r, y: r } : { x: r.x ?? 0, y: r.y ?? 0 },
+    );
     for (const p of pts) {
       if (!allFinite(p.x, p.y)) return;
       if (p.x < 0 || p.y < 0) throw new RangeError("radii must not be negative");
     }
     const at = (i: number) => ({ ...(pts[i] as { x: number; y: number }) });
     // top-left, top-right, bottom-right, bottom-left (same expansion as CSS border-radius)
-    const [ul, ur, br, bl] =
-      pts.length === 1
-        ? [at(0), at(0), at(0), at(0)]
-        : pts.length === 2
-          ? [at(0), at(1), at(0), at(1)]
-          : pts.length === 3
-            ? [at(0), at(1), at(2), at(1)]
-            : [at(0), at(1), at(2), at(3)];
-    const corners = [ul, ur, br, bl] as { x: number; y: number }[];
+    const corners = (
+      [
+        [0, 0, 0, 0],
+        [0, 1, 0, 1],
+        [0, 1, 2, 1],
+        [0, 1, 2, 3],
+      ][pts.length - 1] as number[]
+    ).map(at);
+    const [ul, ur, br, bl] = corners as [XY, XY, XY, XY];
     const aw = Math.abs(w);
     const ah = Math.abs(h);
     let scale = 1;

@@ -45,8 +45,12 @@ export function board(tool: Tool | null, { shownWidth = WIDTH, data, zoom }: Boa
     canvas.remove();
   });
   let changes = 0;
+  let saved = JSON.stringify(drawing.shapes);
   drawing.onChange((change) => {
-    if (Object.keys(change.shapes).length > 0) changes++;
+    if (Object.keys(change.shapes).length === 0) return;
+    const now = JSON.stringify(drawing.shapes);
+    if (!drawing.active && now !== saved) changes++;
+    saved = now;
   });
   let added = 0;
   const add = (d: string, style: PathStyle): string => {

@@ -4,6 +4,7 @@ import type { PathStyle, ShapeData } from "../publicInterface.ts";
 
 const dataOf = new WeakMap<Shape, ShapeData>();
 const shapeOf = new WeakMap<ShapeData, Shape>();
+const liveDataOf = new WeakMap<Shape, ShapeData>();
 
 function frozenStyle(style: Style): PathStyle {
   const copy: Record<string, unknown> = {};
@@ -14,10 +15,11 @@ function frozenStyle(style: Style): PathStyle {
 }
 
 /** The frozen `ShapeData` of a shape of the scene: the same object for as long as the shape object is the same. */
-export function shapeDataOf(shape: Shape): ShapeData {
-  const known = dataOf.get(shape);
+export function shapeDataOf(shape: Shape, straight = false): ShapeData {
+  const cache = straight && shape.type === "stroke" ? liveDataOf : dataOf;
+  const known = cache.get(shape);
   if (known) return known;
-  const path: PathShape = shape.type === "stroke" ? strokeAsPath(shape) : shape;
+  const path: PathShape = shape.type === "stroke" ? strokeAsPath(shape, straight) : shape;
   const data: ShapeData = Object.freeze({
     id: path.id,
     z: path.z,
@@ -29,7 +31,7 @@ export function shapeDataOf(shape: Shape): ShapeData {
     ...(path.hidden && { hidden: true as const }),
     ...(path.locked && { locked: true as const }),
   });
-  dataOf.set(shape, data);
+  cache.set(shape, data);
   shapeOf.set(data, path);
   return data;
 }

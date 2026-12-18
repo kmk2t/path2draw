@@ -36,10 +36,10 @@ Types: [`Room`](path2draw-room.md#room), [`RoomMember`](path2draw-room.md#roomme
 
 | Page                                                   | Minified | Gzip  |
 | ------------------------------------------------------ | -------- | ----- |
-| `draw`, `penTool`, `eraserTool`                        | 63 kB    | 24 kB |
-| All seven tools                                        | 81 kB    | 31 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 204 kB   | 69 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 210 kB   | 71 kB |
+| `draw`, `penTool`, `eraserTool`                        | 62 kB    | 24 kB |
+| All seven tools                                        | 80 kB    | 31 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 202 kB   | 69 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 208 kB   | 71 kB |
 
 <!-- /generated:size-pages -->
 
@@ -53,7 +53,7 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | `polylineTool`                   | the pen and the eraser                          | +0.7 kB |
 | `zoomGestures`                   | the pen and the eraser                          | +1.8 kB |
 | `createRoom` of `path2draw/room` | the pen and the eraser                          | +2.3 kB |
-| `editTool`                       | the pen, the eraser, `moveTool` and `shapeTool` | +3.8 kB |
+| `editTool`                       | the pen, the eraser, `moveTool` and `shapeTool` | +3.7 kB |
 
 <!-- /generated:size-tools -->
 
