@@ -14,6 +14,7 @@ export function roomBoard(
     color?: string;
     send?: (message: RoomMessage) => void;
     shownWidth?: number;
+    syncThrottle?: number;
   } = {},
 ) {
   const b = board(options.tool === undefined ? penTool() : options.tool, {
@@ -24,6 +25,7 @@ export function roomBoard(
     id,
     ...(options.name !== undefined && { name: options.name }),
     ...(options.color !== undefined && { color: options.color }),
+    ...(options.syncThrottle !== undefined && { syncThrottle: options.syncThrottle }),
     send(message) {
       sent.push(message);
       options.send?.(message);
@@ -50,10 +52,9 @@ export const peer = (id: string, more: Partial<RoomMember> = {}): RoomMember => 
   ...more,
 });
 
-export function pair(
-  one: { tool?: Tool | null; name?: string; color?: string } = {},
-  two: { tool?: Tool | null; name?: string; color?: string } = {},
-) {
+type Side = { tool?: Tool | null; name?: string; color?: string; syncThrottle?: number };
+
+export function pair(one: Side = {}, two: Side = {}) {
   const rooms: Record<string, Room> = {};
   const to = (id: string) => (message: RoomMessage) =>
     rooms[id]?.receive(JSON.parse(JSON.stringify(message)) as RoomMessage);

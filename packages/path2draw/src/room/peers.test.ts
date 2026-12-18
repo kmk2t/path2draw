@@ -81,6 +81,46 @@ describe("peerOf", () => {
   it("leaves the cursor none for none", () => {
     expect(peerOf(member({ cursor: null })).cursor).toBeNull();
   });
+
+  describe("editing", () => {
+    const shape = (id: string, d = "M0 0L10 10") => ({ id, z: id, d, style: {} });
+
+    it("is none without editing", () => {
+      expect(peerOf(member()).editing).toEqual([]);
+    });
+
+    it("keeps the shapes that pass the check of an edit, and the ids of null", () => {
+      const editing = {
+        a: shape("a"),
+        gone: null,
+        bad: shape("bad", "M0 0 nothing"),
+        other: shape("not-other"),
+        noz: { id: "noz", d: "M0 0", style: {} },
+        more: { ...shape("more"), points: [0, 0] },
+      };
+      const peer = peerOf(member({ editing: editing as never }));
+      expect(peer.editing.map(([id]) => id)).toEqual(["a", "gone"]);
+      expect(peer.editing[0]?.[1]).toMatchObject(shape("a"));
+      expect(peer.editing[1]?.[1]).toBeNull();
+    });
+
+    it("does not follow the member after", () => {
+      const editing = { a: shape("a") };
+      const peer = peerOf(member({ editing }));
+      editing.a.d = "M5 5L6 6";
+      expect(peer.editing[0]?.[1]).toMatchObject({ d: "M0 0L10 10" });
+    });
+
+    it("makes another signature for other editing, and the same for the same", () => {
+      const signature = (editing?: Record<string, ReturnType<typeof shape> | null>) =>
+        peerOf(member(editing ? { editing } : {})).signature;
+      expect(signature({ a: shape("a") })).toBe(signature({ a: shape("a") }));
+      expect(signature({ a: shape("a") })).not.toBe(signature());
+      expect(signature({ a: shape("a") })).not.toBe(signature({ a: shape("a", "M0 0L9 9") }));
+      expect(signature({ a: null })).not.toBe(signature({ a: shape("a") }));
+      expect(signature({ a: null })).not.toBe(signature({ b: null }));
+    });
+  });
 });
 
 describe("colorOfId", () => {

@@ -53,6 +53,14 @@ What the room does with its drawing:
  shapes and is not made while a tool is pressed (a tool is lifted, `update`, `remove`, `undo`,
  `redo`), with those shapes. None while a tool is pressed, none for a change of the selection
  or the view alone, and none for what `receive` wrote.
+- With [`RoomOptions.syncThrottle`](#roomoptions), it also sends what you are drawing while a tool is
+ pressed, as `member.editing` in a `"move"`: the shapes [`Drawing.onChange`](path2draw.md#drawingonchange) got while
+ pressed, at most once every `syncThrottle` milliseconds and not when they did not change. A
+ pen line goes as the straight segments your canvas draws while it is pressed, a shape being
+ moved with where it goes, and a shape being erased as `null`. When the press ends, the
+ `"edit"` carries the change as it is saved (for a cancelled press, the shapes put back) and no
+ `editing`; a press that ends with no change sends a `"move"` with no `editing` in the next frame.
+ [`Drawing.preview`](path2draw.md#drawingpreview) is not sent.
 - It writes what the others changed, when you give it their `"edit"` ([`Room.receive`](#roomreceive)): it
  is no undo step of yours, and it shows at once, also while you are drawing.
 - It tells the others where you are: your pointer over the drawing (in drawing units, `null`
@@ -63,16 +71,23 @@ What the room does with its drawing:
  `toSVG()`, `toBlob()` or a download): each member's cursor as an arrow with the name beside
  it, in the member's color, the same size at any zoom and only over the drawing; and an outline
  in that color around the shapes the member has selected, with the name once above them.
+ The shapes in the `editing` of a member are drawn in their own style above the drawing, as
+ they will be once the `"edit"` comes, and outlined in that color too: the shape being moved
+ where it goes, the one being erased where it is. They are never written in the drawing, are
+ not an undo step, and do not call [`Drawing.onChange`](path2draw.md#drawingonchange); a shape that is not valid is
+ not drawn. They go when the member's next `"edit"` or a `"move"` with no `editing` comes, or
+ when the member leaves.
  A shape that two members have selected is outlined for the one the room heard of first. The
  name is cut at 24 characters and drawn as text. A color that is not a CSS color is replaced
  by one made from the id, and the name is drawn in black or white, whichever is read on the
  color.
-- It keeps the shapes the others have selected from your tools and from `select`, as a locked
- shape is: you cannot erase, move or edit them while someone else has them selected, and
- `select` returns `false` for them. Shapes you had selected first stay yours, and the others
- cannot take them. `update`, `remove`, `undo`, `redo` and `receive` still change them, and the
- drawing, its `toJSON()` and its `onChange` do not tell that a shape is kept. It lets go
- when the member selects other shapes, leaves (`"leave"`), or when you call
+- It keeps the shapes the others have selected, or have in their `editing`, from your tools and
+ from `select`, as a locked shape is: you cannot erase, move or edit them while someone else
+ has them, and `select` returns `false` for them. Shapes you had selected first stay yours,
+ and the others cannot take them. `update`, `remove`, `undo`, `redo` and `receive` still
+ change them, and the drawing, its `toJSON()` and its `onChange` do not tell that a shape is
+ kept. It lets go when the member selects other shapes, ends the press, leaves (`"leave"`), or
+ when you call
  [`Room.join`](#roomjoin) or [`Room.destroy`](#roomdestroy). A member that was heard of is never dropped for
  being quiet: only a `"leave"`, or [`Room.join`](#roomjoin), forgets it.
 
@@ -100,7 +115,8 @@ A drawing is in one room at a time. After `drawing.destroy()` the room does noth
 **Throws:**
 
 - `TypeError` if `id` is not a string of 1 to 64 characters, `name` or `color` is not a
-  string, or `send` is not a function
+  string, `syncThrottle` is not a number, or `send` is not a function
+- `RangeError` if `syncThrottle` is negative, `NaN` or not finite
 - `Error` if `drawing` is already in a room
 
 ## Types
@@ -166,9 +182,10 @@ An `"edit"` is what another copy of the drawing changed, so it is written in ano
 - Each shape is checked as the shapes of [`DrawOptions.data`](path2draw.md#drawoptionsdata) are. A shape that is not
  valid is skipped, and the others are written.
 
-A `"join"`, a `"move"` and a `"leave"` do not change the shapes. A message that has a `member`
-(an `"edit"` too) sets what the room knows of that member, and a `"join"` is answered with one
-`"move"` of yours. See [`createRoom`](#createroom) for what is shown of the others.
+A `"join"`, a `"move"` and a `"leave"` do not change the shapes: the `member.editing` of a
+`"move"` is drawn on the canvas only. A message that has a `member` (an `"edit"` too) sets
+what the room knows of that member, and a `"join"` is answered with one `"move"` of yours.
+See [`createRoom`](#createroom) for what is shown of the others.
 
 Parse JSON before passing it to `receive`: the room checks the decoded value
 (`room.receive(JSON.parse(text) as RoomMessage)`). If your `send` callback throws while
@@ -181,8 +198,9 @@ nothing. After [`Room.destroy`](#roomdestroy) it does nothing.
 
 **Returns:** `true` if the message was taken: an `"edit"` whose shapes were all written (or were
 already as given), a `"join"`, a `"move"` or a `"leave"`, or a message with your own id.
-`false` if `message` is not a message of a room (nothing changes then), if some shapes of an
-`"edit"` were skipped (the others are written), or after [`Room.destroy`](#roomdestroy)
+`false` if `message` is not a message of a room (nothing changes then; a `member.editing`
+that is not an object of shapes or `null` by id makes it one), if some shapes of an `"edit"`
+were skipped (the others are written), or after [`Room.destroy`](#roomdestroy)
 
 ### `RoomMember`
 
@@ -197,6 +215,7 @@ someone else in the ones it receives.
 | --- | --- | --- |
 | `color?` | `string` | The color of the member (a CSS color), as [`RoomOptions.color`](#roomoptions) gave it. Left out without one |
 | `cursor` | `{ readonly x: number; readonly y: number; } \| null` | Where the pointer of the member is, in drawing units. `null` while it is not on the drawing. A room sends where the pointer of its own drawing is, and shows the cursor of each member it hears of at this place |
+| `editing?` | `ShapeChanges` | What the tool of the member is changing while it is pressed, by id, as the member's canvas shows it: a line being drawn or a shape being moved as a [`ShapeData`](path2draw.md#shapedata), a shape being erased as `null`. Left out once the press has ended, and by a room without [`RoomOptions.syncThrottle`](#roomoptions). A room that receives it draws these shapes on its canvas only and keeps the shapes with these ids from changing there (see [`createRoom`](#createroom)) |
 | `id` | `string` | The id of the member: unique in the room. 1 to 64 characters |
 | `name?` | `string` | The name of the member, as [`RoomOptions.name`](#roomoptions) gave it. Left out without one |
 | `selected` | `readonly string[]` | The ids of the shapes the member has selected (the `ids` of [`Drawing.selection`](path2draw.md#drawingselection)). Empty while there are none. A room sends the selection of its own drawing, outlines these shapes on its drawing in the color of the member, and leaves them alone (see [`createRoom`](#createroom)) |
@@ -230,13 +249,15 @@ One message of a room: one thing that happened in it. Plain JSON, so it can be s
  CRDT that merges the copies of the drawing.
 - `"join"`: the member came into the room, or came back. The ones who are there answer it with
  a `"move"`, so the new member gets to know them.
-- `"move"`: the pointer or the selection of the member changed.
+- `"move"`: the pointer or the selection of the member changed, or what the member is drawing
+ while a tool is pressed (`member.editing`).
 - `"leave"`: the member with this id is gone.
 
 A room sends an `"edit"` for each change you make, a `"join"` from [`Room.join`](#roomjoin), a
 `"move"` when your pointer or your selection changes (once a frame at most, and not for the
-values it last sent), and a `"leave"` from [`Room.destroy`](#roomdestroy). An `"edit"` and a `"join"`
-carry where you are now.
+values it last sent) and, with [`RoomOptions.syncThrottle`](#roomoptions), when what you are drawing
+changes, and a `"leave"` from [`Room.destroy`](#roomdestroy). An `"edit"` and a `"join"` carry where you
+are now.
 
 A room checks the form of each message it receives. It writes the shapes of an `"edit"`. Every
 message that has a `member` also tells it who is in the room and where they are: it shows the
@@ -257,3 +278,4 @@ What [`createRoom`](#createroom) takes besides the drawing.
 | `id` | `string` | Your id in the room: the others tell you apart by it, so it has to be unique among the members. 1 to 64 characters |
 | `name?` | `string` | Your name, for the others to show. It is sent with you in each message, as `member.name` |
 | `send` | `(message: RoomMessage) => void` | Called with each message of this room, once for each thing that happened here, at the moment it happened. Take it to the rooms of the others in any way you like, and give it to [`Room.receive`](#roomreceive) there. The room keeps no message for later: one that your connection cannot carry now is not sent again. |
+| `syncThrottle?` | `number` | Also send what you are drawing while a tool is pressed, at most once every this many milliseconds (0: each time the drawing calls [`Drawing.onChange`](path2draw.md#drawingonchange) while pressed, once a frame at most): the others see the line grow, and a shape you move go along, before you let go. It goes in the `"move"` messages, as `member.editing`. Left out, the others get a change only when the press ends. It is set when the room is made: to change it, destroy the room and make another one |

@@ -1,4 +1,5 @@
-import type { RoomMember } from "../publicInterface.ts";
+import { checkedShape } from "../pointer/internals.ts";
+import type { RoomMember, ShapeData } from "../publicInterface.ts";
 
 export const NAME_LIMIT = 24;
 
@@ -11,6 +12,7 @@ export interface Peer {
   readonly color: string | undefined;
   readonly cursor: { readonly x: number; readonly y: number } | null;
   readonly selected: readonly string[];
+  readonly editing: readonly (readonly [id: string, shape: ShapeData | null])[];
   readonly signature: string;
 }
 
@@ -25,18 +27,24 @@ export function shortName(name: string | undefined): string | undefined {
   return name;
 }
 
-export function peerOf({ id, name, color, cursor, selected }: RoomMember): Peer {
+export function peerOf({ id, name, color, cursor, selected, editing }: RoomMember): Peer {
   const short = shortName(name);
   const at = cursor && Object.freeze({ x: cursor.x, y: cursor.y });
   const ids = Object.freeze([...selected]);
   const usable = color !== undefined && color.length <= COLOR_LIMIT ? color : undefined;
+  const shown: [string, ShapeData | null][] = [];
+  for (const [shapeId, value] of Object.entries(editing ?? {})) {
+    const shape = value && checkedShape(shapeId, value);
+    if (shape !== undefined) shown.push([shapeId, shape]);
+  }
   return {
     id,
     name: short,
     color: usable,
     cursor: at,
     selected: ids,
-    signature: JSON.stringify([short, usable, at?.x, at?.y, ids]),
+    editing: shown,
+    signature: JSON.stringify([short, usable, at?.x, at?.y, ids, shown]),
   };
 }
 

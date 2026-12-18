@@ -49,6 +49,7 @@ export function clearScene(ctx: Context, scene: Scene): void {
   ctx.restore();
 }
 
+// paintShapes (room/paint.ts) draws the shapes others are editing the same way: change both together
 export function drawShapes(ctx: Context, scene: Scene, options: DrawSceneOptions = {}): void {
   const { cache } = options;
   const hasPath2D = typeof globalThis.Path2D === "function";
