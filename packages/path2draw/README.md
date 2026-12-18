@@ -31,46 +31,9 @@ ESM-only, browser-only (needs a bundler, or try `https://kmk2t.github.io/path2dr
 
 - `path2draw/ui`: [`mountDrawingApp`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-ui.md#mountdrawingapp) puts the app in an element, and [`openDrawingAppDialog`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-ui.md#opendrawingappdialog) opens it in a dialog. Their options and callbacks: [`DrawingAppOptions`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-ui.md#drawingappoptions).
 - `path2draw`: [`draw`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw.md#draw) draws on your own `<canvas>`, with your own UI and the tools you give it (`penTool`, `eraserTool`, `shapeTool`, `moveTool`, `editTool` and more), undo, saving and export. See [the reference](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw.md) and [the examples of each feature](https://kmk2t.github.io/path2draw/examples/#features).
-- `path2draw/room`: [`createRoom`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-room.md#createroom) joins copies of one drawing, over a connection you bring: see [Draw together](#draw-together).
+- `path2draw/room`: [`createRoom`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-room.md#createroom) joins copies of one drawing, over a connection you bring: try it in [the example](https://kmk2t.github.io/path2draw/examples/room/), and every name is in [the reference](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-room.md).
 
 The package exports only these three import paths. React, Vue, Svelte and SSR frameworks: [examples/react](https://github.com/kmk2t/path2draw/tree/main/demo/examples/react).
-
-## Draw together
-
-`createRoom` of `path2draw/room` puts a drawing in a room, so that people who draw on copies of the same drawing get each other's changes. Each change you finish (a line when you lift the pen, a move, an undo) goes to your `send` as one message of plain JSON, and `receive` writes the changes of the others. The room also sends your cursor position and selected shape IDs so others can see your cursor and selection. Only your own edits go into your undo history and out through `send`. Two drawings on one page, each one's `send` given to the other's `receive`:
-
-```ts
-import { draw, penTool } from "path2draw";
-import { createRoom } from "path2draw/room";
-
-const canvases = document.querySelectorAll("canvas");
-const ann = draw(canvases[0]!, { width: 800, height: 600, tool: penTool() });
-const bo = draw(canvases[1]!, { width: 800, height: 600, tool: penTool() });
-const annRoom = createRoom(ann, { id: "ann", send: (message) => boRoom.receive(message) });
-const boRoom = createRoom(bo, { id: "bo", send: (message) => annRoom.receive(message) });
-```
-
-The room has no connection of its own. Between two computers, give `send` and `receive` to yours, such as a WebSocket to a server that passes each message on to everyone else in the room:
-
-```ts
-const socket = new WebSocket("wss://example.com/rooms/42");
-const room = createRoom(drawing, {
-  id: crypto.randomUUID(),
-  send: (message) => {
-    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
-  },
-});
-socket.addEventListener("open", () => room.join());
-socket.addEventListener("message", (event) => room.receive(JSON.parse(event.data)));
-```
-
-The drawing app of `path2draw/ui` goes in a room the same way: `createRoom(app.drawing, …)`. Try it in [the Room example](https://kmk2t.github.io/path2draw/examples/room/) ([source](https://github.com/kmk2t/path2draw/tree/main/demo/examples/room)); every name is in [the reference of `path2draw/room`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-room.md).
-
-The room passes the changes on, and leaves the rest to you:
-
-- **Someone who comes in later** gets the changes made from then on, not the drawing so far. Give it to them: as `data` (the `drawing.toJSON()` of someone who is there, or a copy your server keeps), or as one more message, `{ type: "edit", shapes }` with every shape of `drawing.shapes` by its id.
-- **Two people who change one shape at the same time** each end up with the other's shape, because a message replaces a shape whole. To merge such changes, write the messages into a CRDT instead of sending them, and give the room what the CRDT changed: `room.receive({ type: "edit", shapes })`.
-- **Who is there, and what they are doing,** the room does show. Each member is sent as `{ id, name, color, cursor, selected }`. On your drawing the room draws each other member's cursor as an arrow with their name, in their color, the same size at any zoom, and an outline around the shapes they have selected. This is on the canvas only: it is not in `drawing.shapes`, `toJSON()`, `toSVG()` or `toBlob()`. While someone has a shape selected, your tools and `select` leave it alone as they leave a locked shape, and it is let go when they select something else, leave, or you call `room.join()` or `room.destroy()`. A shape you had selected first stays yours. The room never forgets a member by time: send a `"leave"` (a server can send it when the connection closes). A name is cut at 24 characters, and a color that is not a CSS color is replaced by one made from the id.
 
 ## Docs
 
