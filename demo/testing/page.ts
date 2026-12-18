@@ -26,6 +26,15 @@ export function openPage(html: string): HTMLCanvasElement | null {
   return canvas;
 }
 
+export function reduceMotion(): void {
+  const real = window.matchMedia.bind(window);
+  vi.spyOn(window, "matchMedia").mockImplementation((query) =>
+    query.includes("prefers-reduced-motion")
+      ? ({ matches: true, media: query } as MediaQueryList)
+      : real(query),
+  );
+}
+
 export const $ = <E extends Element = HTMLElement>(selector: string, root: ParentNode = document) =>
   root.querySelector(selector) as E;
 export const button = (id: string) => $<HTMLButtonElement>(`#${id}`);

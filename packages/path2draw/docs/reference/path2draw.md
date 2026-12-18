@@ -428,7 +428,7 @@ data. [`editTool`](#edittool) moves, adds and removes the points of such a line 
 function shapeAt(shapes: readonly ShapeData[], x: number, y: number, tolerance?: number): ShapeData | undefined;
 ```
 
-**Examples:** [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts))
+**Examples:** [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts))
 
 The topmost shape of `shapes` at a point, hit as the built-in tools hit a shape: for a tool of
 your own, or a click handler, that acts on the shape under the pointer.

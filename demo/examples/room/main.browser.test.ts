@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { $, around, drag, frames, isWhite, openPage, uncaptured } from "../../testing/page.ts";
+import {
+  $,
+  around,
+  drag,
+  frames,
+  isWhite,
+  openPage,
+  reduceMotion,
+  uncaptured,
+} from "../../testing/page.ts";
 import html from "./index.html?raw";
 
 const isBlue = (canvas: HTMLCanvasElement, x: number, y: number) =>
@@ -9,6 +18,7 @@ const isOrange = (canvas: HTMLCanvasElement, x: number, y: number) =>
 
 describe("the page room", () => {
   it("shows a line drawn on one copy on the other in the color of who drew it, and each undo takes back only its own", async () => {
+    reduceMotion();
     openPage(html);
     await import("./main.ts");
     const ann = uncaptured($<HTMLCanvasElement>("#ann-board"));
@@ -54,6 +64,7 @@ describe("the page room", () => {
   });
 
   it("names each button with the copy it is in", async () => {
+    reduceMotion();
     openPage(html);
     await import("./main.ts?second-visit");
     const name = (id: string) =>
