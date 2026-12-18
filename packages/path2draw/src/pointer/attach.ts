@@ -163,7 +163,7 @@ class DrawingImpl implements Drawing {
   }
   set lineWidth(next: number) {
     if (this.#parts.isDestroyed()) return;
-    this.#parts.pen.lineWidth = checkLineWidth(next);
+    this.#parts.pen.lineWidth = checkPositive("drawing.lineWidth", next);
   }
   get view(): CanvasView {
     return this.#parts.view();
@@ -273,15 +273,26 @@ function checkFill(fill: unknown, member = "drawing.fill"): string | null {
   return fill === null ? null : checkColor(fill, member);
 }
 
-function checkLineWidth(width: unknown): number {
-  if (typeof width !== "number") {
-    throw new TypeError("drawing.lineWidth: pass a number");
+function checkNumber(
+  member: string,
+  value: unknown,
+  range: string,
+  isInRange: (n: number) => boolean,
+): number {
+  if (typeof value !== "number") {
+    throw new TypeError(`${member}: pass a number`);
   }
-  if (!Number.isFinite(width) || width <= 0) {
-    throw new RangeError("drawing.lineWidth: pass a finite number greater than 0");
+  if (!(Number.isFinite(value) && isInRange(value))) {
+    throw new RangeError(`${member}: pass ${range}`);
   }
-  return width;
+  return value;
 }
+
+const checkFinite = (member: string, value: unknown): number =>
+  checkNumber(member, value, "a finite number", () => true);
+
+const checkPositive = (member: string, value: unknown): number =>
+  checkNumber(member, value, "a finite number greater than 0", (n) => n > 0);
 
 function checkFit(member: string, fit: unknown): Fit {
   if (fit === "contain" || fit === "width") return fit;
@@ -291,52 +302,12 @@ function checkFit(member: string, fit: unknown): Fit {
   throw new TypeError(`${member}: pass "contain", "width" or { width }`);
 }
 
-function checkFinite(member: string, value: unknown): number {
-  if (typeof value !== "number") {
-    throw new TypeError(`${member}: pass a number`);
-  }
-  if (!Number.isFinite(value)) {
-    throw new RangeError(`${member}: pass a finite number`);
-  }
-  return value;
-}
-
 function checkPoint(member: string, point: unknown): { x: number; y: number } {
   if (typeof point !== "object" || point === null) {
     throw new TypeError(`${member}: pass an object with x and y`);
   }
   const { x, y } = point as { x?: unknown; y?: unknown };
   return { x: checkFinite(`${member}.x`, x), y: checkFinite(`${member}.y`, y) };
-}
-
-function checkPositive(member: string, value: unknown): number {
-  if (typeof value !== "number") {
-    throw new TypeError(`${member}: pass a number`);
-  }
-  if (!Number.isFinite(value) || value <= 0) {
-    throw new RangeError(`${member}: pass a finite number greater than 0`);
-  }
-  return value;
-}
-
-function checkMaxZoom(member: string, value: unknown): number {
-  if (typeof value !== "number") {
-    throw new TypeError(`${member}: pass a number`);
-  }
-  if (!Number.isFinite(value) || value < 1) {
-    throw new RangeError(`${member}: pass a finite number of at least 1`);
-  }
-  return value;
-}
-
-function checkPanMargin(value: unknown): number {
-  if (typeof value !== "number") {
-    throw new TypeError("draw: panMargin: pass a number");
-  }
-  if (!(value >= 0 && value <= 1)) {
-    throw new RangeError("draw: panMargin: pass a number from 0 to 1");
-  }
-  return value;
 }
 
 function checkIds(member: string, ids: unknown): readonly string[] {
@@ -543,7 +514,7 @@ export function attachDrawingToStore(
   const pen = {
     color: checkColor(color),
     fill: checkFill(fill, "draw: fill"),
-    lineWidth: checkLineWidth(lineWidth),
+    lineWidth: checkPositive("drawing.lineWidth", lineWidth),
   };
   const maxPixelRatio =
     options.maxPixelRatio === undefined
@@ -555,8 +526,21 @@ export function attachDrawingToStore(
   const maxZoom =
     options.maxZoom === undefined
       ? Math.max(DEFAULT_MAX_ZOOM, gestureMax ?? DEFAULT_MAX_ZOOM)
-      : checkMaxZoom("draw: maxZoom", options.maxZoom);
-  const panMargin = options.panMargin === undefined ? undefined : checkPanMargin(options.panMargin);
+      : checkNumber(
+          "draw: maxZoom",
+          options.maxZoom,
+          "a finite number of at least 1",
+          (n) => n >= 1,
+        );
+  const panMargin =
+    options.panMargin === undefined
+      ? undefined
+      : checkNumber(
+          "draw: panMargin",
+          options.panMargin,
+          "a number from 0 to 1",
+          (n) => n <= 1 && n >= 0,
+        );
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("draw: cannot get a 2d context");
 
@@ -571,7 +555,6 @@ export function attachDrawingToStore(
   // A tool may write more than once while it ends (the pen writes its curves, then the step
   // commits): `onChange` waits for the end, so that a drag makes one call
   let ending = false;
-  let changedWhileEnding = false;
 
   const shapeWithId = (id: ShapeId | null, { shapes } = store.getScene()): Shape | undefined =>
     id !== null && Object.hasOwn(shapes, id) ? shapes[id] : undefined;
@@ -599,7 +582,7 @@ export function attachDrawingToStore(
   const currentShapes = (): NonNullable<typeof shapesMemo> => {
     const scene = settled();
     if (shapesMemo?.scene === scene) return shapesMemo;
-    const next = sortedShapes(scene).map(shapeDataOf);
+    const next = sortedShapes(scene).map((shape) => shapeDataOf(shape));
     const before = shapesMemo?.list;
     const same = before && next.length === before.length && next.every((s, i) => s === before[i]);
     const list = same ? before : Object.freeze(next);
@@ -646,36 +629,46 @@ export function attachDrawingToStore(
   let publishedShapes = currentShapes().byId;
   let publishedSelection = currentSelection();
   let viewChangedWhileEnding = false;
+  let liveSeen: Map<ShapeId, ShapeData> | null = null;
+  const differences = (before: Map<ShapeId, ShapeData>, after: Map<ShapeId, ShapeData>) => {
+    const shapes: Record<string, ShapeData | null> = {};
+    if (before === after) return shapes;
+    for (const shape of after.values()) {
+      if (before.get(shape.id) !== shape) shapes[shape.id] = shape;
+    }
+    for (const id of before.keys()) {
+      if (!after.has(id)) shapes[id] = null;
+    }
+    return shapes;
+  };
   /** Calls the listeners of `onChange` with what changed since the last call. */
-  const notify = (viewChanged = false): void => {
+  const notify = (viewChanged = false, inFrame = false): void => {
     if (destroyed) return;
     if (ending) {
-      changedWhileEnding = true;
       viewChangedWhileEnding ||= viewChanged;
       return;
     }
-    const { list, byId } = currentShapes();
-    const shapes: Record<string, ShapeData | null> = {};
-    let shapesChanged = false;
-    if (byId !== publishedShapes) {
-      for (const shape of list) {
-        if (publishedShapes.get(shape.id) !== shape) {
-          shapes[shape.id] = shape;
-          shapesChanged = true;
+    let shapes: Record<string, ShapeData | null> = {};
+    if (inFrame) {
+      const shown = Object.values(shownScene().shapes).filter((shape) => shape.id !== previewId);
+      const byId = new Map(shown.map((shape) => [shape.id, shapeDataOf(shape, true)]));
+      shapes = differences(liveSeen ?? publishedShapes, byId);
+      liveSeen = byId;
+    } else if (!tracker.active) {
+      const { byId } = currentShapes();
+      shapes = differences(publishedShapes, byId);
+      if (liveSeen) {
+        for (const id of Object.keys(differences(publishedShapes, liveSeen))) {
+          shapes[id] ??= byId.get(id) ?? null;
         }
-      }
-      for (const id of publishedShapes.keys()) {
-        if (!byId.has(id)) {
-          shapes[id] = null;
-          shapesChanged = true;
-        }
+        liveSeen = null;
       }
       publishedShapes = byId;
     }
     const selection = currentSelection();
     const selectionChanged = selection !== publishedSelection;
     publishedSelection = selection;
-    if (!shapesChanged && !selectionChanged && !viewChanged) return;
+    if (Object.keys(shapes).length === 0 && !selectionChanged && !viewChanged) return;
     callAll(listeners, shapes, selectionChanged, viewChanged);
   };
   const callAll = (
@@ -685,8 +678,9 @@ export function attachDrawingToStore(
     view: boolean,
   ): void => {
     const change: DrawingChange = Object.freeze({ shapes: Object.freeze(shapes), selection, view });
+    const live = tracker.active && Object.keys(shapes).length > 0;
     for (const listener of [...to]) {
-      if (!to.has(listener)) continue;
+      if (!to.has(listener) || (live && !tracker.active)) continue;
       try {
         listener(change);
       } catch (error) {
@@ -717,6 +711,8 @@ export function attachDrawingToStore(
       if (published.get(id) === shape) continue;
       shapes[id] = shape ?? null;
       shapesChanged = true;
+      if (shape) liveSeen?.set(id, shape);
+      else liveSeen?.delete(id);
       if (shape) published.set(id, shape);
       else published.delete(id);
     }
@@ -882,6 +878,7 @@ export function attachDrawingToStore(
     } finally {
       ctx.restore();
     }
+    if (tracker.active && listeners.size > 0) notify(false, true);
   };
 
   const schedule = (): void => {
@@ -1277,14 +1274,13 @@ export function attachDrawingToStore(
           if (destroyed) return;
           dragBase = null;
           ending = true;
-          changedWhileEnding = false;
           viewChangedWhileEnding = false;
           try {
             inner.end?.(last);
           } finally {
             ending = false;
             finish();
-            if (changedWhileEnding) notify(viewChangedWhileEnding);
+            notify(viewChangedWhileEnding);
           }
         },
         cancel() {
@@ -1293,6 +1289,7 @@ export function attachDrawingToStore(
             inner.cancel?.();
           } finally {
             finish();
+            notify();
           }
         },
       };

@@ -1,5 +1,5 @@
 import { sameColor } from "./color.ts";
-import { createColorControl } from "./color-control.ts";
+import { createColorControl, el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import { mountRadios, setSwatch, shownStyle } from "./radios.ts";
 import type { Part } from "./toolbar.ts";
@@ -79,8 +79,7 @@ export function mountPalette(
               root.className = "p2d-root p2d-palette";
               root.dataset.hasTarget = "true";
 
-              const targetGroup = document.createElement("div");
-              targetGroup.className = "p2d-paint-target";
+              const targetGroup = el("div", "p2d-paint-target");
               targetGroup.setAttribute("role", "radiogroup");
               targetGroup.setAttribute("aria-label", editor.labels.paintTarget);
 
@@ -109,8 +108,7 @@ export function mountPalette(
               noneInput.value = "";
               noneInput.className = "p2d-radio";
               noneInput.setAttribute("aria-label", editor.labels.none);
-              const noneFace = document.createElement("span");
-              noneFace.className = "p2d-chip-face p2d-none-face";
+              const noneFace = el("span", "p2d-chip-face p2d-none-face");
               noneLabel.append(noneInput, noneFace);
 
               noneInput.addEventListener("click", () => {

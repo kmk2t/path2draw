@@ -37,16 +37,18 @@ export interface ColorControl {
   destroy(): void;
 }
 
-const el = <K extends keyof HTMLElementTagNameMap>(
+export const el = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className?: string,
+  text?: string,
 ): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
   if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
   return e;
 };
 
-function errorLine(input: HTMLInputElement, id: string) {
+export function errorLine(input: HTMLElement, id: string) {
   const line = el("p", "p2d-inspector-error");
   line.id = id;
   line.setAttribute("aria-live", "polite");

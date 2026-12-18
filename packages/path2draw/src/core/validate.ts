@@ -67,46 +67,38 @@ function join(path: string, key: string): string {
 
 function checkId(v: unknown, path: string, issues: Issue[]): void {
   if (typeof v !== "string" || !ID_PATTERN.test(v) || FORBIDDEN_IDS.has(v)) {
-    issues.push({
+    pushIssue(
+      issues,
       path,
-      code: "invalid_format",
-      message:
-        "ID must be 1 to 64 characters of letters, digits, _ or - (__proto__ etc. not allowed)",
-    });
+      "invalid_format",
+      "ID must be 1 to 64 characters of letters, digits, _ or - (__proto__ etc. not allowed)",
+    );
   }
 }
 
 function checkZ(v: unknown, path: string, issues: Issue[]): void {
   if (!isValidZ(v)) {
-    issues.push({
-      path,
-      code: "invalid_format",
-      message: "z must be a string of 0-9A-Za-z not ending in '0'",
-    });
+    pushIssue(issues, path, "invalid_format", "z must be a string of 0-9A-Za-z not ending in '0'");
   }
 }
 
 function checkMatrix(v: unknown, path: string, issues: Issue[]): void {
   if (!Array.isArray(v) || v.length !== 6 || !allNums(v)) {
-    issues.push({
-      path,
-      code: "invalid_value",
-      message: "transform must be an array of 6 finite numbers",
-    });
+    pushIssue(issues, path, "invalid_value", "transform must be an array of 6 finite numbers");
   }
 }
 
 function checkNumArray(v: unknown, path: string, issues: Issue[], min?: number): v is number[] {
   const ok = Array.isArray(v) && allNums(v, min);
   if (!ok) {
-    issues.push({
+    pushIssue(
+      issues,
       path,
-      code: "invalid_value",
-      message:
-        min === undefined
-          ? "an array of finite numbers"
-          : `an array of finite numbers, each at least ${min}`,
-    });
+      "invalid_value",
+      min === undefined
+        ? "an array of finite numbers"
+        : `an array of finite numbers, each at least ${min}`,
+    );
   }
   return ok;
 }
@@ -162,18 +154,19 @@ const BASE_KEYS = ["id", "z", "transform", "style", "hidden", "locked", "type"] 
 function checkFlags(v: Obj, path: string, issues: Issue[], removable?: true): void {
   for (const k of ["hidden", "locked"]) {
     if (v[k] !== undefined && v[k] !== true && !(removable && v[k] === null)) {
-      issues.push({
-        path: join(path, k),
-        code: "invalid_value",
-        message: removable ? "true or null" : "true or absent",
-      });
+      pushIssue(
+        issues,
+        join(path, k),
+        "invalid_value",
+        removable ? "true or null" : "true or absent",
+      );
     }
   }
 }
 
 function checkShape(v: unknown, path: string, issues: Issue[]): void {
   if (!isObj(v)) {
-    issues.push({ path, code: "invalid_type", message: "a shape must be an object" });
+    pushIssue(issues, path, "invalid_type", "a shape must be an object");
     return;
   }
   checkId(v.id, join(path, "id"), issues);
@@ -184,36 +177,29 @@ function checkShape(v: unknown, path: string, issues: Issue[]): void {
   if (v.type === "path") {
     rejectUnknown(v, [...BASE_KEYS, "d"], path, issues);
     if (typeof v.d !== "string") {
-      issues.push({ path: join(path, "d"), code: "invalid_type", message: "d must be a string" });
+      pushIssue(issues, join(path, "d"), "invalid_type", "d must be a string");
     }
   } else if (v.type === "stroke") {
     rejectUnknown(v, [...BASE_KEYS, "points", "pressures"], path, issues);
     const points = v.points;
     const ok = checkNumArray(points, join(path, "points"), issues);
     if (ok && points.length % 2 !== 0) {
-      issues.push({
-        path: join(path, "points"),
-        code: "invalid_value",
-        message: "x, y pairs, so an even count",
-      });
+      pushIssue(issues, join(path, "points"), "invalid_value", "x, y pairs, so an even count");
     }
     const pressures = v.pressures;
     if (pressures !== undefined) {
       const pok = checkNumArray(pressures, join(path, "pressures"), issues, 0);
       if (pok && ok && pressures.length !== points.length / 2) {
-        issues.push({
-          path: join(path, "pressures"),
-          code: "invalid_value",
-          message: "same count as the points (points.length / 2)",
-        });
+        pushIssue(
+          issues,
+          join(path, "pressures"),
+          "invalid_value",
+          "same count as the points (points.length / 2)",
+        );
       }
     }
   } else {
-    issues.push({
-      path: join(path, "type"),
-      code: "invalid_value",
-      message: "type must be 'path' or 'stroke'",
-    });
+    pushIssue(issues, join(path, "type"), "invalid_value", "type must be 'path' or 'stroke'");
   }
 }
 
@@ -233,28 +219,20 @@ export function validateScene(input: unknown): Result<Scene> {
   }
   rejectUnknown(input, ["schema", "width", "height", "background", "shapes"], "", issues);
   if (input.schema !== 1) {
-    issues.push({ path: "schema", code: "invalid_value", message: "schema must be 1" });
+    pushIssue(issues, "schema", "invalid_value", "schema must be 1");
   }
   for (const k of ["width", "height"] as const) {
     checkNumVal(input[k], k, (n) => n > 0, "a finite number greater than 0", issues);
   }
   checkColorStr(input.background, "background", issues);
   if (!isObj(input.shapes)) {
-    issues.push({
-      path: "shapes",
-      code: "invalid_type",
-      message: "shapes must be an object (ID to shape)",
-    });
+    pushIssue(issues, "shapes", "invalid_type", "shapes must be an object (ID to shape)");
   } else {
     for (const [key, shape] of Object.entries(input.shapes)) {
       const path = join("shapes", key);
       checkShape(shape, path, issues);
       if (isObj(shape) && shape.id !== key) {
-        issues.push({
-          path: join(path, "id"),
-          code: "invalid_value",
-          message: "key and id differ",
-        });
+        pushIssue(issues, join(path, "id"), "invalid_value", "key and id differ");
       }
     }
   }
@@ -275,7 +253,7 @@ const PROP_KEYS = [
 /** Validation of the shape of `update`'s `props` only. The combination with the kind is checked by `applyPatch`, on the resulting shape. */
 function checkProps(v: unknown, path: string, issues: Issue[]): void {
   if (!isObj(v)) {
-    issues.push({ path, code: "invalid_type", message: "props must be an object" });
+    pushIssue(issues, path, "invalid_type", "props must be an object");
     return;
   }
   rejectUnknown(v, PROP_KEYS, path, issues);
@@ -285,7 +263,7 @@ function checkProps(v: unknown, path: string, issues: Issue[]): void {
     checkMatrix(v.transform, join(path, "transform"), issues);
   if (v.style !== undefined) checkStyle(v.style, join(path, "style"), issues);
   if (v.d !== undefined && typeof v.d !== "string") {
-    issues.push({ path: join(path, "d"), code: "invalid_type", message: "d must be a string" });
+    pushIssue(issues, join(path, "d"), "invalid_type", "d must be a string");
   }
   if (v.points !== undefined) checkNumArray(v.points, join(path, "points"), issues);
   if (v.pressures !== undefined && v.pressures !== null)
@@ -311,7 +289,7 @@ export function validatePatch(input: unknown): Result<Patch> {
     rejectUnknown(input, ["op", "id"], "", issues);
     checkId(input.id, "id", issues);
   } else {
-    issues.push({ path: "op", code: "invalid_value", message: "op must be put / update / delete" });
+    pushIssue(issues, "op", "invalid_value", "op must be put / update / delete");
   }
   return result(issues, input as unknown as Patch);
 }

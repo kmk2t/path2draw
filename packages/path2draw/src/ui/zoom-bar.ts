@@ -1,3 +1,4 @@
+import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import type { Part } from "./toolbar.ts";
 
@@ -15,8 +16,7 @@ const percent = (zoom: number): string => `${Math.round(zoom * 100)}%`;
  */
 export function mountZoomBar(container: HTMLElement, editor: Editor): Part {
   const { drawing, labels } = editor;
-  const element = document.createElement("div");
-  element.className = "p2d-zoom";
+  const element = el("div", "p2d-zoom");
 
   const button = (name: string, text: string, click: () => void) => {
     const b = document.createElement("button");
@@ -43,8 +43,7 @@ export function mountZoomBar(container: HTMLElement, editor: Editor): Part {
   const into = button(labels.zoomIn, "+", () => {
     drawing.changeCanvas({ zoom: drawing.view.zoom * ZOOM_STEP });
   });
-  const status = document.createElement("span");
-  status.className = "p2d-visually-hidden";
+  const status = el("span", "p2d-visually-hidden");
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
   status.textContent = reset.dataset.zoom ?? "";

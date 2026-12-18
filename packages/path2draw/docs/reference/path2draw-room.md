@@ -50,9 +50,9 @@ that carries JSON.
 What the room does with its drawing:
 
 - It sends what you changed: one `"edit"` for each call of [`Drawing.onChange`](path2draw.md#drawingonchange) that has
- shapes (a tool is lifted, `update`, `remove`, `undo`, `redo`), with those shapes. None while a
- tool is pressed, none for a change of the selection or the view alone, and none for what
- `receive` wrote.
+ shapes and is not made while a tool is pressed (a tool is lifted, `update`, `remove`, `undo`,
+ `redo`), with those shapes. None while a tool is pressed, none for a change of the selection
+ or the view alone, and none for what `receive` wrote.
 - It writes what the others changed, when you give it their `"edit"` ([`Room.receive`](#roomreceive)): it
  is no undo step of yours, and it shows at once, also while you are drawing.
 - It tells the others where you are: your pointer over the drawing (in drawing units, `null`

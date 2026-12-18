@@ -1,3 +1,4 @@
+import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import { onTheView, scrollOnPaper, takesText } from "./shortcuts.ts";
 import type { Part } from "./toolbar.ts";
@@ -21,13 +22,11 @@ export function mountScrollBar(
   const length = horizontal ? "width" : "height";
   const startEdge = horizontal ? "left" : "top";
   const clientPosition = horizontal ? "clientX" : "clientY";
-  const element = document.createElement("div");
-  element.className = "p2d-scroll";
+  const element = el("div", "p2d-scroll");
   element.dataset.axis = axis;
   element.setAttribute("aria-hidden", "true");
   element.hidden = true;
-  const thumb = document.createElement("div");
-  thumb.className = "p2d-scroll-thumb";
+  const thumb = el("div", "p2d-scroll-thumb");
   element.append(thumb);
 
   const shown = () => {

@@ -198,9 +198,9 @@ export interface PathStyle {
  * @remarks
  * `JSON.stringify(drawing)` gives the drawing as text (it calls `toJSON()`), and `data` starts a
  * drawing from it again. Keep it wherever text goes: `localStorage`, a file, a database. To save
- * after every change, save in {@link Drawing.onChange} when a shape changed
- * (`Object.keys(change.shapes).length > 0`): a stroke that is still being drawn comes when it ends,
- * and a change of the selection or the view alone has no shapes.
+ * after every change, save in {@link Drawing.onChange} when a shape changed and no tool is pressed
+ * (`!drawing.active && Object.keys(change.shapes).length > 0`): a stroke that is still being drawn
+ * comes when it ends, and a change of the selection or the view alone has no shapes.
  *
  * It is plain JSON (`JSON.stringify` and `JSON.parse` keep all of it) with a `schema` number, the
  * number of the format. It holds the size, the background and every shape, each with its style, its
@@ -350,9 +350,10 @@ export interface ShapeDraft extends ShapeProps {
  * Then they are the selected shapes as the canvas draws them: a shape that {@link moveTool} or
  * {@link editTool} is moving, resizing or reshaping follows the pointer here (in its `transform` or
  * its `d`, and in `bounds`), so an outline drawn in {@link DrawOptions.afterDraw} follows it too.
- * Following the pointer makes no call of `onChange`: {@link Drawing.shapes},
- * {@link Drawing.getByIds} and {@link Drawing.onChange} get the change once, when the press ends,
- * and a press that is cancelled puts the shapes back.
+ * Following the pointer does not change {@link Drawing.shapes} or {@link Drawing.getByIds}: they
+ * get the change once, when the press ends, and a press that is cancelled puts the shapes back.
+ * {@link Drawing.onChange} tells the change as it is shown, once a frame (see there), and again
+ * as saved when the press ends.
  */
 export interface ShapeSelection {
   /** The ids of the selected shapes, bottom to top; empty while nothing is selected */
@@ -379,7 +380,8 @@ export interface DrawingChange {
   /**
    * The shapes that changed, by id: a shape that was added or changed, whole, or `null` for one
    * that is gone. Empty when no shape changed. Save them, or send them to the other copies of the
-   * drawing
+   * drawing, when {@link Drawing.active} is `false`: while a tool is pressed they are the shapes
+   * as the canvas shows them, which the press has not saved yet
    */
   readonly shapes: ShapeChanges;
   /** `true` if the selection changed (which shapes are selected, or a selected shape): read {@link Drawing.selection} again */
@@ -940,15 +942,32 @@ export interface Drawing {
    * ```ts
    * const stop = drawing.onChange((change) => {
    *   undoButton.disabled = !drawing.canUndo;
-   *   if (Object.keys(change.shapes).length > 0) save(JSON.stringify(drawing));
+   *   if (!drawing.active && Object.keys(change.shapes).length > 0) save(JSON.stringify(drawing));
    *   if (change.selection) showSelection(drawing.selection);
    *   if (change.view) showZoom(drawing.view.zoom);
    * });
    * ```
    *
    * - It is called for what is done on this drawing, by the person at it or by your code.
-   * - The shapes that change while a tool is pressed come in one call when the press ends; a
-   *   press that is cancelled changes no shape. The selection and the view come when they change.
+   * - While a tool is pressed ({@link Drawing.active} is `true`) it is also called, each time the
+   *   canvas is drawn (once a frame; a resize or {@link Drawing.redraw} draws it again), when the
+   *   shapes the canvas shows change: with those shapes, by id, as the canvas shows them. A line the pen is drawing is the straight lines between its points; moved shapes
+   *   have their new `transform`, and shapes being erased are `null`. Meanwhile
+   *   {@link Drawing.shapes}, {@link Drawing.getByIds}, `toJSON()` and the undo history stay as
+   *   they were before the press, so do not save or send these calls as they are: skip them with
+   *   `drawing.active`, as the example does, or draw them on the canvas of the others only.
+   * - When the press ends (`active` is `false` again), one call tells all the changes the press
+   *   made, as saved (a pen line is its smooth curve), and the shapes told while it was pressed
+   *   that did not end up changed (a shape moved back to where it was, or a draft that came to
+   *   nothing) with their saved value, or `null` if the shape is not in the drawing. A press that
+   *   is cancelled (`pointercancel`, or a change of `tool`) makes one call with the shapes told
+   *   while it was pressed, back as they are (and the ones your code wrote meanwhile), and none
+   *   if there are none. So a call when `active` is `false` may tell a shape as it already was:
+   *   compare it with what you have, if you must know. The selection and the view come when they
+   *   change.
+   * - {@link Drawing.update}, {@link Drawing.remove}, `undo()` and `redo()` called while a tool is
+   *   pressed change the drawing at once, but `onChange` tells their shapes in the call made when
+   *   the press ends.
    * - Something that changed nothing makes no call, and setting the tool, the pen or a preview
    *   makes none. It is not called at once: read the drawing yourself to set up your UI.
    * - The listener may call the methods of the drawing.
@@ -1988,8 +2007,8 @@ export interface DrawingAppOptions {
   shortcuts?: boolean | "window";
   /**
    * Called with `drawing.toJSON()` after every change: a stroke that ended, Undo, Redo, Clear, and
-   * every change in the list of shapes. Not in the middle of a stroke, and not for the drawing the
-   * app starts with.
+   * every change in the list of shapes. Not in the middle of a stroke (also though the
+   * `onChange` of `app.drawing` is called then), and not for the drawing the app starts with.
    *
    * @remarks
    * Send it to your server. It is what `data` takes, so what `onChange` got starts the app again.
@@ -2475,9 +2494,9 @@ export interface Room {
  * What the room does with its drawing:
  *
  * - It sends what you changed: one `"edit"` for each call of {@link Drawing.onChange} that has
- *   shapes (a tool is lifted, `update`, `remove`, `undo`, `redo`), with those shapes. None while a
- *   tool is pressed, none for a change of the selection or the view alone, and none for what
- *   `receive` wrote.
+ *   shapes and is not made while a tool is pressed (a tool is lifted, `update`, `remove`, `undo`,
+ *   `redo`), with those shapes. None while a tool is pressed, none for a change of the selection
+ *   or the view alone, and none for what `receive` wrote.
  * - It writes what the others changed, when you give it their `"edit"` ({@link Room.receive}): it
  *   is no undo step of yours, and it shows at once, also while you are drawing.
  * - It tells the others where you are: your pointer over the drawing (in drawing units, `null`

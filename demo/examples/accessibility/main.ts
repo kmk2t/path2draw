@@ -27,5 +27,6 @@ const sync = () => {
   status.textContent = count === 0 ? "The drawing is empty." : `Shapes in the drawing: ${count}.`;
 };
 sync();
-// onChange runs after each change, not while a stroke is being drawn.
-drawing.onChange(sync);
+drawing.onChange(() => {
+  if (!drawing.active) sync();
+});

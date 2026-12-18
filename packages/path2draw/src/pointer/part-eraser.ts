@@ -177,19 +177,7 @@ function geometryOf(chain: Chain, isStroke: boolean): { points: Line } | { d: st
   }
   const commands: Writable[] = [["M", ...startOf(first)]];
   for (const seg of chain) {
-    commands.push(
-      seg.length === 4
-        ? ["L", seg[2] as number, seg[3] as number]
-        : [
-            "C",
-            seg[2] as number,
-            seg[3] as number,
-            seg[4] as number,
-            seg[5] as number,
-            seg[6] as number,
-            seg[7] as number,
-          ],
-    );
+    commands.push([seg.length === 4 ? "L" : "C", ...seg.slice(2)] as unknown as Writable);
   }
   if (closedChain(chain)) commands.push(["Z"]);
   return { d: relativePathData(commands) };
@@ -258,8 +246,8 @@ function reachesChain(chain: Chain, cx: number, cy: number, radius: number): boo
         const v = seg[i] as number;
         const minIdx = i % 2;
         const maxIdx = minIdx + 2;
-        computed[minIdx] = Math.min(computed[minIdx] ?? Infinity, v);
-        computed[maxIdx] = Math.max(computed[maxIdx] ?? -Infinity, v);
+        computed[minIdx] = Math.min(computed[minIdx] as number, v);
+        computed[maxIdx] = Math.max(computed[maxIdx] as number, v);
       }
     }
     boxes.set(chain, computed);

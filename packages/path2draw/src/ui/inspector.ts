@@ -1,5 +1,5 @@
 import { isValidationError, type PathStyle, type ShapeData } from "../index.ts";
-import { createColorControl } from "./color-control.ts";
+import { createColorControl, el, errorLine } from "./color-control.ts";
 import { drawnPathData, reshaped } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
 import {
@@ -58,41 +58,28 @@ export interface Inspector {
 const CHECK_AFTER = 150;
 let inspectors = 0;
 
-const el = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string,
-): HTMLElementTagNameMap[K] => {
-  const e = document.createElement(tag);
-  if (className) e.className = className;
-  if (text !== undefined) e.textContent = text;
-  return e;
-};
-
-const row = (...children: HTMLElement[]) => {
-  const div = el("div", "p2d-inspector-row");
+const rowOf = (className: string, children: HTMLElement[]) => {
+  const div = el("div", className);
   div.append(...children);
   return div;
+};
+const row = (...children: HTMLElement[]) => rowOf("p2d-inspector-row", children);
+const labelFor = (text: string, id: string) => {
+  const label = el("label", "", text);
+  label.htmlFor = id;
+  return label;
+};
+const details = (section: string, className = "p2d-inspector-details") => {
+  const element = el("details", className);
+  element.dataset.section = section;
+  return element;
 };
 
 function textField<K extends "input" | "textarea">(tag: K, id: string) {
   const field = el(tag);
   field.spellcheck = false;
   field.setAttribute("autocapitalize", "off");
-  const line = el("p", "p2d-inspector-error");
-  line.id = id;
-  line.setAttribute("aria-live", "polite");
-  const say = (message: string | null) => {
-    line.textContent = message;
-    for (const [name, value] of [
-      ["aria-invalid", "true"],
-      ["aria-describedby", id],
-    ] as const) {
-      if (message === null) field.removeAttribute(name);
-      else field.setAttribute(name, value);
-    }
-  };
-  return { field, line, say };
+  return { field, ...errorLine(field, id) };
 }
 
 type ColorKey = "strokeStyle" | "fillStyle";
@@ -194,8 +181,7 @@ function numberSection(
   if (min !== null) input.min = min;
   input.step = "any";
   input.id = `${env.id}-${key}`;
-  const name = el("label", "", label);
-  name.htmlFor = input.id;
+  const name = labelFor(label, input.id);
   let shown = "";
   const commit = () => {
     const value = Number(input.value);
@@ -241,8 +227,7 @@ function dashSection(env: Env): Section {
   const { labels } = env.editor;
   const select = el("select");
   select.id = `${env.id}-dash`;
-  const name = el("label", "", labels.dash);
-  name.htmlFor = select.id;
+  const name = labelFor(labels.dash, select.id);
   const choices: [string, string][] = [
     ["solid", labels.dashSolid],
     ["dashed", labels.dashDashed],
@@ -366,8 +351,7 @@ function segmentSection(
 
 function styleDetailsSection(env: Env): Section {
   const { labels } = env.editor;
-  const element = el("details", "p2d-inspector-details");
-  element.dataset.section = "style";
+  const element = details("style");
   const body = el("div", "p2d-inspector-body");
   const sections: Section[] = [
     dashSection(env),
@@ -433,8 +417,7 @@ function opacitySection(env: Env): Section {
   input.max = "100";
   input.step = "1";
   input.id = `${env.id}-opacity`;
-  const name = el("label", "", env.editor.labels.opacity);
-  name.htmlFor = input.id;
+  const name = labelFor(env.editor.labels.opacity, input.id);
   const output = el("output", "p2d-inspector-value");
   output.htmlFor = input.id;
   let shown: number | null = 100;
@@ -481,8 +464,7 @@ function numberCell(
   input.step = "any";
   input.id = id;
   if (min) input.min = min;
-  const label = el("label", "", name);
-  label.htmlFor = id;
+  const label = labelFor(name, id);
   const cell = el("div", "p2d-inspector-cell");
   cell.append(label, input);
   const commit = () => {
@@ -514,8 +496,7 @@ type GeometryKey = "x" | "y" | "width" | "height" | "radius";
 function geometrySection(env: Env): Section {
   const { editor, id } = env;
   const { drawing, labels } = editor;
-  const element = el("details", "p2d-inspector-details");
-  element.dataset.section = "geometry";
+  const element = details("geometry");
   const body = el("div", "p2d-inspector-body p2d-inspector-geometry");
   element.append(el("summary", "", labels.positionAndSize), body);
 
@@ -595,11 +576,7 @@ function geometrySection(env: Env): Section {
   };
   const any = () => true;
   const atLeast1 = (value: number) => value >= 1;
-  const row2 = (...children: HTMLElement[]) => {
-    const div = el("div", "p2d-inspector-pair");
-    div.append(...children);
-    return div;
-  };
+  const row2 = (...children: HTMLElement[]) => rowOf("p2d-inspector-pair", children);
   body.append(
     row2(make("x", "X", any, move("x")), make("y", "Y", any, move("y"))),
     row2(
@@ -658,8 +635,7 @@ const PAIRS: Readonly<Record<string, readonly PointPair[]>> = {
 function pointsSection(env: Env) {
   const { editor, id } = env;
   const { labels } = editor;
-  const element = el("details", "p2d-inspector-details");
-  element.dataset.section = "points";
+  const element = details("points");
   const list = el("div", "p2d-points");
   const more = el("button", "p2d-button p2d-points-all");
   more.type = "button";
@@ -759,8 +735,7 @@ function problemOf(
 function pathSection(env: Env): Section {
   const { editor, id } = env;
   const { drawing, labels } = editor;
-  const element = el("details");
-  element.dataset.section = "path";
+  const element = details("path", "");
   const { field: text, line, say } = textField("textarea", `${id}-d-error`);
   text.rows = 4;
   text.setAttribute("aria-label", labels.pathData);

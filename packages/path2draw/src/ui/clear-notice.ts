@@ -1,4 +1,4 @@
-import type { Editor } from "./editor.ts";
+import { type Editor, onSettled } from "./editor.ts";
 import { activeElementOf } from "./popup.ts";
 import type { Part } from "./toolbar.ts";
 
@@ -84,7 +84,7 @@ export function mountClearNotice(container: HTMLElement, editor: Editor): ClearN
     if (undo) undo.disabled = editor.disabled;
   };
 
-  const stopHiding = drawing.onChange((change) => {
+  const stopHiding = onSettled(drawing, (change) => {
     if (Object.keys(change.shapes).length > 0) hide();
   });
   const stop = editor.watch(sync);

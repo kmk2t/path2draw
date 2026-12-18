@@ -1,3 +1,4 @@
+import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import { bindPopup } from "./popup.ts";
 import { setSwatch, shownStyle } from "./radios.ts";
@@ -23,19 +24,15 @@ export function mountPaintButton(
   button.title = labels.paint;
   button.setAttribute("aria-label", labels.paint);
   button.setAttribute("aria-haspopup", "dialog");
-  const dot = document.createElement("span");
-  dot.className = "p2d-paint-dot";
+  const dot = el("span", "p2d-paint-dot");
   dot.hidden = editor.colors.length === 0;
-  const fillDot = document.createElement("span");
-  fillDot.className = "p2d-paint-fill";
+  const fillDot = el("span", "p2d-paint-fill");
   fillDot.hidden = editor.colors.length === 0;
-  const bar = document.createElement("span");
-  bar.className = "p2d-paint-bar";
+  const bar = el("span", "p2d-paint-bar");
   bar.hidden = editor.widths.length === 0;
   button.append(dot, fillDot, bar);
 
-  const panel = document.createElement("div");
-  panel.className = "p2d-root p2d-paint-panel";
+  const panel = el("div", "p2d-root p2d-paint-panel");
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", labels.paint);
   container.append(button, panel);

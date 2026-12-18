@@ -131,7 +131,7 @@ export function createRoom(drawing: Drawing, options: RoomOptions): Room {
   };
 
   const stopListening = drawing.onChange((change) => {
-    if (Object.keys(change.shapes).length > 0) {
+    if (!drawing.active && Object.keys(change.shapes).length > 0) {
       send({ type: "edit", member: meNow(), shapes: change.shapes });
     }
     if (change.selection) selectionChanged();

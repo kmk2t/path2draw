@@ -256,7 +256,7 @@ class DrawingEditor extends EventTarget implements Editor {
     const onShapesOrSelection = (change: DrawingChange) => {
       if (change.selection || Object.keys(change.shapes).length > 0) listener();
     };
-    const stopDrawing = this.drawing.onChange(onShapesOrSelection);
+    const stopDrawing = onSettled(this.drawing, onShapesOrSelection);
     const stopWrites = onWrite(this.drawing, onShapesOrSelection);
     const stopFreezes = onFreeze(this.drawing, call);
     const stop = () => {
@@ -325,6 +325,12 @@ class DrawingEditor extends EventTarget implements Editor {
   #changed(): void {
     this.dispatchEvent(new Event("change"));
   }
+}
+
+export function onSettled(drawing: Drawing, listener: (change: DrawingChange) => void): () => void {
+  return drawing.onChange((change) =>
+    listener(drawing.active ? { ...change, shapes: {} } : change),
+  );
 }
 
 /**
