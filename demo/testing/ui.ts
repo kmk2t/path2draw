@@ -75,8 +75,8 @@ export function box(): HTMLElement {
   return element;
 }
 
-export async function axeViolations(element: Element): Promise<string[]> {
-  const result = await axe.run(element);
+export async function axeViolations(element: Element, only?: string[]): Promise<string[]> {
+  const result = await axe.run(element, only ? { runOnly: only } : {});
   return result.violations.map(
     (v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`,
   );
