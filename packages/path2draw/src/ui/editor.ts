@@ -157,15 +157,15 @@ class DrawingEditor extends EventTarget implements Editor {
   #disabled = false;
   #destroyed = false;
   #recent: readonly string[] = [];
-  readonly #stops = new Set<() => void>();
-  readonly #watchers = new Set<() => void>();
+  readonly #watchers = new Map<() => void, () => void>();
   #heard = 0;
 
   constructor(drawing: Drawing, options: EditorOptions) {
     super();
     this.drawing = drawing;
     this.tools = [...options.tools];
-    if (this.tools.length === 0) throw new TypeError("mountDrawingApp: `tools` has no tool");
+    const first = this.tools[0];
+    if (!first) throw new TypeError("mountDrawingApp: `tools` has no tool");
     const ids = new Set(this.tools.map((t) => t.id));
     if (ids.size !== this.tools.length) {
       throw new TypeError("mountDrawingApp: two tools have the same id");
@@ -173,8 +173,6 @@ class DrawingEditor extends EventTarget implements Editor {
     this.labels = resolveLabels(options.lang, options.labels);
     this.colors = choices(options.colors ?? defaultColors(this.labels));
     this.widths = choices(options.widths ?? defaultWidths(this.labels));
-    const first = this.tools[0];
-    if (!first) throw new TypeError("mountDrawingApp: `tools` has no tool");
     this.#tool = this.#find(options.tool ?? first.id);
     drawing.color = options.color ?? this.colors[0]?.value ?? "#1f2328";
     drawing.fill = options.fill ?? null;
@@ -264,16 +262,14 @@ class DrawingEditor extends EventTarget implements Editor {
     const stopDrawing = onSettled(this.drawing, onShapesOrSelection);
     const stopWrites = onWrite(this.drawing, onShapesOrSelection);
     const stopFreezes = onFreeze(this.drawing, call);
-    this.#watchers.add(call);
     const stop = () => {
       this.removeEventListener("change", call);
       stopDrawing();
       stopWrites();
       stopFreezes();
       this.#watchers.delete(call);
-      this.#stops.delete(stop);
     };
-    this.#stops.add(stop);
+    this.#watchers.set(call, stop);
     call();
     return stop;
   }
@@ -285,12 +281,12 @@ class DrawingEditor extends EventTarget implements Editor {
     drawing[step]();
     const buttonsMoved = drawing.canUndo !== canUndo || drawing.canRedo !== canRedo;
     const nobodyTold = this.#heard === heard;
-    if (nobodyTold && buttonsMoved) for (const call of [...this.#watchers]) call();
+    if (nobodyTold && buttonsMoved) for (const call of [...this.#watchers.keys()]) call();
   }
 
   destroy(): void {
     this.#destroyed = true;
-    for (const stop of [...this.#stops]) stop();
+    for (const stop of [...this.#watchers.values()]) stop();
   }
 
   #remember(color: string, options?: { readonly live?: boolean }): void {

@@ -1,3 +1,4 @@
+import { el } from "./color-control.ts";
 import type { Choice, Editor } from "./editor.ts";
 import type { Part } from "./toolbar.ts";
 
@@ -33,28 +34,21 @@ export function shownStyle({ drawing, color, fill, width }: Editor): {
 
 export function mountRadios<T>(container: HTMLElement, editor: Editor, group: RadioGroup<T>): Part {
   const name = `p2d-${group.kind}-${++groups}`;
-  const fieldset = document.createElement("fieldset");
-  fieldset.className = `p2d-root p2d-${group.kind}`;
+  const fieldset = el("fieldset", `p2d-root p2d-${group.kind}`);
 
-  const legend = document.createElement("legend");
-  legend.className = "p2d-visually-hidden";
-  legend.textContent = group.legend;
-  fieldset.append(legend);
+  fieldset.append(el("legend", "p2d-visually-hidden", group.legend));
 
   const radios = group.choices.map((choice) => {
-    const label = document.createElement("label");
-    label.className = "p2d-chip";
+    const label = el("label", "p2d-chip");
     label.title = choice.label;
 
-    const radio = document.createElement("input");
+    const radio = el("input", "p2d-radio");
     radio.type = "radio";
     radio.name = name;
     radio.value = String(choice.value);
-    radio.className = "p2d-radio";
     radio.setAttribute("aria-label", choice.label);
 
-    const face = document.createElement("span");
-    face.className = "p2d-chip-face";
+    const face = el("span", "p2d-chip-face");
     group.paint(face, choice.value);
 
     label.append(radio, face);

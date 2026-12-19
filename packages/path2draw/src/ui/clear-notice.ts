@@ -1,3 +1,4 @@
+import { el } from "./color-control.ts";
 import { type Editor, onSettled, stepHistory } from "./editor.ts";
 import { activeElementOf } from "./popup.ts";
 import type { Part } from "./toolbar.ts";
@@ -19,8 +20,7 @@ export interface ClearNotice extends Part {
  */
 export function mountClearNotice(container: HTMLElement, editor: Editor): ClearNotice {
   const { drawing, labels } = editor;
-  const element = document.createElement("div");
-  element.className = "p2d-notice";
+  const element = el("div", "p2d-notice");
   element.setAttribute("aria-live", "polite");
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown: HTMLElement | undefined;
@@ -54,14 +54,10 @@ export function mountClearNotice(container: HTMLElement, editor: Editor): ClearN
   };
   const show = () => {
     hide();
-    const box = document.createElement("div");
-    box.className = "p2d-notice-box";
-    const text = document.createElement("span");
-    text.textContent = labels.cleared;
-    const undo = document.createElement("button");
+    const box = el("div", "p2d-notice-box");
+    const text = el("span", undefined, labels.cleared);
+    const undo = el("button", "p2d-button p2d-notice-undo", labels.undo);
     undo.type = "button";
-    undo.className = "p2d-button p2d-notice-undo";
-    undo.textContent = labels.undo;
     undo.disabled = editor.disabled;
     undo.addEventListener("click", () => {
       const hadFocus = activeElementOf(undo) === undo;
