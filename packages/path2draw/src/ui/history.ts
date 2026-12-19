@@ -1,6 +1,6 @@
 import { frozenShapes } from "../pointer/internals.ts";
 import { mountButtons, shortcutHint } from "./buttons.ts";
-import type { Editor } from "./editor.ts";
+import { type Editor, stepHistory } from "./editor.ts";
 import { createSvgIcon } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 
@@ -50,14 +50,14 @@ export function mountHistory(
               title: shortcutHint(labels.undo, "Z"),
               icon: svg("M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"),
               disabled: () => !drawing.canUndo,
-              click: () => drawing.undo(),
+              click: () => stepHistory(editor, "undo"),
             },
             {
               name: labels.redo,
               title: shortcutHint(labels.redo, "Shift+Z"),
               icon: svg("m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"),
               disabled: () => !drawing.canRedo,
-              click: () => drawing.redo(),
+              click: () => stepHistory(editor, "redo"),
             },
           ]
         : []),

@@ -1,5 +1,5 @@
 import type { Drawing } from "../index.ts";
-import type { Editor } from "./editor.ts";
+import { type Editor, stepHistory } from "./editor.ts";
 import { ZOOM_STEP } from "./zoom-bar.ts";
 
 const NOT_TEXT = new Set([
@@ -173,8 +173,7 @@ export function bindShortcuts(
       drawing.select(drawing.shapes.map((shape) => shape.id));
     } else if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y")) {
       if (!undo) return;
-      if (key === "y" || event.shiftKey) drawing.redo();
-      else drawing.undo();
+      stepHistory(editor, key === "y" || event.shiftKey ? "redo" : "undo");
     } else if ((key === "delete" || key === "backspace") && selected.length > 0) {
       drawing.remove(selected);
     } else if (key === "escape" && selected.length > 0) {

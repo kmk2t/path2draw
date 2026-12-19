@@ -84,3 +84,47 @@ describe("a room on the drawing of the app", () => {
     expect(rows()).toHaveLength(1);
   });
 });
+
+describe("the history buttons of the app, after an undo that changes nothing", () => {
+  const drawnThenErased = () => {
+    const mounted = mount();
+    dragOn(mounted.canvas, LINE);
+    const erase = Object.fromEntries(mounted.drawing.shapes.map((s) => [s.id, null]));
+    expect(mounted.room.receive({ type: "edit", shapes: erase })).toBe(true);
+    expect(mounted.drawing.shapes).toHaveLength(0);
+    const named = (name: string) =>
+      mounted.canvas
+        .closest(".p2d-app")
+        ?.querySelector<HTMLButtonElement>(
+          `.p2d-history [aria-label="${name}"]`,
+        ) as HTMLButtonElement;
+    const undo = named("Undo");
+    const redo = named("Redo");
+    const buttons = () => [undo.disabled, redo.disabled];
+    const history = () => [!mounted.drawing.canUndo, !mounted.drawing.canRedo];
+    return { ...mounted, undo, redo, buttons, history };
+  };
+  const key = (canvas: HTMLElement, init: KeyboardEventInit) =>
+    canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "z", bubbles: true, ...init }));
+
+  it("follows canUndo and canRedo after the buttons Undo and Redo", () => {
+    const { undo, redo, buttons, history } = drawnThenErased();
+    expect(buttons()).toEqual([false, true]);
+    undo.click();
+    expect(history()).toEqual([true, false]);
+    expect(buttons()).toEqual(history());
+    redo.click();
+    expect(history()).toEqual([false, true]);
+    expect(buttons()).toEqual(history());
+  });
+
+  it("follows canUndo and canRedo after the keys of Undo and Redo", () => {
+    const { canvas, buttons, history } = drawnThenErased();
+    key(canvas, { ctrlKey: true });
+    expect(history()).toEqual([true, false]);
+    expect(buttons()).toEqual(history());
+    key(canvas, { ctrlKey: true, shiftKey: true });
+    expect(history()).toEqual([false, true]);
+    expect(buttons()).toEqual(history());
+  });
+});
