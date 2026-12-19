@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Drawing } from "../index.ts";
+import type { Drawing, DrawingChange } from "../index.ts";
 // colocation-ignore: the editor watches a drawing through its internals, which a fake drawing has to have
 import { internals } from "../pointer/internals.ts";
-import { createEditor } from "./editor.ts";
+import { createEditor, stepHistory } from "./editor.ts";
 import { allTools } from "./tools.ts";
 
 function fakeDrawing(): Drawing {
@@ -63,5 +63,63 @@ describe("editor.setFill", () => {
     const editor = createEditor(fakeDrawing(), { tools: allTools(), tool: "move" });
     editor.setFill("#f08c00");
     expect(editor.tool).toBe("rect");
+  });
+});
+
+describe("stepHistory", () => {
+  function steppingDrawing(after: { canUndo: boolean; canRedo: boolean }, tells: boolean) {
+    const listeners = new Set<(change: DrawingChange) => void>();
+    const drawing = {
+      ...fakeDrawing(),
+      canUndo: true,
+      canRedo: false,
+      onChange(listener: (change: DrawingChange) => void) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      undo() {
+        Object.assign(drawing, after);
+        if (tells)
+          for (const listener of listeners)
+            listener({ shapes: { a: null }, selection: false, view: false });
+      },
+    };
+    return drawing as unknown as Drawing;
+  }
+  const moved = { canUndo: false, canRedo: true };
+
+  it("tells the watchers once for a step that changes shapes", () => {
+    const editor = createEditor(steppingDrawing(moved, true), { tools: allTools() });
+    let calls = 0;
+    editor.watch(() => calls++);
+    stepHistory(editor, "undo");
+    expect(calls).toBe(2);
+  });
+
+  it("tells the watchers of a step that changes no shape but moves canUndo and canRedo", () => {
+    const editor = createEditor(steppingDrawing(moved, false), { tools: allTools() });
+    let calls = 0;
+    editor.watch(() => calls++);
+    stepHistory(editor, "undo");
+    expect(calls).toBe(2);
+  });
+
+  it("does not tell them when nothing moved", () => {
+    const editor = createEditor(steppingDrawing({ canUndo: true, canRedo: false }, false), {
+      tools: allTools(),
+    });
+    let calls = 0;
+    editor.watch(() => calls++);
+    stepHistory(editor, "undo");
+    expect(calls).toBe(1);
+  });
+
+  it("does not tell them after they were stopped", () => {
+    const editor = createEditor(steppingDrawing(moved, false), { tools: allTools() });
+    let calls = 0;
+    editor.watch(() => calls++);
+    editor.destroy();
+    stepHistory(editor, "undo");
+    expect(calls).toBe(1);
   });
 });

@@ -158,6 +158,8 @@ class DrawingEditor extends EventTarget implements Editor {
   #destroyed = false;
   #recent: readonly string[] = [];
   readonly #stops = new Set<() => void>();
+  readonly #watchers = new Set<() => void>();
+  #heard = 0;
 
   constructor(drawing: Drawing, options: EditorOptions) {
     super();
@@ -251,24 +253,39 @@ class DrawingEditor extends EventTarget implements Editor {
   }
 
   watch(listener: () => void): () => void {
-    const call = () => listener();
+    const call = () => {
+      this.#heard++;
+      listener();
+    };
     this.addEventListener("change", call);
     const onShapesOrSelection = (change: DrawingChange) => {
-      if (change.selection || Object.keys(change.shapes).length > 0) listener();
+      if (change.selection || Object.keys(change.shapes).length > 0) call();
     };
     const stopDrawing = onSettled(this.drawing, onShapesOrSelection);
     const stopWrites = onWrite(this.drawing, onShapesOrSelection);
     const stopFreezes = onFreeze(this.drawing, call);
+    this.#watchers.add(call);
     const stop = () => {
       this.removeEventListener("change", call);
       stopDrawing();
       stopWrites();
       stopFreezes();
+      this.#watchers.delete(call);
       this.#stops.delete(stop);
     };
     this.#stops.add(stop);
-    listener();
+    call();
     return stop;
+  }
+
+  stepHistory(step: "undo" | "redo"): void {
+    const { drawing } = this;
+    const { canUndo, canRedo } = drawing;
+    const heard = this.#heard;
+    drawing[step]();
+    const buttonsMoved = drawing.canUndo !== canUndo || drawing.canRedo !== canRedo;
+    const nobodyTold = this.#heard === heard;
+    if (nobodyTold && buttonsMoved) for (const call of [...this.#watchers]) call();
   }
 
   destroy(): void {
@@ -331,6 +348,11 @@ export function onSettled(drawing: Drawing, listener: (change: DrawingChange) =>
   return drawing.onChange((change) =>
     listener(drawing.active ? { ...change, shapes: {} } : change),
   );
+}
+
+export function stepHistory(editor: Editor, step: "undo" | "redo"): void {
+  if (editor instanceof DrawingEditor) editor.stepHistory(step);
+  else editor.drawing[step]();
 }
 
 /**
