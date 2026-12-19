@@ -1,3 +1,4 @@
+import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import { type IconSpec, setIcon } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
@@ -27,20 +28,17 @@ export function mountButtons(
   editor: Editor,
   group: ButtonGroup,
 ): Part & { sync(): void } {
-  const element = document.createElement("div");
-  element.className = `p2d-root p2d-${group.kind}`;
+  const element = el("div", `p2d-root p2d-${group.kind}`);
   element.setAttribute("role", "group");
   element.setAttribute("aria-label", group.legend);
 
   const buttons = group.buttons.map((spec) => {
-    const button = document.createElement("button");
+    const button = el("button", "p2d-button");
     button.type = "button";
-    button.className = "p2d-button";
     button.title = spec.title ?? spec.name;
     button.setAttribute("aria-label", spec.name);
     if (spec.icon) {
-      const icon = document.createElement("span");
-      icon.className = "p2d-icon";
+      const icon = el("span", "p2d-icon");
       setIcon(icon, spec.icon);
       button.append(icon);
     } else {

@@ -1,6 +1,7 @@
 import type { Drawing } from "../index.ts";
 import type { ExportedFile } from "../publicInterface.ts";
 import { mountButtons } from "./buttons.ts";
+import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import { bindMenuKeys, bindPopup, hidePopup } from "./popup.ts";
 import { createSvgIcon } from "./svg.ts";
@@ -118,23 +119,19 @@ export function mountExport(
   });
   const trigger = part.element.querySelector("button") as HTMLButtonElement;
   trigger.setAttribute("aria-haspopup", "menu");
-  const caret = document.createElement("span");
-  caret.className = "p2d-caret";
+  const caret = el("span", "p2d-caret", "▾");
   caret.setAttribute("aria-hidden", "true");
-  caret.textContent = "▾";
   trigger.append(caret);
 
-  const menu = document.createElement("div");
-  menu.className = "p2d-menu p2d-export-menu";
+  const menu = el("div", "p2d-menu p2d-export-menu");
   menu.setAttribute("role", "menu");
   menu.setAttribute("aria-label", labels.download);
   for (const format of formats) {
-    const item = document.createElement("button");
+    const item = el("button", undefined, nameOf(format));
     item.type = "button";
     item.value = format;
     item.tabIndex = -1;
     item.setAttribute("role", "menuitem");
-    item.textContent = nameOf(format);
     menu.append(item);
   }
   trigger.after(menu);

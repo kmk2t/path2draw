@@ -1,3 +1,4 @@
+import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import { mountRadios, shownStyle } from "./radios.ts";
 import type { Part } from "./toolbar.ts";
@@ -29,11 +30,9 @@ export function mountWidths(
     paint: (face, width) => face.style.setProperty("--p2d-line", String(width)),
     extra: options.custom
       ? (fieldset) => {
-          const row = document.createElement("div");
-          row.className = "p2d-width-custom";
-          const input = document.createElement("input");
+          const row = el("div", "p2d-width-custom");
+          const input = el("input", "p2d-width-range");
           input.type = "range";
-          input.className = "p2d-width-range";
           input.min = "1";
           input.max = String(
             Math.max(WIDEST, Math.ceil(2 * Math.max(0, ...editor.widths.map((w) => w.value)))),
@@ -41,11 +40,9 @@ export function mountWidths(
           input.step = "1";
           input.title = editor.labels.customLineWidth;
           input.setAttribute("aria-label", editor.labels.customLineWidth);
-          const sample = document.createElement("span");
-          sample.className = "p2d-width-sample";
+          const sample = el("span", "p2d-width-sample");
           sample.setAttribute("aria-hidden", "true");
-          const value = document.createElement("output");
-          value.className = "p2d-width-value";
+          const value = el("output", "p2d-width-value");
           row.append(input, sample, value);
           fieldset.append(row);
 

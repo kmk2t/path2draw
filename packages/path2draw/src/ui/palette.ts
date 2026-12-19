@@ -75,8 +75,7 @@ export function mountPalette(
 
             if (options.fill) {
               fieldset.className = "p2d-palette-swatches";
-              root = document.createElement("div");
-              root.className = "p2d-root p2d-palette";
+              root = el("div", "p2d-root p2d-palette");
               root.dataset.hasTarget = "true";
 
               const targetGroup = el("div", "p2d-paint-target");
@@ -84,29 +83,28 @@ export function mountPalette(
               targetGroup.setAttribute("aria-label", editor.labels.paintTarget);
 
               targetButtons = (["stroke", "fill"] as const).map((kind) => {
-                const btn = document.createElement("button");
+                const btn = el("button", "p2d-button p2d-target");
                 btn.type = "button";
-                btn.className = "p2d-button p2d-target";
                 btn.dataset.target = kind;
                 btn.setAttribute("role", "radio");
-                const chip = document.createElement("span");
-                chip.className = `p2d-target-swatch p2d-target-${kind}`;
+                const chip = el("span", `p2d-target-swatch p2d-target-${kind}`);
                 chip.setAttribute("aria-hidden", "true");
-                const text = document.createElement("span");
-                text.textContent = kind === "stroke" ? editor.labels.lineColor : editor.labels.fill;
+                const text = el(
+                  "span",
+                  undefined,
+                  kind === "stroke" ? editor.labels.lineColor : editor.labels.fill,
+                );
                 btn.append(chip, text);
                 targetGroup.append(btn);
                 return { kind, btn, chip };
               });
 
-              noneLabel = document.createElement("label");
-              noneLabel.className = "p2d-chip p2d-chip-none";
+              noneLabel = el("label", "p2d-chip p2d-chip-none");
               noneLabel.title = editor.labels.none;
-              noneInput = document.createElement("input");
+              noneInput = el("input", "p2d-radio");
               noneInput.type = "radio";
               noneInput.name = groupName;
               noneInput.value = "";
-              noneInput.className = "p2d-radio";
               noneInput.setAttribute("aria-label", editor.labels.none);
               const noneFace = el("span", "p2d-chip-face p2d-none-face");
               noneLabel.append(noneInput, noneFace);

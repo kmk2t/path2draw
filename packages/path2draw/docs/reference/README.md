@@ -38,8 +38,8 @@ Types: [`Room`](path2draw-room.md#room), [`RoomMember`](path2draw-room.md#roomme
 | ------------------------------------------------------ | -------- | ----- |
 | `draw`, `penTool`, `eraserTool`                        | 62 kB    | 24 kB |
 | All seven tools                                        | 80 kB    | 31 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 203 kB   | 69 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 208 kB   | 71 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 202 kB   | 69 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 207 kB   | 71 kB |
 
 <!-- /generated:size-pages -->
 
