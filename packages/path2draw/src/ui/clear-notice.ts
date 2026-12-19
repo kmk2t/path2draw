@@ -1,4 +1,4 @@
-import { type Editor, onSettled } from "./editor.ts";
+import { type Editor, onSettled, stepHistory } from "./editor.ts";
 import { activeElementOf } from "./popup.ts";
 import type { Part } from "./toolbar.ts";
 
@@ -65,7 +65,7 @@ export function mountClearNotice(container: HTMLElement, editor: Editor): ClearN
     undo.disabled = editor.disabled;
     undo.addEventListener("click", () => {
       const hadFocus = activeElementOf(undo) === undo;
-      drawing.undo();
+      stepHistory(editor, "undo");
       if (hadFocus) focusUndoOfTheApp();
     });
     box.addEventListener("focusin", () => hold("focus", true));
