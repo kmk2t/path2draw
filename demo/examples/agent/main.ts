@@ -19,8 +19,6 @@ const drawing = draw(canvas, {
   tool: penTool({ lineWidth: 4 }),
 });
 
-// The tools go to WebMCP when the browser has it. Nothing is written on window by the library:
-// this page puts the tools there itself, so the buttons and a test can call them.
 const tools = registerDrawingTools(drawing);
 window.path2drawTools = tools;
 
@@ -88,7 +86,6 @@ button("redo").addEventListener("click", async () => {
   sync();
 });
 
-// An agent changes the drawing through the tools, a person through the pen: the buttons follow both.
 function sync() {
   const present = drawing.getByIds(house).length > 0;
   button("move").disabled = !present;
