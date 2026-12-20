@@ -5,6 +5,26 @@
 Every public name of each import, with its parameters, return type and members, one line each, in the form `<import>:<name>[.<member>] <kind>[ readonly][ <name>][?][: <type>]`. The check of the release labels in CI compares this page between the base and the head of a pull request (CONTRIBUTING.md, Release labels). To read the API, see [the reference](README.md).
 
 ```text
+path2draw/agent:DrawingToolInfo interface
+path2draw/agent:DrawingToolInfo.annotations property readonly: { readonly readOnlyHint: boolean; }
+path2draw/agent:DrawingToolInfo.description property readonly: string
+path2draw/agent:DrawingToolInfo.inputSchema property readonly: Readonly<Record<string, unknown>>
+path2draw/agent:DrawingToolInfo.name property readonly: string
+path2draw/agent:DrawingToolInfo.outputSchema property readonly?: Readonly<Record<string, unknown>>
+path2draw/agent:DrawingTools interface
+path2draw/agent:DrawingTools.call method
+path2draw/agent:DrawingTools.call() returns: Promise<unknown>
+path2draw/agent:DrawingTools.call(1) param name: string
+path2draw/agent:DrawingTools.call(2) param input?: unknown
+path2draw/agent:DrawingTools.dispose method
+path2draw/agent:DrawingTools.dispose() returns: void
+path2draw/agent:DrawingTools.list method
+path2draw/agent:DrawingTools.list() returns: DrawingToolInfo[]
+path2draw/agent:DrawingTools.registered property readonly: Promise<DrawingToolsSurface | null>
+path2draw/agent:DrawingToolsSurface type: "toolManager" | "document.modelContext" | "navigator.modelContext"
+path2draw/agent:registerDrawingTools function
+path2draw/agent:registerDrawingTools() returns: DrawingTools
+path2draw/agent:registerDrawingTools(1) param drawing: Drawing
 path2draw/room:Room interface
 path2draw/room:Room.destroy method
 path2draw/room:Room.destroy() returns: void

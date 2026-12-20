@@ -47,6 +47,10 @@
     "./room": {
       "types": "./dist/room.d.ts",
       "default": "./dist/room.js"
+    },
+    "./agent": {
+      "types": "./dist/agent.d.ts",
+      "default": "./dist/agent.js"
     }
   },
   "files": [

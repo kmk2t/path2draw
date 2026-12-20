@@ -68,6 +68,10 @@ A new import path, `path2draw/room`, with `createRoom(drawing, { id, send })`. I
 
 The [example](https://kmk2t.github.io/path2draw/examples/room/) joins two canvases on one page, and the [reference](./docs/reference/path2draw-room.md) has each name.
 
+### Tools for an AI agent
+
+A new import path, `path2draw/agent`, with `registerDrawingTools(drawing)`: it registers tools that read a drawing (`path2draw_read_drawing`: the size, each shape with its id, box and style, the selection, undo and redo) and export it (`path2draw_export`: SVG or JSON) with WebMCP when the browser has it, and returns them with `list`, `call` and `dispose` for an agent of your own. Nothing is registered until you call it, nothing is written on `window`, and a page that does not import it carries none of it. The [reference](./docs/reference/path2draw-agent.md) has each name.
+
 ### Other changes
 
 - `path2draw/ui`: after Undo or Redo (the buttons, or Ctrl or Cmd+Z, Shift+Z and Y) that changes no shape, such as the undo of a line the other member of a room has removed, the buttons now follow `canUndo` and `canRedo` at once; before, they stayed as they were until something else changed. The Undo button of the notice after Clear does the same. Calls of `drawing.undo()` and `drawing.redo()` made by your own code still call no `onChange` for such a step, so update your own buttons after them.

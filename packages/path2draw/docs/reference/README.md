@@ -2,13 +2,14 @@
 
 <!-- Made by `bun run api` from the public interface (src/publicInterface.ts). Do not edit: change it and run it again. -->
 
-The pages below list every function and type the package exports, with its signature and what its doc comment says, and the example pages that use it. They are made from the public interface of the package (`src/publicInterface.ts`, with `bun run api`), and the checks fail when they are out of date (`bun run api:check`), so they are what the code has. Start with `draw` of `path2draw`, which draws on your canvas with the tools you give it, or `mountDrawingApp` of `path2draw/ui`, the whole drawing app in one call. `createRoom` of `path2draw/room` joins copies of one drawing over a connection you bring. Every example page is in [the list of examples](https://kmk2t.github.io/path2draw/examples/).
+The pages below list every function and type the package exports, with its signature and what its doc comment says, and the example pages that use it. They are made from the public interface of the package (`src/publicInterface.ts`, with `bun run api`), and the checks fail when they are out of date (`bun run api:check`), so they are what the code has. Start with `draw` of `path2draw`, which draws on your canvas with the tools you give it, or `mountDrawingApp` of `path2draw/ui`, the whole drawing app in one call. `createRoom` of `path2draw/room` joins copies of one drawing over a connection you bring, and `registerDrawingTools` of `path2draw/agent` gives an AI agent tools to read and change a drawing. Every example page is in [the list of examples](https://kmk2t.github.io/path2draw/examples/).
 
 | Import | Names | For |
 | --- | --- | --- |
 | [`path2draw`](path2draw.md) | 37 | Drawing on your own `<canvas>`, with `draw` and the tools, undo, saving and export. |
 | [`path2draw/ui`](path2draw-ui.md) | 10 | The whole drawing app in one call, its CSS included, with `mountDrawingApp` or `openDrawingAppDialog`. |
 | [`path2draw/room`](path2draw-room.md) | 5 | A room for a drawing, with `createRoom`. |
+| [`path2draw/agent`](path2draw-agent.md) | 4 | Tools for an AI agent to read and change a drawing, with `registerDrawingTools`. |
 
 ## `path2draw`
 
@@ -28,9 +29,15 @@ Functions: [`createRoom`](path2draw-room.md#createroom)
 
 Types: [`Room`](path2draw-room.md#room), [`RoomMember`](path2draw-room.md#roommember), [`RoomMessage`](path2draw-room.md#roommessage), [`RoomOptions`](path2draw-room.md#roomoptions)
 
+## `path2draw/agent`
+
+Functions: [`registerDrawingTools`](path2draw-agent.md#registerdrawingtools)
+
+Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`](path2draw-agent.md#drawingtools), [`DrawingToolsSurface`](path2draw-agent.md#drawingtoolssurface)
+
 ## Size
 
-`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 31 kB (71 kB for a page of `path2draw/ui`).
+`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 31 kB (71 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent`).
 
 <!-- generated:size-pages -->
 
@@ -47,13 +54,14 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 
 <!-- generated:size-tools -->
 
-| Tool                             | Added to                                        | Gzip    |
-| -------------------------------- | ----------------------------------------------- | ------- |
-| `lineTool`                       | the pen and the eraser                          | +0.3 kB |
-| `polylineTool`                   | the pen and the eraser                          | +0.7 kB |
-| `zoomGestures`                   | the pen and the eraser                          | +1.8 kB |
-| `createRoom` of `path2draw/room` | the pen and the eraser                          | +2.8 kB |
-| `editTool`                       | the pen, the eraser, `moveTool` and `shapeTool` | +3.7 kB |
+| Tool                                        | Added to                                        | Gzip    |
+| ------------------------------------------- | ----------------------------------------------- | ------- |
+| `lineTool`                                  | the pen and the eraser                          | +0.3 kB |
+| `polylineTool`                              | the pen and the eraser                          | +0.7 kB |
+| `zoomGestures`                              | the pen and the eraser                          | +1.8 kB |
+| `createRoom` of `path2draw/room`            | the pen and the eraser                          | +2.8 kB |
+| `registerDrawingTools` of `path2draw/agent` | the pen and the eraser                          | +2.6 kB |
+| `editTool`                                  | the pen, the eraser, `moveTool` and `shapeTool` | +3.7 kB |
 
 <!-- /generated:size-tools -->
 
