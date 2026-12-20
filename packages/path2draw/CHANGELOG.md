@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.10] - 2026-12-20
+
 ### Shapes are plain data with ids (Breaking)
 
 `path2draw`: a shape is now named by an id (a string) instead of a `Path2D`, and read as plain data (`ShapeData`: `id`, `z`, `d`, `style`, and `transform`, `hidden` and `locked` when it has them). `drawing.shapes` lists them in the order they are drawn, and the same object stays until the shape changes. You choose the id of a shape you add (`crypto.randomUUID()` fits); a tool's shape gets one the drawing makes. The id stays the same through edits, `undo()` and `redo()`.
