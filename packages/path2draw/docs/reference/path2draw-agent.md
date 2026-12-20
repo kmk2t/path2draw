@@ -54,6 +54,17 @@ The tools (their names start with `path2draw_`):
  around it as it is drawn, its style, and whether it is hidden or locked; its path data when
  asked for), the box around the visible shapes, the ids the person has selected, whether there
  is something to undo or redo, and the color, fill and line width of the next shape.
+- `path2draw_edit_shapes` adds, changes and removes shapes in one call (up to 100 of each). A
+ shape to add is SVG path data, a `rect`, an `ellipse`, a `line` or a `polyline`, drawn in the
+ color, fill and line width of the next shape unless it has a `style`; a shape to change takes
+ a new form or `style`, `moveBy` or `transform`, a place in the stack (`above`, `below`),
+ `hidden` and `locked`. Everything is checked first: if one item is wrong, nothing is
+ written, and the result is `{ error, issues }` whose `path`s name the item (`add[2].path`,
+ with the `offset` for path data). It gives the ids it wrote, the number of undo steps the
+ call made (0 to 2: the add and change are one step, the remove another), and the new state
+ as `path2draw_read_drawing` gives it.
+- `path2draw_undo` and `path2draw_redo` go back and forward `steps` steps (1 to 50), and give
+ how many they took and the new state.
 - `path2draw_export` gives the drawing as SVG text ([`Drawing.toSVG`](path2draw.md#drawingtosvg)), or as the saved
  drawing of [`Drawing.toJSON`](path2draw.md#drawingtojson).
 

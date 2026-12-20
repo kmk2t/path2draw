@@ -33,7 +33,13 @@ function fakeSurface(fail?: { readonly at: number; readonly how: "throw" | "reje
   };
 }
 
-const NAMES = ["path2draw_read_drawing", "path2draw_export"];
+const NAMES = [
+  "path2draw_read_drawing",
+  "path2draw_edit_shapes",
+  "path2draw_undo",
+  "path2draw_redo",
+  "path2draw_export",
+];
 
 let drawing: Drawing;
 beforeEach(() => {

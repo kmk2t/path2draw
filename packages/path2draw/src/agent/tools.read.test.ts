@@ -172,15 +172,11 @@ describe("path2draw_export", () => {
 });
 
 describe("the tools", () => {
-  it("read nothing but the drawing: both are read-only, with a description and an object schema", () => {
+  it("each have a name, a description and an object schema", () => {
     for (const tool of TOOLS) {
       expect(tool.name).toMatch(/^path2draw_[a-z_]+$/);
       expect(tool.description.length).toBeGreaterThan(20);
       expect(tool.inputSchema).toMatchObject({ type: "object" });
     }
-    expect(TOOLS.map((tool) => [tool.name, tool.annotations.readOnlyHint])).toEqual([
-      ["path2draw_read_drawing", true],
-      ["path2draw_export", true],
-    ]);
   });
 });
