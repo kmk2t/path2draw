@@ -141,6 +141,18 @@ describe("registerDrawingTools: when the browser refuses a tool", () => {
       expect(modelContext.registered).toHaveLength(1);
       expect(modelContext.registered.every(({ signal }) => signal.aborted)).toBe(true);
     });
+
+    it(`still answers list and call after the refusal (registerTool that does ${how})`, async () => {
+      vi.stubGlobal("document", { modelContext: fakeSurface({ at: 1, how }) });
+
+      const tools = registerDrawingTools(drawing);
+      await tools.registered;
+
+      expect(tools.list()).toHaveLength(5);
+      expect(await tools.call("path2draw_read_drawing", {})).toMatchObject({ shapes: [] });
+      tools.dispose();
+      expect(await tools.call("path2draw_read_drawing", {})).toHaveProperty("error");
+    });
   }
 });
 

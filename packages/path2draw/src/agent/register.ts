@@ -81,6 +81,7 @@ export function registerDrawingTools(drawing: Drawing): DrawingTools {
   }
   const controller = new AbortController();
   const abort = () => controller.abort();
+  let disposed = false;
   const found = findModelContext();
   const registered = found
     ? register(found, drawing, controller.signal, abort)
@@ -89,7 +90,7 @@ export function registerDrawingTools(drawing: Drawing): DrawingTools {
     registered,
     list: () => TOOLS.map(infoOf),
     async call(name, input) {
-      if (controller.signal.aborted) {
+      if (disposed) {
         return { error: "The tools of this drawing were disposed of; register them again" };
       }
       const tool = TOOLS.find((each) => each.name === name);
@@ -100,6 +101,9 @@ export function registerDrawingTools(drawing: Drawing): DrawingTools {
       }
       return runTool(tool, drawing, input);
     },
-    dispose: abort,
+    dispose() {
+      disposed = true;
+      abort();
+    },
   };
 }

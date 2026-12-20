@@ -245,6 +245,16 @@ describe("path2draw_edit_shapes: change", () => {
     expect(out.shapes.map((shape) => shape.id)).toEqual(["a", "b", "c"]);
   });
 
+  it("draws a changed shape where it says when the transform is reset in the same item", () => {
+    edit(drawing, { change: [{ id: "a", moveBy: { dx: 40, dy: 0 } }] });
+    const out = edit(drawing, {
+      change: [
+        { id: "a", rect: { x: 100, y: 0, width: 10, height: 10 }, transform: [1, 0, 0, 1, 0, 0] },
+      ],
+    });
+    expect(boundsOf(out, "a")).toEqual({ x: 100, y: 0, width: 10, height: 10 });
+  });
+
   it("moves a shape in the stack with above and below", () => {
     const up = edit(drawing, { change: [{ id: "a", above: "c" }] });
     expect(up.shapes.map((shape) => shape.id)).toEqual(["b", "c", "a"]);

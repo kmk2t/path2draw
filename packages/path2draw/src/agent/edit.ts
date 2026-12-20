@@ -113,7 +113,7 @@ const INPUT_SCHEMA = {
       type: "array",
       maxItems: MAX_ITEMS,
       description:
-        "Shapes to change, each by its id. Give only what changes; give at most one of path, rect, ellipse, line and polyline to redraw it, and not both moveBy and transform",
+        "Shapes to change, each by its id. Give only what changes; give at most one of path, rect, ellipse, line and polyline to redraw it, and not both moveBy and transform. A redrawn shape keeps its transform, so after moveBy the new form is drawn moved too; set transform to [1,0,0,1,0,0] to draw it where it says",
       items: {
         type: "object",
         properties: {
