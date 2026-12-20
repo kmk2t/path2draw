@@ -30,5 +30,5 @@ or {
     and { $inside <: r"^(?:[^/]+/){5}[^/]+$", $source <: r"^[\"'](?:\.\./){6}.*" },
     and { $inside <: r"^(?:[^/]+/){6}[^/]+$", $source <: r"^[\"'](?:\.\./){7}.*" }
   },
-  register_diagnostic(span=$source, message="This relative import or re-export leaves the workspace (packages/<package>/ or demo/). Use a package name or subpath declared by a dependency in package.json (path2draw, path2draw/ui, path2draw/room). Copy shared helpers into each workspace so its package.json shows all its dependencies. A file at the top of a workspace may import the root's scripts/bundle-licenses.mjs for license checks.", severity="error")
+  register_diagnostic(span=$source, message="This relative import or re-export leaves the workspace (packages/<package>/ or demo/). Use a package name or subpath declared by a dependency in package.json (path2draw, path2draw/ui, path2draw/room, path2draw/agent). Copy shared helpers into each workspace so its package.json shows all its dependencies. A file at the top of a workspace may import the root's scripts/bundle-licenses.mjs for license checks.", severity="error")
 }

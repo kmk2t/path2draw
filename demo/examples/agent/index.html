@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>AI agent tools · path2draw examples</title>
+    <meta
+      name="description"
+      content="path2draw with tools for an AI agent: registerDrawingTools gives the browser's agent, through WebMCP, tools to read the drawing and add, change, remove, undo and export shapes."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      #board {
+        display: block;
+        width: min(100%, calc((100dvh - 230px) * 4 / 3));
+        min-width: 280px;
+        aspect-ratio: 4 / 3;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--line);
+        background: #fff;
+      }
+      #surface {
+        margin: 12px 0 0;
+        font-weight: 600;
+      }
+      #result {
+        display: block;
+        width: 100%;
+        margin: 8px 0 0;
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--code);
+        color: inherit;
+        font: 0.8rem ui-monospace, monospace;
+        resize: vertical;
+      }
+      .try {
+        margin: 12px 0 0;
+        padding-left: 1.2rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>AI agent tools</h1>
+        <p class="lead">
+          <code>registerDrawingTools</code> gives the agent of the browser tools to read this drawing and to add, change,
+          remove, undo and export shapes, through WebMCP. The buttons call the same tools that an agent calls.
+        </p>
+        <p class="meta">
+          <code>path2draw/agent</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/agent">Source</a>
+        </p>
+      </header>
+      <main>
+        <div class="toolbar">
+          <button class="button" type="button" id="add">Draw a house</button>
+          <button class="button" type="button" id="move">Move it right</button>
+          <button class="button" type="button" id="remove">Remove it</button>
+          <button class="button" type="button" id="undo">Undo</button>
+          <button class="button" type="button" id="redo">Redo</button>
+        </div>
+        <canvas id="board" aria-label="Drawing"></canvas>
+        <p id="surface" role="status">Looking for WebMCP…</p>
+        <textarea id="result" rows="10" readonly aria-label="Result of the last tool call">
+Nothing called yet.</textarea
+        >
+        <ol class="try">
+          <li>
+            In Chrome 146 or later, turn on <code>chrome://flags/#enable-webmcp-testing</code> and restart it. This page
+            must come from <code>https</code> or <code>localhost</code>.
+          </li>
+          <li>
+            Reload: the line above names where the five tools were registered, and
+            <code>await document.modelContext.getTools()</code> in the console lists them. An agent of the browser can
+            draw on this page now.
+          </li>
+          <li>
+            Any browser: the page puts the tools on <code>window.path2drawTools</code> itself (the library writes
+            nothing on <code>window</code>), and the buttons call them.
+          </li>
+        </ol>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

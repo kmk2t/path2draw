@@ -2579,3 +2579,128 @@ export interface Room {
  * @throws `Error` if `drawing` is already in a room
  */
 export declare function createRoom(drawing: Drawing, options: RoomOptions): Room;
+/**
+ * Where {@link registerDrawingTools} registered the tools: the first of these that the page has
+ * with a `registerTool` function, in this order. They are the places the WebMCP API has had in
+ * the browsers that have it behind a flag, as the draft of the API changed.
+ */
+export type DrawingToolsSurface =
+  | "toolManager"
+  | "document.modelContext"
+  | "navigator.modelContext";
+/**
+ * One tool of {@link DrawingTools}, as an agent sees it: what {@link DrawingTools.list} gives for
+ * each, and what is registered with WebMCP besides the function that runs it.
+ */
+export interface DrawingToolInfo {
+  /** The name of the tool, which {@link DrawingTools.call} takes. Each starts with `path2draw_` */
+  readonly name: string;
+  /** What the tool does and when to use it, in English, for an agent */
+  readonly description: string;
+  /** The JSON Schema of what the tool takes: an object */
+  readonly inputSchema: Readonly<Record<string, unknown>>;
+  /** The JSON Schema of what the tool returns, `{ error }` included. Left out for a tool whose result is plain */
+  readonly outputSchema?: Readonly<Record<string, unknown>>;
+  /** Hints for the agent */
+  readonly annotations: {
+    /** `true` if the tool only reads the drawing, `false` if it changes it */
+    readonly readOnlyHint: boolean;
+  };
+}
+/**
+ * What {@link registerDrawingTools} returns: the tools of one drawing, for an agent.
+ */
+export interface DrawingTools {
+  /**
+   * Where the tools were registered with WebMCP, once every tool is: the
+   * {@link DrawingToolsSurface} that took them, or `null` if the page has no WebMCP, if the browser
+   * refused a tool (then none of them stays registered), or if {@link DrawingTools.dispose} was
+   * called first. It never rejects. {@link DrawingTools.list} and {@link DrawingTools.call} work in
+   * every case
+   */
+  readonly registered: Promise<DrawingToolsSurface | null>;
+  /**
+   * The tools, as an agent sees them: their names, descriptions and JSON Schemas. Give them to an
+   * agent that is not the browser's (one on the page, or a test), and run what it asks for with
+   * {@link DrawingTools.call}.
+   *
+   * @returns New copies on every call
+   */
+  list(): DrawingToolInfo[];
+  /**
+   * Runs a tool as WebMCP runs it, and gives what it returns: plain JSON. A tool does not throw:
+   * a wrong input, the name of no tool, or a call after {@link DrawingTools.dispose} gives
+   * `{ error }` (with `issues` that say which part of the input is wrong, when it is known), which
+   * an agent reads to try again.
+   *
+   * @param name The name of the tool, as {@link DrawingTools.list} gives it.
+   * @param input What the tool takes, as its `inputSchema` describes it. Default `{}`
+   * @returns A promise of what the tool returned: a copy that shares nothing with the drawing or
+   * with an earlier result
+   */
+  call(name: string, input?: unknown): Promise<unknown>;
+  /**
+   * Takes the tools out of WebMCP (it aborts the signal they were registered with). After it,
+   * {@link DrawingTools.call} gives `{ error }`. Calling it again does nothing. The drawing stays
+   * as it is. Call it when the drawing leaves the page, before `drawing.destroy()`.
+   */
+  dispose(): void;
+}
+/**
+ * Gives an AI agent tools to read and change a drawing: registers them with WebMCP, the API
+ * through which a page hands tools to the agent of the browser, and returns them for an agent of
+ * your own. For a drawing of {@link draw}, or the one of the drawing app
+ * (`registerDrawingTools(app.drawing)`).
+ *
+ * @remarks
+ * Nothing is registered until you call it: `draw`, `mountDrawingApp` and `openDrawingAppDialog`
+ * register no tool, and a page that does not import `path2draw/agent` carries none of it. It
+ * writes nothing on `window`.
+ *
+ * The tools act on the drawing through its public members, as your own code does. Every place
+ * and size they take and give is in drawing units, the units of {@link Drawing.width} and
+ * {@link Drawing.height}: the origin is the top-left corner, x grows to the right and y grows
+ * downward. The zoom and the scroll of the view do not change them.
+ *
+ * The tools (their names start with `path2draw_`):
+ *
+ * - `path2draw_read_drawing` reads the drawing: its size, each shape (bottom to top, with the box
+ *   around it as it is drawn, its style, and whether it is hidden or locked; its path data when
+ *   asked for), the box around the visible shapes, the ids the person has selected, whether there
+ *   is something to undo or redo, and the color, fill and line width of the next shape.
+ * - `path2draw_edit_shapes` adds, changes and removes shapes in one call (up to 100 of each). A
+ *   shape to add is SVG path data, a `rect`, an `ellipse`, a `line` or a `polyline`, drawn in the
+ *   color, fill and line width of the next shape unless it has a `style`; a shape to change takes
+ *   a new form or `style`, `moveBy` or `transform`, a place in the stack (`above`, `below`),
+ *   `hidden` and `locked`. Everything is checked first: if one item is wrong, nothing is
+ *   written, and the result is `{ error, issues }` whose `path`s name the item (`add[2].path`,
+ *   with the `offset` for path data). It gives the ids it wrote, the number of undo steps the
+ *   call made (0 to 2: the add and change are one step, the remove another), and the new state
+ *   as `path2draw_read_drawing` gives it.
+ * - `path2draw_undo` and `path2draw_redo` go back and forward `steps` steps (1 to 50), and give
+ *   how many they took and the new state.
+ * - `path2draw_export` gives the drawing as SVG text ({@link Drawing.toSVG}), or as the saved
+ *   drawing of {@link Drawing.toJSON}.
+ *
+ * It looks for WebMCP in `window.toolManager`, `document.modelContext` and
+ * `navigator.modelContext`, in this order, and registers every tool with the first that has a
+ * `registerTool` function, with the signal of an `AbortController` that
+ * {@link DrawingTools.dispose} aborts. A page without WebMCP (most browsers today) still has
+ * {@link DrawingTools.list} and {@link DrawingTools.call}. The tools of one drawing can be
+ * registered at a time on a page, because the names are the same: dispose of the tools of one
+ * drawing before you register those of another.
+ *
+ * ```ts
+ * import { registerDrawingTools } from "path2draw/agent";
+ *
+ * const tools = registerDrawingTools(drawing);
+ * console.log(await tools.registered); // "document.modelContext", or null without WebMCP
+ * const state = await tools.call("path2draw_read_drawing");
+ * tools.dispose();
+ * ```
+ *
+ * @param drawing The drawing the tools read and change.
+ * @returns The tools: where they were registered, and `list`, `call` and `dispose`
+ * @throws `TypeError` if `drawing` is not a drawing
+ */
+export declare function registerDrawingTools(drawing: Drawing): DrawingTools;

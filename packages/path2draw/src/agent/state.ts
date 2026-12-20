@@ -1,0 +1,201 @@
+import { type Bounds, commandsBounds } from "../core/bounds.ts";
+import { transformCommands } from "../core/commands.ts";
+import { parsePathData } from "../core/parse.ts";
+import type { Drawing, PathStyle, ShapeData } from "../publicInterface.ts";
+
+const COORDINATES =
+  "Drawing units. The origin is the top-left corner of the drawing; x grows to the right and y grows downward.";
+
+const drawnBounds = new WeakMap<ShapeData, Bounds | null>();
+
+function boundsOf(shape: ShapeData): Bounds | null {
+  const known = drawnBounds.get(shape);
+  if (known !== undefined) return known;
+  const { commands } = parsePathData(shape.d);
+  const bounds = commandsBounds(
+    shape.transform ? transformCommands(commands, shape.transform) : commands,
+  );
+  drawnBounds.set(shape, bounds);
+  return bounds;
+}
+
+function union(a: Bounds | null, b: Bounds): Bounds {
+  if (!a) return b;
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y,
+  };
+}
+
+const round = (n: number): number => Math.round(n * 100) / 100 || 0;
+
+const rounded = (bounds: Bounds | null): Bounds | null =>
+  bounds && {
+    x: round(bounds.x),
+    y: round(bounds.y),
+    width: round(bounds.width),
+    height: round(bounds.height),
+  };
+
+export interface ShapeState {
+  readonly id: string;
+  readonly bounds: Bounds | null;
+  readonly style: PathStyle;
+  readonly hidden?: true;
+  readonly locked?: true;
+  readonly d?: string;
+  readonly transform?: readonly number[];
+}
+
+export interface DrawingState {
+  readonly width: number;
+  readonly height: number;
+  readonly coordinates: string;
+  readonly shapes: readonly ShapeState[];
+  readonly missingIds?: readonly string[];
+  readonly visibleBounds: Bounds | null;
+  readonly selectedIds: readonly string[];
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  readonly defaults: {
+    readonly color: string;
+    readonly fill: string | null;
+    readonly lineWidth: number;
+  };
+}
+
+export interface StateOptions {
+  readonly ids?: readonly string[] | undefined;
+  readonly includePathData?: boolean | undefined;
+}
+
+export function drawingState(drawing: Drawing, options: StateOptions = {}): DrawingState {
+  const wanted = options.ids && new Set(options.ids);
+  const withPathData = options.includePathData === true || wanted !== undefined;
+  const shapes: ShapeState[] = [];
+  let visible: Bounds | null = null;
+  for (const shape of drawing.shapes) {
+    const bounds = boundsOf(shape);
+    if (bounds && !shape.hidden) visible = union(visible, bounds);
+    if (wanted && !wanted.has(shape.id)) continue;
+    const { id, style, hidden, locked, d, transform } = shape;
+    shapes.push({
+      id,
+      bounds: rounded(bounds),
+      style,
+      ...(hidden && { hidden }),
+      ...(locked && { locked }),
+      ...(withPathData && { d, ...(transform && { transform }) }),
+    });
+  }
+  const found = new Set(shapes.map((shape) => shape.id));
+  const missingIds = wanted ? [...wanted].filter((id) => !found.has(id)) : [];
+  return {
+    width: drawing.width,
+    height: drawing.height,
+    coordinates: COORDINATES,
+    shapes,
+    ...(missingIds.length > 0 && { missingIds }),
+    visibleBounds: rounded(visible),
+    selectedIds: drawing.selection.ids,
+    canUndo: drawing.canUndo,
+    canRedo: drawing.canRedo,
+    defaults: { color: drawing.color, fill: drawing.fill, lineWidth: drawing.lineWidth },
+  };
+}
+
+const BOUNDS_SCHEMA = {
+  type: "object",
+  description:
+    "A box in drawing units, around the shape as it is drawn (the curves, not the width of the line)",
+  properties: {
+    x: { type: "number" },
+    y: { type: "number" },
+    width: { type: "number" },
+    height: { type: "number" },
+  },
+  required: ["x", "y", "width", "height"],
+} as const;
+
+const NULLABLE_BOUNDS_SCHEMA = { anyOf: [BOUNDS_SCHEMA, { type: "null" }] } as const;
+
+export const STATE_SCHEMA = {
+  type: "object",
+  properties: {
+    width: { type: "number", description: "The width of the drawing, in drawing units" },
+    height: { type: "number", description: "The height of the drawing, in drawing units" },
+    coordinates: { type: "string", description: "How to read every place and size" },
+    shapes: {
+      type: "array",
+      description: "The shapes, from the bottom of the stack to the top",
+      items: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "Names the shape in the other tools" },
+          bounds: NULLABLE_BOUNDS_SCHEMA,
+          style: {
+            type: "object",
+            description:
+              "How the shape is painted, with the names of CanvasRenderingContext2D (strokeStyle, fillStyle, lineWidth, lineCap, lineJoin, lineDash, globalAlpha …)",
+          },
+          hidden: { type: "boolean", description: "Present and true while the shape is hidden" },
+          locked: {
+            type: "boolean",
+            description: "Present and true while the person cannot select or move the shape",
+          },
+          d: {
+            type: "string",
+            description: "The SVG path data of the shape, before its transform",
+          },
+          transform: {
+            type: "array",
+            items: { type: "number" },
+            description: "Where the shape is drawn, as the a, b, c, d, e, f of a 2D matrix",
+          },
+        },
+        required: ["id", "bounds", "style"],
+      },
+    },
+    missingIds: {
+      type: "array",
+      items: { type: "string" },
+      description: "Ids asked for that no shape has",
+    },
+    visibleBounds: {
+      ...NULLABLE_BOUNDS_SCHEMA,
+      description: "The box around every shape that is not hidden; null when there is none",
+    },
+    selectedIds: {
+      type: "array",
+      items: { type: "string" },
+      description: "The ids of the shapes the person has selected",
+    },
+    canUndo: { type: "boolean" },
+    canRedo: { type: "boolean" },
+    defaults: {
+      type: "object",
+      description: "The color, fill and line width of the next shape the person draws",
+      properties: {
+        color: { type: "string" },
+        fill: { type: ["string", "null"] },
+        lineWidth: { type: "number" },
+      },
+      required: ["color", "fill", "lineWidth"],
+    },
+  },
+  required: [
+    "width",
+    "height",
+    "coordinates",
+    "shapes",
+    "visibleBounds",
+    "selectedIds",
+    "canUndo",
+    "canRedo",
+    "defaults",
+  ],
+} as const;

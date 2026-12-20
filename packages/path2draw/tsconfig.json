@@ -24,6 +24,7 @@
       "path2draw": ["./src/index.ts"],
       "path2draw/ui": ["./src/ui.ts"],
       "path2draw/room": ["./src/room.ts"],
+      "path2draw/agent": ["./src/agent.ts"],
       "vitest": ["./node_modules/vitest"]
     }
   },

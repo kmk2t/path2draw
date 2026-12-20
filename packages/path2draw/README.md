@@ -33,7 +33,9 @@ ESM-only, browser-only (needs a bundler, or try `https://kmk2t.github.io/path2dr
 - `path2draw`: [`draw`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw.md#draw) draws on your own `<canvas>`, with your own UI and the tools you give it (`penTool`, `eraserTool`, `shapeTool`, `moveTool`, `editTool` and more), undo, saving and export. See [the reference](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw.md) and [the examples of each feature](https://kmk2t.github.io/path2draw/examples/#features).
 - `path2draw/room`: [`createRoom`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-room.md#createroom) joins copies of one drawing, over a connection you bring: try it in [the example](https://kmk2t.github.io/path2draw/examples/room/), and every name is in [the reference](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-room.md).
 
-The package exports only these three import paths. React, Vue, Svelte and SSR frameworks: [examples/react](https://github.com/kmk2t/path2draw/tree/main/demo/examples/react).
+- `path2draw/agent`: [`registerDrawingTools`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-agent.md#registerdrawingtools) gives the AI agent of the browser tools to read the drawing and add, change, remove, undo and export shapes, through WebMCP: try it in [the example](https://kmk2t.github.io/path2draw/examples/agent/), and every name is in [the reference](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-agent.md).
+
+The package exports only these four import paths. React, Vue, Svelte and SSR frameworks: [examples/react](https://github.com/kmk2t/path2draw/tree/main/demo/examples/react).
 
 ## Docs
 

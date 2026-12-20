@@ -15,6 +15,7 @@
         "!src/index.ts",
         "!src/ui.ts",
         "!src/room.ts",
+        "!src/agent.ts",
         "!src/publicInterface.ts",
         "!src/*.test.ts",
         "!src/*.test-d.ts"
@@ -22,7 +23,7 @@
     },
     {
       "path": "./lint/entry-exports.grit",
-      "includes": ["src/index.ts", "src/ui.ts", "src/room.ts"]
+      "includes": ["src/index.ts", "src/ui.ts", "src/room.ts", "src/agent.ts"]
     }
   ],
   "overrides": [
@@ -157,7 +158,14 @@
       }
     },
     {
-      "includes": ["src/pointer/**", "src/index.ts", "!**/*.test.ts", "!**/*.test-d.ts"],
+      "includes": [
+        "src/pointer/**",
+        "src/index.ts",
+        "src/agent/**",
+        "src/agent.ts",
+        "!**/*.test.ts",
+        "!**/*.test-d.ts"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -191,8 +199,16 @@
                 "paths": { "yjs": "path2draw does not depend on Yjs" },
                 "patterns": [
                   {
-                    "group": ["./ui/**", "./ui.ts", "./room/**", "./room.ts", "node:*"],
-                    "message": "path2draw depends on no Node or Yjs, and only path2draw/ui has the app and path2draw/room the room"
+                    "group": [
+                      "./ui/**",
+                      "./ui.ts",
+                      "./room/**",
+                      "./room.ts",
+                      "./agent/**",
+                      "./agent.ts",
+                      "node:*"
+                    ],
+                    "message": "path2draw depends on no Node or Yjs, and only path2draw/ui has the app, path2draw/room the room and path2draw/agent the tools of an agent"
                   }
                 ]
               }
@@ -218,6 +234,8 @@
                       "!../pointer/internals.ts",
                       "../room/**",
                       "../room.ts",
+                      "../agent/**",
+                      "../agent.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -247,6 +265,8 @@
                       "../pointer/**",
                       "!../pointer/shape-d.ts",
                       "!../pointer/shape-data.ts",
+                      "../agent/**",
+                      "../agent.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -277,6 +297,8 @@
                       "./pointer/**",
                       "./room/**",
                       "./room.ts",
+                      "./agent/**",
+                      "./agent.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -307,6 +329,8 @@
                       "!../pointer/internals.ts",
                       "../ui/**",
                       "../ui.ts",
+                      "../agent/**",
+                      "../agent.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -337,11 +361,104 @@
                       "./pointer/**",
                       "./ui/**",
                       "./ui.ts",
+                      "./agent/**",
+                      "./agent.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
                     ],
                     "message": "path2draw/room uses only its code (./room/), the main entry of path2draw (./index.ts) and the public interface (./publicInterface.ts), and no Node module"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/agent/**", "!**/*.test.ts", "!**/*.test-d.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../canvas/**",
+                      "../pointer/**",
+                      "../ui/**",
+                      "../ui.ts",
+                      "../room/**",
+                      "../room.ts",
+                      "../index.ts",
+                      "../agent.ts",
+                      "path2draw",
+                      "path2draw/*",
+                      "node:*"
+                    ],
+                    "message": "path2draw/agent uses only the public interface (../publicInterface.ts) and the core (../core/), which has no DOM: no other layer, no entry and no Node module, so that a page with it carries no tool of the canvas, no app and no room"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/agent/**", "!src/agent/register.ts", "!**/*.test.ts", "!**/*.test-d.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "window": "of path2draw/agent, only src/agent/register.ts reads the globals of the page (to find WebMCP); the tools act on the drawing alone",
+                  "document": "of path2draw/agent, only src/agent/register.ts reads the globals of the page (to find WebMCP); the tools act on the drawing alone",
+                  "navigator": "of path2draw/agent, only src/agent/register.ts reads the globals of the page (to find WebMCP); the tools act on the drawing alone",
+                  "process": "path2draw runs in the browser: it uses no Node",
+                  "Buffer": "path2draw runs in the browser: it uses no Node",
+                  "global": "path2draw runs in the browser: it uses no Node",
+                  "require": "path2draw runs in the browser: it uses no Node",
+                  "__dirname": "path2draw runs in the browser: it uses no Node",
+                  "__filename": "path2draw runs in the browser: it uses no Node",
+                  "setImmediate": "path2draw runs in the browser: it uses no Node"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/agent.ts"],
+      "linter": {
+        "rules": {
+          "performance": { "noReExportAll": "error" },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "./core/**",
+                      "./canvas/**",
+                      "./pointer/**",
+                      "./ui/**",
+                      "./ui.ts",
+                      "./room/**",
+                      "./room.ts",
+                      "./index.ts",
+                      "path2draw",
+                      "path2draw/*",
+                      "node:*"
+                    ],
+                    "message": "path2draw/agent uses only its code (./agent/) and the public interface (./publicInterface.ts), and no Node module"
                   }
                 ]
               }
