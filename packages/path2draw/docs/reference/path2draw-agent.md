@@ -34,6 +34,8 @@ import { … } from "path2draw/agent";
 function registerDrawingTools(drawing: Drawing): DrawingTools;
 ```
 
+**Examples:** [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts))
+
 Gives an AI agent tools to read and change a drawing: registers them with WebMCP, the API
 through which a page hands tools to the agent of the browser, and returns them for an agent of
 your own. For a drawing of [`draw`](path2draw.md#draw), or the one of the drawing app
@@ -116,6 +118,8 @@ each, and what is registered with WebMCP besides the function that runs it.
 ```ts
 interface DrawingTools { … }
 ```
+
+**Examples:** [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts))
 
 What [`registerDrawingTools`](#registerdrawingtools) returns: the tools of one drawing, for an agent.
 
