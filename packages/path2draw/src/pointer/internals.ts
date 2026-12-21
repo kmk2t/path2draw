@@ -7,6 +7,7 @@ import { shapeFromData } from "./shape-data.ts";
 
 /** How the canvas draws a text, for the shapes path2draw/room draws while someone else moves them. */
 export { fillTextLines } from "../canvas/draw.ts";
+export { textBox } from "./text-box.ts";
 
 /**
  * What the modules of this package reach in a drawing besides its public members. No entry of

@@ -4,10 +4,11 @@ import { allTools, pen, resolveTools } from "./tools.ts";
 describe("tools", () => {
   const tools = allTools();
 
-  it("are the nine tools of path2draw, in the order of the toolbar", () => {
+  it("are the ten tools of path2draw, in the order of the toolbar", () => {
     expect(tools.map((t) => t.id)).toEqual([
       "pen",
       "line",
+      "text",
       "rect",
       "roundRect",
       "ellipse",
@@ -18,10 +19,11 @@ describe("tools", () => {
     ]);
   });
 
-  it("paint (pen, line, rect, roundRect, ellipse) or select (move, edit)", () => {
+  it("paint (pen, line, text, rect, roundRect, ellipse) or select (move, edit)", () => {
     expect(tools.filter((t) => t.paints).map((t) => t.id)).toEqual([
       "pen",
       "line",
+      "text",
       "rect",
       "roundRect",
       "ellipse",
@@ -33,6 +35,7 @@ describe("tools", () => {
     expect(tools.map((t) => t.key)).toEqual([
       "p",
       "l",
+      "t",
       "r",
       "shift+r",
       "o",
@@ -45,6 +48,7 @@ describe("tools", () => {
     expect(tools.map((t) => t.label)).toEqual([
       "pen",
       "line",
+      "text",
       "rect",
       "roundRect",
       "ellipse",
@@ -84,7 +88,7 @@ describe("tools", () => {
       expect(call).toThrow(TypeError);
       expect(call).toThrow(message);
       expect(call).toThrow(
-        '"pen", "line", "rect", "roundRect", "ellipse", "eraser", "partEraser", "move", "edit"',
+        '"pen", "line", "text", "rect", "roundRect", "ellipse", "eraser", "partEraser", "move", "edit"',
       );
       expect(call).toThrow("AppTool");
       try {

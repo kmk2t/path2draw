@@ -1,5 +1,5 @@
-import type { Drawing, PathStyle, ShapeData } from "../index.ts";
-import { frozenShapes } from "../pointer/internals.ts";
+import type { Drawing, ShapeData } from "../index.ts";
+import { fillTextLines, frozenShapes } from "../pointer/internals.ts";
 import { el } from "./color-control.ts";
 import { type Box, drawnBox } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
@@ -20,13 +20,14 @@ export interface LayersOptions {
   onClose?: () => void;
   /**
    * False leaves out the details of the selected shape under the list (its colors, its width, its
-   * opacity, its dash, line ends, corners and fill rule, and its path data). The default is true.
+   * opacity, its dash, line ends, corners and fill rule, and its path data; the size and the font
+   * of a text). The default is true.
    */
   inspector?: boolean;
   customColor?: boolean;
 }
 
-type Kind = "pen" | "line" | "shapeRect" | "ellipse" | "shape";
+type Kind = "pen" | "line" | "text" | "shapeRect" | "ellipse" | "shape";
 
 const thumbPaths = new WeakMap<ShapeData, Path2D>();
 
@@ -45,7 +46,8 @@ const BY_COMMANDS: Partial<Record<string, Kind>> = {
   Ml: "pen",
 };
 
-const kindOfShape = ({ d }: ShapeData): Kind => {
+const kindOfShape = ({ d, text }: ShapeData): Kind => {
+  if (text) return "text";
   const commands = d.replace(/[^a-z]/gi, "");
   return /^M[cC]+$/.test(commands)
     ? "pen"
@@ -131,13 +133,9 @@ function partShownBy(drawing: Drawing): Box {
     : { x: 0, y: 0, width: drawing.width, height: drawing.height };
 }
 
-function paint(
-  canvas: HTMLCanvasElement,
-  path: Path2D,
-  style: PathStyle,
-  matrix: DOMMatrix,
-  part: Box,
-): void {
+function paint(canvas: HTMLCanvasElement, shape: ShapeData, part: Box): void {
+  const { style, text } = shape;
+  const matrix = new DOMMatrix(shape.transform?.slice());
   const size = Math.round(THUMB * (globalThis.devicePixelRatio || 1));
   if (canvas.width !== size) {
     canvas.width = size;
@@ -159,11 +157,16 @@ function paint(
   ctx.clip();
   ctx.transform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f);
   ctx.globalAlpha = style.globalAlpha ?? 1;
-  if (style.fillStyle !== undefined) {
+  if (text) {
+    if (style.fillStyle !== undefined) {
+      ctx.fillStyle = style.fillStyle;
+      fillTextLines(ctx, text);
+    }
+  } else if (style.fillStyle !== undefined) {
     ctx.fillStyle = style.fillStyle;
-    ctx.fill(path, style.fillRule ?? "nonzero");
+    ctx.fill(pathOf(shape), style.fillRule ?? "nonzero");
   }
-  if (style.strokeStyle !== undefined) {
+  if (style.strokeStyle !== undefined && !text) {
     ctx.strokeStyle = style.strokeStyle;
     ctx.lineWidth = Math.max(style.lineWidth ?? 1, 1.5 / scale);
     ctx.lineCap = style.lineCap ?? "butt";
@@ -171,7 +174,7 @@ function paint(
     ctx.miterLimit = style.miterLimit ?? 10;
     ctx.setLineDash([...(style.lineDash ?? [])]);
     ctx.lineDashOffset = style.lineDashOffset ?? 0;
-    ctx.stroke(path);
+    ctx.stroke(pathOf(shape));
   }
   ctx.restore();
 }
@@ -179,12 +182,12 @@ function paint(
 /**
  * Adds the list of shapes to the container, top (front) first, like the layers of a design tool.
  * A row has a handle to drag it, a small picture of the shape, its name (its kind, "Pen",
- * "Line", "Rectangle" or "Shape", with a number counted from the bottom when there are several of the kind), and buttons that hide, lock and delete the shape. Pressing a row selects its shape
+ * "Line", "Text", "Rectangle" or "Shape", with a number counted from the bottom when there are several of the kind), and buttons that hide, lock and delete the shape. Pressing a row selects its shape
  * (a hidden or locked shape cannot be selected). In the list, ↑ and ↓ move the focus, Alt+↑ and
  * Alt+↓ move the shape, Enter and Space select it, Delete removes it, H hides or shows it and L
  * locks or unlocks it. Each change is one step of the history. Under the list, the details of the
  * selected shape change its colors, its width, its opacity, its dash, line ends, corners and fill
- * rule, and its path data.
+ * rule, and its path data, and the size and the font of a text.
  */
 export function mountLayers(
   container: HTMLElement,
@@ -310,12 +313,11 @@ export function mountLayers(
     }
 
     if (row.thumb) {
-      const { style, d } = shape;
-      const key = `${globalThis.devicePixelRatio}|${part.x},${part.y},${part.width},${part.height}|${shape.transform ?? ""}|${JSON.stringify(style)}|${d}`;
+      const { style, d, text } = shape;
+      const key = `${globalThis.devicePixelRatio}|${part.x},${part.y},${part.width},${part.height}|${shape.transform ?? ""}|${JSON.stringify(style)}|${d}|${text ? JSON.stringify(text) : ""}`;
       if (key !== row.painted) {
         row.painted = key;
-        const matrix = new DOMMatrix(shape.transform?.slice());
-        paint(row.thumb, pathOf(shape), style, matrix, part);
+        paint(row.thumb, shape, part);
       }
     }
   };

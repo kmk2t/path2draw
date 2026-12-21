@@ -26,6 +26,7 @@ describe("labels", () => {
     const tools = [
       "pen",
       "line",
+      "text",
       "rect",
       "roundRect",
       "ellipse",
@@ -37,6 +38,7 @@ describe("labels", () => {
     expect(tools.map((key) => en[key])).toEqual([
       "Pen",
       "Line",
+      "Text",
       "Rect",
       "Rounded",
       "Ellipse",
@@ -46,6 +48,18 @@ describe("labels", () => {
       "Edit",
     ]);
     for (const key of tools) expect(ja[key]).toBeTruthy();
+  });
+
+  it("name the size and the fonts of a text, in both languages", () => {
+    const keys = ["textSize", "font", "fontSansSerif", "fontSerif", "fontMonospace"] as const;
+    expect(keys.map((key) => en[key])).toEqual([
+      "Size",
+      "Font",
+      "Sans-serif",
+      "Serif",
+      "Monospace",
+    ]);
+    expect(keys.map((key) => ja[key])).toEqual(["サイズ", "書体", "ゴシック体", "明朝体", "等幅"]);
   });
 
   it("has the same words in English and Japanese, none of them empty", () => {

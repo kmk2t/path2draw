@@ -10,6 +10,7 @@ const STORAGE_KEY = "path2draw-example-app";
 const ALL_TOOLS = [
   "pen",
   "line",
+  "text",
   "rect",
   "roundRect",
   "ellipse",
