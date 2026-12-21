@@ -98,9 +98,10 @@ const until = (page, what, test, arg) =>
 
 function showsBlueCenter(selector) {
   const canvas = document.querySelector(selector);
-  const [red, , blue, alpha] = canvas
-    .getContext("2d")
-    .getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
+  const probe = Object.assign(document.createElement("canvas"), { width: 1, height: 1 });
+  const ctx = probe.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(canvas, canvas.width / 2, canvas.height / 2, 1, 1, 0, 0, 1, 1);
+  const [red, , blue, alpha] = ctx.getImageData(0, 0, 1, 1).data;
   return blue > red + 30 && alpha === 255;
 }
 
