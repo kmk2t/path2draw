@@ -1180,6 +1180,49 @@ export interface Drawing {
  */
 export declare function draw(canvas: HTMLCanvasElement, options?: DrawOptions): Drawing;
 /**
+ * Makes an image shape ({@link ShapeImage}) of a picture, to add to a drawing: as large as fits
+ * in the drawing, in the middle of it, with its box as `d`.
+ *
+ * @example
+ * ```ts
+ * const shape = await imageShape(file, drawing);
+ * const [id] = drawing.update([shape]); // one undo step
+ * drawing.select([id]);
+ * ```
+ *
+ * @remarks
+ * `source` is a `File` or a `Blob` of a PNG, JPEG, WebP or GIF (the first frame of a GIF), or an
+ * SVG file, or a picture that is already loaded (an `HTMLImageElement`, an `ImageBitmap`, a
+ * canvas, a video, and the like). An SVG file is turned into pixels first, as large as the limit
+ * below allows (an SVG that is already loaded as an `<img>` is not: it is taken at the size the
+ * element has, so give the file instead). Whatever the format, the picture is kept in the shape as a `data:` URL, so the
+ * saved drawing, `toSVG`, `toBlob` and the messages of `path2draw/room` need nothing else, and
+ * nothing is fetched from the network: a picture given by its URL is not taken (draw it on a
+ * canvas first, which also needs it to be from your own site or to allow it with CORS).
+ *
+ * The picture is scaled down so that its longer side is at most 2048 pixels, and never enlarged.
+ * It is kept as a PNG when any pixel of it is not opaque, and as a JPEG (quality 0.92)
+ * otherwise. The `data:` URL is about a third larger than the file it is made of, so one picture
+ * can make a saved drawing or a room message a few hundred kilobytes larger.
+ *
+ * The box is the part of the drawing that is as large as fits (the proportions are kept, and a
+ * small picture is enlarged to it), centered: the whole sheet, or the part in view on an
+ * infinite canvas, at the time of the call. The shape has no `id`: {@link Drawing.update} makes
+ * one. Its `transform` moves it to the middle, and is left out when that is the origin.
+ *
+ * @param source The picture.
+ * @param drawing The drawing the shape is for, which says where "in the middle" is. It is not
+ * changed.
+ * @returns A {@link ShapeDraft} to pass to {@link Drawing.update}. It is a new object each time
+ * @throws `TypeError` if `source` is not a picture or `drawing` is not a drawing
+ * @throws `Error` if the browser cannot decode the file, or the picture has no size, or the
+ * canvas it is read from is from another site and not allowed with CORS (`SecurityError`)
+ */
+export declare function imageShape(
+  source: Blob | CanvasImageSource,
+  drawing: Drawing,
+): Promise<ShapeDraft>;
+/**
  * The topmost shape of `shapes` at a point, hit as the built-in tools hit a shape: for a tool of
  * your own, or a click handler, that acts on the shape under the pointer.
  *

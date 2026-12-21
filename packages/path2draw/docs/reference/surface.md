@@ -437,6 +437,10 @@ path2draw:editTool(1) param options?: EditToolOptions
 path2draw:eraserTool function
 path2draw:eraserTool() returns: Tool
 path2draw:eraserTool(1) param options?: EraserToolOptions
+path2draw:imageShape function
+path2draw:imageShape() returns: Promise<ShapeDraft>
+path2draw:imageShape(1) param source: Blob | CanvasImageSource
+path2draw:imageShape(2) param drawing: Drawing
 path2draw:isValidationError function
 path2draw:isValidationError() returns: error is ValidationError
 path2draw:isValidationError(1) param error: unknown
