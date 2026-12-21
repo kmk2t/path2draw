@@ -24,8 +24,7 @@ interface Loaded {
 }
 
 const fail = (reason: string): Error => new Error(`imageShape: ${reason}`);
-const undecodable = (): Error =>
-  fail("the file is not an image the browser can decode, or it cannot be decoded");
+const undecodable = (): Error => fail("this file cannot be decoded as an image");
 
 const positive = (n: unknown): n is number => typeof n === "number" && n > 0;
 

@@ -1,6 +1,6 @@
 # path2draw
 
-Hand drawing on a `<canvas>`, with undo. Every shape is SVG path data with an id. No dependencies.
+Draw by hand on a `<canvas>` with undo, text and images. No dependencies.
 
 [![CI](https://github.com/kmk2t/path2draw/actions/workflows/ci.yml/badge.svg)](https://github.com/kmk2t/path2draw/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![npm](https://img.shields.io/npm/v/path2draw)](https://www.npmjs.com/package/path2draw)
 
@@ -24,6 +24,8 @@ import { mountDrawingApp } from "path2draw/ui";
 
 mountDrawingApp(document.querySelector("#app")!, { storageKey: "my-drawing" });
 ```
+
+Use **Insert image**, paste a picture with Ctrl/⌘+V, or drop an image file on the app. Set `insertImage: false` to turn off all three.
 
 ESM-only, browser-only (needs a bundler, or try `https://kmk2t.github.io/path2draw/path2draw.js`). Setup for npm, pnpm, Yarn and Bun: [Install](packages/path2draw/docs/install.md).
 
