@@ -50,6 +50,29 @@ describe("moveTool on a text", () => {
   });
 });
 
+describe("moveTool on an image", () => {
+  it("moves it by its transform and keeps its image and its box", () => {
+    const image: Shape = {
+      type: "path",
+      id: "a",
+      z: "a",
+      d: "M0 0H40V30H0Z",
+      style: {},
+      image: { src: "data:image/png;base64,AAAA", width: 40, height: 30 },
+    };
+    const store = fakeStore([image]);
+    const drag = toolOn(moveTool(), store, {
+      hit: { test: () => true, pick: (scene) => scene.shapes.a },
+      select: () => {},
+      selected: () => null,
+      selection: () => [],
+    }).press(sample(5, 5));
+    drag?.move?.([sample(25, 30)]);
+    drag?.end?.(sample(25, 30));
+    expect(store.getScene().shapes.a).toEqual({ ...image, transform: [1, 0, 0, 1, 20, 25] });
+  });
+});
+
 describe("moveTool on release", () => {
   it("writes the transform of the pressed shape as one step", () => {
     const { store, drag } = press();

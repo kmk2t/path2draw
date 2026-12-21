@@ -1,7 +1,13 @@
 import type { Bounds } from "../core/bounds.ts";
 import { parsePathData } from "../core/parse.ts";
 import { validateShape } from "../core/validate.ts";
-import type { Drawing, DrawingChange, ShapeChanges, ShapeData } from "../publicInterface.ts";
+import type {
+  Drawing,
+  DrawingChange,
+  ShapeChanges,
+  ShapeData,
+  ShapeImage,
+} from "../publicInterface.ts";
 import { shapeGeometry } from "./shape-d.ts";
 import { shapeFromData } from "./shape-data.ts";
 
@@ -26,6 +32,7 @@ export interface DrawingInternals {
   onFreeze(listener: () => void): () => void;
   readonly canvas: HTMLCanvasElement;
   onPaint(painter: Painter): () => void;
+  imageSource?(image: ShapeImage): CanvasImageSource | undefined;
 }
 
 /** The internals of each drawing `draw` made, and of the drawing `path2draw/ui` stands in with. */
@@ -78,6 +85,10 @@ export function frozenShapes(drawing: Drawing | undefined): ReadonlySet<string> 
  */
 export function onFreeze(drawing: Drawing, listener: () => void): () => void {
   return internals.get(drawing)?.onFreeze(listener) ?? (() => {});
+}
+
+export function imageSource(drawing: Drawing, image: ShapeImage): CanvasImageSource | undefined {
+  return internals.get(drawing)?.imageSource?.(image);
 }
 
 export function canvasOf(drawing: Drawing): HTMLCanvasElement | undefined {

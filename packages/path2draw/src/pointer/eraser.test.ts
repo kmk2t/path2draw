@@ -107,6 +107,24 @@ describe("eraserTool on a text", () => {
   });
 });
 
+describe("eraserTool on an image", () => {
+  it("removes the image it touches whole, in one undo step", () => {
+    const image: Shape = {
+      type: "path",
+      id: "i",
+      z: "i",
+      d: "M0 0H40V30H0Z",
+      style: {},
+      image: { src: "data:image/png;base64,AAAA", width: 40, height: 30 },
+    };
+    const store = fakeStore([image]);
+    const hit = { test: (shape: Shape) => shape.id === "i", pick: () => undefined };
+    toolOn(eraserTool(), store, { hit }).press(sample(20, 15))?.end?.(sample(20, 15));
+    expect(store.getScene().shapes).toEqual({});
+    expect(store.steps).toHaveLength(1);
+  });
+});
+
 describe("eraserTool options", () => {
   it("every option is optional, and so is the options object", () => {
     expectTypeOf<Record<never, never>>().toExtend<EraserToolOptions>();

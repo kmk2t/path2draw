@@ -450,3 +450,97 @@ describe("withPathsOnly", () => {
     expect(dot.d).toBe("M3 4l0 0");
   });
 });
+
+describe("an image shape", () => {
+  const PNG =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  const image = { src: PNG, width: 120, height: 86 };
+  const withImage = (more: object = {}) => {
+    const data = JSON.parse(JSON.stringify(sampleScene()));
+    data.shapes.i = {
+      type: "path",
+      id: "i",
+      z: "a",
+      d: "M0 0H120V86H0Z",
+      transform: [2, 0, 0, 2, 10, 20],
+      style: { globalAlpha: 0.5 },
+      image,
+      ...more,
+    };
+    return data;
+  };
+
+  it("is read from schema 2 data, saved and read again unchanged, through JSON text", () => {
+    const data = withImage();
+    const scene = sceneFromData(data);
+    expect(scene.shapes.i).toEqual(data.shapes.i);
+    const saved = JSON.stringify(sceneToData(scene));
+    expect(JSON.parse(saved)).toEqual(data);
+    expect(JSON.stringify(sceneToData(sceneFromData(JSON.parse(saved))))).toBe(saved);
+  });
+
+  it.each(["png", "jpeg", "webp", "gif"])("takes a data: URL of a %s", (kind) => {
+    const src = `data:image/${kind};base64,AAAA`;
+    expect(() => sceneFromData(withImage({ image: { ...image, src } }))).not.toThrow();
+  });
+
+  it("is not in schema 1: there image is an unknown property", () => {
+    expect(issuePaths({ ...withImage(), schema: 1 })).toEqual(["shapes.i.image"]);
+  });
+
+  it("is not on a pen line kept as points", () => {
+    const data = withImage();
+    data.shapes.b.image = image;
+    expect(issuePaths(data)).toEqual(["shapes.b.image"]);
+  });
+
+  it("is not also a text", () => {
+    const text = { value: "a", size: 12, family: "serif" };
+    expect(issuePaths(withImage({ text })).sort()).toEqual(["shapes.i.image"]);
+  });
+
+  it.each([
+    ["an image that is not an object", "x", ["shapes.i.image"]],
+    ["an image of null", null, ["shapes.i.image"]],
+    ["an image without its src", { width: 1, height: 1 }, ["shapes.i.image.src"]],
+    ["an image with a src that is not a string", { ...image, src: 1 }, ["shapes.i.image.src"]],
+    ["a src that is empty", { ...image, src: "" }, ["shapes.i.image.src"]],
+    ["a src that is a URL", { ...image, src: "https://example.com/a.png" }, ["shapes.i.image.src"]],
+    [
+      "a src that is a data: URL of text",
+      { ...image, src: "data:text/html;base64,AAAA" },
+      ["shapes.i.image.src"],
+    ],
+    [
+      "a src that is a data: URL of an SVG",
+      { ...image, src: "data:image/svg+xml;base64,AAAA" },
+      ["shapes.i.image.src"],
+    ],
+    [
+      "a src that is not base64",
+      { ...image, src: "data:image/png,<svg onload=alert(1)>" },
+      ["shapes.i.image.src"],
+    ],
+    [
+      "a src with something after the data",
+      { ...image, src: `${PNG}" onload="x` },
+      ["shapes.i.image.src"],
+    ],
+    ["an image without its width", { src: PNG, height: 1 }, ["shapes.i.image.width"]],
+    ["an image with a width of 0", { ...image, width: 0 }, ["shapes.i.image.width"]],
+    ["an image with a negative height", { ...image, height: -1 }, ["shapes.i.image.height"]],
+    [
+      "an image with a width that is not finite",
+      { ...image, width: Number.POSITIVE_INFINITY },
+      ["shapes.i.image.width"],
+    ],
+    [
+      "an image with a height that is a string",
+      { ...image, height: "9" },
+      ["shapes.i.image.height"],
+    ],
+    ["an image with a property it does not know", { ...image, alt: "x" }, ["shapes.i.image.alt"]],
+  ])("%s is a ValidationError, with its place", (_, bad, paths) => {
+    expect(issuePaths(withImage({ image: bad })).sort()).toEqual(paths);
+  });
+});

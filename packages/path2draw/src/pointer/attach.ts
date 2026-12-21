@@ -1,5 +1,6 @@
 import { renderToBlob } from "../canvas/blob.ts";
 import { clearScene, drawShapes } from "../canvas/draw.ts";
+import { createImageStore } from "../canvas/images.ts";
 import { sceneFromData, sceneToData, strokeAsPath, withPathsOnly } from "../core/data.ts";
 import { exportBox } from "../core/drawn-bounds.ts";
 import {
@@ -11,6 +12,7 @@ import {
   type Scene,
   type Shape,
   type ShapeId,
+  type ShapeImage,
   type ShapeText,
   type Style,
   sortedShapes,
@@ -254,11 +256,22 @@ function textOf(value: unknown, member: string): ShapeText {
 const sameText = (a: ShapeText | undefined, b: ShapeText | undefined): boolean =>
   a === b || (!!a && !!b && a.value === b.value && a.size === b.size && a.family === b.family);
 
+function imageOf(value: unknown, member: string): ShapeImage {
+  if (!isObj(value)) {
+    throw new TypeError(`${member}.image: pass an object: { src, width, height }`);
+  }
+  return { ...value } as unknown as ShapeImage;
+}
+
+const sameImage = (a: ShapeImage | undefined, b: ShapeImage | undefined): boolean =>
+  a === b || (!!a && !!b && a.src === b.src && a.width === b.width && a.height === b.height);
+
 function sameShape(a: PathShape, b: Shape): boolean {
   return (
     b.type === "path" &&
     a.d === b.d &&
     sameText(a.text, b.text) &&
+    sameImage(a.image, b.image) &&
     a.z === b.z &&
     !a.hidden === !b.hidden &&
     !a.locked === !b.locked &&
@@ -426,6 +439,7 @@ export function attachDrawingToStore(
   if (!ctx) throw new Error("draw: cannot get a 2d context");
 
   const cache = new ShapePaths();
+  const images = createImageStore(() => schedule());
   let frozen: ReadonlySet<ShapeId> = new Set();
   const canTouch = (shape: Shape): boolean => touchable(shape) && !frozen.has(shape.id);
   const hit = createHitTester(createHitContext(), { cache, touchable: canTouch });
@@ -766,6 +780,7 @@ export function attachDrawingToStore(
         // The view, and a pixel more on each side for the edge of a line
         drawShapes(ctx, scene, {
           cache,
+          images,
           view: {
             x: x - 1 / sx,
             y: y - 1 / sy,
@@ -775,6 +790,7 @@ export function attachDrawingToStore(
         });
       });
       cache.prune((id) => !!shapeWithId(id, scene));
+      images.use(scene);
       paintPart(frameAndHandlesCanBeGrabbedBeyondTheEdge, () => {
         if (tool) toolFunction(tool).overlay?.(ctx, scene, envSharedByEveryDragAndOverlay);
       });
@@ -1061,6 +1077,7 @@ export function attachDrawingToStore(
       }
       const style = cloneStyle({ ...old?.style, ...item.style } as Style);
       const text = item.text === undefined ? old?.text : textOf(item.text, member);
+      const image = item.image === undefined ? old?.image : imageOf(item.image, member);
 
       let z: string | undefined;
       const place = item.z;
@@ -1116,6 +1133,7 @@ export function attachDrawingToStore(
         ...(isHidden && { hidden: true as const }),
         ...(isLocked && { locked: true as const }),
         ...(text && { text }),
+        ...(image && { image }),
       };
       const current = shapeWithId(id, work);
       if (current && sameShape(shape, current)) continue;
@@ -1176,6 +1194,7 @@ export function attachDrawingToStore(
         style: cloneStyle(shape.style ?? {}),
         ...(transform && !isIdentity(transform) && { transform }),
         ...(shape.text !== undefined && { text: textOf(shape.text, "drawing.preview") }),
+        ...(shape.image !== undefined && { image: imageOf(shape.image, "drawing.preview") }),
       },
     };
     const checked = tryApplyPatch(store.getScene(), patch);
@@ -1444,6 +1463,7 @@ export function attachDrawingToStore(
     frozenShapes: () => frozen,
     onFreeze: listenerOf(freezeListeners),
     canvas,
+    imageSource: (image) => images.get(image),
     onPaint(painter) {
       if (destroyed) return () => {};
       painters.add(painter);

@@ -1,4 +1,5 @@
 import { isValidZ } from "./fractional.ts";
+import { isImageSrc } from "./image.ts";
 import type { Issue, Result } from "./result.ts";
 import { isTextFamily, TEXT_FAMILIES } from "./text.ts";
 import type { Patch, Scene, SceneData, Shape, Style } from "./types.ts";
@@ -180,6 +181,25 @@ function checkText(v: unknown, path: string, issues: Issue[]): void {
   }
 }
 
+function checkImage(v: unknown, path: string, issues: Issue[]): void {
+  if (!isObj(v)) {
+    pushIssue(issues, path, "invalid_type", "image must be an object: { src, width, height }");
+    return;
+  }
+  rejectUnknown(v, ["src", "width", "height"], path, issues);
+  if (!isImageSrc(v.src)) {
+    pushIssue(
+      issues,
+      join(path, "src"),
+      "invalid_format",
+      "src must be a base64 data: URL of a PNG, JPEG, WebP or GIF",
+    );
+  }
+  for (const side of ["width", "height"]) {
+    checkNumVal(v[side], join(path, side), (n) => n > 0, "a finite number greater than 0", issues);
+  }
+}
+
 function checkShape(v: unknown, path: string, issues: Issue[], schema: number): void {
   if (!isObj(v)) {
     pushIssue(issues, path, "invalid_type", "a shape must be an object");
@@ -191,11 +211,22 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema: number): 
   checkStyle(v.style, join(path, "style"), issues);
   checkFlags(v, path, issues);
   if (v.type === "path") {
-    rejectUnknown(v, [...BASE_KEYS, "d", ...(schema > 1 ? ["text"] : [])], path, issues);
+    rejectUnknown(v, [...BASE_KEYS, "d", ...(schema > 1 ? ["text", "image"] : [])], path, issues);
     if (typeof v.d !== "string") {
       pushIssue(issues, join(path, "d"), "invalid_type", "d must be a string");
     }
     if (schema > 1 && v.text !== undefined) checkText(v.text, join(path, "text"), issues);
+    if (schema > 1 && v.image !== undefined) {
+      checkImage(v.image, join(path, "image"), issues);
+      if (v.text !== undefined) {
+        pushIssue(
+          issues,
+          join(path, "image"),
+          "invalid_value",
+          "a shape is a text or an image, not both",
+        );
+      }
+    }
   } else if (v.type === "stroke") {
     rejectUnknown(v, [...BASE_KEYS, "points", "pressures"], path, issues);
     const points = v.points;
@@ -301,6 +332,7 @@ const PROP_KEYS = [
   "hidden",
   "locked",
   "text",
+  "image",
 ] as const;
 
 /** Validation of the shape of `update`'s `props` only. The combination with the kind is checked by `applyPatch`, on the resulting shape. */
@@ -322,6 +354,7 @@ function checkProps(v: unknown, path: string, issues: Issue[]): void {
   if (v.pressures !== undefined && v.pressures !== null)
     checkNumArray(v.pressures, join(path, "pressures"), issues, 0);
   if (v.text !== undefined) checkText(v.text, join(path, "text"), issues);
+  if (v.image !== undefined) checkImage(v.image, join(path, "image"), issues);
 }
 
 export function validatePatch(input: unknown): Result<Patch> {

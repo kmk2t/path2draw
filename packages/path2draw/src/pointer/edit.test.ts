@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeStore, type Shape } from "../../testing/fake-store.ts";
 import { type Env, sample, toolOn } from "../../testing/tool.ts";
-import { editTool } from "./edit.ts";
+import { editTool, handlesOf } from "./edit.ts";
 
 const line = (): Shape => ({
   type: "path",
@@ -52,6 +52,22 @@ describe("editTool moving a shape that was not selected", () => {
     frozen = true;
     drag?.end?.(sample(25, 30));
     expect(store.steps).toEqual([]);
+  });
+});
+
+describe("handlesOf", () => {
+  const box = (more: Partial<Shape>): Shape =>
+    ({ type: "path", id: "a", z: "a", d: "M0 0H40V30H0Z", style: {}, ...more }) as Shape;
+
+  it("gives handles to a plain rectangle", () => {
+    expect(handlesOf(box({ style: { fillStyle: "#123" } }), 1)).not.toBeNull();
+  });
+
+  it("gives none to a text or to an image: their box is moved, and two fingers resize it", () => {
+    const text = { value: "a", size: 10, family: "serif" } as const;
+    const image = { src: "data:image/png;base64,AAAA", width: 40, height: 30 };
+    expect(handlesOf(box({ text }), 1)).toBeNull();
+    expect(handlesOf(box({ image }), 1)).toBeNull();
   });
 });
 

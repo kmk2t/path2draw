@@ -126,6 +126,21 @@ describe("validateShape and validatePatch", () => {
       "props.text",
     ]);
   });
+  it("image: on a path shape and in props, checked the same way", () => {
+    const image = { src: "data:image/png;base64,AAAA", width: 4, height: 3 };
+    expect(validateShape({ ...shape, image }).ok).toBe(true);
+    expect(validatePatch({ op: "put", shape: { ...shape, image } }).ok).toBe(true);
+    expect(validatePatch({ op: "update", id: "a", props: { image } }).ok).toBe(true);
+    expect(
+      issuesOf(validateShape({ ...shape, image: { ...image, src: "http://example.com/a.png" } })),
+    ).toEqual(["image.src"]);
+    expect(
+      issuesOf(validatePatch({ op: "update", id: "a", props: { image: { ...image, width: 0 } } })),
+    ).toEqual(["props.image.width"]);
+    expect(issuesOf(validatePatch({ op: "update", id: "a", props: { image: null } }))).toEqual([
+      "props.image",
+    ]);
+  });
 });
 
 describe("validateStyle", () => {

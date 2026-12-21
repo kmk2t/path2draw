@@ -6,10 +6,22 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Image shapes
+
+`path2draw`: a shape can be a placed picture: a PNG, JPEG, WebP or GIF kept in the drawing as a `data:` URL, drawn stretched to a box.
+
+- `ShapeData` has an optional `image`: `{ src, width, height }` (the new type `ShapeImage`), and `ShapeProps` takes it in `drawing.update` as it takes `text`. `src` is a base64 `data:image/png|jpeg|webp|gif` URL; any other value (a URL that would be fetched, an SVG image, a `data:` URL that is not base64) is a `ValidationError`, so a drawing never loads anything over the network. Its path data `d` is its box (`M0 0H<width>V<height>H0Z`), which is what is hit, selected and moved. An image has no fill and no outline; `style.globalAlpha` is its opacity. A shape is a text or an image, not both.
+- `toSVG()` writes it as an `<image href="data:…">`, and `toBlob()` waits until the picture is decoded and draws it. A picture that cannot be decoded is left out of the export, and the export goes on.
+- The erasers remove an image whole, also with `part: true`. Images have no handles: they are moved, and two fingers resize them.
+- `path2draw/agent`: `path2draw_read_drawing` gives an image shape's size (`image: { width, height }`) and its box as the bounds, never its data.
+- `path2draw/room`: an image someone else is moving is drawn while they move it.
+
+**Note:** a drawing with an image is saved as `schema: 2` data, which 0.0.11 and earlier do not read ("Saved drawings are `schema: 2`" below). Every image is in `toJSON()` once, as text, about a third larger than the picture's file.
+
 ### The package is smaller
 
-- The JavaScript of the package is minified, so the package is about a quarter smaller to download and install (about 141 kB instead of 189 kB packed). The API is the same, and the functions the package exports keep their names (`draw.name` is `"draw"`); the files in `node_modules/path2draw/dist` are no longer made to be read.
-- A page that uses the package is 1 to 3% smaller after gzip (the quick start: 24.9 kB instead of 25.6 kB). Nothing changes in what the package does.
+- The JavaScript of the package is minified, so the package is about a quarter smaller to download and install (about 143 kB instead of 191 kB packed). The API is the same, and the functions the package exports keep their names (`draw.name` is `"draw"`); the files in `node_modules/path2draw/dist` are no longer made to be read.
+- The code inside is 1 to 3% smaller in a page after gzip (0.7 kB for the quick start). Nothing changes in what the package does.
 
 ## [0.0.11] - 2026-12-21
 
