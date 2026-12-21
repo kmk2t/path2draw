@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { $, button, frames, isWhite, openPage } from "../../testing/page.ts";
+import { $, button, openPage, pixel } from "../../testing/page.ts";
 import { fileOf, solid, until } from "../../testing/pictures.ts";
 import { axeViolations } from "../../testing/ui.ts";
 import html from "./index.html?raw";
@@ -13,10 +13,14 @@ const green = (canvas: HTMLCanvasElement) => {
 describe("the page images", () => {
   it("starts with a picture placed and selected, and Insert image adds the file chosen as one undo step", async () => {
     const canvas = openPage(html) as HTMLCanvasElement;
+    const sampleVisible = () => {
+      const [red, , blue, alpha] = pixel(canvas, 0.5, 0.5);
+      return blue > red + 30 && alpha === 255;
+    };
     await import("./main.ts");
     await until(() => !button("undo").disabled);
-    await frames();
-    expect(isWhite(canvas, 400, 300)).toBe(false);
+    await until(sampleVisible);
+    expect(sampleVisible()).toBe(true);
     expect(button("tool-move").getAttribute("aria-pressed")).toBe("true");
     expect(await axeViolations(document.body)).toEqual([]);
 
@@ -32,8 +36,8 @@ describe("the page images", () => {
     expect($("#status").textContent).toBe("");
 
     button("undo").click();
-    await frames();
-    expect(green(canvas)).toBe(false);
+    await until(sampleVisible);
+    expect(sampleVisible()).toBe(true);
     button("redo").click();
     await until(() => green(canvas));
     expect(green(canvas)).toBe(true);
