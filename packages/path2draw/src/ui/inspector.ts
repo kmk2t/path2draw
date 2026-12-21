@@ -31,6 +31,7 @@ interface Section {
   fill(shape: Shape): void;
   /** Shows the values of several selected shapes. A section without it is hidden meanwhile */
   fillMany?(shapes: readonly ShapeData[]): void;
+  fitsMany?(shapes: readonly ShapeData[]): boolean;
   reset?(): void;
   stop?(): void;
 }
@@ -99,6 +100,7 @@ function colorSection(env: Env, key: ColorKey): Section {
   const noneLabel = el("label", "p2d-inspector-none");
   noneLabel.append(none, labels.none);
 
+  const needsFill = (shape: ShapeData) => key === "fillStyle" && !!shape.text;
   const restore = (shape: ShapeData) =>
     env.colors.get(shape.id)?.[key] ?? shape.style[other] ?? editor.color;
 
@@ -115,7 +117,7 @@ function colorSection(env: Env, key: ColorKey): Section {
       else editor.setColor(color);
     },
     onClear() {
-      if (env.shapes().some((shape) => shape.style[other] === undefined)) {
+      if (env.shapes().some((shape) => shape.style[other] === undefined || needsFill(shape))) {
         control.setError(labels.needStrokeOrFill);
       } else env.restyle({ [key]: undefined });
     },
@@ -149,7 +151,8 @@ function colorSection(env: Env, key: ColorKey): Section {
     none.checked = shown === undefined;
     none.indeterminate = !none.checked && values.includes(undefined);
     const last = shapes.some(
-      (shape) => shape.style[key] !== undefined && shape.style[other] === undefined,
+      (shape) =>
+        shape.style[key] !== undefined && (shape.style[other] === undefined || needsFill(shape)),
     );
     none.disabled = last;
     none.title = noneLabel.title = last ? labels.needStrokeOrFill : "";
@@ -157,8 +160,8 @@ function colorSection(env: Env, key: ColorKey): Section {
 
   return {
     element: line1,
-    // A text has no line: its color is its fill
     fitsKindOf: ({ data }) => key === "fillStyle" || !data.text,
+    fitsMany: (shapes) => key === "fillStyle" || !shapes.some((shape) => shape.text),
     fill: (shape) => show([shape.data]),
     fillMany: show,
   };
@@ -210,6 +213,7 @@ function numberSection(
   return {
     element: row(name, input),
     fitsKindOf: ({ data }) => !data.text,
+    fitsMany: (shapes) => !shapes.some((shape) => shape.text),
     fill: ({ style }) => show([style]),
     fillMany: (shapes) => show(shapes.map((shape) => shape.style)),
   };
@@ -457,12 +461,15 @@ const scaleOf = ({ a, b, c, d }: DOMMatrix) => Math.sqrt(Math.abs(a * d - b * c)
 function textSection(env: Env): Section {
   const { editor, id } = env;
   const { drawing, labels } = editor;
-  // One update writes the words with their new box, so it is one step of Undo
   const write = (change: Partial<ShapeText>) => {
     const on = env.shape();
     if (!on?.data.text || editor.disabled) return;
     const text = { ...on.data.text, ...change };
-    drawing.update([{ id: on.data.id, text, d: textBox(text) }]);
+    try {
+      drawing.update([{ id: on.data.id, text, d: textBox(text) }]);
+    } catch (e) {
+      if (!isValidationError(e)) throw e;
+    }
   };
 
   const size = el("input");
@@ -470,15 +477,12 @@ function textSection(env: Env): Section {
   size.min = "0";
   size.step = "any";
   size.id = `${id}-text-size`;
-  // The size the text shows at: a text resized on the canvas keeps the scale in its transform
-  let scale = 1;
+  let transformScale = 1;
   const commit = () => {
     const text = size.value;
     if (text === size.defaultValue) return;
-    const value = Number(text);
-    if (text.trim() !== "" && value > 0 && value < Infinity) {
-      write({ size: +(value / scale).toPrecision(12) });
-    }
+    const next = +(Number(text) / transformScale).toPrecision(12);
+    if (text.trim() !== "" && next > 0 && next < Infinity) write({ size: next });
     size.value = size.defaultValue;
   };
   size.onchange = commit;
@@ -507,8 +511,8 @@ function textSection(env: Env): Section {
     fitsKindOf: ({ data }) => !!data.text,
     fill({ data, transform }) {
       if (!data.text) return;
-      scale = scaleOf(transform) || 1;
-      size.defaultValue = String(round2(data.text.size * scale));
+      transformScale = scaleOf(transform) || 1;
+      size.defaultValue = String(round2(data.text.size * transformScale));
       size.value = size.defaultValue;
       font.value = data.text.family;
     },
@@ -662,7 +666,6 @@ function geometrySection(env: Env): Section {
     fitsKindOf: ({ bounds }) => bounds !== null,
     fill({ bounds, d, data }) {
       if (!bounds) return;
-      // The box of a text follows its words: its size is the Size of the text part
       sizes.hidden = !!data.text;
       show("x", bounds.x);
       show("y", bounds.y);
@@ -934,7 +937,9 @@ export function makeInspector(editor: Editor, advancedColor = true): Inspector {
   let named = "";
   const showAll = () => {
     for (const section of sections) {
-      const fits = shape ? (section.fitsKindOf?.(shape) ?? true) : !!section.fillMany;
+      const fits = shape
+        ? (section.fitsKindOf?.(shape) ?? true)
+        : !!section.fillMany && (section.fitsMany?.(many) ?? true);
       section.element.hidden = !fits;
       if (!fits) continue;
       if (shape) section.fill(shape);

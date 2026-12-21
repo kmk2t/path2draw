@@ -99,7 +99,7 @@ describe("the Text tool of the app", () => {
     expect(mounted.app.tool).toBe("pen");
   });
 
-  it("is picked from the toolbar with the arrow keys alone, and its key works while the focus is in the app", async () => {
+  it("is picked from the toolbar with the arrow keys alone", async () => {
     const mounted = setup();
     const line = mounted.root.querySelector<HTMLInputElement>('.p2d-toolbar input[value="line"]');
     line?.focus();
@@ -140,7 +140,6 @@ describe("the Text tool of the app", () => {
       if (r > 150 && g < 120 && b < 120) red++;
     }
     expect(red).toBeGreaterThan(0);
-    // A box would fill most of the picture; words leave the paper around and between them
     expect(red / paper).toBeLessThan(0.35);
   });
 });
@@ -235,7 +234,7 @@ describe("the details of a selected text", () => {
     await userEvent.type(size, "0{Enter}");
     expect(texts(mounted)[0]?.text?.size).toBe(20);
     expect(size.value).toBe("20");
-    expect(mounted.app.drawing.canUndo).toBe(true); // the update that added the text
+    expect(mounted.app.drawing.canUndo).toBe(true);
     mounted.app.drawing.undo();
     expect(texts(mounted)).toHaveLength(0);
   });
@@ -250,11 +249,45 @@ describe("the details of a selected text", () => {
     const { labelled } = inspectorOf(mounted);
     const size = labelled("Size") as HTMLInputElement;
     const font = labelled("Font") as HTMLSelectElement;
-    size.focus();
+    for (let tabs = 0; tabs < 12 && document.activeElement !== size; tabs++) {
+      await userEvent.tab();
+    }
+    expect(document.activeElement).toBe(size);
     await userEvent.keyboard("{Control>}a{/Control}{Meta>}a{/Meta}24{Enter}");
     expect(texts(mounted)[0]?.text?.size).toBe(24);
     await userEvent.tab();
     expect(document.activeElement).toBe(font);
+  });
+
+  it("never let the fill of a text be taken away, even when the text has a line", () => {
+    const mounted = withText();
+    const { app } = mounted;
+    app.drawing.update([{ id: "words", style: { fillStyle: "#e03131", strokeStyle: "#000" } }]);
+    app.drawing.select(["words"]);
+    const fill = [...mounted.root.querySelectorAll<HTMLElement>(".p2d-inspector-row")].find(
+      (row) => row.checkVisibility() && row.textContent?.startsWith("Fill"),
+    );
+    const none = fill?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    expect(none?.checked).toBe(false);
+    expect(none?.disabled).toBe(true);
+  });
+
+  it("with other shapes, show the fill and the opacity they share, but no line color or width", () => {
+    const mounted = withText();
+    const { app } = mounted;
+    app.drawing.update([
+      { id: "frame", d: "M200 200H300V300H200Z", style: { fillStyle: "#ffd43b" } },
+    ]);
+    app.drawing.select(["words", "frame"]);
+    const { inspector, shown, labelled } = inspectorOf(mounted);
+    expect(shown(labelled("Opacity"))).toBe(true);
+    expect(shown(labelled("Width"))).toBe(false);
+    expect(shown(labelled("Size"))).toBe(false);
+    const nameOf = (g: Element) => document.getElementById(g.getAttribute("aria-labelledby") ?? "");
+    const groups = [...inspector.querySelectorAll('[role="group"]')].filter(shown);
+    expect(groups.map((g) => nameOf(g)?.textContent)).toEqual(["Fill"]);
+    const none = groups[0]?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    expect(none?.disabled).toBe(true);
   });
 
   it("use the Japanese words", () => {

@@ -224,7 +224,6 @@ class DrawingEditor extends EventTarget implements Editor {
   }
 
   setColor(color: string, options?: { readonly live?: boolean }): void {
-    // A text has no line: its color is its fill
     this.#setStyle(
       (shape) => (shape.text ? { fillStyle: color } : { strokeStyle: color }),
       () => {
@@ -236,7 +235,6 @@ class DrawingEditor extends EventTarget implements Editor {
 
   setFill(fill: string | null, options?: { readonly live?: boolean }): void {
     this.#setStyle(
-      // Without its fill a text would not show: `null` leaves a text as it is
       (shape) => (shape.text && fill === null ? null : { fillStyle: fill ?? undefined }),
       () => {
         this.drawing.fill = fill;

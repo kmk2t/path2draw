@@ -158,7 +158,6 @@ function paint(canvas: HTMLCanvasElement, shape: ShapeData, part: Box): void {
   ctx.transform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f);
   ctx.globalAlpha = style.globalAlpha ?? 1;
   if (text) {
-    // As the canvas draws a text: its words in its fill, no line
     if (style.fillStyle !== undefined) {
       ctx.fillStyle = style.fillStyle;
       fillTextLines(ctx, text);

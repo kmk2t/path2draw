@@ -1804,11 +1804,12 @@ export type ToolName =
  * `make` gets `reach(event)`: 16 for a finger, 8 for a mouse or a pen. The app calls it when the
  * tool is picked. The color and the width the user picks are {@link Drawing.color} and
  * {@link Drawing.lineWidth}, and {@link penTool}, {@link lineTool}, {@link polylineTool} and
- * {@link shapeTool} draw with them unless you give them a `strokeStyle` or a `lineWidth`.
+ * {@link shapeTool} draw with them unless you give them a `strokeStyle` or a `lineWidth`;
+ * {@link textTool} writes in {@link Drawing.color} unless you give it a `fillStyle`.
  *
- * `make` is for customizing the options of the seven built-in tool functions ({@link penTool},
- * {@link lineTool}, {@link polylineTool}, {@link shapeTool}, {@link eraserTool}, {@link moveTool}
- * and {@link editTool}), because {@link Tool} is opaque. If you need pointer behavior of your own,
+ * `make` is for customizing the options of the eight built-in tool functions ({@link penTool},
+ * {@link lineTool}, {@link polylineTool}, {@link shapeTool}, {@link textTool}, {@link eraserTool},
+ * {@link moveTool} and {@link editTool}), because {@link Tool} is opaque. If you need pointer behavior of your own,
  * such as pressure-sensitive variable-width ink, use {@link draw} instead of the app.
  *
  * A name that is not a tool, two tools with the same id, an empty list, or a new tool without
@@ -2144,7 +2145,8 @@ export interface DrawingAppOptions {
    * - A text ({@link ShapeText}) has its color (the fill) and its opacity, then its **Size** (a
    *   number over 0) and its **Font** (Sans-serif, Serif, Monospace), and X and Y of
    *   **Position & size**; the parts of a line (the line color, the width, Style details, Path
-   *   data) are not there. The size is the one the text shows at: its `size` times the scale of
+   *   data) are not there, nor when a text is selected with other shapes, and None cannot take
+   *   the fill of a text away. The size is the one the text shows at: its `size` times the scale of
    *   its `transform`. A new size or font writes the text with its box measured again, in one
    *   {@link Drawing.update}.
    * - The line width is a number over 0. The opacity (`globalAlpha`) is a slider from 0% to 100%;
