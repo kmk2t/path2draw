@@ -360,7 +360,8 @@ async function startBlank(page) {
 
 function doodleOf(layout) {
   const doodle = JSON.parse(readFileSync(resolve(demo, `sample/doodle-${layout}.json`), "utf8"));
-  return { doodle, ids: Object.keys(doodle.shapes) };
+  const area = JSON.parse(readFileSync(resolve(demo, "sample/doodle-area.json"), "utf8"))[layout];
+  return { doodle, area, ids: Object.keys(doodle.shapes) };
 }
 
 function nodesOfRelativePath(d) {
@@ -587,7 +588,16 @@ async function shootTop(browser, url, { viewport, touch }) {
   });
   const shots = [];
   const input = touch ? await touchInput(page) : mouseInput(page, async () => {});
-  const board = await page.locator(PAPER).boundingBox();
+  const { doodle, area, ids } = doodleOf(touch ? "tall" : "wide");
+  // The first drawing is on an infinite canvas, its area as large as the canvas lets it be, in the middle
+  const room = await page.locator(".p2d-app-canvas").boundingBox();
+  const scale = Math.min(room.width / area.width, room.height / area.height);
+  const board = {
+    x: room.x + (room.width - area.width * scale) / 2,
+    y: room.y + (room.height - area.height * scale) / 2,
+    width: area.width * scale,
+    height: area.height * scale,
+  };
   const at = (x, y) => [board.x + board.width * x, board.y + board.height * y];
   const through = (...corners) =>
     corners.slice(1).flatMap((corner, i) => straightLine(corners[i], corner).slice(1));
@@ -671,20 +681,28 @@ async function shootTop(browser, url, { viewport, touch }) {
   const red = ([r, g, b]) => r > 150 && g < 110 && b < 110;
   const blue = ([r, , b]) => b > 150 && r < 110;
 
-  const { doodle, ids } = doodleOf(touch ? "tall" : "wide");
   await shapes(ids.length);
   await expect(
     "hiding the hint on the first drawing",
     () => document.querySelector(".p2d-app-hint")?.hidden,
   );
   await expect(
-    `a first drawing in the shape of the room (${doodle.width}x${doodle.height})`,
-    (aspect) => {
-      const paper = document.querySelector(".p2d-app-paper").getBoundingClientRect();
-      return Math.abs(paper.width / paper.height - aspect) < 0.01;
-    },
-    doodle.width / doodle.height,
+    "a first drawing on an infinite canvas (the zoom bar has the button that fits everything drawn)",
+    () => document.querySelectorAll(".p2d-zoom button").length === 4,
   );
+  const helloNodes = nodesOfRelativePath(doodle.shapes.hello.d);
+  const onHello = (i) => [
+    board.x + (helloNodes[i][0] / area.width) * board.width,
+    board.y + (helloNodes[i][1] / area.height) * board.height,
+  ];
+  const dark = (rgb) => Math.max(...rgb) < 110;
+  for (const i of [0, Math.floor(helloNodes.length / 2), helloNodes.length - 1]) {
+    await expectColor(
+      `the hello of the first drawing in the middle of the canvas (point ${i})`,
+      onHello(i),
+      dark,
+    );
+  }
   // What the font of the machine does is not what this checks (a sentence is wider in one font than in
   // another, so the rows of a header are not the same on a Mac and on Linux): with the real font, the
   // header has its sentence, the code and the three links, and nothing of it reaches past the screen
@@ -704,12 +722,6 @@ async function shootTop(browser, url, { viewport, touch }) {
     },
   );
   await withFixedFont(page, async () => {
-    await expect(`a first drawing that fills the room (${doodle.width}x${doodle.height})`, () => {
-      const paper = document.querySelector(".p2d-app-paper");
-      const stage = paper.parentElement.getBoundingClientRect();
-      const box = paper.getBoundingClientRect();
-      return box.width * box.height > stage.width * stage.height * 0.6;
-    });
     await expect(
       `a header of a sentence, the code and three links, on at most ${touch ? 2 : 1} rows`,
       (maxRows) => {
@@ -738,11 +750,6 @@ async function shootTop(browser, url, { viewport, touch }) {
   if (!copiedCode.includes('from "path2draw/ui"') || !copiedCode.includes("mountDrawingApp(el)")) {
     throw new Error(`The code button copied ${JSON.stringify(copiedCode)}`);
   }
-  const helloNodes = nodesOfRelativePath(doodle.shapes.hello.d);
-  const onHello = (i) => [
-    board.x + (helloNodes[i][0] / doodle.width) * board.width,
-    board.y + (helloNodes[i][1] / doodle.height) * board.height,
-  ];
   await pick("tool", "edit");
   await press(onHello(Math.floor(helloNodes.length / 2)));
   await expect(
