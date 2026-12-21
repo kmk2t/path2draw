@@ -27,8 +27,8 @@ declare const drawing: Drawing;
 declare const id: string;
 declare const id2: string;
 
-expectTypeOf(drawing.update).returns.toEqualTypeOf<void>();
-expectTypeOf(drawing.update).parameter(0).toEqualTypeOf<readonly ShapeUpdate[]>();
+expectTypeOf(drawing.update).returns.toEqualTypeOf<string[]>();
+expectTypeOf(drawing.update).parameter(0).toEqualTypeOf<readonly (ShapeUpdate | ShapeDraft)[]>();
 expectTypeOf(drawing.remove).returns.toEqualTypeOf<string[]>();
 expectTypeOf(drawing.remove).parameter(0).toEqualTypeOf<readonly string[]>();
 expectTypeOf(drawing.view).toEqualTypeOf<CanvasView>();
@@ -62,8 +62,9 @@ drawing.changeCanvas({ reset: true });
 const saved: DrawingData = { schema: 1 };
 
 // What is gone, or never fits.
-// @ts-expect-error an item of update needs an id
 drawing.update([{ d: "M0 0" }]);
+// @ts-expect-error an item of update with no id needs d
+drawing.update([{ style: {} }]);
 // @ts-expect-error a Path2D is not path data
 drawing.update([{ id, d: new Path2D() }]);
 // @ts-expect-error update takes a list of items, not a Path2D

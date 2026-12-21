@@ -364,7 +364,9 @@ export interface ShapeProps {
 /**
  * An item of {@link Drawing.update}: the shape with this `id`, merged into the shape that has it,
  * or added if none has it (then `d` is needed). A {@link ShapeData} fits as it is. To add a copy
- * of a shape you read, give it a new `id` (and leave out its `z`, to put the copy on top).
+ * of a shape you read, give it a new `id` (and leave out its `z`, to put the copy on top), or
+ * pass it as a {@link ShapeDraft} with no `id` to let the drawing make one (leave out its `z`
+ * there too).
  */
 export interface ShapeUpdate extends ShapeProps {
   /**
@@ -373,7 +375,10 @@ export interface ShapeUpdate extends ShapeProps {
    */
   readonly id: string;
 }
-/** What {@link Drawing.preview} draws: a shape that is not in the drawing, so it has no `id`. */
+/**
+ * A shape with no `id`: what {@link Drawing.preview} draws (a shape that is not in the drawing),
+ * and an item of {@link Drawing.update} that adds a new shape with an id the drawing makes.
+ */
 export interface ShapeDraft extends ShapeProps {
   /** The path data to draw, or a function that draws it (see {@link ShapeProps.d}) */
   readonly d: string | ((path: CanvasPath) => void);
@@ -873,9 +878,10 @@ export interface Drawing {
    */
   getByIds(ids: readonly string[]): ShapeData[];
   /**
-   * Writes shapes by id, as one undo step, with one call of {@link Drawing.onChange}: each item
-   * is merged into the shape with its `id`, or added as a new shape if no shape has that id yet.
-   * The items are the shapes as you want them: each one is a {@link ShapeData} with only the
+   * Writes shapes, as one undo step, with one call of {@link Drawing.onChange}: each item with an
+   * `id` is merged into the shape with that id, or added as a new shape if no shape has that id
+   * yet, and each item without an `id` is added as a new shape with an id the drawing makes. The
+   * items are the shapes as you want them: each one is a {@link ShapeData} with only the
    * properties to change. To remove shapes, use {@link Drawing.remove}.
    *
    * @remarks
@@ -883,9 +889,11 @@ export interface Drawing {
    *   A {@link ShapeData} can be passed as it is.
    * - If no shape has the `id`, a new shape is added with it: on top unless the item has a `z`,
    *   not hidden and not locked unless it says so, and with no `transform` unless it has one. It
-   *   needs `d`. You choose the id: any string of 1 to 64 letters, digits, `_` or `-` that no
-   *   other shape has, such as `crypto.randomUUID()`. The shapes a tool draws get an id that the
-   *   drawing makes.
+   *   needs `d`. You can choose the id: any string of 1 to 64 letters, digits, `_` or `-` that no
+   *   other shape has, such as `crypto.randomUUID()`.
+   * - An item without an `id` (a {@link ShapeDraft}) is always a new shape, with the same
+   *   defaults, and needs `d`. Its id is made by the drawing, as for the shapes a tool draws; the
+   *   return value has it. Items with and without ids can be mixed in one call.
    * - `z` moves a shape in the stack: `{ above: id }` or `{ below: id }`.
    *
    * It needs nothing else to be called first, and changes nothing but the shapes it names: a shape
@@ -898,25 +906,30 @@ export interface Drawing {
    * ```ts
    * const id = crypto.randomUUID();
    * drawing.update([{ id, d: "M10 10h80v60h-80z", style: { strokeStyle: "#000" } }]); // adds it
+   * const [made] = drawing.update([{ d: "M0 0L50 50", style: { strokeStyle: "#000" } }]); // adds it with an id of the drawing's
    * drawing.update([{ id, style: { fillStyle: "red" } }, { id: otherId, style: { fillStyle: "red" } }]);
    * drawing.update([{ id, transform: [1, 0, 0, 1, 40, 0] }]);
    * drawing.update([{ id, z: { below: otherId } }]);
    * ```
    *
-   * @param shapes The shapes to write, each with its `id`.
+   * @param shapes The shapes to write: each with its `id` ({@link ShapeUpdate}), or without one
+   * ({@link ShapeDraft}) to add it as a new shape.
+   * @returns The ids of the shapes written, in the order of `shapes`: the `id` of an item that has
+   * one, the id the drawing made for an item that has none. It has one id for every item, also for
+   * a shape that was already as asked. It is empty for a drawing that is destroyed.
    * @throws An error that `isValidationError` recognizes (its `name` is `"ValidationError"`), and
    * writes nothing, if an id, a path data, a style or a `z` string is invalid. Its message names
    * the item (such as `shapes[1]`) and says what is wrong, and its `issues` have the same for code
    * (for path data, the `offset` of the character)
    * @throws `RangeError`, and writes nothing, for a `transform` with a number that is not finite,
    * or a `z` of `{ above }` or `{ below }` that names no shape in the drawing
-   * @throws `TypeError`, and writes nothing, if `shapes` is not an array of objects, an item has
-   * no `id`, an item for a shape that is not in the drawing has no `d`, or a property has another
-   * type than {@link ShapeProps} gives it (a `d` that is neither a string nor a function, such as
+   * @throws `TypeError`, and writes nothing, if `shapes` is not an array of objects, an `id` is not
+   * a string, an item without an `id` or for a shape that is not in the drawing has no `d`, or a
+   * property has another type than {@link ShapeProps} gives it (a `d` that is neither a string nor a function, such as
    * a `Path2D`; a `style` that is not an object; a `transform` that is not 6 numbers; a `z` of
    * another form; a `hidden` or `locked` that is not a boolean). Its message names the item too
    */
-  update(shapes: readonly ShapeUpdate[]): void;
+  update(shapes: readonly (ShapeUpdate | ShapeDraft)[]): string[];
   /**
    * Removes the shapes with these ids, as one undo step, with one call of {@link Drawing.onChange}.
    *

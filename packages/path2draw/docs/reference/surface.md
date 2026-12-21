@@ -304,8 +304,8 @@ path2draw:Drawing.tool property: Tool | null
 path2draw:Drawing.undo method
 path2draw:Drawing.undo() returns: void
 path2draw:Drawing.update method
-path2draw:Drawing.update() returns: void
-path2draw:Drawing.update(1) param shapes: readonly ShapeUpdate[]
+path2draw:Drawing.update() returns: string[]
+path2draw:Drawing.update(1) param shapes: readonly (ShapeUpdate | ShapeDraft)[]
 path2draw:Drawing.view property readonly: CanvasView
 path2draw:Drawing.width property readonly: number
 path2draw:DrawingChange interface
