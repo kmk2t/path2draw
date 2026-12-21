@@ -1,9 +1,13 @@
 import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
+import { fitAll, isInfinite } from "./infinite.ts";
+import { createSvgIcon } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 
 /** What the zoom buttons and the keys multiply the zoom by. */
 export const ZOOM_STEP = 1.25;
+
+const FIT_ICON = () => createSvgIcon("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5");
 
 const percent = (zoom: number): string => `${Math.round(zoom * 100)}%`;
 
@@ -14,7 +18,11 @@ const percent = (zoom: number): string => `${Math.round(zoom * 100)}%`;
  * from `data-zoom`, and the name of the button has it after "Reset zoom", so voice control finds
  * the button by the text on it; a live region reads the percentage aloud when it changes.
  */
-export function mountZoomBar(container: HTMLElement, editor: Editor): Part {
+export function mountZoomBar(
+  container: HTMLElement,
+  editor: Editor,
+  canvas: HTMLCanvasElement,
+): Part {
   const { drawing, labels } = editor;
   const element = el("div", "p2d-zoom");
 
@@ -43,6 +51,14 @@ export function mountZoomBar(container: HTMLElement, editor: Editor): Part {
   const into = button(labels.zoomIn, "+", () => {
     drawing.changeCanvas({ zoom: drawing.view.zoom * ZOOM_STEP });
   });
+  const all = isInfinite(drawing)
+    ? button(labels.fitAll, "", () => fitAll(drawing, canvas))
+    : undefined;
+  if (all) {
+    const icon = el("span", "p2d-icon");
+    icon.append(FIT_ICON());
+    all.append(icon);
+  }
   const status = el("span", "p2d-visually-hidden");
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
@@ -55,7 +71,8 @@ export function mountZoomBar(container: HTMLElement, editor: Editor): Part {
       showZoom(text);
       status.textContent = text;
     }
-    for (const b of [out, reset, into]) b.disabled = editor.disabled;
+    for (const b of all ? [out, reset, into, all] : [out, reset, into])
+      b.disabled = editor.disabled;
   };
   const stopView = drawing.onChange((change) => {
     if (change.view) sync();

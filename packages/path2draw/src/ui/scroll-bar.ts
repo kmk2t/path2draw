@@ -1,9 +1,13 @@
 import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
-import { onTheView, scrollOnPaper, takesText } from "./shortcuts.ts";
+import {
+  onTheView,
+  PAGE_KEYS_SCROLL_THIS_SHARE_OF_THE_VIEW,
+  scrollOnPaper,
+  takesText,
+} from "./shortcuts.ts";
 import type { Part } from "./toolbar.ts";
 
-const PAGE_KEYS_SCROLL_THIS_SHARE_OF_THE_VIEW = 0.9;
 const SMALLEST_THUMB = 24;
 
 export interface ScrollBar extends Part {

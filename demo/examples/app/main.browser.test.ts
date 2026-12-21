@@ -68,15 +68,18 @@ describe("mountDrawingApp", () => {
     expect(Object.keys(app).sort()).toEqual(["destroy", "disabled", "drawing", "theme", "tool"]);
   });
 
-  it("sizes a blank drawing to the room of the canvas, and shows the canvas at the aspect ratio of the drawing", () => {
+  it("is an infinite canvas when it is given no size, and the canvas fills the room", () => {
     const warn = vi.spyOn(console, "warn");
     later(() => warn.mockRestore());
     const { app, canvas, part } = setup();
     const stage = part(".p2d-app-stage")!.getBoundingClientRect();
-    expect(app.drawing.width).toBe(Math.round(stage.width));
-    expect(app.drawing.height).toBe(Math.round(stage.height));
-    const shown = paperBox(canvas);
-    expect(shown.width / shown.height).toBeCloseTo(app.drawing.width / app.drawing.height, 1);
+    expect([app.drawing.width, app.drawing.height]).toEqual([
+      Number.POSITIVE_INFINITY,
+      Number.POSITIVE_INFINITY,
+    ]);
+    const shown = canvas.getBoundingClientRect();
+    expect(shown.width).toBeCloseTo(stage.width, 0);
+    expect(shown.height).toBeCloseTo(stage.height, 0);
     expect(warn).not.toHaveBeenCalled();
   });
 

@@ -1,5 +1,7 @@
 import type { Drawing } from "../index.ts";
+import { nudgeStep } from "./dots.ts";
 import { type Editor, stepHistory } from "./editor.ts";
+import { isInfinite } from "./infinite.ts";
 import { ZOOM_STEP } from "./zoom-bar.ts";
 
 const NOT_TEXT = new Set([
@@ -65,6 +67,26 @@ export function onTheView(target: HTMLElement | Window, origin: EventTarget | un
 }
 
 const A_ROUNDING_ERROR_NOT_A_SCROLL_CSS_PX = 0.01;
+export const PAGE_KEYS_SCROLL_THIS_SHARE_OF_THE_VIEW = 0.9;
+
+function unitsPerPixelOf(drawing: Drawing, canvas: HTMLCanvasElement): number {
+  const box = canvas.getBoundingClientRect();
+  if (!(box.width > 0)) return 0;
+  const from = drawing.pointOf({ clientX: box.left, clientY: box.top });
+  const to = drawing.pointOf({ clientX: box.right, clientY: box.bottom });
+  return (to.x - from.x) / box.width;
+}
+
+const PAGE_KEYS: ReadonlySet<string> = new Set(["pageup", "pagedown", "home"]);
+
+function pageKeyOnAnInfiniteCanvas(drawing: Drawing, canvas: HTMLCanvasElement, key: string): void {
+  if (key === "home") {
+    drawing.changeCanvas({ reset: true });
+    return;
+  }
+  const page = PAGE_KEYS_SCROLL_THIS_SHARE_OF_THE_VIEW * canvas.getBoundingClientRect().height;
+  drawing.changeCanvas({ scrollBy: { x: 0, y: key === "pageup" ? -page : page } });
+}
 
 export function scrollOnPaper(
   drawing: Drawing,
@@ -76,6 +98,7 @@ export function scrollOnPaper(
   const from = drawing.pointOf({ clientX: box.left, clientY: box.top });
   const to = drawing.pointOf({ clientX: box.right, clientY: box.bottom });
   const step = (axis: "x" | "y", size: number, pixels: number, by: number): number => {
+    if (!Number.isFinite(size)) return by;
     const shown = to[axis] - from[axis];
     if (!(shown > 0 && pixels > 0)) return 0;
     const slack = size - shown;
@@ -162,6 +185,7 @@ export function bindShortcuts(
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
     const onView = onTheView(target, origin);
     const arrow = plain && onView ? ARROWS[key] : undefined;
+    const pageKey = plain && !event.shiftKey && onView && PAGE_KEYS.has(key) && isInfinite(drawing);
     const finishes = plain && (key === "escape" || (key === "enter" && onView));
     if (finishes && drawing.finishTool()) {
       event.preventDefault();
@@ -181,8 +205,11 @@ export function bindShortcuts(
     } else if (plain && selected.length > 0 && (key === "[" || key === "]")) {
       moveSelection(drawing, 0, 0, key === "]" ? RESIZE_STEP : 1 / RESIZE_STEP);
     } else if (arrow && selected.length > 0) {
-      const step = event.shiftKey ? NUDGE_FAR : NUDGE;
+      const one = isInfinite(drawing) ? nudgeStep(unitsPerPixelOf(drawing, canvas)) : NUDGE;
+      const step = event.shiftKey ? NUDGE_FAR * one : one;
       moveSelection(drawing, arrow[0] * step, arrow[1] * step);
+    } else if (pageKey) {
+      pageKeyOnAnInfiniteCanvas(drawing, canvas, key);
     } else if (arrow) {
       const step = event.shiftKey ? PAN_FAR : PAN;
       const moved = scrollOnPaper(drawing, canvas, arrow[0] * step, arrow[1] * step);

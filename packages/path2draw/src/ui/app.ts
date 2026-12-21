@@ -19,9 +19,11 @@ import {
 } from "../pointer/internals.ts";
 import type { DrawingApp, DrawingAppOptions } from "../publicInterface.ts";
 import { mountClearNotice } from "./clear-notice.ts";
+import { paintDots } from "./dots.ts";
 import { createEditor, type Editor, onSettled } from "./editor.ts";
 import { mountExport, paintPicture } from "./export.ts";
 import { mountHistory } from "./history.ts";
+import { isInfinite, isInfiniteData } from "./infinite.ts";
 import { injectStyle } from "./inject-style.ts";
 import { mountLayers } from "./layers.ts";
 import { isLowAndWide, layOut, type Slot, watchRoom } from "./layout.ts";
@@ -426,47 +428,69 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
 
   try {
     let shown: Drawing | undefined;
-    const baseDrawOptions = {
-      background,
-      zoom: zoom ? zoomGestures() : null,
-      panMargin: zoom ? 0.5 : 0,
-      ...(image && {
-        beforeDraw(ctx: CanvasRenderingContext2D) {
-          if (shown) paintPicture(ctx, image, shown.width, shown.height);
-        },
-      }),
+    const drawOptionsOf = (infinite: boolean) => ({
+      background: infinite ? (options.background ?? "#fff") : background,
+      zoom: zoom || infinite ? zoomGestures() : null,
+      ...(infinite
+        ? {
+            beforeDraw(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
+              if (shown) paintDots(ctx, canvas.width, canvas.height, shown.view.zoom);
+            },
+          }
+        : { panMargin: zoom ? 0.5 : 0 }),
+      ...(image &&
+        !infinite && {
+          beforeDraw(ctx: CanvasRenderingContext2D) {
+            if (shown) paintPicture(ctx, image, shown.width, shown.height);
+          },
+        }),
+    });
+    const opened = (data: DrawingData): Drawing => {
+      const infinite = isInfiniteData(data);
+      if (infinite) canvas.hidden = false;
+      return draw(canvas, {
+        ...drawOptionsOf(infinite),
+        ...(!infinite && {
+          width: options.width ?? FALLBACK.width,
+          height: options.height ?? FALLBACK.height,
+        }),
+        data,
+      });
     };
 
     if (options.data !== undefined) {
-      drawing = draw(canvas, {
-        ...baseDrawOptions,
-        width: options.width ?? FALLBACK.width,
-        height: options.height ?? FALLBACK.height,
-        data: options.data,
-      });
+      drawing = opened(options.data);
     } else if (storageKey !== undefined) {
       const saved = readSaved(storageKey);
       if (saved !== undefined) {
         try {
-          drawing = draw(canvas, {
-            ...baseDrawOptions,
-            width: options.width ?? FALLBACK.width,
-            height: options.height ?? FALLBACK.height,
-            data: saved,
-          });
+          drawing = opened(saved);
         } catch (error) {
           if (!isValidationError(error)) throw error;
         }
       }
     }
 
-    if (!drawing && options.width !== undefined && options.height !== undefined) {
+    if (!drawing && options.width === undefined && options.height === undefined) {
+      canvas.hidden = false;
+      drawing = draw(canvas, drawOptionsOf(true));
+    } else if (!drawing && options.width !== undefined && options.height !== undefined) {
       drawing = draw(canvas, {
-        ...baseDrawOptions,
+        ...drawOptionsOf(false),
         width: options.width,
         height: options.height,
       });
     }
+
+    const infinite = drawing !== undefined && isInfinite(drawing);
+    const givenNoSize = options.width === undefined && options.height === undefined && !image;
+    if (givenNoSize && infinite && (options.fit !== undefined || scrollBeyond !== undefined)) {
+      throw new RangeError(
+        "mountDrawingApp: fit and scrollBeyond need a paper: give width and height, or leave them out on an infinite canvas",
+      );
+    }
+    if (infinite) shown = drawing;
+    const picture = infinite ? undefined : image;
 
     const deferred = drawing
       ? undefined
@@ -478,7 +502,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
           options.fill ?? null,
           options.lineWidth ?? 5,
         );
-    if (drawing && image) {
+    if (drawing && picture) {
       shown = drawing;
       drawing.redraw();
     }
@@ -523,7 +547,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
           formats: [...formats],
           fileName: options.fileName,
           onExport: options.onExport,
-          backgroundImage: image,
+          backgroundImage: picture,
         }),
       layersButton: (box) => {
         box.append(toggle);
@@ -558,7 +582,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       if (part) parts.push(part);
     }
     if (paint) parts.push(paint);
-    if (zoom) parts.push(mountZoomBar(stage, mountedEditor));
+    if (zoom) parts.push(mountZoomBar(stage, mountedEditor, canvas));
     const keys = shortcuts === false ? null : shortcuts === "window" ? window : root;
 
     if (side) {
@@ -679,7 +703,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       canvas.hidden = false;
       const pending = deferred.pending();
       const real = draw(canvas, {
-        ...baseDrawOptions,
+        ...drawOptionsOf(false),
         width,
         height,
         fit: nextFit,
@@ -689,7 +713,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         lineWidth: pending.lineWidth,
       });
       drawing = real;
-      if (image) {
+      if (picture) {
         shown = real;
         real.redraw();
       }
@@ -736,23 +760,29 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     };
     const scrollBars: ScrollBar[] = [];
     const followRoom = () => {
-      mountedDrawing.changeCanvas({ fit: fitTheRoom(mountedDrawing.width, mountedDrawing.height) });
-      followPaper();
+      if (!infinite) {
+        mountedDrawing.changeCanvas({
+          fit: fitTheRoom(mountedDrawing.width, mountedDrawing.height),
+        });
+        followPaper();
+      }
       for (const bar of scrollBars) bar.sync();
       mountedDrawing.redraw();
     };
     stops.push(
       mountedDrawing.onChange((change) => {
-        if (change.view) followPaper();
+        if (change.view && !infinite) followPaper();
       }),
     );
+    if (infinite) stage.dataset.p2dFit = "infinite";
     canvas.hidden = false;
     followRoom();
 
-    if (fit !== "contain" || scrollBeyond) {
+    if (!infinite && (fit !== "contain" || scrollBeyond)) {
       scrollBars.push(mountScrollBar(stage, canvas, mountedEditor, "y", keys));
     }
-    if (scrollBeyond) scrollBars.push(mountScrollBar(stage, canvas, mountedEditor, "x", null));
+    if (!infinite && scrollBeyond)
+      scrollBars.push(mountScrollBar(stage, canvas, mountedEditor, "x", null));
     parts.push(...scrollBars);
     const observer = new ResizeObserver(followRoom);
     observer.observe(stage);
@@ -763,7 +793,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
 
     const update = () => {
       hint.hidden =
-        image !== undefined || mountedDrawing.shapes.length > 0 || mountedDrawing.active;
+        picture !== undefined || mountedDrawing.shapes.length > 0 || mountedDrawing.active;
       canvas.dataset.tool = mountedEditor.tool;
     };
     stops.push(mountedEditor.watch(update));

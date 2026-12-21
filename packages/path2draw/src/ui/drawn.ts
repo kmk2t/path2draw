@@ -1,8 +1,27 @@
 // The one file of path2draw/ui that reads the inside of path2draw (see CONTRIBUTING.md): the
 // inspector shows a shape in the form the canvas draws it, which the main entry does not give.
+import { exportBox } from "../core/drawn-bounds.ts";
 import type { PathStyle, ShapeData, ShapeUpdate } from "../index.ts";
 import { shapeGeometry } from "../pointer/shape-d.ts";
 import { shapeFromData } from "../pointer/shape-data.ts";
+
+export interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export function drawnBox(shapes: readonly ShapeData[]): Box {
+  const scene = {
+    schema: 2 as const,
+    width: Number.POSITIVE_INFINITY,
+    height: Number.POSITIVE_INFINITY,
+    shapes: {} as Record<string, ReturnType<typeof shapeFromData>>,
+  };
+  for (const shape of shapes) scene.shapes[shape.id] = shapeFromData(shape);
+  return exportBox(scene);
+}
 
 /** A shape as the canvas shows it: its path data with its transform applied (2 decimals) */
 export function drawnPathData(shape: ShapeData): string | undefined {

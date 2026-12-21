@@ -1,7 +1,9 @@
-import type { PathStyle, ShapeData } from "../index.ts";
+import type { Drawing, PathStyle, ShapeData } from "../index.ts";
 import { frozenShapes } from "../pointer/internals.ts";
 import { el } from "./color-control.ts";
+import { type Box, drawnBox } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
+import { isInfinite } from "./infinite.ts";
 import { makeInspector } from "./inspector.ts";
 import type { Labels } from "./labels.ts";
 import { activeElementOf } from "./popup.ts";
@@ -123,13 +125,18 @@ function setAttr(element: Element, name: string, value: string | null): void {
   else element.setAttribute(name, value);
 }
 
+function partShownBy(drawing: Drawing): Box {
+  return isInfinite(drawing)
+    ? drawnBox(drawing.shapes)
+    : { x: 0, y: 0, width: drawing.width, height: drawing.height };
+}
+
 function paint(
   canvas: HTMLCanvasElement,
   path: Path2D,
   style: PathStyle,
   matrix: DOMMatrix,
-  drawingWidth: number,
-  drawingHeight: number,
+  part: Box,
 ): void {
   const size = Math.round(THUMB * (globalThis.devicePixelRatio || 1));
   if (canvas.width !== size) {
@@ -138,16 +145,17 @@ function paint(
   }
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
+  ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, size, size);
-  const scale = Math.min(size / drawingWidth, size / drawingHeight);
-  const x = (size - drawingWidth * scale) / 2;
-  const y = (size - drawingHeight * scale) / 2;
+  const scale = Math.min(size / part.width, size / part.height);
+  const x = (size - part.width * scale) / 2;
+  const y = (size - part.height * scale) / 2;
   ctx.fillStyle = "#fff";
-  ctx.fillRect(x, y, drawingWidth * scale, drawingHeight * scale);
-  ctx.setTransform(scale, 0, 0, scale, x, y);
+  ctx.fillRect(x, y, part.width * scale, part.height * scale);
+  ctx.setTransform(scale, 0, 0, scale, x - part.x * scale, y - part.y * scale);
   ctx.beginPath();
-  ctx.rect(0, 0, drawingWidth, drawingHeight);
+  ctx.rect(part.x, part.y, part.width, part.height);
   ctx.clip();
   ctx.transform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f);
   ctx.globalAlpha = style.globalAlpha ?? 1;
@@ -165,6 +173,7 @@ function paint(
     ctx.lineDashOffset = style.lineDashOffset ?? 0;
     ctx.stroke(path);
   }
+  ctx.restore();
 }
 
 /**
@@ -277,7 +286,7 @@ export function mountLayers(
     return li && list.contains(li) ? byElement.get(li) : undefined;
   };
 
-  const updateRow = (row: Row, text: string, shape: ShapeData) => {
+  const updateRow = (row: Row, text: string, shape: ShapeData, part: Box) => {
     const { element: li } = row;
     if (row.name.textContent !== text) row.name.textContent = text;
     setAttr(li, "aria-label", text);
@@ -302,11 +311,11 @@ export function mountLayers(
 
     if (row.thumb) {
       const { style, d } = shape;
-      const key = `${globalThis.devicePixelRatio}|${shape.transform ?? ""}|${JSON.stringify(style)}|${d}`;
+      const key = `${globalThis.devicePixelRatio}|${part.x},${part.y},${part.width},${part.height}|${shape.transform ?? ""}|${JSON.stringify(style)}|${d}`;
       if (key !== row.painted) {
         row.painted = key;
         const matrix = new DOMMatrix(shape.transform?.slice());
-        paint(row.thumb, pathOf(shape), style, matrix, drawing.width, drawing.height);
+        paint(row.thumb, pathOf(shape), style, matrix, part);
       }
     }
   };
@@ -337,13 +346,14 @@ export function mountLayers(
 
     const { shapes } = drawing;
     const texts = namesOf(labels, shapes);
+    const part = thumbnails ? partShownBy(drawing) : { x: 0, y: 0, width: 1, height: 1 };
     const next: Row[] = [];
     for (let i = shapes.length - 1; i >= 0; i--) {
       const shape = shapes[i];
       const text = texts[i];
       if (!shape || text === undefined) continue;
       const row = rows.get(shape.id) ?? makeRow(shape.id);
-      updateRow(row, text, shape);
+      updateRow(row, text, shape, part);
       next.push(row);
     }
     const kept = new Set(next);

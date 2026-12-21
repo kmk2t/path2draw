@@ -17,11 +17,13 @@ export function paperBox(canvas: HTMLCanvasElement): DOMRect {
   const drawing = drawings.get(canvas);
   const box = canvas.getBoundingClientRect();
   if (drawing && box.width > 0 && box.height > 0) return paperFromTheDrawing(box, drawing);
-  const paper = canvas.parentElement?.querySelector(":scope > .p2d-app-paper");
-  return paper?.getBoundingClientRect() ?? box;
+  const paper = canvas.parentElement?.querySelector<HTMLElement>(":scope > .p2d-app-paper");
+  if (!paper?.style.width) return box;
+  return paper.getBoundingClientRect();
 }
 
 function paperFromTheDrawing(box: DOMRect, drawing: Mapping): DOMRect {
+  if (!Number.isFinite(drawing.width)) return box;
   const from = drawing.pointOf({ clientX: box.left, clientY: box.top });
   const to = drawing.pointOf({ clientX: box.right, clientY: box.bottom });
   const across = box.width / (to.x - from.x);

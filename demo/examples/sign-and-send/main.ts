@@ -7,6 +7,8 @@ const sent = document.querySelector<HTMLImageElement>("#sent")!;
 
 // Black ink of one width, a pen and an eraser: no palette, no list of shapes, no download.
 const app = mountDrawingApp(document.querySelector("#signature")!, {
+  width: 600,
+  height: 200,
   tools: ["pen", "eraser"],
   colors: false,
   lineWidths: false,

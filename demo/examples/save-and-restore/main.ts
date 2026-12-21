@@ -12,6 +12,8 @@ const saved = load();
 status.textContent = saved ? "Restored the saved drawing." : "Nothing saved yet.";
 
 mountDrawingApp(document.querySelector("#app")!, {
+  width: 800,
+  height: 500,
   // The drawing to go on with. Without it, the app starts blank.
   data: saved ? (JSON.parse(saved) as DrawingData) : undefined,
   // After every stroke, Undo, Redo and Clear: what drawing.toJSON() returns.
