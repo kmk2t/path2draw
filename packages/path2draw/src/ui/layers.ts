@@ -1,10 +1,5 @@
-import type { Drawing, ShapeData } from "../index.ts";
-import {
-  createImageStore,
-  fillTextLines,
-  frozenShapes,
-  type ImageStore,
-} from "../pointer/internals.ts";
+import type { Drawing, ShapeData, ShapeImage } from "../index.ts";
+import { fillTextLines, frozenShapes } from "../pointer/internals.ts";
 import { el } from "./color-control.ts";
 import { type Box, drawnBox } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
@@ -143,7 +138,7 @@ function paint(
   canvas: HTMLCanvasElement,
   shape: ShapeData,
   part: Box,
-  images: Pick<ImageStore, "get">,
+  pictureOf: (image: ShapeImage) => CanvasImageSource | undefined,
 ): void {
   const { style, text, image } = shape;
   const matrix = new DOMMatrix(shape.transform?.slice());
@@ -169,7 +164,7 @@ function paint(
   ctx.transform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f);
   ctx.globalAlpha = style.globalAlpha ?? 1;
   if (image) {
-    const picture = images.get(image);
+    const picture = pictureOf(image);
     if (picture) ctx.drawImage(picture, 0, 0, image.width, image.height);
   } else if (text) {
     if (style.fillStyle !== undefined) {
@@ -258,10 +253,36 @@ export function mountLayers(
   element.append(head, body, status, ...(inspector ? [inspector.element] : []));
 
   const rows = new Map<string, Row>();
-  const images = createImageStore(() => {
-    for (const row of rows.values()) row.painted = "";
-    sync();
-  });
+  const decoded = new Map<string, HTMLImageElement>();
+  const imageIds = new WeakMap<ShapeImage, number>();
+  let gone = false;
+  let imagesSeen = 0;
+  const imageIdOf = (image: ShapeImage): number => {
+    let id = imageIds.get(image);
+    if (id === undefined) {
+      id = ++imagesSeen;
+      imageIds.set(image, id);
+    }
+    return id;
+  };
+  const pictureOf = (image: ShapeImage): CanvasImageSource | undefined => {
+    let picture = decoded.get(image.src);
+    if (!picture) {
+      const made = new Image();
+      picture = made;
+      made.src = image.src;
+      decoded.set(image.src, made);
+      made.decode().then(
+        () => {
+          if (gone) return;
+          for (const row of rows.values()) row.painted = "";
+          sync();
+        },
+        () => {},
+      );
+    }
+    return picture.complete && picture.naturalWidth > 0 ? picture : undefined;
+  };
   const byElement = new WeakMap<Element, Row>();
   let order: Row[] = [];
   let roving: string | null = null;
@@ -332,10 +353,10 @@ export function mountLayers(
 
     if (row.thumb) {
       const { style, d, text, image } = shape;
-      const key = `${globalThis.devicePixelRatio}|${part.x},${part.y},${part.width},${part.height}|${shape.transform ?? ""}|${JSON.stringify(style)}|${d}|${text ? JSON.stringify(text) : ""}|${image ? `${image.src.length}:${image.src.slice(-24)}` : ""}`;
+      const key = `${globalThis.devicePixelRatio}|${part.x},${part.y},${part.width},${part.height}|${shape.transform ?? ""}|${JSON.stringify(style)}|${d}|${text ? JSON.stringify(text) : ""}|${image ? imageIdOf(image) : ""}`;
       if (key !== row.painted) {
         row.painted = key;
-        paint(row.thumb, shape, part, images);
+        paint(row.thumb, shape, part, pictureOf);
       }
     }
   };
@@ -365,6 +386,10 @@ export function mountLayers(
     const focusedIndex = hadFocus ? order.indexOf(rowOf(active) as Row) : -1;
 
     const { shapes } = drawing;
+    if (decoded.size > 0) {
+      const used = new Set(shapes.map((shape) => shape.image?.src));
+      for (const src of decoded.keys()) if (!used.has(src)) decoded.delete(src);
+    }
     const texts = namesOf(labels, shapes);
     const part = thumbnails ? partShownBy(drawing) : { x: 0, y: 0, width: 1, height: 1 };
     const next: Row[] = [];
@@ -633,6 +658,8 @@ export function mountLayers(
   return {
     element,
     destroy() {
+      gone = true;
+      decoded.clear();
       finishDrag(false);
       stop();
       inspector?.destroy();

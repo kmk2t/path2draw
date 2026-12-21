@@ -122,8 +122,22 @@ describe("the app takes a picture", () => {
     const dropped = dropOn(root, text);
     expect(pasted.defaultPrevented).toBe(false);
     expect(dropped.drop.defaultPrevented).toBe(true);
+    expect(root.querySelector(".p2d-notice-box")?.textContent).toBe(
+      "The picture could not be added",
+    );
     await settle();
     expect(app.drawing.shapes).toHaveLength(0);
+  });
+
+  it("pastes a picture while a checkbox of the details has the focus, but not into a text field", async () => {
+    const { app, root } = setup();
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    root.append(box);
+    const event = paste(box, await picture());
+    expect(event.defaultPrevented).toBe(true);
+    await until(() => app.drawing.shapes.length > 0);
+    expect(app.drawing.shapes).toHaveLength(1);
   });
 
   it("leaves a paste into a text field to the field", async () => {

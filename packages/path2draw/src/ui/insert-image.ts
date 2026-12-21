@@ -2,6 +2,7 @@ import { imageShape } from "../index.ts";
 import { mountButtons } from "./buttons.ts";
 import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
+import { takesText } from "./shortcuts.ts";
 import { createSvgIcon } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 
@@ -26,7 +27,10 @@ async function insert(editor: Editor, file: Blob, failed: () => void): Promise<v
   if (editor.disabled) return;
   try {
     const draft = await imageShape(file, drawing);
-    if (editor.disabled || drawing.active) return;
+    if (editor.disabled || drawing.active) {
+      failed();
+      return;
+    }
     const selecting = editor.tools.find((tool) => tool.id === editor.tool)?.selects;
     if (!selecting) {
       const first = editor.tools.find((tool) => tool.selects);
@@ -77,10 +81,6 @@ export function mountInsertImage(container: HTMLElement, editor: Editor, failed:
   };
 }
 
-const isEditable = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable || target.matches("input, textarea, select"));
-
 export function bindImageInput(
   editor: Editor,
   pasteTarget: EventTarget,
@@ -91,7 +91,7 @@ export function bindImageInput(
     for (const file of files) await insert(editor, file, failed);
   };
   const onPaste = (event: Event) => {
-    if (!(event instanceof ClipboardEvent) || isEditable(event.target)) return;
+    if (!(event instanceof ClipboardEvent) || takesText(event.composedPath()[0])) return;
     const files = picturesOf(event.clipboardData);
     if (files.length === 0) return;
     event.preventDefault();
@@ -106,7 +106,9 @@ export function bindImageInput(
   const onDrop = (event: Event) => {
     if (!(event instanceof DragEvent) || !hasFiles(event)) return;
     event.preventDefault();
-    void take(picturesOf(event.dataTransfer));
+    const pictures = picturesOf(event.dataTransfer);
+    if (pictures.length === 0) failed();
+    else void take(pictures);
   };
   pasteTarget.addEventListener("paste", onPaste);
   dropTarget.addEventListener("dragover", onDragOver);

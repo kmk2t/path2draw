@@ -2292,8 +2292,8 @@ export interface DrawingAppOptions {
    * large as fits in the middle of the sheet, or of the part in view on an infinite canvas),
    * added as one step of Undo and selected. If the tool in use does not select, the app
    * switches to the first tool that does (Move), so that the picture can be moved and resized at
-   * once. A file that is not a picture, or that the browser cannot decode, adds nothing and shows a
-   * notice. The picture stays in the drawing as a `data:` URL, so `storageKey`, `onChange` and
+   * once. A picked or dropped file that is not a picture, or that the browser cannot decode, adds
+   * nothing and shows a notice (a paste with no picture in it is left to the page). The picture stays in the drawing as a `data:` URL, so `storageKey`, `onChange` and
    * {@link DrawingApp.drawing} `toJSON()` carry it; a drawing with pictures is a larger one.
    */
   insertImage?: boolean;
