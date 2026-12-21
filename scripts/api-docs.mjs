@@ -258,7 +258,7 @@ export function renderEntry(entry, model, links, examples = new Map()) {
 export const SIZE_PARTS = ["size-pages", "size-tools", "size-app-added"];
 
 const SIZE_INTRO =
-  "`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 31 kB (71 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent`).";
+  "`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 34 kB (76 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent`).";
 const SIZE_TOOLS =
   "Each tool is a function of its own, so a page carries only the tools it imports. A tool with an option that picks what it does carries all of it: `eraserTool` has the part eraser whether `part` is used or not, and `shapeTool` has its three shapes.";
 
@@ -300,7 +300,7 @@ export function renderIndex(entries, links, sizes = {}) {
     mark("size-pages", sizes["size-pages"] ?? ""),
     SIZE_TOOLS,
     mark("size-tools", sizes["size-tools"] ?? ""),
-    `The app of \`path2draw/ui\` adds ${mark("size-app-added", sizes["size-app-added"] ?? "")} of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so all nine are always in it.`,
+    `The app of \`path2draw/ui\` adds ${mark("size-app-added", sizes["size-app-added"] ?? "")} of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so all ten are always in it.`,
   );
   return `${out.join("\n\n")}\n`;
 }

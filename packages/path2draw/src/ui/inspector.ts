@@ -1,4 +1,5 @@
-import { isValidationError, type PathStyle, type ShapeData } from "../index.ts";
+import { isValidationError, type PathStyle, type ShapeData, type ShapeText } from "../index.ts";
+import { textBox } from "../pointer/internals.ts";
 import { createColorControl, el, errorLine } from "./color-control.ts";
 import { drawnPathData, reshaped } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
@@ -156,6 +157,8 @@ function colorSection(env: Env, key: ColorKey): Section {
 
   return {
     element: line1,
+    // A text has no line: its color is its fill
+    fitsKindOf: ({ data }) => key === "fillStyle" || !data.text,
     fill: (shape) => show([shape.data]),
     fillMany: show,
   };
@@ -206,6 +209,7 @@ function numberSection(
   };
   return {
     element: row(name, input),
+    fitsKindOf: ({ data }) => !data.text,
     fill: ({ style }) => show([style]),
     fillMany: (shapes) => show(shapes.map((shape) => shape.style)),
   };
@@ -404,6 +408,7 @@ function styleDetailsSection(env: Env): Section {
   element.append(el("summary", "", labels.styleDetails), body);
   return {
     element,
+    fitsKindOf: ({ data }) => !data.text,
     fill(shape) {
       for (const section of sections) section.fill(shape);
     },
@@ -446,6 +451,69 @@ function opacitySection(env: Env): Section {
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+
+const scaleOf = ({ a, b, c, d }: DOMMatrix) => Math.sqrt(Math.abs(a * d - b * c));
+
+function textSection(env: Env): Section {
+  const { editor, id } = env;
+  const { drawing, labels } = editor;
+  // One update writes the words with their new box, so it is one step of Undo
+  const write = (change: Partial<ShapeText>) => {
+    const on = env.shape();
+    if (!on?.data.text || editor.disabled) return;
+    const text = { ...on.data.text, ...change };
+    drawing.update([{ id: on.data.id, text, d: textBox(text) }]);
+  };
+
+  const size = el("input");
+  size.type = "number";
+  size.min = "0";
+  size.step = "any";
+  size.id = `${id}-text-size`;
+  // The size the text shows at: a text resized on the canvas keeps the scale in its transform
+  let scale = 1;
+  const commit = () => {
+    const text = size.value;
+    if (text === size.defaultValue) return;
+    const value = Number(text);
+    if (text.trim() !== "" && value > 0 && value < Infinity) {
+      write({ size: +(value / scale).toPrecision(12) });
+    }
+    size.value = size.defaultValue;
+  };
+  size.onchange = commit;
+  size.onkeydown = (event) => {
+    if (event.key === "Enter") commit();
+  };
+
+  const font = el("select");
+  font.id = `${id}-font`;
+  for (const [value, name] of [
+    ["sans-serif", labels.fontSansSerif],
+    ["serif", labels.fontSerif],
+    ["monospace", labels.fontMonospace],
+  ] as const) {
+    font.append(new Option(name, value));
+  }
+  font.onchange = () => write({ family: font.value as ShapeText["family"] });
+
+  const element = el("div");
+  element.append(
+    row(labelFor(labels.textSize, size.id), size),
+    row(labelFor(labels.font, font.id), font),
+  );
+  return {
+    element,
+    fitsKindOf: ({ data }) => !!data.text,
+    fill({ data, transform }) {
+      if (!data.text) return;
+      scale = scaleOf(transform) || 1;
+      size.defaultValue = String(round2(data.text.size * scale));
+      size.value = size.defaultValue;
+      font.value = data.text.family;
+    },
+  };
+}
 
 const LINK_ICON: SvgChild[] = [
   "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1",
@@ -577,13 +645,14 @@ function geometrySection(env: Env): Section {
   const any = () => true;
   const atLeast1 = (value: number) => value >= 1;
   const row2 = (...children: HTMLElement[]) => rowOf("p2d-inspector-pair", children);
+  const sizes = row2(
+    make("width", "W", atLeast1, resize("width")),
+    make("height", "H", atLeast1, resize("height")),
+    lock,
+  );
   body.append(
     row2(make("x", "X", any, move("x")), make("y", "Y", any, move("y"))),
-    row2(
-      make("width", "W", atLeast1, resize("width")),
-      make("height", "H", atLeast1, resize("height")),
-      lock,
-    ),
+    sizes,
     make("radius", labels.cornerRadius, (value) => value >= 0, round),
   );
 
@@ -591,8 +660,10 @@ function geometrySection(env: Env): Section {
   return {
     element,
     fitsKindOf: ({ bounds }) => bounds !== null,
-    fill({ bounds, d }) {
+    fill({ bounds, d, data }) {
       if (!bounds) return;
+      // The box of a text follows its words: its size is the Size of the text part
+      sizes.hidden = !!data.text;
       show("x", bounds.x);
       show("y", bounds.y);
       show("width", bounds.width);
@@ -602,7 +673,7 @@ function geometrySection(env: Env): Section {
       lock.disabled = fields.width.disabled || fields.height.disabled;
       const commands = d === undefined ? null : parsePath(d);
       const box = commands && detectBoxShape(commands);
-      const rounds = box?.kind === "rect" || box?.kind === "roundRect";
+      const rounds = !data.text && (box?.kind === "rect" || box?.kind === "roundRect");
       cells.radius.hidden = !rounds;
       if (box && rounds) show("radius", box.radius);
     },
@@ -828,7 +899,7 @@ function pathSection(env: Env): Section {
 
   return {
     element,
-    fitsKindOf: ({ d }) => d !== undefined,
+    fitsKindOf: ({ d, data }) => d !== undefined && !data.text,
     fill({ d }) {
       shown = d ?? "";
       revert();
@@ -897,6 +968,7 @@ export function makeInspector(editor: Editor, advancedColor = true): Inspector {
     colorSection(env, "fillStyle"),
     numberSection(env, "lineWidth", env.editor.labels.width, strokeOff),
     opacitySection(env),
+    textSection(env),
     styleDetailsSection(env),
     geometrySection(env),
     pathSection(env),
@@ -928,7 +1000,7 @@ export function makeInspector(editor: Editor, advancedColor = true): Inspector {
         const d = drawnPathData(now);
         const { bounds } = drawing.selection;
         const transform = new DOMMatrix(now.transform?.slice());
-        key = JSON.stringify([now.id, style, d, transform.toString(), bounds]);
+        key = JSON.stringify([now.id, style, d, transform.toString(), bounds, now.text]);
         next = { data: now, style, d, transform, bounds };
       }
       title.textContent = heading;

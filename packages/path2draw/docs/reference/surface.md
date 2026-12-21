@@ -151,6 +151,10 @@ path2draw/ui:Labels.fillEvenodd property readonly: string
 path2draw/ui:Labels.fillNonzero property readonly: string
 path2draw/ui:Labels.fillRule property readonly: string
 path2draw/ui:Labels.fitAll property readonly: string
+path2draw/ui:Labels.font property readonly: string
+path2draw/ui:Labels.fontMonospace property readonly: string
+path2draw/ui:Labels.fontSansSerif property readonly: string
+path2draw/ui:Labels.fontSerif property readonly: string
 path2draw/ui:Labels.green property readonly: string
 path2draw/ui:Labels.hide property readonly: string
 path2draw/ui:Labels.history property readonly: string
@@ -200,6 +204,8 @@ path2draw/ui:Labels.shapesSelected property readonly: string
 path2draw/ui:Labels.show property readonly: string
 path2draw/ui:Labels.showAllPoints property readonly: string
 path2draw/ui:Labels.styleDetails property readonly: string
+path2draw/ui:Labels.text property readonly: string
+path2draw/ui:Labels.textSize property readonly: string
 path2draw/ui:Labels.thick property readonly: string
 path2draw/ui:Labels.thin property readonly: string
 path2draw/ui:Labels.tools property readonly: string
@@ -209,7 +215,7 @@ path2draw/ui:Labels.width property readonly: string
 path2draw/ui:Labels.widths property readonly: string
 path2draw/ui:Labels.zoomIn property readonly: string
 path2draw/ui:Labels.zoomOut property readonly: string
-path2draw/ui:ToolName type: "pen" | "line" | "rect" | "roundRect" | "ellipse" | "eraser" | "partEraser" | "move" | "edit"
+path2draw/ui:ToolName type: "pen" | "line" | "text" | "rect" | "roundRect" | "ellipse" | "eraser" | "partEraser" | "move" | "edit"
 path2draw/ui:mountDrawingApp function
 path2draw/ui:mountDrawingApp() returns: DrawingApp
 path2draw/ui:mountDrawingApp(1) param container: Element

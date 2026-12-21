@@ -62,6 +62,16 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `editTool`: a double click or a double tap on a text opens the same field with its words, whether the text was selected or not. New words are one undo step; a text edited until it is empty is removed, and undo brings it back. What someone else changed while the field was open stays; a text they removed, hid or locked is not written. A text has no handles: it is moved by a drag and sized with two fingers. The new option `textLabel` names the field.
 - The example page [Text](https://kmk2t.github.io/path2draw/examples/text/) shows it.
 
+### Text in the drawing app
+
+`path2draw/ui`: the app has a Text tool (`textTool`) by default, after Line on the toolbar, with the `T` key. `tools` takes `"text"`; an app whose `tools` has no `"text"` has no Text tool.
+
+- The color of the app is the color of a new text. While a text is selected, a color picked in the app is its color (its `fillStyle`); a width, and None for the fill, leave it as it is.
+- The details of a selected text (`inspector`) have its color and its opacity, then its **Size** and its **Font** (Sans-serif, Serif, Monospace). A new size or font measures the box of the text again, as one step of Undo. The size is the one the text shows at: a text resized with two fingers shows its size times its scale. **Position & size** has X and Y; the parts of a line (the line color, the width, Style details and Path data) are not there.
+- The edit tool of the app opens the words of a text with a double click or a double tap, as `editTool` does.
+- The layers name a text "Text" and draw its words in its small picture.
+- New words in `Labels`: `text`, `textSize`, `font`, `fontSansSerif`, `fontSerif` and `fontMonospace`, in English and Japanese. `Labels.text` also names the field where a text is typed.
+
 ### Faster redraws, and a limit on the size of a PNG
 
 - `path2draw`: a redraw draws only the shapes that reach into the view, so a drawing with many shapes redraws faster when it is zoomed in. The picture does not change. The box around what each shape draws (the line width and `transform` included) is worked out again only when the shape changes.

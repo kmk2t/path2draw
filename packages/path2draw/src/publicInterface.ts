@@ -1533,6 +1533,8 @@ export interface Labels {
   readonly pen: string;
   /** The name of the line tool, and of a straight line in the list of shapes. */
   readonly line: string;
+  /** The name of the text tool, of a text in the list of shapes, and of the field where a text is typed. */
+  readonly text: string;
   /** The name of the rectangle tool. */
   readonly rect: string;
   /** The name of the ellipse tool, and of an ellipse in the list of shapes. */
@@ -1657,6 +1659,16 @@ export interface Labels {
   readonly width: string;
   /** The name of the opacity slider of the selected shape. */
   readonly opacity: string;
+  /** The name of the field for the size of the selected text. */
+  readonly textSize: string;
+  /** The name of the menu of the font of the selected text. */
+  readonly font: string;
+  /** The font of the menu `font`: the sans-serif fonts of the device. */
+  readonly fontSansSerif: string;
+  /** The font of the menu `font`: the serif fonts of the device. */
+  readonly fontSerif: string;
+  /** The font of the menu `font`: the monospace fonts of the device. */
+  readonly fontMonospace: string;
   /** What says that the last line or fill of the selected shape cannot be taken away. */
   readonly needStrokeOrFill: string;
   /** The summary of the closed details that hold the dash, the line ends and corners, and the fill rule. */
@@ -1744,11 +1756,13 @@ export interface Labels {
   readonly cancel: string;
 }
 /**
- * The name of a tool that comes with the app: nine of them, in the order of the default toolbar.
+ * The name of a tool that comes with the app: ten of them, in the order of the default toolbar.
  *
  * @remarks
  * - `"pen"`: a freehand line ({@link penTool}).
  * - `"line"`: a line of straight pieces ({@link polylineTool}).
+ * - `"text"`: a text where the canvas is pressed ({@link textTool}). While a text is selected, the
+ *   details of the shape (under the list of shapes) set its size and its font.
  * - `"rect"`, `"roundRect"` and `"ellipse"`: the three shapes of {@link shapeTool}.
  * - `"eraser"` and `"partEraser"`: {@link eraserTool} without and with `part: true`.
  * - `"move"` and `"edit"`: {@link moveTool} and {@link editTool}.
@@ -1761,7 +1775,16 @@ export interface Labels {
  * drag, add a custom {@link AppTool} with `make: () => lineTool()`.
  */
 export type ToolName =
-  "pen" | "line" | "rect" | "roundRect" | "ellipse" | "eraser" | "partEraser" | "move" | "edit";
+  | "pen"
+  | "line"
+  | "text"
+  | "rect"
+  | "roundRect"
+  | "ellipse"
+  | "eraser"
+  | "partEraser"
+  | "move"
+  | "edit";
 /**
  * A tool of the toolbar, as {@link DrawingAppOptions.tools} takes it.
  *
@@ -1894,8 +1917,8 @@ export interface ExportedFile {
  *   without `move`).
  * - Escape: end the line being drawn; with none, clear the selection, close the sheet of shapes or,
  *   in a dialog, cancel. Enter (on the canvas or the page): end the line being drawn.
- * - P, L, R, Shift + R, O: Pen, Line, Rect, Rounded rect, Ellipse. E, Shift + E, V, A: Eraser, Part
- *   eraser, Move, Edit. The keys of the tools change the face of a slot as well.
+ * - P, L, T, R, Shift + R, O: Pen, Line, Text, Rect, Rounded rect, Ellipse. E, Shift + E, V, A:
+ *   Eraser, Part eraser, Move, Edit. The keys of the tools change the face of a slot as well.
  * - `+` or `=`, `-`, `0`: zoom in, zoom out (1.25 times each), back to 100% with the paper where
  *   it started.
  * - `]`, `[`: the selected shapes 1.1 times bigger, smaller (together, around the center of the
@@ -1949,11 +1972,11 @@ export interface DrawingAppOptions {
   /**
    * The tools, in the order of the toolbar: the names of the tools that come with the app,
    * a name with some fields changed (`{ id: "eraser", make }`), or a whole tool with an id of its
-   * own. The default is all nine. A name that is not a tool, two tools with the same id, no tool,
+   * own. The default is all ten. A name that is not a tool, two tools with the same id, no tool,
    * or a new tool that misses a field throws a TypeError.
    *
    * @remarks
-   * The toolbar has five buttons for the nine tools, because tools that do the same kind of thing
+   * The toolbar has six buttons for the ten tools, because tools that do the same kind of thing
    * share one slot: `"rect"`, `"roundRect"` and `"ellipse"` (the group `"shapes"`), `"eraser"` and
    * `"partEraser"` (`"erasers"`), `"move"` and `"edit"` (`"selection"`). A slot shows the tool
    * picked last (the first at the start; it is not saved). The ▾ button beside it opens a menu of
@@ -2118,6 +2141,12 @@ export interface DrawingAppOptions {
    *   The last one of the two cannot be taken away: its None box is disabled ("Keep line or
    *   fill"). A shape added with `drawing.update([{ id, d, style: {} }])` has neither; both boxes
    *   are checked and either can be unchecked. While there is no line, the width is disabled.
+   * - A text ({@link ShapeText}) has its color (the fill) and its opacity, then its **Size** (a
+   *   number over 0) and its **Font** (Sans-serif, Serif, Monospace), and X and Y of
+   *   **Position & size**; the parts of a line (the line color, the width, Style details, Path
+   *   data) are not there. The size is the one the text shows at: its `size` times the scale of
+   *   its `transform`. A new size or font writes the text with its box measured again, in one
+   *   {@link Drawing.update}.
    * - The line width is a number over 0. The opacity (`globalAlpha`) is a slider from 0% to 100%;
    *   the shape gets it once, when the slider is let go. 100% is written as no `globalAlpha`.
    * - **Style details** is a closed part with the rest of {@link PathStyle}. **Dash** is a choice

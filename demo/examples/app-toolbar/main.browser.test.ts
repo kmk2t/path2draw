@@ -9,6 +9,7 @@ import html from "./index.html?raw";
 const TOOLS = [
   "pen",
   "line",
+  "text",
   "rect",
   "roundRect",
   "ellipse",
@@ -225,7 +226,7 @@ describe("the slot of the shapes in the toolbar", () => {
   it("puts the rectangle, the rounded rectangle and the ellipse in one slot that shows only the first", () => {
     const { root } = inApp();
     const more = mores(root)[0]!;
-    expect(visible(root)).toEqual(["pen", "line", "rect", "eraser", "move"]);
+    expect(visible(root)).toEqual(["pen", "line", "text", "rect", "eraser", "move"]);
     expect(
       root.querySelector(".p2d-tool-slot")!.querySelectorAll("input[type=radio]"),
     ).toHaveLength(3);
@@ -250,7 +251,7 @@ describe("the slot of the shapes in the toolbar", () => {
     expect(visible(root)).toContain("ellipse");
     app.tool = "roundRect";
     expect(visible(root)).toContain("roundRect");
-    expect(visible(root)).toHaveLength(5);
+    expect(visible(root)).toHaveLength(6);
   });
 
   it("opens the menu with the ▾ button, focuses the one that is showing, and picks a shape", async () => {
@@ -320,6 +321,8 @@ describe("the slot of the shapes in the toolbar", () => {
   it("is one tab stop in the radio group: the arrows of the group skip the hidden shapes", async () => {
     const { app, root } = inApp();
     radio(root, "line").focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(app.tool).toBe("text");
     await userEvent.keyboard("{ArrowRight}");
     expect(app.tool).toBe("rect");
     await userEvent.keyboard("{ArrowRight}");
@@ -410,12 +413,12 @@ describe("the slots of the erasers and of the tools that select", () => {
     expect(document.activeElement).toBe(radio(root, "partEraser"));
     await pick(selection, "edit");
     expect(app.tool).toBe("edit");
-    expect(visible(root)).toEqual(["pen", "line", "rect", "partEraser", "edit"]);
+    expect(visible(root)).toEqual(["pen", "line", "text", "rect", "partEraser", "edit"]);
 
     app.tool = "pen";
-    expect(visible(root)).toEqual(["pen", "line", "rect", "partEraser", "edit"]);
+    expect(visible(root)).toEqual(["pen", "line", "text", "rect", "partEraser", "edit"]);
     app.tool = "eraser";
-    expect(visible(root)).toEqual(["pen", "line", "rect", "eraser", "edit"]);
+    expect(visible(root)).toEqual(["pen", "line", "text", "rect", "eraser", "edit"]);
   });
 
   it("names the ▾ of a group of your own by the text of the group", () => {

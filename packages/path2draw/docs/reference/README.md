@@ -37,7 +37,7 @@ Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`]
 
 ## Size
 
-`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 31 kB (71 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent`).
+`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 34 kB (76 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent`).
 
 <!-- generated:size-pages -->
 
@@ -45,8 +45,8 @@ Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`]
 | ------------------------------------------------------ | -------- | ----- |
 | `draw`, `penTool`, `eraserTool`                        | 67 kB    | 26 kB |
 | All seven tools                                        | 88 kB    | 34 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 212 kB   | 73 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 218 kB   | 75 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 215 kB   | 74 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 221 kB   | 76 kB |
 
 <!-- /generated:size-pages -->
 
@@ -66,4 +66,4 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 
 <!-- /generated:size-tools -->
 
-The app of `path2draw/ui` adds <!-- generated:size-app-added -->39 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so all nine are always in it.
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->40 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so all ten are always in it.

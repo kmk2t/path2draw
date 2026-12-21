@@ -6,9 +6,9 @@
  *
  * @remarks
  * It is an entry of the same package as `path2draw`, so there is nothing more to install, and a
- * page that imports only `path2draw` carries none of it. The app has nine tools, colors and
+ * page that imports only `path2draw` carries none of it. The app has ten tools, colors and
  * widths, Undo and Redo, the list of shapes with the details of the selected one, SVG and PNG, the
- * keys, and its CSS. Because it picks its tools by name, all nine are always in it.
+ * keys, and its CSS. Because it picks its tools by name, all ten are always in it.
  *
  * Browsers. The app runs in Chrome 114, Edge 114, Firefox 125 and Safari 17.0, where container
  * queries, `color-mix()` and the Popover API all exist together; the drawing API of `path2draw`

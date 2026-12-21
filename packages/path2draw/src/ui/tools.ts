@@ -6,8 +6,9 @@ import {
   polylineTool,
   shapeTool,
   type Tool,
+  textTool,
 } from "../index.ts";
-import type { AppTool, ToolName } from "../publicInterface.ts";
+import type { AppTool, Labels, ToolName } from "../publicInterface.ts";
 import { createSvgIcon, type IconSpec } from "./svg.ts";
 
 export type { AppTool, ToolName };
@@ -20,6 +21,8 @@ export type { AppTool, ToolName };
 export interface ToolContext {
   /** How far from the pointer a shape is hit: 16 for a finger, 8 for a mouse or a pen. */
   readonly reach: (event: PointerEvent) => number;
+  /** The words of the app, for the names a tool gives its own fields. Left out, a tool uses its English default. */
+  readonly labels?: Labels;
 }
 
 /**
@@ -86,6 +89,22 @@ export function line(options: Partial<ToolDef> = {}): ToolDef {
     label: "line",
     key: "l",
     make: () => polylineTool(),
+    ...options,
+  };
+}
+
+/**
+ * The text: a text field where the canvas is pressed, in the color of the editor.
+ */
+export function text(options: Partial<ToolDef> = {}): ToolDef {
+  return {
+    id: "text",
+    paints: true,
+    selects: false,
+    icon: svg("M5 6V4h14v2M12 4v16M9 20h6"),
+    label: "text",
+    key: "t",
+    make: ({ labels }) => textTool({ label: labels?.text }),
     ...options,
   };
 }
@@ -207,7 +226,7 @@ export function edit(options: Partial<ToolDef> = {}): ToolDef {
     label: "edit",
     key: "a",
     group: "selection",
-    make: ({ reach }) => editTool({ tolerance: reach }),
+    make: ({ reach, labels }) => editTool({ tolerance: reach, textLabel: labels?.text }),
     ...options,
   };
 }
@@ -215,6 +234,7 @@ export function edit(options: Partial<ToolDef> = {}): ToolDef {
 const DEFAULT_TOOLS: Record<ToolName, () => ToolDef> = {
   pen,
   line,
+  text,
   rect,
   roundRect,
   ellipse,

@@ -971,7 +971,7 @@
     width: calc(50% - var(--_p2d-gap) / 2);
   }
 
-  .p2d-inspector-cell[hidden] {
+  :is(.p2d-inspector-cell, .p2d-inspector-row, .p2d-inspector-pair)[hidden] {
     display: none;
   }
 

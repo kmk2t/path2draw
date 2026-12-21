@@ -36,7 +36,7 @@ describe("the options of mountDrawingApp", () => {
       expect(call).toThrow(TypeError);
       expect(call).toThrow(message);
       expect(call).toThrow(
-        /"pen", "line", "rect", "roundRect", "ellipse", "eraser", "partEraser", "move", "edit"/,
+        /"pen", "line", "text", "rect", "roundRect", "ellipse", "eraser", "partEraser", "move", "edit"/,
       );
       expect(container.childElementCount).toBe(0);
     });

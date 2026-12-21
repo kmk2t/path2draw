@@ -26,6 +26,8 @@ export function shownStyle({ drawing, color, fill, width }: Editor): {
   width?: number;
 } {
   const [selected] = drawing.selection.shapes;
+  // The color of a text is its fill, as `setColor` writes it
+  if (selected?.text) return { color: selected.style.fillStyle };
   const style = selected
     ? selected.style
     : { strokeStyle: color, fillStyle: fill ?? undefined, lineWidth: width };

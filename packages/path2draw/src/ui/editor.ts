@@ -1,4 +1,4 @@
-import type { Drawing, DrawingChange } from "../index.ts";
+import type { Drawing, DrawingChange, PathStyle, ShapeData } from "../index.ts";
 import { onFreeze, onWrite } from "../pointer/internals.ts";
 import { sameColor } from "./color.ts";
 import { type Labels, resolveLabels } from "./labels.ts";
@@ -75,7 +75,7 @@ export interface Editor extends EventTarget {
   /** Switches to the tool with this id. Switching to a tool that does not select clears the selection. */
   setTool(id: string): void;
   /**
-   * Changes the color of the selected shape if there is one (the current color stays). Otherwise
+   * Changes the color of the selected shape if there is one (the current color stays; a text takes it as its fill). Otherwise
    * changes the current color, and switches to the first tool that paints if the current tool does not.
    * `live: true` is for a color that still changes (a slider that is dragged): it is applied, but
    * not added to `recentColors`.
@@ -224,15 +224,20 @@ class DrawingEditor extends EventTarget implements Editor {
   }
 
   setColor(color: string, options?: { readonly live?: boolean }): void {
-    this.#setStyle({ strokeStyle: color }, () => {
-      this.drawing.color = color;
-    });
+    // A text has no line: its color is its fill
+    this.#setStyle(
+      (shape) => (shape.text ? { fillStyle: color } : { strokeStyle: color }),
+      () => {
+        this.drawing.color = color;
+      },
+    );
     this.#remember(color, options);
   }
 
   setFill(fill: string | null, options?: { readonly live?: boolean }): void {
     this.#setStyle(
-      { fillStyle: fill ?? undefined },
+      // Without its fill a text would not show: `null` leaves a text as it is
+      (shape) => (shape.text && fill === null ? null : { fillStyle: fill ?? undefined }),
       () => {
         this.drawing.fill = fill;
       },
@@ -245,9 +250,12 @@ class DrawingEditor extends EventTarget implements Editor {
   }
 
   setWidth(width: number): void {
-    this.#setStyle({ lineWidth: width }, () => {
-      this.drawing.lineWidth = width;
-    });
+    this.#setStyle(
+      (shape) => (shape.text ? null : { lineWidth: width }),
+      () => {
+        this.drawing.lineWidth = width;
+      },
+    );
   }
 
   watch(listener: () => void): () => void {
@@ -304,14 +312,18 @@ class DrawingEditor extends EventTarget implements Editor {
   }
 
   #setStyle(
-    style: { strokeStyle?: string; fillStyle?: string; lineWidth?: number },
+    style: PathStyle | ((shape: ShapeData) => PathStyle | null),
     setCurrent: () => void,
     pickPainter = () => this.tools.find((t) => t.paints),
   ): void {
     if (this.#destroyed || this.#disabled) return;
-    const { ids } = this.drawing.selection;
-    if (ids.length > 0) {
-      this.drawing.update(ids.map((id) => ({ id, style })));
+    const { shapes } = this.drawing.selection;
+    if (shapes.length > 0) {
+      const items = shapes.flatMap((shape) => {
+        const next = typeof style === "function" ? style(shape) : style;
+        return next ? [{ id: shape.id, style: next }] : [];
+      });
+      if (items.length > 0) this.drawing.update(items);
       return;
     }
     setCurrent();
@@ -331,7 +343,7 @@ class DrawingEditor extends EventTarget implements Editor {
 
   #makeTool(): void {
     if (this.#disabled) return;
-    const context: ToolContext = { reach };
+    const context: ToolContext = { reach, labels: this.labels };
     this.drawing.tool = this.#tool.make(context);
   }
 

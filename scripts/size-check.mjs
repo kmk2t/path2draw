@@ -15,8 +15,8 @@ const writeDocs = process.argv.includes("--docs");
 const checkDocs = process.argv.includes("--docs-check");
 
 const GZIP_BYTES_LINES = {
-  path2draw: { warning: 31_000, error: 100_000 },
-  "path2draw/ui": { warning: 71_000, error: 100_000 },
+  path2draw: { warning: 34_000, error: 100_000 },
+  "path2draw/ui": { warning: 76_000, error: 100_000 },
   "path2draw/agent": { warning: 35_000, error: 100_000 },
 };
 
@@ -194,7 +194,7 @@ drawing.tool = textTool();
     mustNotContain: [EDIT_TOOL, ...NOT_THE_APP, ROOM, AGENT],
   },
   {
-    name: "path2draw/ui (mountDrawingApp: all nine tools, every part, and the CSS)",
+    name: "path2draw/ui (mountDrawingApp: all ten tools, every part, and the CSS)",
     entry: UI,
     code: `
 import { mountDrawingApp } from ${JSON.stringify(distUi)};

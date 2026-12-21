@@ -293,13 +293,13 @@ describe("the slot of the shapes in the app", () => {
   const press = (canvas: HTMLElement, key: string, shiftKey = false) =>
     canvas.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true }));
 
-  it("shows five radio buttons, the face follows the keys o, Shift+R and r, and the ellipse draws", async () => {
+  it("shows six radio buttons, the face follows the keys o, Shift+R and r, and the ellipse draws", async () => {
     const { app, container, canvas } = mount();
     const shown = () =>
       [...container.querySelectorAll<HTMLElement>(".p2d-tool")]
         .filter((tool) => tool.checkVisibility())
         .map((tool) => tool.dataset.tool);
-    expect(shown()).toHaveLength(5);
+    expect(shown()).toHaveLength(6);
 
     press(canvas, "o");
     expect(shown()).toContain("ellipse");
