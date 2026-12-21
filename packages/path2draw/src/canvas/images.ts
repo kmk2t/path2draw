@@ -14,6 +14,7 @@ type Entry =
 
 export function createImageStore(onLoad?: () => void): ImageStore {
   const entries = new Map<string, Entry>();
+  let asked = new Set<string>();
 
   const start = (src: string): Entry => {
     const known = entries.get(src);
@@ -44,6 +45,7 @@ export function createImageStore(onLoad?: () => void): ImageStore {
 
   return {
     get(image) {
+      asked.add(image.src);
       const entry = start(image.src);
       return entry.state === "ready" ? entry.element : undefined;
     },
@@ -65,7 +67,8 @@ export function createImageStore(onLoad?: () => void): ImageStore {
         used.add(image.src);
         start(image.src);
       }
-      for (const src of entries.keys()) if (!used.has(src)) entries.delete(src);
+      for (const src of entries.keys()) if (!used.has(src) && !asked.has(src)) entries.delete(src);
+      asked = new Set();
     },
   };
 }

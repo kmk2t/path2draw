@@ -125,7 +125,9 @@ describe("createImageStore", () => {
       store.get(imageOf("BBBB"));
       for (const image of FakeImage.made) image.settle.resolve();
       await flush();
-      store.use(sceneOf(imageShape("a", imageOf("BBBB"))));
+      const scene = sceneOf(imageShape("a", imageOf("BBBB")));
+      store.use(scene);
+      store.use(scene);
       expect(store.get(imageOf("BBBB"))).toBe(FakeImage.made[1]);
       expect(store.get(imageOf("AAAA"))).toBeUndefined();
       expect(FakeImage.made.map((image) => image.src)).toEqual([
@@ -133,6 +135,24 @@ describe("createImageStore", () => {
         src("BBBB"),
         src("AAAA"),
       ]);
+    });
+
+    it("keeps for one more use an image that was asked for and no shape of the scene has, as a peer's shape being moved", async () => {
+      const store = createImageStore();
+      const scene = sceneOf(imageShape("a", imageOf("BBBB")));
+      const frame = () => {
+        store.use(scene);
+        return store.get(imageOf("PEER"));
+      };
+      frame();
+      FakeImage.made.find((image) => image.src === src("PEER"))?.settle.resolve();
+      await flush();
+      expect(frame()).toBeDefined();
+      expect(frame()).toBeDefined();
+      expect(FakeImage.made.filter((image) => image.src === src("PEER"))).toHaveLength(1);
+      store.use(scene);
+      store.use(scene);
+      expect(store.get(imageOf("PEER"))).toBeUndefined();
     });
 
     it("starts decoding the images of every shape, hidden ones too, so that they are ready when shown", () => {
@@ -159,6 +179,7 @@ describe("createImageStore", () => {
       const onLoad = vi.fn();
       const store = createImageStore(onLoad);
       store.get(imageOf("AAAA"));
+      store.use(sceneOf());
       store.use(sceneOf());
       FakeImage.made[0]?.settle.resolve();
       await flush();
