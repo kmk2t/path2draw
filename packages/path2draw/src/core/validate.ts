@@ -209,6 +209,12 @@ export function validateShape(input: unknown): Result<Shape> {
   return result(issues, input as Shape);
 }
 
+export const SCHEMA = 2;
+
+const SCENE_V1 = ["schema", "width", "height", "background", "shapes"];
+
+const SCENE_KEYS: Record<Scene["schema"], readonly string[]> = { 1: SCENE_V1, 2: SCENE_V1 };
+
 export function validateScene(input: unknown): Result<Scene> {
   const issues: Issue[] = [];
   if (!isObj(input)) {
@@ -217,10 +223,10 @@ export function validateScene(input: unknown): Result<Scene> {
       issues: [{ path: "", code: "invalid_type", message: "Scene must be an object" }],
     };
   }
-  rejectUnknown(input, ["schema", "width", "height", "background", "shapes"], "", issues);
-  if (input.schema !== 1) {
-    pushIssue(issues, "schema", "invalid_value", "schema must be 1");
-  }
+  const { schema } = input;
+  const keys = typeof schema === "number" ? SCENE_KEYS[schema as Scene["schema"]] : undefined;
+  if (keys) rejectUnknown(input, keys, "", issues);
+  else pushIssue(issues, "schema", "invalid_value", `schema must be 1 to ${SCHEMA}`);
   for (const k of ["width", "height"] as const) {
     checkNumVal(input[k], k, (n) => n > 0, "a finite number greater than 0", issues);
   }

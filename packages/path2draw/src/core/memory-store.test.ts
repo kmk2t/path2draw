@@ -33,14 +33,14 @@ function draw(store: ReturnType<typeof createSceneStore>, id: string): void {
 describe("createSceneStore", () => {
   it("starts empty from a size, with the background", () => {
     const scene = createSceneStore({ width: 40, height: 30, background: "#fff" }).getScene();
-    expect(scene).toEqual({ schema: 1, width: 40, height: 30, background: "#fff", shapes: {} });
+    expect(scene).toEqual({ schema: 2, width: 40, height: 30, background: "#fff", shapes: {} });
   });
 
   it("starts from a scene, and throws ValidationError for an invalid one", () => {
     const scene = createSceneStore({ width: 10, height: 10 }).getScene();
     expect(createSceneStore(scene).getScene()).toEqual(scene);
     expect(() => createSceneStore({ width: -1, height: 10 })).toThrow(validationError());
-    expect(() => createSceneStore({ ...scene, schema: 2 } as never)).toThrow(validationError());
+    expect(() => createSceneStore({ ...scene, schema: 3 } as never)).toThrow(validationError());
   });
 
   it("undoes and redoes one step at a time", () => {

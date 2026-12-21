@@ -155,7 +155,7 @@ describe("drawing.update({ z })", () => {
       style: { fillStyle: "#000" },
     });
     const data = {
-      schema: 1,
+      schema: 2,
       width: 800,
       height: 600,
       shapes: { a: shape("a", "V", 0), b: shape("b", "V", 20), c: shape("c", "a", 40) },
@@ -487,7 +487,7 @@ describe("saving the flags", () => {
       expect(shape.locked).toBeUndefined();
     }
     const out = JSON.parse(JSON.stringify(drawing)) as typeof fixture;
-    expect({ ...out, shapes: {} }).toEqual({ ...fixture, shapes: {} });
+    expect({ ...out, shapes: {} }).toEqual({ ...fixture, schema: 2, shapes: {} });
     expect(Object.keys(out.shapes).sort()).toEqual(Object.keys(fixture.shapes).sort());
     for (const [id, was] of Object.entries(fixture.shapes) as [string, Record<string, unknown>][]) {
       const now = (out.shapes as Record<string, Record<string, unknown>>)[id];

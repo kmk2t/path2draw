@@ -198,7 +198,7 @@ describe("drawing.toJSON", () => {
     const b = drawing.toJSON();
     expect(a).not.toBe(b);
     expect(a).toEqual(b);
-    expect(a.schema).toBe(1);
+    expect(a.schema).toBe(2);
     expect(JSON.parse(JSON.stringify(a))).toEqual(a);
 
     const inside = a as unknown as {
@@ -347,7 +347,7 @@ describe("data that is not a saved drawing", () => {
     ["an array", () => [good()], ""],
     ["a number", () => 1, ""],
     ["schema 0", () => ({ ...good(), schema: 0 }), "schema"],
-    ["a newer schema", () => ({ ...good(), schema: 2 }), "schema"],
+    ["a newer schema", () => ({ ...good(), schema: 3 }), "schema"],
     ["no schema", () => ({ ...good(), schema: undefined }), "schema"],
     ["a width of 0", () => ({ ...good(), width: 0 }), "width"],
     ["no shapes", () => ({ ...good(), shapes: undefined }), "shapes"],
@@ -449,7 +449,7 @@ describe("the schema 1 sample", () => {
     expect(drawing.toSVG().match(/<path /g)).toHaveLength(6);
     // The sample is the older form: its pen lines (type "stroke") are saved as path data now, the rest as it was
     const out = saved(drawing);
-    expect({ ...out, shapes: undefined }).toEqual({ ...fixture, shapes: undefined });
+    expect({ ...out, shapes: undefined }).toEqual({ ...fixture, schema: 2, shapes: undefined });
     for (const [id, was] of Object.entries(fixture.shapes)) {
       const now = out.shapes[id];
       if (was.type === "path") {
