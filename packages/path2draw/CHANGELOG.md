@@ -41,6 +41,15 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw`: a redraw draws only the shapes that reach into the view, so a drawing with many shapes redraws faster when it is zoomed in. The picture does not change. The box around what each shape draws (the line width and `transform` included) is worked out again only when the shape changes.
 - `drawing.toBlob` and the PNG of the drawing app: an image of more than 16,777,216 pixels, or more than 16,384 pixels on a side, is made smaller by lowering `scale` until it fits, where the browser would have failed to draw it. An image that fits is as before.
 
+### `drawing.update` adds shapes without ids, and returns their ids
+
+`path2draw`: `drawing.update` takes items without an `id` too (a `ShapeDraft`: `d`, `style` and the rest of the shape properties), and adds each as a new shape with an id the drawing makes, as for the shapes a tool draws. It now returns the ids of the shapes it wrote, in the order of the items (it returned nothing before): `update(shapes: readonly (ShapeUpdate | ShapeDraft)[]): string[]`.
+
+- Items with and without ids can be mixed in one call, which is one undo step with one `onChange`.
+- An item without an `id` needs `d`, as a new shape with an id does: without it, `update` throws a `TypeError` and writes nothing.
+- `ShapeUpdate` keeps its required `id`. Code that calls `update` today keeps working: an item without an `id` used to throw a `TypeError`, and now is added.
+- In a room, a shape added this way reaches the other members by its id, as any other shape does.
+
 ### Saved drawings are `schema: 2`
 
 `drawing.toJSON()` now writes `schema: 2`, also for a drawing loaded from data saved with `schema: 1`. Drawings saved with `schema: 1` are still read, as they were. Nothing else in the data changes in this step: the new kinds of data in this format come in the next changes of this version.
