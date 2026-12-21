@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.11] - 2026-12-21
+
 ### `draw` without a size is an infinite canvas (Breaking)
 
 `path2draw`: `draw(canvas)` without `width` and `height` now makes an infinite canvas instead of a sheet of the canvas's CSS size. With `width` and `height`, the drawing is a sheet of that size, as before.
