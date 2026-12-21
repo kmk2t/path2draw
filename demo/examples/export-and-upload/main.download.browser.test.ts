@@ -145,7 +145,7 @@ describe("the Download control of the app", () => {
   });
 
   it("downloads a PNG file named drawing.png with twice the pixels of the drawing", async () => {
-    const { app, drawOne, pick, downloads } = setup();
+    const { app, drawOne, pick, downloads } = setup({ width: 400, height: 300 });
     drawOne();
     const encoded = stubEncoder();
 

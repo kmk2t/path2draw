@@ -1536,6 +1536,11 @@ export interface Labels {
   readonly zoomOut: string;
   /** The name of the button that shows the zoom as a percentage and puts it back to 100%. */
   readonly resetZoom: string;
+  /**
+   * The name of the button that zooms and scrolls so that everything drawn is in view (the last
+   * button of the zoom bar of an app on an infinite canvas).
+   */
+  readonly fitAll: string;
   /** The title of the details while several shapes are selected. `{count}` is how many there are. */
   readonly shapesSelected: string;
   /**
@@ -1796,11 +1801,15 @@ export interface ExportedFile {
  *   it started.
  * - `]`, `[`: the selected shapes 1.1 times bigger, smaller (together, around the center of the
  *   selection). Each press is one step of Undo.
- * - Arrow keys (Shift: 10 times as far): the selected shapes move 1 unit, as one step of Undo;
+ * - Arrow keys (Shift: 10 times as far): the selected shapes move 1 unit (on an infinite canvas,
+ *   about 1 pixel of the view, in a power of two of units), as one step of Undo;
  *   with nothing selected, the view scrolls 50px while it is zoomed in or the paper is bigger
- *   than the room (otherwise the page scrolls). They stop at the edges of the paper.
+ *   than the room (otherwise the page scrolls). They stop at the edges of the paper. An infinite
+ *   canvas has no edges: the view scrolls any distance.
  * - PageUp, PageDown, Home, End: scroll vertically while the app shows part of a long or big
- *   drawing (see `fit` and `scrollBeyond`), as far as the top and the bottom of the paper.
+ *   drawing (see `fit` and `scrollBeyond`), as far as the top and the bottom of the paper. On an
+ *   infinite canvas, PageUp and PageDown scroll 90% of the view up and down without end, and Home
+ *   goes back to where the drawing starts (End does nothing).
  *
  * The keys do nothing while a text field, a select or an editable element has the focus, and
  * while {@link DrawingApp.disabled} is true. The arrow keys and Enter work while the focus is on
@@ -1973,11 +1982,14 @@ export interface DrawingAppOptions {
    * is narrower than 640px): **−**, the zoom and **+**. Pressing the zoom puts the view back
    * where it starts: 100%, with the paper where it was, also when only the paper was moved; the
    * `0` key does the same. Each press of **−** and **+** is 1.25 times, around the middle of the
-   * view; the zoom goes from 100% to 800%. The zoom and the place of the paper are only the view:
+   * view; the zoom goes from 100% to 800% (from 10% on an infinite canvas, where a fourth button
+   * after **+** zooms and scrolls so that everything drawn is in view, or goes back to the start
+   * when nothing is drawn). The zoom and the place of the paper are only the view:
    * they are not saved, not exported and not an undo step. The gestures are those of
    * {@link zoomGestures}, and screen readers hear the zoom (`aria-live`). The scroll bars and the
    * page keys of `fit` and `scrollBeyond` work with `zoom: false` too; the wheel and two fingers
-   * come with `zoom`.
+   * come with `zoom`. An infinite canvas has no scroll bars, so with `zoom: false` it keeps the
+   * gestures (they are the only way to move it by pointer) and loses the bar and the zoom keys.
    */
   zoom?: boolean;
   /**
@@ -2089,13 +2101,16 @@ export interface DrawingAppOptions {
   /** The name of the exported file, without the extension. The default is `"drawing"`. */
   fileName?: string;
   /**
-   * The width of a new drawing, in drawing units. The default is the width the canvas has room
-   * for, or the width of `backgroundImage`.
+   * The width of a new drawing, in drawing units: a sheet of paper. Without `width` and
+   * `height` (and without `backgroundImage`, whose picture gives the size), the app is an
+   * infinite canvas (see {@link mountDrawingApp}). With only one of them, the other is the size the
+   * canvas has room for. A drawing from `data` or `storageKey` keeps the kind and the size it was
+   * saved with.
    */
   width?: number;
   /**
-   * The height of a new drawing, in drawing units. The default is the height the canvas has room
-   * for, or the height of `backgroundImage`.
+   * The height of a new drawing, in drawing units: a sheet of paper, as `width`. Without
+   * `width` and `height`, the app is an infinite canvas.
    */
   height?: number;
   /**
@@ -2139,6 +2154,10 @@ export interface DrawingAppOptions {
    * is put back where it starts when the room changes size. The scroll bar and the page keys
    * work with `zoom: false` too. `app.drawing.view.fit` is `{ width }` for every fit: the number of
    * drawing units the room shows across at 100%.
+   *
+   * It needs a paper: on an infinite canvas (an app without `width`, `height` and
+   * `backgroundImage`, or one that opens a drawing saved as an infinite canvas), giving it is a
+   * `RangeError`.
    */
   fit?: "contain" | "width" | "auto";
   /**
@@ -2154,6 +2173,8 @@ export interface DrawingAppOptions {
    * fingers on the canvas; one finger on the canvas draws. With the canvas or app focused, the arrow
    * keys with no shape selected, PageUp, PageDown, Home and End scroll vertically. The bars and
    * page keys also work with `zoom: false`, and Tab can focus the canvas for keyboard scrolling.
+   *
+   * It needs a paper: on an infinite canvas, giving it is a `RangeError`.
    */
   scrollBeyond?: {
     /** The width of the reference size, in drawing units (a finite number greater than zero) */
@@ -2259,7 +2280,19 @@ export interface DrawingApp {
  *
  * The canvas fills the room it has, and the paper keeps the aspect ratio of the drawing in the
  * middle of it, on a desk of another color; see `zoom` for how the paper moves. "Draw here" shows
- * while the drawing is empty. The app keeps clear of the notch of a phone on its sides and at the bottom
+ * while the drawing is empty.
+ *
+ * Paper or infinite canvas. With `width` or `height`, or with a `backgroundImage`, the drawing is
+ * a sheet of paper, as above. Without them, it is an infinite canvas: the canvas is the whole
+ * room, with no edges and no scroll bars, and it scrolls in every direction (the wheel, with Shift
+ * sideways, two fingers, dragging with the middle button or with Space, and the keys), also left
+ * of and above where it started. Faint dots every 24 CSS pixels (their spacing doubles or halves
+ * with the zoom) show that the view moves; they are not in the exports. The zoom goes from 10% to
+ * 800%, and a button after **+**, named "Fit everything drawn", zooms and scrolls so that
+ * everything drawn is in view. Downloads are the size of what is drawn, with a margin (see
+ * {@link Drawing.toSVG}). A drawing saved under `storageKey`, or given as `data`, opens in the
+ * kind it was saved in. `fit` and `scrollBeyond` need a paper: on an infinite canvas they are a
+ * `RangeError`. The app keeps clear of the notch of a phone on its sides and at the bottom
  * (`env(safe-area-inset-*)`); a page that reaches under the notch (`viewport-fit=cover`) keeps
  * clear of it at the top itself.
  *

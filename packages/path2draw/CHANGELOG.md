@@ -20,9 +20,21 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/agent`: on an infinite canvas, `path2draw_read_drawing` gives `infinite: true` and the part in view (`x`, `y`, `width`, `height`).
 - The example page [Infinite canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) shows it.
 
-**Breaking:** code that calls `draw` without `width` and `height` gets an infinite canvas. To keep the sheet of before, pass the size you want: `draw(canvas, { width: 800, height: 600 })` (before, the size was the CSS size of the canvas when it was attached). Only one of `width` and `height` is now a `RangeError`, where before the other side was the canvas's. A canvas with no CSS size no longer makes `draw` throw a `TypeError`. Drawings saved before all have a size, and open as sheets, as before. The drawing app still makes a sheet in this step.
+**Breaking:** code that calls `draw` without `width` and `height` gets an infinite canvas. To keep the sheet of before, pass the size you want: `draw(canvas, { width: 800, height: 600 })` (before, the size was the CSS size of the canvas when it was attached). Only one of `width` and `height` is now a `RangeError`, where before the other side was the canvas's. A canvas with no CSS size no longer makes `draw` throw a `TypeError`. Drawings saved before all have a size, and open as sheets, as before.
 
 **Note:** an infinite canvas is saved as `schema: 2` data (see "Saved drawings are `schema: 2`" below), which 0.0.10 and earlier do not read.
+
+### The drawing app is an infinite canvas without a size (Breaking)
+
+`path2draw/ui`: `mountDrawingApp` and `openDrawingAppDialog` without `width`, `height` and `backgroundImage` now make an infinite canvas instead of a sheet of the size of the room. With `width`, `height` or `backgroundImage`, the app is a sheet, as before. A drawing from `storageKey` or `data` opens in the kind it was saved in.
+
+- The background is faint dots every 24 CSS pixels that move with the drawing and space out or close in with the zoom. They are not in the PNG or the SVG.
+- The zoom goes from 10% to 800%. A fourth button after **+** (`Labels.fitAll`) zooms and scrolls so that everything drawn is in view, or goes back to the start when nothing is drawn.
+- There are no scroll bars: the wheel, two fingers, a drag with the middle button or Space, and the keys move the view. PageUp and PageDown scroll by a page, Home goes back to the start, and the arrow keys move the selected shapes by a step that follows the zoom.
+- The small pictures in the layers show the box around what is drawn. The PNG and the SVG are the drawn part (the same box as `toBlob` and `toSVG`).
+- `fit` and `scrollBeyond` need a sheet, and are a `RangeError` without a size.
+
+**Breaking:** an app mounted without a size gets an infinite canvas. To keep the sheet of before, pass `width` and `height`. With `zoom: false`, an infinite canvas keeps the gestures that move it, as it has no scroll bars.
 
 ### Faster redraws, and a limit on the size of a PNG
 

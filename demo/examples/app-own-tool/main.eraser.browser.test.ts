@@ -27,7 +27,8 @@ describe("the page app-own-tool", () => {
     openPage(html);
     await import("./main.ts");
     const canvas = appCanvas();
-    const stock = setup();
+    await frames();
+    const stock = setup({ width: 800, height: 500 });
     await lineAcross(canvas);
     await lineAcross(stock.canvas);
     expect(isDarkAtMiddle(canvas)).toBe(true);

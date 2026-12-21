@@ -69,8 +69,8 @@ describe("the zoom bar", () => {
     expect(status()).toBe("100%");
   });
 
-  it("follows a zoom that the page sets, and stops at 1 and 8", () => {
-    const { app, zoomButton } = setup();
+  it("follows a zoom that the page sets, and a sheet stops at 1 and 8", () => {
+    const { app, zoomButton } = setup({ width: 800, height: 500 });
     app.drawing.changeCanvas({ zoom: 2 });
     expect(zoomButton("Reset zoom")?.dataset.zoom).toBe("200%");
     for (let i = 0; i < 20; i++) click(zoomButton("Zoom in"));
@@ -116,7 +116,7 @@ describe("the zoom bar", () => {
   });
 
   it("has no bar, no zoom keys and no gestures with zoom: false", () => {
-    const { app, root, canvas, keyOn } = setup({ zoom: false });
+    const { app, root, canvas, keyOn } = setup({ zoom: false, width: 800, height: 500 });
     expect(root.querySelector(".p2d-zoom")).toBeNull();
     expect(keyOn(root, "+").defaultPrevented).toBe(false);
     wheel(canvas);

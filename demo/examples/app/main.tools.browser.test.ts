@@ -20,7 +20,7 @@ describe("the line tool of the app", () => {
     const container = document.createElement("div");
     container.style.cssText = "position:fixed;left:0;top:0;width:1000px;height:600px";
     document.body.append(container);
-    const app = mountDrawingApp(container, { tools: tools as never });
+    const app = mountDrawingApp(container, { tools: tools as never, width: 800, height: 500 });
     later(() => {
       app.destroy();
       container.remove();
@@ -172,7 +172,7 @@ describe("an ellipse and a rounded rectangle with the other tools", () => {
   const theAppFitsTheRoomThatTheFirstRowOfTheListMadeNarrower = frames;
 
   async function mount(shapeKey: KeyboardEventInit) {
-    const { app, canvas } = setup();
+    const { app, canvas } = setup({ width: 800, height: 500 });
     const { width, height } = app.drawing;
     const at = ([x, y]: readonly [number, number]): [number, number] => [x / width, y / height];
     const drag = (points: readonly [number, number][]) => {

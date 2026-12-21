@@ -293,7 +293,7 @@ describe("the app while a tool is pressed", () => {
 
   it("tells onChange(data) nothing new for a press that is cancelled", async () => {
     const onChange = vi.fn();
-    const { app, canvas } = setup({ onChange });
+    const { app, canvas } = setup({ onChange, width: 800, height: 500 });
     drawLine(canvas);
     const saved = app.drawing.toJSON();
     onChange.mockClear();

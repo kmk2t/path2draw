@@ -265,13 +265,14 @@
                       "../pointer/**",
                       "!../pointer/shape-d.ts",
                       "!../pointer/shape-data.ts",
+                      "!../core/drawn-bounds.ts",
                       "../agent/**",
                       "../agent.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
                     ],
-                    "message": "src/ui/drawn.ts reads of the inside of path2draw only the form a shape is drawn in (../pointer/shape-d.ts, ../pointer/shape-data.ts); the rest of path2draw/ui uses only the main entry"
+                    "message": "src/ui/drawn.ts reads of the inside of path2draw only the form a shape is drawn in (../pointer/shape-d.ts, ../pointer/shape-data.ts) and the box of what is drawn (../core/drawn-bounds.ts); the rest of path2draw/ui uses only the main entry"
                   }
                 ]
               }

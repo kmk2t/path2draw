@@ -150,6 +150,7 @@ path2draw/ui:Labels.fill property readonly: string
 path2draw/ui:Labels.fillEvenodd property readonly: string
 path2draw/ui:Labels.fillNonzero property readonly: string
 path2draw/ui:Labels.fillRule property readonly: string
+path2draw/ui:Labels.fitAll property readonly: string
 path2draw/ui:Labels.green property readonly: string
 path2draw/ui:Labels.hide property readonly: string
 path2draw/ui:Labels.history property readonly: string
