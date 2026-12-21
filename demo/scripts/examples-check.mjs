@@ -305,18 +305,21 @@ const dialogOpen = (page) =>
   );
 const dialogClosed = (page) =>
   until(page, "the dialog closing", (selector) => !document.querySelector(selector), DIALOG);
+// The dots behind an infinite canvas are half gray on white: red 191 where a dot covers a whole
+// pixel (WebKit draws the canvas at 2× on a phone), lighter at its edges. A stroke is darker
+const INK_IS_DARKER_THAN = 150;
 const inked = (page) =>
   page
     .locator(CANVAS)
     .first()
-    .evaluate((canvas) => {
+    .evaluate((canvas, darkerThan) => {
       const copy = new OffscreenCanvas(canvas.width, canvas.height);
       const ctx = copy.getContext("2d", { willReadFrequently: true });
       ctx.drawImage(canvas, 0, 0);
       const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      for (let i = 0; i < data.length; i += 4) if (data[i] < 200) return true;
+      for (let i = 0; i < data.length; i += 4) if (data[i] < darkerThan) return true;
       return false;
-    });
+    }, INK_IS_DARKER_THAN);
 const previewSrc = (page) => page.locator("#preview").getAttribute("src");
 
 async function checkDialogPage(page, size) {

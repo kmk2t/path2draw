@@ -88,7 +88,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ### Saved drawings are `schema: 2`
 
-`drawing.toJSON()` now writes `schema: 2`, also for a drawing loaded from data saved with `schema: 1`. Drawings saved with `schema: 1` are still read, as they were. Nothing else in the data changes in this step: the new kinds of data in this format come in the next changes of this version.
+`drawing.toJSON()` now writes `schema: 2`, also for a drawing loaded from data saved with `schema: 1`. Drawings saved with `schema: 1` are still read, as they were. The new kinds of data in this format are the infinite canvas (`infinite: true`) and the text shapes (`text`), above. A drawing of a sheet without text is the same data as before, but for `schema`.
 
 **Note:** 0.0.10 and earlier do not read `schema: 2` data: `draw` throws a `ValidationError` (`unsupported_schema`). In a room, a member on 0.0.10 or earlier does not receive the shapes that only `schema: 2` holds. Update every page that reads the saved drawings, and every member of a room, before you save with this version.
 

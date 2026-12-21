@@ -5,6 +5,7 @@ import { frames } from "../../testing/page.ts";
 const COLUMNS = 20;
 const ROWS = 15;
 const GAP = 40;
+const EDGE_SMOOTHING = 64;
 
 /** A grid of 300 squares of 20 units, 40 apart, on a drawing of 800 × 600 shown at one CSS pixel per unit. */
 function gridDrawing() {
@@ -104,8 +105,18 @@ describe("a redraw draws only the shapes in view", () => {
       (c.getContext("2d") as CanvasRenderingContext2D).getImageData(0, 0, c.width, c.height).data;
     const seen = read(canvas);
     const expected = read(part);
+    // The edges may be smoothed a little differently (WebKit and Firefox on macOS draw the large
+    // canvas of toBlob otherwise: up to about 40 of 255 on a channel); a shape left out is a
+    // difference of 200 or more (red #c00 or blue #00c on white)
     let different = 0;
-    for (let i = 0; i < seen.length; i++) if (seen[i] !== expected[i]) different++;
+    for (let p = 0; p < seen.length; p += 4) {
+      for (let c = 0; c < 4; c++) {
+        if (Math.abs((seen[p + c] ?? 0) - (expected[p + c] ?? 0)) > EDGE_SMOOTHING) {
+          different++;
+          break;
+        }
+      }
+    }
     expect(different).toBe(0);
     expect(seen.some((value, i) => i % 4 === 0 && value < 255)).toBe(true);
   });
