@@ -49,6 +49,8 @@ export interface ShapeState {
   readonly bounds: Bounds | null;
   readonly style: PathStyle;
   readonly text?: ShapeText;
+  /** The size of an image shape; its picture is not given, only that it is there */
+  readonly image?: { readonly width: number; readonly height: number };
   readonly hidden?: true;
   readonly locked?: true;
   readonly d?: string;
@@ -90,12 +92,13 @@ export function drawingState(drawing: Drawing, options: StateOptions = {}): Draw
     const bounds = boundsOf(shape);
     if (bounds && !shape.hidden) visible = union(visible, bounds);
     if (wanted && !wanted.has(shape.id)) continue;
-    const { id, style, hidden, locked, d, transform, text } = shape;
+    const { id, style, hidden, locked, d, transform, text, image } = shape;
     shapes.push({
       id,
       bounds: rounded(bounds),
       style,
       ...(text && { text }),
+      ...(image && { image: { width: image.width, height: image.height } }),
       ...(hidden && { hidden }),
       ...(locked && { locked }),
       ...(withPathData && { d, ...(transform && { transform }) }),
@@ -183,6 +186,22 @@ export const STATE_SCHEMA = {
             required: ["value", "size", "family"],
             description:
               "Present on a text shape: its words, drawn in style.fillStyle. Its bounds and d are the box of the text",
+          },
+          image: {
+            type: "object",
+            properties: {
+              width: {
+                type: "number",
+                description: "The width of the picture, before the transform",
+              },
+              height: {
+                type: "number",
+                description: "The height of the picture, before the transform",
+              },
+            },
+            required: ["width", "height"],
+            description:
+              "Present on an image shape: a placed picture. Its bounds and d are the box it fills; the picture itself is not given",
           },
           hidden: { type: "boolean", description: "Present and true while the shape is hidden" },
           locked: {

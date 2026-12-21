@@ -1,4 +1,5 @@
 import { type Bounds, commandsBounds } from "./bounds.ts";
+import { imageOf } from "./image.ts";
 import { applyToPoint, IDENTITY } from "./matrix.ts";
 import { parsePathData } from "./parse.ts";
 import { strokeToPathData } from "./stroke.ts";
@@ -18,7 +19,7 @@ function work(shape: Shape): Bounds | null {
     parsePathData(shape.type === "path" ? shape.d : strokeToPathData(shape)).commands,
   );
   if (!box) return null;
-  const reach = stroke ? strokeReach(stroke) : 0;
+  const reach = stroke && !imageOf(shape) ? strokeReach(stroke) : 0;
   const matrix = shape.transform ?? IDENTITY;
   const [a, b, c, d] = matrix;
   // The box around the box (the line width added) turned by the matrix: from its middle and half the sides
@@ -62,7 +63,7 @@ export function exportBox(scene: Scene): Bounds {
   let bottom = Number.NEGATIVE_INFINITY;
   for (const shape of Object.values(scene.shapes)) {
     const { fill, stroke } = resolveStyle(shape.style);
-    const box = !shape.hidden && (fill || stroke) && drawnBounds(shape);
+    const box = !shape.hidden && (fill || stroke || imageOf(shape)) && drawnBounds(shape);
     if (!box) continue;
     left = Math.min(left, box.x);
     top = Math.min(top, box.y);

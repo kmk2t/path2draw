@@ -1,5 +1,6 @@
 import type { Bounds } from "../core/bounds.ts";
 import { drawnBounds, overlaps } from "../core/drawn-bounds.ts";
+import { imageOf } from "../core/image.ts";
 import { IDENTITY } from "../core/matrix.ts";
 import { sortedShapes } from "../core/patch.ts";
 import { traceStroke } from "../core/stroke.ts";
@@ -7,10 +8,12 @@ import { resolveStyle } from "../core/style.ts";
 import { baselineOf, textLines } from "../core/text.ts";
 import { tracePath } from "../core/trace-path.ts";
 import type { Scene, Shape, ShapeText } from "../core/types.ts";
+import type { ImageStore } from "./images.ts";
 
 export interface DrawSceneOptions {
   /** Storage for each shape's Path2D. The Path2D of the same shape (the same object) is not rebuilt (used only when `Path2D` is available) */
   cache?: { get(shape: Shape): Path2D | undefined; set(shape: Shape, path: Path2D): unknown };
+  images?: Pick<ImageStore, "get">;
 }
 
 /** Turns one shape into a standard `Path2D`. */
@@ -74,14 +77,25 @@ export function fillTextLines(ctx: Context, { value, size, family }: Readonly<Sh
 
 // paintShapes (room/paint.ts) draws the shapes others are editing the same way: change both together
 export function drawShapes(ctx: Context, scene: Scene, options: DrawShapesOptions = {}): void {
-  const { cache, view } = options;
+  const { cache, view, images } = options;
   const hasPath2D = typeof globalThis.Path2D === "function";
   for (const shape of sortedShapes(scene)) {
     const { fill, stroke, alpha } = resolveStyle(shape.style);
     const text = shape.type === "path" && shape.text;
-    if ((!fill && (text || !stroke)) || shape.hidden) continue;
+    const image = imageOf(shape);
+    if (shape.hidden || (!image && !fill && (text || !stroke))) continue;
     const drawn = view && drawnBounds(shape);
     if (view && drawn && !overlaps(drawn, view)) continue;
+    if (image) {
+      const element = images?.get(image);
+      if (!element) continue;
+      ctx.save();
+      ctx.transform(...(shape.transform ?? IDENTITY));
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(element, 0, 0, image.width, image.height);
+      ctx.restore();
+      continue;
+    }
     let path: Path2D | undefined;
     if (hasPath2D && !text) {
       path = cache?.get(shape);

@@ -67,6 +67,7 @@ import { … } from "path2draw";
 | [`ShapeChanges`](#shapechanges) | Shapes by id, to carry changes between copies of a drawing. |
 | [`ShapeData`](#shapedata) | One shape, as plain JSON. |
 | [`ShapeDraft`](#shapedraft) | A shape with no `id`. |
+| [`ShapeImage`](#shapeimage) | The picture of an image shape ([`ShapeData.image`](#shapedata)), kept in the shape as a `data:` URL, so that the saved drawing, `toSVG` and `toBlob` need no file or request of their own. |
 | [`ShapeProps`](#shapeprops) | The properties of a [`ShapeData`](#shapedata) that [`Drawing.update`](#drawingupdate) writes. |
 | [`ShapeSelection`](#shapeselection) | What is selected, for the parts of a UI that show or act on the selection. |
 | [`ShapeText`](#shapetext) | The words of a text shape ([`ShapeData.text`](#shapedata)). |
@@ -213,6 +214,7 @@ point, or drag the shape to move all of it. Each drag is one undo step, written 
  the shorter side and at least 1, so the shape stays a rounded rectangle.
 - Any other shape with an arc in it (an ellipse turned, a single arc, corners of different radii)
  has no handles. It can be moved.
+- An image ([`ShapeImage`](#shapeimage)) has no handles either: it is moved, and two fingers resize it.
 - A text ([`ShapeText`](#shapetext)) has no handles: it is moved, and two fingers resize it. A double
  click or a double tap on it (two presses within 350 ms and 12 CSS pixels, 24 for touch, on the
  same text, selected before or not) opens the same text field as [`textTool`](#texttool) over it, with
@@ -280,7 +282,8 @@ from [`shapeTool`](#shapetool), a polyline, or a Bézier curve you added):
  left as it is (without `part`, the eraser removes it). A fill that covers nothing (a dot or a
  straight line, all of whose points are on one line) does not count: such a line is cut like a
  line without a fill.
-- A text ([`ShapeText`](#shapetext)) is not a line: it is removed whole, as without `part`.
+- A text ([`ShapeText`](#shapetext)) and an image ([`ShapeImage`](#shapeimage)) are not lines: each is removed
+ whole, as without `part`.
 - One drag is one undo step, and `undo()` brings back the one shape.
 - A dashed line starts its dashes again at each cut.
 
@@ -1584,7 +1587,7 @@ name), [`ShapeSelection.shapes`](#shapeselection) (the selected ones) and [`Draw
 ones that changed), and write it with [`Drawing.update`](#drawingupdate). It holds what the saved data holds
 for a shape, so it can be saved or sent as it is. Every shape is SVG path data (a pen line too,
 once the pen is lifted), so no property says what kind of shape it is; a text shape also has
-`text`, and its path data is its box. The object is frozen, and
+`text` and an image shape `image`, and the path data of each is its box. The object is frozen, and
 stays the same object until the shape changes, so `===` tells what changed.
 
 | Member | Type | |
@@ -1592,6 +1595,7 @@ stays the same object until the shape changes, so `===` tells what changed.
 | `d` | `string` | The SVG path data, before `transform` (a move or a resize is not in its numbers). `new Path2D(d)` draws or hit-tests it on a context of your own, after `transform` |
 | `hidden?` | `true` | `true` while the shape is hidden: not drawn, exported, hit or selected. Never `false` |
 | `id` | `string` | The id of the shape: what [`Drawing.update`](#drawingupdate), [`Drawing.remove`](#drawingremove), [`Drawing.getByIds`](#drawinggetbyids) and [`Drawing.select`](#drawingselect) take. You choose it when you add a shape with [`Drawing.update`](#drawingupdate) (`crypto.randomUUID()` fits); a tool's shape gets one the drawing makes. It stays the same while the shape is in the drawing, whatever changes, also through `undo()` and `redo()`. 1 to 64 letters, digits, `_` or `-` |
+| `image?` | `ShapeImage` | The picture of an image shape; left out for every other shape. An image shape is drawn as the picture stretched to its box, and `d` is that box (`M0 0H<width>V<height>H0Z`), which is what is hit, selected and moved. See [`ShapeImage`](#shapeimage) |
 | `locked?` | `true` | `true` while the shape is locked: drawn and exported, but not hit or selected. Never `false` |
 | `style` | `PathStyle` | How the shape is painted |
 | `text?` | `ShapeText` | The words of a text shape; left out for every other shape. A text shape is drawn as its words, in `style.fillStyle`, and `d` is its box (`M0 0H<width>V<height>H0Z`), which is what is hit, selected and moved. See [`ShapeText`](#shapetext) |
@@ -1611,6 +1615,33 @@ and an item of [`Drawing.update`](#drawingupdate) that adds a new shape with an 
 | --- | --- | --- |
 | `d` | `string \| ((path: CanvasPath) => void)` | The path data to draw, or a function that draws it (see [`ShapeProps.d`](#shapeprops)) |
 
+### `ShapeImage`
+
+```ts
+interface ShapeImage { … }
+```
+
+The picture of an image shape ([`ShapeData.image`](#shapedata)), kept in the shape as a `data:` URL, so
+that the saved drawing, `toSVG` and `toBlob` need no file or request of their own.
+
+`src` is a base64 `data:` URL of a PNG, JPEG, WebP or GIF (`data:image/png;base64,…`); an SVG
+image, a URL that is fetched, and any other value are refused with a `ValidationError`, so that
+a drawing never loads anything over the network. `width` and `height` are the size, in the
+units of the shape (before `transform`), of the box the picture is stretched to: whoever writes
+the image also writes its box as `d` (`M0 0H<width>V<height>H0Z`). An image has no fill and no
+outline: `fillStyle` and `strokeStyle` are not drawn, and `globalAlpha` is its opacity. A shape
+is a text or an image, not both. [`Drawing.toSVG`](#drawingtosvg) writes it as an `<image>`,
+[`Drawing.toBlob`](#drawingtoblob) waits until it is decoded and draws it as the canvas does (a picture
+that cannot be decoded is left out, and the export goes on). The erasers remove an image
+whole. A large picture makes the saved drawing large: it is in `toJSON()` once as text, about a
+third larger than the file.
+
+| Member | Type | |
+| --- | --- | --- |
+| `height` | `number` | The height of the box the picture is stretched to, in the units of the shape; a finite number greater than 0 |
+| `src` | `string` | A base64 `data:` URL of a PNG, JPEG, WebP or GIF picture |
+| `width` | `number` | The width of the box the picture is stretched to, in the units of the shape; a finite number greater than 0 |
+
 ### `ShapeProps`
 
 ```ts
@@ -1625,6 +1656,7 @@ write than the one a [`ShapeData`](#shapedata) has.
 | --- | --- | --- |
 | `d?` | `string \| ((path: CanvasPath) => void)` | New path data, before `transform` (the shape keeps its transform unless the item gives one too). Or a function that draws on the `CanvasPath` it is given (`moveTo`, `arc`, `bezierCurveTo`, …), called once: the shape gets the path data of what it drew. Not a `Path2D` |
 | `hidden?` | `boolean` | Hide (`true`) or show (`false`) the shape |
+| `image?` | `ShapeImage` | The picture of an image shape, all three properties: they replace the image the shape has. Give its box as `d` with it, when its size changes ([`ShapeImage`](#shapeimage)) |
 | `locked?` | `boolean` | Lock (`true`) or unlock (`false`) the shape |
 | `style?` | `PathStyle` | Laid over the current style: the properties named are replaced, the others stay, and one set to `undefined` is removed |
 | `text?` | `ShapeText` | The words of a text shape, all three properties: they replace the text the shape has. Give its box as `d` with it, when the words or the size change ([`ShapeText`](#shapetext)) |

@@ -239,3 +239,68 @@ describe("renderToSVG of an infinite canvas", () => {
     expect(svg).toContain('viewBox="84 184 42 42"');
   });
 });
+
+describe("renderToSVG of an image", () => {
+  const base: Scene = { schema: 2, width: 100, height: 100, shapes: {} };
+  const src = "data:image/png;base64,AAAA";
+  const imageScene = (shape: Partial<Shape> = {}, image: object = {}): Scene => ({
+    ...base,
+    shapes: {
+      i: {
+        type: "path",
+        id: "i",
+        z: "V",
+        d: "M0 0H40V30H0Z",
+        style: {},
+        image: { src, width: 40, height: 30, ...image },
+        ...shape,
+      } as Shape,
+    },
+  });
+  const body = (svg: string) => svg.replace(/^<svg [^>]*>|<\/svg>$/g, "");
+
+  it("is an <image> with the data: URL, as large as its box, stretched to it", () => {
+    expect(body(renderToSVG(imageScene()))).toBe(
+      `<image href="${src}" x="0" y="0" width="40" height="30" preserveAspectRatio="none"/>`,
+    );
+  });
+
+  it("writes the transform and the opacity, and no outline or fill", () => {
+    const svg = renderToSVG(
+      imageScene({
+        transform: [2, 0, 0, 2, 5, 6],
+        style: { globalAlpha: 0.5, strokeStyle: "#f00", fillStyle: "#0f0", lineWidth: 4 },
+      }),
+    );
+    expect(body(svg)).toBe(
+      `<image transform="matrix(2 0 0 2 5 6)" href="${src}" x="0" y="0" width="40" height="30" preserveAspectRatio="none" opacity="0.5"/>`,
+    );
+  });
+
+  it("escapes the values it writes", () => {
+    const svg = renderToSVG(imageScene({}, { src: 'data:image/png;base64,A"><script>' }));
+    expect(svg).not.toContain("<script");
+    expect(svg).toContain('href="data:image/png;base64,A&#34;&#62;&#60;script&#62;"');
+  });
+
+  it("writes nothing for a hidden image, and goes in the order of z with the other shapes", () => {
+    expect(body(renderToSVG(imageScene({ hidden: true })))).toBe("");
+    const scene = imageScene({ z: "M" });
+    scene.shapes.a = { type: "path", id: "a", z: "A", d: "M1 1", style: { fillStyle: "#1" } };
+    scene.shapes.b = { type: "path", id: "b", z: "Z", d: "M2 2", style: { fillStyle: "#2" } };
+    expect(body(renderToSVG(scene)).match(/<(path|image) /g)).toEqual([
+      "<path ",
+      "<image ",
+      "<path ",
+    ]);
+  });
+
+  it("counts in the box of an infinite canvas, with its margin", () => {
+    const scene: Scene = {
+      ...imageScene({ transform: [1, 0, 0, 1, -100, 50] }),
+      width: Number.POSITIVE_INFINITY,
+      height: Number.POSITIVE_INFINITY,
+    };
+    expect(renderToSVG(scene)).toContain('viewBox="-116 34 72 62"');
+  });
+});

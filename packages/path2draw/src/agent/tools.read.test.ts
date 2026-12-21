@@ -90,6 +90,31 @@ describe("path2draw_read_drawing", () => {
     expect(Object.isFrozen(shapes[0]?.text)).toBe(false);
   });
 
+  it("gives the box of an image shape as its bounds and its size, and never its data", () => {
+    const src = "data:image/png;base64,AAAA";
+    drawing.update([
+      {
+        id: "i",
+        d: "M0 0H40V30H0Z",
+        style: {},
+        image: { src, width: 40, height: 30 },
+        transform: [2, 0, 0, 2, 10, 10],
+      },
+    ]);
+    const result = read(drawing, { includePathData: true });
+    expect(result.shapes).toEqual([
+      {
+        id: "i",
+        bounds: { x: 10, y: 10, width: 80, height: 60 },
+        style: {},
+        image: { width: 40, height: 30 },
+        d: "M0 0H40V30H0Z",
+        transform: [2, 0, 0, 2, 10, 10],
+      },
+    ]);
+    expect(JSON.stringify(result)).not.toContain(src);
+  });
+
   it("lists the shapes from the bottom of the stack to the top", () => {
     drawing.update([
       { id: "a", d: RECT, style: stroke },

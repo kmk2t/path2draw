@@ -133,6 +133,61 @@ describe("renderToBlob", () => {
     expect(sizes).toEqual([[1, 1]]);
   });
 
+  it("waits for the images to be decoded, and draws them", async () => {
+    const drawn: unknown[][] = [];
+    const decoded: unknown[] = [];
+    const sizes: unknown[] = [];
+    vi.stubGlobal(
+      "Image",
+      class {
+        src = "";
+        constructor() {
+          decoded.push(this);
+        }
+        decode() {
+          return new Promise<void>((resolve) => setTimeout(resolve, 5));
+        }
+      },
+    );
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (target, key) =>
+        key === "drawImage"
+          ? (...args: unknown[]) => drawn.push(args)
+          : (target[key as string] ?? (() => undefined)),
+      set: (target, key, value) => Reflect.set(target, key, value),
+    });
+    vi.stubGlobal(
+      "OffscreenCanvas",
+      class {
+        constructor(width: number, height: number) {
+          sizes.push([width, height]);
+        }
+        getContext() {
+          return ctx;
+        }
+        convertToBlob() {
+          return Promise.resolve(new Blob());
+        }
+      },
+    );
+    const withImage: Scene = {
+      ...scene(100, 100),
+      shapes: {
+        i: {
+          type: "path",
+          id: "i",
+          z: "a",
+          d: "M0 0H40V30H0Z",
+          style: {},
+          image: { src: "data:image/png;base64,AAAA", width: 40, height: 30 },
+        },
+      },
+    };
+    await renderToBlob(withImage);
+    expect(drawn).toEqual([[decoded[0], 0, 0, 40, 30]]);
+    expect(sizes).toEqual([[100, 100]]);
+  });
+
   it("still rejects a scale that is not a positive finite number", async () => {
     stubOffscreen();
     await expect(renderToBlob(scene(10, 10), { scale: 0 })).rejects.toThrow(RangeError);

@@ -458,9 +458,9 @@ function nearestSegment(
   return nearest;
 }
 
-function handlesOf(shape: Shape, unitsPerCssPx: number): Handles | null {
+export function handlesOf(shape: Shape, unitsPerCssPx: number): Handles | null {
   const collapsedByItsTransform = !invert(shape.transform ?? IDENTITY);
-  if (collapsedByItsTransform || shape.type !== "path" || shape.text) return null;
+  if (collapsedByItsTransform || shape.type !== "path" || shape.text || shape.image) return null;
   return pathHandles(shape, unitsPerCssPx);
 }
 
