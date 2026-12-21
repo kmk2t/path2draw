@@ -1,3 +1,5 @@
+import type { Bounds } from "../core/bounds.ts";
+import { drawnBounds, overlaps } from "../core/drawn-bounds.ts";
 import { IDENTITY } from "../core/matrix.ts";
 import { sortedShapes } from "../core/patch.ts";
 import { traceStroke } from "../core/stroke.ts";
@@ -49,13 +51,20 @@ export function clearScene(ctx: Context, scene: Scene): void {
   ctx.restore();
 }
 
+interface DrawShapesOptions extends DrawSceneOptions {
+  /** In drawing units. The shapes whose drawn box (`drawnBounds`) is outside of it are not drawn */
+  view?: Bounds;
+}
+
 // paintShapes (room/paint.ts) draws the shapes others are editing the same way: change both together
-export function drawShapes(ctx: Context, scene: Scene, options: DrawSceneOptions = {}): void {
-  const { cache } = options;
+export function drawShapes(ctx: Context, scene: Scene, options: DrawShapesOptions = {}): void {
+  const { cache, view } = options;
   const hasPath2D = typeof globalThis.Path2D === "function";
   for (const shape of sortedShapes(scene)) {
     const { fill, stroke, alpha } = resolveStyle(shape.style);
     if ((!fill && !stroke) || shape.hidden) continue;
+    const drawn = view && drawnBounds(shape);
+    if (view && drawn && !overlaps(drawn, view)) continue;
     let path: Path2D | undefined;
     if (hasPath2D) {
       path = cache?.get(shape);

@@ -339,7 +339,7 @@ What [`openDrawingAppDialog`](#opendrawingappdialog) resolves with after "Done".
 | --- | --- | --- |
 | `data` | `DrawingData` | `drawing.toJSON()`. Pass it as `data` to continue next time. |
 | `empty` | `boolean` | True when there is no shape (a blank signature, for example). |
-| `png` | `Blob` | The PNG, as the Download PNG option makes it: twice the pixels of the drawing, or, with a `backgroundImage`, `background`, white, the picture and the lines as the canvas stacks them, one pixel per drawing unit. |
+| `png` | `Blob` | The PNG, as the Download PNG option makes it: twice the pixels of the drawing (fewer for a very large drawing: see [`Drawing.toBlob`](path2draw.md#drawingtoblob)), or, with a `backgroundImage`, `background`, white, the picture and the lines as the canvas stacks them, one pixel per drawing unit. |
 | `svg` | `string` | The SVG text, as the Download SVG option makes it (coordinates rounded to 2 digits). |
 
 ### `DrawingAppOptions`
@@ -456,7 +456,7 @@ A file of the drawing, made by the Download control (SVG or PNG) of [`mountDrawi
 
 | Member | Type | |
 | --- | --- | --- |
-| `blob` | `Blob` | The file: an SVG of the lines with the coordinates rounded to 2 digits, or a PNG of twice the pixels of the drawing. With a `backgroundImage`, the PNG is `background`, white, the picture and the lines as the canvas stacks them, one pixel per drawing unit. |
+| `blob` | `Blob` | The file: an SVG of the lines with the coordinates rounded to 2 digits, or a PNG of twice the pixels of the drawing (fewer for a very large drawing: see [`Drawing.toBlob`](path2draw.md#drawingtoblob)). With a `backgroundImage`, the PNG is `background`, white, the picture and the lines as the canvas stacks them, one pixel per drawing unit. |
 | `fileName` | `string` | Its name with the extension, such as `"drawing.png"`. |
 | `format` | `"svg" \| "png"` | Which format was exported. |
 

@@ -145,7 +145,7 @@ export interface ToBlobOptions {
   readonly type?: string;
   /** 0 to 1. Affects only lossy formats such as JPEG and WebP */
   readonly quality?: number;
-  /** Pixel scale factor (a positive finite number). The output is the drawing's width and height × scale pixels (rounded). Default is 1 */
+  /** Pixel scale factor (a positive finite number). The output is the drawing's width and height × scale pixels (rounded). Default is 1. An image of over 16,777,216 pixels, or over 16,384 pixels on a side, is made smaller by lowering the scale until it fits */
   readonly scale?: number;
   /**
    * Called after the background and before the shapes, with a context in drawing units, as
@@ -736,6 +736,11 @@ export interface Drawing {
    * cannot be loaded back into a drawing: to edit a drawing again later, save it with
    * {@link Drawing.toJSON}. To have a picture under the lines in the image, pass the same function
    * as {@link DrawOptions.beforeDraw} to `beforeDraw` here.
+   *
+   * A very large image is made smaller to fit what browsers can draw: when the image (the width
+   * and height of the drawing × `scale`) would have more than 16,777,216 pixels, or more than
+   * 16,384 pixels on a side, `scale` is lowered until it fits. The image is then smaller than the
+   * drawing × `scale`. The SVG of {@link Drawing.toSVG} has no such limit.
    *
    * @param options The names follow `canvas.toBlob`. `type`: the image format (a MIME type;
    * default `"image/png"`; a format the browser cannot produce falls back to PNG). `quality`: 0 to
@@ -1706,8 +1711,9 @@ export interface ExportedFile {
   readonly format: "svg" | "png";
   /**
    * The file: an SVG of the lines with the coordinates rounded to 2 digits, or a PNG of twice the
-   * pixels of the drawing. With a `backgroundImage`, the PNG is `background`, white, the picture
-   * and the lines as the canvas stacks them, one pixel per drawing unit.
+   * pixels of the drawing (fewer for a very large drawing: see {@link Drawing.toBlob}). With a
+   * `backgroundImage`, the PNG is `background`, white, the picture and the lines as the canvas
+   * stacks them, one pixel per drawing unit.
    */
   readonly blob: Blob;
   /** Its name with the extension, such as `"drawing.png"`. */
@@ -2292,9 +2298,9 @@ export interface DrawingAppDialogResult {
   /** `drawing.toJSON()`. Pass it as `data` to continue next time. */
   readonly data: DrawingData;
   /**
-   * The PNG, as the Download PNG option makes it: twice the pixels of the drawing, or, with a
-   * `backgroundImage`, `background`, white, the picture and the lines as the canvas stacks them,
-   * one pixel per drawing unit.
+   * The PNG, as the Download PNG option makes it: twice the pixels of the drawing (fewer for a
+   * very large drawing: see {@link Drawing.toBlob}), or, with a `backgroundImage`, `background`,
+   * white, the picture and the lines as the canvas stacks them, one pixel per drawing unit.
    */
   readonly png: Blob;
   /** The SVG text, as the Download SVG option makes it (coordinates rounded to 2 digits). */

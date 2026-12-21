@@ -7,7 +7,7 @@ export interface RenderToBlobOptions {
   type?: string;
   /** 0 to 1. Affects only lossy formats such as JPEG and WebP */
   quality?: number;
-  /** Pixel scale factor (a positive finite number). The output is the drawing's width and height × scale pixels (rounded). Default is 1 */
+  /** Pixel scale factor (a positive finite number). The output is the drawing's width and height × scale pixels (rounded). Default is 1. An image of over 16,777,216 pixels, or over 16,384 pixels on a side, is made smaller by lowering the scale until it fits */
   scale?: number;
   /** Called after the background and before the shapes, with the context in drawing units. Its state is restored afterwards */
   beforeDraw?(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D): void;
@@ -33,6 +33,34 @@ function createSurface(width: number, height: number): Surface {
   throw new Error("renderToBlob needs OffscreenCanvas or a DOM canvas");
 }
 
+const MAX_PIXELS = 16_777_216;
+const MAX_SIDE = 16_384;
+
+/**
+ * The size in pixels of the image of a drawing of `width` × `height` at `scale`: the size times the scale, rounded.
+ * What browsers can draw is limited to 16,777,216 pixels and 16,384 pixels on a side, so the scale is lowered until it fits.
+ */
+export function fitPixels(
+  width: number,
+  height: number,
+  scale: number,
+): { width: number; height: number } {
+  const fits = (w: number, h: number) => w <= MAX_SIDE && h <= MAX_SIDE && w * h <= MAX_PIXELS;
+  const w = Math.max(1, Math.round(width * scale));
+  const h = Math.max(1, Math.round(height * scale));
+  if (fits(w, h)) return { width: w, height: h };
+  const lowered = Math.min(
+    scale,
+    MAX_SIDE / Math.max(width, height),
+    Math.sqrt(MAX_PIXELS / (width * height)),
+  );
+  // Rounded down, so that rounding cannot take it over a limit
+  return {
+    width: Math.max(1, Math.floor(width * lowered)),
+    height: Math.max(1, Math.floor(height * lowered)),
+  };
+}
+
 /**
  * Draws `scene` onto its own canvas as `drawScene` does, with `beforeDraw` between the background and the shapes, and turns it into a `Blob`.
  * Uses `OffscreenCanvas` if available, otherwise `document.createElement("canvas")`.
@@ -43,8 +71,7 @@ export async function renderToBlob(scene: Scene, options: RenderToBlobOptions = 
   if (typeof scale !== "number" || !Number.isFinite(scale) || scale <= 0) {
     throw new RangeError("scale must be a positive finite number");
   }
-  const width = Math.max(1, Math.round(scene.width * scale));
-  const height = Math.max(1, Math.round(scene.height * scale));
+  const { width, height } = fitPixels(scene.width, scene.height, scale);
   const surface = createSurface(width, height);
   surface.ctx.scale(width / scene.width, height / scene.height);
   clearScene(surface.ctx, scene);
