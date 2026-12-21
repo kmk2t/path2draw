@@ -93,9 +93,14 @@ describe("sceneFromData", () => {
   });
 
   it("data of a newer format says so, and reports nothing else", () => {
-    const newer = { schema: 2, somethingNew: [] };
+    const newer = { schema: 3, somethingNew: [] };
     expect(issuePaths(newer)).toEqual(["schema"]);
-    expect(() => sceneFromData(newer)).toThrow(/schema 2 is newer than this version of path2draw/);
+    expect(() => sceneFromData(newer)).toThrow(/schema 3 is newer than this version of path2draw/);
+    expect(() => sceneFromData(newer)).toThrow(
+      expect.objectContaining({
+        issues: [expect.objectContaining({ code: "unsupported_schema" })],
+      }),
+    );
   });
 
   it("a sparse array is rejected: its holes would not survive JSON", () => {
@@ -138,9 +143,31 @@ describe("a drawing saved with schema 1 stays readable (drawing-schema-1.json is
     ]);
   });
 
-  it("is written back as the same JSON", () => {
+  it("is written back as the same JSON, in schema 2", () => {
     const scene = sceneFromData(sample);
-    expect(JSON.parse(JSON.stringify(sceneToData(scene)))).toEqual(sample);
+    expect(JSON.parse(JSON.stringify(sceneToData(scene)))).toEqual({ ...sample, schema: 2 });
+  });
+});
+
+describe("schema 2", () => {
+  it("is what sceneToData writes, also for a drawing read from schema 1", () => {
+    expect(sceneToData(sampleScene()).schema).toBe(2);
+    expect(sceneToData(sceneFromData(sample)).schema).toBe(2);
+  });
+
+  it("is read, and written back as the same JSON", () => {
+    const data = JSON.parse(JSON.stringify({ ...sample, schema: 2 }));
+    const scene = sceneFromData(data);
+    expect(scene).toEqual(data);
+    const text = JSON.stringify(sceneToData(scene));
+    expect(JSON.parse(text)).toEqual(data);
+    expect(JSON.stringify(sceneToData(sceneFromData(JSON.parse(text))))).toBe(text);
+  });
+
+  it("still rejects a property it does not know, at the top and in a shape", () => {
+    const data = { ...sampleScene(), schema: 2, extra: true };
+    data.shapes.a = { ...data.shapes.a, text: "hello" } as never;
+    expect(issuePaths(data).sort()).toEqual(["extra", "shapes.a.text"]);
   });
 });
 
@@ -204,7 +231,7 @@ describe("any valid drawing survives the round trip", () => {
       { requiredKeys: ["width", "height", "shapes"] },
     )
     .map(({ shapes, ...rest }) => ({
-      schema: 1 as const,
+      schema: 2 as const,
       ...rest,
       shapes: Object.fromEntries(
         Object.entries(shapes).map(([id, shape]) => [id, { ...shape, id } as Shape]),

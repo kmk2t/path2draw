@@ -1,12 +1,10 @@
 import { fittedPathData, penTolerance, relativePathData, type Writable } from "./bezier.ts";
 import { unwrap, ValidationError } from "./result.ts";
 import type { PathShape, Scene, Shape, StrokeShape } from "./types.ts";
-import { isObj, validateScene } from "./validate.ts";
-
-const SCHEMA: Scene["schema"] = 1;
+import { isObj, SCHEMA, validateScene } from "./validate.ts";
 
 export function sceneToData(scene: Scene): Scene {
-  return structuredClone(scene);
+  return { ...structuredClone(scene), schema: SCHEMA };
 }
 
 /**

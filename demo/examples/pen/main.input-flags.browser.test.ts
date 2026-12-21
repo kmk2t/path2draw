@@ -155,7 +155,7 @@ describe("drawing.update({ z })", () => {
       style: { fillStyle: "#000" },
     });
     const data = {
-      schema: 1,
+      schema: 2,
       width: 800,
       height: 600,
       shapes: { a: shape("a", "V", 0), b: shape("b", "V", 20), c: shape("c", "a", 40) },

@@ -320,7 +320,7 @@ function createDeferredDrawing(
             drawing.onChange(listener),
           );
         case "toJSON":
-          return () => ({ schema: 1, width, height, shapes: {} });
+          return () => ({ schema: 2, width, height, shapes: {} });
         default:
           return undefined;
       }

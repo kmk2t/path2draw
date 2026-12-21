@@ -541,6 +541,6 @@ describe("saved drawings", () => {
   it("saves a drawing of path data as it was loaded", () => {
     const only = { ...data, shapes: { p1: data.shapes.p1 } };
     const b = board({ data: only as unknown as DrawingData });
-    expect(saved(b.drawing)).toEqual(only);
+    expect(saved(b.drawing)).toEqual({ ...only, schema: 2 });
   });
 });

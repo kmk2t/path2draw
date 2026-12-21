@@ -49,7 +49,8 @@ export interface StrokeShape extends ShapeBase {
 export type Shape = PathShape | StrokeShape;
 
 export interface Scene {
-  schema: 1;
+  /** The schema the scene was read in. `sceneToData` writes the newest one. */
+  schema: 1 | 2;
   width: number;
   height: number;
   /** A CSS color */

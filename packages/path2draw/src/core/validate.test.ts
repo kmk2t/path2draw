@@ -29,7 +29,7 @@ describe("validateScene", () => {
   it("invalid input returns a reason (with location) and does not throw", () => {
     for (const bad of [null, 1, "x", [], undefined]) expect(validateScene(bad).ok).toBe(false);
     const scene = sampleScene() as unknown as Record<string, unknown>;
-    scene.schema = 2;
+    scene.schema = 3;
     scene.width = Number.NaN;
     const r = validateScene(scene);
     expect(r.ok).toBe(false);

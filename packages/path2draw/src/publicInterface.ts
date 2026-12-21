@@ -214,8 +214,10 @@ export interface PathStyle {
  *
  * Data saved by one version of path2draw is read by every later version: when the format changes,
  * `schema` goes up, and the older numbers are still read. An older version is not promised to read
- * data from a newer one. A pen line kept as points (`"stroke"`) by an earlier version is read as
- * the path the pen writes now: its points become path data, and its pressures are dropped.
+ * data from a newer one. `toJSON()` writes `schema: 2`, also for a drawing loaded from
+ * `schema: 1` (what 0.0.10 and earlier save). 0.0.10 and earlier do not read `schema: 2`. A pen
+ * line kept as points (`"stroke"`) by an earlier version is read as the path the pen writes now:
+ * its points become path data, and its pressures are dropped.
  *
  * Data you do not trust can be passed in. `draw` checks all of it before it touches the canvas, and
  * throws a {@link ValidationError} if something is wrong. Loading runs no code and puts no string
@@ -224,7 +226,7 @@ export interface PathStyle {
  * canvas, call {@link Drawing.destroy} and attach again.
  */
 export interface DrawingData {
-  /** The number of the format the data is in. `1` for now */
+  /** The number of the format the data is in: `2` from `toJSON()`, and `1` or `2` read */
   readonly schema: number;
 }
 /**
@@ -1597,15 +1599,7 @@ export interface Labels {
  * drag, add a custom {@link AppTool} with `make: () => lineTool()`.
  */
 export type ToolName =
-  | "pen"
-  | "line"
-  | "rect"
-  | "roundRect"
-  | "ellipse"
-  | "eraser"
-  | "partEraser"
-  | "move"
-  | "edit";
+  "pen" | "line" | "rect" | "roundRect" | "ellipse" | "eraser" | "partEraser" | "move" | "edit";
 /**
  * A tool of the toolbar, as {@link DrawingAppOptions.tools} takes it.
  *
@@ -2585,9 +2579,7 @@ export declare function createRoom(drawing: Drawing, options: RoomOptions): Room
  * the browsers that have it behind a flag, as the draft of the API changed.
  */
 export type DrawingToolsSurface =
-  | "toolManager"
-  | "document.modelContext"
-  | "navigator.modelContext";
+  "toolManager" | "document.modelContext" | "navigator.modelContext";
 /**
  * One tool of {@link DrawingTools}, as an agent sees it: what {@link DrawingTools.list} gives for
  * each, and what is registered with WebMCP besides the function that runs it.
