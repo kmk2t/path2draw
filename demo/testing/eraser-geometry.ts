@@ -58,6 +58,8 @@ export function pointsOnTheOutline(
   const ctx = newCanvas(1, 1).ctx;
   const outline = new Path2D(d);
   ctx.lineWidth = HIT_TEST_OF_A_CURVE_IS_OFF_BY_UP_TO * 2;
+  // The end of an open line is on the edge of a butt cap, inside or not by the browser
+  ctx.lineCap = "round";
   const notOnOutline: string[] = [];
   const tooCloseToEraser: string[] = [];
   for (const part of ds) {
