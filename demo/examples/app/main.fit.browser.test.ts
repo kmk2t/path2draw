@@ -43,8 +43,6 @@ describe("mountDrawingApp with backgroundImage", () => {
     return image;
   }
 
-  const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-
   function frame(): HTMLElement {
     const element = document.createElement("div");
     element.style.cssText = "position:fixed;left:0;top:0;width:1000px;height:600px";
@@ -99,7 +97,9 @@ describe("mountDrawingApp with backgroundImage", () => {
       [...container.querySelectorAll<HTMLButtonElement>(".p2d-export button")].find(
         (b) => (b.getAttribute("aria-label") ?? b.textContent) === name,
       )!;
-    await frames();
+    await vi.waitFor(() =>
+      expect(pixelAt(clientOf(drawing.width * 0.8, drawing.height * 0.8))[3]).toBe(255),
+    );
     return { container, app, drawing, canvas, clientOf, pixelAt, drawLine, button };
   }
 
@@ -671,24 +671,24 @@ describe("mountDrawingApp with fit", () => {
           ).data,
         ];
       };
-      const cellsMatch = async () => {
-        await frames();
-        const b = box();
-        for (const [x, y] of [
-          [0.25, 0.25],
-          [0.5, 0.5],
-          [0.75, 0.8],
-        ] as const) {
-          const { x: dx, y: dy } = pointAt(b.left + b.width * x, b.top + b.height * y);
-          const center = [
-            Math.floor(dx / CELL) * CELL + CELL / 2,
-            Math.floor(dy / CELL) * CELL + CELL / 2,
-          ];
-          expect(pixelAt(clientOf(center[0]!, center[1]!))).toEqual(
-            cellColor(center[0]!, center[1]!),
-          );
-        }
-      };
+      const cellsMatch = () =>
+        vi.waitFor(() => {
+          const b = box();
+          for (const [x, y] of [
+            [0.25, 0.25],
+            [0.5, 0.5],
+            [0.75, 0.8],
+          ] as const) {
+            const { x: dx, y: dy } = pointAt(b.left + b.width * x, b.top + b.height * y);
+            const center = [
+              Math.floor(dx / CELL) * CELL + CELL / 2,
+              Math.floor(dy / CELL) * CELL + CELL / 2,
+            ];
+            expect(pixelAt(clientOf(center[0]!, center[1]!))).toEqual(
+              cellColor(center[0]!, center[1]!),
+            );
+          }
+        });
       await cellsMatch();
       drawing.changeCanvas({ scrollBy: { x: 0, y: 1234 } });
       await cellsMatch();
@@ -698,9 +698,10 @@ describe("mountDrawingApp with fit", () => {
       const view = pointAt(box().left, box().top);
       const at: [number, number] = [view.x + 80, view.y + 80];
       drawThrough(at, [at[0] + 40, at[1] + 30]);
-      await frames();
-      const [r, g, b] = pixelAt(clientOf(...at));
-      expect(Math.max(r!, g!, b!)).toBeLessThan(80);
+      await vi.waitFor(() => {
+        const [r, g, b] = pixelAt(clientOf(...at));
+        expect(Math.max(r!, g!, b!)).toBeLessThan(80);
+      });
     });
 
     it("puts the zoom bar left of the scroll bar", async () => {

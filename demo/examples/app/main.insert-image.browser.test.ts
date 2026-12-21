@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { drawLine, setup } from "../../testing/app-main-mount.ts";
+import { describe, expect, it, vi } from "vitest";
+import { drawLine, fire, setup } from "../../testing/app-main-mount.ts";
 import { decoded, fileOf, solid, until } from "../../testing/pictures.ts";
-import { axeViolations } from "../../testing/ui.ts";
+import { axeViolations, later } from "../../testing/ui.ts";
 
 const picture = (color = "#e03131", width = 120, height = 60) =>
   fileOf(solid(color, width, height), "image/png", "photo.png");
@@ -38,7 +38,11 @@ const pick = (root: HTMLElement, ...files: File[]) => {
   input.dispatchEvent(new Event("change", { bubbles: true }));
 };
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+function watchDecode() {
+  const decode = vi.spyOn(globalThis, "createImageBitmap");
+  later(() => decode.mockRestore());
+  return decode;
+}
 
 describe("the app takes a picture", () => {
   it("shows an Insert image button left of Download, and a file input for pictures", () => {
@@ -74,7 +78,7 @@ describe("the app takes a picture", () => {
   it("puts a chosen file in as one shape, selects it, and Undo takes it away in one step", async () => {
     const { app, root } = setup();
     pick(root, await picture());
-    await until(() => app.drawing.shapes.length > 0);
+    await until(() => app.drawing.shapes[0]?.image !== undefined);
     const [shape] = app.drawing.shapes;
     expect(app.drawing.shapes).toHaveLength(1);
     expect(shape?.image?.src).toMatch(/^data:image\//);
@@ -90,7 +94,7 @@ describe("the app takes a picture", () => {
     root.focus();
     const event = paste(root, await picture());
     expect(event.defaultPrevented).toBe(true);
-    await until(() => app.drawing.shapes.length > 0);
+    await until(() => app.drawing.shapes[0]?.image !== undefined);
     expect(app.drawing.shapes).toHaveLength(1);
     expect(app.drawing.shapes[0]?.image).toBeDefined();
     expect(app.drawing.selection.ids).toEqual([app.drawing.shapes[0]?.id]);
@@ -101,7 +105,7 @@ describe("the app takes a picture", () => {
     const { over, drop } = dropOn(root, await picture());
     expect(over.defaultPrevented).toBe(true);
     expect(drop.defaultPrevented).toBe(true);
-    await until(() => app.drawing.shapes.length > 0);
+    await until(() => app.drawing.shapes[0]?.image !== undefined);
     expect(app.drawing.shapes).toHaveLength(1);
     expect(app.drawing.selection.ids).toEqual([app.drawing.shapes[0]?.id]);
   });
@@ -109,7 +113,7 @@ describe("the app takes a picture", () => {
   it("puts every picture of a drop in, each one a step of Undo", async () => {
     const { app, root } = setup();
     dropOn(root, await picture("#e03131"), await picture("#1971c2"));
-    await until(() => app.drawing.shapes.length === 2);
+    await until(() => app.drawing.shapes.filter((shape) => shape.image).length === 2);
     expect(app.drawing.shapes).toHaveLength(2);
     app.drawing.undo();
     expect(app.drawing.shapes).toHaveLength(1);
@@ -117,6 +121,7 @@ describe("the app takes a picture", () => {
 
   it("leaves a paste that holds no picture alone, and adds nothing for a dropped file that is not one", async () => {
     const { app, root } = setup();
+    const decode = watchDecode();
     const text = new File(["hello"], "note.txt", { type: "text/plain" });
     const pasted = paste(root, text);
     const dropped = dropOn(root, text);
@@ -125,7 +130,7 @@ describe("the app takes a picture", () => {
     expect(root.querySelector(".p2d-notice-box")?.textContent).toBe(
       "The picture could not be added",
     );
-    await settle();
+    expect(decode).not.toHaveBeenCalled();
     expect(app.drawing.shapes).toHaveLength(0);
   });
 
@@ -136,24 +141,25 @@ describe("the app takes a picture", () => {
     root.append(box);
     const event = paste(box, await picture());
     expect(event.defaultPrevented).toBe(true);
-    await until(() => app.drawing.shapes.length > 0);
+    await until(() => app.drawing.shapes[0]?.image !== undefined);
     expect(app.drawing.shapes).toHaveLength(1);
   });
 
   it("leaves a paste into a text field to the field", async () => {
     const { app, root } = setup();
+    const decode = watchDecode();
     const field = document.createElement("input");
     root.append(field);
     const event = paste(field, await picture());
     expect(event.defaultPrevented).toBe(false);
-    await settle();
+    expect(decode).not.toHaveBeenCalled();
     expect(app.drawing.shapes).toHaveLength(0);
   });
 
   it("says so, and adds nothing, for a file that is a picture in name only", async () => {
     const { app, root } = setup();
     pick(root, new File(["not a picture"], "broken.png", { type: "image/png" }));
-    await until(() => root.querySelector(".p2d-notice-box") !== null, 240);
+    await until(() => root.querySelector(".p2d-notice-box") !== null);
     expect(root.querySelector(".p2d-notice-box")?.textContent).toBe(
       "The picture could not be added",
     );
@@ -165,7 +171,7 @@ describe("the app takes a picture", () => {
     const { app, root } = setup();
     expect(app.tool).toBe("pen");
     pick(root, await picture());
-    await until(() => app.drawing.shapes.length > 0);
+    await until(() => app.drawing.shapes[0]?.image !== undefined);
     expect(app.tool).toBe("move");
     expect(app.drawing.selection.ids).toHaveLength(1);
   });
@@ -173,7 +179,7 @@ describe("the app takes a picture", () => {
   it("is named Image in the list of shapes", async () => {
     const { app, root, toggle } = setup();
     pick(root, await picture());
-    await until(() => app.drawing.shapes.length > 0);
+    await until(() => app.drawing.shapes[0]?.image !== undefined);
     toggle().click();
     const names = [...root.querySelectorAll<HTMLElement>(".p2d-layer-row")].map((row) =>
       row.getAttribute("aria-label"),
@@ -184,7 +190,7 @@ describe("the app takes a picture", () => {
   it("shows only the details that fit a picture (opacity, position and size), not line, fill or path data", async () => {
     const { app, root } = setup();
     pick(root, await picture());
-    await until(() => app.drawing.shapes.length > 0);
+    await until(() => app.drawing.shapes[0]?.image !== undefined);
     await until(() => (root.querySelector(".p2d-layers") as HTMLElement).offsetParent !== null);
     const details = root.querySelector<HTMLElement>(".p2d-layers") as HTMLElement;
     // biome-ignore lint/performance/useDomNodeTextContent: only innerText leaves out the rows that are hidden
@@ -200,7 +206,7 @@ describe("the app takes a picture", () => {
   it("leaves the style of a selected picture alone when a color or a width is picked", async () => {
     const { app, root } = setup();
     pick(root, await picture());
-    await until(() => app.drawing.shapes.length > 0);
+    await until(() => app.drawing.shapes[0]?.image !== undefined);
     const before = JSON.stringify(app.drawing.shapes[0]);
     const swatches = root.querySelectorAll<HTMLInputElement>(".p2d-palette input[type=radio]");
     swatches[1]?.click();
@@ -210,10 +216,11 @@ describe("the app takes a picture", () => {
 
   it("does nothing while the app is disabled", async () => {
     const { app, root } = setup();
+    const decode = watchDecode();
     app.disabled = true;
     paste(root, await picture());
     dropOn(root, await picture());
-    await settle();
+    expect(decode).not.toHaveBeenCalled();
     expect(app.drawing.shapes).toHaveLength(0);
   });
 
@@ -235,10 +242,64 @@ describe("the app takes a picture", () => {
   it("keeps drawing a pen line after a picture", async () => {
     const { app, root, canvas } = setup();
     pick(root, await picture());
-    await until(() => app.drawing.shapes.length > 0);
+    await until(() => app.drawing.shapes[0]?.image !== undefined);
     app.tool = "pen";
     drawLine(canvas);
-    expect(app.drawing.shapes).toHaveLength(2);
+    expect(app.drawing.shapes.map((shape) => Boolean(shape.image))).toEqual([true, false]);
+  });
+
+  it("keeps the line and inserts the picture when decoding finishes during a stroke", async () => {
+    const { app, root, canvas } = setup();
+    const file = await picture();
+    const bitmap = globalThis.createImageBitmap.bind(globalThis);
+    let releaseDecode!: () => void;
+    const decodeGate = new Promise<void>((resolve) => {
+      releaseDecode = resolve;
+    });
+    const decode = vi.spyOn(globalThis, "createImageBitmap").mockImplementation(async (source) => {
+      await decodeGate;
+      return bitmap(source);
+    });
+    later(() => {
+      releaseDecode();
+      decode.mockRestore();
+    });
+    const convert = OffscreenCanvas.prototype.convertToBlob;
+    let finishReading!: () => void;
+    const read = new Promise<void>((resolve) => {
+      finishReading = resolve;
+    });
+    const encode = vi
+      .spyOn(OffscreenCanvas.prototype, "convertToBlob")
+      .mockImplementation(async function (this: OffscreenCanvas, options) {
+        const blob = await convert.call(this, options);
+        const buffer = await blob.arrayBuffer();
+        blob.arrayBuffer = () => {
+          finishReading();
+          return Promise.resolve(buffer);
+        };
+        return blob;
+      });
+    later(() => encode.mockRestore());
+
+    pick(root, file);
+    expect(decode).toHaveBeenCalledOnce();
+    fire(canvas, "pointerdown", [0.2, 0.2]);
+    fire(canvas, "pointermove", [0.4, 0.3]);
+    expect(app.drawing.active).toBe(true);
+    releaseDecode();
+    await read;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    expect(root.querySelector(".p2d-notice-box")).toBeNull();
+    expect(app.drawing.active).toBe(true);
+    expect(app.drawing.shapes).toHaveLength(0);
+
+    fire(canvas, "pointerup", [0.6, 0.6]);
+    await until(() => app.drawing.shapes.some((shape) => shape.image));
+    expect(app.drawing.shapes.map((shape) => Boolean(shape.image))).toEqual([false, true]);
+    app.drawing.undo();
+    expect(app.drawing.shapes).toHaveLength(1);
+    expect(app.drawing.shapes[0]?.image).toBeUndefined();
   });
 });
 
@@ -251,11 +312,12 @@ describe("insertImage: false", () => {
 
   it("leaves a paste and a drop alone", async () => {
     const { app, root } = setup({ insertImage: false });
+    const decode = watchDecode();
     const pasted = paste(root, await picture());
     const dropped = dropOn(root, await picture());
     expect(pasted.defaultPrevented).toBe(false);
     expect(dropped.drop.defaultPrevented).toBe(false);
-    await settle();
+    expect(decode).not.toHaveBeenCalled();
     expect(app.drawing.shapes).toHaveLength(0);
   });
 

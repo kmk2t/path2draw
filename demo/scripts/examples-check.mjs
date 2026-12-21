@@ -114,6 +114,13 @@ const BEFORE_STROKE = {
     await page.locator("#tool-pen").click();
   },
   async images(page) {
+    await until(page, "the starting picture", () => {
+      const canvas = document.querySelector("#board");
+      const [red, , blue, alpha] = canvas
+        .getContext("2d")
+        .getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
+      return blue > red + 30 && alpha === 255;
+    });
     await page.locator("#tool-pen").click();
   },
 };
@@ -142,8 +149,12 @@ const AFTER_STROKE = {
       mimeType: "image/png",
       buffer: Buffer.from(base64, "base64"),
     });
-    for (let i = 0; i < 100 && (await pixelsOf(page)) === before; i++) await frames(page);
-    if ((await pixelsOf(page)) === before) throw new Error("the picture does not show");
+    await until(
+      page,
+      "the inserted picture",
+      ({ selector, pixels }) => document.querySelector(selector).toDataURL() !== pixels,
+      { selector: CANVAS, pixels: before },
+    );
   },
   async text(page) {
     const before = await pixelsOf(page);
@@ -434,8 +445,8 @@ async function checkPage(browser, base, name, size) {
       if (canvas.width < 250 || canvas.height < 180) {
         throw new Error(`the canvas is ${canvas.width}×${canvas.height}`);
       }
-      const blank = await pixelsOf(page);
       await BEFORE_STROKE[name]?.(page);
+      const blank = await pixelsOf(page);
       await drawHello(page);
       if ((await pixelsOf(page)) === blank)
         throw new Error("the stroke does not show on the canvas");

@@ -446,7 +446,6 @@ describe("what was saved by an infinite canvas", () => {
     image.width = 40;
     image.height = 30;
     const mounted = setup({ data, backgroundImage: image }, 1000, 600);
-    await frames();
     expect(mounted.app.drawing.width).toBe(Number.POSITIVE_INFINITY);
     expect(mounted.app.drawing.toSVG()).toMatch(/fill="#fff/i);
   });

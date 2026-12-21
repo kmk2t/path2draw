@@ -206,7 +206,7 @@ describe("drawing an image", () => {
     expect(drawn).toEqual([]);
     expect(FakeImage.made.map((image) => image.src)).toEqual([PNG]);
     FakeImage.made[0]?.settle();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await FakeImage.made[0]?.done;
     expect(frames.length).toBeGreaterThan(0);
     frame();
     expect(drawn).toEqual([[FakeImage.made[0], 0, 0, 40, 30]]);

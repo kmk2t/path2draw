@@ -26,6 +26,10 @@ class FakeImage {
   decode(): Promise<void> {
     return this.done;
   }
+  async finish(): Promise<void> {
+    this.settle.resolve();
+    await this.done;
+  }
 }
 
 beforeEach(() => {
@@ -33,8 +37,6 @@ beforeEach(() => {
   vi.stubGlobal("Image", FakeImage);
 });
 afterEach(() => vi.unstubAllGlobals());
-
-const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe("createImageStore", () => {
   it("starts decoding an image the first time it is asked for, and has none to give yet", () => {
@@ -50,13 +52,11 @@ describe("createImageStore", () => {
     const store = createImageStore(onLoad);
     store.get(imageOf("AAAA"));
     store.get(imageOf("BBBB"));
-    FakeImage.made[0]?.settle.resolve();
-    await flush();
+    await FakeImage.made[0]?.finish();
     expect(onLoad).toHaveBeenCalledTimes(1);
     expect(store.get(imageOf("AAAA"))).toBe(FakeImage.made[0]);
     expect(store.get(imageOf("BBBB"))).toBeUndefined();
-    FakeImage.made[1]?.settle.resolve();
-    await flush();
+    await FakeImage.made[1]?.finish();
     expect(onLoad).toHaveBeenCalledTimes(2);
     expect(store.get(imageOf("BBBB"))).toBe(FakeImage.made[1]);
   });
@@ -64,8 +64,7 @@ describe("createImageStore", () => {
   it("decodes a src once, for any number of image objects with it", async () => {
     const store = createImageStore();
     store.get(imageOf("AAAA"));
-    FakeImage.made[0]?.settle.resolve();
-    await flush();
+    await FakeImage.made[0]?.finish();
     const again = { ...imageOf("AAAA"), width: 99 };
     expect(store.get(again)).toBe(FakeImage.made[0]);
     expect(FakeImage.made).toHaveLength(1);
@@ -76,7 +75,7 @@ describe("createImageStore", () => {
     const store = createImageStore(onLoad);
     store.get(imageOf("AAAA"));
     FakeImage.made[0]?.settle.reject(new Error("broken"));
-    await flush();
+    await store.ready(sceneOf(imageShape("i", imageOf("AAAA"))));
     expect(store.get(imageOf("AAAA"))).toBeUndefined();
     expect(FakeImage.made).toHaveLength(1);
     expect(onLoad).not.toHaveBeenCalled();
@@ -96,8 +95,7 @@ describe("createImageStore", () => {
         done = true;
       });
       expect(FakeImage.made.map((image) => image.src)).toEqual([src("AAAA"), src("BBBB")]);
-      FakeImage.made[0]?.settle.resolve();
-      await flush();
+      await FakeImage.made[0]?.finish();
       expect(done).toBe(false);
       FakeImage.made[1]?.settle.resolve();
       await ready;
@@ -123,8 +121,7 @@ describe("createImageStore", () => {
       const store = createImageStore();
       store.get(imageOf("AAAA"));
       store.get(imageOf("BBBB"));
-      for (const image of FakeImage.made) image.settle.resolve();
-      await flush();
+      await Promise.all(FakeImage.made.map((image) => image.finish()));
       const scene = sceneOf(imageShape("a", imageOf("BBBB")));
       store.use(scene);
       store.use(scene);
@@ -145,8 +142,7 @@ describe("createImageStore", () => {
         return store.get(imageOf("PEER"));
       };
       frame();
-      FakeImage.made.find((image) => image.src === src("PEER"))?.settle.resolve();
-      await flush();
+      await FakeImage.made.find((image) => image.src === src("PEER"))?.finish();
       expect(frame()).toBeDefined();
       expect(frame()).toBeDefined();
       expect(FakeImage.made.filter((image) => image.src === src("PEER"))).toHaveLength(1);
@@ -169,8 +165,7 @@ describe("createImageStore", () => {
     it("keeps the image of a hidden shape, which can be shown again", async () => {
       const store = createImageStore();
       store.get(imageOf("AAAA"));
-      FakeImage.made[0]?.settle.resolve();
-      await flush();
+      await FakeImage.made[0]?.finish();
       store.use(sceneOf(imageShape("a", imageOf("AAAA"), { hidden: true })));
       expect(store.get(imageOf("AAAA"))).toBe(FakeImage.made[0]);
     });
@@ -181,8 +176,7 @@ describe("createImageStore", () => {
       store.get(imageOf("AAAA"));
       store.use(sceneOf());
       store.use(sceneOf());
-      FakeImage.made[0]?.settle.resolve();
-      await flush();
+      await FakeImage.made[0]?.finish();
       expect(onLoad).not.toHaveBeenCalled();
       expect(store.get(imageOf("AAAA"))).toBeUndefined();
     });

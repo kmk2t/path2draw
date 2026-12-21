@@ -20,7 +20,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/agent`: `path2draw_read_drawing` gives an image shape's size (`image: { width, height }`) and its box as the bounds, never its data.
 - `path2draw/room`: an image someone else is moving is drawn while they move it.
 
-Try placing, moving and erasing a picture in the [Images example](https://kmk2t.github.io/path2draw/examples/images/).
+If a picture finishes loading while you draw a stroke, the app places it after the stroke ends. Try placing, moving and erasing a picture in the [Images example](https://kmk2t.github.io/path2draw/examples/images/).
 
 **Note:** drawings that contain images require 0.0.12 or later, even though 0.0.11 can read other `schema: 2` drawings. The base64 image data in `toJSON()` is about a third larger than the encoded image bytes.
 

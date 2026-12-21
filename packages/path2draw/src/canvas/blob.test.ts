@@ -137,6 +137,10 @@ describe("renderToBlob", () => {
     const drawn: unknown[][] = [];
     const decoded: unknown[] = [];
     const sizes: unknown[] = [];
+    let finishDecode!: () => void;
+    const decode = new Promise<void>((resolve) => {
+      finishDecode = resolve;
+    });
     vi.stubGlobal(
       "Image",
       class {
@@ -145,7 +149,7 @@ describe("renderToBlob", () => {
           decoded.push(this);
         }
         decode() {
-          return new Promise<void>((resolve) => setTimeout(resolve, 5));
+          return decode;
         }
       },
     );
@@ -183,7 +187,11 @@ describe("renderToBlob", () => {
         },
       },
     };
-    await renderToBlob(withImage);
+    const blob = renderToBlob(withImage);
+    expect(decoded).toHaveLength(1);
+    expect(drawn).toEqual([]);
+    finishDecode();
+    await blob;
     expect(drawn).toEqual([[decoded[0], 0, 0, 40, 30]]);
     expect(sizes).toEqual([[100, 100]]);
   });
