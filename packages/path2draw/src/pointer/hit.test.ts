@@ -100,7 +100,6 @@ describe("createHitTester on a text", () => {
 
   function tester() {
     const asked: { d: string; x: number; y: number }[] = [];
-    // A canvas that knows one path, the box 40 × 12 at the origin, and scales and moves (no turn)
     let [scale, moveX, moveY] = [1, 0, 0];
     const insideBox = (path: Path2D, x: number, y: number) => {
       asked.push({ d: (path as unknown as { d: string }).d, x, y });

@@ -32,16 +32,13 @@ export interface ShapeBase {
   locked?: true;
 }
 
-/** The words of a text shape. Its color is `style.fillStyle`. */
 export interface ShapeText {
-  /** Lines are split at `\n` (and `\r\n`, `\r`) */
   value: string;
-  /** The font size in shape units */
   size: number;
   family: "sans-serif" | "serif" | "monospace";
 }
 
-/** The source of truth is SVG path data (`d`). A text shape has `text`, and `d` is its box. */
+/** The source of truth is SVG path data (`d`). */
 export interface PathShape extends ShapeBase {
   type: "path";
   d: string;

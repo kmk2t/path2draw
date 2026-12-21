@@ -53,7 +53,6 @@ export function renderToSVG(scene: Scene, options: RenderToSVGOptions = {}): str
   }
   for (const shape of sortedShapes(scene)) {
     const { fill, stroke, alpha } = resolveStyle(shape.style);
-    // A text is painted in its fill color only, as on the canvas (drawShapes)
     const text = shape.type === "path" && shape.text;
     if ((!fill && (text || !stroke)) || shape.hidden) continue;
     const transform = shape.transform?.some((v, i) => v !== IDENTITY[i])

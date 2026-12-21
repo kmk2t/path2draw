@@ -62,10 +62,6 @@ interface DrawShapesOptions extends DrawSceneOptions {
   view?: Bounds;
 }
 
-/**
- * Fills the lines of a text from the origin of the context, in its fill color (set by the
- * caller): left to right, each on its baseline ({@link baselineOf}).
- */
 export function fillTextLines(
   ctx: Context,
   { value, size, family }: { value: string; size: number; family: string },
@@ -85,7 +81,6 @@ export function drawShapes(ctx: Context, scene: Scene, options: DrawShapesOption
   const hasPath2D = typeof globalThis.Path2D === "function";
   for (const shape of sortedShapes(scene)) {
     const { fill, stroke, alpha } = resolveStyle(shape.style);
-    // A text is painted in its fill color only: no outline, and not its box
     const text = shape.type === "path" && shape.text;
     if ((!fill && (text || !stroke)) || shape.hidden) continue;
     const drawn = view && drawnBounds(shape);

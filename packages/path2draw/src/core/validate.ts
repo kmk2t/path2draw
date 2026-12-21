@@ -181,8 +181,7 @@ function checkText(v: unknown, path: string, issues: Issue[]): void {
   }
 }
 
-/** `schema` is the format of the data the shape is in: `text` is read from schema 2 on. */
-function checkShape(v: unknown, path: string, issues: Issue[], schema = 2): void {
+function checkShape(v: unknown, path: string, issues: Issue[], schema: number): void {
   if (!isObj(v)) {
     pushIssue(issues, path, "invalid_type", "a shape must be an object");
     return;
@@ -224,7 +223,7 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema = 2): void
 
 export function validateShape(input: unknown): Result<Shape> {
   const issues: Issue[] = [];
-  checkShape(input, "", issues);
+  checkShape(input, "", issues, SCHEMA);
   return result(issues, input as Shape);
 }
 
@@ -336,7 +335,7 @@ export function validatePatch(input: unknown): Result<Patch> {
   }
   if (input.op === "put") {
     rejectUnknown(input, ["op", "shape"], "", issues);
-    checkShape(input.shape, "shape", issues);
+    checkShape(input.shape, "shape", issues, SCHEMA);
   } else if (input.op === "update") {
     rejectUnknown(input, ["op", "id", "props"], "", issues);
     checkId(input.id, "id", issues);

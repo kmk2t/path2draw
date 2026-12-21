@@ -390,7 +390,6 @@ function sameStyle(a: Style, b: Style): boolean {
   );
 }
 
-/** A copy of the text of an item, checked later with the shape it makes. */
 function textOf(value: unknown, member: string): ShapeText {
   if (!isObj(value)) throw new TypeError(`${member}.text: pass an object: { value, size, family }`);
   return { ...value } as unknown as ShapeText;

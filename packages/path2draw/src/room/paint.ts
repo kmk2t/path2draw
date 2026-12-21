@@ -1,4 +1,4 @@
-import { drawnShape } from "../pointer/internals.ts";
+import { drawnShape, fillTextLines } from "../pointer/internals.ts";
 import type { Drawing, ShapeData } from "../publicInterface.ts";
 import { COLOR_LIMIT, colorOfId, type Peer } from "./peers.ts";
 
@@ -95,20 +95,12 @@ function paintShapes(ctx: CanvasRenderingContext2D, shapes: readonly ShapeData[]
     if (data.hidden) continue;
     const { fillStyle, fillRule, strokeStyle, lineDash, ...rest } = data.style;
     if (data.text) {
-      // Same as fillTextLines (canvas/draw.ts) and baselineOf (core/text.ts): change them together
-      const { value, size, family } = data.text;
       if (fillStyle === undefined) continue;
       ctx.save();
       if (data.transform) ctx.transform(...data.transform);
       ctx.globalAlpha = rest.globalAlpha ?? 1;
       ctx.fillStyle = fillStyle;
-      ctx.font = `${size}px ${family}`;
-      ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
-      ctx.direction = "ltr";
-      value.split(/\r\n?|\n/).forEach((line, i) => {
-        ctx.fillText(line, 0, (size * (12 * i + 9.5)) / 10);
-      });
+      fillTextLines(ctx, data.text);
       ctx.restore();
       continue;
     }
