@@ -6,24 +6,28 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.12] - 2026-12-22
+
 ### Image shapes
 
 `path2draw`: a shape can be a placed picture: a PNG, JPEG, WebP or GIF kept in the drawing as a `data:` URL, drawn stretched to a box.
 
 - `ShapeData` has an optional `image`: `{ src, width, height }` (the new type `ShapeImage`), and `ShapeProps` takes it in `drawing.update` as it takes `text`. `src` is a base64 `data:image/png|jpeg|webp|gif` URL; any other value (a URL that would be fetched, an SVG image, a `data:` URL that is not base64) is a `ValidationError`, so a drawing never loads anything over the network. Its path data `d` is its box (`M0 0H<width>V<height>H0Z`), which is what is hit, selected and moved. An image has no fill and no outline; `style.globalAlpha` is its opacity. A shape is a text or an image, not both.
-- `toSVG()` writes it as an `<image href="data:…">`, and `toBlob()` waits until the picture is decoded and draws it. A picture that cannot be decoded is left out of the export, and the export goes on.
+- `toSVG()` embeds the picture as an `<image href="data:…">`. `toBlob()` waits for each picture to decode, then draws it. If a picture cannot be decoded, `toBlob()` still exports the rest of the drawing.
 - The erasers remove an image whole, also with `part: true`. Images have no handles: they are moved, and two fingers resize them.
 - `imageShape(source, drawing)` makes the shape to put in from a `File`, a `Blob` or a picture that is already loaded (an `<img>`, a canvas, an `ImageBitmap`): `drawing.update([await imageShape(file, drawing)])`. It decodes the picture in the browser, scales it down to at most 2048 px on its longer side (a larger picture is never kept whole; a smaller one is never enlarged), writes a PNG if any pixel is transparent and a JPEG (quality 0.92) if not, and gives the box as large as fits the drawing (the whole sheet, or the part in view of an infinite canvas), centered. An SVG file is turned into pixels first, and the first frame of a GIF is taken. A file the browser cannot decode is an `Error`, and a wrong kind of argument is a `TypeError`. Nothing is sent over the network.
 - `path2draw/ui`: the drawing app has an **Insert image** button (left of Download; its file picker offers the photos, or the camera, on a phone), and takes a picture that is pasted (Ctrl/⌘ + V while the focus is in the app) or dropped on the app. The picture is made by `imageShape`, put in as one step of Undo, and selected; if the tool in use does not select (the pen), the app switches to Move so the picture can be moved at once. A picked or dropped file that is not a picture, or that cannot be decoded, adds nothing and shows a notice. The option `insertImage: false` leaves out the button, the paste and the drop. New labels `insertImage`, `imageFailed` and `image` (the name of a picture in the list of shapes, which also shows its small picture), in English and Japanese. `mountDrawingApp` is about 1 kB of gzip bigger, and the warning line of the size check of `path2draw/ui` is 80 kB.
 - `path2draw/agent`: `path2draw_read_drawing` gives an image shape's size (`image: { width, height }`) and its box as the bounds, never its data.
 - `path2draw/room`: an image someone else is moving is drawn while they move it.
 
-**Note:** a drawing with an image is saved as `schema: 2` data, which 0.0.11 and earlier do not read ("Saved drawings are `schema: 2`" below). Every image is in `toJSON()` once, as text, about a third larger than the picture's file.
+Try placing, moving and erasing a picture in the [Images example](https://kmk2t.github.io/path2draw/examples/images/).
+
+**Note:** drawings that contain images require 0.0.12 or later, even though 0.0.11 can read other `schema: 2` drawings. The base64 image data in `toJSON()` is about a third larger than the encoded image bytes.
 
 ### The package is smaller
 
-- The JavaScript of the package is minified, so the package is about a quarter smaller to download and install (about 143 kB instead of 191 kB packed). The API is the same, and the functions the package exports keep their names (`draw.name` is `"draw"`); the files in `node_modules/path2draw/dist` are no longer made to be read.
-- The code inside is 1 to 3% smaller in a page after gzip (0.7 kB for the quick start). Nothing changes in what the package does.
+- The package ships minified JavaScript. Its tarball is about 146 kB, down from 189 kB in 0.0.11. Exported functions keep their names (`draw.name` is still `"draw"`).
+- Internal simplifications save about 0.7 kB gzip in the quick-start bundle compared with the same image support before minification. The final quick-start bundle is about 25.8 kB gzip.
 
 ## [0.0.11] - 2026-12-21
 
