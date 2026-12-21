@@ -114,6 +114,14 @@ describe("renderToSVG of an infinite canvas", () => {
     );
   });
 
+  it("rounds the box out to whole units", () => {
+    const svg = renderToSVG({
+      ...infinite,
+      shapes: { a: path("a", "M0.3 0.3H10.2V10.6H0.3Z", { fillStyle: "#000" }) },
+    });
+    expect(svg).toContain('width="43" height="43" viewBox="-16 -16 43 43"');
+  });
+
   it("is the box around what is drawn, line width included, with 16 units on each side, negative coordinates too", () => {
     const svg = renderToSVG({
       ...infinite,

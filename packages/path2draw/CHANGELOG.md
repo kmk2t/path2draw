@@ -13,7 +13,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - It has no edges: the wheel, two fingers and `changeCanvas({ scrollBy })` scroll it any distance in every direction, also to negative coordinates, and it zooms from 0.1 (10%) to `maxZoom`.
 - It starts with `(0, 0)` at the top left of the canvas, at one drawing unit per CSS pixel. A resized canvas shows more or less of the drawing at the same scale, instead of stretching it, and the canvas can have any aspect ratio. `changeCanvas({ reset: true })` goes back to the start.
 - `drawing.width` and `drawing.height` are `Infinity`.
-- `toSVG()` and `toBlob()` give what is drawn: the box around the shapes that are not hidden, with 16 drawing units on each side (its `viewBox` can start at negative coordinates). With no shapes, the image is 1 × 1.
+- `toSVG()` and `toBlob()` give what is drawn: the box around the shapes that are not hidden, with 16 drawing units on each side, rounded out to whole units (its `viewBox` can start at negative coordinates). With no shapes, the image is 1 × 1.
 - `toJSON()` writes `infinite: true` and no size, and `draw` opens that data as an infinite canvas. It starts with the top left of what is drawn at the top left of the canvas.
 - `fit: "contain"`, `fit: "width"` and `panMargin` need a sheet, and are a `RangeError` on an infinite canvas; `fit: { width }` works on both.
 - `path2draw/room`: on an infinite canvas, the cursor is sent wherever it is. Everyone in a room uses the same kind of drawing.

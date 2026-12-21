@@ -48,8 +48,8 @@ export function drawnBounds(shape: Shape): Bounds | null {
 
 /**
  * The part of the drawing its exports show, in drawing units: the sheet; on an infinite canvas,
- * the box around what is drawn of the shapes that are not hidden, with 16 units on each side
- * (1 × 1 at the origin when nothing is drawn).
+ * the box around what is drawn of the shapes that are not hidden, with 16 units on each side,
+ * rounded out to whole units (1 × 1 at the origin when nothing is drawn).
  */
 export function exportBox(scene: Scene): Bounds {
   if (scene.width !== Number.POSITIVE_INFINITY) {
@@ -70,12 +70,10 @@ export function exportBox(scene: Scene): Bounds {
     bottom = Math.max(bottom, box.y + box.height);
   }
   if (!(left <= right && top <= bottom)) return { x: 0, y: 0, width: 1, height: 1 };
-  return {
-    x: left - margin,
-    y: top - margin,
-    width: right - left + 2 * margin,
-    height: bottom - top + 2 * margin,
-  };
+  // whole units, so that an image has the same scale on both axes
+  const x = Math.floor(left - margin);
+  const y = Math.floor(top - margin);
+  return { x, y, width: Math.ceil(right + margin) - x, height: Math.ceil(bottom + margin) - y };
 }
 
 /** Whether the boxes share an area or touch. A number that is not one (NaN) counts as overlapping, so that the shape is drawn. */

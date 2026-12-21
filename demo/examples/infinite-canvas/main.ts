@@ -41,7 +41,8 @@ button("png").addEventListener("click", async () => {
   link.href = URL.createObjectURL(await drawing.toBlob({ scale: 2 }));
   link.download = "drawing.png";
   link.click();
-  URL.revokeObjectURL(link.href);
+  // some browsers read the file after click() returns
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 });
 
 const sync = () => {

@@ -475,7 +475,7 @@ function createStore(options: DrawOptions): SceneStore {
   const limit = historyLimit === undefined ? {} : { historyLimit };
   if (data !== undefined) return createSceneStore(withPathsOnly(sceneFromData(data)), limit);
   if ((options.width === undefined) !== (options.height === undefined)) {
-    throw new RangeError("draw: pass both width and height, or neither for an infinite canvas");
+    throw new RangeError("draw: pass both width and height, or neither");
   }
   const side = (name: "width" | "height"): number => {
     const value = options[name];
@@ -546,7 +546,7 @@ export function attachDrawingToStore(
   const infinite = isInfinite(store.getScene());
   /** Throws for an option that needs a sheet, on an infinite canvas. */
   const needsASheet = (what: string): void => {
-    if (infinite) throw new RangeError(`${what} needs a drawing with a width and a height`);
+    if (infinite) throw new RangeError(`${what} needs width and height`);
   };
   if (panMargin !== undefined) needsASheet("draw: panMargin");
   /** `fit`, but "contain" and "width" need a sheet. */

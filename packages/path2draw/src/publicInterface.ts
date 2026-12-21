@@ -754,7 +754,7 @@ export interface Drawing {
    *
    * A sheet is exported at its size. An infinite canvas is exported as what is drawn: the box
    * around the shapes that are not hidden, as they are drawn (line widths included), with 16
-   * drawing units more on each side. That box is the `viewBox` (its origin can be negative), and
+   * drawing units more on each side, rounded out to whole units. That box is the `viewBox` (its origin can be negative), and
    * the background fills it. With no shapes, it is 1 × 1 unit at `(0, 0)`. {@link Drawing.toBlob}
    * gives the same part.
    *
