@@ -11,7 +11,7 @@ const isStrings = (value: unknown): value is string[] =>
 const readDrawing: DrawingTool = {
   name: "path2draw_read_drawing",
   description:
-    "Reads the drawing: its size, each shape (its id, the box around it and its style), the shapes the person has selected, and whether there is something to undo. Use it before changing shapes, to find their ids and where they are, and after, to see the result.",
+    "Reads the drawing: its size (on an infinite canvas, the part the person sees now), each shape (its id, the box around it and its style), the shapes the person has selected, and whether there is something to undo. Use it before changing shapes, to find their ids and where they are, and after, to see the result.",
   inputSchema: {
     type: "object",
     properties: {

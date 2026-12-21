@@ -270,8 +270,8 @@ export function validateScene(input: unknown): Result<Scene> {
   }
   if (infinite !== true) return result(issues, input as unknown as Scene);
   const { infinite: _infinite, ...rest } = input;
-  const size = { width: Number.POSITIVE_INFINITY, height: Number.POSITIVE_INFINITY };
-  return result(issues, { ...rest, ...size } as unknown as Scene);
+  const size = Number.POSITIVE_INFINITY;
+  return result(issues, { ...rest, width: size, height: size } as unknown as Scene);
 }
 
 const PROP_KEYS = [

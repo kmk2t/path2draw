@@ -475,18 +475,14 @@ function createStore(options: DrawOptions): SceneStore {
   const limit = historyLimit === undefined ? {} : { historyLimit };
   if (data !== undefined) return createSceneStore(withPathsOnly(sceneFromData(data)), limit);
   if ((options.width === undefined) !== (options.height === undefined)) {
-    throw new RangeError(
-      "draw: pass both width and height for a sheet of that size, or neither for an infinite canvas",
-    );
+    throw new RangeError("draw: pass both width and height, or neither for an infinite canvas");
   }
-  const width =
-    options.width === undefined
-      ? Number.POSITIVE_INFINITY
-      : checkPositive("draw: width", options.width);
-  const height =
-    options.height === undefined
-      ? Number.POSITIVE_INFINITY
-      : checkPositive("draw: height", options.height);
+  const side = (name: "width" | "height"): number => {
+    const value = options[name];
+    return value === undefined ? Number.POSITIVE_INFINITY : checkPositive(`draw: ${name}`, value);
+  };
+  const width = side("width");
+  const height = side("height");
   if (background !== undefined) checkColor(background, "draw: background");
   return createSceneStore(
     { width, height, ...(background === undefined ? {} : { background }) },
@@ -548,17 +544,15 @@ export function attachDrawingToStore(
           (n) => n <= 1 && n >= 0,
         );
   const infinite = isInfinite(store.getScene());
-  if (infinite && panMargin !== undefined) {
-    throw new RangeError("draw: panMargin needs a drawing with a width and a height");
-  }
-  /** `fit`, but "contain" and "width" need a drawing with a size. */
+  /** Throws for an option that needs a sheet, on an infinite canvas. */
+  const needsASheet = (what: string): void => {
+    if (infinite) throw new RangeError(`${what} needs a drawing with a width and a height`);
+  };
+  if (panMargin !== undefined) needsASheet("draw: panMargin");
+  /** `fit`, but "contain" and "width" need a sheet. */
   const fitFor = (member: string, value: unknown): Fit => {
     const checked = checkFit(member, value);
-    if (infinite && typeof checked === "string") {
-      throw new RangeError(
-        `${member}: "${checked}" needs a drawing with a width and a height; pass { width } for an infinite canvas`,
-      );
-    }
+    if (typeof checked === "string") needsASheet(`${member}: "${checked}"`);
     return checked;
   };
   const givenFit = options.fit === undefined ? undefined : fitFor("draw: fit", options.fit);
@@ -885,14 +879,8 @@ export function attachDrawingToStore(
     try {
       ctx.setTransform(sx, 0, 0, sy, -x * sx, -y * sy);
       paintPart(shapesStopAtTheEdge, () => {
-        if (infinite) {
-          clearScene(ctx, scene, {
-            x,
-            y,
-            width: canvas.width / sx,
-            height: canvas.height / sy,
-          });
-        } else clearScene(ctx, scene);
+        const area = { x, y, width: canvas.width / sx, height: canvas.height / sy };
+        clearScene(ctx, scene, infinite ? area : undefined);
         if (options.beforeDraw) {
           ctx.save();
           try {
@@ -985,7 +973,7 @@ export function attachDrawingToStore(
   const resize = (entries?: readonly ResizeObserverEntry[]): void => {
     if (destroyed) return;
     const { width: shownWidth, height: shownHeight } = contentSize(canvas);
-    if (shownWidth <= 0 || shownHeight <= 0) return;
+    if (!(shownWidth > 0 && shownHeight > 0)) return;
     const fitBefore = fit;
     if (fitFollowsTheCanvas && typeof fit === "object" && fit.width !== shownWidth) {
       fit = canvasFit();

@@ -117,7 +117,8 @@ export interface ZoomGestures {
  * - While the view shows part of the drawing (zoomed in, or the drawing extends beyond the canvas
  *   with `fit: "width"` or `fit: { width }`), the wheel scrolls the view (Shift + wheel sideways).
  *   It stops at the edges of the drawing, also when `panMargin` lets the other gestures go
- *   further. Otherwise the wheel scrolls the page as usual.
+ *   further. Otherwise the wheel scrolls the page as usual. On an infinite canvas (a drawing
+ *   without `width` and `height`), the wheel always scrolls the view, and no gesture has an edge.
  * - Dragging with the middle button, or with Space held down, scrolls the view. Space is taken
  *   only while the pointer is over the canvas or the canvas has focus.
  * - Two fingers pinch to zoom and move to scroll. A line the first finger started is cancelled,
@@ -203,10 +204,12 @@ export interface PathStyle {
  * comes when it ends, and a change of the selection or the view alone has no shapes.
  *
  * It is plain JSON (`JSON.stringify` and `JSON.parse` keep all of it) with a `schema` number, the
- * number of the format. It holds the size, the background and every shape, each with its style, its
- * place and its flags. It does not hold the undo history, a line a tool is still drawing or the
- * preview. A loaded drawing starts with nothing to undo, and uses its own size and background, not
- * the `width`, `height` and `background` options.
+ * number of the format. It holds the size (or that the drawing is an infinite canvas), the
+ * background and every shape, each with its style, its place and its flags. It does not hold the
+ * undo history, a line a tool is still drawing or the preview. A loaded drawing starts with nothing
+ * to undo, and uses its own size and background, not the `width`, `height` and `background`
+ * options: data saved with a size opens as a sheet of that size, and data of an infinite canvas
+ * opens as an infinite canvas.
  *
  * Use it as an opaque value: get it from `toJSON()`, keep it, and pass it back as `data`. Do not
  * build or edit one yourself; more may be added inside it. Only `schema` is part of this type, and
@@ -400,7 +403,11 @@ export interface DrawingChange {
  * the same object until the view changes, and {@link Drawing.onChange} then gets `view: true`.
  */
 export interface CanvasView {
-  /** How the drawing fits the canvas at zoom 1 (see {@link CanvasChange.fit}), in the form it was set in */
+  /**
+   * How the drawing fits the canvas at zoom 1 (see {@link CanvasChange.fit}), in the form it was
+   * set in. On an infinite canvas without a `fit`, it is `{ width }` with the CSS width of the
+   * canvas now (one drawing unit per CSS pixel), and it follows the canvas when it is resized
+   */
   readonly fit:
     | "contain"
     | "width"
@@ -408,7 +415,10 @@ export interface CanvasView {
         /** How many drawing units the width of the canvas shows at zoom 1 */
         readonly width: number;
       };
-  /** How much the canvas is zoomed in: 1 uses the scale of `fit`, and it goes up to `maxZoom` */
+  /**
+   * How much the canvas is zoomed in: 1 uses the scale of `fit`, and it goes up to `maxZoom`. On
+   * an infinite canvas it goes down to 0.1 (10%); on a sheet, down to 1
+   */
   readonly zoom: number;
   /** The largest zoom: the `maxZoom` option of {@link draw}, 8 by default */
   readonly maxZoom: number;
@@ -422,7 +432,9 @@ export interface CanvasChange {
   /**
    * `true` puts the view back where it starts: zoom 1, scrolled to the left and top (a drawing
    * smaller than the view is in the middle with {@link DrawOptions.panMargin}). With `panMargin`,
-   * the view then follows the canvas again until it is zoomed or scrolled
+   * the view then follows the canvas again until it is zoomed or scrolled. On an infinite canvas,
+   * the start is `(0, 0)` at the top left of the canvas for a new drawing, and the top left of what
+   * is drawn (as {@link Drawing.toSVG} exports it) for one loaded from `data`
    */
   readonly reset?: boolean;
   /**
@@ -445,6 +457,10 @@ export interface CanvasChange {
    *
    * {@link Drawing.view} keeps the form it was set in, and another object with the same width
    * leaves the view as it is.
+   *
+   * An infinite canvas (a drawing without `width` and `height`) has no paper to fit: only
+   * `{ width }` can be given, and its zoom 1 shows one drawing unit per CSS pixel until a `fit` is
+   * given. `"contain"` and `"width"` are a `RangeError` there.
    */
   readonly fit?:
     | "contain"
@@ -454,8 +470,8 @@ export interface CanvasChange {
         readonly width: number;
       };
   /**
-   * The new zoom: 1 uses the scale of `fit`, up to {@link CanvasView.maxZoom}. A finite number out
-   * of that range goes to the nearest end. Lines keep their width in drawing units, so they look
+   * The new zoom: 1 uses the scale of `fit`, up to {@link CanvasView.maxZoom}, and down to 1 on a
+   * sheet or 0.1 on an infinite canvas. A finite number out of that range goes to the nearest end. Lines keep their width in drawing units, so they look
    * thicker zoomed in
    */
   readonly zoom?: number;
@@ -473,7 +489,8 @@ export interface CanvasChange {
   /**
    * Scrolls the view by CSS pixels, as `window.scrollBy` does. It stops at the edges of the
    * drawing, or past them by {@link DrawOptions.panMargin}. At zoom 1, it scrolls on any axis where
-   * the drawing extends beyond the view set by `fit`
+   * the drawing extends beyond the view set by `fit`. An infinite canvas has no edges: it scrolls
+   * any distance in every direction
    */
   readonly scrollBy?: {
     /** How far to scroll sideways: positive shows more of the right side */
@@ -485,11 +502,12 @@ export interface CanvasChange {
 /** What `draw` takes besides the canvas. */
 export interface DrawOptions {
   /**
-   * The width of the drawing, in drawing units. The drawing starts blank, unless `data` is given.
-   * Default: the canvas's CSS width (its content box, in CSS px) when it is attached
+   * The width of the drawing, in drawing units: with `height`, the drawing is a sheet of paper of
+   * that size. Without both, it is an infinite canvas (see {@link draw}). The drawing starts blank,
+   * unless `data` is given
    */
   width?: number;
-  /** The height of the drawing, in drawing units. Default: the canvas's CSS height when it is attached */
+  /** The height of the drawing, in drawing units, given with `width` */
   height?: number;
   /** A CSS color painted behind the shapes, also in `toSVG` and `toBlob`. Default: none (transparent) */
   background?: string;
@@ -528,7 +546,11 @@ export interface DrawOptions {
    * Default 8, or `zoomGestures({ max })` if that is larger and `maxZoom` is omitted
    */
   maxZoom?: number;
-  /** How the drawing fits the canvas at zoom 1, as for the `fit` of {@link CanvasChange}. Default `"contain"` */
+  /**
+   * How the drawing fits the canvas at zoom 1, as for the `fit` of {@link CanvasChange}. Default
+   * `"contain"` for a sheet, and one drawing unit per CSS pixel for an infinite canvas, where only
+   * `{ width }` can be given
+   */
   fit?:
     | "contain"
     | "width"
@@ -560,6 +582,9 @@ export interface DrawOptions {
    * the fit is changed, the drawing is put back where it starts (in the middle, when it is
    * smaller). `changeCanvas({ reset: true })` goes back to that state. Nothing is drawn outside the
    * drawing but the frame and the handles of the selection.
+   *
+   * It needs a sheet: on an infinite canvas (no `width` and `height`), which has no edges, it is a
+   * `RangeError`.
    */
   panMargin?: number;
   /**
@@ -669,8 +694,9 @@ export interface Drawing {
    * @remarks
    * It is only the view: the shapes, the selection, the tool, the preview and the undo history stay
    * as they are, and no undo step is made. It needs nothing else to be called first.
-   * {@link Drawing.onChange} gets `view: true` once if the view changed. The view never shows
-   * anything outside the drawing, unless {@link DrawOptions.panMargin} lets it.
+   * {@link Drawing.onChange} gets `view: true` once if the view changed. On a sheet, the view never
+   * shows anything outside the drawing, unless {@link DrawOptions.panMargin} lets it; an infinite
+   * canvas has no outside.
    *
    * ```ts
    * drawing.changeCanvas({ zoom: 2 }); // around the middle of the view
@@ -688,15 +714,18 @@ export interface Drawing {
    * @throws `TypeError`, and changes nothing, if `change` is not an object, `reset` is not a
    * boolean, `fit` has another form, `at` or `scrollBy` is not an object, or a number of `zoom`,
    * `at` or `scrollBy` is not a number
-   * @throws `RangeError`, and changes nothing, if such a number is not finite, or a `fit` width is
-   * not greater than zero
+   * @throws `RangeError`, and changes nothing, if such a number is not finite, a `fit` width is
+   * not greater than zero, or `fit` is `"contain"` or `"width"` on an infinite canvas
    */
   changeCanvas(change: CanvasChange): void;
   /** `true` while a drag is in progress */
   readonly active: boolean;
-  /** The width of the drawing, in drawing units */
+  /**
+   * The width of the drawing, in drawing units. `Infinity` for an infinite canvas:
+   * `Number.isFinite(drawing.width)` tells a sheet from an infinite canvas
+   */
   readonly width: number;
-  /** The height of the drawing, in drawing units */
+  /** The height of the drawing, in drawing units. `Infinity` for an infinite canvas */
   readonly height: number;
   /** `true` if there is something to undo. Read it in {@link Drawing.onChange} to disable an Undo button */
   readonly canUndo: boolean;
@@ -723,6 +752,12 @@ export interface Drawing {
    * cannot be loaded back into a drawing: to edit a drawing again later, save it with
    * {@link Drawing.toJSON}.
    *
+   * A sheet is exported at its size. An infinite canvas is exported as what is drawn: the box
+   * around the shapes that are not hidden, as they are drawn (line widths included), with 16
+   * drawing units more on each side. That box is the `viewBox` (its origin can be negative), and
+   * the background fills it. With no shapes, it is 1 × 1 unit at `(0, 0)`. {@link Drawing.toBlob}
+   * gives the same part.
+   *
    * @param options `precision`: the number of decimal places for numbers (0 to 20, default 6);
    * path data is written as is, without rounding.
    * @returns The SVG text of the drawing
@@ -745,7 +780,8 @@ export interface Drawing {
    * @param options The names follow `canvas.toBlob`. `type`: the image format (a MIME type;
    * default `"image/png"`; a format the browser cannot produce falls back to PNG). `quality`: 0 to
    * 1, for lossy formats such as JPEG and WebP. `scale`: the pixel scale factor (default 1); the
-   * image is the drawing's width and height × `scale` pixels. `beforeDraw`: called after the
+   * image is the drawing's width and height × `scale` pixels (on an infinite canvas, those of what
+   * is drawn, as for {@link Drawing.toSVG}). `beforeDraw`: called after the
    * background and before the shapes, as on the screen.
    * @returns A promise of the image, a `Blob`
    */
@@ -990,18 +1026,33 @@ export interface Drawing {
  * It returns the {@link Drawing}, the object with everything else.
  *
  * @remarks
- * The drawing starts blank, `width` × `height` drawing units (by default the canvas's CSS size
- * when it is attached), or from `options.data`, a drawing saved with {@link Drawing.toJSON} (it has
- * its own size and background, so `width`, `height` and `background` are not used then). The
- * returned drawing calls the listeners of {@link Drawing.onChange} after each change made on it.
+ * The drawing starts blank, or from `options.data`, a drawing saved with {@link Drawing.toJSON}
+ * (it has its own kind, size and background, so `width`, `height` and `background` are not used
+ * then). The returned drawing calls the listeners of {@link Drawing.onChange} after each change
+ * made on it.
+ *
+ * The size decides the kind of drawing:
+ *
+ * - With `width` and `height`, it is a sheet of paper of that size. The view stops at its edges
+ *   (or past them by {@link DrawOptions.panMargin}), nothing is drawn outside it, and the exports
+ *   are its size.
+ * - Without them, it is an infinite canvas: {@link Drawing.width} and {@link Drawing.height} are
+ *   `Infinity`. It starts with `(0, 0)` at the top left of the canvas, at one drawing unit per
+ *   CSS pixel, scrolls without end in every direction (also to negative coordinates) and zooms
+ *   from 0.1 to `maxZoom`. When the canvas is resized, the drawing is not scaled: more or less of
+ *   it is in view, from the same top left. The background fills the whole view, and the exports
+ *   are the size of what is drawn (see {@link Drawing.toSVG}). `fit: "contain"`, `fit: "width"`
+ *   and `panMargin` need a sheet.
+ *
+ * Only one of `width` and `height` is a `RangeError`. A redraw draws only the shapes in view.
  *
  * What it does to the canvas:
  *
  * - The canvas needs a CSS size. The bitmap has the pixels the browser shows the canvas with, also
  *   when its CSS size has a fraction or `devicePixelRatio` is 1.25 (at most `maxPixelRatio` pixels
- *   per CSS pixel), and follows them when they change. Give the canvas the aspect ratio of the
- *   drawing; a different one stretches the drawing, with one `console.warn`. With `fit: "width"`
- *   any aspect ratio is fine.
+ *   per CSS pixel), and follows them when they change. Give the canvas of a sheet the aspect ratio
+ *   of the drawing; a different one stretches the drawing, with one `console.warn`. With
+ *   `fit: "width"`, and on an infinite canvas, any aspect ratio is fine.
  * - A `border` or `padding` is fine: the bitmap and the pointer follow the content box.
  * - A canvas with no CSS size gets the size it is shown at in `style.width` and `style.height`
  *   when it is attached, until {@link Drawing.destroy}.
@@ -1020,20 +1071,22 @@ export interface Drawing {
  *   {@link Drawing.getByIds}, {@link Drawing.select}, {@link Drawing.preview},
  *   {@link Drawing.changeCanvas}, {@link Drawing.onChange}, {@link shapeAt}, `draw`, the tool
  *   functions including `shapeTool({ shape })`, {@link zoomGestures}, and setters such as
- *   {@link Drawing.color}); no `width` or `height`, no `data` and a canvas with no CSS size.
+ *   {@link Drawing.color}).
  * - `RangeError`: a numeric or length option out of range (`width`, `height`, `lineWidth`,
  *   `color`, `fill`, `historyLimit`, `maxPixelRatio`, `maxZoom`, `panMargin`, `zoomGestures`, tool
- *   options); a `NaN` or infinite number passed to {@link Drawing.changeCanvas};
+ *   options); only one of `width` and `height`; `fit: "contain"`, `fit: "width"` or `panMargin` on
+ *   an infinite canvas; a `NaN` or infinite number passed to {@link Drawing.changeCanvas};
  *   {@link Drawing.update} with a `transform` that has a number that is not finite, or with a `z`
  *   of `{ above }` or `{ below }` that names no shape in the drawing.
  *
  * @param canvas The canvas to turn into a drawing surface.
  * @param options The options of the drawing (see {@link DrawOptions}). All of them are optional.
  * @returns The {@link Drawing} on `canvas`
- * @throws `TypeError` if `width` or `height` is left out, there is no `data`, and the canvas
- * has no CSS size (it is not in the document, or it is hidden), or if any option has the wrong type
+ * @throws `TypeError` if any option has the wrong type
  * @throws `RangeError` if `width`, `height`, `background`, `color`, `fill`, `lineWidth`,
- * `historyLimit`, `maxPixelRatio`, `maxZoom` or `panMargin` is out of range
+ * `historyLimit`, `maxPixelRatio`, `maxZoom` or `panMargin` is out of range, if only one of
+ * `width` and `height` is given (without `data`), or if `fit` is `"contain"` or `"width"`, or
+ * `panMargin` is given, on an infinite canvas
  * @throws {@link ValidationError} if `data` is not a saved drawing. Its `issues` say what is wrong,
  * and where. Nothing has been done to the canvas then
  * @throws `Error` if `canvas` already has an active drawing (call {@link Drawing.destroy} first)
@@ -2512,6 +2565,10 @@ export interface Room {
  * the others with {@link Room.receive}: over a WebSocket, a `BroadcastChannel`, or anything else
  * that carries JSON.
  *
+ * Everyone in a room uses the same kind of drawing: the same size, or an infinite canvas for all
+ * (start each copy from the same `data`, or with the same `width` and `height`, or without both).
+ * The messages carry the shapes, not the size.
+ *
  * What the room does with its drawing:
  *
  * - It sends what you changed: one `"edit"` for each call of {@link Drawing.onChange} that has
@@ -2529,7 +2586,8 @@ export interface Room {
  * - It writes what the others changed, when you give it their `"edit"` ({@link Room.receive}): it
  *   is no undo step of yours, and it shows at once, also while you are drawing.
  * - It tells the others where you are: your pointer over the drawing (in drawing units, `null`
- *   while it is off the drawing) and the ids you have selected, in a `"move"` once a frame at
+ *   while it is off the drawing; an infinite canvas has no outside, so `null` only while the
+ *   pointer is off the canvas) and the ids you have selected, in a `"move"` once a frame at
  *   most and not for the values it last sent, and with each `"edit"` and `"join"`. It answers the
  *   `"join"` of someone else with one `"move"`, and ignores messages with your own id.
  * - It shows the others on your drawing, on the canvas only (not in `shapes`, `toJSON()`,
@@ -2657,12 +2715,14 @@ export interface DrawingTools {
  *
  * The tools act on the drawing through its public members, as your own code does. Every place
  * and size they take and give is in drawing units, the units of {@link Drawing.width} and
- * {@link Drawing.height}: the origin is the top-left corner, x grows to the right and y grows
- * downward. The zoom and the scroll of the view do not change them.
+ * {@link Drawing.height}: the origin is the top-left corner (on an infinite canvas, where the
+ * drawing started, and places can be negative), x grows to the right and y grows downward. The
+ * zoom and the scroll of the view do not change them.
  *
  * The tools (their names start with `path2draw_`):
  *
- * - `path2draw_read_drawing` reads the drawing: its size, each shape (bottom to top, with the box
+ * - `path2draw_read_drawing` reads the drawing: its size (on an infinite canvas, the part in view:
+ *   its `x`, `y`, `width` and `height`, with `infinite: true`), each shape (bottom to top, with the box
  *   around it as it is drawn, its style, and whether it is hidden or locked; its path data when
  *   asked for), the box around the visible shapes, the ids the person has selected, whether there
  *   is something to undo or redo, and the color, fill and line width of the next shape.

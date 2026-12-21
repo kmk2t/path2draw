@@ -4,7 +4,8 @@ const canvas = document.querySelector<HTMLCanvasElement>("#board")!;
 const color = document.querySelector<HTMLInputElement>("#color")!;
 const button = (id: string) => document.querySelector<HTMLButtonElement>(`#${id}`)!;
 
-// The drawing gets the size of the canvas on the page. color and lineWidth are for the next line.
+// Without width and height, the drawing is an infinite canvas: one drawing unit per CSS pixel,
+// and a resized canvas shows more or less of it. color and lineWidth are for the next line.
 const drawing = draw(canvas, {
   tool: penTool(),
   color: color.value,

@@ -86,23 +86,38 @@ import { … } from "path2draw";
 function draw(canvas: HTMLCanvasElement, options?: DrawOptions): Drawing;
 ```
 
-**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [custom-tool](https://kmk2t.github.io/path2draw/examples/custom-tool/) ([source](../../../../demo/examples/custom-tool/main.ts)), [edit](https://kmk2t.github.io/path2draw/examples/edit/) ([source](../../../../demo/examples/edit/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [custom-tool](https://kmk2t.github.io/path2draw/examples/custom-tool/) ([source](../../../../demo/examples/custom-tool/main.ts)), [edit](https://kmk2t.github.io/path2draw/examples/edit/) ([source](../../../../demo/examples/edit/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Makes `canvas` a drawing surface: it shows the drawing and runs `options.tool` on pointer input.
 It returns the [`Drawing`](#drawing), the object with everything else.
 
-The drawing starts blank, `width` × `height` drawing units (by default the canvas's CSS size
-when it is attached), or from `options.data`, a drawing saved with [`Drawing.toJSON`](#drawingtojson) (it has
-its own size and background, so `width`, `height` and `background` are not used then). The
-returned drawing calls the listeners of [`Drawing.onChange`](#drawingonchange) after each change made on it.
+The drawing starts blank, or from `options.data`, a drawing saved with [`Drawing.toJSON`](#drawingtojson)
+(it has its own kind, size and background, so `width`, `height` and `background` are not used
+then). The returned drawing calls the listeners of [`Drawing.onChange`](#drawingonchange) after each change
+made on it.
+
+The size decides the kind of drawing:
+
+- With `width` and `height`, it is a sheet of paper of that size. The view stops at its edges
+ (or past them by [`DrawOptions.panMargin`](#drawoptionspanmargin)), nothing is drawn outside it, and the exports
+ are its size.
+- Without them, it is an infinite canvas: [`Drawing.width`](#drawingwidth) and [`Drawing.height`](#drawingheight) are
+ `Infinity`. It starts with `(0, 0)` at the top left of the canvas, at one drawing unit per
+ CSS pixel, scrolls without end in every direction (also to negative coordinates) and zooms
+ from 0.1 to `maxZoom`. When the canvas is resized, the drawing is not scaled: more or less of
+ it is in view, from the same top left. The background fills the whole view, and the exports
+ are the size of what is drawn (see [`Drawing.toSVG`](#drawingtosvg)). `fit: "contain"`, `fit: "width"`
+ and `panMargin` need a sheet.
+
+Only one of `width` and `height` is a `RangeError`. A redraw draws only the shapes in view.
 
 What it does to the canvas:
 
 - The canvas needs a CSS size. The bitmap has the pixels the browser shows the canvas with, also
  when its CSS size has a fraction or `devicePixelRatio` is 1.25 (at most `maxPixelRatio` pixels
- per CSS pixel), and follows them when they change. Give the canvas the aspect ratio of the
- drawing; a different one stretches the drawing, with one `console.warn`. With `fit: "width"`
- any aspect ratio is fine.
+ per CSS pixel), and follows them when they change. Give the canvas of a sheet the aspect ratio
+ of the drawing; a different one stretches the drawing, with one `console.warn`. With
+ `fit: "width"`, and on an infinite canvas, any aspect ratio is fine.
 - A `border` or `padding` is fine: the bitmap and the pointer follow the content box.
 - A canvas with no CSS size gets the size it is shown at in `style.width` and `style.height`
  when it is attached, until [`Drawing.destroy`](#drawingdestroy).
@@ -121,10 +136,11 @@ What it throws:
  [`Drawing.getByIds`](#drawinggetbyids), [`Drawing.select`](#drawingselect), [`Drawing.preview`](#drawingpreview),
  [`Drawing.changeCanvas`](#drawingchangecanvas), [`Drawing.onChange`](#drawingonchange), [`shapeAt`](#shapeat), `draw`, the tool
  functions including `shapeTool({ shape })`, [`zoomGestures`](#zoomgestures), and setters such as
- [`Drawing.color`](#drawingcolor)); no `width` or `height`, no `data` and a canvas with no CSS size.
+ [`Drawing.color`](#drawingcolor)).
 - `RangeError`: a numeric or length option out of range (`width`, `height`, `lineWidth`,
  `color`, `fill`, `historyLimit`, `maxPixelRatio`, `maxZoom`, `panMargin`, `zoomGestures`, tool
- options); a `NaN` or infinite number passed to [`Drawing.changeCanvas`](#drawingchangecanvas);
+ options); only one of `width` and `height`; `fit: "contain"`, `fit: "width"` or `panMargin` on
+ an infinite canvas; a `NaN` or infinite number passed to [`Drawing.changeCanvas`](#drawingchangecanvas);
  [`Drawing.update`](#drawingupdate) with a `transform` that has a number that is not finite, or with a `z`
  of `{ above }` or `{ below }` that names no shape in the drawing.
 
@@ -137,10 +153,11 @@ What it throws:
 
 **Throws:**
 
-- `TypeError` if `width` or `height` is left out, there is no `data`, and the canvas
-  has no CSS size (it is not in the document, or it is hidden), or if any option has the wrong type
+- `TypeError` if any option has the wrong type
 - `RangeError` if `width`, `height`, `background`, `color`, `fill`, `lineWidth`,
-  `historyLimit`, `maxPixelRatio`, `maxZoom` or `panMargin` is out of range
+  `historyLimit`, `maxPixelRatio`, `maxZoom` or `panMargin` is out of range, if only one of
+  `width` and `height` is given (without `data`), or if `fit` is `"contain"` or `"width"`, or
+  `panMargin` is given, on an infinite canvas
 - [`ValidationError`](#validationerror) if `data` is not a saved drawing. Its `issues` say what is wrong,
   and where. Nothing has been done to the canvas then
 - `Error` if `canvas` already has an active drawing (call [`Drawing.destroy`](#drawingdestroy) first)
@@ -230,7 +247,7 @@ them and shows no handles, until a press selects one.
 function eraserTool(options?: EraserToolOptions): Tool;
 ```
 
-**Examples:** [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts))
+**Examples:** [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts))
 
 Removes every shape it touches (the whole shape, not a part of it), as one undo step when the
 pointer is released. Without options its radius is 8 drawing units.
@@ -356,7 +373,7 @@ selection smaller than 24 pixels they sit outside the frame, so that it can stil
 function penTool(options?: PenToolOptions): Tool;
 ```
 
-**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Draws a freehand line with round ends. Without options it draws in `drawing.color` and
 `drawing.lineWidth`, and fills with `drawing.fill` when set (the inside of the line and the
@@ -493,7 +510,7 @@ drag). [`editTool`](#edittool) gives these shapes the 8 handles of a rectangle, 
 function zoomGestures(options?: ZoomGesturesOptions): ZoomGestures;
 ```
 
-**Examples:** [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+**Examples:** [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Zooming and scrolling by hand, for the `zoom` option of [`draw`](#draw):
 `draw(canvas, { zoom: zoomGestures() })`.
@@ -504,7 +521,8 @@ What the gestures do:
 - While the view shows part of the drawing (zoomed in, or the drawing extends beyond the canvas
  with `fit: "width"` or `fit: { width }`), the wheel scrolls the view (Shift + wheel sideways).
  It stops at the edges of the drawing, also when `panMargin` lets the other gestures go
- further. Otherwise the wheel scrolls the page as usual.
+ further. Otherwise the wheel scrolls the page as usual. On an infinite canvas (a drawing
+ without `width` and `height`), the wheel always scrolls the view, and no gesture has an edge.
 - Dragging with the middle button, or with Space held down, scrolls the view. Space is taken
  only while the pointer is over the canvas or the canvas has focus.
 - Two fingers pinch to zoom and move to scroll. A line the first finger started is cancelled,
@@ -540,10 +558,10 @@ optional, and only the ones given change. They are done in this order: `reset`, 
 | Member | Type | |
 | --- | --- | --- |
 | `at?` | `{ readonly x: number; readonly y: number; }` | The drawing point that stays at the same place on the canvas while zooming, in drawing units (a `DOMPoint` from [`Drawing.pointOf`](#drawingpointof) fits), as far as the view can go. Default: the middle of the view. Read only with `zoom` |
-| `fit?` | `"contain" \| "width" \| { readonly width: number; }` | How the drawing fits the canvas at zoom 1. It keeps the zoom and the shapes, and clamps the scrolled place.<br><br>- `"contain"` (the default): the whole drawing fills the canvas. Give the canvas the aspect  ratio of the drawing, or it looks stretched (`draw` warns once). - `{ width }`: the canvas shows this many drawing units across, with the same scale in both  directions, and any aspect ratio is fine. Scroll any part that extends beyond the canvas with  `scrollBy` (or the wheel and two fingers of `zoomGestures`). A smaller drawing sits at the  left or top on that axis (in the middle with [`DrawOptions.panMargin`](#drawoptionspanmargin)), with nothing  drawn outside it. - `"width"`: shorthand for `{ width: drawing.width }`. Use it for a long drawing, such as a  screenshot of a whole page, on a canvas of the size of the screen: the drawing scrolls up and  down, and one shorter than the canvas sits at the top. For example  `draw(canvas, { width: 1280, height: 5000, fit: "width", zoom: zoomGestures() })`, then  `drawing.changeCanvas({ scrollBy: { x: 0, y: 400 } })` shows 400 CSS pixels further down.<br><br>[`Drawing.view`](#drawingview) keeps the form it was set in, and another object with the same width leaves the view as it is. |
-| `reset?` | `boolean` | `true` puts the view back where it starts: zoom 1, scrolled to the left and top (a drawing smaller than the view is in the middle with [`DrawOptions.panMargin`](#drawoptionspanmargin)). With `panMargin`, the view then follows the canvas again until it is zoomed or scrolled |
-| `scrollBy?` | `{ readonly x: number; readonly y: number; }` | Scrolls the view by CSS pixels, as `window.scrollBy` does. It stops at the edges of the drawing, or past them by [`DrawOptions.panMargin`](#drawoptionspanmargin). At zoom 1, it scrolls on any axis where the drawing extends beyond the view set by `fit` |
-| `zoom?` | `number` | The new zoom: 1 uses the scale of `fit`, up to [`CanvasView.maxZoom`](#canvasview). A finite number out of that range goes to the nearest end. Lines keep their width in drawing units, so they look thicker zoomed in |
+| `fit?` | `"contain" \| "width" \| { readonly width: number; }` | How the drawing fits the canvas at zoom 1. It keeps the zoom and the shapes, and clamps the scrolled place.<br><br>- `"contain"` (the default): the whole drawing fills the canvas. Give the canvas the aspect  ratio of the drawing, or it looks stretched (`draw` warns once). - `{ width }`: the canvas shows this many drawing units across, with the same scale in both  directions, and any aspect ratio is fine. Scroll any part that extends beyond the canvas with  `scrollBy` (or the wheel and two fingers of `zoomGestures`). A smaller drawing sits at the  left or top on that axis (in the middle with [`DrawOptions.panMargin`](#drawoptionspanmargin)), with nothing  drawn outside it. - `"width"`: shorthand for `{ width: drawing.width }`. Use it for a long drawing, such as a  screenshot of a whole page, on a canvas of the size of the screen: the drawing scrolls up and  down, and one shorter than the canvas sits at the top. For example  `draw(canvas, { width: 1280, height: 5000, fit: "width", zoom: zoomGestures() })`, then  `drawing.changeCanvas({ scrollBy: { x: 0, y: 400 } })` shows 400 CSS pixels further down.<br><br>[`Drawing.view`](#drawingview) keeps the form it was set in, and another object with the same width leaves the view as it is.<br><br>An infinite canvas (a drawing without `width` and `height`) has no paper to fit: only `{ width }` can be given, and its zoom 1 shows one drawing unit per CSS pixel until a `fit` is given. `"contain"` and `"width"` are a `RangeError` there. |
+| `reset?` | `boolean` | `true` puts the view back where it starts: zoom 1, scrolled to the left and top (a drawing smaller than the view is in the middle with [`DrawOptions.panMargin`](#drawoptionspanmargin)). With `panMargin`, the view then follows the canvas again until it is zoomed or scrolled. On an infinite canvas, the start is `(0, 0)` at the top left of the canvas for a new drawing, and the top left of what is drawn (as [`Drawing.toSVG`](#drawingtosvg) exports it) for one loaded from `data` |
+| `scrollBy?` | `{ readonly x: number; readonly y: number; }` | Scrolls the view by CSS pixels, as `window.scrollBy` does. It stops at the edges of the drawing, or past them by [`DrawOptions.panMargin`](#drawoptionspanmargin). At zoom 1, it scrolls on any axis where the drawing extends beyond the view set by `fit`. An infinite canvas has no edges: it scrolls any distance in every direction |
+| `zoom?` | `number` | The new zoom: 1 uses the scale of `fit`, up to [`CanvasView.maxZoom`](#canvasview), and down to 1 on a sheet or 0.1 on an infinite canvas. A finite number out of that range goes to the nearest end. Lines keep their width in drawing units, so they look thicker zoomed in |
 
 ### `CanvasView`
 
@@ -559,9 +577,9 @@ the same object until the view changes, and [`Drawing.onChange`](#drawingonchang
 
 | Member | Type | |
 | --- | --- | --- |
-| `fit` | `"contain" \| "width" \| { readonly width: number; }` | How the drawing fits the canvas at zoom 1 (see [`CanvasChange.fit`](#canvaschange)), in the form it was set in |
+| `fit` | `"contain" \| "width" \| { readonly width: number; }` | How the drawing fits the canvas at zoom 1 (see [`CanvasChange.fit`](#canvaschange)), in the form it was set in. On an infinite canvas without a `fit`, it is `{ width }` with the CSS width of the canvas now (one drawing unit per CSS pixel), and it follows the canvas when it is resized |
 | `maxZoom` | `number` | The largest zoom: the `maxZoom` option of [`draw`](#draw), 8 by default |
-| `zoom` | `number` | How much the canvas is zoomed in: 1 uses the scale of `fit`, and it goes up to `maxZoom` |
+| `zoom` | `number` | How much the canvas is zoomed in: 1 uses the scale of `fit`, and it goes up to `maxZoom`. On an infinite canvas it goes down to 0.1 (10%); on a sheet, down to 1 |
 
 ### `Drawing`
 
@@ -640,8 +658,9 @@ call.
 
 It is only the view: the shapes, the selection, the tool, the preview and the undo history stay
 as they are, and no undo step is made. It needs nothing else to be called first.
-[`Drawing.onChange`](#drawingonchange) gets `view: true` once if the view changed. The view never shows
-anything outside the drawing, unless [`DrawOptions.panMargin`](#drawoptionspanmargin) lets it.
+[`Drawing.onChange`](#drawingonchange) gets `view: true` once if the view changed. On a sheet, the view never
+shows anything outside the drawing, unless [`DrawOptions.panMargin`](#drawoptionspanmargin) lets it; an infinite
+canvas has no outside.
 ```ts
 drawing.changeCanvas({ zoom: 2 }); // around the middle of the view
 drawing.changeCanvas({ zoom: drawing.view.zoom * 1.25, at: drawing.pointOf(event) }); // around the pointer
@@ -663,8 +682,8 @@ canvas shows the drawing, so each keeps a property of its own.
 - `TypeError`, and changes nothing, if `change` is not an object, `reset` is not a
   boolean, `fit` has another form, `at` or `scrollBy` is not an object, or a number of `zoom`,
   `at` or `scrollBy` is not a number
-- `RangeError`, and changes nothing, if such a number is not finite, or a `fit` width is
-  not greater than zero
+- `RangeError`, and changes nothing, if such a number is not finite, a `fit` width is
+  not greater than zero, or `fit` is `"contain"` or `"width"` on an infinite canvas
 
 #### `Drawing.color`
 
@@ -751,7 +770,7 @@ shape that is gone. The shapes are the same objects as in [`Drawing.shapes`](#dr
 readonly height: number;
 ```
 
-The height of the drawing, in drawing units
+The height of the drawing, in drawing units. `Infinity` for an infinite canvas
 
 #### `Drawing.lineWidth`
 
@@ -987,7 +1006,7 @@ drawing × `scale`. The SVG of [`Drawing.toSVG`](#drawingtosvg) has no such limi
 
 | Parameter | |
 | --- | --- |
-| `options` | The names follow `canvas.toBlob`. `type`: the image format (a MIME type; default `"image/png"`; a format the browser cannot produce falls back to PNG). `quality`: 0 to 1, for lossy formats such as JPEG and WebP. `scale`: the pixel scale factor (default 1); the image is the drawing's width and height × `scale` pixels. `beforeDraw`: called after the background and before the shapes, as on the screen. |
+| `options` | The names follow `canvas.toBlob`. `type`: the image format (a MIME type; default `"image/png"`; a format the browser cannot produce falls back to PNG). `quality`: 0 to 1, for lossy formats such as JPEG and WebP. `scale`: the pixel scale factor (default 1); the image is the drawing's width and height × `scale` pixels (on an infinite canvas, those of what is drawn, as for [`Drawing.toSVG`](#drawingtosvg)). `beforeDraw`: called after the background and before the shapes, as on the screen. |
 
 **Returns:** A promise of the image, a `Blob`
 
@@ -1023,6 +1042,12 @@ The drawing as an SVG string.
 It does not need a DOM, so it is the same on any page. A hidden shape is not in it. An SVG
 cannot be loaded back into a drawing: to edit a drawing again later, save it with
 [`Drawing.toJSON`](#drawingtojson).
+
+A sheet is exported at its size. An infinite canvas is exported as what is drawn: the box
+around the shapes that are not hidden, as they are drawn (line widths included), with 16
+drawing units more on each side. That box is the `viewBox` (its origin can be negative), and
+the background fills it. With no shapes, it is 1 × 1 unit at `(0, 0)`. [`Drawing.toBlob`](#drawingtoblob)
+gives the same part.
 
 | Parameter | |
 | --- | --- |
@@ -1112,7 +1137,8 @@ largest zoom. Change it with [`Drawing.changeCanvas`](#drawingchangecanvas).
 readonly width: number;
 ```
 
-The width of the drawing, in drawing units
+The width of the drawing, in drawing units. `Infinity` for an infinite canvas:
+`Number.isFinite(drawing.width)` tells a sheet from an infinite canvas
 
 ### `DrawingChange`
 
@@ -1147,10 +1173,12 @@ after every change, save in [`Drawing.onChange`](#drawingonchange) when a shape 
 comes when it ends, and a change of the selection or the view alone has no shapes.
 
 It is plain JSON (`JSON.stringify` and `JSON.parse` keep all of it) with a `schema` number, the
-number of the format. It holds the size, the background and every shape, each with its style, its
-place and its flags. It does not hold the undo history, a line a tool is still drawing or the
-preview. A loaded drawing starts with nothing to undo, and uses its own size and background, not
-the `width`, `height` and `background` options.
+number of the format. It holds the size (or that the drawing is an infinite canvas), the
+background and every shape, each with its style, its place and its flags. It does not hold the
+undo history, a line a tool is still drawing or the preview. A loaded drawing starts with nothing
+to undo, and uses its own size and background, not the `width`, `height` and `background`
+options: data saved with a size opens as a sheet of that size, and data of an infinite canvas
+opens as an infinite canvas.
 
 Use it as an opaque value: get it from `toJSON()`, keep it, and pass it back as `data`. Do not
 build or edit one yourself; more may be added inside it. Only `schema` is part of this type, and
@@ -1272,7 +1300,9 @@ fit?: "contain" | "width" | {
   };
 ```
 
-How the drawing fits the canvas at zoom 1, as for the `fit` of [`CanvasChange`](#canvaschange). Default `"contain"`
+How the drawing fits the canvas at zoom 1, as for the `fit` of [`CanvasChange`](#canvaschange). Default
+`"contain"` for a sheet, and one drawing unit per CSS pixel for an infinite canvas, where only
+`{ width }` can be given
 
 #### `DrawOptions.height`
 
@@ -1280,7 +1310,7 @@ How the drawing fits the canvas at zoom 1, as for the `fit` of [`CanvasChange`](
 height?: number;
 ```
 
-The height of the drawing, in drawing units. Default: the canvas's CSS height when it is attached
+The height of the drawing, in drawing units, given with `width`
 
 #### `DrawOptions.historyLimit`
 
@@ -1342,6 +1372,9 @@ the fit is changed, the drawing is put back where it starts (in the middle, when
 smaller). `changeCanvas({ reset: true })` goes back to that state. Nothing is drawn outside the
 drawing but the frame and the handles of the selection.
 
+It needs a sheet: on an infinite canvas (no `width` and `height`), which has no edges, it is a
+`RangeError`.
+
 #### `DrawOptions.tool`
 
 ```ts
@@ -1356,8 +1389,9 @@ The tool that handles the next press. `null` (the default) means the canvas only
 width?: number;
 ```
 
-The width of the drawing, in drawing units. The drawing starts blank, unless `data` is given.
-Default: the canvas's CSS width (its content box, in CSS px) when it is attached
+The width of the drawing, in drawing units: with `height`, the drawing is a sheet of paper of
+that size. Without both, it is an infinite canvas (see [`draw`](#draw)). The drawing starts blank,
+unless `data` is given
 
 #### `DrawOptions.zoom`
 
