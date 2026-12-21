@@ -65,7 +65,7 @@ import { … } from "path2draw";
 | [`PenToolOptions`](#pentooloptions) | What `penTool` takes. |
 | [`ShapeChanges`](#shapechanges) | Shapes by id, to carry changes between copies of a drawing. |
 | [`ShapeData`](#shapedata) | One shape, as plain JSON. |
-| [`ShapeDraft`](#shapedraft) | What [`Drawing.preview`](#drawingpreview) draws. |
+| [`ShapeDraft`](#shapedraft) | A shape with no `id`. |
 | [`ShapeProps`](#shapeprops) | The properties of a [`ShapeData`](#shapedata) that [`Drawing.update`](#drawingupdate) writes. |
 | [`ShapeSelection`](#shapeselection) | What is selected, for the parts of a UI that show or act on the selection. |
 | [`ShapeToolOptions`](#shapetooloptions) | What `shapeTool` takes. |
@@ -1072,21 +1072,24 @@ same ids. The canvas is redrawn at most once per animation frame, so call
 #### `Drawing.update`
 
 ```ts
-update(shapes: readonly ShapeUpdate[]): void;
+update(shapes: readonly (ShapeUpdate | ShapeDraft)[]): string[];
 ```
 
-Writes shapes by id, as one undo step, with one call of [`Drawing.onChange`](#drawingonchange): each item
-is merged into the shape with its `id`, or added as a new shape if no shape has that id yet.
-The items are the shapes as you want them: each one is a [`ShapeData`](#shapedata) with only the
+Writes shapes, as one undo step, with one call of [`Drawing.onChange`](#drawingonchange): each item with an
+`id` is merged into the shape with that id, or added as a new shape if no shape has that id
+yet, and each item without an `id` is added as a new shape with an id the drawing makes. The
+items are the shapes as you want them: each one is a [`ShapeData`](#shapedata) with only the
 properties to change. To remove shapes, use [`Drawing.remove`](#drawingremove).
 
 - The shape with the item's `id` gets the properties the item names, and keeps the others.
  A [`ShapeData`](#shapedata) can be passed as it is.
 - If no shape has the `id`, a new shape is added with it: on top unless the item has a `z`,
  not hidden and not locked unless it says so, and with no `transform` unless it has one. It
- needs `d`. You choose the id: any string of 1 to 64 letters, digits, `_` or `-` that no
- other shape has, such as `crypto.randomUUID()`. The shapes a tool draws get an id that the
- drawing makes.
+ needs `d`. You can choose the id: any string of 1 to 64 letters, digits, `_` or `-` that no
+ other shape has, such as `crypto.randomUUID()`.
+- An item without an `id` (a [`ShapeDraft`](#shapedraft)) is always a new shape, with the same
+ defaults, and needs `d`. Its id is made by the drawing, as for the shapes a tool draws; the
+ return value has it. Items with and without ids can be mixed in one call.
 - `z` moves a shape in the stack: `{ above: id }` or `{ below: id }`.
 
 It needs nothing else to be called first, and changes nothing but the shapes it names: a shape
@@ -1098,6 +1101,7 @@ step and no call of `onChange`.
 ```ts
 const id = crypto.randomUUID();
 drawing.update([{ id, d: "M10 10h80v60h-80z", style: { strokeStyle: "#000" } }]); // adds it
+const [made] = drawing.update([{ d: "M0 0L50 50", style: { strokeStyle: "#000" } }]); // adds it with an id of the drawing's
 drawing.update([{ id, style: { fillStyle: "red" } }, { id: otherId, style: { fillStyle: "red" } }]);
 drawing.update([{ id, transform: [1, 0, 0, 1, 40, 0] }]);
 drawing.update([{ id, z: { below: otherId } }]);
@@ -1105,7 +1109,11 @@ drawing.update([{ id, z: { below: otherId } }]);
 
 | Parameter | |
 | --- | --- |
-| `shapes` | The shapes to write, each with its `id`. |
+| `shapes` | The shapes to write: each with its `id` ([`ShapeUpdate`](#shapeupdate)), or without one ([`ShapeDraft`](#shapedraft)) to add it as a new shape. |
+
+**Returns:** The ids of the shapes written, in the order of `shapes`: the `id` of an item that has
+one, the id the drawing made for an item that has none. It has one id for every item, also for
+a shape that was already as asked. It is empty for a drawing that is destroyed.
 
 **Throws:**
 
@@ -1115,9 +1123,9 @@ drawing.update([{ id, z: { below: otherId } }]);
   (for path data, the `offset` of the character)
 - `RangeError`, and writes nothing, for a `transform` with a number that is not finite,
   or a `z` of `{ above }` or `{ below }` that names no shape in the drawing
-- `TypeError`, and writes nothing, if `shapes` is not an array of objects, an item has
-  no `id`, an item for a shape that is not in the drawing has no `d`, or a property has another
-  type than [`ShapeProps`](#shapeprops) gives it (a `d` that is neither a string nor a function, such as
+- `TypeError`, and writes nothing, if `shapes` is not an array of objects, an `id` is not
+  a string, an item without an `id` or for a shape that is not in the drawing has no `d`, or a
+  property has another type than [`ShapeProps`](#shapeprops) gives it (a `d` that is neither a string nor a function, such as
   a `Path2D`; a `style` that is not an object; a `transform` that is not 6 numbers; a `z` of
   another form; a `hidden` or `locked` that is not a boolean). Its message names the item too
 
@@ -1544,7 +1552,8 @@ stays the same object until the shape changes, so `===` tells what changed.
 interface ShapeDraft extends ShapeProps { … }
 ```
 
-What [`Drawing.preview`](#drawingpreview) draws: a shape that is not in the drawing, so it has no `id`.
+A shape with no `id`: what [`Drawing.preview`](#drawingpreview) draws (a shape that is not in the drawing),
+and an item of [`Drawing.update`](#drawingupdate) that adds a new shape with an id the drawing makes.
 
 | Member | Type | |
 | --- | --- | --- |
@@ -1621,7 +1630,8 @@ interface ShapeUpdate extends ShapeProps { … }
 
 An item of [`Drawing.update`](#drawingupdate): the shape with this `id`, merged into the shape that has it,
 or added if none has it (then `d` is needed). A [`ShapeData`](#shapedata) fits as it is. To add a copy
-of a shape you read, give it a new `id` (and leave out its `z`, to put the copy on top).
+of a shape you read, give it a new `id` (and leave out its `z`, to put the copy on top), or
+pass it as a [`ShapeDraft`](#shapedraft) with no `id` to let the drawing make one.
 
 | Member | Type | |
 | --- | --- | --- |

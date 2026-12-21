@@ -109,7 +109,7 @@ interface DrawingParts {
   sceneWithoutDrag(): Scene;
   shapes(): readonly ShapeData[];
   getByIds(ids: readonly string[]): ShapeData[];
-  update(items: readonly ShapeUpdate[]): void;
+  update(items: readonly (ShapeUpdate | ShapeDraft)[]): string[];
   remove(ids: readonly string[]): string[];
   selection(): ShapeSelection;
   select(ids: readonly string[]): boolean;
@@ -218,8 +218,8 @@ class DrawingImpl implements Drawing {
   getByIds(ids: readonly string[]): ShapeData[] {
     return this.#parts.getByIds(ids);
   }
-  update(shapes: readonly ShapeUpdate[]): void {
-    this.#parts.update(shapes);
+  update(shapes: readonly (ShapeUpdate | ShapeDraft)[]): string[] {
+    return this.#parts.update(shapes);
   }
   remove(ids: readonly string[]): string[] {
     return this.#parts.remove(ids);
@@ -1121,13 +1121,14 @@ export function attachDrawingToStore(
     return ids.flatMap((id) => byId.get(id) ?? []);
   };
 
-  const update = (items: readonly ShapeUpdate[]): void => {
-    if (destroyed) return;
+  const update = (items: readonly (ShapeUpdate | ShapeDraft)[]): string[] => {
+    if (destroyed) return [];
     if (!Array.isArray(items)) {
-      throw new TypeError("drawing.update: pass an array of shapes, each with its id");
+      throw new TypeError("drawing.update: pass an array of shapes");
     }
     let work = store.getScene();
     const patches: Patch[] = [];
+    const ids: string[] = [];
     const write = (patch: Patch, member: string): void => {
       const r = tryApplyPatch(work, patch);
       if (!r.ok) {
@@ -1141,20 +1142,24 @@ export function attachDrawingToStore(
     for (const [i, item] of items.entries()) {
       const member = `drawing.update: shapes[${i}]`;
       if (typeof item !== "object" || item === null) {
-        throw new TypeError(`${member}: pass an object with an id`);
+        throw new TypeError(`${member}: pass an object`);
       }
-      const { id } = item;
-      if (typeof id !== "string") {
-        throw new TypeError(`${member}: pass the id of the shape as a string`);
+      const given = (item as { id?: unknown }).id;
+      if (given !== undefined && typeof given !== "string") {
+        throw new TypeError(`${member}: pass the id of the shape as a string, or no id`);
       }
-      const found = shapeWithId(id, work);
+      const id = given ?? newShapeId();
+      const found = given === undefined ? undefined : shapeWithId(id, work);
       const old = found && (found.type === "stroke" ? strokeAsPath(found) : found);
       const d = item.d === undefined ? undefined : pathDataOf(item.d, member);
       if (!old && d === undefined) {
         throw new TypeError(
-          `${member}: no shape has the id "${id}", so it is a new shape and needs d`,
+          given === undefined
+            ? `${member}: a shape without an id is a new shape and needs d`
+            : `${member}: no shape has the id "${id}", so it is a new shape and needs d`,
         );
       }
+      ids.push(id);
       const hidden = checkFlag(`${member}.hidden`, item.hidden);
       const locked = checkFlag(`${member}.locked`, item.locked);
       const transform =
@@ -1223,6 +1228,7 @@ export function attachDrawingToStore(
       write({ op: "put", shape }, member);
     }
     if (patches.length > 0) writeAsItsOwnStep(patches);
+    return ids;
   };
 
   const remove = (ids: readonly string[]): string[] => {
