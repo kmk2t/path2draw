@@ -20,6 +20,7 @@ import {
   strokeFrameAroundSelection,
 } from "./frame.ts";
 import { ellipseData, roundRectData } from "./shapes.ts";
+import { openTextField, type TextField, textFieldLabel } from "./text-field.ts";
 import {
   checkOptionalColor,
   checkOptionalNumberOrFunction,
@@ -459,13 +460,14 @@ function nearestSegment(
 
 function handlesOf(shape: Shape, unitsPerCssPx: number): Handles | null {
   const collapsedByItsTransform = !invert(shape.transform ?? IDENTITY);
-  if (collapsedByItsTransform || shape.type !== "path") return null;
+  if (collapsedByItsTransform || shape.type !== "path" || shape.text) return null;
   return pathHandles(shape, unitsPerCssPx);
 }
 
 export function editTool(options: EditToolOptions = {}): Tool {
   checkOptionalNumberOrFunction("editTool", "tolerance", options.tolerance, false);
   checkOptionalColor("editTool", "color", options.color);
+  const textLabel = textFieldLabel("editTool", options.textLabel, "textLabel");
   // The numbers come first in this scope: the minifier writes them where they are used
   const HANDLE_RADIUS_CSS_PX = 5;
   const EDGE_HANDLE_RADIUS_CSS_PX = 4;
@@ -486,6 +488,8 @@ export function editTool(options: EditToolOptions = {}): Tool {
   const color = options.color ?? DEFAULT_SELECTION_COLOR;
   let pressBefore: PointerSample | undefined;
   let selectedAtThePressBefore: ShapeId | undefined;
+  let pickedAtThePressBefore: ShapeId | undefined;
+  let field: TextField | null = null;
   let chosen: Chosen | undefined;
   const chosenOf = (shape: Shape | undefined, handles: Handles | null): Chosen | undefined => {
     const nodes = handles?.curve ? handles.spots.length / 2 : -1;
@@ -494,6 +498,11 @@ export function editTool(options: EditToolOptions = {}): Tool {
   };
   return defineTool(
     (press, env) => {
+      if (field) {
+        field.end();
+        pressBefore = undefined;
+        return null;
+      }
       const { store, hit, setDraft } = env;
       const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
       const touch = press.pointerType === "touch";
@@ -555,15 +564,17 @@ export function editTool(options: EditToolOptions = {}): Tool {
         chosen = { id: selected.id, nodes: nodes ?? handles.spots.length / 2, node, segments };
         env.redraw?.();
       };
-      const secondPressOfADouble =
-        pressBefore &&
-        selectedAtThePressBefore === selected?.id &&
+      const nearThePressBefore =
+        !!pressBefore &&
         press.event.timeStamp - pressBefore.event.timeStamp <= DOUBLE_PRESS_WITHIN_MS &&
         Math.hypot(press.x - pressBefore.x, press.y - pressBefore.y) <=
           (touch ? DOUBLE_PRESS_OF_A_FINGER_WITHIN_CSS_PX : DOUBLE_PRESS_WITHIN_CSS_PX) *
             unitsPerCssPx;
+      const secondPressOfADouble = nearThePressBefore && selectedAtThePressBefore === selected?.id;
+      const pickedBefore = nearThePressBefore ? pickedAtThePressBefore : undefined;
       pressBefore = press;
       selectedAtThePressBefore = selected?.id;
+      pickedAtThePressBefore = undefined;
       const matrix = selected?.transform ?? IDENTITY;
       if (handles) {
         const inverse = invert(matrix) ?? IDENTITY;
@@ -653,6 +664,26 @@ export function editTool(options: EditToolOptions = {}): Tool {
       env.select?.(picked ? [picked.id] : []);
       if (picked?.id !== selected?.id) chosen = undefined;
       if (!picked) return null;
+      pickedAtThePressBefore = picked.id;
+      const textShape = picked.type === "path" ? picked : undefined;
+      const words = textShape?.text;
+      if (textShape && words && picked.id === pickedBefore) {
+        pressBefore = undefined;
+        return {
+          end() {
+            field = openTextField(env, {
+              text: words,
+              fill: textShape.style.fillStyle ?? "#000",
+              at: textShape.transform ?? IDENTITY,
+              label: textLabel,
+              shape: textShape,
+              ended: () => {
+                field = null;
+              },
+            });
+          },
+        };
+      }
       const [a, b, c, d, e, f] = picked.transform ?? IDENTITY;
       return dragThatWritesOnceOnRelease(
         picked,
@@ -669,7 +700,11 @@ export function editTool(options: EditToolOptions = {}): Tool {
       );
     },
     resizesWithTwoFingers({
+      finish() {
+        return field?.end() ?? false;
+      },
       overlay(ctx, scene, env) {
+        field?.place();
         const framed = strokeFrameAroundSelection(ctx, scene, env, color);
         const shape = framed?.shapes.length === 1 ? framed.shapes[0] : undefined;
         const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;

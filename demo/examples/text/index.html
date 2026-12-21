@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Text · path2draw examples</title>
+    <meta
+      name="description"
+      content="Label a sketch: press the canvas to type a text, Enter for a new line, and double-click a text with Edit to change its words."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        margin-bottom: 8px;
+      }
+      .toolbar label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .toolbar select {
+        min-height: 44px;
+        font: inherit;
+      }
+      .toolbar input[type="color"] {
+        width: 44px;
+        height: 44px;
+        padding: 2px;
+      }
+      #board {
+        display: block;
+        width: min(100%, calc((100dvh - 300px) * 4 / 3));
+        min-width: 280px;
+        aspect-ratio: 4 / 3;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--line);
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Text</h1>
+        <p class="lead">
+          Pick Text and press the canvas to type there. Enter starts a new line; Escape or a press elsewhere ends
+          the text. With Edit, double-click a text to change its words. Japanese and other input methods work as in
+          any text field.
+        </p>
+        <p class="meta">
+          <code>path2draw</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/text">Source</a>
+        </p>
+      </header>
+      <main>
+        <div class="toolbar">
+          <button class="button" type="button" id="tool-text" aria-pressed="true">Text</button>
+          <button class="button" type="button" id="tool-pen" aria-pressed="false">Pen</button>
+          <button class="button" type="button" id="tool-edit" aria-pressed="false">Edit</button>
+          <label>
+            Size
+            <select id="size">
+              <option value="16">16</option>
+              <option value="24" selected>24</option>
+              <option value="36">36</option>
+              <option value="56">56</option>
+            </select>
+          </label>
+          <label>
+            Font
+            <select id="family">
+              <option value="sans-serif" selected>Sans-serif</option>
+              <option value="serif">Serif</option>
+              <option value="monospace">Monospace</option>
+            </select>
+          </label>
+          <label>Color <input type="color" id="color" value="#1c7ed6" /></label>
+          <button class="button" type="button" id="undo">Undo</button>
+          <button class="button" type="button" id="redo">Redo</button>
+        </div>
+        <canvas id="board"></canvas>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

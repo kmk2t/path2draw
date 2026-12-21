@@ -316,6 +316,7 @@ path2draw:DrawingData interface
 path2draw:DrawingData.schema property readonly: number
 path2draw:EditToolOptions interface
 path2draw:EditToolOptions.color property?: string
+path2draw:EditToolOptions.textLabel property?: string
 path2draw:EditToolOptions.tolerance property?: number | ((event: PointerEvent) => number)
 path2draw:EraserToolOptions interface
 path2draw:EraserToolOptions.part property?: boolean
@@ -382,6 +383,11 @@ path2draw:ShapeToolOptions.strokeStyle property?: string
 path2draw:ShapeUpdate interface
 path2draw:ShapeUpdate.id property readonly: string
 path2draw:ShapeUpdate[extends] extends: ShapeProps
+path2draw:TextToolOptions interface
+path2draw:TextToolOptions.family property?: "sans-serif" | "serif" | "monospace"
+path2draw:TextToolOptions.fillStyle property?: string
+path2draw:TextToolOptions.label property?: string
+path2draw:TextToolOptions.size property?: number
 path2draw:ToBlobOptions interface
 path2draw:ToBlobOptions.beforeDraw method?
 path2draw:ToBlobOptions.beforeDraw() returns: void
@@ -443,6 +449,9 @@ path2draw:shapeAt(4) param tolerance?: number
 path2draw:shapeTool function
 path2draw:shapeTool() returns: Tool
 path2draw:shapeTool(1) param options?: ShapeToolOptions
+path2draw:textTool function
+path2draw:textTool() returns: Tool
+path2draw:textTool(1) param options?: TextToolOptions
 path2draw:zoomGestures function
 path2draw:zoomGestures() returns: ZoomGestures
 path2draw:zoomGestures(1) param options?: ZoomGesturesOptions
