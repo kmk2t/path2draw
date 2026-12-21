@@ -8,7 +8,7 @@ export const CLEAR_NOTICE_MS = 6000;
 
 export interface ClearNotice extends Part {
   /** Shows the notice for {@link CLEAR_NOTICE_MS}; a second call starts the time again. */
-  show(): void;
+  show(message?: string): void;
 }
 
 /**
@@ -52,10 +52,17 @@ export function mountClearNotice(container: HTMLElement, editor: Editor): ClearN
     else holds.delete(why);
     count();
   };
-  const show = () => {
+  const show = (message?: string) => {
     hide();
     const box = el("div", "p2d-notice-box");
-    const text = el("span", undefined, labels.cleared);
+    const text = el("span", undefined, message ?? labels.cleared);
+    if (message !== undefined) {
+      box.append(text);
+      element.append(box);
+      shown = box;
+      count();
+      return;
+    }
     const undo = el("button", "p2d-button p2d-notice-undo", labels.undo);
     undo.type = "button";
     undo.disabled = editor.disabled;

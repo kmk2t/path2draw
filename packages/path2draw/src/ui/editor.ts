@@ -225,7 +225,7 @@ class DrawingEditor extends EventTarget implements Editor {
 
   setColor(color: string, options?: { readonly live?: boolean }): void {
     this.#setStyle(
-      (shape) => (shape.text ? { fillStyle: color } : { strokeStyle: color }),
+      (shape) => (shape.image ? null : shape.text ? { fillStyle: color } : { strokeStyle: color }),
       () => {
         this.drawing.color = color;
       },
@@ -235,7 +235,8 @@ class DrawingEditor extends EventTarget implements Editor {
 
   setFill(fill: string | null, options?: { readonly live?: boolean }): void {
     this.#setStyle(
-      (shape) => (shape.text && fill === null ? null : { fillStyle: fill ?? undefined }),
+      (shape) =>
+        shape.image || (shape.text && fill === null) ? null : { fillStyle: fill ?? undefined },
       () => {
         this.drawing.fill = fill;
       },
@@ -249,7 +250,7 @@ class DrawingEditor extends EventTarget implements Editor {
 
   setWidth(width: number): void {
     this.#setStyle(
-      (shape) => (shape.text ? null : { lineWidth: width }),
+      (shape) => (shape.text || shape.image ? null : { lineWidth: width }),
       () => {
         this.drawing.lineWidth = width;
       },

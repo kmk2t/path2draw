@@ -160,8 +160,10 @@ function colorSection(env: Env, key: ColorKey): Section {
 
   return {
     element: line1,
-    fitsKindOf: ({ data }) => key === "fillStyle" || !data.text,
-    fitsMany: (shapes) => key === "fillStyle" || !shapes.some((shape) => shape.text),
+    fitsKindOf: ({ data }) => !data.image && (key === "fillStyle" || !data.text),
+    fitsMany: (shapes) =>
+      !shapes.some((shape) => shape.image) &&
+      (key === "fillStyle" || !shapes.some((shape) => shape.text)),
     fill: (shape) => show([shape.data]),
     fillMany: show,
   };
@@ -212,8 +214,8 @@ function numberSection(
   };
   return {
     element: row(name, input),
-    fitsKindOf: ({ data }) => !data.text,
-    fitsMany: (shapes) => !shapes.some((shape) => shape.text),
+    fitsKindOf: ({ data }) => !data.text && !data.image,
+    fitsMany: (shapes) => !shapes.some((shape) => shape.text || shape.image),
     fill: ({ style }) => show([style]),
     fillMany: (shapes) => show(shapes.map((shape) => shape.style)),
   };
@@ -412,7 +414,7 @@ function styleDetailsSection(env: Env): Section {
   element.append(el("summary", "", labels.styleDetails), body);
   return {
     element,
-    fitsKindOf: ({ data }) => !data.text,
+    fitsKindOf: ({ data }) => !data.text && !data.image,
     fill(shape) {
       for (const section of sections) section.fill(shape);
     },
@@ -902,7 +904,7 @@ function pathSection(env: Env): Section {
 
   return {
     element,
-    fitsKindOf: ({ d, data }) => d !== undefined && !data.text,
+    fitsKindOf: ({ d, data }) => d !== undefined && !data.text && !data.image,
     fill({ d }) {
       shown = d ?? "";
       revert();

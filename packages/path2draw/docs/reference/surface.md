@@ -86,6 +86,7 @@ path2draw/ui:DrawingAppOptions.fileName property?: string
 path2draw/ui:DrawingAppOptions.fill property?: string | null
 path2draw/ui:DrawingAppOptions.fit property?: "contain" | "width" | "auto"
 path2draw/ui:DrawingAppOptions.height property?: number
+path2draw/ui:DrawingAppOptions.insertImage property?: boolean
 path2draw/ui:DrawingAppOptions.inspector property?: boolean
 path2draw/ui:DrawingAppOptions.labels property?: Partial<Labels>
 path2draw/ui:DrawingAppOptions.lang property?: "en" | "ja"
@@ -158,6 +159,9 @@ path2draw/ui:Labels.fontSerif property readonly: string
 path2draw/ui:Labels.green property readonly: string
 path2draw/ui:Labels.hide property readonly: string
 path2draw/ui:Labels.history property readonly: string
+path2draw/ui:Labels.image property readonly: string
+path2draw/ui:Labels.imageFailed property readonly: string
+path2draw/ui:Labels.insertImage property readonly: string
 path2draw/ui:Labels.invalidDash property readonly: string
 path2draw/ui:Labels.invalidPath property readonly: string
 path2draw/ui:Labels.joinBevel property readonly: string

@@ -1662,6 +1662,10 @@ export interface Labels {
   readonly clear: string;
   /** What the notice under the canvas says after Clear. Its button is named by `undo`. */
   readonly cleared: string;
+  /** The name of the button that opens the file picker to put a picture in the drawing (and of its group). */
+  readonly insertImage: string;
+  /** What the notice under the canvas says when a picture could not be put in (a file that is not a picture, or one the browser cannot decode). */
+  readonly imageFailed: string;
   /** The name of the group of download buttons. */
   readonly download: string;
   /** The name of the button that downloads the drawing as an SVG file. */
@@ -1693,6 +1697,8 @@ export interface Labels {
   readonly shape: string;
   /** The name of a rectangle, rounded or not, in the list (`pen` and `line` name the other kinds). */
   readonly shapeRect: string;
+  /** The name of a picture in the list of shapes. */
+  readonly image: string;
   /** The name of the button that closes the list of shapes when it opens as a sheet. */
   readonly close: string;
   /** The tooltip of the button that shows a hidden shape. */
@@ -2275,6 +2281,22 @@ export interface DrawingAppOptions {
   inspector?: boolean;
   /** The Download control: true (the default) shows a Download menu for SVG and PNG, false leaves it out, or pass the formats in their order, such as `["png"]` (one format becomes a button that downloads at once). */
   export?: boolean | readonly ("svg" | "png")[];
+  /**
+   * Putting a picture in the drawing: true (the default) shows an Insert image button (left of
+   * Download; its file picker offers the photos, or the camera, on a phone), and also takes a
+   * picture that is pasted (Ctrl/⌘ + V while the focus is in the app) or dropped on the app. false
+   * leaves out the button, the paste and the drop.
+   *
+   * @remarks
+   * The picture is made into a shape by {@link imageShape} (at most 2048 px on its longer side, as
+   * large as fits in the middle of the sheet, or of the part in view on an infinite canvas),
+   * added as one step of Undo and selected. If the tool in use does not select, the app
+   * switches to the first tool that does (Move), so that the picture can be moved and resized at
+   * once. A file that is not a picture, or that the browser cannot decode, adds nothing and shows a
+   * notice. The picture stays in the drawing as a `data:` URL, so `storageKey`, `onChange` and
+   * {@link DrawingApp.drawing} `toJSON()` carry it; a drawing with pictures is a larger one.
+   */
+  insertImage?: boolean;
   /**
    * The keys. True (the default) hears them while the focus is in the app; `"window"` hears them
    * on the whole page, for a page that is only the app; false binds none. The list of keys is in

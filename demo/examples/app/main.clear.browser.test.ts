@@ -148,7 +148,8 @@ describe("Clear without a question", () => {
   });
 
   it("has no notice with `clear: false`, and none is left after destroy", () => {
-    expect(setup({ clear: false }).part(".p2d-notice")).toBeNull();
+    expect(setup({ clear: false, insertImage: false }).part(".p2d-notice")).toBeNull();
+    expect(setup({ clear: false }).part(".p2d-notice")).not.toBeNull();
     const { app, canvas, button, root } = setup();
     drawLine(canvas);
     button("Clear")!.click();

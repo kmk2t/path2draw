@@ -25,6 +25,7 @@ import { mountExport, paintPicture } from "./export.ts";
 import { mountHistory } from "./history.ts";
 import { isInfinite, isInfiniteData } from "./infinite.ts";
 import { injectStyle } from "./inject-style.ts";
+import { bindImageInput, mountInsertImage } from "./insert-image.ts";
 import { mountLayers } from "./layers.ts";
 import { isLowAndWide, layOut, type Slot, watchRoom } from "./layout.ts";
 import { mountPaintButton } from "./paint.ts";
@@ -128,6 +129,9 @@ export function validateAppOptions(options: DrawingAppOptions, tools: readonly T
     if (!Array.isArray(exported) || exported.some((f) => f !== "svg" && f !== "png")) {
       throw new TypeError('mountDrawingApp: export must be a boolean or an array of "svg" / "png"');
     }
+  }
+  if (options.insertImage !== undefined && typeof options.insertImage !== "boolean") {
+    throw new TypeError("mountDrawingApp: insertImage must be a boolean");
   }
   if (options.colors !== undefined && options.colors !== false && !Array.isArray(options.colors)) {
     throw new TypeError("mountDrawingApp: colors must be an array or false");
@@ -370,6 +374,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     clear = true,
     layers = true,
     export: exported = true,
+    insertImage = true,
     shortcuts = true,
     zoom = true,
     paintPopover = true,
@@ -384,6 +389,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
   const formats = exported === true ? (["svg", "png"] as const) : exported || [];
   const on: Record<Slot, boolean> = {
     history: undo || clear,
+    insert: insertImage,
     export: formats.length > 0,
     layersButton: layers,
     toolbar: true,
@@ -542,6 +548,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
           confirmClear: options.confirmClear,
           onClear: () => notice?.show(),
         }),
+      insert: (box) => mountInsertImage(box, mountedEditor, imageFailed),
       export: (box) =>
         mountExport(box, mountedEditor, {
           formats: [...formats],
@@ -575,8 +582,10 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       paint ??= mountPaintButton(box, mountedEditor);
       return paint.panel;
     };
-    const notice = on.history && clear ? mountClearNotice(stage, mountedEditor) : undefined;
+    const notice =
+      (on.history && clear) || insertImage ? mountClearNotice(stage, mountedEditor) : undefined;
     if (notice) parts.push(notice);
+    const imageFailed = () => notice?.show(labels.imageFailed);
     for (const slot of layout.slots) {
       const part = mounters[slot]?.(layout.box(slot));
       if (part) parts.push(part);
@@ -790,6 +799,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     stops.push(watchRoom(root));
 
     if (keys) stops.push(bindShortcuts(mountedEditor, keys, canvas, { undo, zoom }));
+    if (insertImage) stops.push(bindImageInput(mountedEditor, keys ?? root, root, imageFailed));
 
     const update = () => {
       hint.hidden =

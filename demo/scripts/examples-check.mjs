@@ -119,6 +119,32 @@ const BEFORE_STROKE = {
 };
 
 const AFTER_STROKE = {
+  async app(page) {
+    const before = await pixelsOf(page);
+    const base64 = await page.evaluate(() => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 360, height: 240 });
+      const ctx = canvas.getContext("2d");
+      const sky = ctx.createLinearGradient(0, 0, 0, 240);
+      sky.addColorStop(0, "#74c0fc");
+      sky.addColorStop(1, "#e7f5ff");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 360, 240);
+      ctx.fillStyle = "#37b24d";
+      ctx.fillRect(0, 170, 360, 70);
+      ctx.fillStyle = "#fcc419";
+      ctx.beginPath();
+      ctx.arc(290, 60, 34, 0, Math.PI * 2);
+      ctx.fill();
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "landscape.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(base64, "base64"),
+    });
+    for (let i = 0; i < 100 && (await pixelsOf(page)) === before; i++) await frames(page);
+    if ((await pixelsOf(page)) === before) throw new Error("the picture does not show");
+  },
   async text(page) {
     const before = await pixelsOf(page);
     await page.locator("#tool-text").click();
