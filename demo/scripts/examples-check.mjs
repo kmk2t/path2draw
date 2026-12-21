@@ -96,6 +96,14 @@ const until = (page, what, test, arg) =>
     throw new Error(`${what} did not happen`);
   });
 
+function showsBlueCenter(selector) {
+  const canvas = document.querySelector(selector);
+  const [red, , blue, alpha] = canvas
+    .getContext("2d")
+    .getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
+  return blue > red + 30 && alpha === 255;
+}
+
 const allDisabled = (selector) =>
   [...document.querySelectorAll(`${selector} button, ${selector} fieldset`)]
     .filter((e) => !e.matches(".p2d-app-toggle, .p2d-layers-close"))
@@ -114,20 +122,13 @@ const BEFORE_STROKE = {
     await page.locator("#tool-pen").click();
   },
   async images(page) {
-    await until(page, "the starting picture", () => {
-      const canvas = document.querySelector("#board");
-      const [red, , blue, alpha] = canvas
-        .getContext("2d")
-        .getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
-      return blue > red + 30 && alpha === 255;
-    });
+    await until(page, "the starting picture", showsBlueCenter, "#board");
     await page.locator("#tool-pen").click();
   },
 };
 
 const AFTER_STROKE = {
   async app(page) {
-    const before = await pixelsOf(page);
     const base64 = await page.evaluate(() => {
       const canvas = Object.assign(document.createElement("canvas"), { width: 360, height: 240 });
       const ctx = canvas.getContext("2d");
@@ -149,12 +150,7 @@ const AFTER_STROKE = {
       mimeType: "image/png",
       buffer: Buffer.from(base64, "base64"),
     });
-    await until(
-      page,
-      "the inserted picture",
-      ({ selector, pixels }) => document.querySelector(selector).toDataURL() !== pixels,
-      { selector: CANVAS, pixels: before },
-    );
+    await until(page, "the inserted picture", showsBlueCenter, CANVAS);
   },
   async text(page) {
     const before = await pixelsOf(page);
