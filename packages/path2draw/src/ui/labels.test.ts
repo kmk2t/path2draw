@@ -62,6 +62,20 @@ describe("labels", () => {
     expect(keys.map((key) => ja[key])).toEqual(["サイズ", "書体", "ゴシック体", "明朝体", "等幅"]);
   });
 
+  it("name the button that inserts a picture, its failure and a picture in the list, in both languages", () => {
+    const keys = ["insertImage", "imageFailed", "image"] as const;
+    expect(keys.map((key) => en[key])).toEqual([
+      "Insert image",
+      "The picture could not be added",
+      "Image",
+    ]);
+    expect(keys.map((key) => ja[key])).toEqual([
+      "画像を挿入",
+      "画像を追加できませんでした",
+      "画像",
+    ]);
+  });
+
   it("has the same words in English and Japanese, none of them empty", () => {
     expect(Object.keys(ja).sort()).toEqual(Object.keys(en).sort());
     for (const words of [en, ja]) {

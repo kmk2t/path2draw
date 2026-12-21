@@ -289,7 +289,11 @@ describe("the options of mountDrawingApp", () => {
 
     it("leaves out the top bar when nothing is in it, and the canvas takes the room", () => {
       const all = setup({}, 390, 700);
-      const none = setup({ undo: false, clear: false, export: false, layers: false }, 390, 700);
+      const none = setup(
+        { undo: false, clear: false, export: false, layers: false, insertImage: false },
+        390,
+        700,
+      );
       expect(none.part(".p2d-app-top")).toBeNull();
       const height = (s: typeof all) => s.part(".p2d-app-stage")!.getBoundingClientRect().height;
       expect(height(none)).toBeGreaterThan(height(all) + 30);

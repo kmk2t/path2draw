@@ -1,4 +1,4 @@
-import type { Drawing, ShapeData } from "../index.ts";
+import type { Drawing, ShapeData, ShapeImage } from "../index.ts";
 import { fillTextLines, frozenShapes } from "../pointer/internals.ts";
 import { el } from "./color-control.ts";
 import { type Box, drawnBox } from "./drawn.ts";
@@ -27,7 +27,7 @@ export interface LayersOptions {
   customColor?: boolean;
 }
 
-type Kind = "pen" | "line" | "text" | "shapeRect" | "ellipse" | "shape";
+type Kind = "pen" | "line" | "text" | "image" | "shapeRect" | "ellipse" | "shape";
 
 const thumbPaths = new WeakMap<ShapeData, Path2D>();
 
@@ -46,8 +46,9 @@ const BY_COMMANDS: Partial<Record<string, Kind>> = {
   Ml: "pen",
 };
 
-const kindOfShape = ({ d, text }: ShapeData): Kind => {
+const kindOfShape = ({ d, text, image }: ShapeData): Kind => {
   if (text) return "text";
+  if (image) return "image";
   const commands = d.replace(/[^a-z]/gi, "");
   return /^M[cC]+$/.test(commands)
     ? "pen"
@@ -133,8 +134,13 @@ function partShownBy(drawing: Drawing): Box {
     : { x: 0, y: 0, width: drawing.width, height: drawing.height };
 }
 
-function paint(canvas: HTMLCanvasElement, shape: ShapeData, part: Box): void {
-  const { style, text } = shape;
+function paint(
+  canvas: HTMLCanvasElement,
+  shape: ShapeData,
+  part: Box,
+  pictureOf: (image: ShapeImage) => CanvasImageSource | undefined,
+): void {
+  const { style, text, image } = shape;
   const matrix = new DOMMatrix(shape.transform?.slice());
   const size = Math.round(THUMB * (globalThis.devicePixelRatio || 1));
   if (canvas.width !== size) {
@@ -157,7 +163,10 @@ function paint(canvas: HTMLCanvasElement, shape: ShapeData, part: Box): void {
   ctx.clip();
   ctx.transform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f);
   ctx.globalAlpha = style.globalAlpha ?? 1;
-  if (text) {
+  if (image) {
+    const picture = pictureOf(image);
+    if (picture) ctx.drawImage(picture, 0, 0, image.width, image.height);
+  } else if (text) {
     if (style.fillStyle !== undefined) {
       ctx.fillStyle = style.fillStyle;
       fillTextLines(ctx, text);
@@ -166,7 +175,7 @@ function paint(canvas: HTMLCanvasElement, shape: ShapeData, part: Box): void {
     ctx.fillStyle = style.fillStyle;
     ctx.fill(pathOf(shape), style.fillRule ?? "nonzero");
   }
-  if (style.strokeStyle !== undefined && !text) {
+  if (style.strokeStyle !== undefined && !text && !image) {
     ctx.strokeStyle = style.strokeStyle;
     ctx.lineWidth = Math.max(style.lineWidth ?? 1, 1.5 / scale);
     ctx.lineCap = style.lineCap ?? "butt";
@@ -244,6 +253,36 @@ export function mountLayers(
   element.append(head, body, status, ...(inspector ? [inspector.element] : []));
 
   const rows = new Map<string, Row>();
+  const decoded = new Map<string, HTMLImageElement>();
+  const imageIds = new WeakMap<ShapeImage, number>();
+  let gone = false;
+  let imagesSeen = 0;
+  const imageIdOf = (image: ShapeImage): number => {
+    let id = imageIds.get(image);
+    if (id === undefined) {
+      id = ++imagesSeen;
+      imageIds.set(image, id);
+    }
+    return id;
+  };
+  const pictureOf = (image: ShapeImage): CanvasImageSource | undefined => {
+    let picture = decoded.get(image.src);
+    if (!picture) {
+      const made = new Image();
+      picture = made;
+      made.src = image.src;
+      decoded.set(image.src, made);
+      made.decode().then(
+        () => {
+          if (gone) return;
+          for (const row of rows.values()) row.painted = "";
+          sync();
+        },
+        () => {},
+      );
+    }
+    return picture.complete && picture.naturalWidth > 0 ? picture : undefined;
+  };
   const byElement = new WeakMap<Element, Row>();
   let order: Row[] = [];
   let roving: string | null = null;
@@ -313,11 +352,11 @@ export function mountLayers(
     }
 
     if (row.thumb) {
-      const { style, d, text } = shape;
-      const key = `${globalThis.devicePixelRatio}|${part.x},${part.y},${part.width},${part.height}|${shape.transform ?? ""}|${JSON.stringify(style)}|${d}|${text ? JSON.stringify(text) : ""}`;
+      const { style, d, text, image } = shape;
+      const key = `${globalThis.devicePixelRatio}|${part.x},${part.y},${part.width},${part.height}|${shape.transform ?? ""}|${JSON.stringify(style)}|${d}|${text ? JSON.stringify(text) : ""}|${image ? imageIdOf(image) : ""}`;
       if (key !== row.painted) {
         row.painted = key;
-        paint(row.thumb, shape, part);
+        paint(row.thumb, shape, part, pictureOf);
       }
     }
   };
@@ -347,6 +386,10 @@ export function mountLayers(
     const focusedIndex = hadFocus ? order.indexOf(rowOf(active) as Row) : -1;
 
     const { shapes } = drawing;
+    if (decoded.size > 0) {
+      const used = new Set(shapes.map((shape) => shape.image?.src));
+      for (const src of decoded.keys()) if (!used.has(src)) decoded.delete(src);
+    }
     const texts = namesOf(labels, shapes);
     const part = thumbnails ? partShownBy(drawing) : { x: 0, y: 0, width: 1, height: 1 };
     const next: Row[] = [];
@@ -615,6 +658,8 @@ export function mountLayers(
   return {
     element,
     destroy() {
+      gone = true;
+      decoded.clear();
       finishDrag(false);
       stop();
       inspector?.destroy();

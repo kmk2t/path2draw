@@ -19,15 +19,15 @@ How path2draw differs:
 - **It is a layer above perfect-freehand and signature_pad.** Besides the stroke, it has the input handling, undo and redo, the erasers, the editing of points, hit testing and export.
 - **It is smaller and narrower than Konva and Fabric.js.** It moves a shape, edits its points, resizes it and changes its color or width, and stops there. It is not the base of a general shape editor.
 - **It draws on a sheet or on an infinite canvas.** With `width` and `height`, the drawing is a sheet of that size; without them, it has no edges, scrolls in every direction, zooms out to 10%, and exports what is drawn ([`draw`](reference/path2draw.md#draw)).
-- **It is not a finished whiteboard** like Excalidraw or tldraw, and it does not need React. Its app (`/ui`) is a drawing pad you put in your page, not a whiteboard product: it has no images, connectors or frames, and its room carries the shapes and the cursors but does not follow where someone else is looking.
+- **It is not a finished whiteboard** like Excalidraw or tldraw, and it does not need React. Its app (`/ui`) is a drawing pad you put in your page, not a whiteboard product: it places pictures (a file, a paste or a drop) but has no connectors or frames, and its room carries the shapes and the cursors but does not follow where someone else is looking.
 - **Its shapes are plain data**: each one is SVG path data, a style and a transform, under an id you choose. `drawing.shapes` and `onChange` give them as they are, ready to save or send.
 
 ## When to use something else
 
 - **The look of the stroke is the point**: ink whose width changes along the line with the pressure. The pen of path2draw gives a line one width, from its average pressure. Use perfect-freehand, alone or together with path2draw.
 - **You only collect signatures.** signature_pad is made for that, and it is smaller.
-- **You need handles to rotate shapes, to select several at once with the pointer, or to edit images.** path2draw moves a shape, edits its points, resizes it and changes its color or width ([`editTool`](reference/path2draw.md#edittool)), and writes text in one size and one font ([`textTool`](reference/path2draw.md#texttool)). Shape editors such as Konva and Fabric.js are made for the rest.
-- **You want a whiteboard product**: images, connectors, frames, and following where the others look. Use Excalidraw or tldraw.
+- **You need handles to rotate shapes, to select several at once with the pointer, or to crop and filter images.** path2draw moves a shape, edits its points, resizes it and changes its color or width ([`editTool`](reference/path2draw.md#edittool)), writes text in one size and one font ([`textTool`](reference/path2draw.md#texttool)), and places a picture as a shape that is moved and resized, not cropped ([`imageShape`](reference/path2draw.md#imageshape)). Shape editors such as Konva and Fabric.js are made for the rest.
+- **You want a whiteboard product**: connectors, frames, and following where the others look. Use Excalidraw or tldraw.
 - **You need an eraser that rubs out pixels**, also inside a filled shape. `eraserTool({ part: true })` cuts lines of straight segments, curves, arcs and pen lines, but leaves a fill whole, because every shape stays a path. For a pixel eraser, paint on a plain canvas.
 - **You draw on a server.** path2draw needs a browser (`Path2D`, `PointerEvent`, `canvas`), and has no entry for Node.
 

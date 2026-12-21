@@ -1,5 +1,13 @@
 export type Slot =
-  "history" | "export" | "layersButton" | "toolbar" | "palette" | "widths" | "stage" | "layers";
+  | "history"
+  | "insert"
+  | "export"
+  | "layersButton"
+  | "toolbar"
+  | "palette"
+  | "widths"
+  | "stage"
+  | "layers";
 
 interface Box {
   readonly className: string;
@@ -17,7 +25,7 @@ export type LayoutName = "standard";
 const LAYOUTS: Readonly<Record<LayoutName, Layout>> = {
   standard: {
     boxes: [
-      { className: "p2d-app-top", holds: ["history", "export", "layersButton"] },
+      { className: "p2d-app-top", holds: ["history", "insert", "export", "layersButton"] },
       {
         className: "p2d-app-controls",
         boxes: [
