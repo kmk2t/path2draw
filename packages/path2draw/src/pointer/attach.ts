@@ -19,7 +19,7 @@ import {
   ValidationError,
   zBetween,
 } from "../core/index.ts";
-import { fromDOMMatrix2DInit, IDENTITY, type Matrix } from "../core/matrix.ts";
+import { fromDOMMatrix2DInit, IDENTITY, isIdentity, type Matrix } from "../core/matrix.ts";
 import { createSceneStore } from "../core/memory-store.ts";
 import { parsePathData } from "../core/parse.ts";
 import { setShownArea } from "../core/placing-area.ts";
@@ -372,8 +372,6 @@ function matrixOf(transform: unknown, member: string): Matrix {
   return m as unknown as Matrix;
 }
 
-const isIdentity = (m: Matrix): boolean => m.every((n, i) => n === IDENTITY[i]);
-
 function checkFlag(member: string, value: unknown): boolean | undefined {
   if (value !== undefined && typeof value !== "boolean") {
     throw new TypeError(`${member}: pass true or false`);
@@ -575,6 +573,14 @@ export function attachDrawingToStore(
   const hit = createHitTester(createHitContext(), { cache, touchable: canTouch });
   let tool: Tool | null = options.tool ?? null;
   let draft: readonly Patch[] = [];
+  let dragDraft: readonly Patch[] = [];
+  let heldDraft: readonly Patch[] = [];
+  const toolEnders = new Set<() => void>();
+  const endTool = (): void => {
+    const enders = [...toolEnders];
+    toolEnders.clear();
+    for (const end of enders) end();
+  };
   const previewId = newShapeId();
   let dragBase: Scene | null = null;
   // A tool may write more than once while it ends (the pen writes its curves, then the step
@@ -932,11 +938,14 @@ export function attachDrawingToStore(
     });
   };
 
-  const setDraft = (patches: readonly Patch[]): void => {
+  const showDrafts = (drag: readonly Patch[], held: readonly Patch[]): void => {
     if (destroyed) return;
-    draft = patches;
+    dragDraft = drag;
+    heldDraft = held;
+    draft = held.length > 0 ? [...held, ...drag] : drag;
     schedule();
   };
+  const setDraft = (patches: readonly Patch[]): void => showDrafts(patches, heldDraft);
 
   const envSharedByEveryDragAndOverlay = {
     store,
@@ -955,6 +964,20 @@ export function attachDrawingToStore(
     color: () => pen.color,
     fill: () => pen.fill,
     lineWidth: () => pen.lineWidth,
+    canvas,
+    toClient(): Matrix {
+      const { left, top } = contentBox(canvas);
+      const units = unitsPerPixel();
+      return [1 / units.x, 0, 0, 1 / units.y, left - zoomed.x / units.x, top - zoomed.y / units.y];
+    },
+    holdDraft: (patches: readonly Patch[]): void => showDrafts(dragDraft, patches),
+    onToolEnd(end: () => void): () => void {
+      const own = (): void => end();
+      toolEnders.add(own);
+      return () => {
+        toolEnders.delete(own);
+      };
+    },
   } satisfies Omit<ToolEnv, "setDraft">;
 
   let pinned: { width: string; height: string } | null = null;
@@ -1367,6 +1390,7 @@ export function attachDrawingToStore(
     setTool(next) {
       if (destroyed) return;
       tracker.cancel();
+      if (next !== tool) endTool();
       tool = next;
       schedule();
     },
@@ -1419,6 +1443,7 @@ export function attachDrawingToStore(
     destroy() {
       if (destroyed) return;
       tracker.cancel();
+      endTool();
       destroyed = true;
       listeners.clear();
       writeListeners.clear();

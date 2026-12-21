@@ -109,7 +109,25 @@ async function pickColorAndDrawAgainForTheScreenshot(page, color) {
   await drawHello(page);
 }
 
+const BEFORE_STROKE = {
+  async text(page) {
+    await page.locator("#tool-pen").click();
+  },
+};
+
 const AFTER_STROKE = {
+  async text(page) {
+    const before = await pixelsOf(page);
+    await page.locator("#tool-text").click();
+    const box = await page.locator(CANVAS).first().boundingBox();
+    await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.85);
+    await until(page, "the text field", () => document.activeElement?.tagName === "TEXTAREA");
+    await page.keyboard.type("Hello");
+    await page.keyboard.press("Escape");
+    await until(page, "the field ending", () => !document.querySelector("textarea"));
+    await frames(page);
+    if ((await pixelsOf(page)) === before) throw new Error("the text does not show on the canvas");
+  },
   async "own-toolbar"(page, { blank }) {
     await page.locator("#undo").click();
     await frames(page);
@@ -385,6 +403,7 @@ async function checkPage(browser, base, name, size) {
         throw new Error(`the canvas is ${canvas.width}×${canvas.height}`);
       }
       const blank = await pixelsOf(page);
+      await BEFORE_STROKE[name]?.(page);
       await drawHello(page);
       if ((await pixelsOf(page)) === blank)
         throw new Error("the stroke does not show on the canvas");

@@ -54,3 +54,12 @@ describe("editTool moving a shape that was not selected", () => {
     expect(store.steps).toEqual([]);
   });
 });
+
+describe("editTool options", () => {
+  it("throws a TypeError for a textLabel that is not a string", () => {
+    expect(() => editTool({ textLabel: 1 as unknown as string })).toThrow(
+      new TypeError("editTool: textLabel must be a string"),
+    );
+    expect(() => editTool({ textLabel: "Words" })).not.toThrow();
+  });
+});

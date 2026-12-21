@@ -1,5 +1,6 @@
 import { isValidZ } from "./fractional.ts";
 import type { Issue, Result } from "./result.ts";
+import { isTextFamily, TEXT_FAMILIES } from "./text.ts";
 import type { Patch, Scene, SceneData, Shape, Style } from "./types.ts";
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -164,8 +165,6 @@ function checkFlags(v: Obj, path: string, issues: Issue[], removable?: true): vo
   }
 }
 
-const FAMILIES = ["sans-serif", "serif", "monospace"];
-
 function checkText(v: unknown, path: string, issues: Issue[]): void {
   if (!isObj(v)) {
     pushIssue(issues, path, "invalid_type", "text must be an object: { value, size, family }");
@@ -176,8 +175,8 @@ function checkText(v: unknown, path: string, issues: Issue[]): void {
     pushIssue(issues, join(path, "value"), "invalid_type", "value must be a string");
   }
   checkNumVal(v.size, join(path, "size"), (n) => n > 0, "a finite number greater than 0", issues);
-  if (!FAMILIES.includes(v.family as string)) {
-    pushIssue(issues, join(path, "family"), "invalid_value", `one of ${FAMILIES.join(" / ")}`);
+  if (!isTextFamily(v.family)) {
+    pushIssue(issues, join(path, "family"), "invalid_value", `one of ${TEXT_FAMILIES.join(" / ")}`);
   }
 }
 

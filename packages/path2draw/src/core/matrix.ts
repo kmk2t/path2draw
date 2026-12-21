@@ -27,6 +27,8 @@ export type Matrix = readonly [a: number, b: number, c: number, d: number, e: nu
 
 export const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 
+export const isIdentity = (m: Matrix): boolean => m.every((n, i) => n === IDENTITY[i]);
+
 /** `m1 × m2` (same as `DOMMatrix.multiply`. m2 is applied to a point first). */
 export function multiply(m1: Matrix, m2: Matrix): Matrix {
   const [a1, b1, c1, d1, e1, f1] = m1;

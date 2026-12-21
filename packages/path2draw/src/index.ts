@@ -4,7 +4,7 @@
  *
  * @remarks
  * `draw(canvas, options)` returns the drawing. `penTool`, `lineTool`, `polylineTool`,
- * `shapeTool`, `eraserTool`, `moveTool` and `editTool` make the tools you assign to
+ * `shapeTool`, `textTool`, `eraserTool`, `moveTool` and `editTool` make the tools you assign to
  * `drawing.tool`. No type has to be imported to use them. The whole drawing app is in
  * `path2draw/ui`.
  *
@@ -42,6 +42,7 @@ import { penTool } from "./pointer/pen.ts";
 import { polylineTool } from "./pointer/polyline.ts";
 import { shapeAt } from "./pointer/shape-at.ts";
 import { shapeTool } from "./pointer/shape-tool.ts";
+import { textTool } from "./pointer/text.ts";
 import { zoomGestures } from "./pointer/zoom.ts";
 import type * as Public from "./publicInterface.ts";
 
@@ -66,6 +67,7 @@ export type {
   ShapeText,
   ShapeToolOptions,
   ShapeUpdate,
+  TextToolOptions,
   ToBlobOptions,
   Tool,
   ToSVGOptions,
@@ -85,6 +87,7 @@ export {
   polylineTool,
   shapeAt,
   shapeTool,
+  textTool,
   ValidationError,
   zoomGestures,
 };
@@ -99,5 +102,6 @@ penTool satisfies typeof Public.penTool;
 polylineTool satisfies typeof Public.polylineTool;
 shapeAt satisfies typeof Public.shapeAt;
 shapeTool satisfies typeof Public.shapeTool;
+textTool satisfies typeof Public.textTool;
 ValidationError satisfies typeof Public.ValidationError;
 zoomGestures satisfies typeof Public.zoomGestures;

@@ -10,6 +10,7 @@ const webkitAndFirefox = testsOf([
   "export-and-upload",
   "pen",
   "edit",
+  "text",
   "app",
   "app-toolbar",
   "app-layers",

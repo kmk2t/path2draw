@@ -1,4 +1,5 @@
 import type { Patch, Scene, Shape, ShapeId } from "../core/index.ts";
+import type { Matrix } from "../core/matrix.ts";
 import type { SceneStore } from "../core/store.ts";
 import type { Tool } from "../publicInterface.ts";
 import type { HitTester } from "./hit.ts";
@@ -45,6 +46,17 @@ export interface ToolEnv {
   fill?(): string | null;
   /** `drawing.lineWidth`, the width of a new line for a tool made without its own. Without it, a tool takes 2 */
   lineWidth?(): number;
+  /** The canvas of the drawing, for a tool that puts an element over it (the text field of `textTool`). Without it, such a tool does nothing */
+  canvas?: HTMLCanvasElement;
+  /** The matrix from drawing units to the CSS pixels of the page (client coordinates), for the view as it is now */
+  toClient?(): Matrix;
+  /**
+   * Shows patches on top of the scene like `setDraft`, but they stay after the drag ends, until
+   * it is called again with `[]`. A field over the canvas leaves out the shape it edits with it.
+   */
+  holdDraft?(patches: readonly Patch[]): void;
+  /** Calls `end` once, when `drawing.tool` is set again or the drawing is destroyed. Returns a function that forgets it */
+  onToolEnd?(end: () => void): () => void;
 }
 
 /** The function inside a `Tool`. It is called when the pointer is pressed, and returns the handlers for the rest of the drag, or `null` to ignore the press. */

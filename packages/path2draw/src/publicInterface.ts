@@ -46,8 +46,8 @@ export declare class ValidationError extends Error {
 export declare function isValidationError(error: unknown): error is ValidationError;
 /**
  * A tool for {@link Drawing.tool}: it decides what a press and drag on the canvas do. Make one with
- * {@link penTool}, {@link lineTool}, {@link polylineTool}, {@link shapeTool}, {@link eraserTool},
- * {@link moveTool} or {@link editTool}.
+ * {@link penTool}, {@link lineTool}, {@link polylineTool}, {@link shapeTool}, {@link textTool},
+ * {@link eraserTool}, {@link moveTool} or {@link editTool}.
  *
  * @remarks
  * Assign one to {@link Drawing.tool}; setting it cancels a drag in progress, and `null` means the
@@ -63,10 +63,12 @@ export declare function isValidationError(error: unknown): error is ValidationEr
  * - {@link shapeTool}: a rectangle with the press and the release as opposite corners; with
  *   `shape: "roundRect"` a rectangle with round corners, and with `shape: "ellipse"` an ellipse that
  *   fits the same box.
+ * - {@link textTool}: a text field where the canvas is pressed; what is typed becomes a text.
  * - {@link eraserTool}: removes every shape it touches; with `part: true` it erases the part of a
  *   line it touches and leaves the rest.
  * - {@link moveTool}: selects the pressed shape and moves it; its corner handles resize it.
- * - {@link editTool}: selects the pressed shape and shows its points as handles to drag.
+ * - {@link editTool}: selects the pressed shape and shows its points as handles to drag; a double
+ *   click on a text edits its words.
  *
  * The color, the fill and the width of the next shape are {@link Drawing.color},
  * {@link Drawing.fill} and {@link Drawing.lineWidth}. Set them from your color picker; there is no
@@ -1175,6 +1177,8 @@ export interface EditToolOptions {
    * because the handles are required to edit points. Default `"#2563eb"`
    */
   color?: string;
+  /** The accessible name of the text field that a double click on a text opens, which screen readers say. Default `"Text"` */
+  textLabel?: string;
 }
 /**
  * Selects the shape that is pressed and shows its points as handles; drag a handle to move that
@@ -1218,6 +1222,13 @@ export interface EditToolOptions {
  *   the shorter side and at least 1, so the shape stays a rounded rectangle.
  * - Any other shape with an arc in it (an ellipse turned, a single arc, corners of different radii)
  *   has no handles. It can be moved.
+ * - A text ({@link ShapeText}) has no handles: it is moved, and two fingers resize it. A double
+ *   click or a double tap on it (two presses within 350 ms and 12 CSS pixels, 24 for touch, on the
+ *   same text, selected before or not) opens the same text field as {@link textTool} over it, with
+ *   its words. The field ends as there, and writes the new words and their box as one undo step; a
+ *   text edited until it is empty (or only spaces and line breaks) is removed. What someone else
+ *   changed while the field was open (its place, its color, its size) stays; a text they removed,
+ *   hid or locked meanwhile keeps what they did, and the words are not written.
  *
  * Two presses in a row, a double click or a double tap, add or remove a point of the selected
  * shape: on a handle they remove that point, and on the line between two handles they add one
@@ -1467,6 +1478,44 @@ export interface ShapeToolOptions {
  * @throws `RangeError` if `strokeStyle`, `fillStyle`, `lineWidth` or `minSize` is out of range
  */
 export declare function shapeTool(options?: ShapeToolOptions): Tool;
+/** What `textTool` takes. Every option has a default, so `textTool()` works. */
+export interface TextToolOptions {
+  /** The size of the font, in drawing units (a finite number greater than 0). Default 20 */
+  size?: number;
+  /** The family of the font: one of the generic families, with the fonts of the device. Default `"sans-serif"` */
+  family?: "sans-serif" | "serif" | "monospace";
+  /** The color of the words (a CSS color). Default: `drawing.color` when a text starts */
+  fillStyle?: string;
+  /** The accessible name of the text field, which screen readers say. Default `"Text"` */
+  label?: string;
+}
+/**
+ * Adds a text where the canvas is pressed: a text field opens there, and what is typed in it
+ * becomes a text shape ({@link ShapeText}) when the field ends. Without options it writes in
+ * `drawing.color`, read when each text starts, 20 drawing units high, in the sans-serif fonts of
+ * the device.
+ *
+ * @remarks
+ * The field is a `<textarea>` put just after the canvas and over it, so input methods (IME) and
+ * screen readers work as in any text field. It has the font, the size and the color of the text,
+ * at the zoom of the view, and grows with the words. Enter starts a new line; there is no
+ * automatic wrapping. The middle of the first line is where the canvas was pressed.
+ *
+ * The field ends on Escape (not while an input method is composing), when it loses the focus,
+ * when the canvas is pressed again (that press only ends it), on {@link Drawing.finishTool}, when
+ * {@link Drawing.tool} is set to another tool, and when the drawing is destroyed. Then the text is
+ * added as one undo step, with its box as `d` (measured with the font of the device) and its
+ * place as `transform`. A text that is empty, or only spaces and line breaks, is not added. The
+ * focus goes back to where it was before the field opened, when the field still had it.
+ *
+ * {@link editTool} edits the words of a text again: double click or double tap it.
+ *
+ * @param options The options of the tool (see {@link TextToolOptions}). All of them are optional.
+ * @returns A {@link Tool} to assign to {@link Drawing.tool}
+ * @throws `TypeError` if `family` is not one of the three, or if an option has the wrong type
+ * @throws `RangeError` if `size` is not a finite number greater than 0, or `fillStyle` is too long
+ */
+export declare function textTool(options?: TextToolOptions): Tool;
 
 /**
  * The words the app shows and the screen readers read. `lang` picks the language, and `labels`

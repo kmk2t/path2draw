@@ -51,6 +51,17 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 **Note:** text shapes are saved in `schema: 2` data (see "Saved drawings are `schema: 2`" below), which 0.0.10 and earlier do not read; data of `schema: 1` with a `text` is a `ValidationError`.
 
+### `textTool`, and words edited with `editTool`
+
+`path2draw`: the new `textTool(options?)` adds a text where the canvas is pressed.
+
+- A press opens a `<textarea>` over the canvas at that point, in the size, the font and the color of the text (it follows zooming and scrolling). Enter starts a new line; lines do not wrap.
+- The field ends with Escape, when it loses the focus, at the next press on the canvas (which only ends it), with `drawing.finishTool()`, when `drawing.tool` is set and on `destroy()`. What was typed becomes a text shape as one undo step; a text that is empty, or only spaces and line breaks, is not added. Escape gives the focus back to where it was.
+- An input method that is composing keeps Enter and Escape: they do not end the field.
+- Options: `size` (20), `family` (`"sans-serif"`, `"serif"` or `"monospace"`; `"sans-serif"`), `fillStyle` (the color of the drawing) and `label` (the accessible name of the field; `"Text"`). A wrong option is a `TypeError` or a `RangeError` that names it.
+- `editTool`: a double click or a double tap on a text opens the same field with its words, whether the text was selected or not. New words are one undo step; a text edited until it is empty is removed, and undo brings it back. What someone else changed while the field was open stays; a text they removed, hid or locked is not written. A text has no handles: it is moved by a drag and sized with two fingers. The new option `textLabel` names the field.
+- The example page [Text](https://kmk2t.github.io/path2draw/examples/text/) shows it.
+
 ### Faster redraws, and a limit on the size of a PNG
 
 - `path2draw`: a redraw draws only the shapes that reach into the view, so a drawing with many shapes redraws faster when it is zoomed in. The picture does not change. The box around what each shape draws (the line width and `transform` included) is worked out again only when the shape changes.

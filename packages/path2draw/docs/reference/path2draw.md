@@ -6,7 +6,7 @@ Drawing on your own `<canvas>`, with `draw` and the tools, undo, saving and expo
 Every shape is SVG path data with an id you can keep.
 
 `draw(canvas, options)` returns the drawing. `penTool`, `lineTool`, `polylineTool`,
-`shapeTool`, `eraserTool`, `moveTool` and `editTool` make the tools you assign to
+`shapeTool`, `textTool`, `eraserTool`, `moveTool` and `editTool` make the tools you assign to
 `drawing.tool`. No type has to be imported to use them. The whole drawing app is in
 `path2draw/ui`.
 
@@ -47,6 +47,7 @@ import { … } from "path2draw";
 | [`polylineTool`](#polylinetool) | Draws a line of straight pieces, one point at a time. |
 | [`shapeAt`](#shapeat) | The topmost shape of `shapes` at a point, hit as the built-in tools hit a shape. |
 | [`shapeTool`](#shapetool) | Adds a shape that fits the box with the press point and the release point as opposite corners. |
+| [`textTool`](#texttool) | Adds a text where the canvas is pressed. |
 | [`zoomGestures`](#zoomgestures) | Zooming and scrolling by hand, for the `zoom` option of [`draw`](#draw). |
 
 | Types | |
@@ -71,6 +72,7 @@ import { … } from "path2draw";
 | [`ShapeText`](#shapetext) | The words of a text shape ([`ShapeData.text`](#shapedata)). |
 | [`ShapeToolOptions`](#shapetooloptions) | What `shapeTool` takes. |
 | [`ShapeUpdate`](#shapeupdate) | An item of [`Drawing.update`](#drawingupdate). |
+| [`TextToolOptions`](#texttooloptions) | What `textTool` takes. |
 | [`ToBlobOptions`](#tobloboptions) | What [`Drawing.toBlob`](#drawingtoblob) takes. |
 | [`Tool`](#tool) | A tool for [`Drawing.tool`](#drawingtool). |
 | [`ToSVGOptions`](#tosvgoptions) | What [`Drawing.toSVG`](#drawingtosvg) takes. |
@@ -87,7 +89,7 @@ import { … } from "path2draw";
 function draw(canvas: HTMLCanvasElement, options?: DrawOptions): Drawing;
 ```
 
-**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [custom-tool](https://kmk2t.github.io/path2draw/examples/custom-tool/) ([source](../../../../demo/examples/custom-tool/main.ts)), [edit](https://kmk2t.github.io/path2draw/examples/edit/) ([source](../../../../demo/examples/edit/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [custom-tool](https://kmk2t.github.io/path2draw/examples/custom-tool/) ([source](../../../../demo/examples/custom-tool/main.ts)), [edit](https://kmk2t.github.io/path2draw/examples/edit/) ([source](../../../../demo/examples/edit/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Makes `canvas` a drawing surface: it shows the drawing and runs `options.tool` on pointer input.
 It returns the [`Drawing`](#drawing), the object with everything else.
@@ -169,7 +171,7 @@ What it throws:
 function editTool(options?: EditToolOptions): Tool;
 ```
 
-**Examples:** [edit](https://kmk2t.github.io/path2draw/examples/edit/) ([source](../../../../demo/examples/edit/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts))
+**Examples:** [edit](https://kmk2t.github.io/path2draw/examples/edit/) ([source](../../../../demo/examples/edit/main.ts)), [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts))
 
 Selects the shape that is pressed and shows its points as handles; drag a handle to move that
 point, or drag the shape to move all of it. Each drag is one undo step, written on release.
@@ -211,6 +213,13 @@ point, or drag the shape to move all of it. Each drag is one undo step, written 
  the shorter side and at least 1, so the shape stays a rounded rectangle.
 - Any other shape with an arc in it (an ellipse turned, a single arc, corners of different radii)
  has no handles. It can be moved.
+- A text ([`ShapeText`](#shapetext)) has no handles: it is moved, and two fingers resize it. A double
+ click or a double tap on it (two presses within 350 ms and 12 CSS pixels, 24 for touch, on the
+ same text, selected before or not) opens the same text field as [`textTool`](#texttool) over it, with
+ its words. The field ends as there, and writes the new words and their box as one undo step; a
+ text edited until it is empty (or only spaces and line breaks) is removed. What someone else
+ changed while the field was open (its place, its color, its size) stays; a text they removed,
+ hid or locked meanwhile keeps what they did, and the words are not written.
 
 Two presses in a row, a double click or a double tap, add or remove a point of the selected
 shape: on a handle they remove that point, and on the line between two handles they add one
@@ -375,7 +384,7 @@ selection smaller than 24 pixels they sit outside the frame, so that it can stil
 function penTool(options?: PenToolOptions): Tool;
 ```
 
-**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Draws a freehand line with round ends. Without options it draws in `drawing.color` and
 `drawing.lineWidth`, and fills with `drawing.fill` when set (the inside of the line and the
@@ -505,6 +514,44 @@ drag). [`editTool`](#edittool) gives these shapes the 8 handles of a rectangle, 
 
 - `TypeError` if `shape` is not one of the three, or if an option has the wrong type
 - `RangeError` if `strokeStyle`, `fillStyle`, `lineWidth` or `minSize` is out of range
+
+### `textTool`
+
+```ts
+function textTool(options?: TextToolOptions): Tool;
+```
+
+**Examples:** [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts))
+
+Adds a text where the canvas is pressed: a text field opens there, and what is typed in it
+becomes a text shape ([`ShapeText`](#shapetext)) when the field ends. Without options it writes in
+`drawing.color`, read when each text starts, 20 drawing units high, in the sans-serif fonts of
+the device.
+
+The field is a `<textarea>` put just after the canvas and over it, so input methods (IME) and
+screen readers work as in any text field. It has the font, the size and the color of the text,
+at the zoom of the view, and grows with the words. Enter starts a new line; there is no
+automatic wrapping. The middle of the first line is where the canvas was pressed.
+
+The field ends on Escape (not while an input method is composing), when it loses the focus,
+when the canvas is pressed again (that press only ends it), on [`Drawing.finishTool`](#drawingfinishtool), when
+[`Drawing.tool`](#drawingtool) is set to another tool, and when the drawing is destroyed. Then the text is
+added as one undo step, with its box as `d` (measured with the font of the device) and its
+place as `transform`. A text that is empty, or only spaces and line breaks, is not added. The
+focus goes back to where it was before the field opened, when the field still had it.
+
+[`editTool`](#edittool) edits the words of a text again: double click or double tap it.
+
+| Parameter | |
+| --- | --- |
+| `options` | The options of the tool (see [`TextToolOptions`](#texttooloptions)). All of them are optional. |
+
+**Returns:** A [`Tool`](#tool) to assign to [`Drawing.tool`](#drawingtool)
+
+**Throws:**
+
+- `TypeError` if `family` is not one of the three, or if an option has the wrong type
+- `RangeError` if `size` is not a finite number greater than 0, or `fillStyle` is too long
 
 ### `zoomGestures`
 
@@ -1423,6 +1470,7 @@ What `editTool` takes. Every option has a default, so `editTool()` works.
 | Member | Type | |
 | --- | --- | --- |
 | `color?` | `string` | The color of the point handles, control points, chosen segments and the dashed frame around the selected shape (a CSS color). Unlike `moveTool`'s `frame`, it cannot be turned off because the handles are required to edit points. Default `"#2563eb"` |
+| `textLabel?` | `string` | The accessible name of the text field that a double click on a text opens, which screen readers say. Default `"Text"` |
 | `tolerance?` | `number \| ((event: PointerEvent) => number)` | How far from a shape a press still selects it (drawing units). A function gets the pointer event of the press (`pointerType`, `pressure`), so it can make the range larger for touch. Default 4 |
 
 ### `EraserToolOptions`
@@ -1669,6 +1717,23 @@ there too).
 | --- | --- | --- |
 | `id` | `string` | The id of the shape to write: the shape that has it changes, or a new shape gets it. For a new shape, choose one that no other shape has (`crypto.randomUUID()` fits) |
 
+### `TextToolOptions`
+
+```ts
+interface TextToolOptions { … }
+```
+
+**Examples:** [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts))
+
+What `textTool` takes. Every option has a default, so `textTool()` works.
+
+| Member | Type | |
+| --- | --- | --- |
+| `family?` | `"sans-serif" \| "serif" \| "monospace"` | The family of the font: one of the generic families, with the fonts of the device. Default `"sans-serif"` |
+| `fillStyle?` | `string` | The color of the words (a CSS color). Default: `drawing.color` when a text starts |
+| `label?` | `string` | The accessible name of the text field, which screen readers say. Default `"Text"` |
+| `size?` | `number` | The size of the font, in drawing units (a finite number greater than 0). Default 20 |
+
 ### `ToBlobOptions`
 
 ```ts
@@ -1722,11 +1787,11 @@ Image format (MIME type). Default is `"image/png"`. Formats the browser cannot p
 interface Tool { … }
 ```
 
-**Examples:** [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts))
+**Examples:** [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts))
 
 A tool for [`Drawing.tool`](#drawingtool): it decides what a press and drag on the canvas do. Make one with
-[`penTool`](#pentool), [`lineTool`](#linetool), [`polylineTool`](#polylinetool), [`shapeTool`](#shapetool), [`eraserTool`](#erasertool),
-[`moveTool`](#movetool) or [`editTool`](#edittool).
+[`penTool`](#pentool), [`lineTool`](#linetool), [`polylineTool`](#polylinetool), [`shapeTool`](#shapetool), [`textTool`](#texttool),
+[`eraserTool`](#erasertool), [`moveTool`](#movetool) or [`editTool`](#edittool).
 
 Assign one to [`Drawing.tool`](#drawingtool); setting it cancels a drag in progress, and `null` means the
 canvas only displays. One drag of any tool is one undo step. Every option has a default, so each
@@ -1741,10 +1806,12 @@ What the tools do:
 - [`shapeTool`](#shapetool): a rectangle with the press and the release as opposite corners; with
  `shape: "roundRect"` a rectangle with round corners, and with `shape: "ellipse"` an ellipse that
  fits the same box.
+- [`textTool`](#texttool): a text field where the canvas is pressed; what is typed becomes a text.
 - [`eraserTool`](#erasertool): removes every shape it touches; with `part: true` it erases the part of a
  line it touches and leaves the rest.
 - [`moveTool`](#movetool): selects the pressed shape and moves it; its corner handles resize it.
-- [`editTool`](#edittool): selects the pressed shape and shows its points as handles to drag.
+- [`editTool`](#edittool): selects the pressed shape and shows its points as handles to drag; a double
+ click on a text edits its words.
 
 The color, the fill and the width of the next shape are [`Drawing.color`](#drawingcolor),
 [`Drawing.fill`](#drawingfill) and [`Drawing.lineWidth`](#drawinglinewidth). Set them from your color picker; there is no
