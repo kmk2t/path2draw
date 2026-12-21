@@ -113,6 +113,9 @@ const BEFORE_STROKE = {
   async text(page) {
     await page.locator("#tool-pen").click();
   },
+  async images(page) {
+    await page.locator("#tool-pen").click();
+  },
 };
 
 const AFTER_STROKE = {

@@ -11,6 +11,7 @@ const webkitAndFirefox = testsOf([
   "pen",
   "edit",
   "text",
+  "images",
   "app",
   "app-toolbar",
   "app-layers",

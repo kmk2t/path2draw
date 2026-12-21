@@ -22,6 +22,7 @@ const GZIP_BYTES_LINES = {
 
 const EDIT_TOOL = { text: "[^MLCQZ]", of: "editTool" };
 const TEXT_FIELD = { text: "compositionstart", of: "the text field of textTool and editTool" };
+const IMAGE_SHAPE = { text: "createImageBitmap", of: "imageShape" };
 const APP_CSS = { text: "@layer path2draw-ui{", of: "the CSS of path2draw/ui" };
 const APP_CODE = { text: "data-p2d-layout", of: "the code of path2draw/ui" };
 const DIALOG = { text: "p2d-dialog", of: "openDrawingAppDialog" };
@@ -47,7 +48,15 @@ const drawing = draw(document.querySelector("canvas"), {
 });
 drawing.tool = eraserTool();
 `,
-    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, ROOM, AGENT],
+    mustNotContain: [
+      EDIT_TOOL,
+      TEXT_FIELD,
+      IMAGE_SHAPE,
+      ZOOM_GESTURES,
+      ...NOT_THE_APP,
+      ROOM,
+      AGENT,
+    ],
   },
   {
     name: "all tools (penTool, lineTool, polylineTool, shapeTool, eraserTool, moveTool, editTool)",
@@ -192,6 +201,24 @@ drawing.tool = textTool();
 `,
     mustContain: [TEXT_FIELD],
     mustNotContain: [EDIT_TOOL, ...NOT_THE_APP, ROOM, AGENT],
+  },
+  {
+    name: "quick start and imageShape",
+    entry: MAIN,
+    code: `
+import { draw, eraserTool, imageShape, penTool } from ${JSON.stringify(dist)};
+const drawing = draw(document.querySelector("canvas"), {
+  width: 800,
+  height: 600,
+  tool: penTool(),
+});
+drawing.tool = eraserTool();
+document.querySelector("input").addEventListener("change", async (event) => {
+  drawing.update([await imageShape(event.target.files[0], drawing)]);
+});
+`,
+    mustContain: [IMAGE_SHAPE],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT],
   },
   {
     name: "path2draw/ui (mountDrawingApp: all ten tools, every part, and the CSS)",
@@ -392,6 +419,11 @@ const DOCS = {
         "`textTool`",
         "the pen and the eraser",
         `+${added("quick start and textTool", "quick start")}`,
+      ],
+      [
+        "`imageShape`",
+        "the pen and the eraser",
+        `+${added("quick start and imageShape", "quick start")}`,
       ],
       [
         "`zoomGestures`",

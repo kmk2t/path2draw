@@ -40,6 +40,7 @@ import { … } from "path2draw";
 | [`draw`](#draw) | Makes `canvas` a drawing surface. |
 | [`editTool`](#edittool) | Selects the shape that is pressed and shows its points as handles; drag a handle to move that point, or drag the shape to move all of it. |
 | [`eraserTool`](#erasertool) | Removes every shape it touches (the whole shape, not a part of it), as one undo step when the pointer is released. |
+| [`imageShape`](#imageshape) | Makes an image shape ([`ShapeImage`](#shapeimage)) of a picture, to add to a drawing. |
 | [`isValidationError`](#isvalidationerror) | `true` if `error` is a [`ValidationError`](#validationerror) thrown by `drawing.update`, `drawing.preview` or `draw` for invalid path data, an invalid style, or `data` that is not a saved drawing. |
 | [`lineTool`](#linetool) | Adds a straight line from the press point to the release point. |
 | [`moveTool`](#movetool) | Selects the topmost shape under the pointer and moves it; with several shapes selected, it moves and resizes them together. |
@@ -90,7 +91,7 @@ import { … } from "path2draw";
 function draw(canvas: HTMLCanvasElement, options?: DrawOptions): Drawing;
 ```
 
-**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [custom-tool](https://kmk2t.github.io/path2draw/examples/custom-tool/) ([source](../../../../demo/examples/custom-tool/main.ts)), [edit](https://kmk2t.github.io/path2draw/examples/edit/) ([source](../../../../demo/examples/edit/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [custom-tool](https://kmk2t.github.io/path2draw/examples/custom-tool/) ([source](../../../../demo/examples/custom-tool/main.ts)), [edit](https://kmk2t.github.io/path2draw/examples/edit/) ([source](../../../../demo/examples/edit/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Makes `canvas` a drawing surface: it shows the drawing and runs `options.tool` on pointer input.
 It returns the [`Drawing`](#drawing), the object with everything else.
@@ -259,7 +260,7 @@ them and shows no handles, until a press selects one.
 function eraserTool(options?: EraserToolOptions): Tool;
 ```
 
-**Examples:** [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts))
+**Examples:** [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts))
 
 Removes every shape it touches (the whole shape, not a part of it), as one undo step when the
 pointer is released. Without options its radius is 8 drawing units.
@@ -294,6 +295,57 @@ from [`shapeTool`](#shapetool), a polyline, or a Bézier curve you added):
 **Returns:** A [`Tool`](#tool) to assign to [`Drawing.tool`](#drawingtool)
 
 **Throws:** `TypeError` or `RangeError` if `part` or `radius` is invalid
+
+### `imageShape`
+
+```ts
+function imageShape(source: Blob | CanvasImageSource, drawing: Drawing): Promise<ShapeDraft>;
+```
+
+**Examples:** [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts))
+
+Makes an image shape ([`ShapeImage`](#shapeimage)) of a picture, to add to a drawing: as large as fits
+in the drawing, in the middle of it, with its box as `d`.
+
+`source` is a `File` or a `Blob` of a PNG, JPEG, WebP or GIF (the first frame of a GIF), or an
+SVG file, or a picture that is already loaded (an `HTMLImageElement`, an `ImageBitmap`, a
+canvas, a video, and the like). An SVG file is turned into pixels first, as large as the limit
+below allows (an SVG that is already loaded as an `<img>` is not: it is taken at the size the
+element has, so give the file instead). Whatever the format, the picture is kept in the shape as a `data:` URL, so the
+saved drawing, `toSVG`, `toBlob` and the messages of `path2draw/room` need nothing else, and
+nothing is fetched from the network: a picture given by its URL is not taken (draw it on a
+canvas first, which also needs it to be from your own site or to allow it with CORS).
+
+The picture is scaled down so that its longer side is at most 2048 pixels, and never enlarged.
+It is kept as a PNG when any pixel of it is not opaque, and as a JPEG (quality 0.92)
+otherwise. The `data:` URL is about a third larger than the file it is made of, so one picture
+can make a saved drawing or a room message a few hundred kilobytes larger.
+
+The box is the part of the drawing that is as large as fits (the proportions are kept, and a
+small picture is enlarged to it), centered: the whole sheet, or the part in view on an
+infinite canvas, at the time of the call. The shape has no `id`: [`Drawing.update`](#drawingupdate) makes
+one. Its `transform` moves it to the middle, and is left out when that is the origin.
+
+| Parameter | |
+| --- | --- |
+| `source` | The picture. |
+| `drawing` | The drawing the shape is for, which says where "in the middle" is. It is not changed. |
+
+**Returns:** A [`ShapeDraft`](#shapedraft) to pass to [`Drawing.update`](#drawingupdate). It is a new object each time
+
+**Throws:**
+
+- `TypeError` if `source` is not a picture or `drawing` is not a drawing
+- `Error` if the browser cannot decode the file, or the picture has no size, or the
+  canvas it is read from is from another site and not allowed with CORS (`SecurityError`)
+
+#### Example
+
+```ts
+const shape = await imageShape(file, drawing);
+const [id] = drawing.update([shape]); // one undo step
+drawing.select([id]);
+```
 
 ### `isValidationError`
 
@@ -340,7 +392,7 @@ starts, with round ends.
 function moveTool(options?: MoveToolOptions): Tool;
 ```
 
-**Examples:** [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+**Examples:** [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts)), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Selects the topmost shape under the pointer and moves it; with several shapes selected, it
 moves and resizes them together. A move is one undo step, written on release.
@@ -387,7 +439,7 @@ selection smaller than 24 pixels they sit outside the frame, so that it can stil
 function penTool(options?: PenToolOptions): Tool;
 ```
 
-**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Draws a freehand line with round ends. Without options it draws in `drawing.color` and
 `drawing.lineWidth`, and fills with `drawing.fill` when set (the inside of the line and the
@@ -1819,7 +1871,7 @@ Image format (MIME type). Default is `"image/png"`. Formats the browser cannot p
 interface Tool { … }
 ```
 
-**Examples:** [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts))
+**Examples:** [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts)), [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts))
 
 A tool for [`Drawing.tool`](#drawingtool): it decides what a press and drag on the canvas do. Make one with
 [`penTool`](#pentool), [`lineTool`](#linetool), [`polylineTool`](#polylinetool), [`shapeTool`](#shapetool), [`textTool`](#texttool),

@@ -32,6 +32,7 @@
  * @packageDocumentation
  */
 
+import { imageShape } from "./canvas/image-shape.ts";
 import { isValidationError, ValidationError } from "./core/result.ts";
 import { draw } from "./pointer/attach.ts";
 import { editTool } from "./pointer/edit.ts";
@@ -81,6 +82,7 @@ export {
   draw,
   editTool,
   eraserTool,
+  imageShape,
   isValidationError,
   lineTool,
   moveTool,
@@ -96,6 +98,7 @@ export {
 draw satisfies typeof Public.draw;
 editTool satisfies typeof Public.editTool;
 eraserTool satisfies typeof Public.eraserTool;
+imageShape satisfies typeof Public.imageShape;
 isValidationError satisfies typeof Public.isValidationError;
 lineTool satisfies typeof Public.lineTool;
 moveTool satisfies typeof Public.moveTool;
