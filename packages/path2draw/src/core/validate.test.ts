@@ -111,6 +111,21 @@ describe("validateShape and validatePatch", () => {
     expect(validatePatch({ op: "nop" }).ok).toBe(false);
     expect(validatePatch(null).ok).toBe(false);
   });
+  it("text: on a path shape and in props, checked the same way", () => {
+    const text = { value: "a\nb", size: 12, family: "monospace" };
+    expect(validateShape({ ...shape, text }).ok).toBe(true);
+    expect(validatePatch({ op: "put", shape: { ...shape, text } }).ok).toBe(true);
+    expect(validatePatch({ op: "update", id: "a", props: { text } }).ok).toBe(true);
+    expect(issuesOf(validateShape({ ...shape, text: { ...text, family: "Arial" } }))).toEqual([
+      "text.family",
+    ]);
+    expect(
+      issuesOf(validatePatch({ op: "update", id: "a", props: { text: { ...text, size: 0 } } })),
+    ).toEqual(["props.text.size"]);
+    expect(issuesOf(validatePatch({ op: "update", id: "a", props: { text: null } }))).toEqual([
+      "props.text",
+    ]);
+  });
 });
 
 describe("validateStyle", () => {

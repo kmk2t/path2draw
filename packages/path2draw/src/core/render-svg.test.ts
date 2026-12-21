@@ -98,6 +98,89 @@ describe("renderToSVG", () => {
   });
 });
 
+describe("renderToSVG of a text", () => {
+  const base: Scene = { schema: 2, width: 100, height: 100, shapes: {} };
+  type Text = NonNullable<Extract<Shape, { type: "path" }>["text"]>;
+  const textScene = (text: Partial<Text> = {}, shape: Partial<Shape> = {}): Scene => ({
+    ...base,
+    shapes: {
+      t: {
+        type: "path",
+        id: "t",
+        z: "V",
+        d: "M0 0H50V24H0Z",
+        style: { fillStyle: "#123" },
+        text: { value: "Hi", size: 10, family: "monospace", ...text },
+        ...shape,
+      } as Shape,
+    },
+  });
+  const body = (svg: string) => svg.replace(/^<svg [^>]*>|<\/svg>$/g, "");
+
+  it("is a <text> in the fill color and the family, with one <tspan> per line on lines 1.2 × size apart", () => {
+    expect(body(renderToSVG(textScene({ value: "Hi\nthere\n\nend" })))).toBe(
+      '<text fill="#123" font-family="monospace" font-size="10" xml:space="preserve">' +
+        '<tspan x="0" y="9.5">Hi</tspan>' +
+        '<tspan x="0" y="21.5">there</tspan>' +
+        '<tspan x="0" y="33.5"></tspan>' +
+        '<tspan x="0" y="45.5">end</tspan>' +
+        "</text>",
+    );
+  });
+
+  it("escapes the value, and leaves out the characters XML cannot hold", () => {
+    const svg = renderToSVG(
+      textScene({ value: "<script>alert('x')</script> & \"\u0000\u0007\u001b\"" }),
+    );
+    expect(svg).not.toContain("<script");
+    expect(svg).toContain(
+      "&#60;script&#62;alert(&#39;x&#39;)&#60;/script&#62; &#38; &#34;&#34;</tspan>",
+    );
+  });
+
+  it("takes \\r\\n and \\r as line breaks too, and keeps spaces and tabs", () => {
+    const svg = renderToSVG(textScene({ value: "  a\r\nb\rc\td " }));
+    expect(svg.match(/<tspan [^>]*>[^<]*<\/tspan>/g)).toEqual([
+      '<tspan x="0" y="9.5">  a</tspan>',
+      '<tspan x="0" y="21.5">b</tspan>',
+      '<tspan x="0" y="33.5">c\td </tspan>',
+    ]);
+  });
+
+  it("writes the transform, the opacity and a size with its decimals", () => {
+    const svg = renderToSVG(
+      textScene(
+        { size: 12.5, family: "serif" },
+        { transform: [2, 0, 0, 2, 5, 6], style: { fillStyle: "red", globalAlpha: 0.5 } },
+      ),
+    );
+    expect(svg).toContain(
+      '<text transform="matrix(2 0 0 2 5 6)" fill="red" fill-opacity="0.5" font-family="serif" font-size="12.5" xml:space="preserve"><tspan x="0" y="11.875">Hi</tspan>',
+    );
+  });
+
+  it("draws no outline, no box, and nothing without a fill or while hidden", () => {
+    const outlined = renderToSVG(
+      textScene({}, { style: { fillStyle: "#123", strokeStyle: "#f00", lineWidth: 3 } }),
+    );
+    expect(outlined).not.toContain("stroke");
+    expect(outlined).not.toContain("<path");
+    expect(body(renderToSVG(textScene({}, { style: { strokeStyle: "#f00" } })))).toBe("");
+    expect(body(renderToSVG(textScene({}, { hidden: true })))).toBe("");
+  });
+
+  it("goes in the order of z with the other shapes", () => {
+    const scene = textScene({}, { z: "M" });
+    scene.shapes.a = { type: "path", id: "a", z: "A", d: "M1 1", style: { fillStyle: "#1" } };
+    scene.shapes.b = { type: "path", id: "b", z: "Z", d: "M2 2", style: { fillStyle: "#2" } };
+    expect(body(renderToSVG(scene)).match(/<(path|text) /g)).toEqual([
+      "<path ",
+      "<text ",
+      "<path ",
+    ]);
+  });
+});
+
 describe("renderToSVG of an infinite canvas", () => {
   const infinite: Scene = {
     schema: 2,

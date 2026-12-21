@@ -2,7 +2,7 @@ import { type Bounds, commandsBounds } from "../core/bounds.ts";
 import { transformCommands } from "../core/commands.ts";
 import { parsePathData } from "../core/parse.ts";
 import { placingArea } from "../core/placing-area.ts";
-import type { Drawing, PathStyle, ShapeData } from "../publicInterface.ts";
+import type { Drawing, PathStyle, ShapeData, ShapeText } from "../publicInterface.ts";
 
 const COORDINATES =
   "Drawing units. The origin is the top-left corner of the drawing; x grows to the right and y grows downward.";
@@ -48,6 +48,7 @@ export interface ShapeState {
   readonly id: string;
   readonly bounds: Bounds | null;
   readonly style: PathStyle;
+  readonly text?: ShapeText;
   readonly hidden?: true;
   readonly locked?: true;
   readonly d?: string;
@@ -89,11 +90,12 @@ export function drawingState(drawing: Drawing, options: StateOptions = {}): Draw
     const bounds = boundsOf(shape);
     if (bounds && !shape.hidden) visible = union(visible, bounds);
     if (wanted && !wanted.has(shape.id)) continue;
-    const { id, style, hidden, locked, d, transform } = shape;
+    const { id, style, hidden, locked, d, transform, text } = shape;
     shapes.push({
       id,
       bounds: rounded(bounds),
       style,
+      ...(text && { text }),
       ...(hidden && { hidden }),
       ...(locked && { locked }),
       ...(withPathData && { d, ...(transform && { transform }) }),
@@ -170,6 +172,17 @@ export const STATE_SCHEMA = {
             type: "object",
             description:
               "How the shape is painted, with the names of CanvasRenderingContext2D (strokeStyle, fillStyle, lineWidth, lineCap, lineJoin, lineDash, globalAlpha …)",
+          },
+          text: {
+            type: "object",
+            properties: {
+              value: { type: "string", description: "The words; a line break starts a new line" },
+              size: { type: "number", description: "The size of the font, before the transform" },
+              family: { type: "string", enum: ["sans-serif", "serif", "monospace"] },
+            },
+            required: ["value", "size", "family"],
+            description:
+              "Present on a text shape: its words, drawn in style.fillStyle. Its bounds and d are the box of the text",
           },
           hidden: { type: "boolean", description: "Present and true while the shape is hidden" },
           locked: {

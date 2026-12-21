@@ -32,10 +32,20 @@ export interface ShapeBase {
   locked?: true;
 }
 
-/** The source of truth is SVG path data (`d`). */
+/** The words of a text shape. Its color is `style.fillStyle`. */
+export interface ShapeText {
+  /** Lines are split at `\n` (and `\r\n`, `\r`) */
+  value: string;
+  /** The font size in shape units */
+  size: number;
+  family: "sans-serif" | "serif" | "monospace";
+}
+
+/** The source of truth is SVG path data (`d`). A text shape has `text`, and `d` is its box. */
 export interface PathShape extends ShapeBase {
   type: "path";
   d: string;
+  text?: ShapeText;
 }
 
 /** Freehand. A flat array of x, y values. Converted to `d` with `strokeToPathData` when drawn. */
@@ -73,6 +83,7 @@ export interface ShapeProps {
   pressures?: number[] | null;
   hidden?: true | null;
   locked?: true | null;
+  text?: ShapeText;
 }
 
 export type Patch =

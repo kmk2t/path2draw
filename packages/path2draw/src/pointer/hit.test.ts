@@ -85,3 +85,67 @@ describe("createHitTester", () => {
     expect(hit.pickIn([line("a", "a")], 5, 5)).toBeUndefined();
   });
 });
+
+describe("createHitTester on a text", () => {
+  const text = (more: Partial<Shape> = {}): Shape =>
+    ({
+      type: "path",
+      id: "t",
+      z: "t",
+      d: "M0 0H40V12H0Z",
+      style: { fillStyle: "#123" },
+      text: { value: "Hello", size: 10, family: "sans-serif" },
+      ...more,
+    }) as Shape;
+
+  function tester() {
+    const asked: { d: string; x: number; y: number }[] = [];
+    // A canvas that knows one path, the box 40 × 12 at the origin, and scales and moves (no turn)
+    let [scale, moveX, moveY] = [1, 0, 0];
+    const insideBox = (path: Path2D, x: number, y: number) => {
+      asked.push({ d: (path as unknown as { d: string }).d, x, y });
+      const [localX, localY] = [(x - moveX) / scale, (y - moveY) / scale];
+      return localX >= 0 && localX <= 40 && localY >= 0 && localY <= 12;
+    };
+    const boxCtx = {
+      save() {},
+      restore() {},
+      setLineDash() {},
+      setTransform: (a: number, _b: number, _c: number, _d: number, e: number, f: number) => {
+        [scale, moveX, moveY] = [a, e, f];
+      },
+      isPointInStroke: () => false,
+      isPointInPath: insideBox,
+    } as unknown as CanvasRenderingContext2D;
+    const paths = {
+      get: (shape: Shape) => ({ d: shape.type === "path" ? shape.d : "" }) as unknown as Path2D,
+      set: () => {},
+    };
+    return { hit: createHitTester(boxCtx, { cache: paths }), asked };
+  }
+
+  it("is hit anywhere in the box of its d, and asks the canvas with the path of that box", () => {
+    const { hit, asked } = tester();
+    expect(hit.test(text(), 20, 6)).toBe(true);
+    expect(hit.test(text(), 39, 11)).toBe(true);
+    expect(asked).toEqual([
+      { d: "M0 0H40V12H0Z", x: 20, y: 6 },
+      { d: "M0 0H40V12H0Z", x: 39, y: 11 },
+    ]);
+  });
+
+  it("is not hit outside the box: the box alone rules it out, before the canvas is asked", () => {
+    const { hit, asked } = tester();
+    expect(hit.test(text(), 50, 6)).toBe(false);
+    expect(hit.test(text(), 20, -5)).toBe(false);
+    expect(asked).toEqual([]);
+  });
+
+  it("is hit where its transform puts the box", () => {
+    const { hit } = tester();
+    const moved = text({ transform: [2, 0, 0, 2, 100, 100] });
+    expect(hit.test(moved, 20, 6)).toBe(false);
+    expect(hit.test(moved, 140, 110)).toBe(true);
+    expect(hit.pickIn([moved], 140, 110)).toBe(moved);
+  });
+});

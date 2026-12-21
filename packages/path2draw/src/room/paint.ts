@@ -94,6 +94,24 @@ function paintShapes(ctx: CanvasRenderingContext2D, shapes: readonly ShapeData[]
   for (const data of [...shapes].sort(order)) {
     if (data.hidden) continue;
     const { fillStyle, fillRule, strokeStyle, lineDash, ...rest } = data.style;
+    if (data.text) {
+      // Same as fillTextLines (canvas/draw.ts) and baselineOf (core/text.ts): change them together
+      const { value, size, family } = data.text;
+      if (fillStyle === undefined) continue;
+      ctx.save();
+      if (data.transform) ctx.transform(...data.transform);
+      ctx.globalAlpha = rest.globalAlpha ?? 1;
+      ctx.fillStyle = fillStyle;
+      ctx.font = `${size}px ${family}`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.direction = "ltr";
+      value.split(/\r\n?|\n/).forEach((line, i) => {
+        ctx.fillText(line, 0, (size * (12 * i + 9.5)) / 10);
+      });
+      ctx.restore();
+      continue;
+    }
     const path = paths.get(data) ?? new Path2D(data.d);
     paths.set(data, path);
     ctx.save();

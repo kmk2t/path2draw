@@ -351,6 +351,7 @@ path2draw:ShapeData.hidden property readonly?: true
 path2draw:ShapeData.id property readonly: string
 path2draw:ShapeData.locked property readonly?: true
 path2draw:ShapeData.style property readonly: PathStyle
+path2draw:ShapeData.text property readonly?: ShapeText
 path2draw:ShapeData.transform property readonly?: readonly [number, number, number, number, number, number]
 path2draw:ShapeData.z property readonly: string
 path2draw:ShapeDraft interface
@@ -361,12 +362,17 @@ path2draw:ShapeProps.d property readonly?: string | ((path: CanvasPath) => void)
 path2draw:ShapeProps.hidden property readonly?: boolean
 path2draw:ShapeProps.locked property readonly?: boolean
 path2draw:ShapeProps.style property readonly?: PathStyle
+path2draw:ShapeProps.text property readonly?: ShapeText
 path2draw:ShapeProps.transform property readonly?: readonly [number, number, number, number, number, number] | DOMMatrix2DInit
 path2draw:ShapeProps.z property readonly?: string | { readonly above: string; } | { readonly below: string; }
 path2draw:ShapeSelection interface
 path2draw:ShapeSelection.bounds property readonly: DOMRectReadOnly | null
 path2draw:ShapeSelection.ids property readonly: readonly string[]
 path2draw:ShapeSelection.shapes property readonly: readonly ShapeData[]
+path2draw:ShapeText interface
+path2draw:ShapeText.family property readonly: "sans-serif" | "serif" | "monospace"
+path2draw:ShapeText.size property readonly: number
+path2draw:ShapeText.value property readonly: string
 path2draw:ShapeToolOptions interface
 path2draw:ShapeToolOptions.fillStyle property?: string | null
 path2draw:ShapeToolOptions.lineWidth property?: number

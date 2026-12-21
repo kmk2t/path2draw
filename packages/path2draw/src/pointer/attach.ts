@@ -11,6 +11,7 @@ import {
   type Scene,
   type Shape,
   type ShapeId,
+  type ShapeText,
   type Style,
   sortedShapes,
   topZ,
@@ -389,10 +390,20 @@ function sameStyle(a: Style, b: Style): boolean {
   );
 }
 
+/** A copy of the text of an item, checked later with the shape it makes. */
+function textOf(value: unknown, member: string): ShapeText {
+  if (!isObj(value)) throw new TypeError(`${member}.text: pass an object: { value, size, family }`);
+  return { ...value } as unknown as ShapeText;
+}
+
+const sameText = (a: ShapeText | undefined, b: ShapeText | undefined): boolean =>
+  a === b || (!!a && !!b && a.value === b.value && a.size === b.size && a.family === b.family);
+
 function sameShape(a: PathShape, b: Shape): boolean {
   return (
     b.type === "path" &&
     a.d === b.d &&
+    sameText(a.text, b.text) &&
     a.z === b.z &&
     !a.hidden === !b.hidden &&
     !a.locked === !b.locked &&
@@ -1163,6 +1174,7 @@ export function attachDrawingToStore(
         throw new TypeError(`${member}.style: pass an object`);
       }
       const style = cloneStyle({ ...old?.style, ...item.style } as Style);
+      const text = item.text === undefined ? old?.text : textOf(item.text, member);
 
       let z: string | undefined;
       const place = item.z;
@@ -1217,6 +1229,7 @@ export function attachDrawingToStore(
         ...(nextTransform && !isIdentity(nextTransform) && { transform: nextTransform }),
         ...(isHidden && { hidden: true as const }),
         ...(isLocked && { locked: true as const }),
+        ...(text && { text }),
       };
       const current = shapeWithId(id, work);
       if (current && sameShape(shape, current)) continue;
@@ -1275,6 +1288,7 @@ export function attachDrawingToStore(
         d,
         style: cloneStyle(shape.style ?? {}),
         ...(transform && !isIdentity(transform) && { transform }),
+        ...(shape.text !== undefined && { text: textOf(shape.text, "drawing.preview") }),
       },
     };
     const checked = tryApplyPatch(store.getScene(), patch);

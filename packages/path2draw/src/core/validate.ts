@@ -164,7 +164,25 @@ function checkFlags(v: Obj, path: string, issues: Issue[], removable?: true): vo
   }
 }
 
-function checkShape(v: unknown, path: string, issues: Issue[]): void {
+const FAMILIES = ["sans-serif", "serif", "monospace"];
+
+function checkText(v: unknown, path: string, issues: Issue[]): void {
+  if (!isObj(v)) {
+    pushIssue(issues, path, "invalid_type", "text must be an object: { value, size, family }");
+    return;
+  }
+  rejectUnknown(v, ["value", "size", "family"], path, issues);
+  if (typeof v.value !== "string") {
+    pushIssue(issues, join(path, "value"), "invalid_type", "value must be a string");
+  }
+  checkNumVal(v.size, join(path, "size"), (n) => n > 0, "a finite number greater than 0", issues);
+  if (!FAMILIES.includes(v.family as string)) {
+    pushIssue(issues, join(path, "family"), "invalid_value", `one of ${FAMILIES.join(" / ")}`);
+  }
+}
+
+/** `schema` is the format of the data the shape is in: `text` is read from schema 2 on. */
+function checkShape(v: unknown, path: string, issues: Issue[], schema = 2): void {
   if (!isObj(v)) {
     pushIssue(issues, path, "invalid_type", "a shape must be an object");
     return;
@@ -175,10 +193,11 @@ function checkShape(v: unknown, path: string, issues: Issue[]): void {
   checkStyle(v.style, join(path, "style"), issues);
   checkFlags(v, path, issues);
   if (v.type === "path") {
-    rejectUnknown(v, [...BASE_KEYS, "d"], path, issues);
+    rejectUnknown(v, [...BASE_KEYS, "d", ...(schema > 1 ? ["text"] : [])], path, issues);
     if (typeof v.d !== "string") {
       pushIssue(issues, join(path, "d"), "invalid_type", "d must be a string");
     }
+    if (schema > 1 && v.text !== undefined) checkText(v.text, join(path, "text"), issues);
   } else if (v.type === "stroke") {
     rejectUnknown(v, [...BASE_KEYS, "points", "pressures"], path, issues);
     const points = v.points;
@@ -262,7 +281,7 @@ export function validateScene(input: unknown): Result<Scene> {
   } else {
     for (const [key, shape] of Object.entries(input.shapes)) {
       const path = join("shapes", key);
-      checkShape(shape, path, issues);
+      checkShape(shape, path, issues, schema === 1 ? 1 : SCHEMA);
       if (isObj(shape) && shape.id !== key) {
         pushIssue(issues, join(path, "id"), "invalid_value", "key and id differ");
       }
@@ -283,6 +302,7 @@ const PROP_KEYS = [
   "pressures",
   "hidden",
   "locked",
+  "text",
 ] as const;
 
 /** Validation of the shape of `update`'s `props` only. The combination with the kind is checked by `applyPatch`, on the resulting shape. */
@@ -303,6 +323,7 @@ function checkProps(v: unknown, path: string, issues: Issue[]): void {
   if (v.points !== undefined) checkNumArray(v.points, join(path, "points"), issues);
   if (v.pressures !== undefined && v.pressures !== null)
     checkNumArray(v.pressures, join(path, "pressures"), issues, 0);
+  if (v.text !== undefined) checkText(v.text, join(path, "text"), issues);
 }
 
 export function validatePatch(input: unknown): Result<Patch> {

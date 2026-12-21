@@ -68,6 +68,7 @@ import { … } from "path2draw";
 | [`ShapeDraft`](#shapedraft) | What [`Drawing.preview`](#drawingpreview) draws. |
 | [`ShapeProps`](#shapeprops) | The properties of a [`ShapeData`](#shapedata) that [`Drawing.update`](#drawingupdate) writes. |
 | [`ShapeSelection`](#shapeselection) | What is selected, for the parts of a UI that show or act on the selection. |
+| [`ShapeText`](#shapetext) | The words of a text shape ([`ShapeData.text`](#shapedata)). |
 | [`ShapeToolOptions`](#shapetooloptions) | What `shapeTool` takes. |
 | [`ShapeUpdate`](#shapeupdate) | An item of [`Drawing.update`](#drawingupdate). |
 | [`ToBlobOptions`](#tobloboptions) | What [`Drawing.toBlob`](#drawingtoblob) takes. |
@@ -270,6 +271,7 @@ from [`shapeTool`](#shapetool), a polyline, or a Bézier curve you added):
  left as it is (without `part`, the eraser removes it). A fill that covers nothing (a dot or a
  straight line, all of whose points are on one line) does not count: such a line is cut like a
  line without a fill.
+- A text ([`ShapeText`](#shapetext)) is not a line: it is removed whole, as without `part`.
 - One drag is one undo step, and `undo()` brings back the one shape.
 - A dashed line starts its dashes again at each cut.
 
@@ -1525,7 +1527,8 @@ You read it in [`Drawing.shapes`](#drawingshapes) (every shape), [`Drawing.getBy
 name), [`ShapeSelection.shapes`](#shapeselection) (the selected ones) and [`DrawingChange.shapes`](#drawingchange) (the
 ones that changed), and write it with [`Drawing.update`](#drawingupdate). It holds what the saved data holds
 for a shape, so it can be saved or sent as it is. Every shape is SVG path data (a pen line too,
-once the pen is lifted), so no property says what kind of shape it is. The object is frozen, and
+once the pen is lifted), so no property says what kind of shape it is; a text shape also has
+`text`, and its path data is its box. The object is frozen, and
 stays the same object until the shape changes, so `===` tells what changed.
 
 | Member | Type | |
@@ -1535,6 +1538,7 @@ stays the same object until the shape changes, so `===` tells what changed.
 | `id` | `string` | The id of the shape: what [`Drawing.update`](#drawingupdate), [`Drawing.remove`](#drawingremove), [`Drawing.getByIds`](#drawinggetbyids) and [`Drawing.select`](#drawingselect) take. You choose it when you add a shape with [`Drawing.update`](#drawingupdate) (`crypto.randomUUID()` fits); a tool's shape gets one the drawing makes. It stays the same while the shape is in the drawing, whatever changes, also through `undo()` and `redo()`. 1 to 64 letters, digits, `_` or `-` |
 | `locked?` | `true` | `true` while the shape is locked: drawn and exported, but not hit or selected. Never `false` |
 | `style` | `PathStyle` | How the shape is painted |
+| `text?` | `ShapeText` | The words of a text shape; left out for every other shape. A text shape is drawn as its words, in `style.fillStyle`, and `d` is its box (`M0 0H<width>V<height>H0Z`), which is what is hit, selected and moved. See [`ShapeText`](#shapetext) |
 | `transform?` | `readonly [number, number, number, number, number, number]` | Where the shape is drawn, as the `a, b, c, d, e, f` of a `DOMMatrix`; left out while it is drawn where its path data is. `ctx.transform(...transform)` applies it, and `new DOMMatrix(transform?.slice())` makes a `DOMMatrix` of it |
 | `z` | `string` | The place of the shape in the stack: shapes are drawn from the smallest `z` to the largest (as strings; the same `z` in the order of the ids). It is a key that sorts between the keys of the shapes around it, not a count, so moving a shape changes its own `z` alone. Move a shape with a `z` of `{ above: id }` or `{ below: id }` in [`Drawing.update`](#drawingupdate) |
 
@@ -1566,6 +1570,7 @@ write than the one a [`ShapeData`](#shapedata) has.
 | `hidden?` | `boolean` | Hide (`true`) or show (`false`) the shape |
 | `locked?` | `boolean` | Lock (`true`) or unlock (`false`) the shape |
 | `style?` | `PathStyle` | Laid over the current style: the properties named are replaced, the others stay, and one set to `undefined` is removed |
+| `text?` | `ShapeText` | The words of a text shape, all three properties: they replace the text the shape has. Give its box as `d` with it, when the words or the size change ([`ShapeText`](#shapetext)) |
 | `transform?` | `readonly [number, number, number, number, number, number] \| DOMMatrix2DInit` | Where the shape is drawn: the 6 numbers of [`ShapeData`](#shapedata), or an object with `a` to `f` such as a `DOMMatrix`. Any finite numbers (move, resize, rotate, skew, flip; the line is transformed too). The identity is kept as no `transform` |
 | `z?` | `string \| { readonly above: string; } \| { readonly below: string; }` | The place in the stack. `{ above: id }` puts the shape just above the shape with that id, `{ below: id }` just below it: to move it one step, to the top or bottom, or to where a row of a list was dropped. A string is a `z` as [`ShapeData`](#shapedata) has it (a shape read elsewhere). Left out: a shape stays where it is, and a new shape goes on top |
 
@@ -1596,6 +1601,32 @@ as saved when the press ends.
 | `bounds` | `DOMRectReadOnly \| null` | The box around the selected shapes as the canvas shows them (with their transforms; the curves, not the line widths), in drawing units: to resize the selection around its center, and to show the position and the size of the selected shape. `null` while nothing is selected. Worked out when it is read |
 | `ids` | `readonly string[]` | The ids of the selected shapes, bottom to top; empty while nothing is selected |
 | `shapes` | `readonly ShapeData[]` | The selected shapes, in the order of `ids`: to show their values, and to write a value made from each one's own (move each from where it is). While a tool is pressed, as they are drawn (see [`ShapeSelection`](#shapeselection)) |
+
+### `ShapeText`
+
+```ts
+interface ShapeText { … }
+```
+
+The words of a text shape ([`ShapeData.text`](#shapedata)): several lines, in one size and one family
+of fonts, in the color of `style.fillStyle`.
+
+The lines are drawn from the origin of the shape (the top-left of its box, before `transform`),
+left-aligned, with no wrapping: each line is `1.2 × size` high, and its baseline is
+`0.95 × size` below its top. [`Drawing.toSVG`](#drawingtosvg) writes the text as a `<text>` with a
+`<tspan>` for each line, and [`Drawing.toBlob`](#drawingtoblob) draws it as the canvas does. The fonts are
+those of the device (the generic family), so the letters can look a little different on
+another device and in an SVG opened elsewhere. A text has no outline: `strokeStyle` is not
+drawn, and without `fillStyle` the text is not drawn.
+
+`d` is not made from the text: whoever writes the text also writes its box (with
+`measureText` of a canvas context, for one). The erasers remove a text whole.
+
+| Member | Type | |
+| --- | --- | --- |
+| `family` | `"sans-serif" \| "serif" \| "monospace"` | The family of the font: one of the generic families, with the fonts of the device |
+| `size` | `number` | The size of the font in the units of the shape (before `transform`); a finite number greater than 0 |
+| `value` | `string` | The words. A line break (`\\n`, also `\\r\\n` or `\\r`) starts a new line |
 
 ### `ShapeToolOptions`
 

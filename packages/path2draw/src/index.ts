@@ -63,6 +63,7 @@ export type {
   ShapeDraft,
   ShapeProps,
   ShapeSelection,
+  ShapeText,
   ShapeToolOptions,
   ShapeUpdate,
   ToBlobOptions,

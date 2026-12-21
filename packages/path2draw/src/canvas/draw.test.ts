@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Scene, Shape } from "../core/types.ts";
 import { drawShapes } from "./draw.ts";
 
@@ -78,5 +78,97 @@ describe("drawShapes with a view", () => {
     const { ctx, drawn } = recorder();
     drawShapes(ctx, sceneOf(box("z", 0, 0, { d: "M 500 500 Z" } as Partial<Shape>)), { view });
     expect(drawn).toEqual(["z"]);
+  });
+
+  it("leaves out a text whose box is outside the view", () => {
+    const { ctx, drawn } = recorder();
+    drawShapes(ctx, sceneOf(text("far", { transform: [1, 0, 0, 1, 500, 500] })), { view });
+    expect(drawn).toEqual([]);
+  });
+});
+
+type Text = NonNullable<Extract<Shape, { type: "path" }>["text"]>;
+const text = (id: string, rest: Partial<Shape> & { text?: Partial<Text> } = {}): Shape =>
+  ({
+    type: "path",
+    id,
+    z: id,
+    d: "M0 0H40V30H0Z",
+    style: { fillStyle: "#123" },
+    ...rest,
+    text: { value: "Hi\n\nthere", size: 10, family: "serif", ...rest.text },
+  }) as Shape;
+
+function textRecorder() {
+  const calls: unknown[][] = [];
+  const state: Record<string, unknown> = {};
+  const ctx = new Proxy(state, {
+    get: (target, key) =>
+      key in target
+        ? target[key as string]
+        : (...args: unknown[]) => {
+            calls.push([key, ...args]);
+          },
+    set: (target, key, value) => {
+      calls.push([`${String(key)}=`, value]);
+      return Reflect.set(target, key, value);
+    },
+  });
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
+}
+
+describe("drawShapes of a text", () => {
+  it("fills each line in the font of its size and family, left to right from the top-left of the shape, 1.2 × size apart", () => {
+    const { ctx, calls } = textRecorder();
+    drawShapes(ctx, sceneOf(text("t", { transform: [2, 0, 0, 2, 5, 6] })));
+    expect(calls).toEqual([
+      ["save"],
+      ["transform", 2, 0, 0, 2, 5, 6],
+      ["globalAlpha=", 1],
+      ["fillStyle=", "#123"],
+      ["font=", "10px serif"],
+      ["textAlign=", "left"],
+      ["textBaseline=", "alphabetic"],
+      ["direction=", "ltr"],
+      ["fillText", "Hi", 0, 9.5],
+      ["fillText", "", 0, 21.5],
+      ["fillText", "there", 0, 33.5],
+      ["restore"],
+    ]);
+  });
+
+  it("draws neither its box nor an outline, and nothing without a fill or while hidden", () => {
+    const outlined = text("o", { style: { fillStyle: "#123", strokeStyle: "#f00" } });
+    const { ctx, calls } = textRecorder();
+    drawShapes(ctx, sceneOf(outlined));
+    const names = calls.map(([name]) => name);
+    expect(names).not.toContain("fill");
+    expect(names).not.toContain("stroke");
+    expect(names).toContain("fillText");
+
+    const other = textRecorder();
+    drawShapes(
+      other.ctx,
+      sceneOf(text("a", { style: { strokeStyle: "#f00" } }), text("b", { hidden: true })),
+    );
+    expect(other.calls).toEqual([]);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("builds no Path2D of the box", () => {
+    vi.stubGlobal(
+      "Path2D",
+      class {
+        constructor() {
+          expect.fail("a path was made");
+        }
+      },
+    );
+    const { ctx, calls } = textRecorder();
+    drawShapes(ctx, sceneOf(text("t")), { cache: new WeakMap() });
+    expect(calls.filter(([name]) => name === "fillText")).toHaveLength(3);
   });
 });
