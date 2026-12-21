@@ -21,6 +21,7 @@ const GZIP_BYTES_LINES = {
 };
 
 const EDIT_TOOL = { text: "[^MLCQZ]", of: "editTool" };
+const TEXT_FIELD = { text: "compositionstart", of: "the text field of textTool and editTool" };
 const APP_CSS = { text: "@layer path2draw-ui{", of: "the CSS of path2draw/ui" };
 const APP_CODE = { text: "data-p2d-layout", of: "the code of path2draw/ui" };
 const DIALOG = { text: "p2d-dialog", of: "openDrawingAppDialog" };
@@ -46,7 +47,7 @@ const drawing = draw(document.querySelector("canvas"), {
 });
 drawing.tool = eraserTool();
 `,
-    mustNotContain: [EDIT_TOOL, ZOOM_GESTURES, ...NOT_THE_APP, ROOM, AGENT],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, ROOM, AGENT],
   },
   {
     name: "all tools (penTool, lineTool, polylineTool, shapeTool, eraserTool, moveTool, editTool)",
@@ -93,7 +94,7 @@ drawing.tool = eraserTool();
 drawing.tool = moveTool();
 drawing.tool = shapeTool();
 `,
-    mustNotContain: [EDIT_TOOL, ...NOT_THE_APP, ROOM, AGENT],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT],
   },
   {
     name: "four tools, with every shape of shapeTool (penTool, eraserTool, moveTool, shapeTool)",
@@ -111,7 +112,7 @@ drawing.tool = shapeTool();
 drawing.tool = shapeTool({ shape: "ellipse" });
 drawing.tool = shapeTool({ shape: "roundRect" });
 `,
-    mustNotContain: [EDIT_TOOL, ...NOT_THE_APP, ROOM, AGENT],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT],
   },
   {
     name: "five tools (penTool, eraserTool, moveTool, shapeTool, editTool)",
@@ -177,6 +178,22 @@ drawing.tool = polylineTool();
     mustNotContain: [...NOT_THE_APP, ROOM, AGENT],
   },
   {
+    name: "quick start and textTool",
+    entry: MAIN,
+    code: `
+import { draw, eraserTool, penTool, textTool } from ${JSON.stringify(dist)};
+const drawing = draw(document.querySelector("canvas"), {
+  width: 800,
+  height: 600,
+  tool: penTool(),
+});
+drawing.tool = eraserTool();
+drawing.tool = textTool();
+`,
+    mustContain: [TEXT_FIELD],
+    mustNotContain: [EDIT_TOOL, ...NOT_THE_APP, ROOM, AGENT],
+  },
+  {
     name: "path2draw/ui (mountDrawingApp: all nine tools, every part, and the CSS)",
     entry: UI,
     code: `
@@ -230,7 +247,7 @@ channel.onmessage = (event) => room.receive(event.data);
 room.join();
 `,
     mustContain: [ROOM],
-    mustNotContain: [EDIT_TOOL, ZOOM_GESTURES, ...NOT_THE_APP, AGENT],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, AGENT],
   },
   {
     name: "quick start and registerDrawingTools (path2draw/agent)",
@@ -247,7 +264,7 @@ drawing.tool = eraserTool();
 registerDrawingTools(drawing);
 `,
     mustContain: [AGENT],
-    mustNotContain: [EDIT_TOOL, ZOOM_GESTURES, ...NOT_THE_APP, ROOM],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, ROOM],
   },
 ];
 
@@ -370,6 +387,11 @@ const DOCS = {
         "`polylineTool`",
         "the pen and the eraser",
         `+${added("quick start and polylineTool", "quick start")}`,
+      ],
+      [
+        "`textTool`",
+        "the pen and the eraser",
+        `+${added("quick start and textTool", "quick start")}`,
       ],
       [
         "`zoomGestures`",

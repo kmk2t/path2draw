@@ -1,17 +1,15 @@
-import { lineHeightOf } from "../core/text.ts";
+import { isTextFamily, lineHeightOf, TEXT_FAMILIES } from "../core/text.ts";
 import type { TextToolOptions } from "../publicInterface.ts";
 import { openTextField, type TextField, textFieldLabel } from "./text-field.ts";
 import { checkOptionalColor, checkOptionalPositive, defineTool, type Tool } from "./tool.ts";
 
 export type { TextToolOptions };
 
-const FAMILIES = ["sans-serif", "serif", "monospace"] as const;
-
 export function textTool(options: TextToolOptions = {}): Tool {
   checkOptionalPositive("textTool", "size", options.size);
   checkOptionalColor("textTool", "fillStyle", options.fillStyle);
-  if (options.family !== undefined && !FAMILIES.includes(options.family)) {
-    throw new TypeError(`textTool: family must be "sans-serif", "serif" or "monospace"`);
+  if (options.family !== undefined && !isTextFamily(options.family)) {
+    throw new TypeError(`textTool: family must be one of ${TEXT_FAMILIES.join(", ")}`);
   }
   const label = textFieldLabel("textTool", options.label);
   const { size = 20, family = "sans-serif" } = options;

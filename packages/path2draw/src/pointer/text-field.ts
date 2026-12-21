@@ -1,7 +1,8 @@
 import { newShapeId, type Patch, type PathShape, type ShapeText, topZ } from "../core/index.ts";
 import { isIdentity, type Matrix, multiply, scaleOf } from "../core/matrix.ts";
 import { lineHeightOf, textLines } from "../core/text.ts";
-import { asPressed } from "./frame.ts";
+import { shapeIn } from "./frame.ts";
+import { touchableFor } from "./hit.ts";
 import type { ToolEnv } from "./tool.ts";
 
 export interface TextField {
@@ -33,12 +34,11 @@ function textSize({ value, size, family }: ShapeText): { width: number; height: 
   return { width: up(width), height: up(lines.length * lineHeightOf(size)) };
 }
 
-export function textBox(text: ShapeText): string {
+function textBox(text: ShapeText): string {
   const { width, height } = textSize(text);
   return `M0 0H${width}V${height}H0Z`;
 }
 
-const MIN_FONT_PX = 16;
 const isEmpty = (value: string): boolean => value.trim() === "";
 
 export function textFieldLabel(owner: string, label: unknown, option = "label"): string {
@@ -60,13 +60,14 @@ export function openTextField(env: ToolEnv, options: TextFieldOptions): TextFiel
   field.style.cssText =
     "position:absolute;left:0;top:0;margin:0;padding:0;border:0;box-sizing:content-box;" +
     "background:transparent;resize:none;overflow:hidden;white-space:pre;" +
-    "min-width:0;min-height:0;max-width:none;max-height:none;transform-origin:0 0;line-height:1.2";
+    "min-width:0;min-height:0;max-width:none;max-height:none;transform-origin:0 0";
   field.style.color = fill;
   let composing = false;
   let open = true;
 
   const place = (): void => {
     if (!open) return;
+    const MIN_FONT_PX = 16;
     const [a, b, c, d, e, f] = multiply(toClient(), at);
     const scale = scaleOf([a, b, c, d, 0, 0]);
     const { width, height } = textSize({ value: field.value, size, family });
@@ -74,6 +75,7 @@ export function openTextField(env: ToolEnv, options: TextFieldOptions): TextFiel
     const font = Math.max(MIN_FONT_PX, size * scale);
     const pxPerUnit = font / size;
     field.style.font = `${font}px ${family}`;
+    field.style.lineHeight = `${lineHeightOf(size) * pxPerUnit}px`;
     field.style.width = `${(width + size) * pxPerUnit}px`;
     field.style.height = `${height * pxPerUnit}px`;
     field.style.transform = "none";
@@ -92,11 +94,14 @@ export function openTextField(env: ToolEnv, options: TextFieldOptions): TextFiel
     const value = field.value;
     let patch: Patch | null = null;
     if (shape) {
-      if (!asPressed(env, shape)) return;
-      if (isEmpty(value)) patch = { op: "delete", id: shape.id };
-      else if (value !== shape.text?.value) {
-        const next = { ...text, value };
-        patch = { op: "update", id: shape.id, props: { text: next, d: textBox(next) } };
+      // Typing takes long: what others changed meanwhile (place, color, size) stays, and the
+      // words are written unless they removed, hid or locked the text
+      const now = shapeIn(store.getScene(), shape.id);
+      if (now?.type !== "path" || !now.text || !touchableFor(env, now)) return;
+      if (isEmpty(value)) patch = { op: "delete", id: now.id };
+      else if (value !== now.text.value) {
+        const next = { ...now.text, value };
+        patch = { op: "update", id: now.id, props: { text: next, d: textBox(next) } };
       }
     } else if (!isEmpty(value)) {
       const next = { ...text, value };
@@ -134,6 +139,7 @@ export function openTextField(env: ToolEnv, options: TextFieldOptions): TextFiel
     }
     return true;
   };
+  const forget = env.onToolEnd?.(end) ?? (() => {});
 
   field.addEventListener("input", place);
   field.addEventListener("compositionstart", () => {
@@ -153,7 +159,6 @@ export function openTextField(env: ToolEnv, options: TextFieldOptions): TextFiel
   field.addEventListener("blur", () => {
     end();
   });
-  const forget = env.onToolEnd?.(end) ?? (() => {});
   addEventListener("scroll", place, { capture: true, passive: true });
   if (shape) env.holdDraft?.([{ op: "delete", id: shape.id }]);
   canvas.after(field);

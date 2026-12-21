@@ -9,7 +9,7 @@ describe("textTool", () => {
     expect(() => textTool({ size: Number.NaN })).toThrow("textTool: size");
     expect(() => textTool({ fillStyle: 3 as unknown as string })).toThrow("textTool: fillStyle");
     expect(() => textTool({ family: "cursive" as TextToolOptions["family"] })).toThrow(
-      new TypeError('textTool: family must be "sans-serif", "serif" or "monospace"'),
+      new TypeError("textTool: family must be one of sans-serif, serif, monospace"),
     );
     expect(() => textTool({ label: 1 as unknown as string })).toThrow(TypeError);
     expect(() => textTool({ label: 1 as unknown as string })).toThrow("textTool: label");

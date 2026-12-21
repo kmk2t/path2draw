@@ -217,7 +217,9 @@ point, or drag the shape to move all of it. Each drag is one undo step, written 
  click or a double tap on it (two presses within 350 ms and 12 CSS pixels, 24 for touch, on the
  same text, selected before or not) opens the same text field as [`textTool`](#texttool) over it, with
  its words. The field ends as there, and writes the new words and their box as one undo step; a
- text edited until it is empty (or only spaces and line breaks) is removed.
+ text edited until it is empty (or only spaces and line breaks) is removed. What someone else
+ changed while the field was open (its place, its color, its size) stays; a text they removed,
+ hid or locked meanwhile keeps what they did, and the words are not written.
 
 Two presses in a row, a double click or a double tap, add or remove a point of the selected
 shape: on a handle they remove that point, and on the line between two handles they add one

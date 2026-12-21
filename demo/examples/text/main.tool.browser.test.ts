@@ -258,6 +258,35 @@ describe("editTool on a text in a browser", () => {
     expect(texts(drawing)[0]?.text?.value).toBe("Hi there\nfriend");
   });
 
+  it("a double tap a little apart opens the field too", async () => {
+    const { canvas, text } = await withText();
+    press(canvas, 205, 200, "touch");
+    press(canvas, 215, 205, "touch");
+    expect(field()?.value).toBe(text.text?.value);
+    await userEvent.keyboard("{Escape}");
+  });
+
+  it("what someone else changed while the field was open stays, and the words are written; a text they removed stays removed", async () => {
+    const { canvas, drawing, text } = await withText();
+    doubleClick(canvas, 205, 200);
+    drawing.update([
+      { id: text.id, transform: [1, 0, 0, 1, 300, 400], style: { fillStyle: "#f00" } },
+    ]);
+    await userEvent.keyboard("!{Escape}");
+    expect(texts(drawing)[0]).toMatchObject({
+      id: text.id,
+      text: { value: "Hi!" },
+      transform: [1, 0, 0, 1, 300, 400],
+      style: { fillStyle: "#f00" },
+    });
+
+    doubleClick(canvas, 305, 412);
+    expect(field()).not.toBeNull();
+    drawing.remove([text.id]);
+    await userEvent.keyboard("?{Escape}");
+    expect(texts(drawing)).toHaveLength(0);
+  });
+
   it("a text edited until it is empty is removed, and undo brings it back", async () => {
     const { canvas, drawing, text } = await withText();
     doubleClick(canvas, 205, 200);
