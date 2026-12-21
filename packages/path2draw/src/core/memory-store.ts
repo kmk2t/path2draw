@@ -3,7 +3,7 @@ import { type Issue, unwrap, ValidationError } from "./result.ts";
 import { withChanges } from "./shape-changes.ts";
 import type { SceneStore } from "./store.ts";
 import type { Patch, Scene, ShapeId } from "./types.ts";
-import { validateScene } from "./validate.ts";
+import { SCHEMA, validateScene } from "./validate.ts";
 
 export interface SceneStoreOptions {
   /** The number of undo steps kept. Default 200. */
@@ -70,7 +70,7 @@ export function createSceneStore(
     throw new RangeError("historyLimit: pass an integer of 0 or more");
   }
   let scene: Scene = unwrap(
-    validateScene("shapes" in initial ? initial : { ...initial, schema: 1, shapes: {} }),
+    validateScene("shapes" in initial ? initial : { ...initial, schema: SCHEMA, shapes: {} }),
   );
   const listeners = new Set<() => void>();
   const emit = (): void => {

@@ -1,6 +1,6 @@
 export function sampleScene() {
   return {
-    schema: 1 as const,
+    schema: 2 as const,
     width: 200,
     height: 100,
     background: "#ffffff",

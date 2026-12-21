@@ -252,7 +252,7 @@ describe("a tool that picks: saved data of what is edited", () => {
     b.drag([200, 100], [250, 80]);
 
     const text = JSON.stringify(b.drawing);
-    expect((JSON.parse(text) as { schema: number }).schema).toBe(1);
+    expect((JSON.parse(text) as { schema: number }).schema).toBe(2);
 
     const again = pickBoard({ data: JSON.parse(text) as DrawingData });
     expect(again.drawing.shapes).toHaveLength(b.drawing.shapes.length);

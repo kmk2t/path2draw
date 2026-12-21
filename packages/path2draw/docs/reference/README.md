@@ -46,7 +46,7 @@ Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`]
 | `draw`, `penTool`, `eraserTool`                        | 62 kB    | 24 kB |
 | All seven tools                                        | 80 kB    | 31 kB |
 | `mountDrawingApp` of `path2draw/ui`, with its CSS      | 202 kB   | 69 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 207 kB   | 71 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 208 kB   | 71 kB |
 
 <!-- /generated:size-pages -->
 

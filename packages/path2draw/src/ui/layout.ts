@@ -1,12 +1,5 @@
 export type Slot =
-  | "history"
-  | "export"
-  | "layersButton"
-  | "toolbar"
-  | "palette"
-  | "widths"
-  | "stage"
-  | "layers";
+  "history" | "export" | "layersButton" | "toolbar" | "palette" | "widths" | "stage" | "layers";
 
 interface Box {
   readonly className: string;
