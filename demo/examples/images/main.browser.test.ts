@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { $, button, openPage, pixel } from "../../testing/page.ts";
-import { fileOf, solid, until } from "../../testing/pictures.ts";
-import { axeViolations } from "../../testing/ui.ts";
+import { fileOf, paintedCanvas, solid, until } from "../../testing/pictures.ts";
+import { axeViolations, later } from "../../testing/ui.ts";
 import html from "./index.html?raw";
 
 const green = (canvas: HTMLCanvasElement) => {
@@ -11,6 +11,16 @@ const green = (canvas: HTMLCanvasElement) => {
 };
 
 describe("the page images", () => {
+  beforeEach(() => {
+    const encode = vi
+      .spyOn(OffscreenCanvas.prototype, "convertToBlob")
+      .mockImplementation(function (this: OffscreenCanvas, options) {
+        const copy = paintedCanvas(this.width, this.height, (ctx) => ctx.drawImage(this, 0, 0));
+        return fileOf(copy, options?.type);
+      });
+    later(() => encode.mockRestore());
+  });
+
   it("starts with a picture placed and selected, and Insert image adds the file chosen as one undo step", async () => {
     const canvas = openPage(html) as HTMLCanvasElement;
     const sampleVisible = () => {

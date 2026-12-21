@@ -96,6 +96,15 @@ const until = (page, what, test, arg) =>
     throw new Error(`${what} did not happen`);
   });
 
+function showsBlueCenter(selector) {
+  const canvas = document.querySelector(selector);
+  const probe = Object.assign(document.createElement("canvas"), { width: 1, height: 1 });
+  const ctx = probe.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(canvas, canvas.width / 2, canvas.height / 2, 1, 1, 0, 0, 1, 1);
+  const [red, , blue, alpha] = ctx.getImageData(0, 0, 1, 1).data;
+  return blue > red + 30 && alpha === 255;
+}
+
 const allDisabled = (selector) =>
   [...document.querySelectorAll(`${selector} button, ${selector} fieldset`)]
     .filter((e) => !e.matches(".p2d-app-toggle, .p2d-layers-close"))
@@ -114,13 +123,13 @@ const BEFORE_STROKE = {
     await page.locator("#tool-pen").click();
   },
   async images(page) {
+    await until(page, "the starting picture", showsBlueCenter, "#board");
     await page.locator("#tool-pen").click();
   },
 };
 
 const AFTER_STROKE = {
   async app(page) {
-    const before = await pixelsOf(page);
     const base64 = await page.evaluate(() => {
       const canvas = Object.assign(document.createElement("canvas"), { width: 360, height: 240 });
       const ctx = canvas.getContext("2d");
@@ -142,8 +151,7 @@ const AFTER_STROKE = {
       mimeType: "image/png",
       buffer: Buffer.from(base64, "base64"),
     });
-    for (let i = 0; i < 100 && (await pixelsOf(page)) === before; i++) await frames(page);
-    if ((await pixelsOf(page)) === before) throw new Error("the picture does not show");
+    await until(page, "the inserted picture", showsBlueCenter, CANVAS);
   },
   async text(page) {
     const before = await pixelsOf(page);
@@ -434,8 +442,8 @@ async function checkPage(browser, base, name, size) {
       if (canvas.width < 250 || canvas.height < 180) {
         throw new Error(`the canvas is ${canvas.width}×${canvas.height}`);
       }
-      const blank = await pixelsOf(page);
       await BEFORE_STROKE[name]?.(page);
+      const blank = await pixelsOf(page);
       await drawHello(page);
       if ((await pixelsOf(page)) === blank)
         throw new Error("the stroke does not show on the canvas");

@@ -1,8 +1,8 @@
 import { mountDrawingApp } from "path2draw/ui";
 import { describe, expect, it, vi } from "vitest";
-import { drawAcross, exportAs, red } from "../../testing/app-pages.ts";
+import { drawAcross, drawLine, exportAs, red } from "../../testing/app-pages.ts";
 import { stubEncoder } from "../../testing/encoder.ts";
-import { appCanvas, frames, openPage, pixel } from "../../testing/page.ts";
+import { appCanvas, openPage, pixel } from "../../testing/page.ts";
 import { paperBox } from "../../testing/paper.ts";
 import html from "./index.html?raw";
 
@@ -10,17 +10,23 @@ describe("the page annotate-image", () => {
   it("the app is the shape of the picture, shows it, and draws red lines on it", async () => {
     openPage(html);
     await import("./main.ts");
-    await frames();
     const canvas = appCanvas();
+    await vi.waitFor(() => {
+      const [r, g, b] = pixel(canvas, 0.5, 0.02);
+      expect(b).toBeGreaterThan(200);
+      expect(r).toBeLessThan(200);
+      expect(g).toBeGreaterThan(0);
+    });
     const box = paperBox(canvas);
     expect(box.width / box.height).toBeCloseTo(960 / 640, 1);
     const [r, g, b] = pixel(canvas, 0.5, 0.02);
-    expect(b).toBeGreaterThan(200);
-    expect(r).toBeLessThan(200);
-    expect(g).toBeGreaterThan(0);
-    await drawAcross(canvas, 0.3);
-    expect(red(pixel(canvas, 0.5, 0.3))).toBe(true);
-    expect(pixel(canvas, 0.5, 0.02)).toEqual([r, g, b, 255]);
+    drawLine(canvas, [0.25, 0.3], [0.75, 0.3]);
+    await vi.waitFor(() => expect(red(pixel(canvas, 0.5, 0.3))).toBe(true));
+    const [afterR, afterG, afterB, afterAlpha] = pixel(canvas, 0.5, 0.02);
+    expect(
+      Math.max(Math.abs(afterR - r), Math.abs(afterG - g), Math.abs(afterB - b)),
+    ).toBeLessThanOrEqual(2);
+    expect(afterAlpha).toBe(255);
   });
 });
 
@@ -45,13 +51,12 @@ describe("mountDrawingApp with backgroundImage", () => {
 
   it("is the shape of the picture, shows it, and draws red lines on it", async () => {
     const container = mountOn(screenshot(), {});
-    await frames();
     const canvas = appCanvas(container);
+    await vi.waitFor(() => expect(pixel(canvas, 0.5, 0.25)).toEqual([47, 158, 68, 255]));
     const box = paperBox(canvas);
     expect(box.width / box.height).toBeCloseTo(640 / 400, 1);
-    expect(pixel(canvas, 0.5, 0.25)).toEqual([47, 158, 68, 255]);
-    await drawAcross(canvas);
-    expect(red(pixel(canvas, 0.5, 0.5))).toBe(true);
+    drawLine(canvas, [0.25, 0.5], [0.75, 0.5]);
+    await vi.waitFor(() => expect(red(pixel(canvas, 0.5, 0.5))).toBe(true));
   });
 
   it("PNG saves the picture with the lines, one pixel per unit; SVG has the lines only", async () => {

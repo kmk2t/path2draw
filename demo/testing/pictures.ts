@@ -1,3 +1,5 @@
+import { vi } from "vitest";
+
 export function paintedCanvas(
   width: number,
   height: number,
@@ -22,15 +24,10 @@ export function fileOf(
   type = "image/png",
   name = "picture",
 ): Promise<File> {
-  return new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (blob) =>
-        blob
-          ? resolve(new File([blob], name, { type: blob.type }))
-          : reject(new Error("the canvas gave no file")),
-      type,
-    ),
-  );
+  const [, mime, base64] = /^data:([^;,]+);base64,(.+)$/.exec(canvas.toDataURL(type)) ?? [];
+  if (!mime || !base64) return Promise.reject(new Error("the canvas gave no file"));
+  const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+  return Promise.resolve(new File([bytes], name, { type: mime }));
 }
 
 export async function withOrientation(jpeg: Blob, orientation: number): Promise<File> {
@@ -104,8 +101,6 @@ export async function decoded(src: string): Promise<{
   };
 }
 
-export async function until(test: () => boolean, limit = 120): Promise<void> {
-  for (let i = 0; i < limit && !test(); i++) {
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-  }
+export async function until(test: () => boolean): Promise<void> {
+  await vi.waitUntil(test, { timeout: 4000, interval: 16 });
 }
