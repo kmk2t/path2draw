@@ -1,4 +1,5 @@
 import { formatNumber } from "./commands.ts";
+import { exportBox } from "./drawn-bounds.ts";
 import { IDENTITY } from "./matrix.ts";
 import { sortedShapes } from "./patch.ts";
 import { strokeToPathData } from "./stroke.ts";
@@ -35,11 +36,13 @@ export function renderToSVG(scene: Scene, options: RenderToSVGOptions = {}): str
     if (!Number.isFinite(v)) throw new RangeError(`non-finite number: ${v}`);
     return formatNumber(v, precision);
   };
-  const w = n(scene.width);
-  const h = n(scene.height);
+  const box = exportBox(scene);
+  const w = n(box.width);
+  const h = n(box.height);
+  const at = box.x || box.y ? ` x="${n(box.x)}" y="${n(box.y)}"` : "";
   let body = "";
   if (scene.background !== undefined) {
-    body += `<rect width="${w}" height="${h}" fill="${escapeXml(scene.background)}"/>`;
+    body += `<rect${at} width="${w}" height="${h}" fill="${escapeXml(scene.background)}"/>`;
   }
   for (const shape of sortedShapes(scene)) {
     const { fill, stroke, alpha } = resolveStyle(shape.style);
@@ -66,5 +69,5 @@ export function renderToSVG(scene: Scene, options: RenderToSVGOptions = {}): str
     }
     body += `<path ${attrs}/>`;
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${n(box.x)} ${n(box.y)} ${w} ${h}">${body}</svg>`;
 }

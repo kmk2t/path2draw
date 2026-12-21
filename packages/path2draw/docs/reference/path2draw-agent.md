@@ -47,12 +47,14 @@ writes nothing on `window`.
 
 The tools act on the drawing through its public members, as your own code does. Every place
 and size they take and give is in drawing units, the units of [`Drawing.width`](path2draw.md#drawingwidth) and
-[`Drawing.height`](path2draw.md#drawingheight): the origin is the top-left corner, x grows to the right and y grows
-downward. The zoom and the scroll of the view do not change them.
+[`Drawing.height`](path2draw.md#drawingheight): the origin is the top-left corner (on an infinite canvas, where the
+drawing started, and places can be negative), x grows to the right and y grows downward. The
+zoom and the scroll of the view do not change them.
 
 The tools (their names start with `path2draw_`):
 
-- `path2draw_read_drawing` reads the drawing: its size, each shape (bottom to top, with the box
+- `path2draw_read_drawing` reads the drawing: its size (on an infinite canvas, the part in view:
+ its `x`, `y`, `width` and `height`, with `infinite: true`), each shape (bottom to top, with the box
  around it as it is drawn, its style, and whether it is hidden or locked; its path data when
  asked for), the box around the visible shapes, the ids the person has selected, whether there
  is something to undo or redo, and the color, fill and line width of the next shape.

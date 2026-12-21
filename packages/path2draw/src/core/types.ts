@@ -50,6 +50,7 @@ export type Shape = PathShape | StrokeShape;
 
 export interface Scene {
   schema: 1 | 2;
+  /** `Infinity` (and `height` too) for an infinite canvas */
   width: number;
   height: number;
   /** A CSS color */
@@ -57,6 +58,10 @@ export interface Scene {
   /** Keys are the same as the shape `id`. Order is by `z` (use `sortedShapes`). */
   shapes: Record<ShapeId, Shape>;
 }
+
+/** A scene as it is saved: an infinite canvas has `infinite: true` and no size. */
+export type SceneData = Omit<Scene, "width" | "height"> &
+  ({ width: number; height: number } | { infinite: true });
 
 /** Attributes that `update` can change. `null` removes that attribute (only for `transform`, `pressures`, `hidden` and `locked`). */
 export interface ShapeProps {

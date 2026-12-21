@@ -80,6 +80,18 @@ describe("the cursor and the selection you send", () => {
     expect(cursors()).toEqual([{ x: 0, y: 0 }, { x: 800, y: 600 }, null, { x: 10, y: 10 }, null]);
   });
 
+  it("on an infinite canvas, sends the cursor wherever it is, and none when it leaves the canvas", () => {
+    const fake = setup();
+    Object.assign(fake.drawing, { width: Infinity, height: Infinity });
+    const cursors = () =>
+      fake.moves().map((move) => (move as { member: RoomMember }).member.cursor);
+    for (const at of [{ x: -5000, y: -20 }, { x: 90_000, y: 70_000 }, null]) {
+      fake.point(at);
+      nextFrame();
+    }
+    expect(cursors()).toEqual([{ x: -5000, y: -20 }, { x: 90_000, y: 70_000 }, null]);
+  });
+
   it("sends the selection when onChange says it changed, and not for other changes", () => {
     const { select, change, moves, state } = setup();
     state.selected = ["a"];

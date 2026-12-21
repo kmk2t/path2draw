@@ -29,7 +29,7 @@
         border-radius: 8px;
         background: var(--card);
       }
-      /* The drawing takes the size of the canvas once; the aspect ratio keeps it from stretching. */
+      /* The drawing is an infinite canvas, so the canvas can have any size and change it. */
       #board {
         display: block;
         width: min(100%, calc((100dvh - 230px) * 4 / 3));
@@ -39,8 +39,8 @@
         box-shadow: 0 0 0 1px var(--line);
         background: #fff;
       }
-      /* Upright on a phone, a tall canvas. Turning the phone later stretches the drawing (and
-         path2draw warns in the console): the size is taken once, when the page loads. */
+      /* Upright on a phone, a tall canvas. Turning the phone shows more of the drawing sideways;
+         nothing is stretched. */
       @media (max-width: 600px) and (orientation: portrait) {
         #board {
           aspect-ratio: 3 / 4;

@@ -102,6 +102,37 @@ describe("renderToBlob", () => {
     expect(scales[0]?.[1]).toBeCloseTo(height / 5_000);
   });
 
+  it("on an infinite canvas, makes the image of what is drawn, with its top left at the corner", async () => {
+    const { sizes, scales } = stubOffscreen();
+    const translates: [number, number][] = [];
+    const infinite: Scene = {
+      ...scene(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY),
+      shapes: {
+        a: {
+          type: "path",
+          id: "a",
+          z: "G",
+          d: "M-50 -20H50V80H-50Z",
+          style: { fillStyle: "#000" },
+        },
+      },
+    };
+    const ctx = new OffscreenCanvas(1, 1).getContext("2d") as unknown as Record<string, unknown>;
+    ctx.translate = (x: number, y: number) => translates.push([x, y]);
+    sizes.length = 0;
+    await renderToBlob(infinite, { scale: 2 });
+    // -50..50 × -20..80, and 16 on each side: 132 × 132 from (-66, -36)
+    expect(sizes).toEqual([[264, 264]]);
+    expect(scales).toEqual([[2, 2]]);
+    expect(translates).toEqual([[66, 36]]);
+  });
+
+  it("on an infinite canvas with nothing drawn, makes 1 × 1 unit", async () => {
+    const { sizes } = stubOffscreen();
+    await renderToBlob(scene(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY));
+    expect(sizes).toEqual([[1, 1]]);
+  });
+
   it("still rejects a scale that is not a positive finite number", async () => {
     stubOffscreen();
     await expect(renderToBlob(scene(10, 10), { scale: 0 })).rejects.toThrow(RangeError);

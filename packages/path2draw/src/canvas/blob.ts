@@ -1,3 +1,4 @@
+import { exportBox } from "../core/drawn-bounds.ts";
 import type { Scene } from "../core/types.ts";
 import { clearScene, drawShapes } from "./draw.ts";
 
@@ -71,10 +72,12 @@ export async function renderToBlob(scene: Scene, options: RenderToBlobOptions = 
   if (typeof scale !== "number" || !Number.isFinite(scale) || scale <= 0) {
     throw new RangeError("scale must be a positive finite number");
   }
-  const { width, height } = fitPixels(scene.width, scene.height, scale);
+  const box = exportBox(scene);
+  const { width, height } = fitPixels(box.width, box.height, scale);
   const surface = createSurface(width, height);
-  surface.ctx.scale(width / scene.width, height / scene.height);
-  clearScene(surface.ctx, scene);
+  surface.ctx.scale(width / box.width, height / box.height);
+  if (box.x || box.y) surface.ctx.translate(-box.x, -box.y);
+  clearScene(surface.ctx, scene, box);
   if (beforeDraw) {
     surface.ctx.save();
     beforeDraw(surface.ctx);

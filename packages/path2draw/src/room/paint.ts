@@ -128,8 +128,9 @@ function tag(
   cursor = false,
 ) {
   const { a, d, e, f } = ctx.getTransform();
-  const left = Math.max(0, -e / a);
-  const top = Math.max(0, -f / d);
+  const edge = Number.isFinite(drawing.width) ? 0 : Number.NEGATIVE_INFINITY;
+  const left = Math.max(edge, -e / a);
+  const top = Math.max(edge, -f / d);
   const right = Math.min(drawing.width, (ctx.canvas.width - e) / a);
   const bottom = Math.min(drawing.height, (ctx.canvas.height - f) / d);
   const available = (right - left) / unitsPerPixel;

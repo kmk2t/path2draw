@@ -1,5 +1,5 @@
 import { draw, eraserTool, lineTool, penTool, polylineTool, shapeTool } from "path2draw";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { stubEncoder } from "../../testing/encoder.ts";
 import {
   board,
@@ -199,7 +199,7 @@ describe("draw with width and height", () => {
     expect(calls).toBe(3);
   });
 
-  it("without width and height, the drawing takes the canvas's CSS size", () => {
+  it("without width and height, the drawing is an infinite canvas, not the canvas's CSS size", () => {
     const canvas = document.createElement("canvas");
     canvas.style.cssText =
       "position:fixed;left:0;top:0;width:400px;height:300px;padding:5px;border:2px solid";
@@ -207,24 +207,22 @@ describe("draw with width and height", () => {
     later(() => canvas.remove());
     const drawing = draw(canvas);
     later(() => drawing.destroy());
-    expect([drawing.width, drawing.height]).toEqual([400, 300]);
+    expect([drawing.width, drawing.height]).toEqual([Infinity, Infinity]);
+    expect(drawing.view.fit).toEqual({ width: 400 });
   });
 
-  it("takes the CSS size only for the side that is left out", () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const drawing = board({ width: 800, height: undefined }).drawing;
-    expect([drawing.width, drawing.height]).toEqual([800, 300]);
+  it("throws RangeError for only one side, and touches nothing", () => {
+    const canvas = newCanvas();
+    expect(() => draw(canvas, { width: 800 })).toThrow(RangeError);
+    expect(() => draw(canvas, { height: 600 })).toThrow(RangeError);
+    expect(canvas.style.touchAction).toBe("");
   });
 
-  it("throws TypeError without a size when the canvas has no CSS size", () => {
+  it("attaches without a size to a canvas with no CSS size", () => {
     const detached = document.createElement("canvas");
-    expect(() => draw(detached)).toThrow(TypeError);
-    const hidden = newCanvas();
-    hidden.style.display = "none";
-    expect(() => draw(hidden, { width: 800 })).toThrow(
-      /give the canvas a CSS size, or pass `width` and `height`/,
-    );
-    expect(hidden.style.touchAction).toBe("");
+    const drawing = draw(detached);
+    later(() => drawing.destroy());
+    expect(drawing.width).toBe(Infinity);
   });
 
   it("pointOf gives the point in the drawing when the CSS size differs", () => {

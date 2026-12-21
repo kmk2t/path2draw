@@ -3,7 +3,7 @@ import { applyToPoint, IDENTITY } from "./matrix.ts";
 import { parsePathData } from "./parse.ts";
 import { strokeToPathData } from "./stroke.ts";
 import { type ResolvedStyle, resolveStyle } from "./style.ts";
-import type { Shape } from "./types.ts";
+import type { Scene, Shape } from "./types.ts";
 
 export function strokeReach(stroke: NonNullable<ResolvedStyle["stroke"]>): number {
   let k = 1;
@@ -44,6 +44,36 @@ export function drawnBounds(shape: Shape): Bounds | null {
     known.set(shape, box);
   }
   return box;
+}
+
+/**
+ * The part of the drawing its exports show, in drawing units: the sheet; on an infinite canvas,
+ * the box around what is drawn of the shapes that are not hidden, with 16 units on each side,
+ * rounded out to whole units (1 × 1 at the origin when nothing is drawn).
+ */
+export function exportBox(scene: Scene): Bounds {
+  if (scene.width !== Number.POSITIVE_INFINITY) {
+    return { x: 0, y: 0, width: scene.width, height: scene.height };
+  }
+  const margin = 16;
+  let left = Number.POSITIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let bottom = Number.NEGATIVE_INFINITY;
+  for (const shape of Object.values(scene.shapes)) {
+    const { fill, stroke } = resolveStyle(shape.style);
+    const box = !shape.hidden && (fill || stroke) && drawnBounds(shape);
+    if (!box) continue;
+    left = Math.min(left, box.x);
+    top = Math.min(top, box.y);
+    right = Math.max(right, box.x + box.width);
+    bottom = Math.max(bottom, box.y + box.height);
+  }
+  if (!(left <= right && top <= bottom)) return { x: 0, y: 0, width: 1, height: 1 };
+  // whole units, so that an image has the same scale on both axes
+  const x = Math.floor(left - margin);
+  const y = Math.floor(top - margin);
+  return { x, y, width: Math.ceil(right + margin) - x, height: Math.ceil(bottom + margin) - y };
 }
 
 /** Whether the boxes share an area or touch. A number that is not one (NaN) counts as overlapping, so that the shape is drawn. */

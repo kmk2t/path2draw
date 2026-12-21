@@ -6,6 +6,24 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### `draw` without a size is an infinite canvas (Breaking)
+
+`path2draw`: `draw(canvas)` without `width` and `height` now makes an infinite canvas instead of a sheet of the canvas's CSS size. With `width` and `height`, the drawing is a sheet of that size, as before.
+
+- It has no edges: the wheel, two fingers and `changeCanvas({ scrollBy })` scroll it any distance in every direction, also to negative coordinates, and it zooms from 0.1 (10%) to `maxZoom`.
+- It starts with `(0, 0)` at the top left of the canvas, at one drawing unit per CSS pixel. A resized canvas shows more or less of the drawing at the same scale, instead of stretching it, and the canvas can have any aspect ratio. `changeCanvas({ reset: true })` goes back to the start.
+- `drawing.width` and `drawing.height` are `Infinity`.
+- `toSVG()` and `toBlob()` give what is drawn: the box around the shapes that are not hidden, with 16 drawing units on each side, rounded out to whole units (its `viewBox` can start at negative coordinates). With no shapes, the image is 1 × 1.
+- `toJSON()` writes `infinite: true` and no size, and `draw` opens that data as an infinite canvas. It starts with the top left of what is drawn at the top left of the canvas.
+- `fit: "contain"`, `fit: "width"` and `panMargin` need a sheet, and are a `RangeError` on an infinite canvas; `fit: { width }` works on both.
+- `path2draw/room`: on an infinite canvas, the cursor is sent wherever it is. Everyone in a room uses the same kind of drawing.
+- `path2draw/agent`: on an infinite canvas, `path2draw_read_drawing` gives `infinite: true` and the part in view (`x`, `y`, `width`, `height`).
+- The example page [Infinite canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) shows it.
+
+**Breaking:** code that calls `draw` without `width` and `height` gets an infinite canvas. To keep the sheet of before, pass the size you want: `draw(canvas, { width: 800, height: 600 })` (before, the size was the CSS size of the canvas when it was attached). Only one of `width` and `height` is now a `RangeError`, where before the other side was the canvas's. A canvas with no CSS size no longer makes `draw` throw a `TypeError`. Drawings saved before all have a size, and open as sheets, as before. The drawing app still makes a sheet in this step.
+
+**Note:** an infinite canvas is saved as `schema: 2` data (see "Saved drawings are `schema: 2`" below), which 0.0.10 and earlier do not read.
+
 ### Faster redraws, and a limit on the size of a PNG
 
 - `path2draw`: a redraw draws only the shapes that reach into the view, so a drawing with many shapes redraws faster when it is zoomed in. The picture does not change. The box around what each shape draws (the line width and `transform` included) is worked out again only when the shape changes.

@@ -5,6 +5,7 @@ import { pickBrowsers } from "./testing/browsers.ts";
 const testsOf = (pages: string[]) => pages.map((page) => `examples/${page}/*.browser.test.ts`);
 const webkitAndFirefox = testsOf([
   "zoom-and-resize",
+  "infinite-canvas",
   "open-in-dialog",
   "export-and-upload",
   "pen",

@@ -43,10 +43,10 @@ Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`]
 
 | Page                                                   | Minified | Gzip  |
 | ------------------------------------------------------ | -------- | ----- |
-| `draw`, `penTool`, `eraserTool`                        | 63 kB    | 24 kB |
-| All seven tools                                        | 81 kB    | 31 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 203 kB   | 69 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 208 kB   | 71 kB |
+| `draw`, `penTool`, `eraserTool`                        | 65 kB    | 25 kB |
+| All seven tools                                        | 83 kB    | 32 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 204 kB   | 70 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 210 kB   | 72 kB |
 
 <!-- /generated:size-pages -->
 
@@ -56,11 +56,11 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 
 | Tool                                        | Added to                                        | Gzip    |
 | ------------------------------------------- | ----------------------------------------------- | ------- |
-| `lineTool`                                  | the pen and the eraser                          | +0.2 kB |
+| `lineTool`                                  | the pen and the eraser                          | +0.3 kB |
 | `polylineTool`                              | the pen and the eraser                          | +0.7 kB |
 | `zoomGestures`                              | the pen and the eraser                          | +1.8 kB |
 | `createRoom` of `path2draw/room`            | the pen and the eraser                          | +2.8 kB |
-| `registerDrawingTools` of `path2draw/agent` | the pen and the eraser                          | +6.3 kB |
+| `registerDrawingTools` of `path2draw/agent` | the pen and the eraser                          | +6.5 kB |
 | `editTool`                                  | the pen, the eraser, `moveTool` and `shapeTool` | +3.7 kB |
 
 <!-- /generated:size-tools -->

@@ -47,6 +47,10 @@ The room connects to nothing. It hands each message to `send`, and you give it t
 the others with [`Room.receive`](#roomreceive): over a WebSocket, a `BroadcastChannel`, or anything else
 that carries JSON.
 
+Everyone in a room uses the same kind of drawing: the same size, or an infinite canvas for all
+(start each copy from the same `data`, or with the same `width` and `height`, or without both).
+The messages carry the shapes, not the size.
+
 What the room does with its drawing:
 
 - It sends what you changed: one `"edit"` for each call of [`Drawing.onChange`](path2draw.md#drawingonchange) that has
@@ -64,7 +68,8 @@ What the room does with its drawing:
 - It writes what the others changed, when you give it their `"edit"` ([`Room.receive`](#roomreceive)): it
  is no undo step of yours, and it shows at once, also while you are drawing.
 - It tells the others where you are: your pointer over the drawing (in drawing units, `null`
- while it is off the drawing) and the ids you have selected, in a `"move"` once a frame at
+ while it is off the drawing; an infinite canvas has no outside, so `null` only while the
+ pointer is off the canvas) and the ids you have selected, in a `"move"` once a frame at
  most and not for the values it last sent, and with each `"edit"` and `"join"`. It answers the
  `"join"` of someone else with one `"move"`, and ignores messages with your own id.
 - It shows the others on your drawing, on the canvas only (not in `shapes`, `toJSON()`,
