@@ -55,9 +55,10 @@ export function quadToCubic(
 const EIGHTH_TURN = Math.PI / 4;
 
 /**
- * The SVG arc from (x0, y0) as cubic Bézier curves, one for each eighth of a turn or less (each
- * is less than a millionth of the radius away from the arc). The radii are as `parsePathData`
- * leaves them: greater than 0, with the ends apart.
+ * The SVG arc from (x0, y0) as cubic Bézier curves, one for each `turn` or less (by default an
+ * eighth of a turn, where each is less than a millionth of the radius away from the arc). The
+ * radii are as `parsePathData` leaves them: greater than 0, with the ends apart. Ends so close
+ * that the computation collapses give no curve at all.
  */
 export function arcToCubics(
   x0: number,
@@ -69,9 +70,10 @@ export function arcToCubics(
   sweep: number,
   x: number,
   y: number,
+  turn = EIGHTH_TURN,
 ): Cubic[] {
   const arc = arcToCenter(x0, y0, rx, ry, rotation, largeArc, sweep, x, y);
-  const pieces = Math.max(1, Math.ceil(Math.abs(arc.delta) / EIGHTH_TURN - 1e-9));
+  const pieces = Math.max(1, Math.ceil(Math.abs(arc.delta) / turn - 1e-9));
   const step = arc.delta / pieces;
   const k = (4 / 3) * Math.tan(step / 4);
   const cos = Math.cos(arc.phi);

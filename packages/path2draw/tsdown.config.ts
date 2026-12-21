@@ -16,6 +16,13 @@ const ENTRY_FILES = new Set(
   Object.values(ENTRIES).map((file) => resolve(import.meta.dirname, file)),
 );
 
+const EXPORT_NAMES_KEPT_BY_MINIFY = Object.values(ENTRIES).flatMap((file) =>
+  [...readFileSync(resolve(import.meta.dirname, file), "utf8").matchAll(/^export \{([^}]*)\};/gm)]
+    .flatMap((match) => (match[1] ?? "").split(","))
+    .map((name) => name.trim())
+    .filter(Boolean),
+);
+
 const shared: UserConfig = {
   format: "esm",
   clean: ["dist/*"],
@@ -61,6 +68,7 @@ export default defineConfig([
     ...shared,
     entry: ENTRIES,
     dts: false,
+    minify: { mangle: { reserved: EXPORT_NAMES_KEPT_BY_MINIFY } },
     plugins: [
       bundleLicenses({
         allowlist: resolve(import.meta.dirname, "license-allowlist.json"),
