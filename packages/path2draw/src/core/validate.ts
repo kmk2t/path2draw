@@ -209,12 +209,10 @@ export function validateShape(input: unknown): Result<Shape> {
   return result(issues, input as Shape);
 }
 
-/** The schema that is written. Every schema from 1 up to it is read. */
 export const SCHEMA = 2;
 
 const SCENE_V1 = ["schema", "width", "height", "background", "shapes"];
 
-/** The top properties each schema reads. A property added in a schema goes in its list only. */
 const SCENE_KEYS: Record<Scene["schema"], readonly string[]> = { 1: SCENE_V1, 2: SCENE_V1 };
 
 export function validateScene(input: unknown): Result<Scene> {
