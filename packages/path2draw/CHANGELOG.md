@@ -6,6 +6,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### The package is smaller
+
+- The JavaScript of the package is minified, so the package is about a quarter smaller to download and install (about 141 kB instead of 189 kB packed). The API is the same, and the functions the package exports keep their names (`draw.name` is `"draw"`); the files in `node_modules/path2draw/dist` are no longer made to be read.
+- A page that uses the package is 1 to 3% smaller after gzip (the quick start: 24.9 kB instead of 25.6 kB). Nothing changes in what the package does.
+
 ## [0.0.11] - 2026-12-21
 
 ### `draw` without a size is an infinite canvas (Breaking)

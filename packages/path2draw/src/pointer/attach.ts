@@ -97,31 +97,6 @@ export type AttachDrawingToStoreOptions = Pick<
 
 type Fit = CanvasView["fit"];
 
-interface DrawingParts {
-  getTool(): Tool | null;
-  setTool(tool: Tool | null): void;
-  pen: { color: string; fill: string | null; lineWidth: number };
-  view(): CanvasView;
-  changeCanvas(change: CanvasChange): void;
-  finishTool(): boolean;
-  isActive(): boolean;
-  store: SceneStore;
-  pointOf(event: Readonly<{ clientX: number; clientY: number }>): DOMPoint;
-  sceneWithoutDrag(): Scene;
-  shapes(): readonly ShapeData[];
-  getByIds(ids: readonly string[]): ShapeData[];
-  update(items: readonly (ShapeUpdate | ShapeDraft)[]): string[];
-  remove(ids: readonly string[]): string[];
-  selection(): ShapeSelection;
-  select(ids: readonly string[]): boolean;
-  preview(shape: ShapeDraft | null): void;
-  cancel(): void;
-  redraw(): void;
-  onChange(listener: (change: DrawingChange) => void): () => void;
-  destroy(): void;
-  isDestroyed(): boolean;
-}
-
 /** What a store may have besides `SceneStore` (`createSceneStore` and a store built on it do). */
 interface UndoMembers {
   undo?(): void;
@@ -132,123 +107,6 @@ interface UndoMembers {
 
 function hasUndo(store: SceneStore): store is SceneStore & UndoMembers {
   return "undo" in store || "redo" in store;
-}
-
-class DrawingImpl implements Drawing {
-  readonly #parts: DrawingParts;
-
-  constructor(parts: DrawingParts) {
-    this.#parts = parts;
-  }
-
-  get tool(): Tool | null {
-    return this.#parts.getTool();
-  }
-  set tool(next: Tool | null) {
-    this.#parts.setTool(next);
-  }
-  get color(): string {
-    return this.#parts.pen.color;
-  }
-  set color(next: string) {
-    if (this.#parts.isDestroyed()) return;
-    this.#parts.pen.color = checkColor(next);
-  }
-  get fill(): string | null {
-    return this.#parts.pen.fill;
-  }
-  set fill(next: string | null) {
-    if (this.#parts.isDestroyed()) return;
-    this.#parts.pen.fill = checkFill(next);
-  }
-  get lineWidth(): number {
-    return this.#parts.pen.lineWidth;
-  }
-  set lineWidth(next: number) {
-    if (this.#parts.isDestroyed()) return;
-    this.#parts.pen.lineWidth = checkPositive("drawing.lineWidth", next);
-  }
-  get view(): CanvasView {
-    return this.#parts.view();
-  }
-  changeCanvas(change: CanvasChange): void {
-    this.#parts.changeCanvas(change);
-  }
-  get active(): boolean {
-    return this.#parts.isActive();
-  }
-  get width(): number {
-    return this.#parts.store.getScene().width;
-  }
-  get height(): number {
-    return this.#parts.store.getScene().height;
-  }
-  get canUndo(): boolean {
-    const { store } = this.#parts;
-    return hasUndo(store) && typeof store.undo === "function" && store.canUndo === true;
-  }
-  get canRedo(): boolean {
-    const { store } = this.#parts;
-    return hasUndo(store) && typeof store.redo === "function" && store.canRedo === true;
-  }
-  undo(): void {
-    if (this.#parts.isDestroyed()) return;
-    const { store } = this.#parts;
-    if (hasUndo(store)) store.undo?.();
-  }
-  redo(): void {
-    if (this.#parts.isDestroyed()) return;
-    const { store } = this.#parts;
-    if (hasUndo(store)) store.redo?.();
-  }
-  toSVG(options?: ToSVGOptions): string {
-    return renderToSVG(this.#parts.store.getScene(), options);
-  }
-  toBlob(options?: ToBlobOptions): Promise<Blob> {
-    return renderToBlob(this.#parts.store.getScene(), options);
-  }
-  toJSON(): DrawingData {
-    return sceneToData(this.#parts.sceneWithoutDrag());
-  }
-  pointOf(event: Readonly<{ clientX: number; clientY: number }>): DOMPoint {
-    return this.#parts.pointOf(event);
-  }
-  get shapes(): readonly ShapeData[] {
-    return this.#parts.shapes();
-  }
-  getByIds(ids: readonly string[]): ShapeData[] {
-    return this.#parts.getByIds(ids);
-  }
-  update(shapes: readonly (ShapeUpdate | ShapeDraft)[]): string[] {
-    return this.#parts.update(shapes);
-  }
-  remove(ids: readonly string[]): string[] {
-    return this.#parts.remove(ids);
-  }
-  get selection(): ShapeSelection {
-    return this.#parts.selection();
-  }
-  select(ids: readonly string[]): boolean {
-    return this.#parts.select(ids);
-  }
-  preview(shape: ShapeDraft | null): void {
-    this.#parts.preview(shape);
-  }
-  cancel(): void {
-    this.#parts.cancel();
-  }
-  finishTool(): boolean {
-    return this.#parts.finishTool();
-  }
-  redraw(): void {
-    this.#parts.redraw();
-  }
-  destroy(): void {
-    this.#parts.destroy();
-  }
-  onChange(listener: (change: DrawingChange) => void): () => void {
-    return this.#parts.onChange(listener);
-  }
 }
 
 function cloneStyle(style: Style): Style {
@@ -1385,26 +1243,72 @@ export function attachDrawingToStore(
     },
   });
 
-  const drawing: DrawingImpl = new DrawingImpl({
-    getTool: () => tool,
-    setTool(next) {
+  const drawing: Drawing = new (class implements Drawing {
+    get tool(): Tool | null {
+      return tool;
+    }
+    set tool(next: Tool | null) {
       if (destroyed) return;
       tracker.cancel();
       if (next !== tool) endTool();
       tool = next;
       schedule();
-    },
-    pen,
-    view: currentView,
-    changeCanvas,
-    finishTool() {
-      if (destroyed || !tool) return false;
-      const finish = toolFunction(tool).finish;
-      return finish ? finish() !== false : false;
-    },
-    isActive: () => !destroyed && tracker.active,
-    store,
-    pointOf(event) {
+    }
+    get color(): string {
+      return pen.color;
+    }
+    set color(next: string) {
+      if (!destroyed) pen.color = checkColor(next);
+    }
+    get fill(): string | null {
+      return pen.fill;
+    }
+    set fill(next: string | null) {
+      if (!destroyed) pen.fill = checkFill(next);
+    }
+    get lineWidth(): number {
+      return pen.lineWidth;
+    }
+    set lineWidth(next: number) {
+      if (!destroyed) pen.lineWidth = checkPositive("drawing.lineWidth", next);
+    }
+    get view(): CanvasView {
+      return currentView();
+    }
+    changeCanvas(change: CanvasChange): void {
+      changeCanvas(change);
+    }
+    get active(): boolean {
+      return !destroyed && tracker.active;
+    }
+    get width(): number {
+      return store.getScene().width;
+    }
+    get height(): number {
+      return store.getScene().height;
+    }
+    get canUndo(): boolean {
+      return hasUndo(store) && typeof store.undo === "function" && store.canUndo === true;
+    }
+    get canRedo(): boolean {
+      return hasUndo(store) && typeof store.redo === "function" && store.canRedo === true;
+    }
+    undo(): void {
+      if (!destroyed && hasUndo(store)) store.undo?.();
+    }
+    redo(): void {
+      if (!destroyed && hasUndo(store)) store.redo?.();
+    }
+    toSVG(options?: ToSVGOptions): string {
+      return renderToSVG(store.getScene(), options);
+    }
+    toBlob(options?: ToBlobOptions): Promise<Blob> {
+      return renderToBlob(store.getScene(), options);
+    }
+    toJSON(): DrawingData {
+      return sceneToData(settled());
+    }
+    pointOf(event: Readonly<{ clientX: number; clientY: number }>): DOMPoint {
       const { x, y } = toScenePoint(
         contentBox(canvas),
         store.getScene(),
@@ -1413,34 +1317,42 @@ export function attachDrawingToStore(
         viewWithFit(),
       );
       return new DOMPoint(x, y);
-    },
-    sceneWithoutDrag: settled,
-    shapes: () => currentShapes().list,
-    getByIds,
-    update,
-    remove,
-    selection: shownSelection,
-    select,
-    preview,
-    cancel() {
+    }
+    get shapes(): readonly ShapeData[] {
+      return currentShapes().list;
+    }
+    getByIds(ids: readonly string[]): ShapeData[] {
+      return getByIds(ids);
+    }
+    update(shapes: readonly (ShapeUpdate | ShapeDraft)[]): string[] {
+      return update(shapes);
+    }
+    remove(ids: readonly string[]): string[] {
+      return remove(ids);
+    }
+    get selection(): ShapeSelection {
+      return shownSelection();
+    }
+    select(ids: readonly string[]): boolean {
+      return select(ids);
+    }
+    preview(shape: ShapeDraft | null): void {
+      preview(shape);
+    }
+    cancel(): void {
       if (destroyed) return;
       tracker.cancel();
       if (draft.length > 0) setDraft([]);
-    },
-    redraw: drawNow,
-    onChange(listener) {
-      if (typeof listener !== "function") {
-        throw new TypeError("drawing.onChange: pass a function");
-      }
-      if (destroyed) return () => {};
-      const own = (change: DrawingChange): void => listener(change);
-      listeners.add(own);
-      return () => {
-        listeners.delete(own);
-      };
-    },
-    isDestroyed: () => destroyed,
-    destroy() {
+    }
+    finishTool(): boolean {
+      if (destroyed || !tool) return false;
+      const finish = toolFunction(tool).finish;
+      return finish ? finish() !== false : false;
+    }
+    redraw(): void {
+      drawNow();
+    }
+    destroy(): void {
       if (destroyed) return;
       tracker.cancel();
       endTool();
@@ -1463,8 +1375,19 @@ export function attachDrawingToStore(
       }
       if (!hadStyleAttribute && canvas.getAttribute("style") === "")
         canvas.removeAttribute("style");
-    },
-  });
+    }
+    onChange(listener: (change: DrawingChange) => void): () => void {
+      if (typeof listener !== "function") {
+        throw new TypeError("drawing.onChange: pass a function");
+      }
+      if (destroyed) return () => {};
+      const own = (change: DrawingChange): void => listener(change);
+      listeners.add(own);
+      return () => {
+        listeners.delete(own);
+      };
+    }
+  })();
 
   const previousTouchAction = canvas.style.touchAction;
   const hadStyleAttribute = canvas.hasAttribute("style");

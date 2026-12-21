@@ -4,7 +4,7 @@ path2draw is a part. It adds drawing by hand, with undo, to a canvas of your own
 
 | Library                                                                   | What it is                                                                           | min + gzip                                                               |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| **path2draw**                                                             | Drawing by hand and fixing what was drawn, with undo, hit testing, export and saving | <!-- generated:size-all-tools -->34 kB<!-- /generated:size-all-tools --> |
+| **path2draw**                                                             | Drawing by hand and fixing what was drawn, with undo, hit testing, export and saving | <!-- generated:size-all-tools -->33 kB<!-- /generated:size-all-tools --> |
 | [perfect-freehand](https://github.com/steveruizok/perfect-freehand) 1.2.3 | The outline of a pressure-sensitive stroke. Input, rendering and undo are yours      | 2.0 kB                                                                   |
 | [signature_pad](https://github.com/szimek/signature_pad) 5.1.8            | Smooth signatures on a canvas, with image and SVG export                             | 4.7 kB                                                                   |
 | [Konva](https://github.com/konvajs/konva) 10.13.0                         | A 2D canvas framework: a scene graph with events, dragging and animation             | 57.7 kB                                                                  |
@@ -12,7 +12,7 @@ path2draw is a part. It adds drawing by hand, with undo, to a canvas of your own
 | [Excalidraw](https://github.com/excalidraw/excalidraw) 0.18.1             | A whole whiteboard editor with a hand-drawn style, as a React component              | 352.7 kB                                                                 |
 | [tldraw](https://github.com/tldraw/tldraw) 5.7.0                          | An SDK for infinite-canvas apps in React, with a whiteboard as its default           | 570.6 kB                                                                 |
 
-The sizes of the other libraries are what [bundlephobia](https://bundlephobia.com) reported for the whole package on 2026-12-06. The size of path2draw is for a page with all seven tools; with only the pen and the eraser it is <!-- generated:size-quick-start -->26 kB<!-- /generated:size-quick-start --> ([Size](reference/README.md#size)). A bundler may leave out what you do not use, from any of them. All of them are MIT licensed except tldraw, which has [its own license](https://github.com/tldraw/tldraw/blob/main/LICENSE.md): using it in production needs a license key.
+The sizes of the other libraries are what [bundlephobia](https://bundlephobia.com) reported for the whole package on 2026-12-06. The size of path2draw is for a page with all seven tools; with only the pen and the eraser it is <!-- generated:size-quick-start -->25 kB<!-- /generated:size-quick-start --> ([Size](reference/README.md#size)). A bundler may leave out what you do not use, from any of them. All of them are MIT licensed except tldraw, which has [its own license](https://github.com/tldraw/tldraw/blob/main/LICENSE.md): using it in production needs a license key.
 
 How path2draw differs:
 
