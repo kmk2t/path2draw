@@ -6,6 +6,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Faster redraws, and a limit on the size of a PNG
+
+- `path2draw`: a redraw draws only the shapes that reach into the view, so a drawing with many shapes redraws faster when it is zoomed in. The picture does not change. The box around what each shape draws (the line width and `transform` included) is worked out again only when the shape changes.
+- `drawing.toBlob` and the PNG of the drawing app: an image of more than 16,777,216 pixels, or more than 16,384 pixels on a side, is made smaller by lowering `scale` until it fits, where the browser would have failed to draw it. An image that fits is as before.
+
 ## [0.0.10] - 2026-12-20
 
 ### Shapes are plain data with ids (Breaking)

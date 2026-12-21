@@ -1,5 +1,6 @@
 import { shapePath } from "../canvas/draw.ts";
 import { commandsBounds } from "../core/bounds.ts";
+import { strokeReach } from "../core/drawn-bounds.ts";
 import { IDENTITY, invert, scaleOf } from "../core/matrix.ts";
 import { parsePathData } from "../core/parse.ts";
 import { sortedShapes } from "../core/patch.ts";
@@ -93,14 +94,6 @@ function chunkBoxes(p: readonly number[]): Float64Array {
     out.set([minX - seg, minY - seg, maxX + seg, maxY + seg], k * 4);
   }
   return out;
-}
-
-/** The maximum distance by which line caps and joins extend beyond the path. */
-function strokeReach(stroke: NonNullable<ResolvedStyle["stroke"]>): number {
-  let k = 1;
-  if (stroke.cap === "square") k = Math.SQRT2;
-  if (stroke.join === "miter") k = Math.max(k, stroke.miterLimit);
-  return (stroke.width / 2) * k;
 }
 
 /** Computed once per shape and reused. Assumes shapes are not mutated (a change means a new object). */

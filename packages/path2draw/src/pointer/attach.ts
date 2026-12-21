@@ -866,7 +866,16 @@ export function attachDrawingToStore(
             ctx.restore();
           }
         }
-        drawShapes(ctx, scene, { cache });
+        // The view, and a pixel more on each side for the edge of a line
+        drawShapes(ctx, scene, {
+          cache,
+          view: {
+            x: x - 1 / sx,
+            y: y - 1 / sy,
+            width: (canvas.width + 2) / sx,
+            height: (canvas.height + 2) / sy,
+          },
+        });
       });
       cache.prune((id) => !!shapeWithId(id, scene));
       paintPart(frameAndHandlesCanBeGrabbedBeyondTheEdge, () => {

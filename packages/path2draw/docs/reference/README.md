@@ -43,10 +43,10 @@ Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`]
 
 | Page                                                   | Minified | Gzip  |
 | ------------------------------------------------------ | -------- | ----- |
-| `draw`, `penTool`, `eraserTool`                        | 62 kB    | 24 kB |
-| All seven tools                                        | 80 kB    | 31 kB |
+| `draw`, `penTool`, `eraserTool`                        | 63 kB    | 24 kB |
+| All seven tools                                        | 81 kB    | 31 kB |
 | `mountDrawingApp` of `path2draw/ui`, with its CSS      | 202 kB   | 69 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 207 kB   | 71 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 208 kB   | 71 kB |
 
 <!-- /generated:size-pages -->
 
@@ -56,7 +56,7 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 
 | Tool                                        | Added to                                        | Gzip    |
 | ------------------------------------------- | ----------------------------------------------- | ------- |
-| `lineTool`                                  | the pen and the eraser                          | +0.3 kB |
+| `lineTool`                                  | the pen and the eraser                          | +0.2 kB |
 | `polylineTool`                              | the pen and the eraser                          | +0.7 kB |
 | `zoomGestures`                              | the pen and the eraser                          | +1.8 kB |
 | `createRoom` of `path2draw/room`            | the pen and the eraser                          | +2.8 kB |

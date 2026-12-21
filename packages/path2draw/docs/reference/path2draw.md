@@ -980,6 +980,11 @@ cannot be loaded back into a drawing: to edit a drawing again later, save it wit
 [`Drawing.toJSON`](#drawingtojson). To have a picture under the lines in the image, pass the same function
 as [`DrawOptions.beforeDraw`](#drawoptionsbeforedraw) to `beforeDraw` here.
 
+A very large image is made smaller to fit what browsers can draw: when the image (the width
+and height of the drawing × `scale`) would have more than 16,777,216 pixels, or more than
+16,384 pixels on a side, `scale` is lowered until it fits. The image is then smaller than the
+drawing × `scale`. The SVG of [`Drawing.toSVG`](#drawingtosvg) has no such limit.
+
 | Parameter | |
 | --- | --- |
 | `options` | The names follow `canvas.toBlob`. `type`: the image format (a MIME type; default `"image/png"`; a format the browser cannot produce falls back to PNG). `quality`: 0 to 1, for lossy formats such as JPEG and WebP. `scale`: the pixel scale factor (default 1); the image is the drawing's width and height × `scale` pixels. `beforeDraw`: called after the background and before the shapes, as on the screen. |
@@ -1623,7 +1628,7 @@ readonly quality?: number;
 readonly scale?: number;
 ```
 
-Pixel scale factor (a positive finite number). The output is the drawing's width and height × scale pixels (rounded). Default is 1
+Pixel scale factor (a positive finite number). The output is the drawing's width and height × scale pixels (rounded). Default is 1. An image of over 16,777,216 pixels, or over 16,384 pixels on a side, is made smaller by lowering the scale until it fits
 
 #### `ToBlobOptions.type`
 
