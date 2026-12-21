@@ -62,6 +62,7 @@ export type {
   ShapeChanges,
   ShapeData,
   ShapeDraft,
+  ShapeImage,
   ShapeProps,
   ShapeSelection,
   ShapeText,

@@ -172,3 +172,69 @@ describe("drawShapes of a text", () => {
     expect(calls.filter(([name]) => name === "fillText")).toHaveLength(3);
   });
 });
+
+describe("drawShapes of an image", () => {
+  const image = { src: "data:image/png;base64,AAAA", width: 40, height: 30 };
+  const decoded = { decoded: true } as unknown as CanvasImageSource;
+  const images = { get: (of: { src: string }) => (of.src === image.src ? decoded : undefined) };
+  const picture = (id: string, rest: Partial<Shape> = {}): Shape =>
+    ({ type: "path", id, z: id, d: "M0 0H40V30H0Z", style: {}, image, ...rest }) as Shape;
+
+  it("draws the decoded image as large as its box, from the top-left of the shape", () => {
+    const { ctx, calls } = textRecorder();
+    drawShapes(ctx, sceneOf(picture("i", { transform: [2, 0, 0, 2, 5, 6] })), { images });
+    expect(calls).toEqual([
+      ["save"],
+      ["transform", 2, 0, 0, 2, 5, 6],
+      ["globalAlpha=", 1],
+      ["drawImage", decoded, 0, 0, 40, 30],
+      ["restore"],
+    ]);
+  });
+
+  it("is as transparent as the globalAlpha of its style, and has no fill or outline", () => {
+    const { ctx, calls } = textRecorder();
+    const styled = picture("i", {
+      style: { globalAlpha: 0.25, fillStyle: "#f00", strokeStyle: "#00f", lineWidth: 5 },
+    });
+    drawShapes(ctx, sceneOf(styled), { images });
+    expect(calls).toContainEqual(["globalAlpha=", 0.25]);
+    const names = calls.map(([name]) => name);
+    expect(names).toContain("drawImage");
+    expect(names).not.toContain("fill");
+    expect(names).not.toContain("stroke");
+  });
+
+  it("draws nothing while the image is not decoded, and not while hidden", () => {
+    const waiting = { ...image, src: "data:image/png;base64,BBBB" };
+    const { ctx, calls } = textRecorder();
+    drawShapes(ctx, sceneOf(picture("w", { image: waiting } as Partial<Shape>)), { images });
+    drawShapes(ctx, sceneOf(picture("h", { hidden: true })), { images });
+    drawShapes(ctx, sceneOf(picture("n")));
+    expect(calls).toEqual([]);
+  });
+
+  it("goes in the order of z with the other shapes", () => {
+    const { ctx, calls } = textRecorder();
+    drawShapes(ctx, sceneOf(box("c", 0, 0), picture("b"), box("a", 0, 0)), { images });
+    expect(calls.filter(([name]) => name === "fill" || name === "drawImage")).toEqual([
+      ["fill", expect.anything()],
+      ["drawImage", decoded, 0, 0, 40, 30],
+      ["fill", expect.anything()],
+    ]);
+  });
+
+  it("leaves out an image whose box is outside the view", () => {
+    const { ctx, calls } = textRecorder();
+    const view = { x: 0, y: 0, width: 100, height: 100 };
+    drawShapes(ctx, sceneOf(picture("far", { transform: [1, 0, 0, 1, 500, 500] })), {
+      images,
+      view,
+    });
+    drawShapes(ctx, sceneOf(picture("near", { transform: [1, 0, 0, 1, 90, 0] })), {
+      images,
+      view,
+    });
+    expect(calls.filter(([name]) => name === "drawImage")).toHaveLength(1);
+  });
+});

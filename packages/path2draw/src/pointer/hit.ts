@@ -1,6 +1,7 @@
 import { shapePath } from "../canvas/draw.ts";
 import { commandsBounds } from "../core/bounds.ts";
 import { strokeReach } from "../core/drawn-bounds.ts";
+import { imageOf } from "../core/image.ts";
 import { IDENTITY, invert, scaleOf } from "../core/matrix.ts";
 import { parsePathData } from "../core/parse.ts";
 import { sortedShapes } from "../core/patch.ts";
@@ -111,8 +112,13 @@ interface Prepared {
   chunks: Float64Array | null;
 }
 
+const IMAGE_FILL: NonNullable<ResolvedStyle["fill"]> = { color: "#000", rule: "nonzero" };
+
 function prepare(shape: Shape): Prepared {
-  const { fill, stroke } = resolveStyle(shape.style);
+  const resolved = resolveStyle(shape.style);
+  const image = imageOf(shape);
+  const fill = image ? IMAGE_FILL : resolved.fill;
+  const stroke = image ? null : resolved.stroke;
   const matrix = shape.transform ?? IDENTITY;
   return {
     fill,

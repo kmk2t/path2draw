@@ -1,5 +1,6 @@
 import { formatNumber } from "./commands.ts";
 import { exportBox } from "./drawn-bounds.ts";
+import { imageOf } from "./image.ts";
 import { IDENTITY } from "./matrix.ts";
 import { sortedShapes } from "./patch.ts";
 import { strokeToPathData } from "./stroke.ts";
@@ -54,10 +55,16 @@ export function renderToSVG(scene: Scene, options: RenderToSVGOptions = {}): str
   for (const shape of sortedShapes(scene)) {
     const { fill, stroke, alpha } = resolveStyle(shape.style);
     const text = shape.type === "path" && shape.text;
-    if ((!fill && (text || !stroke)) || shape.hidden) continue;
+    const image = imageOf(shape);
+    if (shape.hidden || (!image && !fill && (text || !stroke))) continue;
     const transform = shape.transform?.some((v, i) => v !== IDENTITY[i])
       ? ` transform="matrix(${shape.transform.map(n).join(" ")})"`
       : "";
+    if (image) {
+      body += `<image${transform} href="${escapeXml(image.src)}" x="0" y="0" width="${n(image.width)}" height="${n(image.height)}" preserveAspectRatio="none"`;
+      body += alpha === 1 ? "/>" : ` opacity="${n(alpha)}"/>`;
+      continue;
+    }
     if (text && fill) {
       const { size } = text;
       body += `<text${transform} fill="${escapeXml(fill.color)}"`;

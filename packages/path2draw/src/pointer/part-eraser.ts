@@ -351,7 +351,7 @@ function patchesThatLeave(chains: Chain[], shape: Shape, shapes: readonly Shape[
  * shape, and is written with relative `c` commands). A fill is never erased: the shape keeps it
  * whole without its line, and what is left of the outline goes just over it as shapes without a
  * fill. A shape with only a fill is left as it is. A fill that covers nothing (all the points of
- * the shape are on one straight line) does not count. A text is removed whole. One drag is one
+ * the shape are on one straight line) does not count. A text or an image is removed whole. One drag is one
  * undo step, written when the pointer is released. Without options its radius is 8 drawing units.
  */
 export function partEraserTool(options: EraserToolOptions = {}): Tool {
@@ -379,7 +379,7 @@ function partEraserFunction(options: EraserToolOptions): ToolFunction {
         const y = from.y + ((p.y - from.y) * i) / steps;
         for (const shape of shapes) {
           if (!touchableFor(env, shape)) continue;
-          if (shape.type === "path" && shape.text) {
+          if (shape.type === "path" && (shape.text || shape.image)) {
             if (!targets.has(shape) && hit.test(shape, x, y, radius)) {
               targets.set(shape, {
                 rounded: shape,

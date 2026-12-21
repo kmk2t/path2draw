@@ -75,6 +75,51 @@ describe("partEraserTool on a text", () => {
   });
 });
 
+const imageShape = (more: Partial<Shape> = {}): Shape =>
+  ({
+    type: "path",
+    id: "i",
+    z: "i",
+    d: "M0 0H40V30H0Z",
+    style: {},
+    image: { src: "data:image/png;base64,AAAA", width: 40, height: 30 },
+    ...more,
+  }) as Shape;
+
+describe("partEraserTool on an image", () => {
+  it("removes it whole, in one undo step, also with an outline color in its style", () => {
+    for (const style of [{}, { ...LINE }]) {
+      const store = fakeStore([imageShape({ style })]);
+      const { drafts, press } = toolOn(partEraserTool({ radius: 4 }), store, {
+        hit: { test: (shape) => shape.id === "i", pick: () => undefined },
+      });
+      const drag = press(sample(20, 15));
+      drag?.move?.([sample(25, 15)]);
+      drag?.end?.(sample(30, 15));
+      expect(store.getScene().shapes).toEqual({});
+      expect(store.steps).toHaveLength(1);
+      expect(drafts.at(0)).toEqual([{ op: "delete", id: "i" }]);
+    }
+  });
+
+  it("leaves it when the eraser does not touch it, or may not", () => {
+    const store = fakeStore([imageShape()]);
+    const before = store.getScene();
+    toolOn(partEraserTool({ radius: 4 }), store, {
+      hit: { test: () => false, pick: () => undefined },
+    })
+      .press(sample(80, 80))
+      ?.end?.(sample(80, 80));
+    toolOn(partEraserTool({ radius: 4 }), store, {
+      hit: { test: () => true, pick: () => undefined },
+      touchable: () => false,
+    })
+      .press(sample(20, 15))
+      ?.end?.(sample(20, 15));
+    expect(store.getScene()).toBe(before);
+  });
+});
+
 describe("partEraserTool and shapes it may not touch", () => {
   const line = (): Shape => ({ type: "path", id: "a", z: "a", d: "M10 10L90 10", style: LINE });
   const hit = { test: () => true, pick: () => undefined };

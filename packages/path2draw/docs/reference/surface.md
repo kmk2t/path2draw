@@ -356,6 +356,7 @@ path2draw:ShapeData interface
 path2draw:ShapeData.d property readonly: string
 path2draw:ShapeData.hidden property readonly?: true
 path2draw:ShapeData.id property readonly: string
+path2draw:ShapeData.image property readonly?: ShapeImage
 path2draw:ShapeData.locked property readonly?: true
 path2draw:ShapeData.style property readonly: PathStyle
 path2draw:ShapeData.text property readonly?: ShapeText
@@ -364,9 +365,14 @@ path2draw:ShapeData.z property readonly: string
 path2draw:ShapeDraft interface
 path2draw:ShapeDraft.d property readonly: string | ((path: CanvasPath) => void)
 path2draw:ShapeDraft[extends] extends: ShapeProps
+path2draw:ShapeImage interface
+path2draw:ShapeImage.height property readonly: number
+path2draw:ShapeImage.src property readonly: string
+path2draw:ShapeImage.width property readonly: number
 path2draw:ShapeProps interface
 path2draw:ShapeProps.d property readonly?: string | ((path: CanvasPath) => void)
 path2draw:ShapeProps.hidden property readonly?: boolean
+path2draw:ShapeProps.image property readonly?: ShapeImage
 path2draw:ShapeProps.locked property readonly?: boolean
 path2draw:ShapeProps.style property readonly?: PathStyle
 path2draw:ShapeProps.text property readonly?: ShapeText

@@ -1,6 +1,7 @@
 import { exportBox } from "../core/drawn-bounds.ts";
 import type { Scene } from "../core/types.ts";
 import { clearScene, drawShapes } from "./draw.ts";
+import { createImageStore } from "./images.ts";
 
 /** What `toBlob` takes. The names follow `canvas.toBlob`. */
 export interface RenderToBlobOptions {
@@ -74,6 +75,8 @@ export async function renderToBlob(scene: Scene, options: RenderToBlobOptions = 
   }
   const box = exportBox(scene);
   const { width, height } = fitPixels(box.width, box.height, scale);
+  const images = createImageStore();
+  await images.ready(scene);
   const surface = createSurface(width, height);
   surface.ctx.scale(width / box.width, height / box.height);
   if (box.x || box.y) surface.ctx.translate(-box.x, -box.y);
@@ -83,7 +86,7 @@ export async function renderToBlob(scene: Scene, options: RenderToBlobOptions = 
     beforeDraw(surface.ctx);
     surface.ctx.restore();
   }
-  drawShapes(surface.ctx, scene);
+  drawShapes(surface.ctx, scene, { images });
   if (surface.kind === "offscreen") {
     return surface.canvas.convertToBlob({ type, quality });
   }

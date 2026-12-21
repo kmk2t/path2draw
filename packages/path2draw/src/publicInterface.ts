@@ -244,7 +244,7 @@ export interface DrawingData {
  * ones that changed), and write it with {@link Drawing.update}. It holds what the saved data holds
  * for a shape, so it can be saved or sent as it is. Every shape is SVG path data (a pen line too,
  * once the pen is lifted), so no property says what kind of shape it is; a text shape also has
- * `text`, and its path data is its box. The object is frozen, and
+ * `text` and an image shape `image`, and the path data of each is its box. The object is frozen, and
  * stays the same object until the shape changes, so `===` tells what changed.
  */
 export interface ShapeData {
@@ -286,6 +286,37 @@ export interface ShapeData {
    * selected and moved. See {@link ShapeText}
    */
   readonly text?: ShapeText;
+  /**
+   * The picture of an image shape; left out for every other shape. An image shape is drawn as the
+   * picture stretched to its box, and `d` is that box (`M0 0H<width>V<height>H0Z`), which is
+   * what is hit, selected and moved. See {@link ShapeImage}
+   */
+  readonly image?: ShapeImage;
+}
+/**
+ * The picture of an image shape ({@link ShapeData.image}), kept in the shape as a `data:` URL, so
+ * that the saved drawing, `toSVG` and `toBlob` need no file or request of their own.
+ *
+ * @remarks
+ * `src` is a base64 `data:` URL of a PNG, JPEG, WebP or GIF (`data:image/png;base64,…`); an SVG
+ * image, a URL that is fetched, and any other value are refused with a `ValidationError`, so that
+ * a drawing never loads anything over the network. `width` and `height` are the size, in the
+ * units of the shape (before `transform`), of the box the picture is stretched to: whoever writes
+ * the image also writes its box as `d` (`M0 0H<width>V<height>H0Z`). An image has no fill and no
+ * outline: `fillStyle` and `strokeStyle` are not drawn, and `globalAlpha` is its opacity. A shape
+ * is a text or an image, not both. {@link Drawing.toSVG} writes it as an `<image>`,
+ * {@link Drawing.toBlob} waits until it is decoded and draws it as the canvas does (a picture
+ * that cannot be decoded is left out, and the export goes on). The erasers remove an image
+ * whole. A large picture makes the saved drawing large: it is in `toJSON()` once as text, about a
+ * third larger than the file.
+ */
+export interface ShapeImage {
+  /** A base64 `data:` URL of a PNG, JPEG, WebP or GIF picture */
+  readonly src: string;
+  /** The width of the box the picture is stretched to, in the units of the shape; a finite number greater than 0 */
+  readonly width: number;
+  /** The height of the box the picture is stretched to, in the units of the shape; a finite number greater than 0 */
+  readonly height: number;
 }
 /**
  * The words of a text shape ({@link ShapeData.text}): several lines, in one size and one family
@@ -362,6 +393,11 @@ export interface ShapeProps {
    * box as `d` with it, when the words or the size change ({@link ShapeText})
    */
   readonly text?: ShapeText;
+  /**
+   * The picture of an image shape, all three properties: they replace the image the shape has.
+   * Give its box as `d` with it, when its size changes ({@link ShapeImage})
+   */
+  readonly image?: ShapeImage;
 }
 /**
  * An item of {@link Drawing.update}: the shape with this `id`, merged into the shape that has it,
@@ -1222,6 +1258,7 @@ export interface EditToolOptions {
  *   the shorter side and at least 1, so the shape stays a rounded rectangle.
  * - Any other shape with an arc in it (an ellipse turned, a single arc, corners of different radii)
  *   has no handles. It can be moved.
+ * - An image ({@link ShapeImage}) has no handles either: it is moved, and two fingers resize it.
  * - A text ({@link ShapeText}) has no handles: it is moved, and two fingers resize it. A double
  *   click or a double tap on it (two presses within 350 ms and 12 CSS pixels, 24 for touch, on the
  *   same text, selected before or not) opens the same text field as {@link textTool} over it, with
@@ -1287,7 +1324,8 @@ export interface EraserToolOptions {
  *   left as it is (without `part`, the eraser removes it). A fill that covers nothing (a dot or a
  *   straight line, all of whose points are on one line) does not count: such a line is cut like a
  *   line without a fill.
- * - A text ({@link ShapeText}) is not a line: it is removed whole, as without `part`.
+ * - A text ({@link ShapeText}) and an image ({@link ShapeImage}) are not lines: each is removed
+ *   whole, as without `part`.
  * - One drag is one undo step, and `undo()` brings back the one shape.
  * - A dashed line starts its dashes again at each cut.
  *

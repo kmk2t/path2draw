@@ -35,6 +35,7 @@ export interface PathShape extends ShapeBase {
   type: "path";
   d: string;
   text?: { value: string; size: number; family: "sans-serif" | "serif" | "monospace" };
+  image?: { src: string; width: number; height: number };
 }
 
 export interface StrokeShape extends ShapeBase {

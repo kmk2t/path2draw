@@ -38,11 +38,18 @@ export interface ShapeText {
   family: "sans-serif" | "serif" | "monospace";
 }
 
+export interface ShapeImage {
+  src: string;
+  width: number;
+  height: number;
+}
+
 /** The source of truth is SVG path data (`d`). */
 export interface PathShape extends ShapeBase {
   type: "path";
   d: string;
   text?: ShapeText;
+  image?: ShapeImage;
 }
 
 /** Freehand. A flat array of x, y values. Converted to `d` with `strokeToPathData` when drawn. */
@@ -81,6 +88,7 @@ export interface ShapeProps {
   hidden?: true | null;
   locked?: true | null;
   text?: ShapeText;
+  image?: ShapeImage;
 }
 
 export type Patch =
