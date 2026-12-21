@@ -33,7 +33,7 @@ describe("drawing.update with items that have no id", () => {
     const drawing = open();
     const ids = drawing.update([{ d: D, style: { strokeStyle: "#123" } }]);
     expect(ids).toHaveLength(1);
-    expect(typeof ids[0]).toBe("string");
+    expect(ids[0]).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
     expect(drawing.shapes).toHaveLength(1);
     expect(drawing.shapes[0]).toMatchObject({ id: ids[0], d: D, style: { strokeStyle: "#123" } });
     drawing.destroy();
@@ -86,6 +86,16 @@ describe("drawing.update with items that have no id", () => {
     drawing.undo();
     expect(JSON.stringify(drawing.toJSON())).toBe(before);
     expect(drawing.shapes).toHaveLength(1);
+    drawing.destroy();
+  });
+
+  it("brings the same shapes back with redo after undo", () => {
+    const drawing = open();
+    const ids = drawing.update([{ d: D }, { d: D }]);
+    drawing.undo();
+    expect(drawing.shapes).toHaveLength(0);
+    drawing.redo();
+    expect(bottomToTop(drawing)).toEqual(ids);
     drawing.destroy();
   });
 

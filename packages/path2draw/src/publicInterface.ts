@@ -329,7 +329,8 @@ export interface ShapeProps {
  * An item of {@link Drawing.update}: the shape with this `id`, merged into the shape that has it,
  * or added if none has it (then `d` is needed). A {@link ShapeData} fits as it is. To add a copy
  * of a shape you read, give it a new `id` (and leave out its `z`, to put the copy on top), or
- * pass it as a {@link ShapeDraft} with no `id` to let the drawing make one.
+ * pass it as a {@link ShapeDraft} with no `id` to let the drawing make one (leave out its `z`
+ * there too).
  */
 export interface ShapeUpdate extends ShapeProps {
   /**

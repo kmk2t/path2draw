@@ -1148,7 +1148,8 @@ export function attachDrawingToStore(
       if (given !== undefined && typeof given !== "string") {
         throw new TypeError(`${member}: pass the id of the shape as a string, or no id`);
       }
-      const id = given ?? newShapeId();
+      let id = given ?? newShapeId();
+      while (given === undefined && shapeWithId(id, work)) id = newShapeId();
       const found = given === undefined ? undefined : shapeWithId(id, work);
       const old = found && (found.type === "stroke" ? strokeAsPath(found) : found);
       const d = item.d === undefined ? undefined : pathDataOf(item.d, member);

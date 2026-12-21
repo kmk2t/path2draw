@@ -1631,7 +1631,8 @@ interface ShapeUpdate extends ShapeProps { … }
 An item of [`Drawing.update`](#drawingupdate): the shape with this `id`, merged into the shape that has it,
 or added if none has it (then `d` is needed). A [`ShapeData`](#shapedata) fits as it is. To add a copy
 of a shape you read, give it a new `id` (and leave out its `z`, to put the copy on top), or
-pass it as a [`ShapeDraft`](#shapedraft) with no `id` to let the drawing make one.
+pass it as a [`ShapeDraft`](#shapedraft) with no `id` to let the drawing make one (leave out its `z`
+there too).
 
 | Member | Type | |
 | --- | --- | --- |
