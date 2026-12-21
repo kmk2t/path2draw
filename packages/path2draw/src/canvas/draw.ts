@@ -6,7 +6,7 @@ import { traceStroke } from "../core/stroke.ts";
 import { resolveStyle } from "../core/style.ts";
 import { baselineOf, textLines } from "../core/text.ts";
 import { tracePath } from "../core/trace-path.ts";
-import type { Scene, Shape } from "../core/types.ts";
+import type { Scene, Shape, ShapeText } from "../core/types.ts";
 
 export interface DrawSceneOptions {
   /** Storage for each shape's Path2D. The Path2D of the same shape (the same object) is not rebuilt (used only when `Path2D` is available) */
@@ -62,10 +62,7 @@ interface DrawShapesOptions extends DrawSceneOptions {
   view?: Bounds;
 }
 
-export function fillTextLines(
-  ctx: Context,
-  { value, size, family }: { value: string; size: number; family: string },
-): void {
+export function fillTextLines(ctx: Context, { value, size, family }: Readonly<ShapeText>): void {
   ctx.font = `${size}px ${family}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";

@@ -5,6 +5,7 @@ import type { Drawing, DrawingChange, ShapeChanges, ShapeData } from "../publicI
 import { shapeGeometry } from "./shape-d.ts";
 import { shapeFromData } from "./shape-data.ts";
 
+/** How the canvas draws a text, for the shapes path2draw/room draws while someone else moves them. */
 export { fillTextLines } from "../canvas/draw.ts";
 
 /**

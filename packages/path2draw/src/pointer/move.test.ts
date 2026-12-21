@@ -27,6 +27,29 @@ function press(env: Partial<Env> = {}) {
   return { store, drag };
 }
 
+describe("moveTool on a text", () => {
+  it("moves it by its transform and keeps its text and its box", () => {
+    const text: Shape = {
+      type: "path",
+      id: "a",
+      z: "a",
+      d: "M0 0H40V12H0Z",
+      style: { fillStyle: "#123" },
+      text: { value: "Hello", size: 10, family: "serif" },
+    };
+    const store = fakeStore([text]);
+    const drag = toolOn(moveTool(), store, {
+      hit: { test: () => true, pick: (scene) => scene.shapes.a },
+      select: () => {},
+      selected: () => null,
+      selection: () => [],
+    }).press(sample(5, 5));
+    drag?.move?.([sample(25, 30)]);
+    drag?.end?.(sample(25, 30));
+    expect(store.getScene().shapes.a).toEqual({ ...text, transform: [1, 0, 0, 1, 20, 25] });
+  });
+});
+
 describe("moveTool on release", () => {
   it("writes the transform of the pressed shape as one step", () => {
     const { store, drag } = press();

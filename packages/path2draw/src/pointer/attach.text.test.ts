@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fakeCanvas } from "../../testing/canvas.ts";
 import { isValidationError } from "../../testing/validation-error.ts";
 import { draw } from "./attach.ts";
@@ -81,6 +81,24 @@ describe("drawing.update with text", () => {
     const drawing = withText();
     expect(() => drawing.update([{ id: "t", text: "Hello" as never }])).toThrow(TypeError);
     drawing.destroy();
+  });
+
+  it("is selected with its box as the bounds of the selection, after its transform", () => {
+    vi.stubGlobal(
+      "DOMRectReadOnly",
+      class {
+        constructor(...[x, y, width, height]: number[]) {
+          Object.assign(this, { x, y, width, height });
+        }
+      },
+    );
+    const drawing = withText();
+    drawing.update([{ id: "t", transform: [2, 0, 0, 2, 10, 20] }]);
+    expect(drawing.select(["t"])).toBe(true);
+    expect(drawing.selection.shapes[0]?.text).toEqual(HELLO);
+    expect({ ...drawing.selection.bounds }).toEqual({ x: 10, y: 20, width: 80, height: 24 });
+    drawing.destroy();
+    vi.unstubAllGlobals();
   });
 
   it("toSVG writes it as a <text>", () => {

@@ -87,7 +87,8 @@ const CANVAS_DEFAULTS = {
 const paths = new WeakMap<ShapeData, Path2D>();
 
 // Same drawing as drawShapes (canvas/draw.ts) and the defaults of resolveStyle (core/style.ts): change
-// them together. A copy, so that a page without path2draw/room keeps its bytes.
+// them together. A copy, so that a page without path2draw/room keeps its bytes; only the words of a
+// text go through fillTextLines itself, which every page already carries.
 function paintShapes(ctx: CanvasRenderingContext2D, shapes: readonly ShapeData[]): void {
   const order = (a: ShapeData, b: ShapeData) =>
     a.z !== b.z ? (a.z < b.z ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
