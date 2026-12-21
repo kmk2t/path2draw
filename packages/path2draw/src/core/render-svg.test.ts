@@ -97,3 +97,54 @@ describe("renderToSVG", () => {
     expect(() => renderToSVG(base, { precision: 21 })).toThrow(RangeError);
   });
 });
+
+describe("renderToSVG of an infinite canvas", () => {
+  const infinite: Scene = {
+    schema: 2,
+    width: Number.POSITIVE_INFINITY,
+    height: Number.POSITIVE_INFINITY,
+    shapes: {},
+  };
+  const path = (id: string, d: string, style: Shape["style"], extra = {}): Shape =>
+    ({ type: "path", id, z: "G", d, style, ...extra }) as Shape;
+
+  it("with no shapes is 1 × 1 unit at the origin", () => {
+    expect(renderToSVG(infinite)).toBe(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" viewBox="0 0 1 1"></svg>',
+    );
+  });
+
+  it("is the box around what is drawn, line width included, with 16 units on each side, negative coordinates too", () => {
+    const svg = renderToSVG({
+      ...infinite,
+      background: "#fff",
+      shapes: {
+        a: path("a", "M-100 -50L-20 -10", {
+          strokeStyle: "#000",
+          lineWidth: 4,
+          lineCap: "butt",
+          lineJoin: "round",
+        }),
+        b: path("b", "M0 0H30V40H0Z", { fillStyle: "#f00" }),
+      },
+    });
+    // a: x -100..-20 and y -50..-10, and half the line width (2) on each side; b: 0..30 × 0..40.
+    // Together x -102..30 and y -52..40, then 16 on each side
+    expect(svg).toMatch(
+      /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="164" height="124" viewBox="-118 -68 164 124">/,
+    );
+    expect(svg).toContain('<rect x="-118" y="-68" width="164" height="124" fill="#fff"/>');
+  });
+
+  it("leaves out hidden shapes and shapes that draw nothing, and moves with the transform", () => {
+    const svg = renderToSVG({
+      ...infinite,
+      shapes: {
+        a: path("a", "M0 0H10V10H0Z", { fillStyle: "#000" }, { transform: [1, 0, 0, 1, 100, 200] }),
+        b: path("b", "M-500 -500H-400V-400Z", { fillStyle: "#000" }, { hidden: true }),
+        c: path("c", "M900 900H1000V1000Z", {}),
+      },
+    });
+    expect(svg).toContain('viewBox="84 184 42 42"');
+  });
+});

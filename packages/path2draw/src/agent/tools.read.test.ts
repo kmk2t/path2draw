@@ -41,6 +41,28 @@ describe("path2draw_read_drawing", () => {
     });
   });
 
+  it("on an infinite canvas, gives the part in view: its top left, its size, and infinite: true", () => {
+    vi.stubGlobal("DOMPoint", class {});
+    const infinite = draw(fakeCanvas(800, 600));
+    expect(read(infinite)).toMatchObject({
+      infinite: true,
+      x: 0,
+      y: 0,
+      width: 800,
+      height: 600,
+      coordinates: expect.stringContaining("negative"),
+    });
+    infinite.changeCanvas({ scrollBy: { x: -300, y: 100 }, zoom: 2, at: { x: -300, y: 100 } });
+    expect(read(infinite)).toMatchObject({ x: -300, y: 100, width: 400, height: 300 });
+    infinite.destroy();
+  });
+
+  it("on a sheet, has no x, y and infinite", () => {
+    const state = read(drawing);
+    expect(state).not.toHaveProperty("infinite");
+    expect(state).not.toHaveProperty("x");
+  });
+
   it("gives the box of each shape as it is drawn, with its transform", () => {
     drawing.update([
       { id: "moved", d: RECT, style: stroke, transform: [1, 0, 0, 1, 40, 0] },

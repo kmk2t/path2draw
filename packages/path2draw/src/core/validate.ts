@@ -1,6 +1,6 @@
 import { isValidZ } from "./fractional.ts";
 import type { Issue, Result } from "./result.ts";
-import type { Patch, Scene, Shape, Style } from "./types.ts";
+import type { Patch, Scene, SceneData, Shape, Style } from "./types.ts";
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 /** Names that are dangerous to use as object keys. They are not allowed as IDs. */
@@ -213,8 +213,26 @@ export const SCHEMA = 2;
 
 const SCENE_V1 = ["schema", "width", "height", "background", "shapes"];
 
-const SCENE_KEYS: Record<Scene["schema"], readonly string[]> = { 1: SCENE_V1, 2: SCENE_V1 };
+const SCENE_KEYS: Record<Scene["schema"], readonly string[]> = {
+  1: SCENE_V1,
+  2: [...SCENE_V1, "infinite"],
+};
 
+/** Whether the scene is an infinite canvas (no size). */
+export const isInfinite = (scene: { width: number }): boolean =>
+  scene.width === Number.POSITIVE_INFINITY;
+
+/** The scene as it is saved: an infinite canvas has `infinite: true` and no size. */
+export function sceneAsData(scene: Scene): SceneData {
+  if (!isInfinite(scene)) return scene;
+  const { width: _width, height: _height, ...rest } = scene;
+  return { ...rest, infinite: true };
+}
+
+/**
+ * Checks saved data (an infinite canvas is `infinite: true` with no size), and gives the scene,
+ * with a size of `Infinity` for an infinite canvas.
+ */
 export function validateScene(input: unknown): Result<Scene> {
   const issues: Issue[] = [];
   if (!isObj(input)) {
@@ -227,8 +245,16 @@ export function validateScene(input: unknown): Result<Scene> {
   const keys = typeof schema === "number" ? SCENE_KEYS[schema as Scene["schema"]] : undefined;
   if (keys) rejectUnknown(input, keys, "", issues);
   else pushIssue(issues, "schema", "invalid_value", `schema must be 1 to ${SCHEMA}`);
+  const infinite = input.infinite;
+  if (infinite !== undefined && infinite !== true) {
+    pushIssue(issues, "infinite", "invalid_value", "infinite must be true, or left out");
+  }
   for (const k of ["width", "height"] as const) {
-    checkNumVal(input[k], k, (n) => n > 0, "a finite number greater than 0", issues);
+    if (infinite !== true) {
+      checkNumVal(input[k], k, (n) => n > 0, "a finite number greater than 0", issues);
+    } else if (input[k] !== undefined) {
+      pushIssue(issues, k, "invalid_value", "an infinite drawing has no width or height");
+    }
   }
   checkColorStr(input.background, "background", issues);
   if (!isObj(input.shapes)) {
@@ -242,7 +268,10 @@ export function validateScene(input: unknown): Result<Scene> {
       }
     }
   }
-  return result(issues, input as unknown as Scene);
+  if (infinite !== true) return result(issues, input as unknown as Scene);
+  const { infinite: _infinite, ...rest } = input;
+  const size = { width: Number.POSITIVE_INFINITY, height: Number.POSITIVE_INFINITY };
+  return result(issues, { ...rest, ...size } as unknown as Scene);
 }
 
 const PROP_KEYS = [

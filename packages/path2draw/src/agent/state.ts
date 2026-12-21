@@ -1,10 +1,13 @@
 import { type Bounds, commandsBounds } from "../core/bounds.ts";
 import { transformCommands } from "../core/commands.ts";
 import { parsePathData } from "../core/parse.ts";
+import { placingArea } from "../core/placing-area.ts";
 import type { Drawing, PathStyle, ShapeData } from "../publicInterface.ts";
 
 const COORDINATES =
   "Drawing units. The origin is the top-left corner of the drawing; x grows to the right and y grows downward.";
+const INFINITE_COORDINATES =
+  "Drawing units. The drawing is an infinite canvas: it has no edges, and x and y can be negative. x grows to the right and y grows downward. x, y, width and height are the part the person sees now.";
 
 const drawnBounds = new WeakMap<ShapeData, Bounds | null>();
 
@@ -52,6 +55,10 @@ export interface ShapeState {
 }
 
 export interface DrawingState {
+  /** Present on an infinite canvas, with `x` and `y`: then the size is of the part in view */
+  readonly infinite?: true;
+  readonly x?: number;
+  readonly y?: number;
   readonly width: number;
   readonly height: number;
   readonly coordinates: string;
@@ -94,10 +101,19 @@ export function drawingState(drawing: Drawing, options: StateOptions = {}): Draw
   }
   const found = new Set(shapes.map((shape) => shape.id));
   const missingIds = wanted ? [...wanted].filter((id) => !found.has(id)) : [];
+  const infinite = !Number.isFinite(drawing.width);
+  const inView = infinite && placingArea(drawing);
   return {
-    width: drawing.width,
-    height: drawing.height,
-    coordinates: COORDINATES,
+    ...(inView
+      ? {
+          infinite: true as const,
+          x: round(inView.x),
+          y: round(inView.y),
+          width: round(inView.width),
+          height: round(inView.height),
+          coordinates: INFINITE_COORDINATES,
+        }
+      : { width: drawing.width, height: drawing.height, coordinates: COORDINATES }),
     shapes,
     ...(missingIds.length > 0 && { missingIds }),
     visibleBounds: rounded(visible),
@@ -126,8 +142,21 @@ const NULLABLE_BOUNDS_SCHEMA = { anyOf: [BOUNDS_SCHEMA, { type: "null" }] } as c
 export const STATE_SCHEMA = {
   type: "object",
   properties: {
-    width: { type: "number", description: "The width of the drawing, in drawing units" },
-    height: { type: "number", description: "The height of the drawing, in drawing units" },
+    infinite: {
+      type: "boolean",
+      description:
+        "Present and true when the drawing is an infinite canvas: then x, y, width and height are the part the person sees now",
+    },
+    x: { type: "number", description: "The left of the part in view (infinite canvas only)" },
+    y: { type: "number", description: "The top of the part in view (infinite canvas only)" },
+    width: {
+      type: "number",
+      description: "The width of the drawing (of the part in view on an infinite canvas)",
+    },
+    height: {
+      type: "number",
+      description: "The height of the drawing (of the part in view on an infinite canvas)",
+    },
     coordinates: { type: "string", description: "How to read every place and size" },
     shapes: {
       type: "array",

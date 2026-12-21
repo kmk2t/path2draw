@@ -41,13 +41,18 @@ export function drawScene(
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-export function clearScene(ctx: Context, scene: Scene): void {
-  ctx.clearRect(0, 0, scene.width, scene.height);
+/** Clears `area` (in drawing units; default the sheet) and fills it with the background. */
+export function clearScene(
+  ctx: Context,
+  scene: Scene,
+  { x, y, width, height }: Bounds = { x: 0, y: 0, width: scene.width, height: scene.height },
+): void {
+  ctx.clearRect(x, y, width, height);
   if (scene.background === undefined) return;
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.fillStyle = scene.background;
-  ctx.fillRect(0, 0, scene.width, scene.height);
+  ctx.fillRect(x, y, width, height);
   ctx.restore();
 }
 

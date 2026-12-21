@@ -56,7 +56,7 @@ describe("sceneFromData", () => {
     const data = sceneToData(sampleScene());
     const read = sceneFromData(data);
     expect(read).not.toBe(data);
-    data.width = 1;
+    (data as { width: number }).width = 1;
     (data.shapes.a as Shape).style.fillStyle = "#0f0";
     expect(read).toEqual(sampleScene());
   });
@@ -168,6 +168,57 @@ describe("schema 2", () => {
     const data = { ...sampleScene(), schema: 2, extra: true };
     data.shapes.a = { ...data.shapes.a, text: "hello" } as never;
     expect(issuePaths(data).sort()).toEqual(["extra", "shapes.a.text"]);
+  });
+});
+
+describe("an infinite canvas", () => {
+  const infiniteData = () => {
+    const { width: _w, height: _h, ...rest } = sampleScene();
+    return { ...rest, infinite: true as const };
+  };
+
+  it("is read with no size: width and height are Infinity", () => {
+    const scene = sceneFromData(infiniteData());
+    expect(scene.width).toBe(Number.POSITIVE_INFINITY);
+    expect(scene.height).toBe(Number.POSITIVE_INFINITY);
+    expect(scene.shapes).toEqual(sampleScene().shapes);
+    expect(scene.background).toBe("#ffffff");
+  });
+
+  it("is saved as infinite: true with no width and height, and read again unchanged, through JSON text", () => {
+    const data = infiniteData();
+    const text = JSON.stringify(sceneToData(sceneFromData(data)));
+    expect(JSON.parse(text)).toEqual({ ...data, schema: 2 });
+    expect(JSON.parse(text)).not.toHaveProperty("width");
+    expect(JSON.stringify(sceneToData(sceneFromData(JSON.parse(text))))).toBe(text);
+  });
+
+  it("infinite with a size, or with one side of it, is a ValidationError", () => {
+    expect(issuePaths({ ...infiniteData(), width: 10, height: 10 }).sort()).toEqual([
+      "height",
+      "width",
+    ]);
+    expect(issuePaths({ ...infiniteData(), width: 10 })).toEqual(["width"]);
+    expect(issuePaths({ ...infiniteData(), height: 10 })).toEqual(["height"]);
+  });
+
+  it("a size with one side missing is a ValidationError", () => {
+    const { height: _h, ...onlyWidth } = sampleScene();
+    expect(issuePaths(onlyWidth)).toEqual(["height"]);
+    const { width: _w, ...onlyHeight } = sampleScene();
+    expect(issuePaths(onlyHeight)).toEqual(["width"]);
+  });
+
+  it("infinite is true or left out, and only in schema 2", () => {
+    expect(issuePaths({ ...sampleScene(), infinite: false })).toEqual(["infinite"]);
+    expect(issuePaths({ ...infiniteData(), schema: 1 })).toContain("infinite");
+  });
+
+  it("a width or height of Infinity is not data with a size", () => {
+    expect(issuePaths({ ...sampleScene(), width: Infinity, height: Infinity }).sort()).toEqual([
+      "height",
+      "width",
+    ]);
   });
 });
 

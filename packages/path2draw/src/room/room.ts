@@ -164,7 +164,9 @@ export function createRoom(drawing: Drawing, options: RoomOptions): Room {
     const canvas = canvasOf(drawing);
     const move = (event: PointerEvent): void => {
       const { x, y } = drawing.pointOf(event);
-      const on = x >= 0 && x <= drawing.width && y >= 0 && y <= drawing.height;
+      const on =
+        !Number.isFinite(drawing.width) ||
+        (x >= 0 && x <= drawing.width && y >= 0 && y <= drawing.height);
       cursor = on ? Object.freeze({ x, y }) : null;
       nextFrame();
     };

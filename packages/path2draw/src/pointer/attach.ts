@@ -1,6 +1,7 @@
 import { renderToBlob } from "../canvas/blob.ts";
 import { clearScene, drawShapes } from "../canvas/draw.ts";
 import { sceneFromData, sceneToData, strokeAsPath, withPathsOnly } from "../core/data.ts";
+import { exportBox } from "../core/drawn-bounds.ts";
 import {
   newShapeId,
   type Patch,
@@ -20,9 +21,10 @@ import {
 import { fromDOMMatrix2DInit, IDENTITY, type Matrix } from "../core/matrix.ts";
 import { createSceneStore } from "../core/memory-store.ts";
 import { parsePathData } from "../core/parse.ts";
+import { setShownArea } from "../core/placing-area.ts";
 import { sameValues, withChanges } from "../core/shape-changes.ts";
 import type { SceneStore } from "../core/store.ts";
-import { isObj, validateShape } from "../core/validate.ts";
+import { isInfinite, isObj, validateShape } from "../core/validate.ts";
 import type {
   CanvasChange,
   CanvasView,
@@ -468,21 +470,24 @@ function createHitContext(): CanvasRenderingContext2D | OffscreenCanvasRendering
   return ctx;
 }
 
-function createStore(canvas: HTMLCanvasElement, options: DrawOptions): SceneStore {
+function createStore(options: DrawOptions): SceneStore {
   const { data, background, historyLimit } = options;
   const limit = historyLimit === undefined ? {} : { historyLimit };
   if (data !== undefined) return createSceneStore(withPathsOnly(sceneFromData(data)), limit);
-  const explicitWidth =
-    options.width === undefined ? undefined : checkPositive("draw: width", options.width);
-  const explicitHeight =
-    options.height === undefined ? undefined : checkPositive("draw: height", options.height);
-  if (background !== undefined) checkColor(background, "draw: background");
-  const shown = contentSize(canvas);
-  const width = explicitWidth ?? shown.width;
-  const height = explicitHeight ?? shown.height;
-  if (!(width > 0 && height > 0)) {
-    throw new TypeError("draw: give the canvas a CSS size, or pass `width` and `height`");
+  if ((options.width === undefined) !== (options.height === undefined)) {
+    throw new RangeError(
+      "draw: pass both width and height for a sheet of that size, or neither for an infinite canvas",
+    );
   }
+  const width =
+    options.width === undefined
+      ? Number.POSITIVE_INFINITY
+      : checkPositive("draw: width", options.width);
+  const height =
+    options.height === undefined
+      ? Number.POSITIVE_INFINITY
+      : checkPositive("draw: height", options.height);
+  if (background !== undefined) checkColor(background, "draw: background");
   return createSceneStore(
     { width, height, ...(background === undefined ? {} : { background }) },
     limit,
@@ -494,7 +499,7 @@ const ASPECT_SLACK_PX = 2;
 const ASPECT_SLACK = 0.02;
 
 export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Drawing {
-  return attachDrawingToStore(canvas, createStore(canvas, options), options);
+  return attachDrawingToStore(canvas, createStore(options), options);
 }
 
 /**
@@ -542,6 +547,21 @@ export function attachDrawingToStore(
           "a number from 0 to 1",
           (n) => n <= 1 && n >= 0,
         );
+  const infinite = isInfinite(store.getScene());
+  if (infinite && panMargin !== undefined) {
+    throw new RangeError("draw: panMargin needs a drawing with a width and a height");
+  }
+  /** `fit`, but "contain" and "width" need a drawing with a size. */
+  const fitFor = (member: string, value: unknown): Fit => {
+    const checked = checkFit(member, value);
+    if (infinite && typeof checked === "string") {
+      throw new RangeError(
+        `${member}: "${checked}" needs a drawing with a width and a height; pass { width } for an infinite canvas`,
+      );
+    }
+    return checked;
+  };
+  const givenFit = options.fit === undefined ? undefined : fitFor("draw: fit", options.fit);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("draw: cannot get a 2d context");
 
@@ -738,9 +758,17 @@ export function attachDrawingToStore(
 
   let frame = 0;
   let destroyed = false;
-  let zoomed: View = { zoom: 1, x: 0, y: 0 };
+  // An infinite canvas starts with the top left of what is drawn (the origin when nothing is) at
+  // the top left of the canvas
+  const start = infinite ? exportBox(store.getScene()) : { x: 0, y: 0 };
+  let zoomed: View = { zoom: 1, x: start.x, y: start.y };
   let viewNotMovedYet = true;
-  let fit = checkFit("draw: fit", options.fit ?? "contain");
+  const minZoom = infinite ? 0.1 : 1;
+  /** Without a fit, zoom 1 of an infinite canvas shows one drawing unit per CSS pixel, also when the canvas is resized */
+  let fitFollowsTheCanvas = infinite && givenFit === undefined;
+  const canvasFit = (): Fit =>
+    Object.freeze({ width: contentSize(canvas).width || canvas.width || 1 });
+  let fit: Fit = givenFit ?? (infinite ? canvasFit() : "contain");
   let gestures: ZoomGesturesParts | null = null;
   const baseWidth = (width: number): number | undefined =>
     fit === "contain" ? undefined : fit === "width" ? width : fit.width;
@@ -761,11 +789,11 @@ export function attachDrawingToStore(
     const box = contentBox(canvas);
     return {
       width,
-      height: box.width > 0 ? (width * box.height) / box.width : scene.height / zoom,
+      height: box.width > 0 ? (width * box.height) / box.width : infinite ? 0 : scene.height / zoom,
     };
   };
   const scrollable = (): boolean => {
-    if (zoomed.zoom > 1) return true;
+    if (infinite || zoomed.zoom > 1) return true;
     const scene = store.getScene();
     const area = shown();
     return area.width < scene.width || area.height < scene.height;
@@ -837,7 +865,7 @@ export function attachDrawingToStore(
     const sy = base === undefined ? (canvas.height / scene.height) * zoom : sx;
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const canvasShowsMoreThanTheDrawing = base !== undefined;
+    const canvasShowsMoreThanTheDrawing = base !== undefined && !infinite;
     const paintPart = (clippedToTheDrawing: boolean, paint: () => void): void => {
       ctx.save();
       try {
@@ -857,7 +885,14 @@ export function attachDrawingToStore(
     try {
       ctx.setTransform(sx, 0, 0, sy, -x * sx, -y * sy);
       paintPart(shapesStopAtTheEdge, () => {
-        clearScene(ctx, scene);
+        if (infinite) {
+          clearScene(ctx, scene, {
+            x,
+            y,
+            width: canvas.width / sx,
+            height: canvas.height / sy,
+          });
+        } else clearScene(ctx, scene);
         if (options.beforeDraw) {
           ctx.save();
           try {
@@ -951,6 +986,10 @@ export function attachDrawingToStore(
     if (destroyed) return;
     const { width: shownWidth, height: shownHeight } = contentSize(canvas);
     if (shownWidth <= 0 || shownHeight <= 0) return;
+    const fitBefore = fit;
+    if (fitFollowsTheCanvas && typeof fit === "object" && fit.width !== shownWidth) {
+      fit = canvasFit();
+    }
     const { width, height } = bitmapSize({
       observed: entries?.findLast((entry) => entry.target === canvas),
       clientSize: { width: shownWidth, height: shownHeight },
@@ -965,6 +1004,10 @@ export function attachDrawingToStore(
       const after = contentSize(canvas);
       if (after.width !== shownWidth || after.height !== shownHeight) pin(shownWidth, shownHeight);
       drawNow();
+    }
+    if (fit !== fitBefore) {
+      schedule();
+      notify(true);
     }
     placeViewAfterCanvasOrFitChanged();
     warnAspect(store.getScene());
@@ -985,6 +1028,10 @@ export function attachDrawingToStore(
   };
 
   const rangesAt = (zoom: number): { x: ViewRange; y: ViewRange } => {
+    if (infinite) {
+      const anywhere = { lo: Number.NEGATIVE_INFINITY, hi: Number.POSITIVE_INFINITY };
+      return { x: { ...anywhere, home: start.x }, y: { ...anywhere, home: start.y } };
+    }
     const { width, height } = store.getScene();
     const area = shown(zoom);
     return {
@@ -998,7 +1045,7 @@ export function attachDrawingToStore(
   const setView = (zoom: number, x: number, y: number, onTheDrawing = false): void => {
     if (destroyed) return;
     let next: { x: number; y: number };
-    if (onTheDrawing) {
+    if (onTheDrawing && !infinite) {
       const { width, height } = store.getScene();
       const area = shown(zoom);
       next = {
@@ -1030,7 +1077,7 @@ export function attachDrawingToStore(
     if (reset !== undefined && typeof reset !== "boolean") {
       throw new TypeError(`${member}: reset: pass true or false`);
     }
-    const nextFit = change.fit === undefined ? undefined : checkFit(`${member}: fit`, change.fit);
+    const nextFit = change.fit === undefined ? undefined : fitFor(`${member}: fit`, change.fit);
     const zoom =
       change.zoom === undefined ? undefined : checkFinite(`${member}: zoom`, change.zoom);
     const at = change.at === undefined ? undefined : checkPoint(`${member}: at`, change.at);
@@ -1048,6 +1095,7 @@ export function attachDrawingToStore(
         const range = rangesAt(1);
         show(1, range.x.home, range.y.home);
       }
+      if (nextFit !== undefined) fitFollowsTheCanvas = false;
       if (
         nextFit !== undefined &&
         nextFit !== fit &&
@@ -1060,7 +1108,7 @@ export function attachDrawingToStore(
       if (zoom !== undefined) {
         const area = shown();
         const point = at ?? { x: zoomed.x + area.width / 2, y: zoomed.y + area.height / 2 };
-        const next = Math.min(maxZoom, Math.max(1, zoom));
+        const next = Math.min(maxZoom, Math.max(minZoom, zoom));
         setView(
           next,
           point.x - ((point.x - zoomed.x) * zoomed.zoom) / next,
@@ -1395,6 +1443,7 @@ export function attachDrawingToStore(
     pruneSelection();
     notify();
   });
+  setShownArea(drawing, () => ({ x: zoomed.x, y: zoomed.y, ...shown() }));
   internals.set(drawing, {
     writeShapes(input) {
       if (destroyed) return false;
