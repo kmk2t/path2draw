@@ -5,6 +5,8 @@ import { axeViolations } from "../../testing/ui.ts";
 import html from "./index.html?raw";
 
 const field = () => document.querySelector("textarea");
+// Along the middle of the word: one point can fall in a hole of a letter, whose shape is the font's
+const alongTheWord = Array.from({ length: 21 }, (_, i): [number, number] => [100 + i * 8, 520]);
 
 describe("the page text", () => {
   it("Text is the first tool and adds a text in the size picked; with Edit, a double click opens the label's words", async () => {
@@ -12,7 +14,7 @@ describe("the page text", () => {
     await import("./main.ts");
     await frames();
     expect(button("tool-text").getAttribute("aria-pressed")).toBe("true");
-    expect(isWhite(canvas, 120, 520)).toBe(true);
+    expect(alongTheWord.every(([x, y]) => isWhite(canvas, x, y))).toBe(true);
 
     const size = $<HTMLSelectElement>("#size");
     size.value = "56";
@@ -23,7 +25,7 @@ describe("the page text", () => {
     await userEvent.keyboard("Garden{Escape}");
     await frames();
     expect(field()).toBeNull();
-    expect(isDark(canvas, 120, 520)).toBe(true);
+    expect(alongTheWord.some(([x, y]) => isDark(canvas, x, y))).toBe(true);
     expect(button("undo").disabled).toBe(false);
 
     button("tool-edit").click();

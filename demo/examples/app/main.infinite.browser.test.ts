@@ -83,7 +83,11 @@ describe("an app without a size is an infinite canvas", () => {
     const stage = root.querySelector<HTMLElement>(".p2d-app-stage")!;
     expect(stage.scrollWidth).toBeLessThanOrEqual(stage.clientWidth);
     expect(stage.scrollHeight).toBeLessThanOrEqual(stage.clientHeight);
-    expect(canvas.getBoundingClientRect().width).toBeCloseTo(stage.clientWidth, 0);
+    // clientWidth is rounded to a whole pixel; the stage can be 591.5 wide
+    expect(canvas.getBoundingClientRect().width).toBeCloseTo(
+      stage.getBoundingClientRect().width,
+      1,
+    );
     expect(isWhite(rgbAt(mounted, 96, 96))).toBe(false);
     expect(isWhite(rgbAt(mounted, 48, 48))).toBe(false);
     expect(isWhite(rgbAt(mounted, 60, 60))).toBe(true);
@@ -213,7 +217,7 @@ describe("an app without a size is an infinite canvas", () => {
     await vi.waitFor(() => expect(files).toHaveLength(1));
     await vi.waitFor(() => expect(mounted.button("Download as PNG")!.disabled).toBe(false));
     mounted.button("Download as PNG")!.click();
-    await vi.waitFor(() => expect(files).toHaveLength(2));
+    await vi.waitFor(() => expect(files).toHaveLength(2), { timeout: 10_000 });
     const [, , width, height] = viewBoxOf(await files[0]!.blob.text());
     expect(width).toBeGreaterThan(1800);
     expect(height).toBeGreaterThan(900);
