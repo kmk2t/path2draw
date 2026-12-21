@@ -19,6 +19,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 **Note:** a drawing with an image is saved as `schema: 2` data, which 0.0.11 and earlier do not read ("Saved drawings are `schema: 2`" below). Every image is in `toJSON()` once, as text, about a third larger than the picture's file.
 
+### The package is smaller
+
+- The JavaScript of the package is minified, so the package is about a quarter smaller to download and install (about 143 kB instead of 191 kB packed). The API is the same, and the functions the package exports keep their names (`draw.name` is `"draw"`); the files in `node_modules/path2draw/dist` are no longer made to be read.
+- The code inside is 1 to 3% smaller in a page after gzip (0.7 kB for the quick start). Nothing changes in what the package does.
+
 ## [0.0.11] - 2026-12-21
 
 ### `draw` without a size is an infinite canvas (Breaking)
