@@ -166,8 +166,74 @@ describe("schema 2", () => {
 
   it("still rejects a property it does not know, at the top and in a shape", () => {
     const data = { ...sampleScene(), schema: 2, extra: true };
-    data.shapes.a = { ...data.shapes.a, text: "hello" } as never;
-    expect(issuePaths(data).sort()).toEqual(["extra", "shapes.a.text"]);
+    data.shapes.a = { ...data.shapes.a, label: "hello" } as never;
+    expect(issuePaths(data).sort()).toEqual(["extra", "shapes.a.label"]);
+  });
+});
+
+describe("a text shape", () => {
+  const text = { value: "Hello\n<world> & 'you'\n\n日本語", size: 24, family: "serif" };
+  const withText = (more: object = {}) => {
+    const data = JSON.parse(JSON.stringify(sampleScene()));
+    data.shapes.t = {
+      type: "path",
+      id: "t",
+      z: "a",
+      d: "M0 0H120V86H0Z",
+      transform: [2, 0, 0, 2, 10, 20],
+      style: { fillStyle: "#123456", globalAlpha: 0.5 },
+      text,
+      ...more,
+    };
+    return data;
+  };
+
+  it("is read from schema 2 data, saved and read again unchanged, through JSON text", () => {
+    const data = withText();
+    const scene = sceneFromData(data);
+    expect(scene.shapes.t).toEqual(data.shapes.t);
+    const saved = JSON.stringify(sceneToData(scene));
+    expect(JSON.parse(saved)).toEqual(data);
+    expect(JSON.stringify(sceneToData(sceneFromData(JSON.parse(saved))))).toBe(saved);
+  });
+
+  it.each(["sans-serif", "serif", "monospace"])("takes the family %s", (family) => {
+    expect(() => sceneFromData(withText({ text: { ...text, family } }))).not.toThrow();
+  });
+
+  it("is not in schema 1: there text is an unknown property", () => {
+    expect(issuePaths({ ...withText(), schema: 1 })).toEqual(["shapes.t.text"]);
+  });
+
+  it("is not on a pen line kept as points", () => {
+    const data = withText();
+    data.shapes.b.text = text;
+    expect(issuePaths(data)).toEqual(["shapes.b.text"]);
+  });
+
+  it.each([
+    ["a text that is not an object", "Hello", ["shapes.t.text"]],
+    ["a text of null", null, ["shapes.t.text"]],
+    ["a text without its value", { size: 24, family: "serif" }, ["shapes.t.text.value"]],
+    ["a text with a value that is not a string", { ...text, value: 1 }, ["shapes.t.text.value"]],
+    ["a text without its size", { value: "a", family: "serif" }, ["shapes.t.text.size"]],
+    ["a text with a size of 0", { ...text, size: 0 }, ["shapes.t.text.size"]],
+    ["a text with a negative size", { ...text, size: -1 }, ["shapes.t.text.size"]],
+    [
+      "a text with a size that is not finite",
+      { ...text, size: Number.POSITIVE_INFINITY },
+      ["shapes.t.text.size"],
+    ],
+    ["a text with a size that is a string", { ...text, size: "24" }, ["shapes.t.text.size"]],
+    ["a text without its family", { value: "a", size: 24 }, ["shapes.t.text.family"]],
+    [
+      "a text with a family it does not know",
+      { ...text, family: "cursive" },
+      ["shapes.t.text.family"],
+    ],
+    ["a text with a property it does not know", { ...text, bold: true }, ["shapes.t.text.bold"]],
+  ])("%s is a ValidationError, with its place", (_, bad, paths) => {
+    expect(issuePaths(withText({ text: bad })).sort()).toEqual(paths);
   });
 });
 
@@ -250,7 +316,16 @@ describe("any valid drawing survives the round trip", () => {
     locked: fc.constant(true as const),
   };
   const pathShape = fc.record(
-    { ...base, type: fc.constant("path" as const), d: text },
+    {
+      ...base,
+      type: fc.constant("path" as const),
+      d: text,
+      text: fc.record({
+        value: fc.string({ unit: "binary", maxLength: 40 }),
+        size: positive,
+        family: fc.constantFrom("sans-serif" as const, "serif" as const, "monospace" as const),
+      }),
+    },
     { requiredKeys: ["z", "style", "type", "d"] },
   );
   const strokeShape = fc

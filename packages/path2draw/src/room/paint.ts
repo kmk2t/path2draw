@@ -1,4 +1,4 @@
-import { drawnShape } from "../pointer/internals.ts";
+import { drawnShape, fillTextLines } from "../pointer/internals.ts";
 import type { Drawing, ShapeData } from "../publicInterface.ts";
 import { COLOR_LIMIT, colorOfId, type Peer } from "./peers.ts";
 
@@ -87,13 +87,24 @@ const CANVAS_DEFAULTS = {
 const paths = new WeakMap<ShapeData, Path2D>();
 
 // Same drawing as drawShapes (canvas/draw.ts) and the defaults of resolveStyle (core/style.ts): change
-// them together. A copy, so that a page without path2draw/room keeps its bytes.
+// them together. A copy, so that a page without path2draw/room keeps its bytes; only the words of a
+// text go through fillTextLines itself, which every page already carries.
 function paintShapes(ctx: CanvasRenderingContext2D, shapes: readonly ShapeData[]): void {
   const order = (a: ShapeData, b: ShapeData) =>
     a.z !== b.z ? (a.z < b.z ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   for (const data of [...shapes].sort(order)) {
     if (data.hidden) continue;
     const { fillStyle, fillRule, strokeStyle, lineDash, ...rest } = data.style;
+    if (data.text) {
+      if (fillStyle === undefined) continue;
+      ctx.save();
+      if (data.transform) ctx.transform(...data.transform);
+      ctx.globalAlpha = rest.globalAlpha ?? 1;
+      ctx.fillStyle = fillStyle;
+      fillTextLines(ctx, data.text);
+      ctx.restore();
+      continue;
+    }
     const path = paths.get(data) ?? new Path2D(data.d);
     paths.set(data, path);
     ctx.save();

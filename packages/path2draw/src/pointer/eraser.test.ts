@@ -89,6 +89,24 @@ describe("eraserTool and shapes it may not touch", () => {
   });
 });
 
+describe("eraserTool on a text", () => {
+  it("removes the text it touches whole, in one undo step", () => {
+    const text: Shape = {
+      type: "path",
+      id: "t",
+      z: "t",
+      d: "M0 0H40V12H0Z",
+      style: { fillStyle: "#123" },
+      text: { value: "Hello", size: 10, family: "serif" },
+    };
+    const store = fakeStore([text]);
+    const hit = { test: (shape: Shape) => shape.id === "t", pick: () => undefined };
+    toolOn(eraserTool(), store, { hit }).press(sample(20, 6))?.end?.(sample(20, 6));
+    expect(store.getScene().shapes).toEqual({});
+    expect(store.steps).toHaveLength(1);
+  });
+});
+
 describe("eraserTool options", () => {
   it("every option is optional, and so is the options object", () => {
     expectTypeOf<Record<never, never>>().toExtend<EraserToolOptions>();

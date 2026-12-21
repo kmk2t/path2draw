@@ -36,6 +36,21 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 **Breaking:** an app mounted without a size gets an infinite canvas. To keep the sheet of before, pass `width` and `height`. With `zoom: false`, an infinite canvas keeps the gestures that move it, as it has no scroll bars.
 
+### Text shapes
+
+`path2draw`: a shape can be a text that stays editable: words on several lines, in one color, one size and one of three families of fonts (`sans-serif`, `serif`, `monospace`, with the fonts of the device).
+
+- `ShapeData` has an optional `text`: `{ value, size, family }` (the new type `ShapeText`). Its color is `style.fillStyle`; it has no outline. A shape without `text` is a shape as before.
+- `d` of a text shape is its box (`M0 0H<width>V<height>H0Z`), so hitting, selecting, moving, resizing, restacking, hiding and locking work on it as on any shape.
+- `drawing.update` writes it like any shape: `{ id, d, text, style }`. A `text` replaces the whole text of the shape; the box is given with it.
+- The canvas, `toBlob` and `toSVG` draw the lines from the top left of the shape, left-aligned and without wrapping: a line is 1.2 × `size` high, and its baseline is 0.95 × `size` below its top. `toSVG` writes a `<text>` with a `<tspan>` for each line (the generic family name), with the value escaped.
+- `eraserTool` removes a text whole, also with `part: true`.
+- A wrong `text` (in the `data` of `draw`, or in `drawing.update`) is a `ValidationError` that names the property; a `text` that is not an object in `drawing.update` is a `TypeError`.
+- `path2draw/room`: no change to the messages; the shapes carry their `text`. A shape that someone else is moving is drawn as its text.
+- `path2draw/agent`: `path2draw_read_drawing` gives the `text` of a text shape, and its box as `bounds`.
+
+**Note:** text shapes are saved in `schema: 2` data (see "Saved drawings are `schema: 2`" below), which 0.0.10 and earlier do not read; data of `schema: 1` with a `text` is a `ValidationError`.
+
 ### Faster redraws, and a limit on the size of a PNG
 
 - `path2draw`: a redraw draws only the shapes that reach into the view, so a drawing with many shapes redraws faster when it is zoomed in. The picture does not change. The box around what each shape draws (the line width and `transform` included) is worked out again only when the shape changes.

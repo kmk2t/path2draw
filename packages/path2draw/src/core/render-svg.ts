@@ -4,6 +4,7 @@ import { IDENTITY } from "./matrix.ts";
 import { sortedShapes } from "./patch.ts";
 import { strokeToPathData } from "./stroke.ts";
 import { resolveStyle } from "./style.ts";
+import { baselineOf, textLines } from "./text.ts";
 import type { Scene, Shape } from "./types.ts";
 
 /** What `toSVG` takes. */
@@ -12,10 +13,16 @@ export interface RenderToSVGOptions {
   precision?: number;
 }
 
-/** Escapes a string for use in an attribute value or text. */
+/**
+ * Escapes a string for use in an attribute value or text, and leaves out the control characters
+ * XML cannot hold (all but tab, line feed and carriage return), which would make the SVG unreadable.
+ */
 export function escapeXml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  return s.replace(NOT_IN_XML, "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: these are the characters to leave out
+const NOT_IN_XML = /[\0-\x08\v\f\x0e-\x1f]/g;
 
 /** The `d` of a shape (for a stroke, built from the point list). */
 export function shapeD(shape: Shape): string {
@@ -46,11 +53,23 @@ export function renderToSVG(scene: Scene, options: RenderToSVGOptions = {}): str
   }
   for (const shape of sortedShapes(scene)) {
     const { fill, stroke, alpha } = resolveStyle(shape.style);
-    if ((!fill && !stroke) || shape.hidden) continue;
-    let attrs = `d="${escapeXml(shapeD(shape))}"`;
-    if (shape.transform?.some((v, i) => v !== IDENTITY[i])) {
-      attrs += ` transform="matrix(${shape.transform.map(n).join(" ")})"`;
+    const text = shape.type === "path" && shape.text;
+    if ((!fill && (text || !stroke)) || shape.hidden) continue;
+    const transform = shape.transform?.some((v, i) => v !== IDENTITY[i])
+      ? ` transform="matrix(${shape.transform.map(n).join(" ")})"`
+      : "";
+    if (text && fill) {
+      const { size } = text;
+      body += `<text${transform} fill="${escapeXml(fill.color)}"`;
+      if (alpha !== 1) body += ` fill-opacity="${n(alpha)}"`;
+      body += ` font-family="${text.family}" font-size="${n(size)}" xml:space="preserve">`;
+      textLines(text.value).forEach((line, i) => {
+        body += `<tspan x="0" y="${n(baselineOf(i, size))}">${escapeXml(line)}</tspan>`;
+      });
+      body += "</text>";
+      continue;
     }
+    let attrs = `d="${escapeXml(shapeD(shape))}"${transform}`;
     if (fill) {
       attrs += ` fill="${escapeXml(fill.color)}" fill-rule="${fill.rule}"`;
       if (alpha !== 1) attrs += ` fill-opacity="${n(alpha)}"`;

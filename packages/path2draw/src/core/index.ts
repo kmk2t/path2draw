@@ -33,6 +33,7 @@ export type {
   ShapeBase,
   ShapeId,
   ShapeProps,
+  ShapeText,
   StrokeShape,
   Style,
 } from "./types.ts";

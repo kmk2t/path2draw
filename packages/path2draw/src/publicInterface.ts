@@ -241,7 +241,8 @@ export interface DrawingData {
  * name), {@link ShapeSelection.shapes} (the selected ones) and {@link DrawingChange.shapes} (the
  * ones that changed), and write it with {@link Drawing.update}. It holds what the saved data holds
  * for a shape, so it can be saved or sent as it is. Every shape is SVG path data (a pen line too,
- * once the pen is lifted), so no property says what kind of shape it is. The object is frozen, and
+ * once the pen is lifted), so no property says what kind of shape it is; a text shape also has
+ * `text`, and its path data is its box. The object is frozen, and
  * stays the same object until the shape changes, so `===` tells what changed.
  */
 export interface ShapeData {
@@ -277,6 +278,36 @@ export interface ShapeData {
   readonly hidden?: true;
   /** `true` while the shape is locked: drawn and exported, but not hit or selected. Never `false` */
   readonly locked?: true;
+  /**
+   * The words of a text shape; left out for every other shape. A text shape is drawn as its words,
+   * in `style.fillStyle`, and `d` is its box (`M0 0H<width>V<height>H0Z`), which is what is hit,
+   * selected and moved. See {@link ShapeText}
+   */
+  readonly text?: ShapeText;
+}
+/**
+ * The words of a text shape ({@link ShapeData.text}): several lines, in one size and one family
+ * of fonts, in the color of `style.fillStyle`.
+ *
+ * @remarks
+ * The lines are drawn from the origin of the shape (the top-left of its box, before `transform`),
+ * left-aligned, with no wrapping: each line is `1.2 × size` high, and its baseline is
+ * `0.95 × size` below its top. {@link Drawing.toSVG} writes the text as a `<text>` with a
+ * `<tspan>` for each line, and {@link Drawing.toBlob} draws it as the canvas does. The fonts are
+ * those of the device (the generic family), so the letters can look a little different on
+ * another device and in an SVG opened elsewhere. A text has no outline: `strokeStyle` is not
+ * drawn, and without `fillStyle` the text is not drawn.
+ *
+ * `d` is not made from the text: whoever writes the text also writes its box (with
+ * `measureText` of a canvas context, for one). The erasers remove a text whole.
+ */
+export interface ShapeText {
+  /** The words. A line break (`\n`, also `\r\n` or `\r`) starts a new line */
+  readonly value: string;
+  /** The size of the font in the units of the shape (before `transform`); a finite number greater than 0 */
+  readonly size: number;
+  /** The family of the font: one of the generic families, with the fonts of the device */
+  readonly family: "sans-serif" | "serif" | "monospace";
 }
 /**
  * Shapes by id, to carry changes between copies of a drawing: a {@link ShapeData} for a shape as
@@ -324,6 +355,11 @@ export interface ShapeProps {
   readonly hidden?: boolean;
   /** Lock (`true`) or unlock (`false`) the shape */
   readonly locked?: boolean;
+  /**
+   * The words of a text shape, all three properties: they replace the text the shape has. Give its
+   * box as `d` with it, when the words or the size change ({@link ShapeText})
+   */
+  readonly text?: ShapeText;
 }
 /**
  * An item of {@link Drawing.update}: the shape with this `id`, merged into the shape that has it,
@@ -1240,6 +1276,7 @@ export interface EraserToolOptions {
  *   left as it is (without `part`, the eraser removes it). A fill that covers nothing (a dot or a
  *   straight line, all of whose points are on one line) does not count: such a line is cut like a
  *   line without a fill.
+ * - A text ({@link ShapeText}) is not a line: it is removed whole, as without `part`.
  * - One drag is one undo step, and `undo()` brings back the one shape.
  * - A dashed line starts its dashes again at each cut.
  *

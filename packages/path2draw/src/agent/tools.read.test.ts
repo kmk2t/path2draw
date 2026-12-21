@@ -77,6 +77,19 @@ describe("path2draw_read_drawing", () => {
     ]);
   });
 
+  it("gives the text of a text shape, and its box as the bounds", () => {
+    const text = { value: "Hello\nworld", size: 10, family: "serif" } as const;
+    const fill = { fillStyle: "#123" };
+    drawing.update([
+      { id: "t", d: "M0 0H40V24H0Z", style: fill, text, transform: [2, 0, 0, 2, 10, 10] },
+    ]);
+    const { shapes } = read(drawing) as { shapes: { text: object }[] };
+    expect(shapes).toEqual([
+      { id: "t", bounds: { x: 10, y: 10, width: 80, height: 48 }, style: fill, text },
+    ]);
+    expect(Object.isFrozen(shapes[0]?.text)).toBe(false);
+  });
+
   it("lists the shapes from the bottom of the stack to the top", () => {
     drawing.update([
       { id: "a", d: RECT, style: stroke },

@@ -4,8 +4,9 @@ import { IDENTITY } from "../core/matrix.ts";
 import { sortedShapes } from "../core/patch.ts";
 import { traceStroke } from "../core/stroke.ts";
 import { resolveStyle } from "../core/style.ts";
+import { baselineOf, textLines } from "../core/text.ts";
 import { tracePath } from "../core/trace-path.ts";
-import type { Scene, Shape } from "../core/types.ts";
+import type { Scene, Shape, ShapeText } from "../core/types.ts";
 
 export interface DrawSceneOptions {
   /** Storage for each shape's Path2D. The Path2D of the same shape (the same object) is not rebuilt (used only when `Path2D` is available) */
@@ -61,17 +62,28 @@ interface DrawShapesOptions extends DrawSceneOptions {
   view?: Bounds;
 }
 
+export function fillTextLines(ctx: Context, { value, size, family }: Readonly<ShapeText>): void {
+  ctx.font = `${size}px ${family}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.direction = "ltr";
+  textLines(value).forEach((line, i) => {
+    ctx.fillText(line, 0, baselineOf(i, size));
+  });
+}
+
 // paintShapes (room/paint.ts) draws the shapes others are editing the same way: change both together
 export function drawShapes(ctx: Context, scene: Scene, options: DrawShapesOptions = {}): void {
   const { cache, view } = options;
   const hasPath2D = typeof globalThis.Path2D === "function";
   for (const shape of sortedShapes(scene)) {
     const { fill, stroke, alpha } = resolveStyle(shape.style);
-    if ((!fill && !stroke) || shape.hidden) continue;
+    const text = shape.type === "path" && shape.text;
+    if ((!fill && (text || !stroke)) || shape.hidden) continue;
     const drawn = view && drawnBounds(shape);
     if (view && drawn && !overlaps(drawn, view)) continue;
     let path: Path2D | undefined;
-    if (hasPath2D) {
+    if (hasPath2D && !text) {
       path = cache?.get(shape);
       if (!path) {
         path = shapePath(shape);
@@ -81,7 +93,10 @@ export function drawShapes(ctx: Context, scene: Scene, options: DrawShapesOption
     ctx.save();
     ctx.transform(...(shape.transform ?? IDENTITY));
     ctx.globalAlpha = alpha;
-    if (fill) {
+    if (text && fill) {
+      ctx.fillStyle = fill.color;
+      fillTextLines(ctx, text);
+    } else if (fill) {
       ctx.fillStyle = fill.color;
       if (path) ctx.fill(path, fill.rule);
       else {
@@ -89,7 +104,7 @@ export function drawShapes(ctx: Context, scene: Scene, options: DrawShapesOption
         ctx.fill(fill.rule);
       }
     }
-    if (stroke) {
+    if (stroke && !text) {
       ctx.strokeStyle = stroke.color;
       ctx.lineWidth = stroke.width;
       ctx.lineCap = stroke.cap;

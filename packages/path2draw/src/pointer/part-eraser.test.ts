@@ -36,6 +36,45 @@ describe("partEraserTool on a filled line", () => {
   });
 });
 
+const textShape = (more: Partial<Shape> = {}): Shape =>
+  ({
+    type: "path",
+    id: "t",
+    z: "t",
+    d: "M0 0H40V12H0Z",
+    style: { fillStyle: FILL },
+    text: { value: "Hello", size: 10, family: "sans-serif" },
+    ...more,
+  }) as Shape;
+
+describe("partEraserTool on a text", () => {
+  it("removes it whole, in one undo step, also with an outline color", () => {
+    for (const style of [{ fillStyle: FILL }, { fillStyle: FILL, ...LINE }]) {
+      const store = fakeStore([textShape({ style })]);
+      const { drafts, press } = toolOn(partEraserTool({ radius: 4 }), store, {
+        hit: { test: (shape) => shape.id === "t", pick: () => undefined },
+      });
+      const drag = press(sample(20, 6));
+      drag?.move?.([sample(25, 6)]);
+      drag?.end?.(sample(30, 6));
+      expect(store.getScene().shapes).toEqual({});
+      expect(store.steps).toHaveLength(1);
+      expect(drafts.at(0)).toEqual([{ op: "delete", id: "t" }]);
+    }
+  });
+
+  it("leaves it when the eraser does not touch it", () => {
+    const store = fakeStore([textShape()]);
+    const before = store.getScene();
+    toolOn(partEraserTool({ radius: 4 }), store, {
+      hit: { test: () => false, pick: () => undefined },
+    })
+      .press(sample(80, 80))
+      ?.end?.(sample(80, 80));
+    expect(store.getScene()).toBe(before);
+  });
+});
+
 describe("partEraserTool and shapes it may not touch", () => {
   const line = (): Shape => ({ type: "path", id: "a", z: "a", d: "M10 10L90 10", style: LINE });
   const hit = { test: () => true, pick: () => undefined };
@@ -48,6 +87,15 @@ describe("partEraserTool and shapes it may not touch", () => {
       ?.end?.(sample(50, 10));
     expect(store.getScene()).toBe(before);
     expect(store.steps).toEqual([]);
+  });
+
+  it("leaves a text that env.touchable refuses", () => {
+    const store = fakeStore([textShape()]);
+    const before = store.getScene();
+    toolOn(partEraserTool({ radius: 4 }), store, { hit, touchable: () => false })
+      .press(sample(20, 6))
+      ?.end?.(sample(20, 6));
+    expect(store.getScene()).toBe(before);
   });
 
   it("leaves a line as it was when env.touchable started to refuse it during the press", () => {
