@@ -13,8 +13,7 @@ const SVG_ATTRS: readonly (readonly [string, string])[] = [
 ];
 
 export type SvgChild =
-  | string
-  | readonly [tag: "path" | "circle" | "rect", attrs: Readonly<Record<string, string>>];
+  string | readonly [tag: "path" | "circle" | "rect", attrs: Readonly<Record<string, string>>];
 
 export type IconSpec = string | (() => SVGElement);
 
