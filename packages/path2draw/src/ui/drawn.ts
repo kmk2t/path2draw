@@ -14,7 +14,6 @@ export interface Box {
 
 const boxes = new WeakMap<readonly ShapeData[], Box>();
 
-/** The box around what `shapes` draw. `drawing.shapes` is the same list until a shape changes. */
 export function drawnBox(shapes: readonly ShapeData[]): Box {
   const kept = boxes.get(shapes);
   if (kept) return kept;
