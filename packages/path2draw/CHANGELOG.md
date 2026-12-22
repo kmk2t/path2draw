@@ -6,6 +6,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Groups for AI agents
+
+- `path2draw/agent`: the shapes in `add` and `change` of `path2draw_edit_shapes` take `groups` (`[]` takes a shape out of all), so an agent can make one group of a picture it draws with several shapes, which the person then moves as one. `change` and `remove` still take the ids of shapes only.
+- `path2draw/agent`: an `add` with the id of a group is refused with an issue that names the item.
+
 ### Groups in the drawing app
 
 - `path2draw/ui`: the list of shapes shows a group as one row, closed at first, with a button (or → and ←) that shows its shapes one step in. The row selects, hides, locks, deletes and moves the whole group, each as one step of Undo, and a row moves only among the rows of the same group. **A group no longer has a row for each of its shapes until it is opened**: a test that finds them by name needs to open the group first.
