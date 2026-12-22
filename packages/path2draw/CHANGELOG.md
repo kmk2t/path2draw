@@ -12,6 +12,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/ui`: the hint of an empty drawing stays in the middle of the part of the paper that shows, so a paper larger than a phone screen no longer cuts it off.
 - `path2draw/agent`: a shape that `path2draw_edit_shapes` adds with only some of `style` takes the rest from the pen the person draws with (a `strokeStyle` alone is no longer a line 1 unit wide). A style with a `fillStyle` and no `strokeStyle` is still a fill with no line.
 - `path2draw`: `toSVG()` leaves out every character XML 1.0 cannot hold, also U+FFFE, U+FFFF and unpaired surrogates.
+- `path2draw`: no more "shown at NaNxNaN" warning for a canvas that was taken out of the page.
 
 ## [0.0.12] - 2026-12-22
 
