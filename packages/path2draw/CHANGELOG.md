@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Fixed
+
+- `path2draw/ui`: after you press on the canvas, the arrow keys move the selected shapes again, also when a button of the app had the focus.
+
 ## [0.0.12] - 2026-12-22
 
 ### Image shapes

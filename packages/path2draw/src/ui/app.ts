@@ -32,7 +32,7 @@ import { mountPaintButton } from "./paint.ts";
 import { mountPalette } from "./palette.ts";
 import { activeElementOf } from "./popup.ts";
 import { mountScrollBar, type ScrollBar } from "./scroll-bar.ts";
-import { bindShortcuts } from "./shortcuts.ts";
+import { bindShortcuts, takesText } from "./shortcuts.ts";
 import css from "./style.css?inline";
 import { createSvgIcon } from "./svg.ts";
 import { mountToolbar, type Part } from "./toolbar.ts";
@@ -809,7 +809,9 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     stops.push(mountedEditor.watch(update));
     for (const type of ["pointerdown", "pointerup", "pointercancel"]) listen(canvas, type, update);
     listen(canvas, "pointerdown", () => {
-      if (!root.contains(activeElementOf(root))) root.focus({ preventScroll: true });
+      const active = activeElementOf(root);
+      const typing = root.contains(active) && takesText(active ?? undefined);
+      if (active !== canvas && !typing) root.focus({ preventScroll: true });
     });
 
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
