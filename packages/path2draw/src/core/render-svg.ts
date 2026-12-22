@@ -15,15 +15,16 @@ export interface RenderToSVGOptions {
 }
 
 /**
- * Escapes a string for use in an attribute value or text, and leaves out the control characters
- * XML cannot hold (all but tab, line feed and carriage return), which would make the SVG unreadable.
+ * Escapes a string for use in an attribute value or text, and leaves out the characters XML 1.0
+ * cannot hold (control characters but tab, line feed and carriage return, unpaired surrogates,
+ * U+FFFE and U+FFFF), which would make the SVG unreadable.
  */
 export function escapeXml(s: string): string {
   return s.replace(NOT_IN_XML, "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: these are the characters to leave out
-const NOT_IN_XML = /[\0-\x08\v\f\x0e-\x1f]/g;
+const NOT_IN_XML = /[\0-\x08\v\f\x0e-\x1f\ud800-\udfff\ufffe\uffff]/gu;
 
 /** The `d` of a shape (for a stroke, built from the point list). */
 export function shapeD(shape: Shape): string {
