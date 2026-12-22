@@ -3,6 +3,7 @@ import { textBox } from "../pointer/internals.ts";
 import { createColorControl, el, errorLine } from "./color-control.ts";
 import { drawnPathData, reshaped } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
+import { groupActionOf } from "./groups.ts";
 import {
   buildBoxPath,
   type Cmd,
@@ -994,7 +995,10 @@ export function makeInspector(editor: Editor, advancedColor = true): Inspector {
       let next: Shape | null = null;
       let heading = name;
       if (shapes.length > 1) {
-        heading = editor.labels.shapesSelected.replace("{count}", String(shapes.length));
+        heading =
+          groupActionOf(drawing) === "ungroup"
+            ? editor.labels.group
+            : editor.labels.shapesSelected.replace("{count}", String(shapes.length));
         key = JSON.stringify(shapes.map((on) => [on.id, on.style]));
       } else {
         const [now] = shapes;

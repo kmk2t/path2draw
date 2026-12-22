@@ -1865,6 +1865,10 @@ export interface Labels {
   readonly addToSelection: string;
   /** The name of the button that adds a copy of the selected shapes. */
   readonly duplicate: string;
+  /** The name of the button that puts the selected shapes in one group, and of a selected group in the details. */
+  readonly group: string;
+  /** The name of the button that undoes the selected group. */
+  readonly ungroup: string;
   /** The name of the group of buttons under the canvas that act on the selected shapes. */
   readonly selectionActions: string;
   /** What the list of shapes shows while there is no shape. */
@@ -2164,9 +2168,13 @@ export interface ExportedFile {
  * has buttons for it. Select more, which `edit` does not have, stays pressed: while it is on, a
  * press adds a shape to the selection or takes it out, as with Shift, a press on a blank place
  * keeps the selection, and a drag from there adds the shapes it touches. It goes off when nothing
- * is selected, with another tool, and when the points of a shape show. Duplicate adds a copy of the
- * selected shapes 16px to the right and down, on the other side where the paper ends, and selects
- * the copies. Delete removes the selected shapes.
+ * is selected, with another tool, and when the points of a shape show. Group, with two or more
+ * shapes or groups selected, puts them in one group ({@link Drawing.group}); with one group
+ * selected, the same button is Ungroup ({@link Drawing.ungroup}). A group with only one shape that
+ * can be selected counts as that shape. The hidden and locked shapes of a selected group are moved,
+ * resized, copied and removed with it. The details show the group under the name Group. Duplicate
+ * adds a copy of the selected shapes 16px to the right and down, on the other side where the paper
+ * ends, and selects the copies. Delete removes the selected shapes.
  *
  * Keys. By default they are heard while the focus is in the app, so the keys of the rest of the
  * page stay as they are; the app takes the focus when you start drawing. `shortcuts: "window"` hears
@@ -2176,10 +2184,13 @@ export interface ExportedFile {
  * - Delete, Backspace: remove the selected shapes, as one step of Undo.
  * - Ctrl + D: duplicate the selected shapes, as the button does. With nothing selected the browser
  *   keeps the key.
+ * - Ctrl + G: group the selected shapes. Ctrl + Shift + G: ungroup them. With nothing selected the
+ *   browser keeps both keys.
  * - Ctrl + A: select every shape that can be selected, with the select tool (with `move` in an app
  *   that has it, and nothing in an app without either).
  * - Escape: end the line being drawn; with none, go back from the points of a shape to the whole
- *   shape; then clear the selection, close the sheet of shapes or, in a dialog, cancel.
+ *   shape; from a part of a group, select the next group around it; then clear the selection, close
+ *   the sheet of shapes or, in a dialog, cancel.
  * - Enter (on the canvas or the page): end the line being drawn; with the select tool, show the
  *   points of the one selected shape, or open the text field of a text.
  * - P, L, T, R, Shift + R, O: Pen, Line, Text, Rectangle, Rounded rectangle, Circle. E, Shift + E,

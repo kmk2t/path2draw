@@ -6,6 +6,14 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Groups in the drawing app
+
+- `path2draw/ui`: the bar of the selected shapes has **Group** (two or more shapes selected) and **Ungroup** (one group selected), and the keys are Ctrl/⌘+G and Ctrl/⌘+Shift+G. The details show a selected group under the name **Group**.
+- `path2draw/ui`: from a part of a group, Escape selects the next group around it instead of clearing the selection.
+- `path2draw/ui`: the arrow keys, `]` and `[` move and resize the hidden and locked shapes of a selected group with it, as a drag does.
+- `path2draw/ui`: `Labels` has `group` and `ungroup`.
+- `path2draw/ui`: in an app narrower than 360px, the icons of the buttons for the selected shapes are above their words.
+
 ### Plain words in the drawing app
 
 `path2draw/ui`: the drawing app says what its controls do in plainer words.

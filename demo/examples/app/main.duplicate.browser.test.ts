@@ -57,11 +57,9 @@ describe("the bar of the selected shapes", () => {
     expect(t.shows()).toBe(true);
     expect(t.bar?.getAttribute("role")).toBe("group");
     expect(t.bar?.getAttribute("aria-label")).toBe("Selected shapes");
-    expect([...(t.bar?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
-      "Select more",
-      "Duplicate",
-      "Delete",
-    ]);
+    expect(
+      [...(t.bar?.querySelectorAll("button:not([hidden])") ?? [])].map((b) => b.textContent),
+    ).toEqual(["Select more", "Duplicate", "Delete"]);
     t.press(NOWHERE);
     expect(t.shows()).toBe(false);
   });
@@ -206,7 +204,7 @@ describe("the bar of the selected shapes", () => {
         expect(at.left).toBeGreaterThanOrEqual(room.left);
         expect(at.right).toBeLessThanOrEqual(room.right);
         expect(overlap(at, zoom.getBoundingClientRect())).toBe(false);
-        const buttons = [...(bar as HTMLElement).querySelectorAll("button")];
+        const buttons = [...(bar as HTMLElement).querySelectorAll("button:not([hidden])")];
         const boxes = buttons.map((button) => button.getBoundingClientRect());
         expect(new Set(boxes.map((b) => b.top)).size).toBe(1);
         const target = Number.parseFloat(getComputedStyle(buttons[0] as Element).minHeight);

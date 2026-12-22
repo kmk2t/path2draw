@@ -58,7 +58,7 @@ import { … } from "path2draw/ui";
 function mountDrawingApp(container: Element, options?: DrawingAppOptions): DrawingApp;
 ```
 
-**Examples:** [annotate-image](https://kmk2t.github.io/path2draw/examples/annotate-image/) ([source](../../../../demo/examples/annotate-image/main.ts)), [app](https://kmk2t.github.io/path2draw/examples/app/) ([source](../../../../demo/examples/app/main.ts)), [app-inspector](https://kmk2t.github.io/path2draw/examples/app-inspector/) ([source](../../../../demo/examples/app-inspector/main.ts)), [app-keys](https://kmk2t.github.io/path2draw/examples/app-keys/) ([source](../../../../demo/examples/app-keys/main.ts)), [app-layers](https://kmk2t.github.io/path2draw/examples/app-layers/) ([source](../../../../demo/examples/app-layers/main.ts)), [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [app-toolbar](https://kmk2t.github.io/path2draw/examples/app-toolbar/) ([source](../../../../demo/examples/app-toolbar/main.ts)), [app-zoom](https://kmk2t.github.io/path2draw/examples/app-zoom/) ([source](../../../../demo/examples/app-zoom/main.ts)), [export-and-upload](https://kmk2t.github.io/path2draw/examples/export-and-upload/) ([source](../../../../demo/examples/export-and-upload/main.ts)), [japanese-dark](https://kmk2t.github.io/path2draw/examples/japanese-dark/) ([source](../../../../demo/examples/japanese-dark/main.ts)), [react](../../../../demo/examples/react/DrawingApp.tsx), [save-and-restore](https://kmk2t.github.io/path2draw/examples/save-and-restore/) ([source](../../../../demo/examples/save-and-restore/main.ts)), [sign-and-send](https://kmk2t.github.io/path2draw/examples/sign-and-send/) ([source](../../../../demo/examples/sign-and-send/main.ts))
+**Examples:** [annotate-image](https://kmk2t.github.io/path2draw/examples/annotate-image/) ([source](../../../../demo/examples/annotate-image/main.ts)), [app](https://kmk2t.github.io/path2draw/examples/app/) ([source](../../../../demo/examples/app/main.ts)), [app-inspector](https://kmk2t.github.io/path2draw/examples/app-inspector/) ([source](../../../../demo/examples/app-inspector/main.ts)), [app-keys](https://kmk2t.github.io/path2draw/examples/app-keys/) ([source](../../../../demo/examples/app-keys/main.ts)), [app-layers](https://kmk2t.github.io/path2draw/examples/app-layers/) ([source](../../../../demo/examples/app-layers/main.ts)), [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [app-toolbar](https://kmk2t.github.io/path2draw/examples/app-toolbar/) ([source](../../../../demo/examples/app-toolbar/main.ts)), [app-zoom](https://kmk2t.github.io/path2draw/examples/app-zoom/) ([source](../../../../demo/examples/app-zoom/main.ts)), [export-and-upload](https://kmk2t.github.io/path2draw/examples/export-and-upload/) ([source](../../../../demo/examples/export-and-upload/main.ts)), [groups](https://kmk2t.github.io/path2draw/examples/groups/) ([source](../../../../demo/examples/groups/main.ts)), [japanese-dark](https://kmk2t.github.io/path2draw/examples/japanese-dark/) ([source](../../../../demo/examples/japanese-dark/main.ts)), [react](../../../../demo/examples/react/DrawingApp.tsx), [save-and-restore](https://kmk2t.github.io/path2draw/examples/save-and-restore/) ([source](../../../../demo/examples/save-and-restore/main.ts)), [sign-and-send](https://kmk2t.github.io/path2draw/examples/sign-and-send/) ([source](../../../../demo/examples/sign-and-send/main.ts))
 
 Adds a whole drawing app to the container, in one call: a canvas, the tools, the colors and the
 widths, Undo, Redo and Clear, Download (SVG and PNG), the list of shapes with the details of the
@@ -375,9 +375,13 @@ they do to every selected shape, as one step of Undo. While something is selecte
 has buttons for it. Select more, which `edit` does not have, stays pressed: while it is on, a
 press adds a shape to the selection or takes it out, as with Shift, a press on a blank place
 keeps the selection, and a drag from there adds the shapes it touches. It goes off when nothing
-is selected, with another tool, and when the points of a shape show. Duplicate adds a copy of the
-selected shapes 16px to the right and down, on the other side where the paper ends, and selects
-the copies. Delete removes the selected shapes.
+is selected, with another tool, and when the points of a shape show. Group, with two or more
+shapes or groups selected, puts them in one group ([`Drawing.group`](path2draw.md#drawinggroup)); with one group
+selected, the same button is Ungroup ([`Drawing.ungroup`](path2draw.md#drawingungroup)). A group with only one shape that
+can be selected counts as that shape. The hidden and locked shapes of a selected group are moved,
+resized, copied and removed with it. The details show the group under the name Group. Duplicate
+adds a copy of the selected shapes 16px to the right and down, on the other side where the paper
+ends, and selects the copies. Delete removes the selected shapes.
 
 Keys. By default they are heard while the focus is in the app, so the keys of the rest of the
 page stay as they are; the app takes the focus when you start drawing. `shortcuts: "window"` hears
@@ -387,10 +391,13 @@ them on the whole page. `Ctrl` below is `Cmd` on a Mac.
 - Delete, Backspace: remove the selected shapes, as one step of Undo.
 - Ctrl + D: duplicate the selected shapes, as the button does. With nothing selected the browser
  keeps the key.
+- Ctrl + G: group the selected shapes. Ctrl + Shift + G: ungroup them. With nothing selected the
+ browser keeps both keys.
 - Ctrl + A: select every shape that can be selected, with the select tool (with `move` in an app
  that has it, and nothing in an app without either).
 - Escape: end the line being drawn; with none, go back from the points of a shape to the whole
- shape; then clear the selection, close the sheet of shapes or, in a dialog, cancel.
+ shape; from a part of a group, select the next group around it; then clear the selection, close
+ the sheet of shapes or, in a dialog, cancel.
 - Enter (on the canvas or the page): end the line being drawn; with the select tool, show the
  points of the one selected shape, or open the text field of a text.
 - P, L, T, R, Shift + R, O: Pen, Line, Text, Rectangle, Rounded rectangle, Circle. E, Shift + E,
@@ -561,6 +568,7 @@ back to the base dictionary chosen by `lang`.
 | `fontSansSerif` | `string` | The font of the menu `font`: the sans-serif fonts of the device. |
 | `fontSerif` | `string` | The font of the menu `font`: the serif fonts of the device. |
 | `green` | `string` | The name of the default color green. |
+| `group` | `string` | The name of the button that puts the selected shapes in one group, and of a selected group in the details. |
 | `hide` | `string` | The name of the button that hides a shape (pressed while the shape is hidden). |
 | `history` | `string` | The name of the group of undo, redo and clear buttons. |
 | `image` | `string` | The name of a picture in the list of shapes. |
@@ -620,6 +628,7 @@ back to the base dictionary chosen by `lang`.
 | `thin` | `string` | The name of the default width 2. |
 | `tools` | `string` | The name of the group of tool buttons (the legend of the toolbar). |
 | `undo` | `string` | The name of the undo button. |
+| `ungroup` | `string` | The name of the button that undoes the selected group. |
 | `unlock` | `string` | The tooltip of the button that unlocks a locked shape. |
 | `width` | `string` | The name of the line width of the selected shape. |
 | `widths` | `string` | The name of the group of width swatches (the legend of the widths). |
