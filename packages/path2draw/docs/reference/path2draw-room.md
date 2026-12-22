@@ -107,8 +107,8 @@ What it leaves to you:
 - With a CRDT that merges the drawing for you, write your `"edit"` messages into it instead of
  passing them on, and give the room what the CRDT changed as an `"edit"` with no `member`.
 
-A drawing is in one room at a time. After `drawing.destroy()` the room does nothing more; call
-[`Room.destroy`](#roomdestroy) first, so that the others hear that you left.
+A drawing is in one room at a time. After `drawing.destroy()` the room takes and sends nothing
+more, but [`Room.destroy`](#roomdestroy) still tells the others that you left.
 
 | Parameter | |
 | --- | --- |
@@ -195,7 +195,8 @@ See [`createRoom`](#createroom) for what is shown of the others.
 Parse JSON before passing it to `receive`: the room checks the decoded value
 (`room.receive(JSON.parse(text) as RoomMessage)`). If your `send` callback throws while
 answering a join, the error propagates to the caller. A message with your own id changes
-nothing. After [`Room.destroy`](#roomdestroy) it does nothing.
+nothing. After [`Room.destroy`](#roomdestroy), or once the drawing is destroyed, it takes
+nothing.
 
 | Parameter | |
 | --- | --- |
@@ -205,7 +206,8 @@ nothing. After [`Room.destroy`](#roomdestroy) it does nothing.
 already as given), a `"join"`, a `"move"` or a `"leave"`, or a message with your own id.
 `false` if `message` is not a message of a room (nothing changes then; a `member.editing`
 that is not an object of shapes or `null` by id makes it one), if some shapes of an `"edit"`
-were skipped (the others are written), or after [`Room.destroy`](#roomdestroy)
+were skipped (the others are written), after [`Room.destroy`](#roomdestroy) or once the drawing is
+destroyed
 
 ### `RoomMember`
 

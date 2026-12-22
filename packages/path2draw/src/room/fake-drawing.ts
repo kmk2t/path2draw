@@ -34,7 +34,7 @@ export function fakeDrawing(written = true) {
   const painters = new Set<Painter>();
   const frozen: (readonly string[])[] = [];
   const shapes = new Map<string, ShapeData>();
-  const state = { selected: [] as string[], redraws: 0, active: false };
+  const state = { selected: [] as string[], redraws: 0, active: false, destroyed: false };
   const drawing = {
     width: 800,
     height: 600,
@@ -59,6 +59,7 @@ export function fakeDrawing(written = true) {
   } as unknown as Drawing;
   const writes: ShapeChanges[] = [];
   internals.set(drawing, {
+    destroyed: () => state.destroyed,
     writeShapes(changes) {
       writes.push(changes);
       return written;
@@ -91,6 +92,9 @@ export function fakeDrawing(written = true) {
     lift(changed: ShapeChanges) {
       state.active = false;
       change(changed);
+    },
+    destroyDrawing() {
+      state.destroyed = true;
     },
     letGo() {
       state.active = false;

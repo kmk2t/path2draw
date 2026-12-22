@@ -102,7 +102,7 @@ const INPUT_SCHEMA = {
           ...SHAPE_PROPERTIES,
           style: {
             ...STYLE_PROPERTY,
-            description: `${STYLE_PROPERTY.description}. Left out: the color, fill and line width the person draws with now, with round ends and corners`,
+            description: `${STYLE_PROPERTY.description}. What it leaves out is taken from the pen the person draws with now: the color, fill and line width, with round ends and corners. A style with a fillStyle and no strokeStyle is a fill with no line`,
           },
           ...STACK_PROPERTIES,
         },
@@ -460,7 +460,9 @@ function planAdd(
       id = item.id;
     }
     const d = readShape(item, at, issues, true);
-    const style = readStyle(item, at, issues) ?? defaultStyle(drawing);
+    const given = readStyle(item, at, issues);
+    const fillOnly = given?.fillStyle !== undefined && given.strokeStyle === undefined;
+    const style = fillOnly ? given : { ...defaultStyle(drawing), ...given };
     const z = readStack(item, at, issues, placed);
     if (id === undefined || d === undefined) return;
     updates.push({ id, d, style, ...(z && { z }) });

@@ -466,3 +466,19 @@ describe("what was saved by an infinite canvas", () => {
     expect(root.querySelector(".p2d-scroll")).toBeNull();
   });
 });
+
+describe('PageUp, PageDown and Home with shortcuts: "window"', () => {
+  it("are left to the page until the app has the focus", async () => {
+    const mounted = setup({ shortcuts: "window" }, 1000, 600);
+    await frames();
+    const { root, canvas } = mounted;
+    const start = topLeft(mounted);
+    for (const name of ["PageDown", "PageUp", "Home"]) {
+      expect(key(document.body, { key: name }).defaultPrevented).toBe(false);
+    }
+    expect(topLeft(mounted)).toEqual(start);
+    for (const target of [root, canvas]) {
+      expect(key(target, { key: "PageDown" }).defaultPrevented).toBe(true);
+    }
+  });
+});

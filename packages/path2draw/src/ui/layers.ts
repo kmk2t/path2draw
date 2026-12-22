@@ -425,6 +425,8 @@ export function mountLayers(
     list.hidden = order.length === 0;
     empty.hidden = order.length > 0;
     element.toggleAttribute("data-disabled", editor.disabled);
+    if (editor.disabled) element.tabIndex = 0;
+    else element.removeAttribute("tabindex");
     const { ids } = drawing.selection;
     const selected = ids.length === 1 ? ids[0] : undefined;
     inspector?.update((selected && rows.get(selected)?.name.textContent) || "");

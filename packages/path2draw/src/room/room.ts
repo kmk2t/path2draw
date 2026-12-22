@@ -1,4 +1,11 @@
-import { canvasOf, freezeShapes, onPaint, onWrite, writeShapes } from "../pointer/internals.ts";
+import {
+  canvasOf,
+  freezeShapes,
+  isDestroyed,
+  onPaint,
+  onWrite,
+  writeShapes,
+} from "../pointer/internals.ts";
 import type {
   Drawing,
   Room,
@@ -102,7 +109,7 @@ export function createRoom(drawing: Drawing, options: RoomOptions): Room {
   };
   const flush = (time: number): void => {
     frame = 0;
-    if (!open) return;
+    if (!open || isDestroyed(drawing)) return;
     // A press that ends with nothing changed calls no onChange: see here that it has ended
     if (!drawing.active && (editingOut || editingChanged)) dropEditing();
     if (editingChanged) {
@@ -215,7 +222,7 @@ export function createRoom(drawing: Drawing, options: RoomOptions): Room {
 
   return {
     receive(message: RoomMessage): boolean {
-      if (!open || !isMessage(message)) return false;
+      if (!open || isDestroyed(drawing) || !isMessage(message)) return false;
       if (senderId(message) === id) return true;
       if (message.type === "leave") {
         if (peers.delete(message.id)) {
@@ -236,7 +243,7 @@ export function createRoom(drawing: Drawing, options: RoomOptions): Room {
       return message.type === "edit" ? writeShapes(drawing, message.shapes) : true;
     },
     join() {
-      if (!open) return;
+      if (!open || isDestroyed(drawing)) return;
       forget();
       send({ type: "join", member: meNow() });
     },

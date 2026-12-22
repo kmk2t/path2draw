@@ -867,6 +867,7 @@ export function attachDrawingToStore(
   const warnAspect = (scene: Scene): void => {
     if (warnedAspect || fit !== "contain") return;
     const { width: shownWidth, height: shownHeight } = contentSize(canvas);
+    if (!(shownWidth > 0 && shownHeight > 0)) return;
     const expected = (shownWidth * scene.height) / scene.width;
     if (Math.abs(shownHeight - expected) <= Math.max(ASPECT_SLACK_PX, expected * ASPECT_SLACK)) {
       return;
@@ -1463,6 +1464,7 @@ export function attachDrawingToStore(
     frozenShapes: () => frozen,
     onFreeze: listenerOf(freezeListeners),
     canvas,
+    destroyed: () => destroyed,
     imageSource: (image) => images.get(image),
     onPaint(painter) {
       if (destroyed) return () => {};
