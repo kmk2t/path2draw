@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+- `textTool`, and `editTool` on a page that also has `textTool`: the place where you type stays in sight. When the keyboard of a phone would cover it, or a long line leaves the canvas, the canvas is shifted while the text field is open and goes back when it ends. The view of the drawing does not change, and `onChange` is not called for it.
+
 ## [0.0.12] - 2026-12-22
 
 ### Image shapes

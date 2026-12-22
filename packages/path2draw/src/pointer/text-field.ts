@@ -20,6 +20,24 @@ export interface TextFieldOptions {
   ended?(): void;
 }
 
+/**
+ * Keeps the caret of a field in sight. What it returns is called in place of `placeField`, and
+ * once more when the field is removed from the page.
+ */
+export type FollowCaret = (
+  env: ToolEnv,
+  options: TextFieldOptions,
+  field: HTMLTextAreaElement,
+  placeField: () => void,
+) => () => void;
+
+let followCaret: FollowCaret | undefined;
+
+/** `editTool` does not import what follows the caret, so that a page with it and without `textTool` stays small */
+export const followCaretsWith = (follow: FollowCaret): void => {
+  followCaret = follow;
+};
+
 const isEmpty = (value: string): boolean => value.trim() === "";
 
 export function textFieldLabel(owner: string, label: unknown, option = "label"): string {
@@ -46,7 +64,7 @@ export function openTextField(env: ToolEnv, options: TextFieldOptions): TextFiel
   let composing = false;
   let open = true;
 
-  const place = (): void => {
+  const placeField = (): void => {
     if (!open) return;
     const MIN_FONT_PX = 16;
     const [a, b, c, d, e, f] = multiply(toClient(), at);
@@ -69,6 +87,8 @@ export function openTextField(env: ToolEnv, options: TextFieldOptions): TextFiel
     ];
     field.style.transform = `matrix(${ta},${tb},${tc},${td},${e - origin.left},${f - origin.top})`;
   };
+
+  const place = followCaret?.(env, options, field, placeField) ?? placeField;
 
   const write = (): void => {
     const { store } = env;
@@ -109,6 +129,7 @@ export function openTextField(env: ToolEnv, options: TextFieldOptions): TextFiel
     removeEventListener("scroll", place, true);
     const hadFocus = document.activeElement === field;
     field.remove();
+    place();
     env.holdDraft?.([]);
     try {
       write();

@@ -739,8 +739,9 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       const across = to.x - from.x;
       const down = to.y - from.y;
       if (!(across > 0 && down > 0)) return;
-      const x = -from.x / across;
-      const y = -from.y / down;
+      const [whileTypingX, whileTypingY] = canvas.style.translate.split(" ").map(Number.parseFloat);
+      const x = (whileTypingX || 0) / box.width - from.x / across;
+      const y = (whileTypingY || 0) / box.height - from.y / down;
       const width = mountedDrawing.width / across;
       const height = mountedDrawing.height / down;
       const { style } = shadowCornersAndHintOfThePaper;
@@ -784,6 +785,11 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       }),
     );
     if (infinite) stage.dataset.p2dFit = "infinite";
+    else {
+      const shifts = new MutationObserver(followPaper);
+      shifts.observe(canvas, { attributeFilter: ["style"] });
+      stops.push(() => shifts.disconnect());
+    }
     canvas.hidden = false;
     followRoom();
 

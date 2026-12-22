@@ -45,8 +45,8 @@ Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`]
 | ------------------------------------------------------ | -------- | ----- |
 | `draw`, `penTool`, `eraserTool`                        | 68 kB    | 26 kB |
 | All seven tools                                        | 89 kB    | 34 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 222 kB   | 76 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 228 kB   | 78 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 224 kB   | 77 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 229 kB   | 79 kB |
 
 <!-- /generated:size-pages -->
 
@@ -58,7 +58,7 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | ------------------------------------------- | ----------------------------------------------- | ------- |
 | `lineTool`                                  | the pen and the eraser                          | +0.3 kB |
 | `polylineTool`                              | the pen and the eraser                          | +0.7 kB |
-| `textTool`                                  | the pen and the eraser                          | +1.4 kB |
+| `textTool`                                  | the pen and the eraser                          | +2.1 kB |
 | `imageShape`                                | the pen and the eraser                          | +1.2 kB |
 | `zoomGestures`                              | the pen and the eraser                          | +1.8 kB |
 | `createRoom` of `path2draw/room`            | the pen and the eraser                          | +2.9 kB |
@@ -67,4 +67,4 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 
 <!-- /generated:size-tools -->
 
-The app of `path2draw/ui` adds <!-- generated:size-app-added -->42 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so all ten are always in it.
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->43 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so all ten are always in it.

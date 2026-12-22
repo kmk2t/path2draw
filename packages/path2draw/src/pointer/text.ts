@@ -1,5 +1,6 @@
 import { isTextFamily, lineHeightOf, TEXT_FAMILIES } from "../core/text.ts";
 import type { TextToolOptions } from "../publicInterface.ts";
+import { keepCaretsInSight } from "./caret-in-view.ts";
 import { openTextField, type TextField, textFieldLabel } from "./text-field.ts";
 import { checkOptionalColor, checkOptionalPositive, defineTool, type Tool } from "./tool.ts";
 
@@ -13,6 +14,7 @@ export function textTool(options: TextToolOptions = {}): Tool {
   }
   const label = textFieldLabel("textTool", options.label);
   const { size = 20, family = "sans-serif" } = options;
+  keepCaretsInSight();
   let field: TextField | null = null;
   return defineTool(
     (press, env) => {
