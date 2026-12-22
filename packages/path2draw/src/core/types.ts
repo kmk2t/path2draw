@@ -50,6 +50,8 @@ export interface PathShape extends ShapeBase {
   d: string;
   text?: ShapeText;
   image?: ShapeImage;
+  /** The ids of its groups, from the outermost in. Never empty */
+  groups?: readonly string[];
 }
 
 /** Freehand. A flat array of x, y values. Converted to `d` with `strokeToPathData` when drawn. */
@@ -58,6 +60,7 @@ export interface StrokeShape extends ShapeBase {
   points: number[];
   /** Pressure per point. When present, there are `points.length / 2` values. */
   pressures?: number[];
+  groups?: undefined;
 }
 
 export type Shape = PathShape | StrokeShape;

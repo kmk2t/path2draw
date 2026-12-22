@@ -200,6 +200,21 @@ function checkImage(v: unknown, path: string, issues: Issue[]): void {
   }
 }
 
+const MAX_GROUPS = 32;
+
+function checkGroups(v: unknown, path: string, issues: Issue[]): void {
+  if (!Array.isArray(v)) {
+    pushIssue(issues, path, "invalid_type", "groups must be an array of ids");
+    return;
+  }
+  if (v.length < 1 || v.length > MAX_GROUPS) {
+    pushIssue(issues, path, "out_of_range", `1 to ${MAX_GROUPS} ids, or no groups`);
+  } else if (new Set(v).size < v.length) {
+    pushIssue(issues, path, "invalid_value", "an id is there twice");
+  }
+  for (const id of v) checkId(id, path, issues);
+}
+
 function checkShape(v: unknown, path: string, issues: Issue[], schema: number): void {
   if (!isObj(v)) {
     pushIssue(issues, path, "invalid_type", "a shape must be an object");
@@ -211,11 +226,13 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema: number): 
   checkStyle(v.style, join(path, "style"), issues);
   checkFlags(v, path, issues);
   if (v.type === "path") {
-    rejectUnknown(v, [...BASE_KEYS, "d", ...(schema > 1 ? ["text", "image"] : [])], path, issues);
+    const keysSinceSchema2 = schema > 1 ? ["text", "image", "groups"] : [];
+    rejectUnknown(v, [...BASE_KEYS, "d", ...keysSinceSchema2], path, issues);
     if (typeof v.d !== "string") {
       pushIssue(issues, join(path, "d"), "invalid_type", "d must be a string");
     }
     if (schema > 1 && v.text !== undefined) checkText(v.text, join(path, "text"), issues);
+    if (schema > 1 && v.groups !== undefined) checkGroups(v.groups, join(path, "groups"), issues);
     if (schema > 1 && v.image !== undefined) {
       checkImage(v.image, join(path, "image"), issues);
       if (v.text !== undefined) {

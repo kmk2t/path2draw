@@ -1,5 +1,6 @@
 import { formatNumber } from "./commands.ts";
 import { exportBox } from "./drawn-bounds.ts";
+import { groupsOf, pathsOf } from "./groups.ts";
 import { imageOf } from "./image.ts";
 import { IDENTITY } from "./matrix.ts";
 import { sortedShapes } from "./patch.ts";
@@ -34,6 +35,7 @@ export function shapeD(shape: Shape): string {
 /**
  * Renders `scene` to an SVG string (no DOM needed; within the SVG 1.1 feature set). The result is meant to look the same as canvas (`drawScene`):
  * - `globalAlpha` becomes `fill-opacity` / `stroke-opacity` (canvas applies it to fill and stroke separately; `opacity` would change how overlaps look)
+ * - Neighboring shapes of a group are in a `<g>` without attributes; a group that another shape lies between is several
  * - Stroke values are always written out (the default `miterLimit` is 10 in canvas and 4 in SVG)
  */
 export function renderToSVG(scene: Scene, options: RenderToSVGOptions = {}): string {
@@ -53,11 +55,21 @@ export function renderToSVG(scene: Scene, options: RenderToSVGOptions = {}): str
   if (scene.background !== undefined) {
     body += `<rect${at} width="${w}" height="${h}" fill="${escapeXml(scene.background)}"/>`;
   }
-  for (const shape of sortedShapes(scene)) {
+  const shapes = sortedShapes(scene);
+  const groups = groupsOf(shapes);
+  let open: string[] = [];
+  const goInto = (paths: string[]): void => {
+    const differs = open.findIndex((path, i) => path !== paths[i]);
+    const kept = differs < 0 ? open.length : differs;
+    body += "</g>".repeat(open.length - kept) + "<g>".repeat(paths.length - kept);
+    open = paths;
+  };
+  for (const shape of shapes) {
     const { fill, stroke, alpha } = resolveStyle(shape.style);
     const text = shape.type === "path" && shape.text;
     const image = imageOf(shape);
     if (shape.hidden || (!image && !fill && (text || !stroke))) continue;
+    goInto(pathsOf(shape).filter((path) => (groups.get(path)?.length ?? 0) > 1));
     const transform = shape.transform?.some((v, i) => v !== IDENTITY[i])
       ? ` transform="matrix(${shape.transform.map(n).join(" ")})"`
       : "";
@@ -96,5 +108,6 @@ export function renderToSVG(scene: Scene, options: RenderToSVGOptions = {}): str
     }
     body += `<path ${attrs}/>`;
   }
+  goInto([]);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${n(box.x)} ${n(box.y)} ${w} ${h}">${body}</svg>`;
 }

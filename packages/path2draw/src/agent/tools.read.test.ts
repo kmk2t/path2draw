@@ -144,6 +144,15 @@ describe("path2draw_read_drawing", () => {
     expect(state.visibleBounds).toEqual({ x: 0, y: 0, width: 30, height: 30 });
   });
 
+  it("gives the groups of a shape, the outermost first, and none for a shape in no group", () => {
+    drawing.update([
+      { id: "eye", d: RECT, style: stroke, groups: ["body", "eyes"] },
+      { id: "tree", d: RECT, style: stroke },
+    ]);
+    const { shapes } = read(drawing) as { shapes: { id: string; groups?: string[] }[] };
+    expect(shapes.map((shape) => shape.groups)).toEqual([["body", "eyes"], undefined]);
+  });
+
   it("gives the ids the person has selected, and whether there is something to undo or redo", () => {
     drawing.update([
       { id: "a", d: RECT, style: stroke },

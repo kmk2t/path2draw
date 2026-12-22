@@ -312,3 +312,49 @@ describe("characters XML 1.0 cannot hold", () => {
     );
   });
 });
+
+describe("the groups of renderToSVG", () => {
+  const outline = (shapes: Record<string, string>, more: Record<string, Partial<Shape>> = {}) => {
+    const entries = Object.entries(shapes).map(([id, path], i): [string, Shape] => [
+      id,
+      {
+        type: "path",
+        id,
+        z: `a${i + 1}`,
+        d: `M${i} 0`,
+        style: { strokeStyle: "#000" },
+        ...(path && { groups: path.split("/") }),
+        ...more[id],
+      } as Shape,
+    ]);
+    const svg = renderToSVG({
+      schema: 2,
+      width: 9,
+      height: 9,
+      shapes: Object.fromEntries(entries),
+    });
+    return svg.replace(/^<svg[^>]*>|<\/svg>$/g, "").replace(/<path d="M(\d)[^>]*>/g, "$1");
+  };
+
+  it("nests a <g> without attributes as the groups are", () => {
+    expect(
+      outline({ a: "body/eyeL", b: "body/eyeL", c: "body/eyeR", d: "body/eyeR", e: "body", f: "" }),
+    ).toBe("<g><g>01</g><g>23</g>4</g>5");
+  });
+
+  it("writes a group that another shape lies between as several", () => {
+    expect(outline({ a: "g", b: "", c: "g", d: "g" })).toBe("<g>0</g>1<g>23</g>");
+  });
+
+  it("keeps two groups with the same id in two places apart", () => {
+    expect(outline({ a: "body/eye", b: "body/eye", c: "eye", d: "eye" })).toBe(
+      "<g><g>01</g></g><g>23</g>",
+    );
+  });
+
+  it("has no <g> for a group with one shape, and none for a hidden shape", () => {
+    expect(outline({ a: "g", b: "", c: "h/i", d: "h" })).toBe("0" + "1" + "<g>23</g>");
+    expect(outline({ a: "g", b: "", c: "g" }, { b: { hidden: true } })).toBe("<g>02</g>");
+    expect(outline({ a: "g", b: "g" }, { a: { hidden: true }, b: { hidden: true } })).toBe("");
+  });
+});
