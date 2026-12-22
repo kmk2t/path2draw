@@ -57,13 +57,7 @@ export interface Editor extends EventTarget {
   /** The id of the current tool. */
   readonly tool: string;
   readonly points: PointEditing | undefined;
-  /**
-   * Whether a press adds a shape to the selection or takes it out, as with Shift. `undefined` when
-   * the current tool cannot. It goes back to `false` when nothing is selected, when the points of
-   * a shape show, and with another tool.
-   */
   readonly adding: boolean | undefined;
-  /** Sets `adding`. It does nothing with a tool that cannot add, or with nothing selected. */
   setAdding(adding: boolean): void;
   /** The current color. */
   readonly color: string;

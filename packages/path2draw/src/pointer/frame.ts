@@ -160,7 +160,6 @@ export const toolResizesWithTwoFingers = (tool: unknown): boolean =>
 
 type OverlayArguments = Parameters<NonNullable<ToolParts["overlay"]>>;
 
-/** A rectangle in the units of the context, dashed unless `dashed` is `false`. */
 export function strokeThinRect(
   ctx: OverlayArguments[0],
   unitsPerCssPx: number,
@@ -203,7 +202,6 @@ function strokeBox(
   ctx.restore();
 }
 
-/** A thin solid box around each of the shapes, just inside the frame around all of them. */
 export function strokeBoxAroundEach(
   ctx: OverlayArguments[0],
   shapes: readonly Shape[],

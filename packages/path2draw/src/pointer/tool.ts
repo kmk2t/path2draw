@@ -87,10 +87,6 @@ export interface ToolParts {
    * Escape that closes a dialog).
    */
   finish?(): boolean | undefined;
-  /**
-   * While `true`, a press adds a shape to the selection or takes it out, with no Shift held down,
-   * and a press on nothing leaves the selection as it is. Only a tool that can do this has it.
-   */
   adding?: boolean;
 }
 

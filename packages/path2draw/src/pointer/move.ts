@@ -263,8 +263,8 @@ function moveFunction(
       };
     }
     if (adding && wasSelected) {
-      // On release, so that a second finger that comes down to zoom takes nothing out
-      if (stays) return { end: toggle };
+      const toggleUnlessASecondFingerCancels: Drag = { end: toggle };
+      if (stays) return toggleUnlessASecondFingerCancels;
       toggle();
       return null;
     }
