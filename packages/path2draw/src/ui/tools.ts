@@ -226,7 +226,11 @@ export function edit(options: Partial<ToolDef> = {}): ToolDef {
     label: "edit",
     key: "a",
     group: "selection",
-    make: ({ reach, labels }) => editTool({ tolerance: reach, textLabel: labels?.text }),
+    make: ({ reach, labels }) => {
+      const makesEditToolKeepTheCaretInSight = textTool;
+      makesEditToolKeepTheCaretInSight();
+      return editTool({ tolerance: reach, textLabel: labels?.text });
+    },
     ...options,
   };
 }

@@ -1582,6 +1582,11 @@ export interface TextToolOptions {
  * at the zoom of the view, and grows with the words. Enter starts a new line; there is no
  * automatic wrapping. The middle of the first line is where the canvas was pressed.
  *
+ * While the field is open, the place where you type stays in sight: when the keyboard of a phone
+ * would cover it, or a long line leaves the canvas, the canvas is shifted (with the CSS properties
+ * `translate` and `clip-path`), and it goes back when the field ends. The view of the drawing does
+ * not change. The text field of `editTool` does the same on a page that has made a `textTool`.
+ *
  * The field ends on Escape (not while an input method is composing), when it loses the focus,
  * when the canvas is pressed again (that press only ends it), on {@link Drawing.finishTool}, when
  * {@link Drawing.tool} is set to another tool, and when the drawing is destroyed. Then the text is
