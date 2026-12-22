@@ -752,6 +752,14 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       style.height = ofTheCanvasDown(height);
       const right = x + width - 1;
       const bottom = y + height - 1;
+      const cutFromTheHint = (beyondTheRoom: number, side: number) =>
+        percent(Math.max(0, beyondTheRoom / side));
+      hint.style.inset = [
+        cutFromTheHint(-y, height),
+        cutFromTheHint(right, width),
+        cutFromTheHint(bottom, height),
+        cutFromTheHint(-x, width),
+      ].join(" ");
       const cutAtTheRoomOrKeepTheShadow = (beyondTheRoom: number, side: number, pixels: number) =>
         beyondTheRoom * pixels > AN_EDGE_THIS_FAR_OUT_IS_OUTSIDE_THE_ROOM_CSS_PX
           ? percent(beyondTheRoom / side)
