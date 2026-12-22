@@ -185,7 +185,15 @@ export function bindShortcuts(
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
     const onView = onTheView(target, origin);
     const arrow = plain && onView ? ARROWS[key] : undefined;
-    const pageKey = plain && !event.shiftKey && onView && PAGE_KEYS.has(key) && isInfinite(drawing);
+    const onThePageAroundTheEditor =
+      origin !== target && (origin === document.body || origin === document.documentElement);
+    const pageKey =
+      plain &&
+      !event.shiftKey &&
+      onView &&
+      !onThePageAroundTheEditor &&
+      PAGE_KEYS.has(key) &&
+      isInfinite(drawing);
     const finishes = plain && (key === "escape" || (key === "enter" && onView));
     if (finishes && drawing.finishTool()) {
       event.preventDefault();

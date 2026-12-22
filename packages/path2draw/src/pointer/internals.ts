@@ -31,6 +31,7 @@ export interface DrawingInternals {
   /** See {@link onFreeze}. */
   onFreeze(listener: () => void): () => void;
   readonly canvas: HTMLCanvasElement;
+  destroyed?(): boolean;
   onPaint(painter: Painter): () => void;
   imageSource?(image: ShapeImage): CanvasImageSource | undefined;
 }
@@ -89,6 +90,10 @@ export function onFreeze(drawing: Drawing, listener: () => void): () => void {
 
 export function imageSource(drawing: Drawing, image: ShapeImage): CanvasImageSource | undefined {
   return internals.get(drawing)?.imageSource?.(image);
+}
+
+export function isDestroyed(drawing: Drawing): boolean {
+  return internals.get(drawing)?.destroyed?.() ?? false;
 }
 
 export function canvasOf(drawing: Drawing): HTMLCanvasElement | undefined {

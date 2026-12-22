@@ -2299,7 +2299,8 @@ export interface DrawingAppOptions {
   insertImage?: boolean;
   /**
    * The keys. True (the default) hears them while the focus is in the app; `"window"` hears them
-   * on the whole page, for a page that is only the app; false binds none. The list of keys is in
+   * on the whole page, for a page that is only the app, but PageUp, PageDown and Home still
+   * scroll the page while the focus is not in the app; false binds none. The list of keys is in
    * the remarks of {@link DrawingAppOptions}.
    */
   shortcuts?: boolean | "window";
@@ -2796,14 +2797,16 @@ export interface Room {
    * Parse JSON before passing it to `receive`: the room checks the decoded value
    * (`room.receive(JSON.parse(text) as RoomMessage)`). If your `send` callback throws while
    * answering a join, the error propagates to the caller. A message with your own id changes
-   * nothing. After {@link Room.destroy} it does nothing.
+   * nothing. After {@link Room.destroy}, or once the drawing is destroyed, it takes
+   * nothing.
    *
    * @param message A message as the `send` of another room got it.
    * @returns `true` if the message was taken: an `"edit"` whose shapes were all written (or were
    * already as given), a `"join"`, a `"move"` or a `"leave"`, or a message with your own id.
    * `false` if `message` is not a message of a room (nothing changes then; a `member.editing`
    * that is not an object of shapes or `null` by id makes it one), if some shapes of an `"edit"`
-   * were skipped (the others are written), or after {@link Room.destroy}
+   * were skipped (the others are written), after {@link Room.destroy} or once the drawing is
+   * destroyed
    */
   receive(message: RoomMessage): boolean;
   /**
@@ -2891,8 +2894,8 @@ export interface Room {
  * - With a CRDT that merges the drawing for you, write your `"edit"` messages into it instead of
  *   passing them on, and give the room what the CRDT changed as an `"edit"` with no `member`.
  *
- * A drawing is in one room at a time. After `drawing.destroy()` the room does nothing more; call
- * {@link Room.destroy} first, so that the others hear that you left.
+ * A drawing is in one room at a time. After `drawing.destroy()` the room takes and sends nothing
+ * more, but {@link Room.destroy} still tells the others that you left.
  *
  * @param drawing The drawing to put in the room.
  * @param options Who you are, and where the messages go.

@@ -1,7 +1,8 @@
-import { describe, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 // colocation-ignore: PathStyle must stay the same type as the style of the scene format, which src/core defines
+import { fakeCanvas } from "../../testing/canvas.ts";
 import type { Style } from "../core/index.ts";
-import type { Drawing, PathStyle } from "./attach.ts";
+import { type Drawing, draw, type PathStyle } from "./attach.ts";
 import type { ShapeData } from "./index.ts";
 
 describe("PathStyle", () => {
@@ -27,5 +28,19 @@ describe("PathStyle", () => {
       expectTypeOf(widened).not.toExtend<PathStyle>();
     };
     expectTypeOf(check).toBeFunction();
+  });
+});
+
+describe("draw on a canvas that was taken out of the page", () => {
+  it("does not warn that it looks stretched when fit changes", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const canvas = fakeCanvas();
+    const drawing = draw(canvas, { width: 800, height: 600, fit: { width: 400 } });
+    Object.assign(canvas, { clientWidth: Number.NaN, clientHeight: Number.NaN });
+    drawing.changeCanvas({ fit: "contain" });
+    expect(warn).not.toHaveBeenCalled();
+    drawing.destroy();
+    warn.mockRestore();
+    vi.unstubAllGlobals();
   });
 });

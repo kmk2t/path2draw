@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import sample from "../../testing/fixtures/drawing-schema-1.json" with { type: "json" };
 import { sampleScene } from "../../testing/scene.ts";
-import { renderToSVG } from "./render-svg.ts";
+import { escapeXml, renderToSVG } from "./render-svg.ts";
 
 type Scene = Parameters<typeof renderToSVG>[0];
 type Shape = Scene["shapes"][string];
@@ -302,5 +302,13 @@ describe("renderToSVG of an image", () => {
       height: Number.POSITIVE_INFINITY,
     };
     expect(renderToSVG(scene)).toContain('viewBox="-116 34 72 62"');
+  });
+});
+
+describe("characters XML 1.0 cannot hold", () => {
+  it("leaves them out, and keeps the pairs of surrogates", () => {
+    expect(escapeXml("a\ufffeb\uffffc\ud800d\udc00e\u{1f600}f\ufffd")).toBe(
+      "abcde\u{1f600}f\ufffd",
+    );
   });
 });

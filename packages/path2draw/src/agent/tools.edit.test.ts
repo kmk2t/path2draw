@@ -596,3 +596,19 @@ describe("path2draw_edit_shapes: the writes reach onChange", () => {
     expect(seen).toEqual([["a"], ["a"]]);
   });
 });
+
+describe("path2draw_edit_shapes: add with only some of the style", () => {
+  it("takes the rest from the pen the person draws with", () => {
+    drawing.lineWidth = 7;
+    const out = edit(drawing, {
+      add: [{ id: "a", line: { x1: 0, y1: 0, x2: 10, y2: 10 }, style: { strokeStyle: "#c81e1e" } }],
+    });
+    expect(out.error).toBeUndefined();
+    expect(drawing.getByIds(["a"])[0]?.style).toEqual({
+      strokeStyle: "#c81e1e",
+      lineWidth: 7,
+      lineCap: "round",
+      lineJoin: "round",
+    });
+  });
+});

@@ -253,3 +253,19 @@ describe("the keys of the app", () => {
     expect(drawing.shapes).toHaveLength(0);
   });
 });
+
+describe("the focus after a press on the canvas", () => {
+  it("moves the selected shape with the arrows after a button of the app had the focus", async () => {
+    const { canvas, drawing, app, root } = setup();
+    dragOn(canvas, LINE);
+    app.tool = "move";
+    const [id] = idsOf(drawing) as [string];
+    drawing.select([]);
+    const tool = root.querySelector<HTMLInputElement>(".p2d-toolbar input") as HTMLInputElement;
+    tool.focus();
+    dragOn(canvas, [LINE[0]!]);
+    expect(drawing.selection.ids).toEqual([id]);
+    await userEvent.keyboard("{ArrowRight}");
+    expect(drawing.getByIds([id])[0]?.transform?.[4]).toBe(1);
+  });
+});

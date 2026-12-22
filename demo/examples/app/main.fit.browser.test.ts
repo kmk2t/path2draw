@@ -724,3 +724,31 @@ describe("mountDrawingApp with fit", () => {
     });
   });
 });
+
+describe("the hint of a paper larger than the screen", () => {
+  it("is in the middle of what shows of the paper, all of it on a phone", async () => {
+    const container = document.createElement("div");
+    container.style.cssText = "position:fixed;left:0;top:0;width:390px;height:844px";
+    document.body.append(container);
+    later(() => container.remove());
+    const app = mountDrawingApp(container, {
+      width: 2000,
+      height: 3000,
+      scrollBeyond: { width: 800, height: 1000 },
+    });
+    later(() => app.destroy());
+    const canvas = container.querySelector<HTMLCanvasElement>(".p2d-app-canvas")!;
+    const hint = container.querySelector<HTMLElement>(".p2d-app-hint")!;
+    await eventually(() => {
+      const view = canvas.getBoundingClientRect();
+      const text = document.createRange();
+      text.selectNodeContents(hint);
+      const box = text.getBoundingClientRect();
+      expect(box.width).toBeGreaterThan(0);
+      expect(box.left).toBeGreaterThanOrEqual(view.left);
+      expect(box.right).toBeLessThanOrEqual(view.right);
+      expect(box.top).toBeGreaterThanOrEqual(view.top);
+      expect(box.bottom).toBeLessThanOrEqual(view.bottom);
+    });
+  });
+});
