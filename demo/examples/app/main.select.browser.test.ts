@@ -319,3 +319,77 @@ describe("two fingers with the select tool", () => {
     expect(t.shape("r").transform?.[0]).toBeGreaterThan(1.2);
   });
 });
+
+describe.each(["mouse", "touch"] as const)("the select tool on groups with a %s", (who) => {
+  const inGroups = (...groups: string[]) => ({ groups });
+  const character = [
+    { ...curve, ...inGroups("body", "eye") },
+    { ...second, ...inGroups("body", "eye") },
+    { ...third, ...inGroups("body") },
+    fourth,
+  ];
+
+  it("goes in by double presses: the whole, the group inside, the line, its points", () => {
+    const t = selectApp(character, {}, who);
+    t.press(MIDDLE_OF_CURVE);
+    expect([t.selected(), t.stage()]).toEqual([["a", "b", "c"], "whole"]);
+    t.pressSoonAfter(MIDDLE_OF_CURVE);
+    expect([t.selected(), t.stage()]).toEqual([["a", "b"], "whole"]);
+    t.pressTwice(MIDDLE_OF_CURVE);
+    expect([t.selected(), t.stage()]).toEqual([["a"], "whole"]);
+    t.pressTwice(MIDDLE_OF_CURVE);
+    expect([t.selected(), t.stage()]).toEqual([["a"], "points"]);
+    expect(t.shape("a").d).toBe(CURVE);
+    t.press(ON_SECOND);
+    expect([t.selected(), t.stage()]).toEqual([["b"], "whole"]);
+    expect(t.shape("a")).toMatchObject({ d: CURVE });
+    expect(["a", "b", "c", "e"].map(t.movedBy)).toEqual(Array(4).fill([0, 0]));
+  });
+
+  it("goes in when the other shapes of the group are hidden", () => {
+    const t = selectApp(
+      [character[0] ?? curve, { ...third, groups: ["body"], hidden: true }],
+      {},
+      who,
+    );
+    t.press(MIDDLE_OF_CURVE);
+    expect([t.selected(), t.stage()]).toEqual([["a"], "whole"]);
+    t.pressSoonAfter(MIDDLE_OF_CURVE);
+    expect([t.selected(), t.stage()]).toEqual([["a"], "points"]);
+  });
+
+  it("moves the whole group, with a locked shape of it", () => {
+    const t = selectApp(
+      character.map((shape) => (shape.id === "c" ? { ...shape, locked: true } : shape)),
+      {},
+      who,
+    );
+    t.drag(MIDDLE_OF_CURVE, [240, 130]);
+    expect(t.selected()).toEqual(["a", "b"]);
+    expect(["a", "b", "c", "e"].map(t.movedBy)).toEqual([
+      [20, 30],
+      [20, 30],
+      [20, 30],
+      [0, 0],
+    ]);
+  });
+});
+
+describe("two fingers on a group with the select tool", () => {
+  it("resize it with its hidden shape", () => {
+    const groups = ["body"];
+    const t = selectApp(
+      [
+        { id: "a", d: "M100 100H500V400H100Z", style: FILLED, groups },
+        { id: "b", d: "M200 200H300V300H200Z", style: FILLED, groups, hidden: true },
+      ],
+      {},
+      "touch",
+    );
+    t.press([300, 250]);
+    t.pinch([[250, 250]], [350, 250], 30);
+    const [a, b] = ["a", "b"].map((id) => t.shape(id).transform);
+    expect(a?.[0]).toBeGreaterThan(1.1);
+    expect(b).toEqual(a);
+  });
+});

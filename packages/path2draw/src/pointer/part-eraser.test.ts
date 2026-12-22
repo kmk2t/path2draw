@@ -157,3 +157,20 @@ describe("partEraserTool and shapes it may not touch", () => {
     expect(store.steps).toEqual([]);
   });
 });
+
+describe("the part eraser on a line of a group", () => {
+  it("leaves the pieces in the group of the line", () => {
+    const groups = ["body", "eye"];
+    const store = fakeStore([
+      { type: "path", id: "a", z: "a", d: "M10 10L90 10", style: LINE, groups },
+      { type: "path", id: "b", z: "b", d: "M10 90L90 90", style: LINE, groups },
+    ]);
+    const hit = { test: (shape: Shape) => shape.id === "a", pick: () => undefined };
+    toolOn(partEraserTool({ radius: 4 }), store, { hit })
+      .press(sample(50, 10))
+      ?.end?.(sample(50, 10));
+    const shapes = Object.values(store.getScene().shapes);
+    expect(shapes).toHaveLength(3);
+    for (const shape of shapes) expect(shape).toMatchObject({ groups });
+  });
+});

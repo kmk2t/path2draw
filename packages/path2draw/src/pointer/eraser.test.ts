@@ -131,3 +131,20 @@ describe("eraserTool options", () => {
     expectTypeOf(eraserTool).toBeCallableWith();
   });
 });
+
+describe("eraserTool on a line of a group", () => {
+  it("removes that line only", () => {
+    const line = (id: string): Shape => ({
+      type: "path",
+      id,
+      z: id,
+      d: "M10 10L50 50",
+      style: { strokeStyle: "#000", lineWidth: 2 },
+      groups: ["body"],
+    });
+    const store = fakeStore([line("a"), line("b")]);
+    const hit = { test: (shape: Shape) => shape.id === "a", pick: () => undefined };
+    toolOn(eraserTool(), store, { hit }).press(sample(10, 10))?.end?.(sample(10, 10));
+    expect(store.getScene().shapes).toEqual({ b: line("b") });
+  });
+});

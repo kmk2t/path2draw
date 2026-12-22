@@ -8,6 +8,7 @@ import {
   selectedShapesIn,
   selectionBoxOfShapes,
   smallestFactor,
+  thoseAlong,
   toolResizesWithTwoFingers,
   writeExisting,
 } from "./frame.ts";
@@ -39,6 +40,7 @@ interface Resize {
   around: Point;
   smallest: number;
   patches: Patch[];
+  along: readonly ShapeId[];
 }
 
 const WHEEL_LINE_PX = 16;
@@ -93,8 +95,10 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
         const [p, q] = [inDrawing(a), inDrawing(b)];
         if (!box || !frameContains(box, p.x, p.y) || !frameContains(box, q.x, q.y)) return null;
         env.select?.(shapes.map((shape) => shape.id));
+        const along = thoseAlong(env.store.getScene(), shapes);
         return {
-          shapes,
+          shapes: [...shapes, ...along],
+          along: along.map((shape) => shape.id),
           distance,
           around: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 },
           smallest: smallestFactor(box, unitsPerCssPx),
@@ -182,7 +186,7 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
               id,
               props: { transform: scaledAround(transform ?? IDENTITY, factor, around.x, around.y) },
             }));
-            env.setDraft(resize.patches);
+            env.setDraft(resize.patches, resize.along);
           } else {
             drawing.changeCanvas({
               ...(distance > 0 &&

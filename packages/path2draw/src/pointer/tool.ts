@@ -13,15 +13,18 @@ export interface ToolEnv {
   hit: HitTester;
   /**
    * Shows patches on top of the scene without writing them. Pass `[]` to clear.
-   * The draft is cleared when the drag ends or is cancelled.
+   * The draft is cleared when the drag ends or is cancelled. A patch of a hidden or locked shape
+   * is left out, unless `along` has its id: it goes along with its group.
    */
-  setDraft(patches: readonly Patch[]): void;
+  setDraft(patches: readonly Patch[], along?: readonly ShapeId[]): void;
   /**
    * Whether a tool may change the shape now. Under `draw` it is false for a hidden, a locked and a
    * frozen shape (`freezeShapes` of `internals.ts`). Without it, a tool takes a shape that is
    * neither hidden nor locked.
    */
   touchable?(shape: Shape): boolean;
+  /** Whether the shape is frozen (`freezeShapes` of `internals.ts`), hidden and locked ones too. Without it, none is */
+  held?(shape: Shape): boolean;
   /**
    * Called by `moveTool` and `editTool` with the ids the selection is to have: the picked shape,
    * the shapes a box touched, or none. Under `draw` it is `drawing.select`. Use it when you call a
@@ -88,6 +91,8 @@ export interface ToolParts {
    */
   finish?(): boolean | undefined;
   adding?: boolean;
+  /** The last press, for a tool that acts on the second of two in the same place */
+  firstPress?: PointerSample | undefined;
 }
 
 export const MAX_COLOR_LENGTH = 200;

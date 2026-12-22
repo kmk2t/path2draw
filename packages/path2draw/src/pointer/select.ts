@@ -108,8 +108,8 @@ export function selectTool(options: {
     press = whole,
     undo?: () => void,
   ): Drag | null => {
-    firstPress = first.event.shiftKey || whole.adding ? undefined : first;
     const drag = press(first, env);
+    firstPress = press.firstPress;
     return (
       drag &&
       startingLate(
@@ -153,6 +153,7 @@ export function selectTool(options: {
     (press, env) => {
       const before = firstPress;
       firstPress = undefined;
+      whole.firstPress = before;
       if (field) {
         field.end();
         return null;
