@@ -64,7 +64,6 @@ async function call(name: string, input?: unknown): Promise<Record<string, unkno
 }
 
 button("add").addEventListener("click", async () => {
-  // the walls, roof and door are one group, a new one for each house: a person moves it as one
   const groups = [`house-${++houses}`];
   const add = [...HOUSE.map((part) => ({ ...part, groups })), SUN];
   const out = await call("path2draw_edit_shapes", { add });

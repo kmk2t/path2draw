@@ -3209,11 +3209,12 @@ export interface DrawingTools {
  *   shape to add is SVG path data, a `rect`, an `ellipse`, a `line` or a `polyline`, drawn in the
  *   color, fill and line width of the next shape unless it has a `style`; a shape to change takes
  *   a new form or `style`, `moveBy` or `transform`, a place in the stack (`above`, `below`),
- *   `hidden` and `locked`. Both take `groups` ({@link ShapeData.groups}; `[]` takes a shape out
- *   of all): an agent that draws a picture with several shapes gives them one group, and the
+ *   `hidden` and `locked`. A shape to add and a shape to change both take `groups`
+ *   ({@link ShapeData.groups}; `[]` takes a shape out of all): an agent that draws a picture with several shapes gives them one group, and the
  *   person can then move them as one. `change` and `remove` take the ids of shapes only, not of
  *   groups; removing all of a group that can be selected removes its hidden and locked shapes
- *   too, as {@link Drawing.remove} does. Everything is checked first: if one item is wrong, nothing is
+ *   too, as {@link Drawing.remove} does, with the groups as `add` and `change` of the same call
+ *   leave them. Everything is checked first: if one item is wrong, nothing is
  *   written, and the result is `{ error, issues }` whose `path`s name the item (`add[2].path`,
  *   with the `offset` for path data). It gives the ids it wrote, the number of undo steps the
  *   call made (0 to 2: the add and change are one step, the remove another), and the new state

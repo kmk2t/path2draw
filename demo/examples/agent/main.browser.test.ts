@@ -114,7 +114,6 @@ describe("the page agent", () => {
     await eventually(() => expect($<HTMLTextAreaElement>("#result").value).toContain('"added"'));
     await frames();
     const { shapes } = await call<State>("path2draw_read_drawing");
-    // the pen's line, the house in one group, and the sun
     expect(shapes.map((shape) => shape.groups)).toEqual([
       undefined,
       ["house-1"],

@@ -365,8 +365,7 @@ function readStyle(item: Input, at: string, issues: Issues): PathStyle | undefin
   return toObject(item.style, join(at, "style"), issues) as PathStyle | undefined;
 }
 
-// the form and the number of the ids are checked by drawing.update, as those of style are
-function readGroups(item: Input, at: string, issues: Issues): readonly string[] | undefined {
+function readGroupStrings(item: Input, at: string, issues: Issues): readonly string[] | undefined {
   const { groups } = item;
   if (groups === undefined) return undefined;
   if (Array.isArray(groups) && groups.every((id) => typeof id === "string")) return groups;
@@ -490,7 +489,7 @@ function planAdd(
     const given = readStyle(item, at, issues);
     const fillOnly = given?.fillStyle !== undefined && given.strokeStyle === undefined;
     const style = fillOnly ? given : { ...defaultStyle(drawing), ...given };
-    const groups = readGroups(item, at, issues);
+    const groups = readGroupStrings(item, at, issues);
     for (const group of groups ?? []) groupIds.add(group);
     const z = readStack(item, at, issues, placed);
     if (id === undefined || d === undefined) return;
@@ -549,7 +548,7 @@ function planChange(
       const matrix = readMatrix(item.transform, join(at, "transform"), issues);
       if (matrix) update.transform = matrix;
     }
-    const groups = readGroups(item, at, issues);
+    const groups = readGroupStrings(item, at, issues);
     if (groups) update.groups = groups;
     const z = readStack(item, at, issues, placed);
     if (z) update.z = z;

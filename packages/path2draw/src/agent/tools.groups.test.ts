@@ -25,7 +25,6 @@ const square = (id: string, more: object = {}) => ({
   style: { fillStyle: "#123" },
   ...more,
 });
-/** The five parts, all in the group "cat", in one call. */
 const CAT = { add: PARTS.map((id) => square(id, { groups: ["cat"] })) };
 
 let drawing: Drawing;
@@ -53,7 +52,6 @@ describe("path2draw_edit_shapes: groups", () => {
 
   it("makes a group that one press of moveTool selects whole", () => {
     edit(CAT);
-    // side by side, 40 apart
     edit({ change: PARTS.map((id, i) => ({ id, moveBy: { dx: i * 40, dy: 0 } })) });
     mouseOn(canvas).press(95, 15);
     expect(drawing.selection.ids).toEqual(PARTS);
