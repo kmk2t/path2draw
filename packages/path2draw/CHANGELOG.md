@@ -10,6 +10,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 - `path2draw/ui`: after you press on the canvas, the arrow keys move the selected shapes again, also when a button of the app had the focus.
 - `path2draw/ui`: the hint of an empty drawing stays in the middle of the part of the paper that shows, so a paper larger than a phone screen no longer cuts it off.
+- `path2draw/agent`: a shape that `path2draw_edit_shapes` adds with only some of `style` takes the rest from the pen the person draws with (a `strokeStyle` alone is no longer a line 1 unit wide). A style with a `fillStyle` and no `strokeStyle` is still a fill with no line.
 
 ## [0.0.12] - 2026-12-22
 
