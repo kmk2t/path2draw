@@ -2299,7 +2299,8 @@ export interface DrawingAppOptions {
   insertImage?: boolean;
   /**
    * The keys. True (the default) hears them while the focus is in the app; `"window"` hears them
-   * on the whole page, for a page that is only the app; false binds none. The list of keys is in
+   * on the whole page, for a page that is only the app, but PageUp, PageDown and Home still
+   * scroll the page while the focus is not in the app; false binds none. The list of keys is in
    * the remarks of {@link DrawingAppOptions}.
    */
   shortcuts?: boolean | "window";
@@ -2893,8 +2894,8 @@ export interface Room {
  * - With a CRDT that merges the drawing for you, write your `"edit"` messages into it instead of
  *   passing them on, and give the room what the CRDT changed as an `"edit"` with no `member`.
  *
- * A drawing is in one room at a time. After `drawing.destroy()` the room does nothing more; call
- * {@link Room.destroy} first, so that the others hear that you left.
+ * A drawing is in one room at a time. After `drawing.destroy()` the room takes and sends nothing
+ * more, but {@link Room.destroy} still tells the others that you left.
  *
  * @param drawing The drawing to put in the room.
  * @param options Who you are, and where the messages go.

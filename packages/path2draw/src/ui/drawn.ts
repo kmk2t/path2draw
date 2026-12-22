@@ -12,7 +12,12 @@ export interface Box {
   readonly height: number;
 }
 
+const boxes = new WeakMap<readonly ShapeData[], Box>();
+
+/** The box around what `shapes` draw. `drawing.shapes` is the same list until a shape changes. */
 export function drawnBox(shapes: readonly ShapeData[]): Box {
+  const kept = boxes.get(shapes);
+  if (kept) return kept;
   const scene = {
     schema: 2 as const,
     width: Number.POSITIVE_INFINITY,
@@ -20,7 +25,9 @@ export function drawnBox(shapes: readonly ShapeData[]): Box {
     shapes: {} as Record<string, ReturnType<typeof shapeFromData>>,
   };
   for (const shape of shapes) scene.shapes[shape.id] = shapeFromData(shape);
-  return exportBox(scene);
+  const box = exportBox(scene);
+  boxes.set(shapes, box);
+  return box;
 }
 
 /** A shape as the canvas shows it: its path data with its transform applied (2 decimals) */
