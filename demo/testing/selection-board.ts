@@ -95,16 +95,18 @@ export function dashedFrameAround(b: Board, box: Box, color = bluish): boolean {
 
 export interface Overlay {
   frames: number[];
+  boxes: number[];
   handles: { size: number; lineWidth: number }[];
 }
 
 export function recordOverlay(b: Board): Overlay {
   const ctx = b.canvas.getContext("2d") as CanvasRenderingContext2D;
   const cssPx = (units: number) => units * ctx.getTransform().a;
-  const overlay: Overlay = { frames: [], handles: [] };
+  const overlay: Overlay = { frames: [], boxes: [], handles: [] };
   const { strokeRect, rect } = ctx;
   ctx.strokeRect = function (...args) {
-    overlay.frames.push(cssPx(this.lineWidth));
+    const { frames, boxes } = overlay;
+    (this.getLineDash().length > 0 ? frames : boxes).push(cssPx(this.lineWidth));
     return strokeRect.apply(this, args);
   };
   ctx.rect = function (...args) {

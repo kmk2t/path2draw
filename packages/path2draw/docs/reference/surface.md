@@ -110,6 +110,7 @@ path2draw/ui:ExportedFile.blob property readonly: Blob
 path2draw/ui:ExportedFile.fileName property readonly: string
 path2draw/ui:ExportedFile.format property readonly: "svg" | "png"
 path2draw/ui:Labels interface
+path2draw/ui:Labels.addToSelection property readonly: string
 path2draw/ui:Labels.apply property readonly: string
 path2draw/ui:Labels.black property readonly: string
 path2draw/ui:Labels.blue property readonly: string

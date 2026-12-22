@@ -454,8 +454,10 @@ selection, and moves nothing. One shape that is selected alone moves with any dr
 The `transform` of a shape in [`Drawing.shapes`](#drawingshapes) tells where it is now; while the shapes are
 dragged, only [`Drawing.selection`](#drawingselection) has them where they are drawn (see
 [`ShapeSelection`](#shapeselection)). The selection has a dashed frame around it: around the one shape, or
-one frame, with its sides along the axes, around all of the selected shapes. A drag moves every
-selected shape by the same amount.
+one frame, with its sides along the axes, around all of the selected shapes. While several are
+selected, each of them also has a thin solid box of its own in the color of the frame, so that a
+shape between them that is not selected can be told apart. A drag moves every selected shape by
+the same amount.
 
 The frame has a square handle at each corner. Dragging one resizes the selected shapes together
 with the opposite corner in place, keeping their proportions; the line widths grow and shrink
@@ -1610,7 +1612,7 @@ What `moveTool` takes.
 
 | Member | Type | |
 | --- | --- | --- |
-| `frame?` | `string \| false` | The color of the dashed frame the tool draws around the selection (a CSS color), or `false` for no frame, when you show the selection yourself. Unlike `editTool`'s `color` (which also colors the point handles and cannot be turned off), `frame` controls only the selection outline. Default `"#2563eb"` |
+| `frame?` | `string \| false` | The color of the dashed frame the tool draws around the selection, and of the box around each shape while several are selected (a CSS color), or `false` for neither, when you show the selection yourself. Unlike `editTool`'s `color` (which also colors the point handles and cannot be turned off), `frame` controls only the selection outline. Default `"#2563eb"` |
 | `resize?` | `boolean` | `false` leaves out the handles at the corners of the selection that resize it, and the two-finger resize of `zoomGestures`. Default `true` |
 | `tolerance?` | `number \| ((event: PointerEvent) => number)` | How far from a shape still counts as a hit (drawing units). A function gets the pointer event of the press (`pointerType`, `pressure`), so it can make the range larger for touch. Default 4 |
 

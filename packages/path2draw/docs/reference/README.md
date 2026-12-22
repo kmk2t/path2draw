@@ -37,7 +37,7 @@ Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`]
 
 ## Size
 
-`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 34 kB (84 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent`).
+`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 34 kB (35 kB for the page with all seven tools, 84 kB for a page of `path2draw/ui`, 33 kB for a page of `path2draw/agent`).
 
 <!-- generated:size-pages -->
 
@@ -45,8 +45,8 @@ Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`]
 | ------------------------------------------------------ | -------- | ----- |
 | `draw`, `penTool`, `eraserTool`                        | 68 kB    | 26 kB |
 | All seven tools                                        | 89 kB    | 34 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 231 kB   | 80 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 237 kB   | 82 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 233 kB   | 80 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 239 kB   | 82 kB |
 
 <!-- /generated:size-pages -->
 

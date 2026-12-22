@@ -201,7 +201,7 @@ describe("moveTool: several shapes selected", () => {
     expect(b.changes()).toBe(changes);
   });
 
-  it("one dashed frame goes around all of them, with a handle at each corner", () => {
+  it("one dashed frame goes around all of them, with a handle at each corner, and a box around each", () => {
     const { b, a, bb } = setup(400);
     b.drawing.select([a, bb]);
     const box: Box = { left: 100, top: 100, right: 400, bottom: 200 };
@@ -210,6 +210,7 @@ describe("moveTool: several shapes selected", () => {
     const recorded = recordOverlay(b);
     b.drawing.redraw();
     expect(recorded.frames).toHaveLength(1);
+    expect(recorded.boxes).toHaveLength(2);
     expect(recorded.handles).toHaveLength(4);
   });
 

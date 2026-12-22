@@ -326,6 +326,15 @@
     white-space: nowrap;
   }
 
+  .p2d-selection > .p2d-button[hidden] {
+    display: none;
+  }
+
+  .p2d-selection > .p2d-button[aria-pressed="true"] {
+    border-color: var(--_p2d-accent);
+    background: color-mix(in srgb, var(--_p2d-accent) 22%, var(--_p2d-surface));
+  }
+
   .p2d-button:has(.p2d-caret) {
     grid-auto-flow: column;
     gap: 1px;
@@ -2121,7 +2130,7 @@
     }
 
     :is(.p2d-paint-button, .p2d-export > .p2d-button, .p2d-app-toggle)[aria-expanded="true"],
-    :is(.p2d-lock, .p2d-edit-points)[aria-pressed="true"] {
+    :is(.p2d-lock, .p2d-edit-points, .p2d-selection > .p2d-button)[aria-pressed="true"] {
       border-color: Highlight;
       outline: 2px solid Highlight;
     }
@@ -2142,7 +2151,7 @@
 
     .p2d-tool-more[aria-expanded="true"],
     :is(.p2d-paint-button, .p2d-export > .p2d-button)[aria-expanded="true"],
-    :is(.p2d-lock, .p2d-edit-points)[aria-pressed="true"],
+    :is(.p2d-lock, .p2d-edit-points, .p2d-selection > .p2d-button)[aria-pressed="true"],
     .p2d-target[aria-checked="true"],
     .p2d-layer-row[aria-current="true"] {
       background: var(--_p2d-surface);

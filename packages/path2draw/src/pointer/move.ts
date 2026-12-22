@@ -12,8 +12,9 @@ import {
   selectedShapesIn,
   selectionBoxOfShapes,
   smallestFactor,
-  strokeDashedRect,
+  strokeBoxAroundEach,
   strokeFrameAroundSelection,
+  strokeThinRect,
   writeExisting,
 } from "./frame.ts";
 import { touchable } from "./hit.ts";
@@ -90,12 +91,15 @@ export function moveTool(options: MoveToolOptions = {}): Tool {
   const color = frame || DEFAULT_SELECTION_COLOR;
   let marquee: Marquee | undefined;
   const parts: ToolParts = {
+    adding: false,
     overlay(ctx, scene, env) {
       const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
       if (marquee) {
         const [a, b] = marquee;
-        strokeDashedRect(ctx, unitsPerCssPx, color, a.x, a.y, b.x - a.x, b.y - a.y);
+        strokeThinRect(ctx, unitsPerCssPx, color, a.x, a.y, b.x - a.x, b.y - a.y);
       }
+      const shapes = selectedShapesIn(scene, env);
+      if (frame && shapes.length > 1) strokeBoxAroundEach(ctx, shapes, unitsPerCssPx, frame);
       const box = strokeFrameAroundSelection(ctx, scene, env, frame);
       const handles = resize && cornerHandlesOf(box, unitsPerCssPx);
       if (!handles) return;
@@ -112,9 +116,14 @@ export function moveTool(options: MoveToolOptions = {}): Tool {
       ctx.restore();
     },
   };
-  const tool = moveFunction(options, resize, (box) => {
-    marquee = box;
-  });
+  const tool: ToolFunction & ToolParts = moveFunction(
+    options,
+    resize,
+    (box) => {
+      marquee = box;
+    },
+    () => !!tool.adding,
+  );
   return defineTool(tool, resize ? resizesWithTwoFingers(parts) : parts);
 }
 
@@ -185,8 +194,13 @@ function transformDrag(
   };
 }
 
-function marqueeDrag(first: PointerSample, env: ToolEnv, show: (marquee?: Marquee) => void): Drag {
-  const adding = first.event.shiftKey;
+function marqueeDrag(
+  first: PointerSample,
+  env: ToolEnv,
+  show: (marquee?: Marquee) => void,
+  staysAdding: boolean,
+): Drag {
+  const adding = staysAdding || first.event.shiftKey;
   const before = adding ? selectedShapesIn(env.store.getScene(), env).map((s) => s.id) : [];
   if (!adding) env.select?.([]);
   const to = (last?: PointerSample): void => {
@@ -202,7 +216,9 @@ function marqueeDrag(first: PointerSample, env: ToolEnv, show: (marquee?: Marque
       env.select?.(
         dragged(first, sample, env)
           ? [...before, ...touchedBy(env.store.getScene(), [first, sample])]
-          : [],
+          : staysAdding
+            ? before
+            : [],
       );
     },
     cancel() {
@@ -215,10 +231,12 @@ function moveFunction(
   options: MoveToolOptions,
   resize: boolean,
   show: (marquee?: Marquee) => void,
+  staysAdding: () => boolean,
 ): ToolFunction {
   return (first, env) => {
     const resizing = resize ? resizeDrag(first, env) : null;
-    if (resizing) return resizing;
+    const stays = staysAdding();
+    if (resizing && !stays) return resizing;
     const { store, hit } = env;
     const tolerance =
       typeof options.tolerance === "function"
@@ -226,25 +244,52 @@ function moveFunction(
         : (options.tolerance ?? 4);
     const scene = store.getScene();
     const picked = hit.pick(scene, first.x, first.y, tolerance);
-    if (!picked) return marqueeDrag(first, env, show);
+    if (!picked) return resizing ?? marqueeDrag(first, env, show, stays);
 
     const selected = selectedShapesIn(scene, env);
     const others = selected.filter((shape) => shape.id !== picked.id);
     const wasSelected = others.length < selected.length;
-    const shift = first.event.shiftKey;
-    const aloneOnRelease = !shift && wasSelected && selected.length > 1;
-    if (shift && wasSelected) {
-      env.select?.(others.map((shape) => shape.id));
+    const adding = stays || first.event.shiftKey;
+    const select = (shapes: readonly Shape[]) => env.select?.(shapes.map((shape) => shape.id));
+    const toggle = () => select(wasSelected ? others : [...selected, picked]);
+    if (resizing) {
+      return {
+        ...resizing,
+        end(sample) {
+          if (dragged(first, sample, env)) return resizing.end?.(sample);
+          resizing.cancel?.();
+          toggle();
+        },
+      };
+    }
+    if (adding && wasSelected && !stays) {
+      toggle();
       return null;
     }
-    const moving = aloneOnRelease ? selected : shift ? [...selected, picked] : [picked];
-    if (!aloneOnRelease) env.select?.(moving.map((shape) => shape.id));
-    return transformDrag(
+    const withoutDrag = !wasSelected
+      ? undefined
+      : stays
+        ? toggle
+        : selected.length > 1
+          ? () => select([picked])
+          : undefined;
+    const moving = withoutDrag ? selected : adding ? [...selected, picked] : [picked];
+    if (!withoutDrag) select(moving);
+    const drag = transformDrag(
       env,
       first,
       moving,
       ([a, b, c, d, e, f], p) => [a, b, c, d, e + p.x - first.x, f + p.y - first.y],
-      aloneOnRelease ? () => env.select?.([picked.id]) : undefined,
+      withoutDrag,
     );
+    return stays
+      ? {
+          ...drag,
+          cancel() {
+            drag.cancel?.();
+            select(selected);
+          },
+        }
+      : drag;
   };
 }

@@ -160,8 +160,7 @@ export const toolResizesWithTwoFingers = (tool: unknown): boolean =>
 
 type OverlayArguments = Parameters<NonNullable<ToolParts["overlay"]>>;
 
-/** A dashed rectangle in the units of the context, such as the box of a drag that selects. */
-export function strokeDashedRect(
+export function strokeThinRect(
   ctx: OverlayArguments[0],
   unitsPerCssPx: number,
   color: string,
@@ -169,14 +168,50 @@ export function strokeDashedRect(
   y: number,
   width: number,
   height: number,
+  dashed = true,
 ): void {
   const dash = FRAME_DASH_CSS_PX * unitsPerCssPx;
   ctx.save();
   ctx.strokeStyle = color;
   ctx.lineWidth = FRAME_LINE_WIDTH_CSS_PX * unitsPerCssPx;
-  ctx.setLineDash([dash, dash]);
+  ctx.setLineDash(dashed ? [dash, dash] : []);
   ctx.strokeRect(x, y, width, height);
   ctx.restore();
+}
+
+function strokeBox(
+  ctx: OverlayArguments[0],
+  unitsPerCssPx: number,
+  color: string,
+  box: SelectionBox,
+  gap: number,
+  dashed?: boolean,
+): void {
+  ctx.save();
+  ctx.transform(...box.matrix);
+  strokeThinRect(
+    ctx,
+    unitsPerCssPx / box.scale,
+    color,
+    box.minX - gap,
+    box.minY - gap,
+    box.maxX - box.minX + gap * 2,
+    box.maxY - box.minY + gap * 2,
+    dashed,
+  );
+  ctx.restore();
+}
+
+export function strokeBoxAroundEach(
+  ctx: OverlayArguments[0],
+  shapes: readonly Shape[],
+  unitsPerCssPx: number,
+  color: string,
+): void {
+  for (const shape of shapes) {
+    const box = selectionBoxOf(shape, unitsPerCssPx);
+    if (box) strokeBox(ctx, unitsPerCssPx, color, box, box.gap / 4, false);
+  }
 }
 
 export function strokeFrameAroundSelection(
@@ -187,20 +222,6 @@ export function strokeFrameAroundSelection(
 ): SelectionBox | null {
   const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
   const box = selectionBoxOfShapes(selectedShapesIn(scene, env), unitsPerCssPx);
-  if (box && color !== false) {
-    const { gap } = box;
-    ctx.save();
-    ctx.transform(...box.matrix);
-    strokeDashedRect(
-      ctx,
-      unitsPerCssPx / box.scale,
-      color,
-      box.minX - gap,
-      box.minY - gap,
-      box.maxX - box.minX + gap * 2,
-      box.maxY - box.minY + gap * 2,
-    );
-    ctx.restore();
-  }
+  if (box && color !== false) strokeBox(ctx, unitsPerCssPx, color, box, box.gap);
   return box;
 }

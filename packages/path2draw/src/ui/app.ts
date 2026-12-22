@@ -302,7 +302,7 @@ function createDeferredDrawing(
     get(_target, prop) {
       if (real) {
         const value = Reflect.get(real, prop, real);
-        return typeof value === "function" ? value.bind(real) : value;
+        return typeof value === "function" && prop !== "tool" ? value.bind(real) : value;
       }
       switch (prop) {
         case "tool":

@@ -27,7 +27,17 @@ export function mountSelectionBar(
   const part = mountButtons(stage, editor, {
     kind: "selection",
     legend: labels.selectionActions,
+    focusedButtonHides: () => focusOnce(canvas),
     buttons: [
+      {
+        name: labels.addToSelection,
+        icon: () => createSvgIcon("M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 8v8M8 12h8"),
+        text: labels.addToSelection,
+        disabled: () => false,
+        pressed: () => !!editor.adding,
+        hidden: () => editor.adding === undefined,
+        click: () => editor.setAdding(!editor.adding),
+      },
       {
         name: labels.duplicate,
         title: shortcutHint(labels.duplicate, "D"),
