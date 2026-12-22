@@ -274,6 +274,10 @@ path2draw:Drawing.changeCanvas(1) param change: CanvasChange
 path2draw:Drawing.color property: string
 path2draw:Drawing.destroy method
 path2draw:Drawing.destroy() returns: void
+path2draw:Drawing.duplicate method
+path2draw:Drawing.duplicate() returns: string[]
+path2draw:Drawing.duplicate(1) param ids: readonly string[]
+path2draw:Drawing.duplicate(2) param options?: { offset?: { x: number; y: number; }; }
 path2draw:Drawing.fill property: string | null
 path2draw:Drawing.finishTool method
 path2draw:Drawing.finishTool() returns: boolean
@@ -439,11 +443,6 @@ path2draw:draw function
 path2draw:draw() returns: Drawing
 path2draw:draw(1) param canvas: HTMLCanvasElement
 path2draw:draw(2) param options?: DrawOptions
-path2draw:duplicateShapes function
-path2draw:duplicateShapes() returns: string[]
-path2draw:duplicateShapes(1) param drawing: Drawing
-path2draw:duplicateShapes(2) param ids: readonly string[]
-path2draw:duplicateShapes(3) param options?: { offset?: { x: number; y: number; }; }
 path2draw:editTool function
 path2draw:editTool() returns: Tool
 path2draw:editTool(1) param options?: EditToolOptions

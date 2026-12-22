@@ -1,4 +1,4 @@
-import { type Drawing, duplicateShapes } from "../index.ts";
+import type { Drawing } from "../index.ts";
 import { inkBox } from "./drawn.ts";
 import { unitsPerPixelOf } from "./shortcuts.ts";
 
@@ -52,7 +52,7 @@ export function selectionDuplicator(drawing: Drawing, canvas: HTMLCanvasElement)
       place = `${run.stepsRight} ${run.stepsDown}`;
     } while (run.placesTaken.has(place));
     run.placesTaken.add(place);
-    drawing.select(duplicateShapes(drawing, ids, { offset }));
+    drawing.select(drawing.duplicate(ids, { offset }));
     lastCopies = selectedAndWhere(drawing);
   };
 }

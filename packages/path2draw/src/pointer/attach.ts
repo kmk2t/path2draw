@@ -1155,6 +1155,29 @@ export function attachDrawingToStore(
     return removed;
   };
 
+  const duplicate = (
+    ids: readonly string[],
+    options: { offset?: { x: number; y: number } } = {},
+  ): string[] => {
+    checkIds("drawing.duplicate", ids);
+    const { x, y } = checkPoint("drawing.duplicate: offset", options?.offset ?? { x: 16, y: 16 });
+    if (destroyed) return [];
+    const wanted = new Set(ids);
+    const originals = currentShapes().list.filter((shape) => wanted.has(shape.id));
+    const top = originals.at(-1);
+    if (!top) return [];
+    const eachUnderTheOneBefore = originals.reverse().map(({ id: _, transform, ...shape }) => {
+      const [a, b, c, d, e, f] = transform ?? IDENTITY;
+      return {
+        ...shape,
+        transform: [a, b, c, d, e + x, f + y] as const,
+        z: { above: top.id },
+      };
+    });
+    const topToBottom = update(eachUnderTheOneBefore);
+    return topToBottom.reverse();
+  };
+
   const select = (ids: readonly string[]): boolean => {
     checkIds("drawing.select", ids);
     if (destroyed) return false;
@@ -1349,6 +1372,9 @@ export function attachDrawingToStore(
     }
     remove(ids: readonly string[]): string[] {
       return remove(ids);
+    }
+    duplicate(ids: readonly string[], options?: { offset?: { x: number; y: number } }): string[] {
+      return duplicate(ids, options);
     }
     get selection(): ShapeSelection {
       return shownSelection();

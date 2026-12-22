@@ -705,7 +705,7 @@ export interface DrawOptions {
  * Its members, by what you do with them:
  *
  * - Change shapes (add, change, move in the stack): {@link Drawing.update}; remove them:
- *   {@link Drawing.remove}. One undo step per call; {@link Drawing.undo} and {@link Drawing.redo}.
+ *   {@link Drawing.remove}; copy them: {@link Drawing.duplicate}. One undo step per call; {@link Drawing.undo} and {@link Drawing.redo}.
  * - Select: {@link Drawing.select}, and read what is selected in {@link Drawing.selection}.
  * - Read the shapes you name: {@link Drawing.getByIds}.
  * - Read every shape, to show or download them: {@link Drawing.shapes}, {@link Drawing.toSVG},
@@ -814,8 +814,8 @@ export interface Drawing {
    * Undoes the last step. Does nothing if there is nothing to undo.
    *
    * @remarks
-   * One drag of a tool, one {@link Drawing.update} and one {@link Drawing.remove} are each one undo
-   * step, however many shapes they change; 200 steps are kept unless
+   * One drag of a tool, one {@link Drawing.update}, one {@link Drawing.remove} and one
+   * {@link Drawing.duplicate} are each one undo step, however many shapes they change; 200 steps are kept unless
    * {@link DrawOptions.historyLimit} says otherwise. Undo brings back what was removed, with the
    * same ids. The canvas is redrawn at most once per animation frame, so call
    * {@link Drawing.redraw} right after if you read pixels at once.
@@ -989,6 +989,31 @@ export interface Drawing {
    */
   remove(ids: readonly string[]): string[];
   /**
+   * Adds a copy of each of the shapes, as one undo step, with one call of
+   * {@link Drawing.onChange}. The copies get new ids and are put together just above the topmost
+   * of the shapes, in the same order as the shapes.
+   *
+   * @remarks
+   * A copy has everything the shape has (the path, the style, the text or the image, and whether
+   * it is hidden or locked) but its id and its place. The selection does not change.
+   *
+   * ```ts
+   * // duplicate what is selected, and select the copies
+   * drawing.select(drawing.duplicate(drawing.selection.ids));
+   * ```
+   *
+   * @param ids The ids of the shapes to copy, in any order. An id that is not in the drawing is
+   * skipped.
+   * @param options `offset` is how far from its shape each copy is put, in drawing units. Default
+   * `{ x: 16, y: 16 }`, to the right and down.
+   * @returns The ids of the copies, bottom to top. It is empty, with no undo step and no call of
+   * `onChange`, when no shape was copied, and for a drawing that is destroyed
+   * @throws `TypeError`, and writes nothing, if `ids` is not an array of strings, or `offset` is
+   * not an object with two numbers
+   * @throws `RangeError`, and writes nothing, if a number of `offset` is not finite
+   */
+  duplicate(ids: readonly string[], options?: { offset?: { x: number; y: number } }): string[];
+  /**
    * The selected shapes: their ids, the shapes themselves and the box around them. Read it to
    * show the selection. {@link moveTool} and {@link editTool} select the shapes that are pressed,
    * and {@link Drawing.select} selects from your code.
@@ -1060,7 +1085,7 @@ export interface Drawing {
   /**
    * Calls `listener` after the drawing changed here, with what changed ({@link DrawingChange}):
    * after a tool drew, erased, moved or selected, after {@link Drawing.update},
-   * {@link Drawing.remove}, {@link Drawing.select}, `undo()` and `redo()`, and after the view
+   * {@link Drawing.remove}, {@link Drawing.duplicate}, {@link Drawing.select}, `undo()` and `redo()`, and after the view
    * changed ({@link Drawing.changeCanvas}, or a gesture of {@link zoomGestures}). Returns a
    * function that stops the calls.
    *
@@ -1095,7 +1120,7 @@ export interface Drawing {
    *   if there are none. So a call when `active` is `false` may tell a shape as it already was:
    *   compare it with what you have, if you must know. The selection and the view come when they
    *   change.
-   * - {@link Drawing.update}, {@link Drawing.remove}, `undo()` and `redo()` called while a tool is
+   * - {@link Drawing.update}, {@link Drawing.remove}, {@link Drawing.duplicate}, `undo()` and `redo()` called while a tool is
    *   pressed change the drawing at once, but `onChange` tells their shapes in the call made when
    *   the press ends.
    * - Something that changed nothing makes no call, and setting the tool, the pen or a preview
@@ -1155,14 +1180,16 @@ export interface Drawing {
  *   with `path`, `message`, an optional machine-readable `code` and, for SVG path syntax errors, a
  *   0-based `offset`.
  * - `TypeError`: a wrong argument or option type (in {@link Drawing.update}, {@link Drawing.remove},
- *   {@link Drawing.getByIds}, {@link Drawing.select}, {@link Drawing.preview},
+ *   {@link Drawing.duplicate}, {@link Drawing.getByIds}, {@link Drawing.select},
+ *   {@link Drawing.preview},
  *   {@link Drawing.changeCanvas}, {@link Drawing.onChange}, {@link shapeAt}, `draw`, the tool
  *   functions including `shapeTool({ shape })`, {@link zoomGestures}, and setters such as
  *   {@link Drawing.color}).
  * - `RangeError`: a numeric or length option out of range (`width`, `height`, `lineWidth`,
  *   `color`, `fill`, `historyLimit`, `maxPixelRatio`, `maxZoom`, `panMargin`, `zoomGestures`, tool
  *   options); only one of `width` and `height`; `fit: "contain"`, `fit: "width"` or `panMargin` on
- *   an infinite canvas; a `NaN` or infinite number passed to {@link Drawing.changeCanvas};
+ *   an infinite canvas; a `NaN` or infinite number passed to {@link Drawing.changeCanvas} or in
+ *   the `offset` of {@link Drawing.duplicate};
  *   {@link Drawing.update} with a `transform` that has a number that is not finite, or with a `z`
  *   of `{ above }` or `{ below }` that names no shape in the drawing.
  *
@@ -1246,35 +1273,6 @@ export declare function shapeAt(
   y: number,
   tolerance?: number,
 ): ShapeData | undefined;
-/**
- * Adds a copy of each of the shapes, as one undo step. The copies get new ids and are put together
- * just above the topmost of the shapes, in the same order as the shapes.
- *
- * @example
- * ```ts
- * // duplicate what is selected, and select the copies
- * drawing.select(duplicateShapes(drawing, drawing.selection.ids));
- * ```
- *
- * @remarks
- * A copy has everything the shape has (the path, the style, the text or the image, and whether it
- * is hidden or locked) but its id and its place. The selection does not change.
- *
- * @param drawing The drawing the shapes are in.
- * @param ids The ids of the shapes to copy, in any order. An id that is not in the drawing is
- * skipped.
- * @param options `offset` is how far from its shape each copy is put, in drawing units. Default
- * `{ x: 16, y: 16 }`, to the right and down.
- * @returns The ids of the copies, bottom to top; empty when no shape was copied
- * @throws `TypeError` if `drawing` is not a drawing, `ids` is not an array of strings, or `offset`
- * is not an object with two numbers
- * @throws `RangeError` if a number of `offset` is not finite
- */
-export declare function duplicateShapes(
-  drawing: Drawing,
-  ids: readonly string[],
-  options?: { offset?: { x: number; y: number } },
-): string[];
 /** What `editTool` takes. Every option has a default, so `editTool()` works. */
 export interface EditToolOptions {
   /** How far from a shape a press still selects it (drawing units). A function gets the pointer event of the press (`pointerType`, `pressure`), so it can make the range larger for touch. Default 4 */
