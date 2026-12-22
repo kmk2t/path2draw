@@ -9,8 +9,8 @@
  * `path2draw/ui`.
  *
  * `draw` returns the drawing, an object with everything below: the tool and the color, the history
- * (undo, redo), the shapes (`shapes`, `getByIds`, `update`, `remove`, `duplicate`), the selection (`selection`,
- * `select`), the view (`view`, `changeCanvas`), `onChange`, and export (SVG, PNG and saved data).
+ * (undo, redo), the shapes (`shapes`, `getByIds`, `update`, `remove`, `duplicate`),
+ * the selection (`selection`, `select`), the view (`view`, `changeCanvas`), `onChange`, and export (SVG, PNG and saved data).
  * `shapeAt` finds the shape at a point. Errors for invalid path data, a style or saved data are a
  * `ValidationError`.
  *

@@ -11,8 +11,8 @@ Every shape is SVG path data with an id you can keep.
 `path2draw/ui`.
 
 `draw` returns the drawing, an object with everything below: the tool and the color, the history
-(undo, redo), the shapes (`shapes`, `getByIds`, `update`, `remove`, `duplicate`), the selection (`selection`,
-`select`), the view (`view`, `changeCanvas`), `onChange`, and export (SVG, PNG and saved data).
+(undo, redo), the shapes (`shapes`, `getByIds`, `update`, `remove`, `duplicate`),
+the selection (`selection`, `select`), the view (`view`, `changeCanvas`), `onChange`, and export (SVG, PNG and saved data).
 `shapeAt` finds the shape at a point. Errors for invalid path data, a style or saved data are a
 `ValidationError`.
 
@@ -138,14 +138,16 @@ What it throws:
  with `path`, `message`, an optional machine-readable `code` and, for SVG path syntax errors, a
  0-based `offset`.
 - `TypeError`: a wrong argument or option type (in [`Drawing.update`](#drawingupdate), [`Drawing.remove`](#drawingremove),
- [`Drawing.getByIds`](#drawinggetbyids), [`Drawing.select`](#drawingselect), [`Drawing.preview`](#drawingpreview),
+ [`Drawing.duplicate`](#drawingduplicate), [`Drawing.getByIds`](#drawinggetbyids), [`Drawing.select`](#drawingselect),
+ [`Drawing.preview`](#drawingpreview),
  [`Drawing.changeCanvas`](#drawingchangecanvas), [`Drawing.onChange`](#drawingonchange), [`shapeAt`](#shapeat), `draw`, the tool
  functions including `shapeTool({ shape })`, [`zoomGestures`](#zoomgestures), and setters such as
  [`Drawing.color`](#drawingcolor)).
 - `RangeError`: a numeric or length option out of range (`width`, `height`, `lineWidth`,
  `color`, `fill`, `historyLimit`, `maxPixelRatio`, `maxZoom`, `panMargin`, `zoomGestures`, tool
  options); only one of `width` and `height`; `fit: "contain"`, `fit: "width"` or `panMargin` on
- an infinite canvas; a `NaN` or infinite number passed to [`Drawing.changeCanvas`](#drawingchangecanvas);
+ an infinite canvas; a `NaN` or infinite number passed to [`Drawing.changeCanvas`](#drawingchangecanvas) or in
+ the `offset` of [`Drawing.duplicate`](#drawingduplicate);
  [`Drawing.update`](#drawingupdate) with a `transform` that has a number that is not finite, or with a `z`
  of `{ above }` or `{ below }` that names no shape in the drawing.
 
@@ -705,7 +707,7 @@ What [`draw`](#draw) returns: the drawing on one canvas.
 Its members, by what you do with them:
 
 - Change shapes (add, change, move in the stack): [`Drawing.update`](#drawingupdate); remove them:
- [`Drawing.remove`](#drawingremove). One undo step per call; [`Drawing.undo`](#drawingundo) and [`Drawing.redo`](#drawingredo).
+ [`Drawing.remove`](#drawingremove); copy them: [`Drawing.duplicate`](#drawingduplicate). One undo step per call; [`Drawing.undo`](#drawingundo) and [`Drawing.redo`](#drawingredo).
 - Select: [`Drawing.select`](#drawingselect), and read what is selected in [`Drawing.selection`](#drawingselection).
 - Read the shapes you name: [`Drawing.getByIds`](#drawinggetbyids).
 - Read every shape, to show or download them: [`Drawing.shapes`](#drawingshapes), [`Drawing.toSVG`](#drawingtosvg),
@@ -941,7 +943,7 @@ onChange(listener: (change: DrawingChange) => void): () => void;
 
 Calls `listener` after the drawing changed here, with what changed ([`DrawingChange`](#drawingchange)):
 after a tool drew, erased, moved or selected, after [`Drawing.update`](#drawingupdate),
-[`Drawing.remove`](#drawingremove), [`Drawing.select`](#drawingselect), `undo()` and `redo()`, and after the view
+[`Drawing.remove`](#drawingremove), [`Drawing.duplicate`](#drawingduplicate), [`Drawing.select`](#drawingselect), `undo()` and `redo()`, and after the view
 changed ([`Drawing.changeCanvas`](#drawingchangecanvas), or a gesture of [`zoomGestures`](#zoomgestures)). Returns a
 function that stops the calls.
 
@@ -974,7 +976,7 @@ const stop = drawing.onChange((change) => {
  if there are none. So a call when `active` is `false` may tell a shape as it already was:
  compare it with what you have, if you must know. The selection and the view come when they
  change.
-- [`Drawing.update`](#drawingupdate), [`Drawing.remove`](#drawingremove), `undo()` and `redo()` called while a tool is
+- [`Drawing.update`](#drawingupdate), [`Drawing.remove`](#drawingremove), [`Drawing.duplicate`](#drawingduplicate), `undo()` and `redo()` called while a tool is
  pressed change the drawing at once, but `onChange` tells their shapes in the call made when
  the press ends.
 - Something that changed nothing makes no call, and setting the tool, the pen or a preview
@@ -1210,8 +1212,8 @@ undo(): void;
 
 Undoes the last step. Does nothing if there is nothing to undo.
 
-One drag of a tool, one [`Drawing.update`](#drawingupdate) and one [`Drawing.remove`](#drawingremove) are each one undo
-step, however many shapes they change; 200 steps are kept unless
+One drag of a tool, one [`Drawing.update`](#drawingupdate), one [`Drawing.remove`](#drawingremove) and one
+[`Drawing.duplicate`](#drawingduplicate) are each one undo step, however many shapes they change; 200 steps are kept unless
 [`DrawOptions.historyLimit`](#drawoptionshistorylimit) says otherwise. Undo brings back what was removed, with the
 same ids. The canvas is redrawn at most once per animation frame, so call
 [`Drawing.redraw`](#drawingredraw) right after if you read pixels at once.

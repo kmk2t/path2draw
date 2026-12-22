@@ -92,9 +92,12 @@ describe("drawing.duplicate", () => {
     const drawing = open("a");
     expect(drawing.duplicate(["a", "nobody", "a"])).toHaveLength(1);
     const before = drawing.toJSON();
+    let changes = 0;
+    drawing.onChange(() => changes++);
     expect(drawing.duplicate(["nobody"])).toEqual([]);
     expect(drawing.duplicate([])).toEqual([]);
     expect(drawing.toJSON()).toEqual(before);
+    expect(changes).toBe(0);
   });
 
   it.each([
