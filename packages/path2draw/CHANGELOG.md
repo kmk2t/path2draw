@@ -10,7 +10,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 `path2draw/ui`: the drawing app says what its controls do in plainer words.
 
-- **The words on screen change** for an app that does not give them in `labels`. The keys of `Labels` are the same, so a word you override stays yours.
+- **The words on screen change** for an app that does not give them in `labels`. The keys of `Labels` are the same, so a word you override stays yours. If you override `shapes`, `erasers` or `eraser`, look at them again: `shapes` and `erasers` are now the words on their buttons, and the word for `eraser` is in the menu, the tooltip and what screen readers read, not on the button.
 - **A test that finds elements by their text** (a button name, a title, `aria-label`) needs the new words.
 - The button of the shapes is captioned with the name of the group (**Shapes**) rather than the shape picked, and the button of the erasers is captioned **Eraser**, also in an app with one eraser only. Their icons show which one is picked, and screen readers read both ("Shapes: Circle"). The buttons of the tools that select, of your own groups and of a tool with `group: undefined` keep the name of the tool; a long name wraps.
 
@@ -33,7 +33,6 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 | `download`         | Download → Save                                               | 書き出し → 保存                                                             |
 | `downloadSvg`      | Download as SVG → Save as SVG (sharp at any size)             | SVG で書き出す → SVG で保存（拡大してもきれい）                             |
 | `downloadPng`      | Download as PNG → Save as PNG image                           | PNG で書き出す → PNG 画像で保存                                             |
-| `addToSelection`   | Add → Select more                                             | 足す → 追加で選ぶ                                                           |
 | `noShapes`         | No shapes yet → Nothing drawn yet                             | まだ図形がありません → まだ何も描いていません                               |
 | `resetZoom`        | Reset zoom → Back to 100%                                     | 拡大率を戻す → 100% に戻す                                                  |
 | `fitAll`           | Fit everything drawn → Show everything                        | 描いたもの全部に合わせる → 全体を表示                                       |
@@ -81,7 +80,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 `path2draw/ui`: the drawing app has one **Select** tool (`"select"`, key V) in place of Move and Edit, so several shapes can be selected at any time.
 
 - A press selects the whole shape: drag it, or drag a corner to resize it in proportion. A drag from a blank place selects every shape it touches, and Shift adds a shape or takes it out.
-- A double press on a shape shows its points: those of a line, the two ends of a straight line, or the 8 handles (and the radius) of a rectangle, a rounded rectangle and an ellipse. On a text it opens the text field. Enter, A and **Edit on canvas** in the details do the same. A press on a blank place, Escape or the same button goes back to the whole shape.
+- A double press on a shape shows its points: those of a line, the two ends of a straight line, or the 8 handles (and the radius) of a rectangle, a rounded rectangle and an ellipse. On a text it opens the text field. Enter, A and **Edit points** in the details do the same. A press on a blank place, Escape or the same button goes back to the whole shape.
 - While the points show, two fingers zoom the view. With the whole shape selected they resize it, as before.
 - New name `"select"` in `ToolName` and new label `select`, in English and Japanese.
 - **Breaking:** an app without `tools` has `"select"` in place of `"move"` and `"edit"`, and `app.tool` reads `"select"`: code such as `if (app.tool === "move")` no longer matches. Setting `"move"` or `"edit"` (`app.tool`, or the `tool` option) still works: `"move"` means `"select"`, and `"edit"` also shows the points of the one selected shape. `app.tool = "edit"` followed by `drawing.select(["a"])` no longer shows points: select first, then set the tool. To keep the two tools, name them: `tools: ["pen", "line", "text", "rect", "roundRect", "ellipse", "eraser", "partEraser", "move", "edit"]`.
@@ -98,7 +97,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ### Pick several shapes one by one
 
-- `path2draw/ui`: the bar of the selected shapes has an **Add** button that stays pressed. While it is on, a press with `select` or `move` adds a shape to the selection or takes it out, as with Shift, so a phone can do it too. A press on a blank place then keeps the selection, and a drag from there adds the shapes it touches; a drag from a selected shape moves them all. It goes off when nothing is selected, with another tool, and when the points of a shape show; turning it on ends the editing of points.
+- `path2draw/ui`: the bar of the selected shapes has a **Select more** button that stays pressed. While it is on, a press with `select` or `move` adds a shape to the selection or takes it out, as with Shift, so a phone can do it too. A press on a blank place then keeps the selection, and a drag from there adds the shapes it touches; a drag from a selected shape moves them all. It goes off when nothing is selected, with another tool, and when the points of a shape show; turning it on ends the editing of points.
 - `moveTool`, and Select and Move of the drawing app: while two or more shapes are selected, each of them has a thin solid box of its own, inside the dashed frame around them all, in the color of `frame`. `frame: false` draws neither.
 - New label `addToSelection`, in English and Japanese.
 

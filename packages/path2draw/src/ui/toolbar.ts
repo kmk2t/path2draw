@@ -43,8 +43,7 @@ const shortcutText = (key: string) =>
  * Adds the tool buttons of the editor to the container: radio buttons that look like buttons,
  * one for each tool, with its icon and its name. Tools with the same `group` (the shapes, the
  * erasers, and the tools that select) share one button, which shows the one picked last, with a ▾
- * button beside it that opens a menu of them. The button of the shapes and of the erasers is
- * captioned with the name of the group, and its icon tells which one is picked. The ▾ button and the menu are named by the group: a
+ * button beside it that opens a menu of them. The ▾ button and the menu are named by the group: a
  * key of the labels (`"shapes"`), or the text itself.
  */
 export function mountToolbar(

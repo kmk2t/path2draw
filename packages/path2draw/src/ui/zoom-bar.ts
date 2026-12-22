@@ -15,7 +15,7 @@ const percent = (zoom: number): string => `${Math.round(zoom * 100)}%`;
  * Adds the zoom bar to the container: "−", the zoom as a percentage (it puts the view back where
  * it starts: 100%, and the paper where it was) and "+". The buttons zoom around the middle of the
  * view. The percentage is drawn by CSS
- * from `data-zoom`, and the name of the button has it after "Reset zoom", so voice control finds
+ * from `data-zoom`, and the name of the button has it after "Back to 100%", so voice control finds
  * the button by the text on it; a live region reads the percentage aloud when it changes.
  */
 export function mountZoomBar(
