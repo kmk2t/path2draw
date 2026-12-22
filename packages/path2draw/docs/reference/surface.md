@@ -159,6 +159,7 @@ path2draw/ui:Labels.fontMonospace property readonly: string
 path2draw/ui:Labels.fontSansSerif property readonly: string
 path2draw/ui:Labels.fontSerif property readonly: string
 path2draw/ui:Labels.green property readonly: string
+path2draw/ui:Labels.group property readonly: string
 path2draw/ui:Labels.hide property readonly: string
 path2draw/ui:Labels.history property readonly: string
 path2draw/ui:Labels.image property readonly: string
@@ -218,6 +219,7 @@ path2draw/ui:Labels.thick property readonly: string
 path2draw/ui:Labels.thin property readonly: string
 path2draw/ui:Labels.tools property readonly: string
 path2draw/ui:Labels.undo property readonly: string
+path2draw/ui:Labels.ungroup property readonly: string
 path2draw/ui:Labels.unlock property readonly: string
 path2draw/ui:Labels.width property readonly: string
 path2draw/ui:Labels.widths property readonly: string

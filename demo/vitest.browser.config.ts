@@ -27,6 +27,7 @@ const webkitOnly = testsOf([
   "eraser",
   "color-and-width",
   "selection",
+  "groups",
   "paths",
   "export",
   "history",

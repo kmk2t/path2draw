@@ -1,6 +1,7 @@
 import { mountButtons, shortcutHint } from "./buttons.ts";
 import { inkBox } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
+import { groupActionOf } from "./groups.ts";
 import { activeElementOf } from "./popup.ts";
 import { unitsPerPixelOf } from "./shortcuts.ts";
 import { createSvgIcon, TRASH } from "./svg.ts";
@@ -24,6 +25,21 @@ export function mountSelectionBar(
   duplicate: () => void,
 ): Part {
   const { drawing, labels } = editor;
+  const groupFaces = {
+    group: {
+      name: labels.group,
+      title: shortcutHint(labels.group, "G"),
+      icon: () =>
+        createSvgIcon("M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 7h7v7H7zM14 10h3v7h-7v-3"),
+      text: labels.group,
+    },
+    ungroup: {
+      name: labels.ungroup,
+      title: shortcutHint(labels.ungroup, "Shift+G"),
+      icon: () => createSvgIcon("M3 3h9v9H3zM12 12h9v9h-9z"),
+      text: labels.ungroup,
+    },
+  };
   const part = mountButtons(stage, editor, {
     kind: "selection",
     legend: labels.selectionActions,
@@ -37,6 +53,19 @@ export function mountSelectionBar(
         pressed: () => !!editor.adding,
         hidden: () => editor.adding === undefined,
         click: () => editor.setAdding(!editor.adding),
+      },
+      {
+        ...groupFaces.group,
+        currentFace: () => {
+          const action = groupActionOf(drawing);
+          return action && groupFaces[action];
+        },
+        disabled: () => false,
+        hidden: () => !groupActionOf(drawing),
+        click: () => {
+          const action = groupActionOf(drawing);
+          if (action) drawing[action](drawing.selection.ids);
+        },
       },
       {
         name: labels.duplicate,

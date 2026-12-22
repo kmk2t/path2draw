@@ -35,7 +35,7 @@ In code, `drawing.update` changes shapes. `transform` puts a shape in a place, a
 drawing.update([{ id: "tree", transformBy: new DOMMatrix().translate(40, 0) }]); // 40 units to the right
 ```
 
-`drawing.group` puts shapes in a group. A press with `moveTool` then selects the whole group, and a double press goes one level further in. The id of the group stands for all its shapes:
+In the app, **Group** (Ctrl/⌘+G) shows on the canvas with two or more shapes selected, and **Ungroup** (Ctrl/⌘+Shift+G) with a group selected. `drawing.group` puts shapes in a group. A press with `moveTool` then selects the whole group, and a double press goes one level further in. The id of the group stands for all its shapes:
 
 ```ts
 const word = drawing.group(drawing.selection.ids); // null for fewer than two shapes

@@ -14,6 +14,7 @@ import type { ToolEnvBetweenPresses } from "./tool.ts";
 
 /** How the canvas draws a text, for the shapes path2draw/room draws while someone else moves them. */
 export { fillTextLines } from "../canvas/draw.ts";
+export { given, groupsOf, levelAround, levelsOf, partsOf } from "../core/groups.ts";
 export { textBox } from "./text-box.ts";
 
 /**

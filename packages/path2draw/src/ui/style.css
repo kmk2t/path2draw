@@ -1606,7 +1606,8 @@
 
   @container p2d-app (width < 360px) {
     .p2d-selection > .p2d-button {
-      gap: 3px;
+      grid-auto-flow: row;
+      gap: 0;
       padding-inline: 3px;
     }
   }

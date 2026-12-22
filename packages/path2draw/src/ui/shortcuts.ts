@@ -1,6 +1,7 @@
 import type { Drawing } from "../index.ts";
 import { nudgeStep } from "./dots.ts";
 import { type Editor, stepHistory } from "./editor.ts";
+import { selectionWithHiddenAndLocked, selectOuterGroup } from "./groups.ts";
 import { isInfinite } from "./infinite.ts";
 import { findTool } from "./tools.ts";
 import { ZOOM_STEP } from "./zoom-bar.ts";
@@ -41,19 +42,15 @@ const ARROWS: Record<string, readonly [number, number]> = {
   arrowdown: [0, 1],
 };
 
-/** Moves the selected shapes by `dx` and `dy`, and resizes them by `factor` around the middle of the box around them, each from where it is. */
-function moveSelection(drawing: Drawing, dx: number, dy: number, factor = 1): void {
-  const { bounds: box, shapes } = drawing.selection;
-  if (!box) return;
+function transformSelection(drawing: Drawing, dx: number, dy: number, factor = 1): void {
+  const { bounds: box } = drawing.selection;
+  if (!box || drawing.active) return;
   if (factor < 1 && Math.max(box.width, box.height) * factor < SMALLEST_SIDE) return;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   const move = new DOMMatrix().translate(dx, dy).translate(x, y).scale(factor).translate(-x, -y);
   drawing.update(
-    shapes.map((shape) => ({
-      id: shape.id,
-      transform: move.multiply(new DOMMatrix(shape.transform?.slice())),
-    })),
+    selectionWithHiddenAndLocked(drawing).map(({ id }) => ({ id, transformBy: move })),
   );
 }
 
@@ -149,10 +146,12 @@ function matches(event: KeyboardEvent, shortcut: string): boolean {
 
 /**
  * Binds the keyboard to the editor: Ctrl or Cmd+Z undoes, Ctrl or Cmd+Shift+Z and Ctrl or Cmd+Y
- * redo, Ctrl or Cmd+D duplicates the selected shapes, Delete and Backspace remove the selected shapes, Escape clears the selection, Ctrl or
+ * redo, Ctrl or Cmd+D duplicates the selected shapes, Ctrl or Cmd+G groups them and Ctrl or
+ * Cmd+Shift+G ungroups them, Delete and Backspace remove the selected shapes, Escape clears the selection, Ctrl or
  * Cmd+A switches to the tool `select` (or `move`) and selects every shape that can be selected
  * (nothing without either), and the `key` of a tool switches to it. With `select`, A and Enter show
- * the points of the selected shape, and Escape goes back to the whole shape first. While the tool is one that builds a shape in
+ * the points of the selected shape, and Escape goes back to the whole shape first. From a part of
+ * a group, Escape selects the next group around it, except with the tool `edit`. While the tool is one that builds a shape in
  * several presses (the line), Escape, and Enter on the canvas or the page, end the shape it is
  * building (Escape then does not clear the selection). `+` or `=`, `-` and `0` zoom in, zoom out
  * and put the view back where it starts (`zoom: false` leaves them out). With shapes selected, `]`
@@ -227,16 +226,22 @@ export function bindShortcuts(
     ) {
       if (selected.length === 0) return;
       duplicate();
+    } else if ((event.ctrlKey || event.metaKey) && !event.altKey && key === "g") {
+      if (selected.length === 0) return;
+      const hasNoGroupToUndo = event.shiftKey && selected.length < 2;
+      if (!drawing.active && !hasNoGroupToUndo) {
+        drawing[event.shiftKey ? "ungroup" : "group"](selected);
+      }
     } else if ((key === "delete" || key === "backspace") && selected.length > 0) {
       drawing.remove(selected);
     } else if (key === "escape" && selected.length > 0) {
-      drawing.select([]);
+      if (editor.tool === "edit" || !selectOuterGroup(drawing)) drawing.select([]);
     } else if (plain && selected.length > 0 && (key === "[" || key === "]")) {
-      moveSelection(drawing, 0, 0, key === "]" ? RESIZE_STEP : 1 / RESIZE_STEP);
+      transformSelection(drawing, 0, 0, key === "]" ? RESIZE_STEP : 1 / RESIZE_STEP);
     } else if (arrow && selected.length > 0) {
       const one = isInfinite(drawing) ? nudgeStep(unitsPerPixelOf(drawing, canvas)) : NUDGE;
       const step = event.shiftKey ? NUDGE_FAR * one : one;
-      moveSelection(drawing, arrow[0] * step, arrow[1] * step);
+      transformSelection(drawing, arrow[0] * step, arrow[1] * step);
     } else if (pageKey) {
       pageKeyOnAnInfiniteCanvas(drawing, canvas, key);
     } else if (arrow) {
