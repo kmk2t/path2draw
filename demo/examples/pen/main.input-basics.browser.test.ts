@@ -13,6 +13,7 @@ import {
 } from "../../testing/pen-input.ts";
 import { addShape, shapeOf } from "../../testing/shapes.ts";
 import { later } from "../../testing/ui.ts";
+import { eventually } from "../../testing/wait.ts";
 
 const PEN = { strokeStyle: "#111", lineWidth: 4 };
 const LINE: XY[] = [
@@ -91,8 +92,7 @@ describe("draw: the README quick start and the tool", () => {
     expect(b.canvas.style.touchAction).toBe("none");
 
     b.canvas.style.width = "200px";
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(b.canvas.width).toBe(200);
+    await eventually(() => expect(b.canvas.width).toBe(200));
     expect(b.canvas.height).toBe(150);
   });
 

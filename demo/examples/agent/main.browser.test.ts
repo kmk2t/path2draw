@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { $, button, drag, frames, isDark, isWhite, openPage } from "../../testing/page.ts";
+import { eventually } from "../../testing/wait.ts";
 import html from "./index.html?raw";
 
 interface Shape {
@@ -29,7 +30,7 @@ describe("the page agent", () => {
     await frames();
 
     expect(await window.path2drawTools.registered).toBeNull();
-    await vi.waitFor(() => expect($("#surface").textContent).toContain("not found"));
+    await eventually(() => expect($("#surface").textContent).toContain("not found"));
     expect(window.path2drawTools.list().map((tool) => tool.name)).toEqual([
       "path2draw_read_drawing",
       "path2draw_edit_shapes",
@@ -109,25 +110,25 @@ describe("the page agent", () => {
     expect((await call<State>("path2draw_read_drawing")).shapes).toHaveLength(1);
 
     button("add").click();
-    await vi.waitFor(() => expect($<HTMLTextAreaElement>("#result").value).toContain('"added"'));
+    await eventually(() => expect($<HTMLTextAreaElement>("#result").value).toContain('"added"'));
     await frames();
     expect((await call<State>("path2draw_read_drawing")).shapes).toHaveLength(5);
     expect(button("move").disabled).toBe(false);
 
     button("move").click();
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       const { shapes } = await call<State>("path2draw_read_drawing");
       expect(shapes[1]?.bounds?.x).toBe(340);
     });
 
     button("remove").click();
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       expect((await call<State>("path2draw_read_drawing")).shapes).toHaveLength(1);
     });
     expect(button("move").disabled).toBe(true);
 
     button("undo").click();
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       expect((await call<State>("path2draw_read_drawing")).shapes).toHaveLength(5);
     });
     expect(button("move").disabled).toBe(false);

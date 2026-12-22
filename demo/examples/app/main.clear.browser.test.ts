@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { drawLine, key, setup } from "../../testing/app-main-mount.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
+import { eventually } from "../../testing/wait.ts";
 
 describe("Clear without a question", () => {
   const drawThree = (canvas: HTMLCanvasElement) => {
@@ -143,7 +144,7 @@ describe("Clear without a question", () => {
     await Promise.resolve();
     expect(part(".p2d-notice-box")).toBeNull();
     button("Clear")!.click();
-    await vi.waitFor(() => expect(app.drawing.shapes).toHaveLength(0));
+    await eventually(() => expect(app.drawing.shapes).toHaveLength(0));
     expect(part(".p2d-notice-box")).not.toBeNull();
   });
 

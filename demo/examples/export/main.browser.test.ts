@@ -10,6 +10,7 @@ import { stubEncoder } from "../../testing/encoder.ts";
 import { $, button, drag, openPage } from "../../testing/page.ts";
 import { compare, loadRaster, svgRaster } from "../../testing/pixels.ts";
 import type { Raster } from "../../testing/render/diff.ts";
+import { eventually } from "../../testing/wait.ts";
 import html from "./index.html?raw";
 
 describe("the page export", () => {
@@ -45,9 +46,9 @@ describe("the page export", () => {
 
     const encoded = stubEncoder();
     button("png").click();
-    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    await eventually(() => expect(pending).toHaveLength(1));
     button("svg-file").click();
-    await vi.waitFor(() => expect(pending).toHaveLength(2));
+    await eventually(() => expect(pending).toHaveLength(2));
     await Promise.all(pending);
     expect(files.map((f) => [f.name, f.blob.type])).toEqual([
       ["drawing.png", "image/png"],
@@ -56,7 +57,7 @@ describe("the page export", () => {
     expect(await (files[1] as { blob: Blob }).blob.text()).toBe($("#svg").textContent);
 
     button("copy").click();
-    await vi.waitFor(() => expect(written).toHaveLength(1));
+    await eventually(() => expect(written).toHaveLength(1));
     const [item] = written[0] as [ClipboardItem];
     expect(item.types).toEqual(["image/png"]);
     expect(await item.getType("image/png")).toBe(encoded[1]?.blob);
@@ -77,7 +78,7 @@ describe("the page export", () => {
     await import("./main.ts?second-visit");
     stubEncoder();
     button("copy").click();
-    await vi.waitFor(() => expect($("#status").textContent).toMatch(/did not let/));
+    await eventually(() => expect($("#status").textContent).toMatch(/did not let/));
     await drag(canvas, [
       [100, 150],
       [300, 150],

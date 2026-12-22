@@ -12,6 +12,7 @@ import {
   theDialog,
 } from "../../testing/open-in-dialog-helpers.ts";
 import { later } from "../../testing/ui.ts";
+import { eventually } from "../../testing/wait.ts";
 
 beforeEach(resetViewport);
 afterEach(resetViewport);
@@ -194,7 +195,7 @@ describe("openDrawingAppDialog", () => {
       drawLine(canvas);
       cancel.focus();
       cancel.click();
-      await vi.waitFor(() => expect(confirmCancel).toHaveBeenCalledTimes(1));
+      await eventually(() => expect(confirmCancel).toHaveBeenCalledTimes(1));
       await new Promise((r) => setTimeout(r));
       expect(dialog.isConnected).toBe(true);
       expect(cancel.hasAttribute("aria-disabled")).toBe(false);
@@ -211,7 +212,7 @@ describe("openDrawingAppDialog", () => {
       const tool = dialog.querySelector<HTMLInputElement>(".p2d-radio:checked") as HTMLInputElement;
       tool.focus();
       await userEvent.keyboard("{Escape}");
-      await vi.waitFor(() => expect(confirmCancel).toHaveBeenCalledTimes(1));
+      await eventually(() => expect(confirmCancel).toHaveBeenCalledTimes(1));
       await new Promise((r) => setTimeout(r));
       expect(dialog.isConnected).toBe(true);
       expect(document.activeElement).toBe(tool);

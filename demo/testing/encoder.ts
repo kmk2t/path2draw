@@ -1,4 +1,5 @@
 import { onTestFinished, vi } from "vitest";
+import { encoded, paintedCanvas } from "./pictures.ts";
 import { type Raster, toRaster } from "./render/diff.ts";
 
 export interface Encoded {
@@ -15,6 +16,19 @@ export interface Encoded {
  * page, and gives up waiting for idle time only after 1 s (to start) and 5.7 s more (to finish). A
  * headless page that draws no frame may get no idle time at all, so the same PNG takes 10 ms, 1 s or 6.7 s.
  */
+export function encodeAtOnce(): void {
+  HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+    const blob = encoded(this, type, quality);
+    queueMicrotask(() => callback(blob));
+  };
+  OffscreenCanvas.prototype.convertToBlob = async function (options) {
+    const copy = paintedCanvas(this.width, this.height, (ctx) => ctx.drawImage(this, 0, 0));
+    const blob = encoded(copy, options?.type, options?.quality);
+    if (!blob) throw new DOMException("the canvas could not be encoded", "EncodingError");
+    return blob;
+  };
+}
+
 export function stubEncoder(): Encoded[] {
   const calls: Encoded[] = [];
   const record = (

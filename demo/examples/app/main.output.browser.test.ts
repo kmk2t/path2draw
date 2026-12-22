@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { drawLine, fire, forget, KEY, SAVE_DELAY_MS, setup } from "../../testing/app-main-mount.ts";
 import { stubEncoder } from "../../testing/encoder.ts";
 import { later } from "../../testing/ui.ts";
+import { eventually } from "../../testing/wait.ts";
 
 describe("what the app gives back", () => {
   describe("onChange", () => {
@@ -34,7 +35,7 @@ describe("what the app gives back", () => {
       button("Undo")!.click();
       expect(onChange).toHaveBeenCalledTimes(1);
       button("Clear")!.click();
-      await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
+      await eventually(() => expect(onChange).toHaveBeenCalledTimes(2));
       expect(app.drawing.shapes).toHaveLength(0);
       button("Undo")!.click();
       onChange.mockClear();
@@ -53,9 +54,9 @@ describe("what the app gives back", () => {
       drawLine(canvas);
       const encoded = stubEncoder();
       button("Download as SVG")!.click();
-      await vi.waitFor(() => expect(button("Download as PNG")!.disabled).toBe(false));
+      await eventually(() => expect(button("Download as PNG")!.disabled).toBe(false));
       button("Download as PNG")!.click();
-      await vi.waitFor(() => expect(files).toHaveLength(2));
+      await eventually(() => expect(files).toHaveLength(2));
       expect(files.map((f) => [f.format, f.fileName, f.blob.type])).toEqual([
         ["svg", "sketch.svg", "image/svg+xml"],
         ["png", "sketch.png", "image/png"],
@@ -80,11 +81,11 @@ describe("what the app gives back", () => {
       const png = button("Download as PNG")!;
       const menu = button("Download")!;
       svg.click();
-      await vi.waitFor(() => expect(onExport).toHaveBeenCalledTimes(1));
+      await eventually(() => expect(onExport).toHaveBeenCalledTimes(1));
       expect([menu.disabled, svg.disabled, png.disabled]).toEqual([true, true, true]);
       png.click();
       done();
-      await vi.waitFor(() => expect(menu.disabled).toBe(false));
+      await eventually(() => expect(menu.disabled).toBe(false));
       expect([svg.disabled, png.disabled]).toEqual([false, false]);
       expect(onExport).toHaveBeenCalledTimes(1);
     });
@@ -95,7 +96,7 @@ describe("what the app gives back", () => {
       const { canvas, button } = setup();
       drawLine(canvas);
       button("Download as SVG")!.click();
-      await vi.waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+      await eventually(() => expect(click).toHaveBeenCalledTimes(1));
       expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("drawing.svg");
     });
   });

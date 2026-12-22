@@ -5,6 +5,7 @@ import { drawLine, mountApp } from "../../testing/app-pages.ts";
 import { stubEncoder } from "../../testing/encoder.ts";
 import "../../testing/page.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
+import { eventually } from "../../testing/wait.ts";
 
 interface Download {
   name: string;
@@ -150,7 +151,7 @@ describe("the Download control of the app", () => {
     const encoded = stubEncoder();
 
     await pick("Download as PNG");
-    await vi.waitFor(() => expect(downloads).toHaveLength(1));
+    await eventually(() => expect(downloads).toHaveLength(1));
 
     expect(downloads[0]?.name).toBe("drawing.png");
     const [png] = encoded;
@@ -235,8 +236,8 @@ describe("the Download control of the app", () => {
       const menuCase = setup({ onExport });
       menuCase.drawOne();
       await menuCase.pick("Download as SVG");
-      await vi.waitFor(() => expect(onExport).toHaveBeenCalledTimes(1));
-      await vi.waitFor(() => expect(menuCase.trigger().disabled).toBe(false));
+      await eventually(() => expect(onExport).toHaveBeenCalledTimes(1));
+      await eventually(() => expect(menuCase.trigger().disabled).toBe(false));
       expect(unhandled).toEqual([]);
       menuCase.container.remove();
 
@@ -251,7 +252,7 @@ describe("the Download control of the app", () => {
         singleCase.drawOne();
         const pngBtn = singleCase.button("Download as PNG");
         await userEvent.click(pngBtn);
-        await vi.waitFor(() => expect(pngBtn.disabled).toBe(false));
+        await eventually(() => expect(pngBtn.disabled).toBe(false));
         expect(unhandled).toEqual([]);
       } finally {
         offscreen.mockRestore();

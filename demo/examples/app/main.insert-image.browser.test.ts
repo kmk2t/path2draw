@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { drawLine, fire, setup } from "../../testing/app-main-mount.ts";
-import { decoded, fileOf, solid, until } from "../../testing/pictures.ts";
+import { decoded, fileOf, solid } from "../../testing/pictures.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
+import { until } from "../../testing/wait.ts";
 
 const picture = (color = "#e03131", width = 120, height = 60) =>
   fileOf(solid(color, width, height), "image/png", "photo.png");

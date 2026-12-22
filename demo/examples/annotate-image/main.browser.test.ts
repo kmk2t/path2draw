@@ -1,9 +1,10 @@
 import { mountDrawingApp } from "path2draw/ui";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { drawAcross, drawLine, exportAs, red } from "../../testing/app-pages.ts";
 import { stubEncoder } from "../../testing/encoder.ts";
 import { appCanvas, openPage, pixel } from "../../testing/page.ts";
 import { paperBox } from "../../testing/paper.ts";
+import { eventually } from "../../testing/wait.ts";
 import html from "./index.html?raw";
 
 describe("the page annotate-image", () => {
@@ -11,7 +12,7 @@ describe("the page annotate-image", () => {
     openPage(html);
     await import("./main.ts");
     const canvas = appCanvas();
-    await vi.waitFor(() => {
+    await eventually(() => {
       const [r, g, b] = pixel(canvas, 0.5, 0.02);
       expect(b).toBeGreaterThan(200);
       expect(r).toBeLessThan(200);
@@ -21,7 +22,7 @@ describe("the page annotate-image", () => {
     expect(box.width / box.height).toBeCloseTo(960 / 640, 1);
     const [r, g, b] = pixel(canvas, 0.5, 0.02);
     drawLine(canvas, [0.25, 0.3], [0.75, 0.3]);
-    await vi.waitFor(() => expect(red(pixel(canvas, 0.5, 0.3))).toBe(true));
+    await eventually(() => expect(red(pixel(canvas, 0.5, 0.3))).toBe(true));
     const [afterR, afterG, afterB, afterAlpha] = pixel(canvas, 0.5, 0.02);
     expect(
       Math.max(Math.abs(afterR - r), Math.abs(afterG - g), Math.abs(afterB - b)),
@@ -52,11 +53,11 @@ describe("mountDrawingApp with backgroundImage", () => {
   it("is the shape of the picture, shows it, and draws red lines on it", async () => {
     const container = mountOn(screenshot(), {});
     const canvas = appCanvas(container);
-    await vi.waitFor(() => expect(pixel(canvas, 0.5, 0.25)).toEqual([47, 158, 68, 255]));
+    await eventually(() => expect(pixel(canvas, 0.5, 0.25)).toEqual([47, 158, 68, 255]));
     const box = paperBox(canvas);
     expect(box.width / box.height).toBeCloseTo(640 / 400, 1);
     drawLine(canvas, [0.25, 0.5], [0.75, 0.5]);
-    await vi.waitFor(() => expect(red(pixel(canvas, 0.5, 0.5))).toBe(true));
+    await eventually(() => expect(red(pixel(canvas, 0.5, 0.5))).toBe(true));
   });
 
   it("PNG saves the picture with the lines, one pixel per unit; SVG has the lines only", async () => {
@@ -71,7 +72,7 @@ describe("mountDrawingApp with backgroundImage", () => {
     await drawAcross(appCanvas(container));
 
     await exportAs(container, "png");
-    await vi.waitFor(() => expect(files).toHaveLength(1));
+    await eventually(() => expect(files).toHaveLength(1));
     const [png] = encoded;
     expect(files[0]?.fileName).toBe("annotated.png");
     expect([png?.raster.width, png?.raster.height]).toEqual([640, 400]);
@@ -79,7 +80,7 @@ describe("mountDrawingApp with backgroundImage", () => {
     expect(red(png?.pixel(320, 200) ?? [])).toBe(true);
 
     await exportAs(container, "svg");
-    await vi.waitFor(() => expect(files).toHaveLength(2));
+    await eventually(() => expect(files).toHaveLength(2));
     expect(files[1]?.fileName).toBe("annotated.svg");
     expect(await files[1]?.blob.text()).not.toMatch(/<rect|<image/);
   });

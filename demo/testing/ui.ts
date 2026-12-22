@@ -1,5 +1,6 @@
 import axe from "axe-core";
 import { afterEach } from "vitest";
+import { laidOut } from "./wait.ts";
 
 const cleanup: (() => void)[] = [];
 afterEach(() => {
@@ -76,6 +77,7 @@ export function box(): HTMLElement {
 }
 
 export async function axeViolations(element: Element, only?: string[]): Promise<string[]> {
+  await laidOut();
   const result = await axe.run(element, only ? { runOnly: only } : {});
   return result.violations.map(
     (v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`,

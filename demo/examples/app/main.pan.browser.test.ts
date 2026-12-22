@@ -1,9 +1,10 @@
 import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { key } from "../../testing/app-main-mount.ts";
 import { paperBox } from "../../testing/paper.ts";
 import { addShape } from "../../testing/shapes.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
+import { eventually } from "../../testing/wait.ts";
 
 type At = { clientX: number; clientY: number };
 type Pair = [At, At];
@@ -300,7 +301,7 @@ describe("panning the paper in the room", () => {
     container.style.width = "844px";
     container.style.height = "390px";
     await frames();
-    await vi.waitFor(() => {
+    await eventually(() => {
       // In the part of the room above the strip that holds the zoom bar
       centered(paper(), canvas.getBoundingClientRect());
     });
@@ -314,7 +315,7 @@ describe("panning the paper in the room", () => {
     container.style.width = "390px";
     container.style.height = "844px";
     await frames();
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(room().height).toBeGreaterThan(room().width);
       expect(Math.abs(paper().left - room().left - (room().right - paper().right))).toBeGreaterThan(
         20,

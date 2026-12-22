@@ -1,6 +1,6 @@
 import type { DrawingAppOptions, ExportedFile } from "path2draw/ui";
 import { mountDrawingApp } from "path2draw/ui";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import {
   drawLine,
@@ -13,6 +13,7 @@ import {
   setup,
 } from "../../testing/app-main-mount.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
+import { eventually } from "../../testing/wait.ts";
 
 type Rgb = [number, number, number];
 type Mounted = ReturnType<typeof setup>;
@@ -119,7 +120,7 @@ describe("an app without a size is an infinite canvas", () => {
     const mounted = setup({ onExport: (file) => void files.push(file) }, 1000, 600);
     drawLine(mounted.canvas);
     mounted.button("Download as SVG")!.click();
-    await vi.waitFor(() => expect(files).toHaveLength(1));
+    await eventually(() => expect(files).toHaveLength(1));
     const svg = await files[0]!.blob.text();
     expect(svg).not.toContain("circle");
     expect(svg.match(/<path/g)).toHaveLength(1);
@@ -214,10 +215,10 @@ describe("an app without a size is an infinite canvas", () => {
     await goTo(mounted, 1500, 900);
     drawAt(mounted, 1500, 900);
     mounted.button("Download as SVG")!.click();
-    await vi.waitFor(() => expect(files).toHaveLength(1));
-    await vi.waitFor(() => expect(mounted.button("Download as PNG")!.disabled).toBe(false));
+    await eventually(() => expect(files).toHaveLength(1));
+    await eventually(() => expect(mounted.button("Download as PNG")!.disabled).toBe(false));
     mounted.button("Download as PNG")!.click();
-    await vi.waitFor(() => expect(files).toHaveLength(2), { timeout: 10_000 });
+    await eventually(() => expect(files).toHaveLength(2));
     const [, , width, height] = viewBoxOf(await files[0]!.blob.text());
     expect(width).toBeGreaterThan(1800);
     expect(height).toBeGreaterThan(900);
@@ -456,7 +457,7 @@ describe("what was saved by an infinite canvas", () => {
     await frames();
     drawAt(first, -400, 300);
     first.app.destroy();
-    await vi.waitFor(() => expect(localStorage.getItem(KEY)).not.toBeNull());
+    await eventually(() => expect(localStorage.getItem(KEY)).not.toBeNull());
     const { app, root } = setup({ storageKey: KEY }, 1000, 600);
     await frames();
     expect(app.drawing.width).toBe(Number.POSITIVE_INFINITY);

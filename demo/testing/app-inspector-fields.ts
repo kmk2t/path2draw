@@ -76,7 +76,6 @@ export function setup(options: DrawingAppOptions = {}) {
   };
 }
 
-export const FIELD_CHECK_WAIT = { timeout: 10_000 };
 export const TYPING_TEST_TIMEOUT_MS = 30_000;
 
 export const errorOf = (field: HTMLElement) =>

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { button, frames, openPage } from "../../testing/page.ts";
+import { eventually } from "../../testing/wait.ts";
 import html from "./index.html?raw";
 
 describe("the page infinite-canvas", () => {
@@ -45,7 +46,7 @@ describe("the page infinite-canvas", () => {
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     button("png").click();
-    await vi.waitFor(() => expect(saved).toHaveLength(1));
+    await eventually(() => expect(saved).toHaveLength(1));
     const image = await createImageBitmap(saved[0] as Blob);
     // the line from x 40 to 240 with the pen of 4, a margin of 16, at scale 2
     expect([image.width, image.height]).toEqual([(200 + 4 + 32) * 2, (4 + 32) * 2]);

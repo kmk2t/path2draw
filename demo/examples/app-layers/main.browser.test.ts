@@ -6,6 +6,7 @@ import { $, frames, openPage } from "../../testing/page.ts";
 import { addShape, idsOf, shapeOf } from "../../testing/shapes.ts";
 import { bestOfRounds, ROWS_UPDATE_LIMITS } from "../../testing/speed.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
+import { eventually } from "../../testing/wait.ts";
 import html from "./index.html?raw";
 
 const COLORS = ["#1f2328", "#e03131", "#f08c00", "#2f9e44", "#1c7ed6"];
@@ -387,7 +388,7 @@ describe("the list of shapes of the app", () => {
     expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
     const grip = startDrag(row("Shape 20"), "touch");
     pointer(grip, "pointermove", list.getBoundingClientRect().bottom - 4, "touch");
-    await vi.waitFor(() => expect(list.scrollTop).toBeGreaterThan(40));
+    await eventually(() => expect(list.scrollTop).toBeGreaterThan(40));
     pointer(grip, "pointercancel", list.getBoundingClientRect().bottom - 4, "touch");
   });
 

@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { cdp, server } from "vitest/browser";
-import { FIELD_CHECK_WAIT, fire, setup, typeInto } from "../../testing/app-inspector-fields.ts";
+import { fire, setup, typeInto } from "../../testing/app-inspector-fields.ts";
 import { theme } from "../../testing/app-layers-mount.ts";
 import { frames } from "../../testing/page.ts";
 import { addShape } from "../../testing/shapes.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
+import { eventually } from "../../testing/wait.ts";
 
 const axeCases =
   server.browser === "chromium"
@@ -84,10 +85,7 @@ describe("the details of the selected shape and axe-core", () => {
       fire(textarea(), "M1 1L2 x", "input");
       fire(text(0), "reddish", "change");
       expect(text(0).getAttribute("aria-invalid")).toBe("true");
-      await vi.waitFor(
-        () => expect(textarea().getAttribute("aria-invalid")).toBe("true"),
-        FIELD_CHECK_WAIT,
-      );
+      await eventually(() => expect(textarea().getAttribute("aria-invalid")).toBe("true"));
       expect(await axeViolations(container)).toEqual([]);
       app.disabled = true;
       for (const section of [details(), styleDetails(), geometry()]) section.open = false;
