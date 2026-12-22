@@ -1246,6 +1246,35 @@ export declare function shapeAt(
   y: number,
   tolerance?: number,
 ): ShapeData | undefined;
+/**
+ * Adds a copy of each of the shapes, as one undo step. The copies get new ids and are put together
+ * just above the topmost of the shapes, in the same order as the shapes.
+ *
+ * @example
+ * ```ts
+ * // duplicate what is selected, and select the copies
+ * drawing.select(duplicateShapes(drawing, drawing.selection.ids));
+ * ```
+ *
+ * @remarks
+ * A copy has everything the shape has (the path, the style, the text or the image, and whether it
+ * is hidden or locked) but its id and its place. The selection does not change.
+ *
+ * @param drawing The drawing the shapes are in.
+ * @param ids The ids of the shapes to copy, in any order. An id that is not in the drawing is
+ * skipped.
+ * @param options `offset` is how far from its shape each copy is put, in drawing units. Default
+ * `{ x: 16, y: 16 }`, to the right and down.
+ * @returns The ids of the copies, bottom to top; empty when no shape was copied
+ * @throws `TypeError` if `drawing` is not a drawing, `ids` is not an array of strings, or `offset`
+ * is not an object with two numbers
+ * @throws `RangeError` if a number of `offset` is not finite
+ */
+export declare function duplicateShapes(
+  drawing: Drawing,
+  ids: readonly string[],
+  options?: { offset?: { x: number; y: number } },
+): string[];
 /** What `editTool` takes. Every option has a default, so `editTool()` works. */
 export interface EditToolOptions {
   /** How far from a shape a press still selects it (drawing units). A function gets the pointer event of the press (`pointerType`, `pressure`), so it can make the range larger for touch. Default 4 */
@@ -1716,8 +1745,12 @@ export interface Labels {
   readonly lock: string;
   /** The tooltip of the button that unlocks a locked shape. */
   readonly unlock: string;
-  /** The name of the button that removes a shape. */
+  /** The name of the button that removes a shape, and of the one that removes the selected shapes. */
   readonly delete: string;
+  /** The name of the button that adds a copy of the selected shapes. */
+  readonly duplicate: string;
+  /** The name of the group of buttons under the canvas that act on the selected shapes. */
+  readonly selectionActions: string;
   /** What the list of shapes shows while there is no shape. */
   readonly noShapes: string;
   /**
@@ -2010,7 +2043,10 @@ export interface ExportedFile {
  * @remarks
  * Selection. The select tool and the list of shapes select one shape or several (see
  * {@link ToolName}). What the toolbar (color, fill, width) and the keys do to the selected shape,
- * they do to every selected shape, as one step of Undo.
+ * they do to every selected shape, as one step of Undo. While something is selected with `select`,
+ * `move` or `edit`, a bar at the bottom of the canvas (at the top when the selection is in its way)
+ * has two buttons. Duplicate adds a copy of the selected shapes 16px to the right and down, on the
+ * other side where the paper ends, and selects the copies. Delete removes the selected shapes.
  *
  * Keys. By default they are heard while the focus is in the app, so the keys of the rest of the
  * page stay as they are; the app takes the focus when you start drawing. `shortcuts: "window"` hears
@@ -2018,6 +2054,8 @@ export interface ExportedFile {
  *
  * - Ctrl + Z: Undo. Ctrl + Shift + Z, Ctrl + Y: Redo.
  * - Delete, Backspace: remove the selected shapes, as one step of Undo.
+ * - Ctrl + D: duplicate the selected shapes, as the button does. With nothing selected the browser
+ *   keeps the key.
  * - Ctrl + A: select every shape that can be selected, with the select tool (with `move` in an app
  *   that has it, and nothing in an app without either).
  * - Escape: end the line being drawn; with none, go back from the points of a shape to the whole

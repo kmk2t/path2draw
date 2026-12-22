@@ -22,6 +22,7 @@ import {
 import type { DrawingApp, DrawingAppOptions } from "../publicInterface.ts";
 import { mountClearNotice } from "./clear-notice.ts";
 import { paintDots } from "./dots.ts";
+import { selectionDuplicator } from "./duplicate-selection.ts";
 import { createEditor, type Editor, onSettled } from "./editor.ts";
 import { mountExport, paintPicture } from "./export.ts";
 import { mountHistory } from "./history.ts";
@@ -34,6 +35,7 @@ import { mountPaintButton } from "./paint.ts";
 import { mountPalette } from "./palette.ts";
 import { activeElementOf } from "./popup.ts";
 import { mountScrollBar, type ScrollBar } from "./scroll-bar.ts";
+import { mountSelectionBar } from "./selection-bar.ts";
 import { bindShortcuts, takesText } from "./shortcuts.ts";
 import css from "./style.css?inline";
 import { createSvgIcon } from "./svg.ts";
@@ -603,7 +605,11 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       if (part) parts.push(part);
     }
     if (paint) parts.push(paint);
+    const duplicate = selectionDuplicator(editorDrawing, canvas);
     if (zoom) parts.push(mountZoomBar(stage, mountedEditor, canvas));
+    if (tools.some((tool) => tool.selects)) {
+      parts.push(mountSelectionBar(stage, mountedEditor, canvas, duplicate));
+    }
     const keys = shortcuts === false ? null : shortcuts === "window" ? window : root;
 
     if (side) {
@@ -824,7 +830,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     stops.push(() => observer.disconnect());
     stops.push(watchRoom(root));
 
-    if (keys) stops.push(bindShortcuts(mountedEditor, keys, canvas, { undo, zoom }));
+    if (keys) stops.push(bindShortcuts(mountedEditor, keys, canvas, duplicate, { undo, zoom }));
     if (insertImage) stops.push(bindImageInput(mountedEditor, keys ?? root, root, imageFailed));
 
     const update = () => {

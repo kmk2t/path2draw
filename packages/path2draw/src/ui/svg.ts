@@ -15,6 +15,8 @@ const SVG_ATTRS: readonly (readonly [string, string])[] = [
 export type SvgChild =
   string | readonly [tag: "path" | "circle" | "rect", attrs: Readonly<Record<string, string>>];
 
+export const TRASH = "M4 7h16M10 3h4M6 7l1 13h10l1-13M10 11v5M14 11v5";
+
 export type IconSpec = string | (() => SVGElement);
 
 export function createSvgIcon(...children: readonly SvgChild[]): SVGSVGElement {

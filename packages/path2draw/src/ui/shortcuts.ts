@@ -70,7 +70,7 @@ export function onTheView(target: HTMLElement | Window, origin: EventTarget | un
 const A_ROUNDING_ERROR_NOT_A_SCROLL_CSS_PX = 0.01;
 export const PAGE_KEYS_SCROLL_THIS_SHARE_OF_THE_VIEW = 0.9;
 
-function unitsPerPixelOf(drawing: Drawing, canvas: HTMLCanvasElement): number {
+export function unitsPerPixelOf(drawing: Drawing, canvas: HTMLCanvasElement): number {
   const box = canvas.getBoundingClientRect();
   if (!(box.width > 0)) return 0;
   const from = drawing.pointOf({ clientX: box.left, clientY: box.top });
@@ -149,7 +149,7 @@ function matches(event: KeyboardEvent, shortcut: string): boolean {
 
 /**
  * Binds the keyboard to the editor: Ctrl or Cmd+Z undoes, Ctrl or Cmd+Shift+Z and Ctrl or Cmd+Y
- * redo, Delete and Backspace remove the selected shapes, Escape clears the selection, Ctrl or
+ * redo, Ctrl or Cmd+D duplicates the selected shapes, Delete and Backspace remove the selected shapes, Escape clears the selection, Ctrl or
  * Cmd+A switches to the tool `select` (or `move`) and selects every shape that can be selected
  * (nothing without either), and the `key` of a tool switches to it. With `select`, A and Enter show
  * the points of the selected shape, and Escape goes back to the whole shape first. While the tool is one that builds a shape in
@@ -172,6 +172,7 @@ export function bindShortcuts(
   editor: Editor,
   target: HTMLElement | Window,
   canvas: HTMLCanvasElement,
+  duplicate: () => void,
   options: { undo?: boolean; zoom?: boolean } = {},
 ): () => void {
   const { undo = true, zoom = true } = options;
@@ -218,6 +219,14 @@ export function bindShortcuts(
     } else if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y")) {
       if (!undo) return;
       stepHistory(editor, key === "y" || event.shiftKey ? "redo" : "undo");
+    } else if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      key === "d"
+    ) {
+      if (selected.length === 0) return;
+      duplicate();
     } else if ((key === "delete" || key === "backspace") && selected.length > 0) {
       drawing.remove(selected);
     } else if (key === "escape" && selected.length > 0) {

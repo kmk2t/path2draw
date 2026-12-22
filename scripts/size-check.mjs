@@ -16,12 +16,13 @@ const checkDocs = process.argv.includes("--docs-check");
 
 const GZIP_BYTES_LINES = {
   path2draw: { warning: 34_000, error: 100_000 },
-  "path2draw/ui": { warning: 80_000, error: 100_000 },
+  "path2draw/ui": { warning: 84_000, error: 100_000 },
   "path2draw/agent": { warning: 33_000, error: 100_000 },
 };
 
 const EDIT_TOOL = { text: "[^MLCQZ]", of: "editTool" };
 const TEXT_FIELD = { text: "compositionstart", of: "the text field of textTool and editTool" };
+const DUPLICATE_SHAPES = { text: "duplicateShapes:", of: "duplicateShapes" };
 const IMAGE_SHAPE = { text: "createImageBitmap", of: "imageShape" };
 const APP_CSS = { text: "@layer path2draw-ui{", of: "the CSS of path2draw/ui" };
 const APP_CODE = { text: "data-p2d-layout", of: "the code of path2draw/ui" };
@@ -52,6 +53,7 @@ drawing.tool = eraserTool();
       EDIT_TOOL,
       TEXT_FIELD,
       IMAGE_SHAPE,
+      DUPLICATE_SHAPES,
       ZOOM_GESTURES,
       ...NOT_THE_APP,
       ROOM,
@@ -227,7 +229,7 @@ document.querySelector("input").addEventListener("change", async (event) => {
 import { mountDrawingApp } from ${JSON.stringify(distUi)};
 mountDrawingApp(document.body, { storageKey: "drawing" });
 `,
-    mustContain: [EDIT_TOOL, APP_CSS, APP_CODE, ZOOM_GESTURES],
+    mustContain: [EDIT_TOOL, DUPLICATE_SHAPES, APP_CSS, APP_CODE, ZOOM_GESTURES],
     mustNotContain: [DIALOG, ROOM, AGENT],
   },
   {
