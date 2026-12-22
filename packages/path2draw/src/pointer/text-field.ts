@@ -1,10 +1,17 @@
-import { newShapeId, type Patch, type PathShape, type ShapeText, topZ } from "../core/index.ts";
-import { isIdentity, type Matrix, multiply, scaleOf } from "../core/matrix.ts";
+import {
+  newShapeId,
+  type Patch,
+  type PathShape,
+  type Shape,
+  type ShapeText,
+  topZ,
+} from "../core/index.ts";
+import { IDENTITY, isIdentity, type Matrix, multiply, scaleOf } from "../core/matrix.ts";
 import { lineHeightOf } from "../core/text.ts";
 import { shapeIn } from "./frame.ts";
 import { touchableFor } from "./hit.ts";
 import { textBox, textSize } from "./text-box.ts";
-import type { ToolEnv } from "./tool.ts";
+import type { ToolEnvBetweenPresses } from "./tool.ts";
 
 export interface TextField {
   place(): void;
@@ -25,7 +32,7 @@ export interface TextFieldOptions {
  * once more when the field is removed from the page.
  */
 export type FollowCaret = (
-  env: ToolEnv,
+  env: ToolEnvBetweenPresses,
   options: TextFieldOptions,
   field: HTMLTextAreaElement,
   placeField: () => void,
@@ -46,7 +53,27 @@ export function textFieldLabel(owner: string, label: unknown, option = "label"):
   return label;
 }
 
-export function openTextField(env: ToolEnv, options: TextFieldOptions): TextField | null {
+export const openWordsOf = (
+  env: ToolEnvBetweenPresses,
+  shape: Shape,
+  label: string,
+  ended: () => void,
+): TextField | null =>
+  shape.type === "path" && shape.text
+    ? openTextField(env, {
+        text: shape.text,
+        fill: shape.style.fillStyle ?? "#000",
+        at: shape.transform ?? IDENTITY,
+        label,
+        shape,
+        ended,
+      })
+    : null;
+
+export function openTextField(
+  env: ToolEnvBetweenPresses,
+  options: TextFieldOptions,
+): TextField | null {
   const { canvas, toClient } = env;
   if (!canvas || !toClient) return null;
   const { text, fill, at, shape } = options;

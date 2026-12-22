@@ -6,6 +6,19 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### One Select tool in the drawing app
+
+`path2draw/ui`: the drawing app has one **Select** tool (`"select"`, key V) in place of Move and Edit, so several shapes can be selected at any time.
+
+- A press selects the whole shape: drag it, or drag a corner to resize it in proportion. A drag from a blank place selects every shape it touches, and Shift adds a shape or takes it out.
+- A double press on a shape shows its points: those of a line, the two ends of a straight line, or the 8 handles (and the radius) of a rectangle, a rounded rectangle and an ellipse. On a text it opens the text field. Enter, A and **Edit on canvas** in the details do the same. A press on a blank place, Escape or the same button goes back to the whole shape.
+- While the points show, two fingers zoom the view. With the whole shape selected they resize it, as before.
+- New name `"select"` in `ToolName` and new label `select`, in English and Japanese.
+- **Breaking:** an app without `tools` has `"select"` in place of `"move"` and `"edit"`, and `app.tool` reads `"select"`: code such as `if (app.tool === "move")` no longer matches. Setting `"move"` or `"edit"` (`app.tool`, or the `tool` option) still works: `"move"` means `"select"`, and `"edit"` also shows the points of the one selected shape. `app.tool = "edit"` followed by `drawing.select(["a"])` no longer shows points: select first, then set the tool. To keep the two tools, name them: `tools: ["pen", "line", "text", "rect", "roundRect", "ellipse", "eraser", "partEraser", "move", "edit"]`.
+- `moveTool` and `editTool` do not change, nor does an app whose `tools` has `"move"` and `"edit"`.
+
+### Other changes
+
 - `textTool`, and `editTool` on a page that also has `textTool`: the place where you type stays in sight. When the keyboard of a phone would cover it, or a long line leaves the canvas, the canvas is shifted while the text field is open and goes back when it ends. The view of the drawing does not change, and `onChange` is not called for it.
 
 ### Fixed

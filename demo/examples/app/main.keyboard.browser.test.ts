@@ -72,7 +72,7 @@ describe("typing in the app on a phone with its keyboard open", () => {
       },
     ]);
     key(canvas, { key: "a" });
-    expect(app.tool).toBe("edit");
+    expect(app.tool).toBe("select");
     const { width, height } = canvas.getBoundingClientRect();
     const onTheText: [number, number] = [120 / width, 462 / height];
     for (let presses = 0; presses < 2; presses++) {

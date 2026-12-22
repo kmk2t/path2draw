@@ -11,7 +11,7 @@ import { drawingPng } from "./export.ts";
 import { injectStyle } from "./inject-style.ts";
 import { resolveLabels } from "./labels.ts";
 import { activeElementOf } from "./popup.ts";
-import { resolveTools, TOOL_NAMES } from "./tools.ts";
+import { DEFAULT_TOOL_NAMES, resolveTools } from "./tools.ts";
 
 export type { DrawingAppDialogOptions, DrawingAppDialogResult };
 
@@ -61,7 +61,7 @@ function show(
     throw new TypeError('openDrawingAppDialog: size must be "full" or "small"');
   }
   const sized = withImageSize(appOptions);
-  validateAppOptions(sized, resolveTools(sized.tools ?? TOOL_NAMES));
+  validateAppOptions(sized, resolveTools(sized.tools ?? DEFAULT_TOOL_NAMES));
   const labels = resolveLabels(options.lang, options.labels);
   const doc = document;
   const html = doc.documentElement;

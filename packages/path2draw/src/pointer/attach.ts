@@ -1464,6 +1464,7 @@ export function attachDrawingToStore(
     frozenShapes: () => frozen,
     onFreeze: listenerOf(freezeListeners),
     canvas,
+    env: envSharedByEveryDragAndOverlay,
     destroyed: () => destroyed,
     imageSource: (image) => images.get(image),
     onPaint(painter) {

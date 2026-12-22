@@ -286,13 +286,13 @@ describe("points, closing and the edit tool", () => {
     }
   });
 
-  it("switches to the edit tool with the shape still selected", () => {
+  it("shows the points on the canvas with the shape still selected", () => {
     const { app, drawing, line, show, quick } = opened();
     show(line);
     const button = quick("Edit on canvas") as HTMLButtonElement;
     expect(button.getAttribute("aria-pressed")).toBe("false");
     button.click();
-    expect(app.tool).toBe("edit");
+    expect(app.tool).toBe("select");
     expect(drawing.selection.ids).toEqual([line]);
     expect(button.getAttribute("aria-pressed")).toBe("true");
     app.tool = "pen";

@@ -17,8 +17,7 @@ const ALL_TOOLS = [
   "ellipse",
   "eraser",
   "partEraser",
-  "move",
-  "edit",
+  "select",
 ];
 
 describe("the page app", () => {

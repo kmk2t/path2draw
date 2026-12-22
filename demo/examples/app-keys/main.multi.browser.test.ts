@@ -118,7 +118,7 @@ describe("the keys while several shapes are selected", () => {
   });
 
   describe("Ctrl+A and Meta+A", () => {
-    it("switch to the tool move and select every shape that is not hidden or locked", () => {
+    it("switch to the select tool and select every shape that is not hidden or locked", () => {
       const { app, drawing, a, b, c, target } = setup();
       app.tool = "pen";
       drawing.update([{ id: b, hidden: true }]);
@@ -126,13 +126,13 @@ describe("the keys while several shapes are selected", () => {
       addShape(drawing, "M10 10L50 50", { strokeStyle: "#000", lineWidth: 2 });
       const last = idsOf(drawing).at(-1) as string;
       press(target, "a", { ctrlKey: true });
-      expect(app.tool).toBe("move");
+      expect(app.tool).toBe("select");
       expect([...drawing.selection.ids].sort()).toEqual([a, last].sort());
 
       app.tool = "pen";
       drawing.select([]);
       press(target, "a", { metaKey: true });
-      expect(app.tool).toBe("move");
+      expect(app.tool).toBe("select");
       expect([...drawing.selection.ids].sort()).toEqual([a, last].sort());
     });
 
@@ -140,7 +140,7 @@ describe("the keys while several shapes are selected", () => {
       const { app, drawing, a, b, c, target } = setup();
       app.tool = "line";
       press(target, "a", { ctrlKey: true });
-      expect(app.tool).toBe("move");
+      expect(app.tool).toBe("select");
       expect([...drawing.selection.ids].sort()).toEqual([a, b, c].sort());
     });
 

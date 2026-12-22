@@ -200,6 +200,7 @@ path2draw/ui:Labels.redo property readonly: string
 path2draw/ui:Labels.resetZoom property readonly: string
 path2draw/ui:Labels.revert property readonly: string
 path2draw/ui:Labels.roundRect property readonly: string
+path2draw/ui:Labels.select property readonly: string
 path2draw/ui:Labels.selection property readonly: string
 path2draw/ui:Labels.shape property readonly: string
 path2draw/ui:Labels.shapeRect property readonly: string
@@ -219,7 +220,7 @@ path2draw/ui:Labels.width property readonly: string
 path2draw/ui:Labels.widths property readonly: string
 path2draw/ui:Labels.zoomIn property readonly: string
 path2draw/ui:Labels.zoomOut property readonly: string
-path2draw/ui:ToolName type: "pen" | "line" | "text" | "rect" | "roundRect" | "ellipse" | "eraser" | "partEraser" | "move" | "edit"
+path2draw/ui:ToolName type: "pen" | "line" | "text" | "rect" | "roundRect" | "ellipse" | "eraser" | "partEraser" | "select" | "move" | "edit"
 path2draw/ui:mountDrawingApp function
 path2draw/ui:mountDrawingApp() returns: DrawingApp
 path2draw/ui:mountDrawingApp(1) param container: Element

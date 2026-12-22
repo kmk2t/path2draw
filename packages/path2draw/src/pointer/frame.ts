@@ -44,17 +44,18 @@ export function writeExisting(
   env: Pick<ToolEnv, "store" | "touchable">,
   pressed: readonly Shape[],
   patches: readonly Patch[],
-): void {
+): boolean {
   const { store } = env;
   const kept = patches.filter(
     (patch) =>
       patch.op === "update" &&
       pressed.some((shape) => shape.id === patch.id && asPressed(env, shape)),
   );
-  if (kept.length === 0) return;
+  if (kept.length === 0) return false;
   const step = store.beginStep();
   store.apply(kept);
   step.commit();
+  return true;
 }
 
 export const scaledAround = (matrix: Matrix, factor: number, x: number, y: number): Matrix => {
@@ -149,7 +150,7 @@ export function frameContains(box: SelectionBox, x: number, y: number): boolean 
   return lx >= minX - gap && lx <= maxX + gap && ly >= minY - gap && ly <= maxY + gap;
 }
 
-const RESIZES_WITH_TWO_FINGERS = "~resizesWithTwoFingers";
+export const RESIZES_WITH_TWO_FINGERS = "~resizesWithTwoFingers";
 
 export const resizesWithTwoFingers = (parts: ToolParts): ToolParts =>
   Object.assign(parts, { [RESIZES_WITH_TWO_FINGERS]: true });
@@ -178,27 +179,15 @@ export function strokeDashedRect(
   ctx.restore();
 }
 
-export interface FramedSelection {
-  /** The selected shapes that a tool can touch */
-  readonly shapes: readonly Shape[];
-  readonly box: SelectionBox;
-}
-
-/**
- * Draws the dashed frame around the selection (around the one shape, or one frame around several)
- * unless `color` is `false`, and returns the shapes and the box of the frame.
- */
 export function strokeFrameAroundSelection(
   ctx: OverlayArguments[0],
   scene: OverlayArguments[1],
   env: OverlayArguments[2],
   color: string | false,
-): FramedSelection | undefined {
-  const shapes = selectedShapesIn(scene, env);
+): SelectionBox | null {
   const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
-  const box = selectionBoxOfShapes(shapes, unitsPerCssPx);
-  if (!box) return undefined;
-  if (color !== false) {
+  const box = selectionBoxOfShapes(selectedShapesIn(scene, env), unitsPerCssPx);
+  if (box && color !== false) {
     const { gap } = box;
     ctx.save();
     ctx.transform(...box.matrix);
@@ -213,5 +202,5 @@ export function strokeFrameAroundSelection(
     );
     ctx.restore();
   }
-  return { shapes, box };
+  return box;
 }

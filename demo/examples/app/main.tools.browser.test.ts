@@ -399,7 +399,11 @@ describe("the colors, the widths and the tools that the app starts with", () => 
 
       expect(styleOf(app, selected)).toMatchObject({ strokeStyle: RED, lineWidth: 12 });
       expect(styleOf(app, other)).toMatchObject({ strokeStyle: BLUE, lineWidth: 5 });
-      expect([app.drawing.color, app.drawing.lineWidth, app.tool]).toEqual(["#1f2328", 5, "move"]);
+      expect([app.drawing.color, app.drawing.lineWidth, app.tool]).toEqual([
+        "#1f2328",
+        5,
+        "select",
+      ]);
       expect(app.drawing.tool).toBe(tool);
       expect(app.drawing.selection.ids).toEqual([selected]);
     });
@@ -469,7 +473,7 @@ describe("the colors, the widths and the tools that the app starts with", () => 
       pickFill(root, RED);
       expect(styleOf(app, selected)?.fillStyle).toBe(RED);
       expect(app.drawing.fill).toBeNull();
-      expect(app.tool).toBe("move");
+      expect(app.tool).toBe("select");
 
       pickFill(root, "none");
       expect(styleOf(app, selected)?.fillStyle).toBeUndefined();
@@ -525,7 +529,7 @@ describe("the colors, the widths and the tools that the app starts with", () => 
     radio(root, "palette", RED).click();
     radio(root, "widths", "12").click();
     expect([app.tool, app.drawing.color, app.drawing.fill, app.drawing.lineWidth]).toEqual([
-      "move",
+      "select",
       "#1f2328",
       null,
       5,

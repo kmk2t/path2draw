@@ -80,7 +80,7 @@ describe("the colors of the app", () => {
     expect(shapeOf(app.drawing, other)?.style.strokeStyle).toBe(BLUE);
     expect(app.drawing.color).toBe(BLACK);
     expect(checked()).toEqual(["Red"]);
-    expect(app.tool).toBe("move");
+    expect(app.tool).toBe("select");
   });
 
   it("marks the color of the selected shape, and the color of the next shape when none is selected", () => {

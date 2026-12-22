@@ -1,4 +1,4 @@
-import { mountDrawingApp } from "path2draw/ui";
+import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cdp, page, server } from "vitest/browser";
 import { paperBox } from "../../testing/paper.ts";
@@ -59,7 +59,7 @@ describe.runIf(server.browser === "chromium")("fingers of a touch screen on the 
     await page.viewport(1280, 800);
   });
 
-  async function setup() {
+  async function setup(options: DrawingAppOptions = {}) {
     const container = document.createElement("div");
     container.style.cssText = `position:fixed;left:0;top:0;width:${PHONE.width}px;height:${PHONE.height}px;box-sizing:border-box;padding:8px`;
     document.body.append(container);
@@ -70,6 +70,7 @@ describe.runIf(server.browser === "chromium")("fingers of a touch screen on the 
       scrollBeyond: { width: 1280, height: 960 },
       layers: false,
       export: false,
+      ...options,
     });
     later(() => app.destroy());
     const { drawing } = app;
@@ -180,6 +181,31 @@ describe.runIf(server.browser === "chromium")("fingers of a touch screen on the 
     expect(drawing.view.zoom).toBe(1);
     expect(drawing.shapes).toHaveLength(0);
     expect(pageScale()).toBe(1);
+  });
+
+  it("selects the shapes one finger drags a frame over, and moves them together", async () => {
+    const { drawing, start } = await setup({ tool: "select" });
+    const style = { strokeStyle: "#111", fillStyle: "#ccc", lineWidth: 8 };
+    drawing.update([
+      { id: "a", d: "M300 300H500V500H300Z", style },
+      { id: "b", d: "M700 300H900V500H700Z", style },
+      { id: "c", d: "M300 800H500V900H300Z", style },
+    ]);
+    const at = (x: number, y: number): Point => [
+      start.left + (x * start.width) / drawing.width,
+      start.top + (y * start.width) / drawing.width,
+    ];
+    const { view } = drawing;
+    const moved = () => drawing.shapes.map(({ transform: m }) => m?.slice(4).map(Math.round));
+
+    await oneFinger(at(150, 150), at(800, 400));
+    expect(drawing.selection.ids).toEqual(["a", "b"]);
+    await oneFinger(at(400, 400), at(500, 500));
+    expect(moved()).toEqual([[100, 100], [100, 100], undefined]);
+    expect(drawing.view).toEqual(view);
+    expect(pageScale()).toBe(1);
+    drawing.undo();
+    expect(moved()).toEqual([undefined, undefined, undefined]);
   });
 
   it("draws a line that one finger starts on the desk, and shows it only on the paper", async () => {
