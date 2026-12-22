@@ -16,6 +16,7 @@ import {
   toggleClosedPath,
 } from "./path-geometry.ts";
 import { createSvgIcon, type SvgChild } from "./svg.ts";
+import { canEditPoints } from "./tools.ts";
 
 interface Shape {
   readonly data: ShapeData;
@@ -820,7 +821,7 @@ function pathSection(env: Env): Section {
   const quick = el("div", "p2d-inspector-actions");
   const toggle = el("button", "p2d-button");
   const edit = el("button", "p2d-button p2d-edit-points", labels.editPoints);
-  edit.hidden = !editor.tools.some((t) => t.id === "edit");
+  edit.hidden = !canEditPoints(editor.tools);
   quick.append(toggle, edit);
   toggle.type = edit.type = "button";
   toggle.onclick = () => {
@@ -828,9 +829,10 @@ function pathSection(env: Env): Section {
     const next = found && toggleClosedPath(found.commands);
     if (found && next) env.reshape(found.shape, serializePath(next));
   };
-  edit.onclick = () => editor.setTool("edit");
+  const editing = () => editor.points?.on ?? editor.tool === "edit";
+  edit.onclick = () => editor.setTool(editing() ? editor.tool : "edit");
   const unwatch = editor.watch(() => {
-    edit.setAttribute("aria-pressed", String(editor.tool === "edit"));
+    edit.setAttribute("aria-pressed", String(editing()));
   });
   element.append(el("summary", "", labels.pathData), quick, points.element, text, line, actions);
 

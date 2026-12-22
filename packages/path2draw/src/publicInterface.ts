@@ -1631,12 +1631,14 @@ export interface Labels {
   readonly shapes: string;
   /** The name of the ▾ button of the toolbar that opens the menu of the erasers (the eraser and the part eraser), and of the menu. */
   readonly erasers: string;
-  /** The name of the ▾ button of the toolbar that opens the menu of the tools that select (move and edit), and of the menu. */
+  /** The name of the ▾ button of the toolbar that opens the menu of the tools that select, and of the menu. It is there when `tools` lists two or more of `select`, `move` and `edit`. */
   readonly selection: string;
   /** The name of the eraser, which removes every shape it touches. */
   readonly eraser: string;
   /** The name of the part eraser, which erases only the part of a line it touches. */
   readonly partEraser: string;
+  /** The name of the select tool. */
+  readonly select: string;
   /** The name of the move tool. */
   readonly move: string;
   /** The name of the edit tool, which moves the points of a shape. */
@@ -1817,7 +1819,7 @@ export interface Labels {
   readonly closePath: string;
   /** The name of the button that opens a closed path. */
   readonly openPath: string;
-  /** The name of the button that switches to the edit tool to drag the points on the canvas. */
+  /** The name of the button that shows the points of the shape on the canvas, to drag them there. */
   readonly editPoints: string;
   /** The name of the button that lists all points of a long path. `{count}` is how many there are. */
   readonly showAllPoints: string;
@@ -1848,7 +1850,8 @@ export interface Labels {
   readonly cancel: string;
 }
 /**
- * The name of a tool that comes with the app: ten of them, in the order of the default toolbar.
+ * The name of a tool that comes with the app. An app without `tools` has the first nine, in this
+ * order; `"move"` and `"edit"` are the two halves of `"select"`, for an app that names them.
  *
  * @remarks
  * - `"pen"`: a freehand line ({@link penTool}).
@@ -1857,7 +1860,15 @@ export interface Labels {
  *   details of the shape (under the list of shapes) set its size and its font.
  * - `"rect"`, `"roundRect"` and `"ellipse"`: the three shapes of {@link shapeTool}.
  * - `"eraser"` and `"partEraser"`: {@link eraserTool} without and with `part: true`.
- * - `"move"` and `"edit"`: {@link moveTool} and {@link editTool}.
+ * - `"select"`: {@link moveTool} and {@link editTool} in one tool. A press selects a whole shape, a
+ *   drag from a blank place selects every shape it touches, and Shift adds a shape or takes it out;
+ *   the shapes are moved together, and the four corners resize them in proportion. A double press
+ *   on a shape shows its points (the two ends of a straight line, or the 8 handles and the radius of
+ *   a rectangle, a rounded rectangle and an ellipse), or opens the text field of a text; an image
+ *   has neither. While the points show, a double press on a point removes it and one on the line
+ *   adds one, and two fingers zoom the view instead of resizing the shape. A press on a blank
+ *   place goes back to the whole shape, and one more clears the selection.
+ * - `"move"` and `"edit"`: {@link moveTool} and {@link editTool}, each as a tool of its own.
  *
  * `"line"` draws a line of straight pieces: press and release for the first piece, then each
  * release adds a point to the end of the same line, one point for each Undo. The line ends with a
@@ -1875,6 +1886,7 @@ export type ToolName =
   | "ellipse"
   | "eraser"
   | "partEraser"
+  | "select"
   | "move"
   | "edit";
 /**
@@ -1996,8 +2008,8 @@ export interface ExportedFile {
  * The options of {@link mountDrawingApp}. Every part is on by default, and every option is optional.
  *
  * @remarks
- * Selection. The move tool and the list of shapes select one shape or several (see
- * {@link moveTool}). What the toolbar (color, fill, width) and the keys do to the selected shape,
+ * Selection. The select tool and the list of shapes select one shape or several (see
+ * {@link ToolName}). What the toolbar (color, fill, width) and the keys do to the selected shape,
  * they do to every selected shape, as one step of Undo.
  *
  * Keys. By default they are heard while the focus is in the app, so the keys of the rest of the
@@ -2006,12 +2018,17 @@ export interface ExportedFile {
  *
  * - Ctrl + Z: Undo. Ctrl + Shift + Z, Ctrl + Y: Redo.
  * - Delete, Backspace: remove the selected shapes, as one step of Undo.
- * - Ctrl + A: select every shape that can be selected, with the move tool (nothing in an app
- *   without `move`).
- * - Escape: end the line being drawn; with none, clear the selection, close the sheet of shapes or,
- *   in a dialog, cancel. Enter (on the canvas or the page): end the line being drawn.
+ * - Ctrl + A: select every shape that can be selected, with the select tool (with `move` in an app
+ *   that has it, and nothing in an app without either).
+ * - Escape: end the line being drawn; with none, go back from the points of a shape to the whole
+ *   shape; then clear the selection, close the sheet of shapes or, in a dialog, cancel.
+ * - Enter (on the canvas or the page): end the line being drawn; with the select tool, show the
+ *   points of the one selected shape, or open the text field of a text.
  * - P, L, T, R, Shift + R, O: Pen, Line, Text, Rect, Rounded rect, Ellipse. E, Shift + E, V, A:
- *   Eraser, Part eraser, Move, Edit. The keys of the tools change the face of a slot as well.
+ *   Eraser, Part eraser, Select, and Select with the points of the one selected shape (as Enter
+ *   does). In an app with `move` and `edit`, V and A are their keys. The keys of the tools change
+ *   the face of a slot as well.
+ * - While the canvas is pressed with the select tool, Escape, Enter and A do nothing.
  * - `+` or `=`, `-`, `0`: zoom in, zoom out (1.25 times each), back to 100% with the paper where
  *   it started.
  * - `]`, `[`: the selected shapes 1.1 times bigger, smaller (together, around the center of the
@@ -2029,8 +2046,8 @@ export interface ExportedFile {
  * The keys do nothing while a text field, a select or an editable element has the focus, and
  * while {@link DrawingApp.disabled} is true. The arrow keys and Enter work while the focus is on
  * the canvas, the app or the page, not on a button or in the list of shapes (Enter on a button
- * still presses it). Escape ends a line that is being drawn wherever the focus is. Without `move`
- * and `edit`, Delete and Escape do nothing for a selection; without `undo`, Ctrl + Z does nothing;
+ * still presses it). Escape ends a line that is being drawn wherever the focus is. Without a tool
+ * that selects, Delete and Escape do nothing for a selection; without `undo`, Ctrl + Z does nothing;
  * `zoom: false` leaves out `+`, `-` and `0`. In the list of shapes, ↑ and ↓ move the focus,
  * Alt + ↑ and Alt + ↓ move the shape, Enter and Space select it (with Shift, the rows from the
  * last pressed one to it; with Ctrl, it is added to the selection or taken out), Delete removes
@@ -2065,18 +2082,20 @@ export interface DrawingAppOptions {
   /**
    * The tools, in the order of the toolbar: the names of the tools that come with the app,
    * a name with some fields changed (`{ id: "eraser", make }`), or a whole tool with an id of its
-   * own. The default is all ten. A name that is not a tool, two tools with the same id, no tool,
-   * or a new tool that misses a field throws a TypeError.
+   * own. The default is every {@link ToolName} but `"move"` and `"edit"`, which `"select"` does in
+   * one. A name that is not a tool, two tools with the same id, no tool, or a new tool that misses
+   * a field throws a TypeError.
    *
    * @remarks
-   * The toolbar has six buttons for the ten tools, because tools that do the same kind of thing
+   * The toolbar has six buttons for the nine tools, because tools that do the same kind of thing
    * share one slot: `"rect"`, `"roundRect"` and `"ellipse"` (the group `"shapes"`), `"eraser"` and
-   * `"partEraser"` (`"erasers"`), `"move"` and `"edit"` (`"selection"`). A slot shows the tool
+   * `"partEraser"` (`"erasers"`), and `"select"`, `"move"` and `"edit"` (`"selection"`) where
+   * `tools` lists more than one of them. A slot shows the tool
    * picked last (the first at the start; it is not saved). The ▾ button beside it opens a menu of
    * its tools, each with its icon and its name: ArrowDown opens it too, the arrow keys, Home and
    * End move in it, Enter or a click picks one, and Escape closes it. With only one tool of a
-   * group in `tools` it is an ordinary button, with no ▾, and `{ id: "edit", group: undefined }`
-   * gives a tool a button of its own again. A tool of your own joins a slot with the `group` field
+   * group in `tools` it is an ordinary button, with no ▾, and
+   * `{ id: "partEraser", group: undefined }` gives a tool a button of its own again. A tool of your own joins a slot with the `group` field
    * of its {@link AppTool}; the ▾ button is named by the group, a key of {@link Labels}
    * (`"shapes"`, `"erasers"`, `"selection"`) or the text itself. When nothing is left in the bar on
    * top, the bar goes too.
@@ -2270,8 +2289,10 @@ export interface DrawingAppOptions {
    * - **Path data** has two buttons and a closed **Points** list above the path data. **Close
    *   path** / **Open path** adds or takes away the closing `Z` of one line of `M L Q C` (two sides
    *   or more, or one curve); it is not there for a rectangle, a rounded rectangle, an ellipse, a
-   *   path with an arc or with more than one line. **Edit on canvas** switches to the edit tool and
-   *   keeps the shape selected; it is there only when the app has the edit tool. **Points** has a
+   *   path with an arc or with more than one line. **Edit on canvas** shows the points of
+   *   the shape on the canvas with the select tool, and pressed again goes back to the whole shape.
+   *   With `edit` in `tools` it switches to that tool. It is not there without either, or when the
+   *   `make` of `select` is replaced. **Points** has a
    *   row for each command (`M L Q C A`, not `Z`) with a number field for each coordinate: **X** and
    *   **Y** of its end point, **C1 X/Y** and **C2 X/Y** of a `C`, **Q X/Y** of a `Q`, and **RX** and
    *   **RY** (more than 0) of an `A`. Enter or leaving the field writes it as one step of Undo; a
@@ -2296,7 +2317,7 @@ export interface DrawingAppOptions {
    * The picture is made into a shape by {@link imageShape} (at most 2048 px on its longer side, as
    * large as fits in the middle of the sheet, or of the part in view on an infinite canvas),
    * added as one step of Undo and selected. If the tool in use does not select, the app
-   * switches to the first tool that does (Move), so that the picture can be moved and resized at
+   * switches to the first tool that does (Select), so that the picture can be moved and resized at
    * once. A picked or dropped file that is not a picture, or that the browser cannot decode, adds
    * nothing and shows a notice (a paste with no picture in it is left to the page). The picture stays in the drawing as a `data:` URL, so `storageKey`, `onChange` and
    * {@link DrawingApp.drawing} `toJSON()` carry it; a drawing with pictures is a larger one.
@@ -2430,7 +2451,7 @@ export interface DrawingAppOptions {
    * removes the key.
    */
   storageKey?: string;
-  /** The id of the first tool. The default is the first tool. */
+  /** The id of the first tool. The default is the first tool. `"move"` and `"edit"` mean `"select"` where only that is in `tools`. */
   tool?: ToolName | (string & {});
   /** The first color. The default is the first color. */
   color?: string;
@@ -2479,6 +2500,12 @@ export interface DrawingApp {
   /**
    * The id of the current tool. Setting it switches the active tool and keeps the toolbar and
    * selection in sync (no-op while {@link DrawingApp.disabled} is true).
+   *
+   * @remarks
+   * Where `tools` has `"select"` and not the name that is set, `"move"` sets `"select"`, and `"edit"`
+   * sets `"select"` and shows the points of the shape that is selected alone at that moment (select
+   * it first). Setting `"select"` or `"move"` while points show goes back to the whole shape. It
+   * reads `"select"` in each case.
    *
    * @throws `TypeError` when set to an id that is not in the app's `tools`
    */

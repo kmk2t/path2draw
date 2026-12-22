@@ -232,6 +232,7 @@
                       "../canvas/**",
                       "../pointer/**",
                       "!../pointer/internals.ts",
+                      "!../pointer/select.ts",
                       "../room/**",
                       "../room.ts",
                       "../agent/**",
@@ -240,7 +241,7 @@
                       "path2draw/*",
                       "node:*"
                     ],
-                    "message": "path2draw/ui uses only the main entry of path2draw (../index.ts), the public interface (../publicInterface.ts) and the internals of a drawing that no entry exports (../pointer/internals.ts), and no Node module"
+                    "message": "path2draw/ui uses only the main entry of path2draw (../index.ts), the public interface (../publicInterface.ts), the internals of a drawing that no entry exports (../pointer/internals.ts) and the select tool of the app (../pointer/select.ts, apart from the internals so that the other entries do not carry it), and no Node module"
                   }
                 ]
               }

@@ -140,7 +140,7 @@ export function mountToolbar(
     } else fieldset.append(label);
   }
 
-  fieldset.addEventListener("change", (event) => {
+  fieldset.addEventListener("click", (event) => {
     const radio = event.target;
     if (radio instanceof HTMLInputElement && radio.checked) editor.setTool(radio.value);
   });

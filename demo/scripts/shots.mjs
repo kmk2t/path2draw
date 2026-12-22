@@ -231,6 +231,13 @@ function handOn(page, input, shot) {
       await input.release();
       await shot(400);
     },
+    async pressTwice(point) {
+      await input.press(point);
+      await input.release();
+      await input.press(point);
+      await input.release();
+      await shot(400);
+    },
     async drag(points, pointsPerFrame = 4) {
       await input.press(points[0]);
       for (const [i, point] of points.slice(1).entries()) {
@@ -281,7 +288,7 @@ async function drawHouseOverFilledFrame(page, hand, house) {
 
 async function fillFrame(page, hand, { topLeft, bottomRight }) {
   const middleOfLeftEdge = [topLeft[0], (topLeft[1] + bottomRight[1]) / 2];
-  await hand.pick("tool", "edit");
+  await hand.pick("tool", "select");
   await hand.press(middleOfLeftEdge);
   const layersAreInASheet =
     (await page.locator(".p2d-app-toggle").getAttribute("aria-expanded")) === "false";
@@ -304,21 +311,21 @@ function houseOnPage(house) {
   };
 }
 
-async function selectHouseWithEditTool(hand, house) {
-  await hand.pick("tool", "edit");
-  await hand.press(houseOnPage(house).middleOfAWall);
+async function showPointsOfHouse(hand, house) {
+  await hand.pick("tool", "select");
+  await hand.pressTwice(houseOnPage(house).middleOfAWall);
 }
 
 async function pullUpRoofOfHouseAndRecolorIt(hand, house) {
   const { roofTop, roofTopPulledUp } = houseOnPage(house);
-  await selectHouseWithEditTool(hand, house);
+  await showPointsOfHouse(hand, house);
   await hand.drag(straightLine(roofTop, roofTopPulledUp), 2);
   await hand.pick("color", GREEN);
 }
 
 async function moveFrameOntoHouse(hand, { topLeft, bottomRight }, by) {
   const middleOfTopEdge = [(topLeft[0] + bottomRight[0]) / 2, topLeft[1]];
-  await hand.pick("tool", "move");
+  await hand.pick("tool", "select");
   await hand.drag(
     straightLine(middleOfTopEdge, [middleOfTopEdge[0] - by, middleOfTopEdge[1] - by]),
     2,
@@ -570,7 +577,7 @@ async function shootStill(browser, url, { viewport, deviceScaleFactor, touch, la
   const input = touch ? await touchInput(page) : mouseInput(page, noFrames);
   const hand = handOn(page, input, noFrames);
   const { house } = await drawHelloHouseAndFrame(page, hand, layout);
-  await selectHouseWithEditTool(hand, house);
+  await showPointsOfHouse(hand, house);
   await page.evaluate(() => new Promise((shown) => requestAnimationFrame(shown)));
   const png = await page.screenshot();
   await page.context().close();
@@ -609,6 +616,11 @@ async function shootTop(browser, url, { viewport, touch }) {
     await page.waitForTimeout(FINGER_OFF_THE_SCREEN_MS);
   };
   const press = (point) => drag([point]);
+  const pressTwice = async (point) => {
+    await input.press(point);
+    await input.release();
+    await press(point);
+  };
   const expect = async (what, test, arg) => {
     const ok = await page.waitForFunction(test, arg, { timeout: 3000 }).then(
       () => true,
@@ -750,10 +762,10 @@ async function shootTop(browser, url, { viewport, touch }) {
   if (!copiedCode.includes('from "path2draw/ui"') || !copiedCode.includes("mountDrawingApp(el)")) {
     throw new Error(`The code button copied ${JSON.stringify(copiedCode)}`);
   }
-  await pick("tool", "edit");
-  await press(onHello(Math.floor(helloNodes.length / 2)));
+  await pick("tool", "select");
+  await pressTwice(onHello(Math.floor(helloNodes.length / 2)));
   await expect(
-    "selecting the hello of the first drawing with the edit tool",
+    "selecting the hello of the first drawing with the select tool",
     (want) => {
       const current = document.querySelector('.p2d-layer-row[aria-current="true"]');
       return current !== null && current === document.querySelector(want);
@@ -763,7 +775,7 @@ async function shootTop(browser, url, { viewport, touch }) {
   const [cornerX, cornerY] = onHello(0);
   const around = { x: cornerX - 14, y: cornerY - 14, width: 28, height: 28 };
   const handlePixels = await handlePixelsIn(browser, await page.screenshot({ clip: around }));
-  if (handlePixels < 10) throw new Error("The edit tool shows no handle on the end of the hello");
+  if (handlePixels < 10) throw new Error("The select tool shows no handle on the end of the hello");
   shots.push(["-selected", await page.screenshot()]);
   await pick("tool", "pen");
   await tap(button("Clear"));
@@ -813,10 +825,9 @@ async function shootTop(browser, url, { viewport, touch }) {
       },
       row(fromBottom),
     );
-  await pick("tool", "edit");
+  await pick("tool", "select");
   await press(at(0.12, 0.51));
   await selected(2);
-  await pick("tool", "move");
   await press(at(0.76, 0.375));
   await selected(3);
   const onTheLine = at(0.704, 0.285);

@@ -100,8 +100,8 @@ describe("the keys of the app", () => {
       ["o", {}, "ellipse"],
       ["e", {}, "eraser"],
       ["E", { shiftKey: true }, "partEraser"],
-      ["v", {}, "move"],
-      ["a", {}, "edit"],
+      ["v", {}, "select"],
+      ["a", {}, "select"],
       ["p", {}, "pen"],
     ];
     for (const [key, init, tool] of keys) {
@@ -248,7 +248,7 @@ describe("the keys of the app", () => {
     root.focus();
 
     await userEvent.keyboard("v");
-    expect(app.tool).toBe("move");
+    expect(app.tool).toBe("select");
     await userEvent.keyboard("{Control>}z{/Control}");
     expect(drawing.shapes).toHaveLength(0);
   });

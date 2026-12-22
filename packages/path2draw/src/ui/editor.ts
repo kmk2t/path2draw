@@ -1,8 +1,9 @@
 import type { Drawing, DrawingChange, PathStyle, ShapeData } from "../index.ts";
-import { onFreeze, onWrite } from "../pointer/internals.ts";
+import { onFreeze, onWrite, toolEnvOf } from "../pointer/internals.ts";
+import { type PointEditing, pointEditingOf } from "../pointer/select.ts";
 import { sameColor } from "./color.ts";
 import { type Labels, resolveLabels } from "./labels.ts";
-import type { ToolContext, ToolDef } from "./tools.ts";
+import { findTool, type ToolContext, type ToolDef } from "./tools.ts";
 
 /**
  * A color or a width with the name the parts show for it.
@@ -55,6 +56,7 @@ export interface Editor extends EventTarget {
   readonly labels: Labels;
   /** The id of the current tool. */
   readonly tool: string;
+  readonly points: PointEditing | undefined;
   /** The current color. */
   readonly color: string;
   /** The current fill color, or `null` for no fill. */
@@ -179,10 +181,16 @@ class DrawingEditor extends EventTarget implements Editor {
     drawing.lineWidth =
       options.width ?? this.widths[Math.floor((this.widths.length - 1) / 2)]?.value ?? 5;
     this.#makeTool();
+    this.watch(() => this.points?.settle());
   }
 
   get tool(): string {
     return this.#tool.id;
+  }
+
+  get points(): PointEditing | undefined {
+    const { tool } = this.drawing;
+    return tool ? pointEditingOf(tool) : undefined;
   }
 
   get color(): string {
@@ -216,11 +224,15 @@ class DrawingEditor extends EventTarget implements Editor {
   setTool(id: string): void {
     if (this.#destroyed || this.#disabled) return;
     const next = this.#find(id);
-    if (next === this.#tool) return;
-    this.#tool = next;
-    if (!next.selects) this.drawing.select([]);
-    this.#makeTool();
-    this.#changed();
+    const { drawing } = this;
+    const pointsOfSelect = id === "edit" && next.id !== id;
+    if (next !== this.#tool) {
+      this.#tool = next;
+      this.#makeTool();
+      if (!next.selects) drawing.select([]);
+      this.#changed();
+    } else if (!pointsOfSelect && !drawing.active) this.points?.leave();
+    if (pointsOfSelect && !drawing.active) this.points?.enter(false);
   }
 
   setColor(color: string, options?: { readonly live?: boolean }): void {
@@ -335,7 +347,7 @@ class DrawingEditor extends EventTarget implements Editor {
   }
 
   #find(id: string): ToolDef {
-    const tool = this.tools.find((t) => t.id === id);
+    const tool = findTool(this.tools, id);
     if (!tool) throw new TypeError(`mountDrawingApp: no tool has the id "${id}"`);
     return tool;
   }
@@ -343,7 +355,12 @@ class DrawingEditor extends EventTarget implements Editor {
   #makeTool(): void {
     if (this.#disabled) return;
     const context: ToolContext = { reach, labels: this.labels };
-    this.drawing.tool = this.#tool.make(context);
+    const tool = this.#tool.make(context);
+    pointEditingOf(tool)?.connect(
+      () => toolEnvOf(this.drawing),
+      () => this.#changed(),
+    );
+    this.drawing.tool = tool;
   }
 
   #changed(): void {

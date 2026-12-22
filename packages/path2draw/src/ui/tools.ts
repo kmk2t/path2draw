@@ -8,6 +8,7 @@ import {
   type Tool,
   textTool,
 } from "../index.ts";
+import { selectTool } from "../pointer/select.ts";
 import type { AppTool, Labels, ToolName } from "../publicInterface.ts";
 import { createSvgIcon, type IconSpec } from "./svg.ts";
 
@@ -45,8 +46,8 @@ export interface ToolDef {
   /**
    * Tools with the same `group` share one slot of the toolbar: it shows the one picked last, and a
    * ▾ button opens a menu of them. A group of one tool is an ordinary button. `rect`, `roundRect`
-   * and `ellipse` are in `"shapes"`, `eraser` and `partEraser` in `"erasers"`, `move` and `edit`
-   * in `"selection"`. The ▾ button is named by the group: a key of {@link Labels}, or the text
+   * and `ellipse` are in `"shapes"`, `eraser` and `partEraser` in `"erasers"`, `select`,
+   * `move` and `edit` in `"selection"`. The ▾ button is named by the group: a key of {@link Labels}, or the text
    * itself. `group: undefined` on a tool of the app gives it a button of its own again.
    */
   readonly group?: string;
@@ -195,6 +196,29 @@ export function partEraser(options: Partial<ToolDef> = {}): ToolDef {
   };
 }
 
+const makeEditToolKeepTheCaretInSight = (): void => {
+  textTool();
+};
+
+const makeSelectTool: ToolDef["make"] = ({ reach, labels }) => {
+  makeEditToolKeepTheCaretInSight();
+  return selectTool({ tolerance: reach, textLabel: labels?.text ?? "Text" });
+};
+
+export function select(options: Partial<ToolDef> = {}): ToolDef {
+  return {
+    id: "select",
+    paints: false,
+    selects: true,
+    icon: svg("m6 3 13 9-6 1.5L10 20z"),
+    label: "select",
+    key: "v",
+    group: "selection",
+    make: makeSelectTool,
+    ...options,
+  };
+}
+
 /**
  * The move tool: selects a shape and drags it.
  */
@@ -227,8 +251,7 @@ export function edit(options: Partial<ToolDef> = {}): ToolDef {
     key: "a",
     group: "selection",
     make: ({ reach, labels }) => {
-      const makesEditToolKeepTheCaretInSight = textTool;
-      makesEditToolKeepTheCaretInSight();
+      makeEditToolKeepTheCaretInSight();
       return editTool({ tolerance: reach, textLabel: labels?.text });
     },
     ...options,
@@ -244,6 +267,7 @@ const DEFAULT_TOOLS: Record<ToolName, () => ToolDef> = {
   ellipse,
   eraser,
   partEraser,
+  select,
   move,
   edit,
 };
@@ -251,6 +275,19 @@ const DEFAULT_TOOLS: Record<ToolName, () => ToolDef> = {
 type ToolPatch = Partial<Omit<ToolDef, "id">> & { readonly id: ToolName };
 
 export const TOOL_NAMES = Object.keys(DEFAULT_TOOLS) as ToolName[];
+
+const isPartOfSelect = (id: string): boolean => id === "move" || id === "edit";
+
+export const DEFAULT_TOOL_NAMES = TOOL_NAMES.filter((name) => !isPartOfSelect(name));
+
+export const findTool = (tools: readonly ToolDef[], id: string): ToolDef | undefined =>
+  tools.find((t) => t.id === id) ??
+  (isPartOfSelect(id) ? tools.find((t) => t.id === "select") : undefined);
+
+export const canEditPoints = (tools: readonly ToolDef[]): boolean => {
+  const tool = findTool(tools, "edit");
+  return tool?.id === "edit" || tool?.make === makeSelectTool;
+};
 
 export function allTools(): ToolDef[] {
   return TOOL_NAMES.map((name) => DEFAULT_TOOLS[name]());

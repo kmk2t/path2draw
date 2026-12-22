@@ -8,6 +8,28 @@ export interface PointerSample {
   event: PointerEvent;
 }
 
+export function movesAfter(press: PointerSample, unitsPerCssPx: number): number {
+  const AFTER_CSS_PX = 4;
+  const OF_A_FINGER_AFTER_CSS_PX = 8;
+  return (press.pointerType === "touch" ? OF_A_FINGER_AFTER_CSS_PX : AFTER_CSS_PX) * unitsPerCssPx;
+}
+
+export function isSecondPress(
+  before: PointerSample | undefined,
+  press: PointerSample,
+  unitsPerCssPx: number,
+): boolean {
+  const WITHIN_MS = 350;
+  const WITHIN_CSS_PX = 12;
+  const OF_A_FINGER_WITHIN_CSS_PX = 24;
+  return (
+    !!before &&
+    press.event.timeStamp - before.event.timeStamp <= WITHIN_MS &&
+    Math.hypot(press.x - before.x, press.y - before.y) <=
+      (press.pointerType === "touch" ? OF_A_FINGER_WITHIN_CSS_PX : WITHIN_CSS_PX) * unitsPerCssPx
+  );
+}
+
 export interface Drag {
   move?(samples: readonly PointerSample[]): void;
   end?(sample: PointerSample): void;

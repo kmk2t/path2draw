@@ -221,7 +221,7 @@ document.querySelector("input").addEventListener("change", async (event) => {
     mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT],
   },
   {
-    name: "path2draw/ui (mountDrawingApp: all ten tools, every part, and the CSS)",
+    name: "path2draw/ui (mountDrawingApp: every tool, every part, and the CSS)",
     entry: UI,
     code: `
 import { mountDrawingApp } from ${JSON.stringify(distUi)};

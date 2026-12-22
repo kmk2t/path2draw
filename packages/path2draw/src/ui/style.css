@@ -1384,7 +1384,7 @@
     cursor: move;
   }
 
-  .p2d-app-canvas[data-tool="edit"] {
+  .p2d-app-canvas:is([data-tool="select"], [data-tool="edit"]) {
     cursor: default;
   }
 

@@ -34,6 +34,7 @@ describe("editor.watch and frozen shapes", () => {
       onPaint: () => () => {},
     });
     const editor = createEditor(drawing, { tools: allTools() });
+    const ofTheEditor = freezeListeners.size;
     let calls = 0;
     const stop = editor.watch(() => {
       calls++;
@@ -42,9 +43,11 @@ describe("editor.watch and frozen shapes", () => {
     for (const listener of freezeListeners) listener();
     expect(calls).toBe(2);
     stop();
-    expect(freezeListeners.size).toBe(0);
+    expect(freezeListeners.size).toBe(ofTheEditor);
     for (const listener of freezeListeners) listener();
     expect(calls).toBe(2);
+    editor.destroy();
+    expect(freezeListeners.size).toBe(0);
   });
 });
 

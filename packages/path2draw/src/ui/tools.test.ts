@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { allTools, pen, resolveTools } from "./tools.ts";
+import {
+  allTools,
+  canEditPoints,
+  DEFAULT_TOOL_NAMES,
+  findTool,
+  pen,
+  resolveTools,
+} from "./tools.ts";
 
 describe("tools", () => {
   const tools = allTools();
 
-  it("are the ten tools of path2draw, in the order of the toolbar", () => {
+  it("are the tools of path2draw, in the order of the toolbar", () => {
     expect(tools.map((t) => t.id)).toEqual([
       "pen",
       "line",
@@ -14,12 +21,13 @@ describe("tools", () => {
       "ellipse",
       "eraser",
       "partEraser",
+      "select",
       "move",
       "edit",
     ]);
   });
 
-  it("paint (pen, line, text, rect, roundRect, ellipse) or select (move, edit)", () => {
+  it("paint (pen, line, text, rect, roundRect, ellipse) or select (select, move, edit)", () => {
     expect(tools.filter((t) => t.paints).map((t) => t.id)).toEqual([
       "pen",
       "line",
@@ -28,10 +36,10 @@ describe("tools", () => {
       "roundRect",
       "ellipse",
     ]);
-    expect(tools.filter((t) => t.selects).map((t) => t.id)).toEqual(["move", "edit"]);
+    expect(tools.filter((t) => t.selects).map((t) => t.id)).toEqual(["select", "move", "edit"]);
   });
 
-  it("have a name in the labels, a key of their own and an icon of 24 by 24 in currentColor", () => {
+  it("have a name in the labels, a key and an icon of 24 by 24 in currentColor", () => {
     expect(tools.map((t) => t.key)).toEqual([
       "p",
       "l",
@@ -41,6 +49,7 @@ describe("tools", () => {
       "o",
       "e",
       "shift+e",
+      "v",
       "v",
       "a",
     ]);
@@ -54,6 +63,7 @@ describe("tools", () => {
       "ellipse",
       "eraser",
       "partEraser",
+      "select",
       "move",
       "edit",
     ]);
@@ -88,7 +98,7 @@ describe("tools", () => {
       expect(call).toThrow(TypeError);
       expect(call).toThrow(message);
       expect(call).toThrow(
-        '"pen", "line", "text", "rect", "roundRect", "ellipse", "eraser", "partEraser", "move", "edit"',
+        '"pen", "line", "text", "rect", "roundRect", "ellipse", "eraser", "partEraser", "select", "move", "edit"',
       );
       expect(call).toThrow("AppTool");
       try {
@@ -99,6 +109,49 @@ describe("tools", () => {
       }
     },
   );
+
+  it("are all in an app that names none, but for the two halves of the select tool", () => {
+    expect(DEFAULT_TOOL_NAMES).toEqual(
+      tools.map((t) => t.id).filter((id) => id !== "move" && id !== "edit"),
+    );
+  });
+
+  it.each([
+    [["select"], ["select", "select", "select"]],
+    [
+      ["select", "move"],
+      ["select", "move", "select"],
+    ],
+    [
+      ["select", "move", "edit"],
+      ["select", "move", "edit"],
+    ],
+    [
+      ["move", "edit"],
+      [undefined, "move", "edit"],
+    ],
+    [["pen"], [undefined, undefined, undefined]],
+  ])("of %j, the names select, move and edit find %j", (names, found) => {
+    const list = resolveTools(names as never);
+    expect(["select", "move", "edit"].map((id) => findTool(list, id)?.id)).toEqual(found);
+  });
+
+  it("can edit points with edit, and with select unless its make is replaced", () => {
+    const { make } = pen();
+    const lists = [
+      ["edit"],
+      ["select"],
+      [{ id: "select", make }],
+      [{ id: "select", make }, "edit"],
+    ];
+    expect([...lists, ["move"]].map((list) => canEditPoints(resolveTools(list as never)))).toEqual([
+      true,
+      true,
+      false,
+      true,
+      false,
+    ]);
+  });
 
   it("take options over their defaults", () => {
     const custom = pen({ id: "marker", label: "Marker", key: "m" });

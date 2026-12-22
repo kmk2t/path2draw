@@ -59,6 +59,8 @@ export interface ToolEnv {
   onToolEnd?(end: () => void): () => void;
 }
 
+export type ToolEnvBetweenPresses = Omit<ToolEnv, "setDraft">;
+
 /** The function inside a `Tool`. It is called when the pointer is pressed, and returns the handlers for the rest of the drag, or `null` to ignore the press. */
 export type ToolFunction = (start: PointerSample, env: ToolEnv) => Drag | null;
 

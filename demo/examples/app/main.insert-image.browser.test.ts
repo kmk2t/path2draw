@@ -173,7 +173,7 @@ describe("the app takes a picture", () => {
     expect(app.tool).toBe("pen");
     pick(root, await picture());
     await until(() => app.drawing.shapes[0]?.image !== undefined);
-    expect(app.tool).toBe("move");
+    expect(app.tool).toBe("select");
     expect(app.drawing.selection.ids).toHaveLength(1);
   });
 

@@ -28,7 +28,7 @@ import {
   type ToolFunction,
   type ToolParts,
 } from "./tool.ts";
-import type { Drag, PointerSample } from "./track.ts";
+import { type Drag, movesAfter, type PointerSample } from "./track.ts";
 
 export type { MoveToolOptions };
 
@@ -37,8 +37,6 @@ const HANDLE_LINE_WIDTH_CSS_PX = 1.5;
 const GRAB_RANGE_CSS_PX = 12;
 const GRAB_RANGE_TOUCH_CSS_PX = 22;
 const HANDLES_GO_OUTSIDE_A_SHAPE_SMALLER_THAN_CSS_PX = 24;
-const DRAG_AFTER_CSS_PX = 4;
-const DRAG_OF_A_FINGER_AFTER_CSS_PX = 8;
 
 interface CornerHandles {
   box: SelectionBox;
@@ -48,10 +46,9 @@ interface CornerHandles {
 
 type Marquee = readonly [PointerSample, PointerSample];
 
-const dragged = (first: PointerSample, sample: PointerSample, env: ToolEnv): boolean =>
+export const dragged = (first: PointerSample, sample: PointerSample, env: ToolEnv): boolean =>
   Math.hypot(sample.x - first.x, sample.y - first.y) >
-  (first.pointerType === "touch" ? DRAG_OF_A_FINGER_AFTER_CSS_PX : DRAG_AFTER_CSS_PX) *
-    (env.unitsPerPixel?.() ?? 1);
+  movesAfter(first, env.unitsPerPixel?.() ?? 1);
 
 function cornerHandlesOf(box: SelectionBox | null, unitsPerCssPx: number): CornerHandles | null {
   if (!box) return null;
@@ -99,8 +96,8 @@ export function moveTool(options: MoveToolOptions = {}): Tool {
         const [a, b] = marquee;
         strokeDashedRect(ctx, unitsPerCssPx, color, a.x, a.y, b.x - a.x, b.y - a.y);
       }
-      const framed = strokeFrameAroundSelection(ctx, scene, env, frame);
-      const handles = resize && framed && cornerHandlesOf(framed.box, unitsPerCssPx);
+      const box = strokeFrameAroundSelection(ctx, scene, env, frame);
+      const handles = resize && cornerHandlesOf(box, unitsPerCssPx);
       if (!handles) return;
       const size = HANDLE_SIZE_CSS_PX * unitsPerCssPx;
       ctx.save();

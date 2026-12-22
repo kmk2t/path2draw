@@ -16,6 +16,7 @@ import {
   onFreeze,
   onPaint,
   onWrite,
+  toolEnvOf,
   writeShapes,
 } from "../pointer/internals.ts";
 import type { DrawingApp, DrawingAppOptions } from "../publicInterface.ts";
@@ -37,7 +38,13 @@ import { bindShortcuts, takesText } from "./shortcuts.ts";
 import css from "./style.css?inline";
 import { createSvgIcon } from "./svg.ts";
 import { mountToolbar, type Part } from "./toolbar.ts";
-import { resolveTools, TOOL_NAMES, type ToolDef, type ToolName } from "./tools.ts";
+import {
+  DEFAULT_TOOL_NAMES,
+  findTool,
+  resolveTools,
+  type ToolDef,
+  type ToolName,
+} from "./tools.ts";
 import { mountWidths } from "./widths.ts";
 import { mountZoomBar } from "./zoom-bar.ts";
 import { stripUnderTheRoom } from "./zoom-bar-strip.ts";
@@ -152,7 +159,7 @@ export function validateAppOptions(options: DrawingAppOptions, tools: readonly T
   if (options.fill !== null) checkColorOpt("fill", options.fill);
   checkColorOpt("background", options.background);
   if (options.tool !== undefined) {
-    if (typeof options.tool !== "string" || !tools.some((t) => t.id === options.tool)) {
+    if (typeof options.tool !== "string" || !findTool(tools, options.tool)) {
       throw new TypeError(`mountDrawingApp: no tool has the id "${String(options.tool)}"`);
     }
   }
@@ -160,7 +167,7 @@ export function validateAppOptions(options: DrawingAppOptions, tools: readonly T
 
 export function mountDrawingApp(container: Element, options: DrawingAppOptions = {}): DrawingApp {
   const sized = withImageSize(options);
-  const tools = resolveTools(sized.tools ?? TOOL_NAMES);
+  const tools = resolveTools(sized.tools ?? DEFAULT_TOOL_NAMES);
   validateAppOptions(sized, tools);
   injectStyle(container, css);
   return mount(container, sized, tools);
@@ -348,6 +355,9 @@ function createDeferredDrawing(
     frozenShapes: () => frozenShapes(real),
     onFreeze: later(onFreeze),
     canvas,
+    get env() {
+      return real && toolEnvOf(real);
+    },
     destroyed: () => !!real && isDestroyed(real),
     onPaint: later(onPaint),
   });

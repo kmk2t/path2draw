@@ -300,7 +300,7 @@ export function renderIndex(entries, links, sizes = {}) {
     mark("size-pages", sizes["size-pages"] ?? ""),
     SIZE_TOOLS,
     mark("size-tools", sizes["size-tools"] ?? ""),
-    `The app of \`path2draw/ui\` adds ${mark("size-app-added", sizes["size-app-added"] ?? "")} of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so all ten are always in it.`,
+    `The app of \`path2draw/ui\` adds ${mark("size-app-added", sizes["size-app-added"] ?? "")} of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.`,
   );
   return `${out.join("\n\n")}\n`;
 }

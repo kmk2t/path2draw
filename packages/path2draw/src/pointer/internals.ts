@@ -10,6 +10,7 @@ import type {
 } from "../publicInterface.ts";
 import { shapeGeometry } from "./shape-d.ts";
 import { shapeFromData } from "./shape-data.ts";
+import type { ToolEnvBetweenPresses } from "./tool.ts";
 
 /** How the canvas draws a text, for the shapes path2draw/room draws while someone else moves them. */
 export { fillTextLines } from "../canvas/draw.ts";
@@ -31,6 +32,7 @@ export interface DrawingInternals {
   /** See {@link onFreeze}. */
   onFreeze(listener: () => void): () => void;
   readonly canvas: HTMLCanvasElement;
+  readonly env?: ToolEnvBetweenPresses | undefined;
   destroyed?(): boolean;
   onPaint(painter: Painter): () => void;
   imageSource?(image: ShapeImage): CanvasImageSource | undefined;
@@ -94,6 +96,10 @@ export function imageSource(drawing: Drawing, image: ShapeImage): CanvasImageSou
 
 export function isDestroyed(drawing: Drawing): boolean {
   return internals.get(drawing)?.destroyed?.() ?? false;
+}
+
+export function toolEnvOf(drawing: Drawing): ToolEnvBetweenPresses | undefined {
+  return internals.get(drawing)?.env;
 }
 
 export function canvasOf(drawing: Drawing): HTMLCanvasElement | undefined {

@@ -15,9 +15,9 @@ const TOOLS = [
   "ellipse",
   "eraser",
   "partEraser",
-  "move",
-  "edit",
-];
+  "select",
+] as const;
+const WITH_MOVE_AND_EDIT = [...TOOLS.slice(0, -1), "move", "edit"] as const;
 
 const radio = (root: Element, id: string) =>
   root.querySelector<HTMLInputElement>(`.p2d-toolbar input[value="${id}"]`)!;
@@ -107,8 +107,8 @@ describe("the tools of the app", () => {
 
   it("follows app.tool, and starts with the tool of the tool option", () => {
     const { app, root } = inApp();
-    app.tool = "move";
-    expect(radio(root, "move").checked).toBe(true);
+    app.tool = "select";
+    expect(radio(root, "select").checked).toBe(true);
     expect(radio(root, "pen").checked).toBe(false);
     expect(radio(inApp({ tool: "rect" }).root, "rect").checked).toBe(true);
     expect(() => {
@@ -227,7 +227,7 @@ describe("the slot of the shapes in the toolbar", () => {
   it("puts the rectangle, the rounded rectangle and the ellipse in one slot that shows only the first", () => {
     const { root } = inApp();
     const more = mores(root)[0]!;
-    expect(visible(root)).toEqual(["pen", "line", "text", "rect", "eraser", "move"]);
+    expect(visible(root)).toEqual(["pen", "line", "text", "rect", "eraser", "select"]);
     expect(
       root.querySelector(".p2d-tool-slot")!.querySelectorAll("input[type=radio]"),
     ).toHaveLength(3);
@@ -366,7 +366,7 @@ describe("the slot of the shapes in the toolbar", () => {
 
 describe("the slots of the erasers and of the tools that select", () => {
   it("puts the eraser and the part eraser in one slot, and move and edit in another, each named by its group", () => {
-    const { root } = inApp();
+    const { root } = inApp({ tools: WITH_MOVE_AND_EDIT });
     const [, erasers, selection] = mores(root) as [
       HTMLButtonElement,
       HTMLButtonElement,
@@ -389,7 +389,7 @@ describe("the slots of the erasers and of the tools that select", () => {
   });
 
   it("names them in Japanese", () => {
-    const { root } = inApp({ lang: "ja" });
+    const { root } = inApp({ lang: "ja", tools: WITH_MOVE_AND_EDIT });
     expect(mores(root).map((more) => more.title)).toEqual([
       "ほかの図形",
       "ほかの消しゴム",
@@ -398,7 +398,7 @@ describe("the slots of the erasers and of the tools that select", () => {
   });
 
   it("picks the part eraser and the edit tool from their menus, and the slots keep them as their faces", async () => {
-    const { app, root } = inApp();
+    const { app, root } = inApp({ tools: WITH_MOVE_AND_EDIT });
     const [, erasers, selection] = mores(root) as [
       HTMLButtonElement,
       HTMLButtonElement,

@@ -2,6 +2,7 @@ import type { Drawing } from "../index.ts";
 import { nudgeStep } from "./dots.ts";
 import { type Editor, stepHistory } from "./editor.ts";
 import { isInfinite } from "./infinite.ts";
+import { findTool } from "./tools.ts";
 import { ZOOM_STEP } from "./zoom-bar.ts";
 
 const NOT_TEXT = new Set([
@@ -149,8 +150,9 @@ function matches(event: KeyboardEvent, shortcut: string): boolean {
 /**
  * Binds the keyboard to the editor: Ctrl or Cmd+Z undoes, Ctrl or Cmd+Shift+Z and Ctrl or Cmd+Y
  * redo, Delete and Backspace remove the selected shapes, Escape clears the selection, Ctrl or
- * Cmd+A switches to the tool `move` and selects every shape that can be selected (nothing without
- * that tool), and the `key` of a tool switches to it. While the tool is one that builds a shape in
+ * Cmd+A switches to the tool `select` (or `move`) and selects every shape that can be selected
+ * (nothing without either), and the `key` of a tool switches to it. With `select`, A and Enter show
+ * the points of the selected shape, and Escape goes back to the whole shape first. While the tool is one that builds a shape in
  * several presses (the line), Escape, and Enter on the canvas or the page, end the shape it is
  * building (Escape then does not clear the selection). `+` or `=`, `-` and `0` zoom in, zoom out
  * and put the view back where it starts (`zoom: false` leaves them out). With shapes selected, `]`
@@ -199,8 +201,18 @@ export function bindShortcuts(
       event.preventDefault();
       return;
     }
+    const { points } = editor;
+    const editsPoints = plain && !event.shiftKey && key === "a";
+    if (
+      points && drawing.active
+        ? finishes || editsPoints
+        : finishes && (key === "escape" ? points?.leave() : points?.enter())
+    ) {
+      event.preventDefault();
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && key === "a") {
-      if (!editor.tools.some((t) => t.id === "move")) return;
+      if (!findTool(editor.tools, "move")) return;
       editor.setTool("move");
       drawing.select(drawing.shapes.map((shape) => shape.id));
     } else if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y")) {
@@ -230,8 +242,11 @@ export function bindShortcuts(
       }
     } else {
       const tool = editor.tools.find((t) => t.key && matches(event, t.key));
-      if (!tool) return;
-      editor.setTool(tool.id);
+      if (tool) editor.setTool(tool.id);
+      else if (editsPoints && findTool(editor.tools, "edit")?.id === "select") {
+        editor.setTool("edit");
+        editor.points?.enter();
+      } else return;
     }
     event.preventDefault();
   };
