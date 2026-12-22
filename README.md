@@ -27,7 +27,7 @@ mountDrawingApp(document.querySelector("#app")!, { storageKey: "my-drawing" });
 
 Use **Insert image**, paste a picture with Ctrl/⌘+V, or drop an image file on the app. Set `insertImage: false` to turn off all three.
 
-Select a shape to get **Add**, **Duplicate** (Ctrl/⌘+D) and **Delete** on the canvas. While **Add** is on, each press adds a shape to the selection or takes it out, so a finger can pick several one by one. On your own canvas, `drawing.duplicate` does the same.
+Select a shape to get **Select more**, **Duplicate** (Ctrl/⌘+D) and **Delete** on the canvas. While **Select more** is on, each press adds a shape to the selection or takes it out, so a finger can pick several one by one. On your own canvas, `drawing.duplicate` does the same.
 
 In code, `drawing.update` changes shapes. `transform` puts a shape in a place, and `transformBy` moves, resizes or turns it from where it is:
 

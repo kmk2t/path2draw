@@ -275,7 +275,7 @@ describe("the ellipse tool and the rounded rectangle tool of the app", () => {
     draw();
     const [shape] = shapesOf(app.drawing.toJSON());
     expect(shape?.d.replace(/[^a-z]/gi, "")).toBe("MAAZ");
-    expect(names()).toEqual(["Ellipse"]);
+    expect(names()).toEqual(["Circle"]);
   });
 
   it("draws with the key o, names the layer in Japanese, and one undo removes it", () => {
@@ -283,7 +283,7 @@ describe("the ellipse tool and the rounded rectangle tool of the app", () => {
     key(canvas, { key: "o" });
     draw();
     expect(app.drawing.shapes).toHaveLength(1);
-    expect(names()).toEqual(["楕円"]);
+    expect(names()).toEqual(["円"]);
     app.drawing.undo();
     expect(app.drawing.shapes).toHaveLength(0);
     expect(names()).toEqual([]);
@@ -320,13 +320,13 @@ describe("the ellipse tool and the rounded rectangle tool of the app", () => {
     expect(names()).toEqual([]);
   });
 
-  it("labels the rounded rectangle Rounded, and 角丸 in Japanese", () => {
-    expect(mount().container.querySelector('[data-tool="roundRect"]')?.textContent).toContain(
-      "Rounded",
-    );
-    expect(mount("ja").container.querySelector('[data-tool="roundRect"]')?.textContent).toContain(
-      "角丸",
-    );
+  it("names the rounded rectangle Rounded rectangle, and 角丸四角 in Japanese", () => {
+    expect(
+      mount().container.querySelector('[data-tool="roundRect"]')?.getAttribute("title"),
+    ).toContain("Rounded rectangle");
+    expect(
+      mount("ja").container.querySelector('[data-tool="roundRect"]')?.getAttribute("title"),
+    ).toContain("角丸四角");
   });
 
   it("draws a square while Shift is held", () => {
@@ -383,7 +383,9 @@ describe("the colors, the widths and the tools that the app starts with", () => 
       ["#f00", "Signal"],
     ]);
     expect(radios(root, "widths").map((r) => Number(r.value))).toEqual([1, 3]);
-    expect(root.querySelector('.p2d-tool[data-tool="rect"]')?.textContent).toContain("四角");
+    expect(root.querySelector('.p2d-tool[data-tool="rect"]')?.getAttribute("title")).toContain(
+      "四角",
+    );
   });
 
   describe("a color and a width of the lists", () => {

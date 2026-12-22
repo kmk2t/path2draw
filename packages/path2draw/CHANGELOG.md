@@ -6,6 +6,62 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Plain words in the drawing app
+
+`path2draw/ui`: the drawing app says what its controls do in plainer words.
+
+- **The words on screen change** for an app that does not give them in `labels`. The keys of `Labels` are the same, so a word you override stays yours.
+- **A test that finds elements by their text** (a button name, a title, `aria-label`) needs the new words.
+- The button of the shapes is captioned with the name of the group (**Shapes**) rather than the shape picked, and the button of the erasers is captioned **Eraser**, also in an app with one eraser only. Their icons show which one is picked, and screen readers read both ("Shapes: Circle"). The buttons of the tools that select, of your own groups and of a tool with `group: undefined` keep the name of the tool; a long name wraps.
+
+| Label              | English                                                       | Japanese                                                                    |
+| ------------------ | ------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `rect`             | Rect → Rectangle                                              | –                                                                           |
+| `ellipse`          | Ellipse → Circle                                              | 楕円 → 円                                                                   |
+| `roundRect`        | Rounded → Rounded rectangle                                   | 角丸 → 角丸四角                                                             |
+| `shapes`           | More shapes → Shapes                                          | ほかの図形 → 図形                                                           |
+| `erasers`          | More erasers → Eraser                                         | ほかの消しゴム → 消しゴム                                                   |
+| `eraser`           | Eraser → Erase whole lines                                    | 消しゴム → まるごと消す                                                     |
+| `partEraser`       | Trim → Erase where you rub                                    | 部分消し → なぞった所だけ消す                                               |
+| `drawHere`         | –                                                             | ここに描いてください → ここに描けます                                       |
+| `customColor`      | Custom color → Another color                                  | 好きな色 → ほかの色                                                         |
+| `customLineWidth`  | Custom width → Width                                          | 太さを選ぶ → 太さ                                                           |
+| `clear`            | Clear → Erase everything                                      | –                                                                           |
+| `cleared`          | Everything cleared → Everything erased                        | すべて消しました → 全部消しました                                           |
+| `insertImage`      | –                                                             | 画像を挿入 → 画像を入れる                                                   |
+| `imageFailed`      | The picture could not be added → This image could not be read | 画像を追加できませんでした → この画像は読み込めませんでした                 |
+| `download`         | Download → Save                                               | 書き出し → 保存                                                             |
+| `downloadSvg`      | Download as SVG → Save as SVG (sharp at any size)             | SVG で書き出す → SVG で保存（拡大してもきれい）                             |
+| `downloadPng`      | Download as PNG → Save as PNG image                           | PNG で書き出す → PNG 画像で保存                                             |
+| `addToSelection`   | Add → Select more                                             | 足す → 追加で選ぶ                                                           |
+| `noShapes`         | No shapes yet → Nothing drawn yet                             | まだ図形がありません → まだ何も描いていません                               |
+| `resetZoom`        | Reset zoom → Back to 100%                                     | 拡大率を戻す → 100% に戻す                                                  |
+| `fitAll`           | Fit everything drawn → Show everything                        | 描いたもの全部に合わせる → 全体を表示                                       |
+| `mixed`            | –                                                             | 混在 → いろいろ                                                             |
+| `needStrokeOrFill` | Keep line or fill → Line and fill cannot both be None         | 線か塗りのどちらかを残してください → 線と塗りの両方を「なし」にはできません |
+| `styleDetails`     | Style details → Dashes and corners                            | スタイル詳細 → 線の種類・角の形                                             |
+| `dash`             | Dash → Line style                                             | 破線 → 線の種類                                                             |
+| `dashCustom`       | Custom → Your own                                             | カスタム → 数値で指定                                                       |
+| `dashOffset`       | Dash offset → Dash shift                                      | 破線の開始位置 → 破線のずらし                                               |
+| `capRound`         | –                                                             | 丸 → 丸い                                                                   |
+| `capSquare`        | –                                                             | 角 → 四角                                                                   |
+| `lineJoin`         | –                                                             | 線の角 → 角の形                                                             |
+| `joinMiter`        | –                                                             | 尖り → とがる                                                               |
+| `joinRound`        | –                                                             | 丸み → 丸い                                                                 |
+| `joinBevel`        | –                                                             | 面取り → 切り落とす                                                         |
+| `miterLimit`       | Miter limit → Sharpness limit                                 | 尖りの上限 → とがりの上限                                                   |
+| `fillRule`         | Fill rule → Overlaps                                          | 塗りルール → 重なった所                                                     |
+| `fillNonzero`      | Nonzero → Filled                                              | 標準 (nonzero) → 塗る                                                       |
+| `fillEvenodd`      | Even-odd → Cut out                                            | 交互 (evenodd) → 抜く                                                       |
+| `points`           | –                                                             | 頂点 → 点                                                                   |
+| `closePath`        | Close path → Close the line                                   | パスを閉じる → 線を閉じる                                                   |
+| `openPath`         | Open path → Open the line                                     | パスを開く → 線を開く                                                       |
+| `editPoints`       | Edit on canvas → Edit points                                  | キャンバスで点を編集 → 点を編集                                             |
+| `pathData`         | Path data → Shape data (SVG path)                             | パスデータ → 形のデータ（SVG パス）                                         |
+| `colorDetails`     | Color details → Opacity and values                            | 色の詳細 → 不透明度・数値で指定                                             |
+| `colorFormat`      | –                                                             | 色形式 → 色の書き方                                                         |
+| `cancel`           | –                                                             | やめる → キャンセル                                                         |
+
 ### Groups
 
 `path2draw`: shapes can be put in a group, and a group in another.
@@ -38,7 +94,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/ui`: Duplicate, or Ctrl/⌘ + D, puts the copy 16px to the right and down, or on the other side where the paper ends, and selects it. With nothing selected the browser keeps the key.
 - New labels `duplicate` and `selectionActions`, in English and Japanese.
 - A copy of an image keeps its own picture data, so the saved drawing grows by that much.
-- The warning line of the size check of `path2draw/ui` is 84 kB.
+- The warning line of the size check of `path2draw/ui` is 90 kB.
 
 ### Pick several shapes one by one
 

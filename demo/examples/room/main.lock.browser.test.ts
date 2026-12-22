@@ -287,7 +287,9 @@ describe("the drawing app with a room, and a shape that someone else has selecte
     const rowOf = (id: "frozen" | "other") => rows()[id === "other" ? 0 : 1] as HTMLElement;
     const inspector = () => container.querySelector<HTMLFieldSetElement>(".p2d-inspector");
     const clear = () =>
-      container.querySelector<HTMLButtonElement>('button[aria-label="Clear"]') as HTMLButtonElement;
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Erase everything"]',
+      ) as HTMLButtonElement;
     const canvas = container.querySelector<HTMLCanvasElement>(
       ".p2d-app-canvas",
     ) as HTMLCanvasElement;

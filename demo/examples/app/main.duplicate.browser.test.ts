@@ -58,7 +58,7 @@ describe("the bar of the selected shapes", () => {
     expect(t.bar?.getAttribute("role")).toBe("group");
     expect(t.bar?.getAttribute("aria-label")).toBe("Selected shapes");
     expect([...(t.bar?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
-      "Add",
+      "Select more",
       "Duplicate",
       "Delete",
     ]);

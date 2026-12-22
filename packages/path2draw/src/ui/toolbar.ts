@@ -43,7 +43,8 @@ const shortcutText = (key: string) =>
  * Adds the tool buttons of the editor to the container: radio buttons that look like buttons,
  * one for each tool, with its icon and its name. Tools with the same `group` (the shapes, the
  * erasers, and the tools that select) share one button, which shows the one picked last, with a ▾
- * button beside it that opens a menu of them. The ▾ button and the menu are named by the group: a
+ * button beside it that opens a menu of them. The button of the shapes and of the erasers is
+ * captioned with the name of the group, and its icon tells which one is picked. The ▾ button and the menu are named by the group: a
  * key of the labels (`"shapes"`), or the text itself.
  */
 export function mountToolbar(
@@ -121,12 +122,15 @@ export function mountToolbar(
     const icon = el("span", "p2d-icon");
     setIcon(icon, tool.icon);
     const caption = el("span", "p2d-tool-label");
-    caption.textContent = text;
+    const group = tool.group;
+    const size = group ? (sizes.get(group) ?? 0) : 0;
+    const namedByGroup = group === "erasers" || (group === "shapes" && size > 1);
+    caption.textContent = namedByGroup ? labelText(editor.labels, group) : text;
+    if (namedByGroup) radio.setAttribute("aria-label", `${caption.textContent}: ${text}`);
     face.append(icon, caption);
 
     label.append(radio, face);
-    const group = tool.group;
-    if (group && (sizes.get(group) ?? 0) > 1) {
+    if (group && size > 1) {
       const slot = slots.get(group) ?? makeSlot(group, tool);
       const item = document.createElement("button");
       item.type = "button";

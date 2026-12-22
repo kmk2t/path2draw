@@ -249,7 +249,7 @@ describe("points, closing and the edit tool", () => {
       lineWidth: 10,
     });
     show(open);
-    expect(quick("Open path")).toBeUndefined();
+    expect(quick("Open the line")).toBeUndefined();
     const side = () => {
       const paper = paperInBitmap(canvas);
       const scale = paper.width / 800;
@@ -262,15 +262,15 @@ describe("points, closing and the edit tool", () => {
       return [r, g, b];
     };
     await eventually(() => expect(side()).not.toEqual([0, 0, 0]));
-    quick("Close path")?.click();
+    quick("Close the line")?.click();
     expect(info()?.d).toBe(`${POLYLINE}Z`);
-    expect(quick("Close path")).toBeUndefined();
+    expect(quick("Close the line")).toBeUndefined();
     await eventually(() => expect(side()).toEqual([0, 0, 0]));
     drawing.undo();
     expect(drawing.shapes.at(-1)?.id).toBe(open);
     expect(info()?.d).toBe(POLYLINE);
-    quick("Close path")?.click();
-    quick("Open path")?.click();
+    quick("Close the line")?.click();
+    quick("Open the line")?.click();
     expect(info()?.d).toBe(POLYLINE);
   });
 
@@ -281,15 +281,15 @@ describe("points, closing and the edit tool", () => {
     );
     for (const path of [rect, line, ...paths]) {
       show(path);
-      expect(quick("Close path")).toBeUndefined();
-      expect(quick("Open path")).toBeUndefined();
+      expect(quick("Close the line")).toBeUndefined();
+      expect(quick("Open the line")).toBeUndefined();
     }
   });
 
   it("shows the points on the canvas with the shape still selected", () => {
     const { app, drawing, line, show, quick } = opened();
     show(line);
-    const button = quick("Edit on canvas") as HTMLButtonElement;
+    const button = quick("Edit points") as HTMLButtonElement;
     expect(button.getAttribute("aria-pressed")).toBe("false");
     button.click();
     expect(app.tool).toBe("select");
@@ -344,7 +344,7 @@ describe("points, closing and the edit tool", () => {
   it("speaks the words of lang", () => {
     const { line, show, details, points } = opened("ja");
     show(line);
-    expect(points().querySelector("summary")?.textContent).toBe("頂点");
-    expect(details().textContent).toContain("キャンバスで点を編集");
+    expect(points().querySelector("summary")?.textContent).toBe("点");
+    expect(details().textContent).toContain("点を編集");
   });
 });

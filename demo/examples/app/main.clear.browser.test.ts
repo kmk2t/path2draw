@@ -16,12 +16,12 @@ describe("Clear without a question", () => {
     drawThree(canvas);
     expect(part(".p2d-notice-box")).toBeNull();
 
-    button("Clear")!.click();
+    button("Erase everything")!.click();
     expect(dialog).not.toHaveBeenCalled();
     expect(root.querySelector("dialog[open]")).toBeNull();
     expect(app.drawing.shapes).toHaveLength(0);
     const notice = part(".p2d-notice-box")!;
-    expect(notice.textContent).toBe("Everything clearedUndo");
+    expect(notice.textContent).toBe("Everything erasedUndo");
     expect(part(".p2d-notice")!.getAttribute("aria-live")).toBe("polite");
 
     part(".p2d-notice-undo")!.click();
@@ -33,13 +33,13 @@ describe("Clear without a question", () => {
     const { canvas, button, part } = setup({ lang: "ja" });
     drawLine(canvas);
     button("全部消す")!.click();
-    expect(part(".p2d-notice-box")!.textContent).toBe("すべて消しました元に戻す");
+    expect(part(".p2d-notice-box")!.textContent).toBe("全部消しました元に戻す");
   });
 
   it("is also undone by one Ctrl+Z, and the notice goes with it", () => {
     const { app, root, canvas, button, part } = setup();
     drawThree(canvas);
-    button("Clear")!.click();
+    button("Erase everything")!.click();
     key(root, { key: "z", ctrlKey: true });
     expect(app.drawing.shapes).toHaveLength(3);
     expect(part(".p2d-notice-box")).toBeNull();
@@ -48,7 +48,7 @@ describe("Clear without a question", () => {
   it("is also undone by the Undo button of the toolbar", () => {
     const { app, canvas, button, part } = setup();
     drawThree(canvas);
-    button("Clear")!.click();
+    button("Erase everything")!.click();
     button("Undo")!.click();
     expect(app.drawing.shapes).toHaveLength(3);
     expect(part(".p2d-notice-box")).toBeNull();
@@ -57,7 +57,7 @@ describe("Clear without a question", () => {
   it("goes away when a new stroke is drawn", () => {
     const { app, canvas, button, part } = setup();
     drawThree(canvas);
-    button("Clear")!.click();
+    button("Erase everything")!.click();
     expect(part(".p2d-notice-box")).not.toBeNull();
     drawLine(canvas);
     expect(app.drawing.shapes).toHaveLength(1);
@@ -69,7 +69,7 @@ describe("Clear without a question", () => {
     later(() => vi.useRealTimers());
     const { canvas, button, part } = setup();
     drawLine(canvas);
-    button("Clear")!.click();
+    button("Erase everything")!.click();
     vi.advanceTimersByTime(5999);
     expect(part(".p2d-notice-box")).not.toBeNull();
     vi.advanceTimersByTime(1);
@@ -81,7 +81,7 @@ describe("Clear without a question", () => {
     later(() => vi.useRealTimers());
     const { root, canvas, button, part } = setup();
     drawLine(canvas);
-    button("Clear")!.click();
+    button("Erase everything")!.click();
     const box = part(".p2d-notice-box")!;
     const undo = part(".p2d-notice-undo")!;
     undo.focus();
@@ -101,7 +101,7 @@ describe("Clear without a question", () => {
   it("puts the focus on Undo of the toolbar after its own Undo", async () => {
     const { app, canvas, button, part } = setup();
     drawThree(canvas);
-    button("Clear")!.click();
+    button("Erase everything")!.click();
     part(".p2d-notice-undo")!.focus();
     await userEvent.keyboard("{Enter}");
     expect(app.drawing.shapes).toHaveLength(3);
@@ -112,7 +112,7 @@ describe("Clear without a question", () => {
   it("puts the focus on the app when it goes away with the focus in it", async () => {
     const { app, root, canvas, button, part } = setup();
     drawThree(canvas);
-    button("Clear")!.click();
+    button("Erase everything")!.click();
     part(".p2d-notice-undo")!.focus();
     await userEvent.keyboard("{Control>}z{/Control}");
     expect(app.drawing.shapes).toHaveLength(3);
@@ -125,11 +125,11 @@ describe("Clear without a question", () => {
     later(() => vi.useRealTimers());
     const { app, canvas, button, part } = setup();
     drawLine(canvas);
-    button("Clear")!.click();
+    button("Erase everything")!.click();
     vi.advanceTimersByTime(4000);
     app.drawing.undo();
     drawLine(canvas);
-    button("Clear")!.click();
+    button("Erase everything")!.click();
     vi.advanceTimersByTime(4000);
     expect(part(".p2d-notice-box")).not.toBeNull();
     vi.advanceTimersByTime(2000);
@@ -140,10 +140,10 @@ describe("Clear without a question", () => {
     const answers = [false, true];
     const { app, canvas, button, part } = setup({ confirmClear: () => answers.shift()! });
     drawLine(canvas);
-    button("Clear")!.click();
+    button("Erase everything")!.click();
     await Promise.resolve();
     expect(part(".p2d-notice-box")).toBeNull();
-    button("Clear")!.click();
+    button("Erase everything")!.click();
     await eventually(() => expect(app.drawing.shapes).toHaveLength(0));
     expect(part(".p2d-notice-box")).not.toBeNull();
   });
@@ -153,7 +153,7 @@ describe("Clear without a question", () => {
     expect(setup({ clear: false }).part(".p2d-notice")).not.toBeNull();
     const { app, canvas, button, root } = setup();
     drawLine(canvas);
-    button("Clear")!.click();
+    button("Erase everything")!.click();
     app.destroy();
     expect(root.isConnected).toBe(false);
   });
@@ -161,7 +161,7 @@ describe("Clear without a question", () => {
   it("passes axe with the notice open", async () => {
     const { root, canvas, button } = setup();
     drawLine(canvas);
-    button("Clear")!.click();
+    button("Erase everything")!.click();
     expect(await axeViolations(root)).toEqual([]);
   });
 });

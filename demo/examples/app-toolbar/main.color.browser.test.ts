@@ -176,7 +176,7 @@ describe("the colors of the app", () => {
     const ja = setup({ lang: "ja" });
     expect(ja.palette.querySelector("legend")?.textContent).toBe("色");
     expect(ja.swatch("赤").value).toBe(RED);
-    expect(ja.custom()?.getAttribute("aria-label")).toBe("好きな色");
+    expect(ja.custom()?.getAttribute("aria-label")).toBe("ほかの色");
 
     const words = setup({ labels: { red: "Rouge", colors: "Couleur" } });
     expect(words.palette.querySelector("legend")?.textContent).toBe("Couleur");
@@ -186,7 +186,7 @@ describe("the colors of the app", () => {
   it("has a color input, and any color it gives becomes the color", async () => {
     const { app, canvas, custom, swatch, face, checked } = setup();
     const field = custom()!;
-    expect(field.getAttribute("aria-label")).toBe("Custom color");
+    expect(field.getAttribute("aria-label")).toBe("Another color");
     expect(field.dataset.current).toBe("false");
 
     field.value = PURPLE;
@@ -403,7 +403,7 @@ describe("the details of a color", () => {
     const { more, alpha, format, hex, channels, palette } = details();
     expect(more.tagName).toBe("DETAILS");
     expect(more.open).toBe(false);
-    expect(more.querySelector("summary")?.textContent).toBe("Color details");
+    expect(more.querySelector("summary")?.textContent).toBe("Opacity and values");
     expect(palette.querySelectorAll(MORE)).toHaveLength(1);
     expect(alpha().getAttribute("aria-label")).toBe("Color opacity");
     expect([alpha().min, alpha().max, alpha().step]).toEqual(["0", "100", "1"]);
@@ -639,9 +639,9 @@ describe("the details of a color", () => {
 
   it("names its parts in Japanese", () => {
     const { more, alpha, format, palette } = details({ lang: "ja" });
-    expect(more.querySelector("summary")?.textContent).toBe("色の詳細");
+    expect(more.querySelector("summary")?.textContent).toBe("不透明度・数値で指定");
     expect(alpha().getAttribute("aria-label")).toBe("色の不透明度");
-    expect(format().getAttribute("aria-label")).toBe("色形式");
+    expect(format().getAttribute("aria-label")).toBe("色の書き方");
     expect(palette.querySelector(".p2d-color-recent")?.getAttribute("aria-label")).toBe(
       "最近使った色",
     );

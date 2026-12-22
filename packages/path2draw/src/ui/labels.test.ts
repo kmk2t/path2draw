@@ -1,7 +1,72 @@
 import { describe, expect, it } from "vitest";
-import { en, ja, type Labels } from "./labels.ts";
+import { en, ja, type Labels, resolveLabels } from "./labels.ts";
+
+const PLAIN_WORDS = [
+  ["drawHere", "Draw here", "ここに描けます"],
+  ["shapes", "Shapes", "図形"],
+  ["rect", "Rectangle", "四角"],
+  ["roundRect", "Rounded rectangle", "角丸四角"],
+  ["ellipse", "Circle", "円"],
+  ["erasers", "Eraser", "消しゴム"],
+  ["eraser", "Erase whole lines", "まるごと消す"],
+  ["partEraser", "Erase where you rub", "なぞった所だけ消す"],
+  ["clear", "Erase everything", "全部消す"],
+  ["cleared", "Everything erased", "全部消しました"],
+  ["insertImage", "Insert image", "画像を入れる"],
+  ["imageFailed", "This image could not be read", "この画像は読み込めませんでした"],
+  ["download", "Save", "保存"],
+  ["downloadPng", "Save as PNG image", "PNG 画像で保存"],
+  ["downloadSvg", "Save as SVG (sharp at any size)", "SVG で保存（拡大してもきれい）"],
+  ["addToSelection", "Select more", "追加で選ぶ"],
+  ["customColor", "Another color", "ほかの色"],
+  ["customLineWidth", "Width", "太さ"],
+  ["colorDetails", "Opacity and values", "不透明度・数値で指定"],
+  ["colorFormat", "Color format", "色の書き方"],
+  ["resetZoom", "Back to 100%", "100% に戻す"],
+  ["fitAll", "Show everything", "全体を表示"],
+  ["noShapes", "Nothing drawn yet", "まだ何も描いていません"],
+  ["mixed", "Mixed", "いろいろ"],
+  [
+    "needStrokeOrFill",
+    "Line and fill cannot both be None",
+    "線と塗りの両方を「なし」にはできません",
+  ],
+  ["styleDetails", "Dashes and corners", "線の種類・角の形"],
+  ["dash", "Line style", "線の種類"],
+  ["dashCustom", "Your own", "数値で指定"],
+  ["dashOffset", "Dash shift", "破線のずらし"],
+  ["capRound", "Round", "丸い"],
+  ["capSquare", "Square", "四角"],
+  ["lineJoin", "Corners", "角の形"],
+  ["joinMiter", "Sharp", "とがる"],
+  ["joinRound", "Round", "丸い"],
+  ["joinBevel", "Bevel", "切り落とす"],
+  ["miterLimit", "Sharpness limit", "とがりの上限"],
+  ["fillRule", "Overlaps", "重なった所"],
+  ["fillNonzero", "Filled", "塗る"],
+  ["fillEvenodd", "Cut out", "抜く"],
+  ["pathData", "Shape data (SVG path)", "形のデータ（SVG パス）"],
+  ["points", "Points", "点"],
+  ["closePath", "Close the line", "線を閉じる"],
+  ["openPath", "Open the line", "線を開く"],
+  ["editPoints", "Edit points", "点を編集"],
+  ["cancel", "Cancel", "キャンセル"],
+] as const satisfies readonly (readonly [keyof Labels, string, string])[];
 
 describe("labels", () => {
+  it.each(PLAIN_WORDS)("says %s in plain words, in both languages", (key, english, japanese) => {
+    expect([en[key], ja[key]]).toEqual([english, japanese]);
+  });
+
+  it("keeps the new default words beside the one word that labels gives", () => {
+    const words = resolveLabels("ja", { eraser: "けしゴム" });
+    expect([words.eraser, words.partEraser, words.erasers]).toEqual([
+      "けしゴム",
+      "なぞった所だけ消す",
+      "消しゴム",
+    ]);
+  });
+
   it("name the default colors and widths, in both languages", () => {
     expect([en.black, en.red, en.orange, en.green, en.blue]).toEqual([
       "Black",
@@ -16,9 +81,9 @@ describe("labels", () => {
       "Thick",
       "Color",
       "Width",
-      "Custom color",
+      "Another color",
     ]);
-    expect([en.customLineWidth, ja.customLineWidth]).toEqual(["Custom width", "太さを選ぶ"]);
+    expect([en.customLineWidth, ja.customLineWidth]).toEqual(["Width", "太さ"]);
     expect([ja.colors, ja.widths]).toEqual(["色", "太さ"]);
   });
 
@@ -39,11 +104,11 @@ describe("labels", () => {
       "Pen",
       "Line",
       "Text",
-      "Rect",
-      "Rounded",
-      "Ellipse",
-      "Eraser",
-      "Trim",
+      "Rectangle",
+      "Rounded rectangle",
+      "Circle",
+      "Erase whole lines",
+      "Erase where you rub",
       "Move",
       "Edit",
     ]);
@@ -66,12 +131,12 @@ describe("labels", () => {
     const keys = ["insertImage", "imageFailed", "image"] as const;
     expect(keys.map((key) => en[key])).toEqual([
       "Insert image",
-      "The picture could not be added",
+      "This image could not be read",
       "Image",
     ]);
     expect(keys.map((key) => ja[key])).toEqual([
-      "画像を挿入",
-      "画像を追加できませんでした",
+      "画像を入れる",
+      "この画像は読み込めませんでした",
       "画像",
     ]);
   });

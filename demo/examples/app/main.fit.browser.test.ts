@@ -187,7 +187,7 @@ describe("mountDrawingApp with backgroundImage", () => {
     drawLine();
 
     const encoded = stubEncoder();
-    button("Download as PNG").click();
+    button("Save as PNG image").click();
     await eventually(() => expect(files).toHaveLength(1));
     const png = thePng(encoded, files[0]?.blob);
     expect([png.width, png.height]).toEqual([WIDTH, HEIGHT]);
@@ -196,7 +196,7 @@ describe("mountDrawingApp with backgroundImage", () => {
     expect(png.at(135, 765)).toEqual(cellColor(135, 765));
     expect(isLine(png.at(...BEND))).toBe(true);
 
-    button("Download as SVG").click();
+    button("Save as SVG (sharp at any size)").click();
     await eventually(() => expect(files).toHaveLength(2));
     const svg = await files[1]!.blob.text();
     expect(svg).toBe(drawing.toSVG({ precision: 2 }));
@@ -216,7 +216,7 @@ describe("mountDrawingApp with backgroundImage", () => {
     drawLine();
 
     const encoded = stubEncoder();
-    button("Download as PNG").click();
+    button("Save as PNG image").click();
     await eventually(() => expect(files).toHaveLength(1));
     const png = thePng(encoded, files[0]?.blob);
     expect([png.width, png.height]).toEqual([WIDTH, HEIGHT]);

@@ -79,7 +79,7 @@ describe("the tools of the app", () => {
     expect(new Set(radios.map((r) => r.name)).size).toBe(1);
     expect(radio(root, "pen").checked).toBe(true);
     expect(radio(root, "pen").labels?.[0]?.textContent).toBe("Pen");
-    expect(radio(root, "partEraser").labels?.[0]?.title).toBe("Trim (Shift+E)");
+    expect(radio(root, "partEraser").labels?.[0]?.title).toBe("Erase where you rub (Shift+E)");
   });
 
   it("switches the tool of the app and the drawing when a button is pressed", async () => {
@@ -231,15 +231,15 @@ describe("the slot of the shapes in the toolbar", () => {
     expect(
       root.querySelector(".p2d-tool-slot")!.querySelectorAll("input[type=radio]"),
     ).toHaveLength(3);
-    expect(more.getAttribute("aria-label")).toBe("More shapes");
+    expect(more.getAttribute("aria-label")).toBe("Shapes");
     expect(more.getAttribute("aria-haspopup")).toBe("menu");
     expect(more.getAttribute("aria-expanded")).toBe("false");
     expect(isOpen(more)).toBe(false);
     expect(menuOf(more).getAttribute("role")).toBe("menu");
     expect(itemsOf(more)).toEqual([
-      ["rect", "Rect"],
-      ["roundRect", "Rounded"],
-      ["ellipse", "Ellipse"],
+      ["rect", "Rectangle"],
+      ["roundRect", "Rounded rectangle"],
+      ["ellipse", "Circle"],
     ]);
   });
 
@@ -341,8 +341,8 @@ describe("the slot of the shapes in the toolbar", () => {
   it("uses the words of lang", () => {
     const { root } = inApp({ lang: "ja" });
     const more = mores(root)[0]!;
-    expect(more.getAttribute("aria-label")).toBe("ほかの図形");
-    expect(itemOf(more, "ellipse").textContent).toBe("楕円");
+    expect(more.getAttribute("aria-label")).toBe("図形");
+    expect(itemOf(more, "ellipse").textContent).toBe("円");
   });
 
   it("is disabled with the app", () => {
@@ -373,28 +373,24 @@ describe("the slots of the erasers and of the tools that select", () => {
       HTMLButtonElement,
     ];
     expect(mores(root).map((more) => more.getAttribute("aria-label"))).toEqual([
-      "More shapes",
-      "More erasers",
+      "Shapes",
+      "Eraser",
       "More ways to select",
     ]);
     expect(itemsOf(erasers)).toEqual([
-      ["eraser", "Eraser"],
-      ["partEraser", "Trim"],
+      ["eraser", "Erase whole lines"],
+      ["partEraser", "Erase where you rub"],
     ]);
     expect(itemsOf(selection)).toEqual([
       ["move", "Move"],
       ["edit", "Edit"],
     ]);
-    expect(menuOf(erasers).getAttribute("aria-label")).toBe("More erasers");
+    expect(menuOf(erasers).getAttribute("aria-label")).toBe("Eraser");
   });
 
   it("names them in Japanese", () => {
     const { root } = inApp({ lang: "ja", tools: WITH_MOVE_AND_EDIT });
-    expect(mores(root).map((more) => more.title)).toEqual([
-      "ほかの図形",
-      "ほかの消しゴム",
-      "ほかの選び方",
-    ]);
+    expect(mores(root).map((more) => more.title)).toEqual(["図形", "消しゴム", "ほかの選び方"]);
   });
 
   it("picks the part eraser and the edit tool from their menus, and the slots keep them as their faces", async () => {
@@ -435,4 +431,76 @@ describe("the slots of the erasers and of the tools that select", () => {
     const { root } = inApp({ tools: ["pen", stamp("star"), stamp("heart")] });
     expect(mores(root).map((more) => more.getAttribute("aria-label"))).toEqual(["Stamps"]);
   });
+});
+
+describe("the name on the button of a slot", () => {
+  const caption = (root: Element, id: string) =>
+    face(root, id).querySelector(".p2d-tool-label")!.textContent;
+  const spoken = (root: Element, id: string) => radio(root, id).getAttribute("aria-label");
+
+  it("stays Shapes when the circle is picked: the picture is the circle, and the screen reader hears both", async () => {
+    const { root } = inApp();
+    const more = mores(root)[0]!;
+    await userEvent.click(more);
+    await userEvent.click(itemOf(more, "ellipse"));
+
+    expect(face(root, "ellipse").checkVisibility()).toBe(true);
+    expect(caption(root, "ellipse")).toBe("Shapes");
+    expect(face(root, "ellipse").querySelector(".p2d-icon")!.innerHTML).toBe(
+      itemOf(more, "ellipse").querySelector(".p2d-icon")!.innerHTML,
+    );
+    expect(spoken(root, "ellipse")).toBe("Shapes: Circle");
+  });
+
+  it("is Eraser where the app has one eraser only", () => {
+    const { root } = inApp({ tools: ["pen", "eraser"] });
+    expect(caption(root, "eraser")).toBe("Eraser");
+    expect(spoken(root, "eraser")).toBe("Eraser: Erase whole lines");
+    const japanese = inApp({ lang: "ja", tools: ["pen", "eraser"] });
+    expect(caption(japanese.root, "eraser")).toBe("消しゴム");
+    expect(spoken(japanese.root, "eraser")).toBe("消しゴム: まるごと消す");
+  });
+
+  it("is the name of the tool for the selecting tools, a group of the app and a single shape", () => {
+    const { root } = inApp({ tools: ["rect", "move", "edit", { id: "pen", group: "pens" }] });
+    expect([caption(root, "rect"), caption(root, "move"), caption(root, "pen")]).toEqual([
+      "Rectangle",
+      "Move",
+      "Pen",
+    ]);
+    expect(spoken(root, "rect")).toBeNull();
+    const own = inApp({
+      tools: [
+        { id: "pen", group: "pens" },
+        { id: "line", group: "pens" },
+      ],
+    });
+    expect(caption(own.root, "pen")).toBe("Pen");
+  });
+
+  for (const [lang, names] of [
+    ["en", ["Rounded rectangle", "Erase where you rub"]],
+    ["ja", ["角丸四角", "なぞった所だけ消す"]],
+  ] as const) {
+    for (const width of [1000, 328]) {
+      it(`is its own name for a tool with group: undefined, none of it cut off (${lang}, ${width}px)`, () => {
+        const tools = [
+          "pen",
+          { id: "roundRect", group: undefined },
+          { id: "partEraser", group: undefined },
+        ] as const;
+        const { root } = inApp({ lang, tools }, width);
+        for (const [i, id] of (["roundRect", "partEraser"] as const).entries()) {
+          expect(caption(root, id)).toBe(names[i]);
+          const label = face(root, id).querySelector<HTMLElement>(".p2d-tool-label")!;
+          const text = label.getBoundingClientRect();
+          const button = face(root, id).getBoundingClientRect();
+          expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+          expect(text.left).toBeGreaterThanOrEqual(button.left);
+          expect(text.right).toBeLessThanOrEqual(button.right);
+          expect(button.width).toBeLessThanOrEqual(90);
+        }
+      });
+    }
+  }
 });

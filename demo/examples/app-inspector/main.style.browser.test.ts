@@ -15,7 +15,7 @@ describe("the style details of the selected shape", () => {
     const { drawing, rect, styleDetails, details } = setup();
     drawing.select([rect]);
     expect(styleDetails().open).toBe(false);
-    expect(styleDetails().querySelector("summary")?.textContent).toBe("Style details");
+    expect(styleDetails().querySelector("summary")?.textContent).toBe("Dashes and corners");
     expect(styleDetails().querySelector("summary h1, summary h2, summary h3")).toBeNull();
     expect(styleDetails().compareDocumentPosition(details())).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,

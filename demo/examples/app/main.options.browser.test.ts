@@ -71,7 +71,7 @@ describe("the options of mountDrawingApp", () => {
       const byDefault = setup();
       const last = byDefault.part(".p2d-palette")?.lastElementChild;
       expect(last?.querySelector("input[type=color]")?.getAttribute("aria-label")).toBe(
-        "Custom color",
+        "Another color",
       );
       expect(setup({ customColor: false }).part(".p2d-palette input[type=color]")).toBeNull();
       expect(setup({ colors: false }).part(".p2d-app-paint input[type=color]")).toBeNull();
@@ -261,7 +261,7 @@ describe("the options of mountDrawingApp", () => {
       const { app, root, canvas, button } = setup({ undo: false });
       expect(button("Undo")).toBeNull();
       expect(button("Redo")).toBeNull();
-      expect(button("Clear")).not.toBeNull();
+      expect(button("Erase everything")).not.toBeNull();
       drawLine(canvas);
       expect(key(root, { key: "z", ctrlKey: true }).defaultPrevented).toBe(false);
       expect(app.drawing.shapes).toHaveLength(1);
@@ -269,7 +269,7 @@ describe("the options of mountDrawingApp", () => {
 
     it("clear: false leaves out Clear", () => {
       const { button } = setup({ clear: false });
-      expect(button("Clear")).toBeNull();
+      expect(button("Erase everything")).toBeNull();
       expect(button("Undo")).not.toBeNull();
     });
 
@@ -283,8 +283,8 @@ describe("the options of mountDrawingApp", () => {
     it("export: false leaves out SVG and PNG; a list shows those formats only", () => {
       expect(setup({ export: false }).part(".p2d-export")).toBeNull();
       const { button } = setup({ export: ["png"] });
-      expect(button("Download as PNG")).not.toBeNull();
-      expect(button("Download as SVG")).toBeNull();
+      expect(button("Save as PNG image")).not.toBeNull();
+      expect(button("Save as SVG (sharp at any size)")).toBeNull();
     });
 
     it("leaves out the top bar when nothing is in it, and the canvas takes the room", () => {
@@ -402,7 +402,7 @@ describe("customLineWidth of mountDrawingApp", () => {
   it("is on by default, in the panel of the colors and the widths, and the button shows the width picked", () => {
     const { app: mounted, part } = app();
     const slider = part<HTMLInputElement>(".p2d-paint-panel .p2d-widths input[type=range]")!;
-    expect(slider.getAttribute("aria-label")).toBe("Custom width");
+    expect(slider.getAttribute("aria-label")).toBe("Width");
 
     slider.value = "23";
     slider.dispatchEvent(new Event("input", { bubbles: true }));
@@ -429,7 +429,7 @@ describe("customLineWidth of mountDrawingApp", () => {
   it("has the name of the language, and the one of labels", () => {
     expect(
       app({ lang: "ja" }).part(".p2d-widths input[type=range]")?.getAttribute("aria-label"),
-    ).toBe("太さを選ぶ");
+    ).toBe("太さ");
     expect(
       app({ labels: { customLineWidth: "Any width" } })
         .part(".p2d-widths input[type=range]")

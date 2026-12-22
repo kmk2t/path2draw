@@ -119,7 +119,7 @@ describe("an app without a size is an infinite canvas", () => {
     const files: ExportedFile[] = [];
     const mounted = setup({ onExport: (file) => void files.push(file) }, 1000, 600);
     drawLine(mounted.canvas);
-    mounted.button("Download as SVG")!.click();
+    mounted.button("Save as SVG (sharp at any size)")!.click();
     await eventually(() => expect(files).toHaveLength(1));
     const svg = await files[0]!.blob.text();
     expect(svg).not.toContain("circle");
@@ -134,13 +134,13 @@ describe("an app without a size is an infinite canvas", () => {
     await frames();
     expect(app.drawing.view.zoom).toBeCloseTo(0.1, 6);
     expect(part(".p2d-zoom [data-zoom]")?.dataset.zoom).toBe("10%");
-    expect(button("Reset zoom 10%")).not.toBeNull();
+    expect(button("Back to 100% 10%")).not.toBeNull();
   });
 
   it("puts the fit button after the plus, in English and in Japanese", () => {
     for (const [lang, name, plus] of [
-      ["en", "Fit everything drawn", "Zoom in"],
-      ["ja", "描いたもの全部に合わせる", "拡大"],
+      ["en", "Show everything", "Zoom in"],
+      ["ja", "全体を表示", "拡大"],
     ] as const) {
       const { root, app } = setup({ lang }, 1000, 600);
       const buttons = [...root.querySelectorAll<HTMLButtonElement>(".p2d-zoom button")];
@@ -166,7 +166,7 @@ describe("an app without a size is an infinite canvas", () => {
     await goTo(mounted, -1200, 600);
     drawAt(mounted, -1200, 600);
     expect(app.drawing.shapes).toHaveLength(3);
-    button("Fit everything drawn")!.click();
+    button("Show everything")!.click();
     await frames();
     const [x, y, width, height] = viewBoxOf(app.drawing.toSVG());
     const from = topLeft(mounted);
@@ -183,7 +183,7 @@ describe("an app without a size is an infinite canvas", () => {
     const mounted = setup({}, 1000, 600);
     await frames();
     drawAt(mounted, 300, 200);
-    mounted.button("Fit everything drawn")!.click();
+    mounted.button("Show everything")!.click();
     await frames();
     expect(mounted.app.drawing.view.zoom).toBeGreaterThan(1);
     const [x, y, width, height] = viewBoxOf(mounted.app.drawing.toSVG());
@@ -200,7 +200,7 @@ describe("an app without a size is an infinite canvas", () => {
     await frames();
     await goTo(mounted, 4000, 4000);
     mounted.app.drawing.changeCanvas({ zoom: 0.5 });
-    mounted.button("Fit everything drawn")!.click();
+    mounted.button("Show everything")!.click();
     await frames();
     expect(mounted.app.drawing.view.zoom).toBe(1);
     expect(topLeft(mounted).x).toBeCloseTo(0, 3);
@@ -214,10 +214,10 @@ describe("an app without a size is an infinite canvas", () => {
     drawAt(mounted, -300, 50);
     await goTo(mounted, 1500, 900);
     drawAt(mounted, 1500, 900);
-    mounted.button("Download as SVG")!.click();
+    mounted.button("Save as SVG (sharp at any size)")!.click();
     await eventually(() => expect(files).toHaveLength(1));
-    await eventually(() => expect(mounted.button("Download as PNG")!.disabled).toBe(false));
-    mounted.button("Download as PNG")!.click();
+    await eventually(() => expect(mounted.button("Save as PNG image")!.disabled).toBe(false));
+    mounted.button("Save as PNG image")!.click();
     await eventually(() => expect(files).toHaveLength(2));
     const [, , width, height] = viewBoxOf(await files[0]!.blob.text());
     expect(width).toBeGreaterThan(1800);
@@ -268,7 +268,7 @@ describe("an app without a size is an infinite canvas", () => {
     await userEvent.keyboard("{Enter}");
     await userEvent.keyboard("{Enter}");
     expect(app.drawing.view.zoom).toBeCloseTo(0.8, 6);
-    button("Fit everything drawn")!.focus();
+    button("Show everything")!.focus();
     await userEvent.keyboard("{Enter}");
     expect(app.drawing.view.zoom).toBeGreaterThan(1);
   });

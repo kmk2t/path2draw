@@ -1770,9 +1770,9 @@ export interface Labels {
   readonly ellipse: string;
   /** The name of the rounded rectangle tool. A rounded rectangle in the list of shapes is named `shapeRect`. */
   readonly roundRect: string;
-  /** The name of the ▾ button of the toolbar that opens the menu of the shapes (the rectangle, the rounded rectangle and the ellipse), and of the menu. */
+  /** The name of the group of the shapes (the rectangle, the rounded rectangle and the ellipse): the caption of their button, the first half of what screen readers read on it, and the name of its ▾ button and menu. */
   readonly shapes: string;
-  /** The name of the ▾ button of the toolbar that opens the menu of the erasers (the eraser and the part eraser), and of the menu. */
+  /** The name of the group of the erasers (the eraser and the part eraser): the caption of their button, also with one eraser only, the first half of what screen readers read on it, and the name of its ▾ button and menu. */
   readonly erasers: string;
   /** The name of the ▾ button of the toolbar that opens the menu of the tools that select, and of the menu. It is there when `tools` lists two or more of `select`, `move` and `edit`. */
   readonly selection: string;
@@ -2161,7 +2161,7 @@ export interface ExportedFile {
  * {@link ToolName}). What the toolbar (color, fill, width) and the keys do to the selected shape,
  * they do to every selected shape, as one step of Undo. While something is selected with `select`,
  * `move` or `edit`, a bar at the bottom of the canvas (at the top when the selection is in its way)
- * has buttons for it. Add, which `edit` does not have, stays pressed: while it is on, a press adds a
+ * has buttons for it. Select more, which `edit` does not have, stays pressed: while it is on, a press adds a
  * shape to the selection or takes it out, as with Shift, a press on a blank place keeps the
  * selection, and a drag from there adds the shapes it touches. It goes off when nothing is selected,
  * with another tool, and when the points of a shape show. Duplicate adds a copy of the selected
@@ -2182,8 +2182,8 @@ export interface ExportedFile {
  *   shape; then clear the selection, close the sheet of shapes or, in a dialog, cancel.
  * - Enter (on the canvas or the page): end the line being drawn; with the select tool, show the
  *   points of the one selected shape, or open the text field of a text.
- * - P, L, T, R, Shift + R, O: Pen, Line, Text, Rect, Rounded rect, Ellipse. E, Shift + E, V, A:
- *   Eraser, Part eraser, Select, and Select with the points of the one selected shape (as Enter
+ * - P, L, T, R, Shift + R, O: Pen, Line, Text, Rectangle, Rounded rectangle, Circle. E, Shift + E, V, A:
+ *   Erase whole lines, Erase where you rub, Select, and Select with the points of the one selected shape (as Enter
  *   does). In an app with `move` and `edit`, V and A are their keys. The keys of the tools change
  *   the face of a slot as well.
  * - While the canvas is pressed with the select tool, Escape, Enter and A do nothing.
@@ -2250,7 +2250,7 @@ export interface DrawingAppOptions {
    * `"partEraser"` (`"erasers"`), and `"select"`, `"move"` and `"edit"` (`"selection"`) where
    * `tools` lists more than one of them. A slot shows the tool
    * picked last (the first at the start; it is not saved). The ▾ button beside it opens a menu of
-   * its tools, each with its icon and its name: ArrowDown opens it too, the arrow keys, Home and
+   * its tools, each with its icon and its name. The button of the shapes and of the erasers is captioned with the name of the group ("Shapes", "Eraser"), its icon shows the tool picked, and screen readers read both ("Shapes: Circle"); the eraser is captioned so also when it is the only one: ArrowDown opens it too, the arrow keys, Home and
    * End move in it, Enter or a click picks one, and Escape closes it. With only one tool of a
    * group in `tools` it is an ordinary button, with no ▾, and
    * `{ id: "partEraser", group: undefined }` gives a tool a button of its own again. A tool of your own joins a slot with the `group` field
@@ -2398,36 +2398,36 @@ export interface DrawingAppOptions {
    * one, and Enter in its field gives that color to all of them. A change is written to every
    * selected shape, as one step of Undo. A **None** box is disabled while checking it would leave
    * one of the shapes with neither a line nor a fill, and is half checked while only some of the
-   * shapes have the color. The other parts (Style details, Position & size, Path data) show while
+   * shapes have the color. The other parts (Dashes and corners, Position & size, Shape data (SVG path)) show while
    * one shape is selected.
    *
    * - A color (line and fill alike) is a **None** box, a swatch and a text field. The field takes
    *   any CSS color (`#e03131`, `rgb()`, `rgba()`, `hsl()`, a name), also one with an alpha, which
    *   is kept as typed; a wrong one says "Not a color" and the shape stays as it was. Pick or type
-   *   a color while None is checked and it turns the line or the fill on again. A folded Color
-   *   details part under the field is described at `customColor`.
+   *   a color while None is checked and it turns the line or the fill on again. A folded Opacity
+   *   and values part under the field is described at `customColor`.
    * - **None** takes the line or the fill away, so a shape can be only a fill or only a line. It
    *   puts back the color the shape had before (then the other color, then the color of the app).
-   *   The last one of the two cannot be taken away: its None box is disabled ("Keep line or
-   *   fill"). A shape added with `drawing.update([{ id, d, style: {} }])` has neither; both boxes
+   *   The last one of the two cannot be taken away: its None box is disabled ("Line and fill
+   *   cannot both be None"). A shape added with `drawing.update([{ id, d, style: {} }])` has neither; both boxes
    *   are checked and either can be unchecked. While there is no line, the width is disabled.
    * - A text ({@link ShapeText}) has its color (the fill) and its opacity, then its **Size** (a
    *   number over 0) and its **Font** (Sans-serif, Serif, Monospace), and X and Y of
-   *   **Position & size**; the parts of a line (the line color, the width, Style details, Path
-   *   data) are not there, nor when a text is selected with other shapes, and None cannot take
+   *   **Position & size**; the parts of a line (the line color, the width, Dashes and corners,
+   *   Shape data) are not there, nor when a text is selected with other shapes, and None cannot take
    *   the fill of a text away. The size is the one the text shows at: its `size` times the scale of
    *   its `transform`. A new size or font writes the text with its box measured again, in one
    *   {@link Drawing.update}.
    * - The line width is a number over 0. The opacity (`globalAlpha`) is a slider from 0% to 100%;
    *   the shape gets it once, when the slider is let go. 100% is written as no `globalAlpha`.
-   * - **Style details** is a closed part with the rest of {@link PathStyle}. **Dash** is a choice
-   *   of Solid, Dashed (`8, 4`), Dotted (`2, 4`), Dash-dot (`10, 4, 2, 4`) and Custom, with the
+   * - **Dashes and corners** is a closed part with the rest of {@link PathStyle}. **Line style** is
+   *   a choice of Solid, Dashed (`8, 4`), Dotted (`2, 4`), Dash-dot (`10, 4, 2, 4`) and Your own, with the
    *   numbers beside it; type them with commas or spaces (`6 3`) and press Enter. Numbers that are
    *   not 0 or more say "Enter numbers of 0 or more" and the shape stays as it was; Escape puts
-   *   back the shape's own. **Dash offset** is disabled while the line is solid. **Line cap**
+   *   back the shape's own. **Dash shift** is disabled while the line is solid. **Line cap**
    *   (Flat, Round, Square) and **Corners** (Sharp, Round, Bevel) are radio buttons with a small
-   *   picture each, so they do not rely on color. **Miter limit** is a number over 0 (10 when not
-   *   set), and is disabled unless the corners are Sharp. **Fill rule** (Nonzero, Even-odd) is
+   *   picture each, so they do not rely on color. **Sharpness limit** is a number over 0 (10 when not
+   *   set), and is disabled unless the corners are Sharp. **Overlaps** (Filled, Cut out) is
    *   disabled while there is no fill. A choice of the default is written as no value.
    * - **Position & size** is a closed part with the box of the shape ({@link ShapeSelection.bounds}, in
    *   drawing units, two decimals). **X** and **Y** move the shape with its `transform`. **W** and
@@ -2444,10 +2444,10 @@ export interface DrawingAppOptions {
    *   its `transform` applied. A change to any of them writes the shape again with that path data
    *   and no `transform`, in one {@link Drawing.update}, with the line width and the dash scaled
    *   so that the line looks as it did.
-   * - **Path data** has two buttons and a closed **Points** list above the path data. **Close
-   *   path** / **Open path** adds or takes away the closing `Z` of one line of `M L Q C` (two sides
+   * - **Shape data (SVG path)** has two buttons and a closed **Points** list above the path data. **Close
+   *   the line** / **Open the line** adds or takes away the closing `Z` of one line of `M L Q C` (two sides
    *   or more, or one curve); it is not there for a rectangle, a rounded rectangle, an ellipse, a
-   *   path with an arc or with more than one line. **Edit on canvas** shows the points of
+   *   path with an arc or with more than one line. **Edit points** shows the points of
    *   the shape on the canvas with the select tool, and pressed again goes back to the whole shape.
    *   With `edit` in `tools` it switches to that tool. It is not there without either, or when the
    *   `make` of `select` is replaced. **Points** has a
@@ -2463,7 +2463,7 @@ export interface DrawingAppOptions {
    *   is never written.
    */
   inspector?: boolean;
-  /** The Download control: true (the default) shows a Download menu for SVG and PNG, false leaves it out, or pass the formats in their order, such as `["png"]` (one format becomes a button that downloads at once). */
+  /** The Download control: true (the default) shows a Save menu for SVG and PNG, false leaves it out, or pass the formats in their order, such as `["png"]` (one format becomes a button that downloads at once). */
   export?: boolean | readonly ("svg" | "png")[];
   /**
    * Putting a picture in the drawing: true (the default) shows an Insert image button (left of
@@ -2498,7 +2498,7 @@ export interface DrawingAppOptions {
    */
   onChange?: (data: DrawingData) => void;
   /**
-   * Gets the file from the Download menu or button instead of downloading it. While the promise it
+   * Gets the file from the Save menu or button instead of downloading it. While the promise it
    * returns is pending, the Download control is disabled.
    *
    * @remarks
@@ -2510,7 +2510,7 @@ export interface DrawingAppOptions {
    * Clear removes every shape at once, and a notice under the canvas offers Undo for 6 seconds.
    *
    * @remarks
-   * The notice says "Everything cleared" with an Undo button. The 6 seconds are counted again from
+   * The notice says "Everything erased" with an Undo button. The 6 seconds are counted again from
    * when the focus or the pointer leaves it. One Undo, or Ctrl + Z, brings everything back; the
    * notice goes away at once when the drawing changes, and gives the focus it had to the app, or to
    * the Undo button after its own Undo. Pass `confirmClear` only if you want a question first.
@@ -2712,7 +2712,7 @@ export interface DrawingApp {
  * sideways, two fingers, dragging with the middle button or with Space, and the keys), also left
  * of and above where it started. Faint dots every 24 CSS pixels (their spacing doubles or halves
  * with the zoom) show that the view moves; they are not in the exports. The zoom goes from 10% to
- * 800%, and a button after **+**, named "Fit everything drawn", zooms and scrolls so that
+ * 800%, and a button after **+**, named "Show everything", zooms and scrolls so that
  * everything drawn is in view. Downloads are the size of what is drawn, with a margin (see
  * {@link Drawing.toSVG}). A drawing saved under `storageKey`, or given as `data`, opens in the
  * kind it was saved in. `fit` and `scrollBeyond` need a paper: on an infinite canvas they are a
@@ -2724,15 +2724,15 @@ export interface DrawingApp {
  *
  * - The tools, the colors and the widths are radio buttons in a `<fieldset>` with a `<legend>`:
  *   arrow keys move between them, and screen readers say "Pen, 1 of 5". The tools of a slot are one
- *   of the five: only the one the slot shows is there. Its ▾ button is named "More shapes", "More
- *   erasers" or "More ways to select" (`aria-haspopup="menu"`, `aria-expanded`); the menu is a
+ *   of the five: only the one the slot shows is there. Its ▾ button is named "Shapes", "Eraser" or
+ *   "More ways to select" (`aria-haspopup="menu"`, `aria-expanded`); the menu is a
  *   popover with `role="menu"`, its items are `menuitemradio` with `aria-checked`, and the focus
  *   goes to the tool that is showing when it opens and back to the slot when a tool is picked (to
  *   ▾ on Escape).
  * - The button of the colors and the widths is named "Color and width" (`aria-haspopup="dialog"`,
  *   `aria-expanded`); its panel is a popover with `role="dialog"` and the same name, and the focus
  *   goes to the color that is picked when it opens. Inside, a radio group ("Line or fill")
- *   switches between line color and fill color. The Download button (`aria-haspopup="menu"`) opens
+ *   switches between line color and fill color. The Save button (`aria-haspopup="menu"`) opens
  *   a popover with `role="menu"` of two `menuitem`s. Escape in a panel or a menu closes only that,
  *   gives the focus back to its button, and leaves a dialog around the app open.
  * - Every button that shows only an icon has an `aria-label`, and a `title` that names its key.
