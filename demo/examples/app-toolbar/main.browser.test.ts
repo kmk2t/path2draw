@@ -40,6 +40,7 @@ describe("the page app-toolbar", () => {
     const canvas = openPage(html);
     expect(canvas).toBeNull();
     await import("./main.ts");
+    await frames();
     const root = $(".p2d-app");
     const appCanvas = $<HTMLCanvasElement>(".p2d-app-canvas", root);
     appCanvas.setPointerCapture = () => {};

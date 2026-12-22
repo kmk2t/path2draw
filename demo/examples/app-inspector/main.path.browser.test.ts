@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import {
   errorOf,
-  FIELD_CHECK_WAIT,
   setup,
   TYPING_TEST_TIMEOUT_MS,
   typeInto,
@@ -11,6 +10,7 @@ import { dragOn, mountApp } from "../../testing/app-layers-mount.ts";
 import { paperInBitmap } from "../../testing/paper.ts";
 import { nodesOf } from "../../testing/path-d.ts";
 import { addShape, idsOf, shapeOf } from "../../testing/shapes.ts";
+import { eventually } from "../../testing/wait.ts";
 
 describe("the path data of the selected shape", () => {
   it("puts the path data in a closed details, in a monospace field of at most 8 lines", () => {
@@ -58,9 +58,8 @@ describe("the path data of the selected shape", () => {
       details().open = true;
       const before = drawing.toJSON();
       await typeInto(textarea(), "M10 10L20 x");
-      await vi.waitFor(
-        () => expect(errorOf(textarea())).toBe("At character 11: a number is required"),
-        FIELD_CHECK_WAIT,
+      await eventually(() =>
+        expect(errorOf(textarea())).toBe("At character 11: a number is required"),
       );
       expect(textarea().getAttribute("aria-invalid")).toBe("true");
       const message = document.getElementById(
@@ -71,10 +70,7 @@ describe("the path data of the selected shape", () => {
       expect(drawing.toJSON()).toEqual(before);
       expect(textarea().selectionStart).toBe(10);
       await typeInto(textarea(), "M10 10L20 30");
-      await vi.waitFor(
-        () => expect(textarea().hasAttribute("aria-invalid")).toBe(false),
-        FIELD_CHECK_WAIT,
-      );
+      await eventually(() => expect(textarea().hasAttribute("aria-invalid")).toBe(false));
     },
     TYPING_TEST_TIMEOUT_MS,
   );
@@ -265,11 +261,11 @@ describe("points, closing and the edit tool", () => {
       ).data;
       return [r, g, b];
     };
-    await vi.waitFor(() => expect(side()).not.toEqual([0, 0, 0]));
+    await eventually(() => expect(side()).not.toEqual([0, 0, 0]));
     quick("Close path")?.click();
     expect(info()?.d).toBe(`${POLYLINE}Z`);
     expect(quick("Close path")).toBeUndefined();
-    await vi.waitFor(() => expect(side()).toEqual([0, 0, 0]));
+    await eventually(() => expect(side()).toEqual([0, 0, 0]));
     drawing.undo();
     expect(drawing.shapes.at(-1)?.id).toBe(open);
     expect(info()?.d).toBe(POLYLINE);

@@ -1,6 +1,7 @@
 import { afterEach, vi } from "vitest";
 import "../examples/page.css";
 import { paperBox, paperInBitmap } from "./paper.ts";
+import { eventually } from "./wait.ts";
 
 const DRAWING_WIDTH = 800;
 const DRAWING_HEIGHT = 600;
@@ -133,7 +134,7 @@ export const appCanvas = (root: ParentNode = document) =>
 
 export async function openDialog(trigger: string) {
   $<HTMLButtonElement>(trigger).click();
-  const dialog = await vi.waitFor(() => {
+  const dialog = await eventually(() => {
     const found = document.querySelector("dialog.p2d-dialog");
     if (!found) throw new Error("the dialog is not open yet");
     return found;

@@ -3,6 +3,7 @@ import { drawLine, fire, key, setup } from "../../testing/app-main-mount.ts";
 import { $, appCanvas, openPage, shapesIn } from "../../testing/page.ts";
 import { paperBox } from "../../testing/paper.ts";
 import { later } from "../../testing/ui.ts";
+import { eventually } from "../../testing/wait.ts";
 import html from "./index.html?raw";
 
 const STORAGE_KEY = "path2draw-example-app";
@@ -33,7 +34,7 @@ describe("the page app", () => {
 
     drawLine(canvas);
     expect($("#status").textContent).toMatch(/^Changed: \d+ characters of JSON\.$/);
-    await vi.waitFor(() => expect(shapesIn(localStorage.getItem(STORAGE_KEY))).toBe(1));
+    await eventually(() => expect(shapesIn(localStorage.getItem(STORAGE_KEY))).toBe(1));
 
     openPage(html);
     await import("./main.ts?second-visit");

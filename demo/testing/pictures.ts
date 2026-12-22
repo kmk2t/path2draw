@@ -1,5 +1,3 @@
-import { vi } from "vitest";
-
 export function paintedCanvas(
   width: number,
   height: number,
@@ -19,15 +17,22 @@ export const solid = (color: string, width = 40, height = 40): HTMLCanvasElement
 export const solidSrc = (color: string, width = 40, height = 40): string =>
   solid(color, width, height).toDataURL("image/png");
 
+export function encoded(canvas: HTMLCanvasElement, type?: string, quality?: number): Blob | null {
+  const url = canvas.toDataURL(type, quality);
+  const [, mime, base64] = /^data:([^;,]+);base64,(.+)$/.exec(url) ?? [];
+  if (!mime || !base64) return null;
+  const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+  return new Blob([bytes], { type: mime });
+}
+
 export function fileOf(
   canvas: HTMLCanvasElement,
   type = "image/png",
   name = "picture",
 ): Promise<File> {
-  const [, mime, base64] = /^data:([^;,]+);base64,(.+)$/.exec(canvas.toDataURL(type)) ?? [];
-  if (!mime || !base64) return Promise.reject(new Error("the canvas gave no file"));
-  const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
-  return Promise.resolve(new File([bytes], name, { type: mime }));
+  const blob = encoded(canvas, type);
+  if (!blob) return Promise.reject(new Error("the canvas gave no file"));
+  return Promise.resolve(new File([blob], name, { type: blob.type }));
 }
 
 export async function withOrientation(jpeg: Blob, orientation: number): Promise<File> {
@@ -99,8 +104,4 @@ export async function decoded(src: string): Promise<{
         ).data,
       ) as unknown as [number, number, number, number],
   };
-}
-
-export async function until(test: () => boolean): Promise<void> {
-  await vi.waitUntil(test, { timeout: 4000, interval: 16 });
 }

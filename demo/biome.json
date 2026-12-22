@@ -16,7 +16,8 @@
         "examples/*/*/**/*"
       ]
     },
-    { "path": "../lint/json-place.grit", "includes": ["tsconfig.*.json"] }
+    { "path": "../lint/json-place.grit", "includes": ["tsconfig.*.json"] },
+    { "path": "../lint/wait-in-tests.grit", "includes": ["examples/**", "testing/**"] }
   ],
   "overrides": [
     {

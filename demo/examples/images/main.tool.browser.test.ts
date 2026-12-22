@@ -9,8 +9,9 @@ import {
 } from "path2draw";
 import { describe, expect, it, vi } from "vitest";
 import { around } from "../../testing/page.ts";
-import { decoded, solid, solidSrc, until } from "../../testing/pictures.ts";
+import { decoded, solid, solidSrc } from "../../testing/pictures.ts";
 import { drag, later, setupDrawing } from "../../testing/ui.ts";
+import { until } from "../../testing/wait.ts";
 
 const RED = "#e03131";
 const BLUE = "#1971c2";

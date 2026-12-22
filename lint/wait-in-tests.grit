@@ -1,0 +1,9 @@
+language js
+
+or {
+  `vi.waitFor($...)`,
+  `vi.waitUntil($...)`
+} as $wait where {
+  $filename <: not r"^.*/demo/testing/wait\.ts$",
+  register_diagnostic(span=$wait, message="Wait with eventually or until of demo/testing/wait.ts. vi.waitFor and vi.waitUntil give up after 1 s, and a browser on a CI runner may show no frame for longer than that (CONTRIBUTING.md, The time of the browser tests).", severity="error")
+}

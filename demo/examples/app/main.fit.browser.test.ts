@@ -5,6 +5,7 @@ import { type Encoded, stubEncoder } from "../../testing/encoder.ts";
 import { paperBox } from "../../testing/paper.ts";
 import { nodesOf } from "../../testing/pixels.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
+import { eventually } from "../../testing/wait.ts";
 
 describe("mountDrawingApp with backgroundImage", () => {
   const WIDTH = 1440;
@@ -97,7 +98,7 @@ describe("mountDrawingApp with backgroundImage", () => {
       [...container.querySelectorAll<HTMLButtonElement>(".p2d-export button")].find(
         (b) => (b.getAttribute("aria-label") ?? b.textContent) === name,
       )!;
-    await vi.waitFor(() =>
+    await eventually(() =>
       expect(pixelAt(clientOf(drawing.width * 0.8, drawing.height * 0.8))[3]).toBe(255),
     );
     return { container, app, drawing, canvas, clientOf, pixelAt, drawLine, button };
@@ -187,7 +188,7 @@ describe("mountDrawingApp with backgroundImage", () => {
 
     const encoded = stubEncoder();
     button("Download as PNG").click();
-    await vi.waitFor(() => expect(files).toHaveLength(1));
+    await eventually(() => expect(files).toHaveLength(1));
     const png = thePng(encoded, files[0]?.blob);
     expect([png.width, png.height]).toEqual([WIDTH, HEIGHT]);
     expect(png.at(45, 45)).toEqual(WHITE);
@@ -196,7 +197,7 @@ describe("mountDrawingApp with backgroundImage", () => {
     expect(isLine(png.at(...BEND))).toBe(true);
 
     button("Download as SVG").click();
-    await vi.waitFor(() => expect(files).toHaveLength(2));
+    await eventually(() => expect(files).toHaveLength(2));
     const svg = await files[1]!.blob.text();
     expect(svg).toBe(drawing.toSVG({ precision: 2 }));
     expect(svg).not.toMatch(/<rect|<image/);
@@ -216,7 +217,7 @@ describe("mountDrawingApp with backgroundImage", () => {
 
     const encoded = stubEncoder();
     button("Download as PNG").click();
-    await vi.waitFor(() => expect(files).toHaveLength(1));
+    await eventually(() => expect(files).toHaveLength(1));
     const png = thePng(encoded, files[0]?.blob);
     expect([png.width, png.height]).toEqual([WIDTH, HEIGHT]);
     expect(png.at(45, 45)).toEqual(WHITE);
@@ -672,7 +673,7 @@ describe("mountDrawingApp with fit", () => {
         ];
       };
       const cellsMatch = () =>
-        vi.waitFor(() => {
+        eventually(() => {
           const b = box();
           for (const [x, y] of [
             [0.25, 0.25],
@@ -698,7 +699,7 @@ describe("mountDrawingApp with fit", () => {
       const view = pointAt(box().left, box().top);
       const at: [number, number] = [view.x + 80, view.y + 80];
       drawThrough(at, [at[0] + 40, at[1] + 30]);
-      await vi.waitFor(() => {
+      await eventually(() => {
         const [r, g, b] = pixelAt(clientOf(...at));
         expect(Math.max(r!, g!, b!)).toBeLessThan(80);
       });

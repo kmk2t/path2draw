@@ -1,7 +1,8 @@
 import { draw, moveTool, penTool, zoomGestures } from "path2draw";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { frames, uncaptured } from "../../testing/page.ts";
 import { addShape } from "../../testing/shapes.ts";
+import { eventually } from "../../testing/wait.ts";
 
 const LEFT = 20;
 const TOP = 30;
@@ -142,7 +143,7 @@ describe("panMargin", () => {
       drawing.pointOf({ clientX: LEFT + width / 2, clientY: TOP + height / 2 });
     canvas.style.width = "600px";
     canvas.style.height = "500px";
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(middle(600, 500)).toMatchObject(near({ x: 400, y: 300 }));
     });
     drawing.changeCanvas({ scrollBy: { x: 40, y: 0 } });
@@ -150,7 +151,7 @@ describe("panMargin", () => {
     const width = canvas.width;
     canvas.style.width = "500px";
     canvas.style.height = "400px";
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(canvas.width).not.toBe(width);
     });
     await frames(5);

@@ -10,6 +10,7 @@ import {
   WINDOW,
 } from "../../testing/open-in-dialog-helpers.ts";
 import { axeViolations } from "../../testing/ui.ts";
+import { eventually } from "../../testing/wait.ts";
 
 beforeEach(resetViewport);
 afterEach(resetViewport);
@@ -84,7 +85,7 @@ describe('size: "small"', () => {
     const { dialog } = await open({ size: "small", anchor });
     expect(dialog.getBoundingClientRect().right).toBe(WINDOW.width - 16);
     await page.viewport(1000, 800);
-    await vi.waitFor(() => expect(dialog.getBoundingClientRect().right).toBe(1000 - 16));
+    await eventually(() => expect(dialog.getBoundingClientRect().right).toBe(1000 - 16));
   });
 
   it("is a sheet from the bottom on a screen 390px wide", async () => {
@@ -117,7 +118,7 @@ describe('size: "small"', () => {
     drawLine(canvas);
     pointAt(dialog, "pointerdown", 10, 10);
     pointAt(dialog, "click", 10, 10);
-    await vi.waitFor(() => expect(confirmCancel).toHaveBeenCalledTimes(1));
+    await eventually(() => expect(confirmCancel).toHaveBeenCalledTimes(1));
     expect(dialog.isConnected).toBe(true);
     confirmCancel.mockReturnValue(true);
     cancel.click();

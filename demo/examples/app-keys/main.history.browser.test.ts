@@ -4,6 +4,7 @@ import { userEvent } from "vitest/browser";
 import { dragOn, LINE, mountApp, theme } from "../../testing/app-layers-mount.ts";
 import { frames } from "../../testing/page.ts";
 import { axeViolations } from "../../testing/ui.ts";
+import { eventually } from "../../testing/wait.ts";
 
 function setup(options: DrawingAppOptions = {}) {
   const parts = mountApp(options);
@@ -89,7 +90,7 @@ describe("the history buttons of the app", () => {
     const yes = setup({ confirmClear: () => Promise.resolve(true) });
     dragOn(yes.canvas, LINE);
     await userEvent.click(yes.button("Clear"));
-    await vi.waitFor(() => expect(yes.drawing.shapes).toHaveLength(0));
+    await eventually(() => expect(yes.drawing.shapes).toHaveLength(0));
   });
 
   it("does not clear if the app was destroyed while the question was open", async () => {
