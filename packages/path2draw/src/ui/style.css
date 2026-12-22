@@ -807,6 +807,17 @@
     pointer-events: none;
   }
 
+  .p2d-layers[data-disabled] {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .p2d-layers[data-disabled] :is(.p2d-layers-body, .p2d-layer-list, .p2d-inspector, .p2d-points) {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+  }
+
   .p2d-layers-empty {
     margin: 0;
     padding: 8px 4px;

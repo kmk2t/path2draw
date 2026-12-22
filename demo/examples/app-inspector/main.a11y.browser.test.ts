@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cdp, server } from "vitest/browser";
+import { cdp, server, userEvent } from "vitest/browser";
 import { fire, setup, typeInto } from "../../testing/app-inspector-fields.ts";
 import { theme } from "../../testing/app-layers-mount.ts";
 import { frames } from "../../testing/page.ts";
@@ -88,10 +88,26 @@ describe("the details of the selected shape and axe-core", () => {
       await eventually(() => expect(textarea().getAttribute("aria-invalid")).toBe("true"));
       expect(await axeViolations(container)).toEqual([]);
       app.disabled = true;
-      for (const section of [details(), styleDetails(), geometry()]) section.open = false;
       expect(await axeViolations(container)).toEqual([]);
     });
   }
+});
+
+describe("the details of the selected shape in a disabled app", () => {
+  it("can be scrolled with the keyboard", async () => {
+    const { app, drawing, line, inspector, details, styleDetails, geometry } = setup();
+    drawing.select([line]);
+    for (const section of [details(), styleDetails(), geometry()]) section.open = true;
+    expect(inspector().scrollHeight).toBeGreaterThan(inspector().clientHeight);
+    const panel = inspector().closest<HTMLElement>(".p2d-layers")!;
+    app.disabled = true;
+    panel.focus();
+    expect(document.activeElement).toBe(panel);
+    await userEvent.keyboard("{PageDown}");
+    await eventually(() => expect(panel.scrollTop).toBeGreaterThan(0));
+    app.disabled = false;
+    expect(panel.hasAttribute("tabindex")).toBe(false);
+  });
 });
 
 describe.runIf(server.browser === "chromium")("in forced colors (Windows high contrast)", () => {
