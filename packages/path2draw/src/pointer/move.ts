@@ -262,21 +262,25 @@ function moveFunction(
         },
       };
     }
-    if (adding && wasSelected) {
-      const toggleUnlessASecondFingerCancels: Drag = { end: toggle };
-      if (stays) return toggleUnlessASecondFingerCancels;
+    if (adding && wasSelected && !stays) {
       toggle();
       return null;
     }
-    const aloneOnRelease = wasSelected && selected.length > 1;
-    const moving = aloneOnRelease ? selected : adding ? [...selected, picked] : [picked];
-    if (!aloneOnRelease) select(moving);
+    const withoutDrag = !wasSelected
+      ? undefined
+      : stays
+        ? toggle
+        : selected.length > 1
+          ? () => select([picked])
+          : undefined;
+    const moving = withoutDrag ? selected : adding ? [...selected, picked] : [picked];
+    if (!withoutDrag) select(moving);
     const drag = transformDrag(
       env,
       first,
       moving,
       ([a, b, c, d, e, f], p) => [a, b, c, d, e + p.x - first.x, f + p.y - first.y],
-      aloneOnRelease ? () => env.select?.([picked.id]) : undefined,
+      withoutDrag,
     );
     return stays
       ? {

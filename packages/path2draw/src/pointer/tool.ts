@@ -34,7 +34,7 @@ export interface ToolEnv {
    * edits points.
    */
   selected?(): ShapeId | null;
-  /** The ids of every selected shape, bottom to top. The tools draw one frame around them while there are several */
+  /** The ids of every selected shape, bottom to top. The tools draw one frame around them while there are several, and `moveTool` a box around each */
   selection?(): readonly ShapeId[];
   /** How many drawing units one CSS pixel of the canvas covers. A tool uses it for sizes that are meant in pixels, such as a grab range. Without it, a tool takes 1 */
   unitsPerPixel?(): number;

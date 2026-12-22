@@ -215,6 +215,13 @@ describe("moveTool while it keeps adding", () => {
     expect(t.state.selection).toEqual(["a", "c"]);
   });
 
+  it("moves all of them by a drag from one of them, and takes none out", () => {
+    const t = adding(["a", "b"]);
+    t.press(sample(15, 15))?.end?.(sample(35, 25));
+    expect(t.state.selection).toEqual(["a", "b"]);
+    expect(t.store.steps).toHaveLength(1);
+  });
+
   it("changes nothing when the press is cancelled, as when a second finger comes down", () => {
     const t = adding(["a", "b"]);
     for (const x of [115, 5]) {

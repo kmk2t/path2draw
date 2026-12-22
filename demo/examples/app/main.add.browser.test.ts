@@ -148,6 +148,23 @@ describe("Add in the bar of the selected shapes", () => {
     expect(t.button("Add").checkVisibility()).toBe(true);
   });
 
+  it("stays away while the app is disabled, with a tool that cannot add", () => {
+    const t = open({ tools: ["pen", "move", "edit"], tool: "edit" });
+    t.press(IN_BOX);
+    t.app.disabled = true;
+    expect(t.button("Duplicate").checkVisibility()).toBe(true);
+    expect(t.button("Add").checkVisibility()).toBe(false);
+  });
+
+  it("gives the focus to the canvas when a key takes it away", () => {
+    const t = open({ tools: ["pen", "move", "edit"], tool: "move" });
+    t.press(IN_BOX);
+    t.button("Add").focus();
+    pressKey(t.button("Add"), "a");
+    expect(t.app.tool).toBe("edit");
+    expect(document.activeElement).toBe(t.canvas);
+  });
+
   it("is there in an app that takes one side of its paper from the room", async () => {
     const t = open({ height: undefined });
     t.drawing.select(["b"]);

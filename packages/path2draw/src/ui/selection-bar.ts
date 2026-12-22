@@ -27,6 +27,7 @@ export function mountSelectionBar(
   const part = mountButtons(stage, editor, {
     kind: "selection",
     legend: labels.selectionActions,
+    focusedButtonHides: () => focusOnce(canvas),
     buttons: [
       {
         name: labels.addToSelection,
@@ -34,7 +35,7 @@ export function mountSelectionBar(
         text: labels.addToSelection,
         disabled: () => false,
         pressed: () => !!editor.adding,
-        hidden: () => !editor.disabled && editor.adding === undefined,
+        hidden: () => editor.adding === undefined,
         click: () => editor.setAdding(!editor.adding),
       },
       {

@@ -1,5 +1,6 @@
 import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
+import { activeElementOf } from "./popup.ts";
 import { type IconSpec, setIcon } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 
@@ -18,6 +19,7 @@ export interface ButtonGroup {
   kind: string;
   legend: string;
   buttons: ButtonSpec[];
+  focusedButtonHides?(): void;
 }
 
 export const isMac = (): boolean => /mac|iphone|ipad/i.test(navigator.platform);
@@ -54,7 +56,11 @@ export function mountButtons(
     for (const [spec, button] of buttons) {
       button.disabled = editor.disabled || spec.disabled();
       if (spec.pressed) button.setAttribute("aria-pressed", String(spec.pressed()));
-      if (spec.hidden) button.hidden = spec.hidden();
+      if (spec.hidden && !editor.disabled) {
+        const hadFocus = activeElementOf(button) === button;
+        button.hidden = spec.hidden();
+        if (hadFocus && button.hidden) group.focusedButtonHides?.();
+      }
     }
   };
   const stop = editor.watch(sync);

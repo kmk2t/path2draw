@@ -28,7 +28,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ### Pick several shapes one by one
 
-- `path2draw/ui`: the bar of the selected shapes has an **Add** button that stays pressed. While it is on, a press with `select` or `move` adds a shape to the selection or takes it out, as with Shift, so a phone can do it too. A press on a blank place then keeps the selection, and a drag from there adds the shapes it touches. It goes off when nothing is selected, with another tool, and when the points of a shape show; turning it on ends the editing of points.
+- `path2draw/ui`: the bar of the selected shapes has an **Add** button that stays pressed. While it is on, a press with `select` or `move` adds a shape to the selection or takes it out, as with Shift, so a phone can do it too. A press on a blank place then keeps the selection, and a drag from there adds the shapes it touches; a drag from a selected shape moves them all. It goes off when nothing is selected, with another tool, and when the points of a shape show; turning it on ends the editing of points.
 - `moveTool`, and Select and Move of the drawing app: while two or more shapes are selected, each of them has a thin solid box of its own, inside the dashed frame around them all, in the color of `frame`. `frame: false` draws neither.
 - New label `addToSelection`, in English and Japanese.
 - The warning line of the size check of the page with all seven tools is 35 kB.
@@ -39,6 +39,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ### Fixed
 
+- `path2draw/ui`: with only one of `width` and `height`, `app.drawing.tool` is the tool that was set, not a copy of it without its parts.
 - `path2draw/ui`: after you press on the canvas, the arrow keys move the selected shapes again, also when a button of the app had the focus.
 - `path2draw/ui`: the hint of an empty drawing stays in the middle of the part of the paper that shows, so a paper larger than a phone screen no longer cuts it off.
 - `path2draw/ui`: in a disabled app, the list of shapes and the details under it scroll as one panel that the keyboard reaches.

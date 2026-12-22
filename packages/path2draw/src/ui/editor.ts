@@ -374,6 +374,7 @@ class DrawingEditor extends EventTarget implements Editor {
     if (this.#disabled) return;
     const context: ToolContext = { reach, labels: this.labels };
     const tool = this.#tool.make(context);
+    if (addingPartOf(tool).adding) addingPartOf(tool).adding = false;
     pointEditingOf(tool)?.connect(
       () => toolEnvOf(this.drawing),
       () => this.#changed(),
