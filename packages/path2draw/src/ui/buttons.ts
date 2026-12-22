@@ -9,6 +9,8 @@ export interface ButtonSpec {
   icon?: IconSpec;
   text?: string;
   disabled(): boolean;
+  pressed?(): boolean;
+  hidden?(): boolean;
   click(): void | Promise<void>;
 }
 
@@ -51,6 +53,8 @@ export function mountButtons(
   const sync = () => {
     for (const [spec, button] of buttons) {
       button.disabled = editor.disabled || spec.disabled();
+      if (spec.pressed) button.setAttribute("aria-pressed", String(spec.pressed()));
+      if (spec.hidden) button.hidden = spec.hidden();
     }
   };
   const stop = editor.watch(sync);

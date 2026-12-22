@@ -1432,8 +1432,9 @@ export interface MoveToolOptions {
   /** How far from a shape still counts as a hit (drawing units). A function gets the pointer event of the press (`pointerType`, `pressure`), so it can make the range larger for touch. Default 4 */
   tolerance?: number | ((event: PointerEvent) => number);
   /**
-   * The color of the dashed frame the tool draws around the selection (a CSS color), or
-   * `false` for no frame, when you show the selection yourself. Unlike `editTool`'s `color`
+   * The color of the dashed frame the tool draws around the selection, and of the box around each
+   * shape while several are selected (a CSS color), or `false` for neither, when you show the
+   * selection yourself. Unlike `editTool`'s `color`
    * (which also colors the point handles and cannot be turned off), `frame` controls only the
    * selection outline. Default `"#2563eb"`
    */
@@ -1467,8 +1468,10 @@ export interface MoveToolOptions {
  * The `transform` of a shape in {@link Drawing.shapes} tells where it is now; while the shapes are
  * dragged, only {@link Drawing.selection} has them where they are drawn (see
  * {@link ShapeSelection}). The selection has a dashed frame around it: around the one shape, or
- * one frame, with its sides along the axes, around all of the selected shapes. A drag moves every
- * selected shape by the same amount.
+ * one frame, with its sides along the axes, around all of the selected shapes. While several are
+ * selected, each of them also has a thin solid box of its own in the color of the frame, so that a
+ * shape between them that is not selected can be told apart. A drag moves every selected shape by
+ * the same amount.
  *
  * The frame has a square handle at each corner. Dragging one resizes the selected shapes together
  * with the opposite corner in place, keeping their proportions; the line widths grow and shrink
@@ -1747,6 +1750,8 @@ export interface Labels {
   readonly unlock: string;
   /** The name of the button that removes a shape, and of the one that removes the selected shapes. */
   readonly delete: string;
+  /** The name of the button that stays pressed while each press on the canvas adds a shape to the selected ones or takes it out. */
+  readonly addToSelection: string;
   /** The name of the button that adds a copy of the selected shapes. */
   readonly duplicate: string;
   /** The name of the group of buttons under the canvas that act on the selected shapes. */

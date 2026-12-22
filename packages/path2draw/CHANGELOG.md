@@ -26,6 +26,13 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - A copy of an image keeps its own picture data, so the saved drawing grows by that much.
 - The warning line of the size check of `path2draw/ui` is 84 kB.
 
+### Pick several shapes one by one
+
+- `path2draw/ui`: the bar of the selected shapes has an **Add** button that stays pressed. While it is on, a press with `select` or `move` adds a shape to the selection or takes it out, as with Shift, so a phone can do it too. A press on a blank place then keeps the selection, and a drag from there adds the shapes it touches. It goes off when nothing is selected, with another tool, and when the points of a shape show; turning it on ends the editing of points.
+- `moveTool`, and Select and Move of the drawing app: while two or more shapes are selected, each of them has a thin solid box of its own, inside the dashed frame around them all, in the color of `frame`. `frame: false` draws neither.
+- New label `addToSelection`, in English and Japanese.
+- The warning line of the size check of the page with all seven tools is 35 kB.
+
 ### Other changes
 
 - `textTool`, and `editTool` on a page that also has `textTool`: the place where you type stays in sight. When the keyboard of a phone would cover it, or a long line leaves the canvas, the canvas is shifted while the text field is open and goes back when it ends. The view of the drawing does not change, and `onChange` is not called for it.

@@ -50,7 +50,7 @@ const overlap = (a: DOMRect, b: DOMRect) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 describe("the bar of the selected shapes", () => {
-  it("shows while a shape is selected, with Duplicate and Delete", () => {
+  it("shows while a shape is selected, with Add, Duplicate and Delete", () => {
     const t = open([curve]);
     expect(t.shows()).toBe(false);
     t.press(MIDDLE_OF_CURVE);
@@ -58,6 +58,7 @@ describe("the bar of the selected shapes", () => {
     expect(t.bar?.getAttribute("role")).toBe("group");
     expect(t.bar?.getAttribute("aria-label")).toBe("Selected shapes");
     expect([...(t.bar?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
+      "Add",
       "Duplicate",
       "Delete",
     ]);

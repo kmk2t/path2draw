@@ -1,6 +1,6 @@
 import type { Drawing, DrawingChange, PathStyle, ShapeData } from "../index.ts";
 import { onFreeze, onWrite, toolEnvOf } from "../pointer/internals.ts";
-import { type PointEditing, pointEditingOf } from "../pointer/select.ts";
+import { addingPartOf, type PointEditing, pointEditingOf } from "../pointer/select.ts";
 import { sameColor } from "./color.ts";
 import { type Labels, resolveLabels } from "./labels.ts";
 import { findTool, type ToolContext, type ToolDef } from "./tools.ts";
@@ -57,6 +57,14 @@ export interface Editor extends EventTarget {
   /** The id of the current tool. */
   readonly tool: string;
   readonly points: PointEditing | undefined;
+  /**
+   * Whether a press adds a shape to the selection or takes it out, as with Shift. `undefined` when
+   * the current tool cannot. It goes back to `false` when nothing is selected, when the points of
+   * a shape show, and with another tool.
+   */
+  readonly adding: boolean | undefined;
+  /** Sets `adding`. It does nothing with a tool that cannot add, or with nothing selected. */
+  setAdding(adding: boolean): void;
   /** The current color. */
   readonly color: string;
   /** The current fill color, or `null` for no fill. */
@@ -181,7 +189,10 @@ class DrawingEditor extends EventTarget implements Editor {
     drawing.lineWidth =
       options.width ?? this.widths[Math.floor((this.widths.length - 1) / 2)]?.value ?? 5;
     this.#makeTool();
-    this.watch(() => this.points?.settle());
+    this.watch(() => {
+      this.points?.settle();
+      if (drawing.selection.ids.length === 0) this.setAdding(false);
+    });
   }
 
   get tool(): string {
@@ -191,6 +202,19 @@ class DrawingEditor extends EventTarget implements Editor {
   get points(): PointEditing | undefined {
     const { tool } = this.drawing;
     return tool ? pointEditingOf(tool) : undefined;
+  }
+
+  get adding(): boolean | undefined {
+    const { tool } = this.drawing;
+    return tool ? addingPartOf(tool).adding : undefined;
+  }
+
+  setAdding(adding: boolean): void {
+    const { tool, selection } = this.drawing;
+    if (!tool || this.adding === undefined || this.adding === adding) return;
+    if (adding && selection.ids.length === 0) return;
+    addingPartOf(tool).adding = adding;
+    this.#changed();
   }
 
   get color(): string {

@@ -508,6 +508,7 @@ back to the base dictionary chosen by `lang`.
 
 | Member | Type | |
 | --- | --- | --- |
+| `addToSelection` | `string` | The name of the button that stays pressed while each press on the canvas adds a shape to the selected ones or takes it out. |
 | `apply` | `string` | The name of the button that gives the shape the path data that was typed. |
 | `black` | `string` | The name of the default color black. |
 | `blue` | `string` | The name of the default color blue. |

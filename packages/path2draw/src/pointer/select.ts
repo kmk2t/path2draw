@@ -24,6 +24,8 @@ export interface PointEditing {
 
 const editingOf = new WeakMap<Tool, PointEditing>();
 
+export const addingPartOf = (tool: Tool): Pick<ToolParts, "adding"> => toolFunction(tool);
+
 export const pointEditingOf = (tool: Tool): PointEditing | undefined => editingOf.get(tool);
 
 const unitsOf = (env: ToolEnvBetweenPresses): number => env.unitsPerPixel?.() ?? 1;
@@ -48,6 +50,7 @@ export function selectTool(options: {
   const edit = (id?: ShapeId): void => {
     if (editing === id) return;
     editing = id;
+    if (id) whole.adding = false;
     envNow()?.redraw?.();
     changed();
   };
@@ -105,7 +108,7 @@ export function selectTool(options: {
     press = whole,
     undo?: () => void,
   ): Drag | null => {
-    firstPress = first.event.shiftKey ? undefined : first;
+    firstPress = first.event.shiftKey || whole.adding ? undefined : first;
     const drag = press(first, env);
     return (
       drag &&
@@ -114,7 +117,10 @@ export function selectTool(options: {
         env,
         () => drag,
         () => drag.end?.(first),
-        undo,
+        () => {
+          drag.cancel?.();
+          undo?.();
+        },
       )
     );
   };
@@ -175,6 +181,14 @@ export function selectTool(options: {
     },
   );
   Object.defineProperty(tool, RESIZES_WITH_TWO_FINGERS, { get: () => !editing });
+  Object.defineProperty(tool, "adding", {
+    get: () => whole.adding,
+    set(adding: boolean) {
+      whole.adding = adding;
+      firstPress = undefined;
+      if (adding) edit();
+    },
+  });
   editingOf.set(tool, {
     get on() {
       return !!editing;

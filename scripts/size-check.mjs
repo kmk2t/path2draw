@@ -20,6 +20,8 @@ const GZIP_BYTES_LINES = {
   "path2draw/agent": { warning: 33_000, error: 100_000 },
 };
 
+const ALL_TOOLS_WARNING = 35_000;
+
 const EDIT_TOOL = { text: "[^MLCQZ]", of: "editTool" };
 const TEXT_FIELD = { text: "compositionstart", of: "the text field of textTool and editTool" };
 const DUPLICATE_SHAPES = { text: "duplicateShapes:", of: "duplicateShapes" };
@@ -63,6 +65,7 @@ drawing.tool = eraserTool();
   {
     name: "all tools (penTool, lineTool, polylineTool, shapeTool, eraserTool, moveTool, editTool)",
     entry: MAIN,
+    warning: ALL_TOOLS_WARNING,
     code: `
 import {
   draw,
@@ -350,7 +353,7 @@ const sizes = new Map();
 for (const c of CASES) {
   const size = await measure(c.code);
   sizes.set(c.name, size);
-  const line = GZIP_BYTES_LINES[c.entry];
+  const line = { ...GZIP_BYTES_LINES[c.entry], ...(c.warning && { warning: c.warning }) };
   const level = size.gzip > line.error ? "NG" : size.gzip > line.warning ? "WARN" : "ok";
   console.log(c.name);
   console.log(
