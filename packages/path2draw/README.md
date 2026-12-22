@@ -29,6 +29,8 @@ mountDrawingApp(document.querySelector("#app")!, { storageKey: "my-drawing" });
 
 Use **Insert image**, paste a picture with Ctrl/⌘+V, or drop an image file on the app. Set `insertImage: false` to turn off all three.
 
+Select a shape to get **Duplicate** (Ctrl/⌘+D) and **Delete** on the canvas. On your own canvas, `duplicateShapes` does the same.
+
 ESM-only, browser-only (needs a bundler, or try `https://kmk2t.github.io/path2draw/path2draw.js`). Setup for npm, pnpm, Yarn and Bun: [Install](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/install.md).
 
 - `path2draw/ui`: [`mountDrawingApp`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-ui.md#mountdrawingapp) puts the app in an element, and [`openDrawingAppDialog`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-ui.md#opendrawingappdialog) opens it in a dialog. Their options and callbacks: [`DrawingAppOptions`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-ui.md#drawingappoptions).

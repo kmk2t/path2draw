@@ -317,6 +317,15 @@
     padding: 3px;
   }
 
+  .p2d-selection > .p2d-button {
+    grid-auto-flow: column;
+    gap: 5px;
+    padding: 3px 10px 3px 8px;
+    border-color: transparent;
+    border-radius: calc(var(--_p2d-radius) - 3px);
+    white-space: nowrap;
+  }
+
   .p2d-button:has(.p2d-caret) {
     grid-auto-flow: column;
     gap: 1px;
@@ -1553,10 +1562,43 @@
     font-weight: 600;
   }
 
+  .p2d-selection {
+    --_p2d-zoom-height: calc(max(36px, var(--_p2d-target)) + 2px);
+    position: absolute;
+    z-index: 1;
+    bottom: var(--_p2d-bottom-gap, 8px);
+    left: 50%;
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--_p2d-border);
+    border-radius: var(--_p2d-radius);
+    background: var(--_p2d-surface);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
+    transform: translateX(-50%);
+  }
+
+  .p2d-selection[hidden] {
+    display: none;
+  }
+
+  .p2d-selection[data-side="top"] {
+    top: 8px;
+    bottom: auto;
+  }
+
   @container p2d-app (width < 640px) {
     .p2d-zoom {
       top: 8px;
       bottom: auto;
+    }
+
+    .p2d-zoom ~ .p2d-selection[data-side="top"] {
+      top: calc(8px + var(--_p2d-zoom-height) + 6px);
+    }
+
+    .p2d-notice:has(.p2d-notice-box) ~ .p2d-selection[data-side="bottom"] {
+      bottom: calc(var(--_p2d-bottom-gap, 8px) + var(--_p2d-zoom-height) + 10px);
     }
   }
 
@@ -1569,6 +1611,12 @@
     .p2d-app-canvas {
       height: calc(100cqh - var(--_p2d-strip, 0px));
       align-self: start;
+    }
+
+    @container (width < 760px) {
+      :is(.p2d-zoom, .p2d-notice:has(.p2d-notice-box)) ~ .p2d-selection[data-side="bottom"] {
+        bottom: calc(var(--_p2d-bottom-gap, 8px) + var(--_p2d-zoom-height) + 6px);
+      }
     }
 
     .p2d-scroll[data-axis="y"] {

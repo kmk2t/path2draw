@@ -370,7 +370,10 @@ The options of [`mountDrawingApp`](#mountdrawingapp). Every part is on by defaul
 
 Selection. The select tool and the list of shapes select one shape or several (see
 [`ToolName`](#toolname)). What the toolbar (color, fill, width) and the keys do to the selected shape,
-they do to every selected shape, as one step of Undo.
+they do to every selected shape, as one step of Undo. While something is selected with `select`,
+`move` or `edit`, a bar at the bottom of the canvas (at the top when the selection is in its way)
+has two buttons. Duplicate adds a copy of the selected shapes 16px to the right and down, on the
+other side where the paper ends, and selects the copies. Delete removes the selected shapes.
 
 Keys. By default they are heard while the focus is in the app, so the keys of the rest of the
 page stay as they are; the app takes the focus when you start drawing. `shortcuts: "window"` hears
@@ -378,6 +381,8 @@ them on the whole page. `Ctrl` below is `Cmd` on a Mac.
 
 - Ctrl + Z: Undo. Ctrl + Shift + Z, Ctrl + Y: Redo.
 - Delete, Backspace: remove the selected shapes, as one step of Undo.
+- Ctrl + D: duplicate the selected shapes, as the button does. With nothing selected the browser
+ keeps the key.
 - Ctrl + A: select every shape that can be selected, with the select tool (with `move` in an app
  that has it, and nothing in an app without either).
 - Escape: end the line being drawn; with none, go back from the points of a shape to the whole
@@ -528,13 +533,14 @@ back to the base dictionary chosen by `lang`.
 | `dashDotted` | `string` | The dash preset of dots. |
 | `dashOffset` | `string` | The name of the field for where the dash pattern starts. |
 | `dashSolid` | `string` | The dash preset with no gaps. |
-| `delete` | `string` | The name of the button that removes a shape. |
+| `delete` | `string` | The name of the button that removes a shape, and of the one that removes the selected shapes. |
 | `done` | `string` | The button of [`openDrawingAppDialog`](#opendrawingappdialog) that closes the dialog with the drawing. |
 | `download` | `string` | The name of the group of download buttons. |
 | `downloadPng` | `string` | The name of the button that downloads the drawing as a PNG file. |
 | `downloadSvg` | `string` | The name of the button that downloads the drawing as an SVG file. |
 | `drawHere` | `string` | The hint on an empty drawing. |
 | `drawing` | `string` | The name of the canvas, which screen readers read. |
+| `duplicate` | `string` | The name of the button that adds a copy of the selected shapes. |
 | `edit` | `string` | The name of the edit tool, which moves the points of a shape. |
 | `editPoints` | `string` | The name of the button that shows the points of the shape on the canvas, to drag them there. |
 | `ellipse` | `string` | The name of the ellipse tool, and of an ellipse in the list of shapes. |
@@ -595,6 +601,7 @@ back to the base dictionary chosen by `lang`.
 | `roundRect` | `string` | The name of the rounded rectangle tool. A rounded rectangle in the list of shapes is named `shapeRect`. |
 | `select` | `string` | The name of the select tool. |
 | `selection` | `string` | The name of the ▾ button of the toolbar that opens the menu of the tools that select, and of the menu. It is there when `tools` lists two or more of `select`, `move` and `edit`. |
+| `selectionActions` | `string` | The name of the group of buttons under the canvas that act on the selected shapes. |
 | `shape` | `string` | The name of a shape in the list that is not a pen line, a line, a rectangle or an ellipse. When the list has several shapes with the same name, they are numbered from the bottom: "Pen 1", "Pen 2". |
 | `shapeRect` | `string` | The name of a rectangle, rounded or not, in the list (`pen` and `line` name the other kinds). |
 | `shapes` | `string` | The name of the ▾ button of the toolbar that opens the menu of the shapes (the rectangle, the rounded rectangle and the ellipse), and of the menu. |

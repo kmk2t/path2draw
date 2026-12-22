@@ -41,9 +41,8 @@ export function mountButtons(
       const icon = el("span", "p2d-icon");
       setIcon(icon, spec.icon);
       button.append(icon);
-    } else {
-      button.textContent = spec.text ?? spec.name;
     }
+    if (spec.text || !spec.icon) button.append(spec.text ?? spec.name);
     button.addEventListener("click", () => spec.click());
     element.append(button);
     return [spec, button] as const;

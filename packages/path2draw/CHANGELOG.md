@@ -17,6 +17,15 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - **Breaking:** an app without `tools` has `"select"` in place of `"move"` and `"edit"`, and `app.tool` reads `"select"`: code such as `if (app.tool === "move")` no longer matches. Setting `"move"` or `"edit"` (`app.tool`, or the `tool` option) still works: `"move"` means `"select"`, and `"edit"` also shows the points of the one selected shape. `app.tool = "edit"` followed by `drawing.select(["a"])` no longer shows points: select first, then set the tool. To keep the two tools, name them: `tools: ["pen", "line", "text", "rect", "roundRect", "ellipse", "eraser", "partEraser", "move", "edit"]`.
 - `moveTool` and `editTool` do not change, nor does an app whose `tools` has `"move"` and `"edit"`.
 
+### Duplicate shapes
+
+- `path2draw`: `duplicateShapes(drawing, ids, { offset })` adds a copy of each shape just above them, as one undo step, and returns the new ids. `offset` is in drawing units, `{ x: 16, y: 16 }` by default. To select the copies: `drawing.select(duplicateShapes(drawing, drawing.selection.ids))`. A page that does not import it does not get its code.
+- `path2draw/ui`: while something is selected with `select`, `move` or `edit`, a bar at the bottom of the canvas has **Duplicate** and **Delete**, so a phone needs no keyboard for either. The bar goes to the top when the selection would be under it, and is away while the canvas is pressed. An app with none of the three tools has no bar.
+- `path2draw/ui`: Duplicate, or Ctrl/⌘ + D, puts the copy 16px to the right and down, or on the other side where the paper ends, and selects it. With nothing selected the browser keeps the key.
+- New labels `duplicate` and `selectionActions`, in English and Japanese.
+- A copy of an image keeps its own picture data, so the saved drawing grows by that much.
+- The warning line of the size check of `path2draw/ui` is 84 kB.
+
 ### Other changes
 
 - `textTool`, and `editTool` on a page that also has `textTool`: the place where you type stays in sight. When the keyboard of a phone would cover it, or a long line leaves the canvas, the canvas is shifted while the text field is open and goes back when it ends. The view of the drawing does not change, and `onChange` is not called for it.

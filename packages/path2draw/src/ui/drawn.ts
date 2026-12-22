@@ -1,6 +1,7 @@
 // The one file of path2draw/ui that reads the inside of path2draw (see CONTRIBUTING.md): the
-// inspector shows a shape in the form the canvas draws it, which the main entry does not give.
-import { exportBox } from "../core/drawn-bounds.ts";
+// inspector shows a shape in the form the canvas draws it, and the bar of the selected shapes and
+// Duplicate need the box around their lines, which the main entry does not give.
+import { drawnBounds, exportBox } from "../core/drawn-bounds.ts";
 import type { PathStyle, ShapeData, ShapeUpdate } from "../index.ts";
 import { shapeGeometry } from "../pointer/shape-d.ts";
 import { shapeFromData } from "../pointer/shape-data.ts";
@@ -27,6 +28,16 @@ export function drawnBox(shapes: readonly ShapeData[]): Box {
   const box = exportBox(scene);
   boxes.set(shapes, box);
   return box;
+}
+
+export function inkBox(shapes: readonly ShapeData[]): Box | null {
+  const boxes = shapes.flatMap((shape) => drawnBounds(shapeFromData(shape)) ?? []);
+  if (boxes.length === 0) return null;
+  const x = Math.min(...boxes.map((box) => box.x));
+  const y = Math.min(...boxes.map((box) => box.y));
+  const right = Math.max(...boxes.map((box) => box.x + box.width));
+  const bottom = Math.max(...boxes.map((box) => box.y + box.height));
+  return { x, y, width: right - x, height: bottom - y };
 }
 
 /** A shape as the canvas shows it: its path data with its transform applied (2 decimals) */
