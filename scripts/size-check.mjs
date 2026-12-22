@@ -17,10 +17,10 @@ const checkDocs = process.argv.includes("--docs-check");
 const GZIP_BYTES_LINES = {
   path2draw: { warning: 34_000, error: 100_000 },
   "path2draw/ui": { warning: 84_000, error: 100_000 },
-  "path2draw/agent": { warning: 33_000, error: 100_000 },
+  "path2draw/agent": { warning: 35_000, error: 100_000 },
 };
 
-const ALL_TOOLS_WARNING = 35_000;
+const FIVE_OR_MORE_TOOLS_WARNING = 37_000;
 
 const EDIT_TOOL = { text: "[^MLCQZ]", of: "editTool" };
 const TEXT_FIELD = { text: "compositionstart", of: "the text field of textTool and editTool" };
@@ -63,7 +63,7 @@ drawing.tool = eraserTool();
   {
     name: "all tools (penTool, lineTool, polylineTool, shapeTool, eraserTool, moveTool, editTool)",
     entry: MAIN,
-    warning: ALL_TOOLS_WARNING,
+    warning: FIVE_OR_MORE_TOOLS_WARNING,
     code: `
 import {
   draw,
@@ -129,6 +129,7 @@ drawing.tool = shapeTool({ shape: "roundRect" });
   {
     name: "five tools (penTool, eraserTool, moveTool, shapeTool, editTool)",
     entry: MAIN,
+    warning: FIVE_OR_MORE_TOOLS_WARNING,
     code: `
 import { draw, editTool, eraserTool, moveTool, penTool, shapeTool } from ${JSON.stringify(dist)};
 const drawing = draw(document.querySelector("canvas"), {

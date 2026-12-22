@@ -43,7 +43,7 @@ import { … } from "path2draw";
 | [`imageShape`](#imageshape) | Makes an image shape ([`ShapeImage`](#shapeimage)) of a picture, to add to a drawing. |
 | [`isValidationError`](#isvalidationerror) | `true` if `error` is a [`ValidationError`](#validationerror) thrown by `drawing.update`, `drawing.preview` or `draw` for invalid path data, an invalid style, or `data` that is not a saved drawing. |
 | [`lineTool`](#linetool) | Adds a straight line from the press point to the release point. |
-| [`moveTool`](#movetool) | Selects the topmost shape under the pointer and moves it; with several shapes selected, it moves and resizes them together. |
+| [`moveTool`](#movetool) | Selects the topmost shape under the pointer, or the group it is in, and moves it; with several shapes selected, it moves and resizes them together. |
 | [`penTool`](#pentool) | Draws a freehand line with round ends. |
 | [`polylineTool`](#polylinetool) | Draws a line of straight pieces, one point at a time. |
 | [`shapeAt`](#shapeat) | The topmost shape of `shapes` at a point, hit as the built-in tools hit a shape. |
@@ -396,8 +396,8 @@ function moveTool(options?: MoveToolOptions): Tool;
 
 **Examples:** [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts)), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
-Selects the topmost shape under the pointer and moves it; with several shapes selected, it
-moves and resizes them together. A move is one undo step, written on release.
+Selects the topmost shape under the pointer, or the group it is in, and moves it; with several
+shapes selected, it moves and resizes them together. A move is one undo step, written on release.
 
 What a press selects ([`Drawing.selection`](#drawingselection)):
 
@@ -410,6 +410,20 @@ What a press selects ([`Drawing.selection`](#drawingselection)):
  adds them to the selection. A press on nothing, without a drag, clears the selection.
 - A hidden or locked shape is never selected.
 
+The shapes of a group ([`Drawing.group`](#drawinggroup)) are selected together, and all of the above goes
+for the whole group as for one shape:
+
+- A press on a shape of a group selects the whole outermost group. A double press (within 350 ms,
+ at the same place, without a drag) selects one level further in: a group inside it, and in the
+ end the one shape.
+- While a part of a group is selected, a press on another part of that group selects that part.
+- The hidden and locked shapes of a group are not selected, but they move and resize with it when
+ the whole group does.
+- If a shape of the group is changed by something else during the drag, nothing is written for the
+ whole group.
+- In a room (`path2draw/room`), a press does not select a group while someone else has one of its
+ shapes selected. A double press selects the part under it that nobody has.
+
 For the two "without a drag" above, a press that ends within 4 CSS pixels of where it started
 (8 for touch) is not a drag: a hand that shakes selects the shape alone, or clears the
 selection, and moves nothing. One shape that is selected alone moves with any drag.
@@ -419,8 +433,9 @@ dragged, only [`Drawing.selection`](#drawingselection) has them where they are d
 [`ShapeSelection`](#shapeselection)). The selection has a dashed frame around it: around the one shape, or
 one frame, with its sides along the axes, around all of the selected shapes. While several are
 selected, each of them also has a thin solid box of its own in the color of the frame, so that a
-shape between them that is not selected can be told apart. A drag moves every selected shape by
-the same amount.
+shape between them that is not selected can be told apart; a whole group has one box, and none
+when it is all that is selected. While a part of a group is selected, that group has a faint
+frame. A drag moves every selected shape by the same amount.
 
 The frame has a square handle at each corner. Dragging one resizes the selected shapes together
 with the opposite corner in place, keeping their proportions; the line widths grow and shrink
@@ -843,6 +858,9 @@ of the shapes, in the same order as the shapes.
 
 A copy has everything the shape has (the path, the style, the text or the image, and whether
 it is hidden or locked) but its id and its place. The selection does not change.
+
+The copy of a whole group ([`Drawing.group`](#drawinggroup)) is a new group, and so are the groups inside
+it; its hidden and locked shapes are copied too. The copy of a part of a group is in that group.
 ```ts
 // duplicate what is selected, and select the copies
 drawing.select(drawing.duplicate(drawing.selection.ids));
@@ -850,7 +868,7 @@ drawing.select(drawing.duplicate(drawing.selection.ids));
 
 | Parameter | |
 | --- | --- |
-| `ids` | The ids of the shapes to copy, in any order. An id that is not in the drawing is skipped. |
+| `ids` | The ids of the shapes or groups to copy, in any order. An id that is not in the drawing is skipped. |
 | `options` | `offset` is how far from its shape each copy is put, in drawing units. Default `{ x: 16, y: 16 }`, to the right and down. |
 
 **Returns:** The ids of the copies, bottom to top. It is empty, with no undo step and no call of
@@ -903,15 +921,61 @@ The shapes with these ids, in the order of `ids`: to read a shape a row of a lis
 or the shapes another part of your UI keeps the ids of.
 
 An id that is not in the drawing is left out, so `getByIds([id])[0]` is `undefined` for a
-shape that is gone. The shapes are the same objects as in [`Drawing.shapes`](#drawingshapes).
+shape that is gone. The shapes are the same objects as in [`Drawing.shapes`](#drawingshapes). The id of a
+group ([`Drawing.group`](#drawinggroup)) gives its shapes, bottom to top, the hidden and locked ones too.
 
 | Parameter | |
 | --- | --- |
-| `ids` | The ids of the shapes, in the order you want them. |
+| `ids` | The ids of the shapes or groups, in the order you want them. |
 
 **Returns:** The shapes that are in the drawing, in the order of `ids`
 
 **Throws:** `TypeError` if `ids` is not an array of strings
+
+#### `Drawing.group`
+
+```ts
+group(ids: readonly string[]): string | null;
+```
+
+Puts the shapes in one new group. Returns its id, or null when there is nothing to group. One
+undo step, with one call of [`Drawing.onChange`](#drawingonchange); the selection does not change.
+
+[`moveTool`](#movetool) selects the shapes of a group together, so they are moved and resized
+together. In code, the id of a group stands for the ids of its shapes in
+[`Drawing.select`](#drawingselect), [`Drawing.update`](#drawingupdate), [`Drawing.remove`](#drawingremove),
+[`Drawing.duplicate`](#drawingduplicate), [`Drawing.getByIds`](#drawinggetbyids) and here.
+
+- The group is only the [`ShapeData.groups`](#shapedata) of its shapes: it is saved, undone and sent
+ with them, and is gone with the last of them.
+- A group whose shapes are all given stays, inside the new one. A shape of a group given only
+ in part leaves that group. If all the shapes are inside one group, the new one is made
+ inside it.
+- The hidden and locked shapes of a group come along when all its other shapes are given.
+- The shapes are put together in the stack, right below the topmost of them, in the order they
+ have.
+```ts
+const word = drawing.group(drawing.selection.ids);
+if (word) {
+  drawing.update([{ id: word, transformBy: new DOMMatrix().translate(40, 0) }]); // move it
+  drawing.select(drawing.duplicate([word])); // copy it, and select the copy
+  drawing.ungroup([word]); // loose shapes again
+}
+```
+
+| Parameter | |
+| --- | --- |
+| `ids` | The ids of the shapes or groups, in any order. An id that is not in the drawing is skipped. |
+
+**Returns:** The id of the new group. When the shapes are one whole group already, nothing is
+written, and it is the id of that group. `null`, with nothing written, for fewer than two
+shapes, and for a drawing that is destroyed
+
+**Throws:**
+
+- `TypeError`, and writes nothing, if `ids` is not an array of strings
+- An error that `isValidationError` recognizes, and writes nothing, if a shape would be
+  in more than 32 groups
 
 #### `Drawing.height`
 
@@ -1069,9 +1133,12 @@ drawing.remove([id]);
 drawing.remove(drawing.shapes.map((shape) => shape.id)); // every shape
 ```
 
+When a whole group is removed, by its id or by the ids of all its shapes that are not hidden or
+locked, its hidden and locked shapes go with it.
+
 | Parameter | |
 | --- | --- |
-| `ids` | The ids of the shapes to remove, in any order. |
+| `ids` | The ids of the shapes or groups to remove, in any order. |
 
 **Returns:** The ids of the shapes removed. An id that no shape in the drawing has is left out, and
 a call that removes nothing makes no undo step and no call of `onChange`
@@ -1090,10 +1157,12 @@ nothing is written, no undo step is made, and no other member needs it to have b
 
 An id that cannot be selected is left out, and the others are selected: an id that no shape
 in the drawing has, and the id of a hidden or locked shape. An id named twice counts once.
+The id of a group ([`Drawing.group`](#drawinggroup)) selects its shapes that are not hidden or locked; it
+is left out when there are none.
 
 | Parameter | |
 | --- | --- |
-| `ids` | The ids of the shapes, in any order. |
+| `ids` | The ids of the shapes or groups, in any order. |
 
 **Returns:** `true` if every id was selected, `false` if some were left out
 
@@ -1218,6 +1287,29 @@ One drag of a tool, one [`Drawing.update`](#drawingupdate), one [`Drawing.remove
 same ids. The canvas is redrawn at most once per animation frame, so call
 [`Drawing.redraw`](#drawingredraw) right after if you read pixels at once.
 
+#### `Drawing.ungroup`
+
+```ts
+ungroup(ids: readonly string[]): string[];
+```
+
+Undoes the outermost group of the shapes. Returns the ids of the groups it undid. One undo
+step, with one call of [`Drawing.onChange`](#drawingonchange); the selection does not change.
+
+It undoes one level of each group that is given whole, by its id or by the ids of all its
+shapes that are not hidden or locked. The groups inside it stay groups, and the groups around
+it keep its shapes. Groups inside each other that have exactly the same shapes are undone
+together. A group given only in part, or with one shape left, is left as it is.
+
+| Parameter | |
+| --- | --- |
+| `ids` | The ids of the shapes or groups, in any order. An id that is not in the drawing is skipped. |
+
+**Returns:** The ids of the groups undone. It is empty, with no undo step and no call of
+`onChange`, when there was none, and for a drawing that is destroyed
+
+**Throws:** `TypeError`, and writes nothing, if `ids` is not an array of strings
+
 #### `Drawing.update`
 
 ```ts
@@ -1240,11 +1332,16 @@ properties to change. To remove shapes, use [`Drawing.remove`](#drawingremove).
  defaults, and needs `d`. Its id is made by the drawing, as for the shapes a tool draws; the
  return value has it. Items with and without ids can be mixed in one call.
 - `z` moves a shape in the stack: `{ above: id }` or `{ below: id }`.
+- `transformBy` moves, resizes or turns a shape from where it is.
+- An item with the `id` of a group ([`Drawing.group`](#drawinggroup)) takes `transformBy`, `style`,
+ `hidden` and `locked`, and writes them to every shape of the group, the hidden and locked
+ ones too. An id that a shape has always means the shape.
 
 It needs nothing else to be called first, and changes nothing but the shapes it names: a shape
 changes whether or not it is selected, and the selection, the tool and a preview stay as they
 are. It is one undo step of its own, also while a tool is pressed. The items are written in
-their order, so an item can name a shape that an earlier one added or moved. If a shape
+their order, so an item can name a shape that an earlier one added or moved, and a shape that
+two items move with `transformBy` (by its own id and by its group, say) moves twice. If a shape
 already is as asked, nothing happens for it, and a call that changes nothing makes no undo
 step and no call of `onChange`.
 ```ts
@@ -1252,7 +1349,9 @@ const id = crypto.randomUUID();
 drawing.update([{ id, d: "M10 10h80v60h-80z", style: { strokeStyle: "#000" } }]); // adds it
 const [made] = drawing.update([{ d: "M0 0L50 50", style: { strokeStyle: "#000" } }]); // adds it with an id of the drawing's
 drawing.update([{ id, style: { fillStyle: "red" } }, { id: otherId, style: { fillStyle: "red" } }]);
-drawing.update([{ id, transform: [1, 0, 0, 1, 40, 0] }]);
+drawing.update([{ id, transform: [1, 0, 0, 1, 40, 0] }]); // 40 to the right of its path data
+drawing.update([{ id, transformBy: [1, 0, 0, 1, 40, 0] }]); // 40 to the right of where it is
+drawing.update([{ id, transformBy: new DOMMatrix().scale(2, 2, 1, x, y) }]); // twice the size, around x, y
 drawing.update([{ id, z: { below: otherId } }]);
 ```
 
@@ -1270,13 +1369,15 @@ a shape that was already as asked. It is empty for a drawing that is destroyed.
   writes nothing, if an id, a path data, a style or a `z` string is invalid. Its message names
   the item (such as `shapes[1]`) and says what is wrong, and its `issues` have the same for code
   (for path data, the `offset` of the character)
-- `RangeError`, and writes nothing, for a `transform` with a number that is not finite,
-  or a `z` of `{ above }` or `{ below }` that names no shape in the drawing
+- `RangeError`, and writes nothing, for a `transform` or `transformBy` with a number
+  that is not finite, or a `z` of `{ above }` or `{ below }` that names no shape in the drawing
 - `TypeError`, and writes nothing, if `shapes` is not an array of objects, an `id` is not
   a string, an item without an `id` or for a shape that is not in the drawing has no `d`, or a
   property has another type than [`ShapeProps`](#shapeprops) gives it (a `d` that is neither a string nor a function, such as
   a `Path2D`; a `style` that is not an object; a `transform` that is not 6 numbers; a `z` of
-  another form; a `hidden` or `locked` that is not a boolean). Its message names the item too
+  another form; a `hidden` or `locked` that is not a boolean), an item has both `transform` and
+  `transformBy`, or an item for a group has a property a group does not take. Its message names
+  the item too
 
 #### `Drawing.view`
 
@@ -1690,6 +1791,7 @@ stays the same object until the shape changes, so `===` tells what changed.
 | Member | Type | |
 | --- | --- | --- |
 | `d` | `string` | The SVG path data, before `transform` (a move or a resize is not in its numbers). `new Path2D(d)` draws or hit-tests it on a context of your own, after `transform` |
+| `groups?` | `readonly string[]` | The ids of the groups the shape is in, the outermost first; left out for a shape in no group. Never empty. Two shapes are in the same group when their lists start the same way down to it. [`Drawing.group`](#drawinggroup) makes a group, and its id stands for its shapes in the methods that take ids of shapes. A group with one shape left counts as that shape |
 | `hidden?` | `true` | `true` while the shape is hidden: not drawn, exported, hit or selected. Never `false` |
 | `id` | `string` | The id of the shape: what [`Drawing.update`](#drawingupdate), [`Drawing.remove`](#drawingremove), [`Drawing.getByIds`](#drawinggetbyids) and [`Drawing.select`](#drawingselect) take. You choose it when you add a shape with [`Drawing.update`](#drawingupdate) (`crypto.randomUUID()` fits); a tool's shape gets one the drawing makes. It stays the same while the shape is in the drawing, whatever changes, also through `undo()` and `redo()`. 1 to 64 letters, digits, `_` or `-` |
 | `image?` | `ShapeImage` | The picture of an image shape; left out for every other shape. An image shape is drawn as the picture stretched to its box, and `d` is that box (`M0 0H<width>V<height>H0Z`), which is what is hit, selected and moved. See [`ShapeImage`](#shapeimage) |
@@ -1752,6 +1854,7 @@ write than the one a [`ShapeData`](#shapedata) has.
 | Member | Type | |
 | --- | --- | --- |
 | `d?` | `string \| ((path: CanvasPath) => void)` | New path data, before `transform` (the shape keeps its transform unless the item gives one too). Or a function that draws on the `CanvasPath` it is given (`moveTo`, `arc`, `bezierCurveTo`, …), called once: the shape gets the path data of what it drew. Not a `Path2D` |
+| `groups?` | `readonly string[]` | The groups the shape is in, the outermost first, in place of those it has; `[]` takes it out of all. At most 32 ids, none twice, each 1 to 64 letters, digits, `_` or `-`. [`Drawing.group`](#drawinggroup) and [`Drawing.ungroup`](#drawingungroup) write it for you. [`Drawing.preview`](#drawingpreview) does not use it |
 | `hidden?` | `boolean` | Hide (`true`) or show (`false`) the shape |
 | `image?` | `ShapeImage` | The picture of an image shape, all three properties: they replace the image the shape has. Give its box as `d` with it, when its size changes ([`ShapeImage`](#shapeimage)) |
 | `locked?` | `boolean` | Lock (`true`) or unlock (`false`) the shape |
@@ -1844,7 +1947,8 @@ there too).
 
 | Member | Type | |
 | --- | --- | --- |
-| `id` | `string` | The id of the shape to write: the shape that has it changes, or a new shape gets it. For a new shape, choose one that no other shape has (`crypto.randomUUID()` fits) |
+| `id` | `string` | The id of the shape to write: the shape that has it changes, or a new shape gets it. For a new shape, choose one that no other shape has (`crypto.randomUUID()` fits). Or the id of a group ([`Drawing.group`](#drawinggroup)): then the item takes `transformBy`, `style`, `hidden` and `locked`, and writes them to every shape of the group |
+| `transformBy?` | `readonly [number, number, number, number, number, number] \| DOMMatrix2DInit` | Moves, resizes or turns the shape, or every shape of the group, from where it is now: laid over the `transform` it has, as `ctx.transform()` does, while `transform` replaces it, as `ctx.setTransform()` does. Not both in one item. It is not kept: the shape gets the `transform` that comes out |
 
 ### `TextToolOptions`
 

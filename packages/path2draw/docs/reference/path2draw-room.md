@@ -49,7 +49,8 @@ that carries JSON.
 
 Everyone in a room uses the same kind of drawing: the same size, or an infinite canvas for all
 (start each copy from the same `data`, or with the same `width` and `height`, or without both).
-The messages carry the shapes, not the size.
+The messages carry the shapes, not the size. They also use the same version of path2draw:
+someone with a version before groups ([`Drawing.group`](path2draw.md#drawinggroup)) does not get the shapes of a group.
 
 What the room does with its drawing:
 
@@ -57,6 +58,11 @@ What the room does with its drawing:
  shapes and is not made while a tool is pressed (a tool is lifted, `update`, `remove`, `undo`,
  `redo`), with those shapes. None while a tool is pressed, none for a change of the selection
  or the view alone, and none for what `receive` wrote.
+- It sends each shape whole, with its [`ShapeData.groups`](path2draw.md#shapedata), and the last one to arrive wins.
+ [`Drawing.duplicate`](path2draw.md#drawingduplicate) sends one `"edit"` with all the copies (the copy of an image carries
+ its picture), and the originals only when shapes shared a `z` and had to make room. When one
+ person undoes a group while another moves it, the two drawings can differ until one of those
+ shapes changes again.
 - With [`RoomOptions.syncThrottle`](#roomoptions), it also sends what you are drawing while a tool is
  pressed, as `member.editing` in a `"move"`: the shapes [`Drawing.onChange`](path2draw.md#drawingonchange) got while
  pressed, at most once every `syncThrottle` milliseconds and not when they did not change. A

@@ -284,6 +284,9 @@ path2draw:Drawing.finishTool() returns: boolean
 path2draw:Drawing.getByIds method
 path2draw:Drawing.getByIds() returns: ShapeData[]
 path2draw:Drawing.getByIds(1) param ids: readonly string[]
+path2draw:Drawing.group method
+path2draw:Drawing.group() returns: string | null
+path2draw:Drawing.group(1) param ids: readonly string[]
 path2draw:Drawing.height property readonly: number
 path2draw:Drawing.lineWidth property: number
 path2draw:Drawing.onChange method
@@ -321,6 +324,9 @@ path2draw:Drawing.toSVG(1) param options?: ToSVGOptions
 path2draw:Drawing.tool property: Tool | null
 path2draw:Drawing.undo method
 path2draw:Drawing.undo() returns: void
+path2draw:Drawing.ungroup method
+path2draw:Drawing.ungroup() returns: string[]
+path2draw:Drawing.ungroup(1) param ids: readonly string[]
 path2draw:Drawing.update method
 path2draw:Drawing.update() returns: string[]
 path2draw:Drawing.update(1) param shapes: readonly (ShapeUpdate | ShapeDraft)[]
@@ -366,6 +372,7 @@ path2draw:PenToolOptions.strokeStyle property?: string
 path2draw:ShapeChanges type: Readonly<Record<string, ShapeData | null>>
 path2draw:ShapeData interface
 path2draw:ShapeData.d property readonly: string
+path2draw:ShapeData.groups property readonly?: readonly string[]
 path2draw:ShapeData.hidden property readonly?: true
 path2draw:ShapeData.id property readonly: string
 path2draw:ShapeData.image property readonly?: ShapeImage
@@ -383,6 +390,7 @@ path2draw:ShapeImage.src property readonly: string
 path2draw:ShapeImage.width property readonly: number
 path2draw:ShapeProps interface
 path2draw:ShapeProps.d property readonly?: string | ((path: CanvasPath) => void)
+path2draw:ShapeProps.groups property readonly?: readonly string[]
 path2draw:ShapeProps.hidden property readonly?: boolean
 path2draw:ShapeProps.image property readonly?: ShapeImage
 path2draw:ShapeProps.locked property readonly?: boolean
@@ -406,6 +414,7 @@ path2draw:ShapeToolOptions.shape property?: "rect" | "roundRect" | "ellipse"
 path2draw:ShapeToolOptions.strokeStyle property?: string
 path2draw:ShapeUpdate interface
 path2draw:ShapeUpdate.id property readonly: string
+path2draw:ShapeUpdate.transformBy property readonly?: readonly [number, number, number, number, number, number] | DOMMatrix2DInit
 path2draw:ShapeUpdate[extends] extends: ShapeProps
 path2draw:TextToolOptions interface
 path2draw:TextToolOptions.family property?: "sans-serif" | "serif" | "monospace"
