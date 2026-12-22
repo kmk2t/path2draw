@@ -108,6 +108,11 @@ describe("the groups of a shape in drawing.update", () => {
     expect(drawing.shapes).toBe(before);
   });
 
+  it("throw a ValidationError for one id that reads like the groups the shape has", () => {
+    const drawing = open();
+    expect(() => drawing.update([{ id: "l1", groups: ["body,eyeL"] }])).toThrow(validationError());
+  });
+
   it("throw a TypeError for anything but an array of strings", () => {
     const drawing = open();
     for (const groups of ["body", [1], {}, null]) {

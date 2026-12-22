@@ -279,7 +279,7 @@ function sameShape(a: PathShape, b: Shape): boolean {
     a.d === b.d &&
     sameText(a.text, b.text) &&
     sameImage(a.image, b.image) &&
-    a.groups?.join() === b.groups?.join() &&
+    JSON.stringify(a.groups) === JSON.stringify(b.groups) &&
     a.z === b.z &&
     !a.hidden === !b.hidden &&
     !a.locked === !b.locked &&
