@@ -1,5 +1,11 @@
 import type { Drawing, ShapeData, ShapeImage } from "../index.ts";
-import { fillTextLines, frozenShapes } from "../pointer/internals.ts";
+import {
+  fillTextLines,
+  frozenShapes,
+  type Groups,
+  groupsOf,
+  pathsOf,
+} from "../pointer/internals.ts";
 import { el } from "./color-control.ts";
 import { type Box, drawnBox } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
@@ -66,15 +72,62 @@ function namesOf(labels: Labels, shapes: readonly ShapeData[]): string[] {
   });
 }
 
+interface Item {
+  readonly key: string;
+  readonly shapes: ShapeData[];
+  readonly items?: Item[];
+}
+
+function shownPaths(groups: Groups<ShapeData>, shape: ShapeData): string[] {
+  const paths = pathsOf(shape);
+  return paths.filter((path, i) => {
+    const size = groups.get(path)?.length ?? 0;
+    return size > 1 && size !== groups.get(paths[i - 1] ?? "")?.length;
+  });
+}
+
+function treeOf(shapes: readonly ShapeData[], groups: Groups<ShapeData>): Item[] {
+  const top: Item[] = [];
+  const made = new Map<string, Item[]>();
+  for (const shape of [...shapes].reverse()) {
+    let around = top;
+    for (const path of shownPaths(groups, shape)) {
+      let items = made.get(path);
+      if (!items) {
+        items = [];
+        made.set(path, items);
+        around.push({ key: `/${path}`, shapes: groups.get(path) as ShapeData[], items });
+      }
+      around = items;
+    }
+    around.push({ key: shape.id, shapes: [shape] });
+  }
+  return top;
+}
+
+const selectable = (shape: ShapeData): boolean => !shape.hidden && !shape.locked;
+
+const pickOf = (row: Row): string[] =>
+  row.childList ? row.shapes.filter(selectable).map((shape) => shape.id) : [row.key];
+
+const isPicked = (row: Row, ids: readonly string[]): boolean => {
+  const own = pickOf(row);
+  return own.length > 0 && own.every((id) => ids.includes(id));
+};
+
 interface Row {
-  readonly id: string;
+  readonly key: string;
+  shapes: readonly ShapeData[];
+  parent: Row | undefined;
+  readonly childList: HTMLUListElement | null;
+  readonly expander: HTMLButtonElement | null;
+  readonly buttons: readonly HTMLButtonElement[];
   readonly element: HTMLLIElement;
   readonly name: HTMLElement;
   readonly hide: HTMLButtonElement;
   readonly hideIcon: HTMLElement;
   readonly lock: HTMLButtonElement;
   readonly lockIcon: HTMLElement;
-  readonly remove: HTMLButtonElement;
   readonly thumb: HTMLCanvasElement | null;
   painted: string;
 }
@@ -114,6 +167,7 @@ const UNLOCKED: readonly SvgChild[] = [
 ];
 const TRASH: readonly SvgChild[] = ["M4 7h16M10 3h4M6 7l1 13h10l1-13"];
 const CLOSE: readonly SvgChild[] = ["M6 6l12 12M18 6 6 18"];
+const CHEVRON: readonly SvgChild[] = ["m9 6 6 6-6 6"];
 
 let lists = 0;
 
@@ -136,12 +190,10 @@ function partShownBy(drawing: Drawing): Box {
 
 function paint(
   canvas: HTMLCanvasElement,
-  shape: ShapeData,
+  shapes: readonly ShapeData[],
   part: Box,
   pictureOf: (image: ShapeImage) => CanvasImageSource | undefined,
 ): void {
-  const { style, text, image } = shape;
-  const matrix = new DOMMatrix(shape.transform?.slice());
   const size = Math.round(THUMB * (globalThis.devicePixelRatio || 1));
   if (canvas.width !== size) {
     canvas.width = size;
@@ -161,6 +213,22 @@ function paint(
   ctx.beginPath();
   ctx.rect(part.x, part.y, part.width, part.height);
   ctx.clip();
+  for (const shape of shapes) {
+    ctx.save();
+    paintShape(ctx, shape, scale, pictureOf);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function paintShape(
+  ctx: CanvasRenderingContext2D,
+  shape: ShapeData,
+  scale: number,
+  pictureOf: (image: ShapeImage) => CanvasImageSource | undefined,
+): void {
+  const { style, text, image } = shape;
+  const matrix = new DOMMatrix(shape.transform?.slice());
   ctx.transform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f);
   ctx.globalAlpha = style.globalAlpha ?? 1;
   if (image) {
@@ -185,7 +253,6 @@ function paint(
     ctx.lineDashOffset = style.lineDashOffset ?? 0;
     ctx.stroke(pathOf(shape));
   }
-  ctx.restore();
 }
 
 /**
@@ -197,6 +264,10 @@ function paint(
  * locks or unlocks it. Each change is one step of the history. Under the list, the details of the
  * selected shape change its colors, its width, its opacity, its dash, line ends, corners and fill
  * rule, and its path data, and the size and the font of a text.
+ *
+ * A group is one row, closed at first, whose button or → shows the rows of its shapes, and ←
+ * closes it. The row of a group selects, hides, locks, deletes and moves all its shapes. A row
+ * moves only among the rows of the same group.
  */
 export function mountLayers(
   container: HTMLElement,
@@ -285,10 +356,13 @@ export function mountLayers(
   };
   const byElement = new WeakMap<Element, Row>();
   let order: Row[] = [];
+  const open = new Set<string>();
+  let selected = "";
+  let lastChildList = 0;
   let roving: string | null = null;
   let drag: Drag | null = null;
 
-  const makeRow = (id: string): Row => {
+  const makeRow = (key: string, group: boolean): Row => {
     const li = el("li", "p2d-layer-row");
     li.tabIndex = -1;
     const grip = el("span", "p2d-layer-grip");
@@ -303,38 +377,80 @@ export function mountLayers(
     const hide = button("hide", EYE, labels.hide);
     const lock = button("lock", UNLOCKED, labels.lock);
     const remove = button("delete", TRASH, labels.delete);
+    const buttons = [hide.button, lock.button, remove.button];
+    let expander: HTMLButtonElement | null = null;
+    let childList: HTMLUListElement | null = null;
+    if (group) {
+      expander = button("expand", CHEVRON, labels.expand).button;
+      expander.classList.add("p2d-layer-expander");
+      childList = el("ul", "p2d-layer-children");
+      childList.id = `${id}-group-${++lastChildList}`;
+      childList.setAttribute("role", "list");
+      expander.setAttribute("aria-controls", childList.id);
+    }
     const row: Row = {
-      id,
+      key,
+      shapes: [],
+      parent: undefined,
+      childList,
+      expander,
+      buttons: expander ? [expander, ...buttons] : buttons,
       element: li,
       name,
       hide: hide.button,
       hideIcon: hide.icon,
       lock: lock.button,
       lockIcon: lock.icon,
-      remove: remove.button,
       thumb,
       painted: "",
     };
-    li.append(grip, ...(thumb ? [thumb] : []), name, row.hide, row.lock, row.remove);
-    rows.set(id, row);
+    const parts = [
+      grip,
+      ...(expander ? [expander] : []),
+      ...(thumb ? [thumb] : []),
+      name,
+      ...buttons,
+    ];
+    if (childList) {
+      const line = el("div", "p2d-layer-line");
+      line.append(...parts);
+      li.setAttribute("data-group", "true");
+      li.append(line, childList);
+    } else {
+      li.append(...parts);
+    }
+    rows.set(key, row);
     byElement.set(li, row);
     return row;
   };
 
-  const stopped = (row: Row): boolean => editor.disabled || frozenShapes(drawing).has(row.id);
+  const isFrozen = (row: Row): boolean => {
+    const frozen = frozenShapes(drawing);
+    return row.shapes.some((shape) => frozen.has(shape.id));
+  };
+
+  const stopped = (row: Row): boolean => editor.disabled || isFrozen(row);
 
   const rowOf = (target: EventTarget | null): Row | undefined => {
     const li = target instanceof Element ? target.closest(".p2d-layer-row") : null;
     return li && list.contains(li) ? byElement.get(li) : undefined;
   };
 
-  const updateRow = (row: Row, text: string, shape: ShapeData, part: Box) => {
-    const { element: li } = row;
+  const keyOf = (shape: ShapeData, part: Box): string => {
+    const { style, d, text, image } = shape;
+    return `${globalThis.devicePixelRatio}|${part.x},${part.y},${part.width},${part.height}|${shape.transform ?? ""}|${JSON.stringify(style)}|${d}|${text ? JSON.stringify(text) : ""}|${image ? imageIdOf(image) : ""}`;
+  };
+
+  const updateRow = (row: Row, text: string, part: Box) => {
+    const { element: li, shapes } = row;
     if (row.name.textContent !== text) row.name.textContent = text;
     setAttr(li, "aria-label", text);
-    setAttr(li, "aria-current", drawing.selection.ids.includes(row.id) ? "true" : null);
+    setAttr(li, "aria-current", isPicked(row, drawing.selection.ids) ? "true" : null);
 
-    const flags = { hidden: !!shape.hidden, locked: !!shape.locked };
+    const flags = {
+      hidden: shapes.every((shape) => shape.hidden),
+      locked: shapes.every((shape) => shape.locked),
+    };
     if (setPressed(row.hide, flags.hidden)) {
       row.hide.title = flags.hidden ? labels.show : labels.hide;
       row.hideIcon.replaceChildren(createSvgIcon(...(flags.hidden ? EYE_OFF : EYE)));
@@ -345,18 +461,26 @@ export function mountLayers(
     }
     setAttr(li, "data-hidden", flags.hidden ? "true" : null);
     setAttr(li, "data-locked", flags.locked ? "true" : null);
-    setAttr(li, "data-frozen", frozenShapes(drawing).has(row.id) ? "true" : null);
+    setAttr(li, "data-frozen", isFrozen(row) ? "true" : null);
     const off = stopped(row);
-    for (const b of [row.hide, row.lock, row.remove]) {
-      if (b.disabled !== off) b.disabled = off;
+    for (const b of row.buttons) {
+      if (b !== row.expander && b.disabled !== off) b.disabled = off;
+    }
+
+    if (row.expander) {
+      const expanded = open.has(row.key);
+      const label = expanded ? labels.collapse : labels.expand;
+      setAttr(row.expander, "aria-expanded", String(expanded));
+      setAttr(row.expander, "aria-label", label);
+      setAttr(row.expander, "title", label);
+      if (row.childList) row.childList.hidden = !expanded;
     }
 
     if (row.thumb) {
-      const { style, d, text, image } = shape;
-      const key = `${globalThis.devicePixelRatio}|${part.x},${part.y},${part.width},${part.height}|${shape.transform ?? ""}|${JSON.stringify(style)}|${d}|${text ? JSON.stringify(text) : ""}|${image ? imageIdOf(image) : ""}`;
+      const key = shapes.map((shape) => keyOf(shape, part)).join("\n");
       if (key !== row.painted) {
         row.painted = key;
-        paint(row.thumb, shape, part, pictureOf);
+        paint(row.thumb, shapes, part, pictureOf);
       }
     }
   };
@@ -368,15 +492,34 @@ export function mountLayers(
     return true;
   };
 
+  const rowShowing = (shapeId: string | undefined): Row | undefined =>
+    shapeId === undefined
+      ? undefined
+      : (rows.get(shapeId) ??
+        order.findLast((row) => row.shapes.some((shape) => shape.id === shapeId)));
+
   const updateRoving = () => {
     if (roving === null || !rows.has(roving)) {
-      const [selected] = drawing.selection.ids;
-      roving = selected && rows.has(selected) ? selected : (order[0]?.id ?? null);
+      roving = (rowShowing(drawing.selection.ids[0]) ?? order[0])?.key ?? null;
     }
     for (const row of order) {
-      const tab = row.id === roving ? 0 : -1;
+      const tab = row.key === roving ? 0 : -1;
       if (row.element.tabIndex !== tab) row.element.tabIndex = tab;
-      for (const b of [row.hide, row.lock, row.remove]) if (b.tabIndex !== tab) b.tabIndex = tab;
+      for (const b of row.buttons) if (b.tabIndex !== tab) b.tabIndex = tab;
+    }
+  };
+
+  const reveal = (shapes: readonly ShapeData[], groups: Groups<ShapeData>) => {
+    const ids = new Set(drawing.selection.ids);
+    const now = [...ids].join();
+    if (now === selected) return;
+    selected = now;
+    for (const shape of shapes) {
+      if (!ids.has(shape.id)) continue;
+      for (const path of shownPaths(groups, shape)) {
+        const whole = groups.get(path)?.every((s) => !selectable(s) || ids.has(s.id));
+        if (!whole) open.add(`/${path}`);
+      }
     }
   };
 
@@ -390,35 +533,53 @@ export function mountLayers(
       const used = new Set(shapes.map((shape) => shape.image?.src));
       for (const src of decoded.keys()) if (!used.has(src)) decoded.delete(src);
     }
-    const texts = namesOf(labels, shapes);
+    const groups = groupsOf(shapes);
+    reveal(shapes, groups);
+    const names = new Map<string, string>();
+    for (const [i, text] of namesOf(labels, shapes).entries()) {
+      names.set((shapes[i] as ShapeData).id, text);
+    }
+    const shown = [...new Set(shapes.flatMap((shape) => shownPaths(groups, shape)))];
+    for (const [i, path] of shown.entries()) {
+      names.set(`/${path}`, shown.length > 1 ? `${labels.group} ${i + 1}` : labels.group);
+    }
     const part = thumbnails ? partShownBy(drawing) : { x: 0, y: 0, width: 1, height: 1 };
     const next: Row[] = [];
-    for (let i = shapes.length - 1; i >= 0; i--) {
-      const shape = shapes[i];
-      const text = texts[i];
-      if (!shape || text === undefined) continue;
-      const row = rows.get(shape.id) ?? makeRow(shape.id);
-      updateRow(row, text, shape, part);
-      next.push(row);
-    }
+    const lists: [HTMLUListElement, Row[]][] = [];
+    const build = (items: readonly Item[], into: HTMLUListElement, parent: Row | undefined) => {
+      const own: Row[] = [];
+      lists.push([into, own]);
+      for (const item of items) {
+        const row = rows.get(item.key) ?? makeRow(item.key, !!item.items);
+        row.shapes = item.shapes;
+        row.parent = parent;
+        updateRow(row, names.get(item.key) as string, part);
+        own.push(row);
+        next.push(row);
+        if (row.childList) build(open.has(row.key) ? (item.items ?? []) : [], row.childList, row);
+      }
+    };
+    build(treeOf(shapes, groups), list, undefined);
     const kept = new Set(next);
     for (const row of order) {
       if (kept.has(row)) continue;
       row.element.remove();
-      rows.delete(row.id);
+      rows.delete(row.key);
     }
-    let child = list.firstElementChild;
-    for (const row of next) {
-      if (row.element === child) child = child.nextElementSibling;
-      else list.insertBefore(row.element, child);
+    for (const [into, own] of lists) {
+      let child = into.firstElementChild;
+      for (const row of own) {
+        if (row.element === child) child = child.nextElementSibling;
+        else into.insertBefore(row.element, child);
+      }
     }
     order = next;
 
-    if (drag && !rows.has(drag.row.id)) finishDrag(false);
+    if (drag && !rows.has(drag.row.key)) finishDrag(false);
     if (roving !== null && !rows.has(roving)) {
       const neighbor =
         focusedIndex >= 0 ? order[Math.min(focusedIndex, order.length - 1)] : undefined;
-      roving = neighbor?.id ?? null;
+      roving = neighbor?.key ?? null;
     }
     updateRoving();
 
@@ -428,8 +589,8 @@ export function mountLayers(
     if (editor.disabled) element.tabIndex = 0;
     else element.removeAttribute("tabindex");
     const { ids } = drawing.selection;
-    const selected = ids.length === 1 ? ids[0] : undefined;
-    inspector?.update((selected && rows.get(selected)?.name.textContent) || "");
+    const only = ids.length === 1 ? ids[0] : undefined;
+    inspector?.update((only && names.get(only)) || "");
 
     const onAButtonOfARowThatWasJustFrozen = !editor.disabled && !!active?.matches(":disabled");
     if (hadFocus && (activeElementOf(list) !== active || onAButtonOfARowThatWasJustFrozen)) {
@@ -446,65 +607,85 @@ export function mountLayers(
     }
   };
 
-  const move = (row: Row, index: number) => {
+  const sameLevel = (row: Row): Row[] => order.filter((other) => other.parent === row.parent);
+
+  const move = (row: Row, place: number) => {
     const name = row.name.textContent ?? "";
-    const { shapes } = drawing;
-    const at = shapes.findIndex((shape) => shape.id === row.id);
-    if (at < 0) return;
-    const others = shapes.filter((shape) => shape.id !== row.id);
-    const to = Math.max(0, Math.min(others.length, Math.round(index) || 0));
-    if (to !== at) {
-      const below = others[to - 1];
-      const above = others[to] as ShapeData;
-      drawing.update([{ id: row.id, z: below ? { above: below.id } : { below: above.id } }]);
+    const level = sameLevel(row);
+    const others = level.filter((other) => other !== row);
+    const to = Math.max(0, Math.min(others.length, Math.round(place) || 0));
+    if (to !== level.indexOf(row)) {
+      const own = row.shapes.map((shape) => shape.id);
+      const below = others[to]?.shapes.at(-1)?.id;
+      if (below) {
+        drawing.update(own.map((id, i) => ({ id, z: { above: own[i - 1] ?? below } })));
+      } else {
+        const above = others[to - 1]?.shapes[0]?.id as string;
+        own.reverse();
+        drawing.update(own.map((id, i) => ({ id, z: { below: own[i - 1] ?? above } })));
+      }
     }
-    const count = shapes.length;
-    status.textContent = fill(labels.moved, { name, position: count - index, count });
+    status.textContent = fill(labels.moved, { name, position: to + 1, count: level.length });
   };
 
   const toggle = (row: Row, flag: "hidden" | "locked") => {
-    const [shape] = drawing.getByIds([row.id]);
-    if (shape) drawing.update([{ id: row.id, [flag]: !shape[flag] }]);
+    const value = !row.shapes.every((shape) => shape[flag]);
+    drawing.update(row.shapes.map((shape) => ({ id: shape.id, [flag]: value })));
+  };
+
+  const remove = (row: Row) => drawing.remove(row.shapes.map((shape) => shape.id));
+
+  const expand = (row: Row, expanded: boolean) => {
+    if (expanded) open.add(row.key);
+    else open.delete(row.key);
+    sync();
   };
 
   const act = (row: Row, action: string | undefined) => {
     if (action === "hide") toggle(row, "hidden");
     else if (action === "lock") toggle(row, "locked");
-    else if (action === "delete") drawing.remove([row.id]);
+    else if (action === "delete") remove(row);
   };
 
   let pressedWithoutShift: string | undefined;
   const choose = (row: Row, keys: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
     const { ids } = drawing.selection;
-    const stillSelected = pressedWithoutShift !== undefined && ids.includes(pressedWithoutShift);
-    const rangeStart = stillSelected ? pressedWithoutShift : ids.at(-1);
-    const from = order.findIndex((r) => r.id === rangeStart);
+    const pressed = rows.get(pressedWithoutShift ?? "");
+    const rangeStart = pressed && isPicked(pressed, ids) ? pressed : rowShowing(ids.at(-1));
+    const from = rangeStart ? order.indexOf(rangeStart) : -1;
     if (keys.shiftKey && from >= 0) {
       const to = order.indexOf(row);
       const [lo, hi] = from < to ? [from, to] : [to, from];
-      drawing.select(order.slice(lo, hi + 1).map((r) => r.id));
+      drawing.select([...new Set(order.slice(lo, hi + 1).flatMap(pickOf))]);
       return;
     }
+    const own = pickOf(row);
     if (keys.ctrlKey || keys.metaKey) {
-      drawing.select(ids.includes(row.id) ? ids.filter((id) => id !== row.id) : [...ids, row.id]);
+      drawing.select(
+        isPicked(row, ids) ? ids.filter((id) => !own.includes(id)) : [...new Set([...ids, ...own])],
+      );
     } else {
-      drawing.select([row.id]);
+      drawing.select(own);
     }
-    pressedWithoutShift = row.id;
+    pressedWithoutShift = row.key;
   };
 
   list.addEventListener("click", (event) => {
     const row = rowOf(event.target);
-    if (!row || stopped(row) || !(event.target instanceof Element)) return;
-    const b = event.target.closest("button");
-    if (b) act(row, b.dataset.action);
-    else if (!event.target.closest(".p2d-layer-grip")) choose(row, event);
+    const { target } = event;
+    if (!row || !(target instanceof Element) || target === row.childList) return;
+    const b = target.closest("button");
+    if (b && b === row.expander) expand(row, !open.has(row.key));
+    else if (!stopped(row)) {
+      if (b) act(row, b.dataset.action);
+      else if (!target.closest(".p2d-layer-grip")) choose(row, event);
+    }
   });
 
   list.addEventListener("focusin", (event) => {
     const row = rowOf(event.target);
-    if (!row || row.id === roving) return;
-    roving = row.id;
+    if (!row || row.key === roving) return;
+    roving = row.key;
     updateRoving();
   });
 
@@ -515,14 +696,18 @@ export function mountLayers(
     const selects = key === "Enter" || key === " ";
     if ((event.ctrlKey || event.metaKey) && !selects) return;
     const at = order.indexOf(row);
-    const index = drawing.shapes.length - 1 - at;
     const focus = (i: number) => order[i]?.element.focus();
     if (key === "ArrowUp" || key === "ArrowDown") {
       const down = key === "ArrowDown";
       if (!event.altKey) focus(at + (down ? 1 : -1));
-      else if (!stopped(row)) move(row, index + (down ? -1 : 1));
+      else if (!stopped(row)) move(row, sameLevel(row).indexOf(row) + (down ? 1 : -1));
     } else if (event.altKey) {
       return;
+    } else if (key === "ArrowRight" && row.expander) {
+      expand(row, true);
+    } else if (key === "ArrowLeft" && (row.expander || row.parent)) {
+      if (row.expander && open.has(row.key)) expand(row, false);
+      else row.parent?.element.focus();
     } else if (key === "Home" || key === "End") {
       focus(key === "Home" ? 0 : order.length - 1);
     } else if (stopped(row)) {
@@ -530,7 +715,7 @@ export function mountLayers(
     } else if (selects) {
       choose(row, event);
     } else if (key === "Delete" || key === "Backspace") {
-      drawing.remove([row.id]);
+      remove(row);
     } else if (key === "h" || key === "H") {
       toggle(row, "hidden");
     } else if (key === "l" || key === "L") {
@@ -543,7 +728,7 @@ export function mountLayers(
 
   const target = (y: number, dragged: Row): number => {
     let t = 0;
-    for (const row of order) {
+    for (const row of sameLevel(dragged)) {
       if (row === dragged) continue;
       const r = row.element.getBoundingClientRect();
       if (y > r.top + r.height / 2) t++;
@@ -552,19 +737,18 @@ export function mountLayers(
   };
 
   const showDrop = (d: Drag) => {
-    const from = order.indexOf(d.row);
-    if (d.target === from) {
+    const level = sameLevel(d.row);
+    if (d.target === level.indexOf(d.row)) {
       drop.hidden = true;
       return;
     }
-    const others = order.filter((row) => row !== d.row);
-    const base = body.getBoundingClientRect().top;
+    const others = level.filter((row) => row !== d.row);
+    const base = body.getBoundingClientRect();
     const before = others[d.target];
-    const after = others[d.target - 1];
-    const y = before
-      ? before.element.getBoundingClientRect().top
-      : (after?.element.getBoundingClientRect().bottom ?? base);
-    drop.style.top = `${y - base}px`;
+    const next = (before ?? others[d.target - 1])?.element.getBoundingClientRect();
+    const y = (before ? next?.top : next?.bottom) ?? base.top;
+    drop.style.top = `${y - base.top}px`;
+    drop.style.left = d.row.parent && next ? `${next.left - base.left}px` : "";
     drop.hidden = false;
   };
 
@@ -622,10 +806,8 @@ export function mountLayers(
     d.row.element.removeAttribute("data-dragging");
     element.removeAttribute("data-dragging");
     drop.hidden = true;
-    const from = order.indexOf(d.row);
-    if (commit && from >= 0 && d.target !== from && !stopped(d.row)) {
-      move(d.row, order.length - 1 - d.target);
-    }
+    const from = sameLevel(d.row).indexOf(d.row);
+    if (commit && from >= 0 && d.target !== from && !stopped(d.row)) move(d.row, d.target);
   }
 
   list.addEventListener("pointerdown", (event) => {
@@ -644,7 +826,7 @@ export function mountLayers(
       startY: event.clientY,
       startScroll: scroller.scrollTop,
       y: event.clientY,
-      target: order.indexOf(row),
+      target: sameLevel(row).indexOf(row),
       frame: 0,
     };
     row.element.setAttribute("data-dragging", "true");

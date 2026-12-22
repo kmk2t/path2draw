@@ -719,7 +719,8 @@
     list-style: none;
   }
 
-  .p2d-layer-row {
+  .p2d-layer-row,
+  .p2d-layer-line {
     position: relative;
     display: flex;
     align-items: center;
@@ -734,14 +735,30 @@
     user-select: none;
   }
 
-  .p2d-layer-row:focus-visible {
+  .p2d-layer-row:focus-visible,
+  .p2d-layer-row:focus-visible > .p2d-layer-line {
     outline: 2px solid var(--_p2d-accent);
     outline-offset: -1px;
   }
 
-  .p2d-layer-row[aria-current="true"] {
+  .p2d-layer-row[aria-current="true"],
+  .p2d-layer-row[aria-current="true"] > .p2d-layer-line {
     border-color: var(--_p2d-accent);
     background: color-mix(in srgb, var(--_p2d-accent) 16%, var(--_p2d-surface));
+  }
+
+  .p2d-layer-row[data-group] {
+    display: block;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: none;
+  }
+
+  .p2d-layer-children {
+    margin: 0;
+    padding: 0 0 0 16px;
+    list-style: none;
   }
 
   .p2d-layer-row:is([data-hidden], [data-locked], [data-frozen]),
@@ -777,7 +794,8 @@
   }
 
   .p2d-layers[data-disabled] .p2d-layer-grip,
-  .p2d-layer-row[data-frozen] .p2d-layer-grip {
+  .p2d-layer-row[data-frozen] > .p2d-layer-grip,
+  .p2d-layer-row[data-frozen] > .p2d-layer-line > .p2d-layer-grip {
     opacity: 0.45;
     cursor: default;
   }
@@ -799,11 +817,13 @@
     white-space: nowrap;
   }
 
-  .p2d-layer-row[data-hidden] .p2d-layer-thumb {
+  .p2d-layer-row[data-hidden] > .p2d-layer-thumb,
+  .p2d-layer-row[data-hidden] > .p2d-layer-line > .p2d-layer-thumb {
     opacity: 0.45;
   }
 
-  .p2d-layer-row:is([data-hidden], [data-frozen]) .p2d-layer-name {
+  .p2d-layer-row:is([data-hidden], [data-frozen]) > .p2d-layer-name,
+  .p2d-layer-row:is([data-hidden], [data-frozen]) > .p2d-layer-line > .p2d-layer-name {
     color: var(--_p2d-muted);
   }
 
@@ -816,6 +836,10 @@
   .p2d-layer-button .p2d-icon svg {
     width: 18px;
     height: 18px;
+  }
+
+  .p2d-layer-expander[aria-expanded="true"] svg {
+    rotate: 90deg;
   }
 
   .p2d-layer-button[aria-pressed="true"] {
@@ -2154,7 +2178,8 @@
     .p2d-custom-color[data-current="true"] + .p2d-chip-face,
     :is(.p2d-palette, .p2d-widths) .p2d-radio:checked + .p2d-chip-face,
     .p2d-target[aria-checked="true"],
-    .p2d-layer-row[aria-current="true"] {
+    .p2d-layer-row[aria-current="true"],
+    .p2d-layer-row[aria-current="true"] > .p2d-layer-line {
       border-color: Highlight;
       outline: 2px solid Highlight;
     }
@@ -2169,7 +2194,8 @@
     :is(.p2d-paint-button, .p2d-export > .p2d-button)[aria-expanded="true"],
     :is(.p2d-lock, .p2d-edit-points, .p2d-selection > .p2d-button)[aria-pressed="true"],
     .p2d-target[aria-checked="true"],
-    .p2d-layer-row[aria-current="true"] {
+    .p2d-layer-row[aria-current="true"],
+    .p2d-layer-row[aria-current="true"] > .p2d-layer-line {
       background: var(--_p2d-surface);
     }
 

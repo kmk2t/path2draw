@@ -122,6 +122,7 @@ path2draw/ui:Labels.clear property readonly: string
 path2draw/ui:Labels.cleared property readonly: string
 path2draw/ui:Labels.close property readonly: string
 path2draw/ui:Labels.closePath property readonly: string
+path2draw/ui:Labels.collapse property readonly: string
 path2draw/ui:Labels.colorAlpha property readonly: string
 path2draw/ui:Labels.colorDetails property readonly: string
 path2draw/ui:Labels.colorFormat property readonly: string
@@ -149,6 +150,7 @@ path2draw/ui:Labels.editPoints property readonly: string
 path2draw/ui:Labels.ellipse property readonly: string
 path2draw/ui:Labels.eraser property readonly: string
 path2draw/ui:Labels.erasers property readonly: string
+path2draw/ui:Labels.expand property readonly: string
 path2draw/ui:Labels.fill property readonly: string
 path2draw/ui:Labels.fillEvenodd property readonly: string
 path2draw/ui:Labels.fillNonzero property readonly: string
