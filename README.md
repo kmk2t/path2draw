@@ -27,7 +27,7 @@ mountDrawingApp(document.querySelector("#app")!, { storageKey: "my-drawing" });
 
 Use **Insert image**, paste a picture with Ctrl/⌘+V, or drop an image file on the app. Set `insertImage: false` to turn off all three.
 
-Select a shape to get **Add**, **Duplicate** (Ctrl/⌘+D) and **Delete** on the canvas. While **Add** is on, each press adds a shape to the selection or takes it out, so a finger can pick several one by one. On your own canvas, `duplicateShapes` does the same.
+Select a shape to get **Add**, **Duplicate** (Ctrl/⌘+D) and **Delete** on the canvas. While **Add** is on, each press adds a shape to the selection or takes it out, so a finger can pick several one by one. On your own canvas, `drawing.duplicate` does the same.
 
 ESM-only, browser-only (needs a bundler, or try `https://kmk2t.github.io/path2draw/path2draw.js`). Setup for npm, pnpm, Yarn and Bun: [Install](packages/path2draw/docs/install.md).
 

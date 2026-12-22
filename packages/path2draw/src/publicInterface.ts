@@ -989,6 +989,31 @@ export interface Drawing {
    */
   remove(ids: readonly string[]): string[];
   /**
+   * Adds a copy of each of the shapes, as one undo step, with one call of
+   * {@link Drawing.onChange}. The copies get new ids and are put together just above the topmost
+   * of the shapes, in the same order as the shapes.
+   *
+   * @remarks
+   * A copy has everything the shape has (the path, the style, the text or the image, and whether
+   * it is hidden or locked) but its id and its place. The selection does not change.
+   *
+   * ```ts
+   * // duplicate what is selected, and select the copies
+   * drawing.select(drawing.duplicate(drawing.selection.ids));
+   * ```
+   *
+   * @param ids The ids of the shapes to copy, in any order. An id that is not in the drawing is
+   * skipped.
+   * @param options `offset` is how far from its shape each copy is put, in drawing units. Default
+   * `{ x: 16, y: 16 }`, to the right and down.
+   * @returns The ids of the copies, bottom to top. It is empty, with no undo step and no call of
+   * `onChange`, when no shape was copied, and for a drawing that is destroyed
+   * @throws `TypeError`, and writes nothing, if `ids` is not an array of strings, or `offset` is
+   * not an object with two numbers
+   * @throws `RangeError`, and writes nothing, if a number of `offset` is not finite
+   */
+  duplicate(ids: readonly string[], options?: { offset?: { x: number; y: number } }): string[];
+  /**
    * The selected shapes: their ids, the shapes themselves and the box around them. Read it to
    * show the selection. {@link moveTool} and {@link editTool} select the shapes that are pressed,
    * and {@link Drawing.select} selects from your code.
@@ -1246,35 +1271,6 @@ export declare function shapeAt(
   y: number,
   tolerance?: number,
 ): ShapeData | undefined;
-/**
- * Adds a copy of each of the shapes, as one undo step. The copies get new ids and are put together
- * just above the topmost of the shapes, in the same order as the shapes.
- *
- * @example
- * ```ts
- * // duplicate what is selected, and select the copies
- * drawing.select(duplicateShapes(drawing, drawing.selection.ids));
- * ```
- *
- * @remarks
- * A copy has everything the shape has (the path, the style, the text or the image, and whether it
- * is hidden or locked) but its id and its place. The selection does not change.
- *
- * @param drawing The drawing the shapes are in.
- * @param ids The ids of the shapes to copy, in any order. An id that is not in the drawing is
- * skipped.
- * @param options `offset` is how far from its shape each copy is put, in drawing units. Default
- * `{ x: 16, y: 16 }`, to the right and down.
- * @returns The ids of the copies, bottom to top; empty when no shape was copied
- * @throws `TypeError` if `drawing` is not a drawing, `ids` is not an array of strings, or `offset`
- * is not an object with two numbers
- * @throws `RangeError` if a number of `offset` is not finite
- */
-export declare function duplicateShapes(
-  drawing: Drawing,
-  ids: readonly string[],
-  options?: { offset?: { x: number; y: number } },
-): string[];
 /** What `editTool` takes. Every option has a default, so `editTool()` works. */
 export interface EditToolOptions {
   /** How far from a shape a press still selects it (drawing units). A function gets the pointer event of the press (`pointerType`, `pressure`), so it can make the range larger for touch. Default 4 */

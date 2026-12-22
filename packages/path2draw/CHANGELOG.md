@@ -19,7 +19,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ### Duplicate shapes
 
-- `path2draw`: `duplicateShapes(drawing, ids, { offset })` adds a copy of each shape just above them, as one undo step, and returns the new ids. `offset` is in drawing units, `{ x: 16, y: 16 }` by default. To select the copies: `drawing.select(duplicateShapes(drawing, drawing.selection.ids))`. A page that does not import it does not get its code.
+- `path2draw`: `drawing.duplicate(ids, { offset })` adds a copy of each shape just above them, as one undo step, and returns the new ids. `offset` is in drawing units, `{ x: 16, y: 16 }` by default. To select the copies: `drawing.select(drawing.duplicate(drawing.selection.ids))`.
 - `path2draw/ui`: while something is selected with `select`, `move` or `edit`, a bar at the bottom of the canvas has **Duplicate** and **Delete**, so a phone needs no keyboard for either. The bar goes to the top when the selection would be under it, and is away while the canvas is pressed. An app with none of the three tools has no bar.
 - `path2draw/ui`: Duplicate, or Ctrl/⌘ + D, puts the copy 16px to the right and down, or on the other side where the paper ends, and selects it. With nothing selected the browser keeps the key.
 - New labels `duplicate` and `selectionActions`, in English and Japanese.

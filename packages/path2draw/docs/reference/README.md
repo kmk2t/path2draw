@@ -6,14 +6,14 @@ The pages below list every function and type the package exports, with its signa
 
 | Import | Names | For |
 | --- | --- | --- |
-| [`path2draw`](path2draw.md) | 43 | Drawing on your own `<canvas>`, with `draw` and the tools, undo, saving and export. |
+| [`path2draw`](path2draw.md) | 42 | Drawing on your own `<canvas>`, with `draw` and the tools, undo, saving and export. |
 | [`path2draw/ui`](path2draw-ui.md) | 10 | The whole drawing app in one call, its CSS included, with `mountDrawingApp` or `openDrawingAppDialog`. |
 | [`path2draw/room`](path2draw-room.md) | 5 | A room for a drawing, with `createRoom`. |
 | [`path2draw/agent`](path2draw-agent.md) | 4 | Tools for an AI agent to read and change a drawing, with `registerDrawingTools`. |
 
 ## `path2draw`
 
-Functions: [`draw`](path2draw.md#draw), [`duplicateShapes`](path2draw.md#duplicateshapes), [`editTool`](path2draw.md#edittool), [`eraserTool`](path2draw.md#erasertool), [`imageShape`](path2draw.md#imageshape), [`isValidationError`](path2draw.md#isvalidationerror), [`lineTool`](path2draw.md#linetool), [`moveTool`](path2draw.md#movetool), [`penTool`](path2draw.md#pentool), [`polylineTool`](path2draw.md#polylinetool), [`shapeAt`](path2draw.md#shapeat), [`shapeTool`](path2draw.md#shapetool), [`textTool`](path2draw.md#texttool), [`zoomGestures`](path2draw.md#zoomgestures)
+Functions: [`draw`](path2draw.md#draw), [`editTool`](path2draw.md#edittool), [`eraserTool`](path2draw.md#erasertool), [`imageShape`](path2draw.md#imageshape), [`isValidationError`](path2draw.md#isvalidationerror), [`lineTool`](path2draw.md#linetool), [`moveTool`](path2draw.md#movetool), [`penTool`](path2draw.md#pentool), [`polylineTool`](path2draw.md#polylinetool), [`shapeAt`](path2draw.md#shapeat), [`shapeTool`](path2draw.md#shapetool), [`textTool`](path2draw.md#texttool), [`zoomGestures`](path2draw.md#zoomgestures)
 
 Types: [`CanvasChange`](path2draw.md#canvaschange), [`CanvasView`](path2draw.md#canvasview), [`Drawing`](path2draw.md#drawing), [`DrawingChange`](path2draw.md#drawingchange), [`DrawingData`](path2draw.md#drawingdata), [`DrawOptions`](path2draw.md#drawoptions), [`EditToolOptions`](path2draw.md#edittooloptions), [`EraserToolOptions`](path2draw.md#erasertooloptions), [`LineToolOptions`](path2draw.md#linetooloptions), [`MoveToolOptions`](path2draw.md#movetooloptions), [`PathStyle`](path2draw.md#pathstyle), [`PenToolOptions`](path2draw.md#pentooloptions), [`ShapeChanges`](path2draw.md#shapechanges), [`ShapeData`](path2draw.md#shapedata), [`ShapeDraft`](path2draw.md#shapedraft), [`ShapeImage`](path2draw.md#shapeimage), [`ShapeProps`](path2draw.md#shapeprops), [`ShapeSelection`](path2draw.md#shapeselection), [`ShapeText`](path2draw.md#shapetext), [`ShapeToolOptions`](path2draw.md#shapetooloptions), [`ShapeUpdate`](path2draw.md#shapeupdate), [`TextToolOptions`](path2draw.md#texttooloptions), [`ToBlobOptions`](path2draw.md#tobloboptions), [`Tool`](path2draw.md#tool), [`ToSVGOptions`](path2draw.md#tosvgoptions), [`ValidationError`](path2draw.md#validationerror), [`ValidationIssue`](path2draw.md#validationissue), [`ZoomGestures`](path2draw.md#zoomgestures), [`ZoomGesturesOptions`](path2draw.md#zoomgesturesoptions)
 
@@ -44,9 +44,9 @@ Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`]
 | Page                                                   | Minified | Gzip  |
 | ------------------------------------------------------ | -------- | ----- |
 | `draw`, `penTool`, `eraserTool`                        | 68 kB    | 26 kB |
-| All seven tools                                        | 89 kB    | 34 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 233 kB   | 80 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 239 kB   | 82 kB |
+| All seven tools                                        | 90 kB    | 34 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 232 kB   | 80 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 238 kB   | 82 kB |
 
 <!-- /generated:size-pages -->
 
@@ -58,7 +58,7 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | ------------------------------------------- | ----------------------------------------------- | ------- |
 | `lineTool`                                  | the pen and the eraser                          | +0.3 kB |
 | `polylineTool`                              | the pen and the eraser                          | +0.7 kB |
-| `textTool`                                  | the pen and the eraser                          | +2.1 kB |
+| `textTool`                                  | the pen and the eraser                          | +2.0 kB |
 | `imageShape`                                | the pen and the eraser                          | +1.2 kB |
 | `zoomGestures`                              | the pen and the eraser                          | +1.8 kB |
 | `createRoom` of `path2draw/room`            | the pen and the eraser                          | +2.9 kB |

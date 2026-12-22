@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeCanvas } from "../../testing/canvas.ts";
-// colocation-ignore: the shapes are copied in a real drawing of draw
 import type { Drawing } from "./attach.ts";
 import { draw } from "./attach.ts";
-import { duplicateShapes } from "./duplicate.ts";
 
 const D = "M0 0L10 10";
 const PIXEL =
@@ -22,10 +20,10 @@ const only = (drawing: Drawing, ids: readonly string[]) => {
   return shape;
 };
 
-describe("duplicateShapes", () => {
+describe("drawing.duplicate", () => {
   it("adds a copy with a new id, 16 units to the right and down", () => {
     const drawing = open("a");
-    const ids = duplicateShapes(drawing, ["a"]);
+    const ids = drawing.duplicate(["a"]);
     expect(ids).not.toContain("a");
     expect(only(drawing, ids)).toMatchObject({
       d: D,
@@ -38,13 +36,13 @@ describe("duplicateShapes", () => {
   it("moves the copy by the offset in the drawing, whatever the transform of the shape", () => {
     const drawing = open("a");
     drawing.update([{ id: "a", transform: [0, 2, -2, 0, 5, 6] }]);
-    const ids = duplicateShapes(drawing, ["a"], { offset: { x: -3, y: 40 } });
+    const ids = drawing.duplicate(["a"], { offset: { x: -3, y: 40 } });
     expect(only(drawing, ids).transform).toEqual([0, 2, -2, 0, 2, 46]);
   });
 
   it("puts the copies together just above the top one, in the order of the shapes", () => {
     const drawing = open("a", "b", "c", "d");
-    const ids = duplicateShapes(drawing, ["c", "a"]);
+    const ids = drawing.duplicate(["c", "a"]);
     expect(ids).toHaveLength(2);
     expect(order(drawing)).toEqual(["a", "b", "c", ...ids, "d"]);
     const ofC = drawing.getByIds(ids)[1];
@@ -54,7 +52,7 @@ describe("duplicateShapes", () => {
   it("keeps the order between shapes that share their z", () => {
     const drawing = open();
     drawing.update(["a", "b", "c"].map((id) => ({ id, d: D, z: "V" })));
-    const ids = duplicateShapes(drawing, ["a", "b"]);
+    const ids = drawing.duplicate(["a", "b"]);
     expect(order(drawing)).toEqual(["a", "b", ...ids, "c"]);
   });
 
@@ -62,7 +60,7 @@ describe("duplicateShapes", () => {
     const drawing = open("a", "b");
     let changes = 0;
     drawing.onChange(() => changes++);
-    const ids = duplicateShapes(drawing, ["a", "b"]);
+    const ids = drawing.duplicate(["a", "b"]);
     expect(changes).toBe(1);
     drawing.undo();
     expect(order(drawing)).toEqual(["a", "b"]);
@@ -78,7 +76,7 @@ describe("duplicateShapes", () => {
       { id: "t", d: "M0 0H70V48H0Z", text, style: { fillStyle: "#111" }, hidden: true },
       { id: "p", d: "M0 0H20V10H0Z", image, locked: true },
     ]);
-    const copies = drawing.getByIds(duplicateShapes(drawing, ["t", "p"]));
+    const copies = drawing.getByIds(drawing.duplicate(["t", "p"]));
     expect(copies[0]).toMatchObject({ text, style: { fillStyle: "#111" }, hidden: true });
     expect(copies[1]).toMatchObject({ image, locked: true });
   });
@@ -86,36 +84,42 @@ describe("duplicateShapes", () => {
   it("leaves the selection as it is", () => {
     const drawing = open("a");
     drawing.select(["a"]);
-    duplicateShapes(drawing, ["a"]);
+    drawing.duplicate(["a"]);
     expect(drawing.selection.ids).toEqual(["a"]);
   });
 
   it("skips an id that is not in the drawing, and takes one given twice once", () => {
     const drawing = open("a");
-    expect(duplicateShapes(drawing, ["a", "nobody", "a"])).toHaveLength(1);
+    expect(drawing.duplicate(["a", "nobody", "a"])).toHaveLength(1);
     const before = drawing.toJSON();
-    expect(duplicateShapes(drawing, ["nobody"])).toEqual([]);
-    expect(duplicateShapes(drawing, [])).toEqual([]);
+    expect(drawing.duplicate(["nobody"])).toEqual([]);
+    expect(drawing.duplicate([])).toEqual([]);
     expect(drawing.toJSON()).toEqual(before);
   });
 
   it.each([
-    ["no drawing", [null, ["a"]]],
-    ["a string of ids", ["drawing", "a"]],
-    ["an id that is not a string", ["drawing", [1]]],
-    ["an offset that is a number", ["drawing", ["a"], { offset: 5 }]],
-    ["an offset without y", ["drawing", ["a"], { offset: { x: 5 } }]],
-  ])("throws a TypeError for %s, and writes nothing", (_, [first, ...rest]) => {
+    ["a string of ids", ["a"]],
+    ["an id that is not a string", [[1]]],
+    ["an offset that is a number", [["a"], { offset: 5 }]],
+    ["an offset without y", [["a"], { offset: { x: 5 } }]],
+  ])("throws a TypeError for %s, and writes nothing", (_, args) => {
     const drawing = open("a");
-    const args = [first && drawing, ...rest] as unknown as Parameters<typeof duplicateShapes>;
-    expect(() => duplicateShapes(...args)).toThrow(TypeError);
+    const given = args as unknown as Parameters<Drawing["duplicate"]>;
+    expect(() => drawing.duplicate(...given)).toThrow(TypeError);
     expect(order(drawing)).toEqual(["a"]);
   });
 
   it("throws a RangeError for an offset that is not finite", () => {
     const drawing = open("a");
     const offset = { x: Number.NaN, y: 0 };
-    expect(() => duplicateShapes(drawing, ["a"], { offset })).toThrow(RangeError);
+    expect(() => drawing.duplicate(["a"], { offset })).toThrow(RangeError);
+    expect(order(drawing)).toEqual(["a"]);
+  });
+
+  it("writes nothing and returns no ids after destroy", () => {
+    const drawing = open("a");
+    drawing.destroy();
+    expect(drawing.duplicate(["a"])).toEqual([]);
     expect(order(drawing)).toEqual(["a"]);
   });
 });

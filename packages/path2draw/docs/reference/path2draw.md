@@ -11,9 +11,9 @@ Every shape is SVG path data with an id you can keep.
 `path2draw/ui`.
 
 `draw` returns the drawing, an object with everything below: the tool and the color, the history
-(undo, redo), the shapes (`shapes`, `getByIds`, `update`, `remove`), the selection (`selection`,
+(undo, redo), the shapes (`shapes`, `getByIds`, `update`, `remove`, `duplicate`), the selection (`selection`,
 `select`), the view (`view`, `changeCanvas`), `onChange`, and export (SVG, PNG and saved data).
-`shapeAt` finds the shape at a point, and `duplicateShapes` adds copies of shapes. Errors for invalid path data, a style or saved data are a
+`shapeAt` finds the shape at a point. Errors for invalid path data, a style or saved data are a
 `ValidationError`.
 
 Browsers. The tests run in current Chromium, Firefox and WebKit (through Playwright) on every
@@ -38,7 +38,6 @@ import { … } from "path2draw";
 | Functions | |
 | --- | --- |
 | [`draw`](#draw) | Makes `canvas` a drawing surface. |
-| [`duplicateShapes`](#duplicateshapes) | Adds a copy of each of the shapes, as one undo step. |
 | [`editTool`](#edittool) | Selects the shape that is pressed and shows its points as handles; drag a handle to move that point, or drag the shape to move all of it. |
 | [`eraserTool`](#erasertool) | Removes every shape it touches (the whole shape, not a part of it), as one undo step when the pointer is released. |
 | [`imageShape`](#imageshape) | Makes an image shape ([`ShapeImage`](#shapeimage)) of a picture, to add to a drawing. |
@@ -167,44 +166,6 @@ What it throws:
 - [`ValidationError`](#validationerror) if `data` is not a saved drawing. Its `issues` say what is wrong,
   and where. Nothing has been done to the canvas then
 - `Error` if `canvas` already has an active drawing (call [`Drawing.destroy`](#drawingdestroy) first)
-
-### `duplicateShapes`
-
-```ts
-function duplicateShapes(drawing: Drawing, ids: readonly string[], options?: {
-  offset?: {
-    x: number;
-    y: number;
-  };
-}): string[];
-```
-
-Adds a copy of each of the shapes, as one undo step. The copies get new ids and are put together
-just above the topmost of the shapes, in the same order as the shapes.
-
-A copy has everything the shape has (the path, the style, the text or the image, and whether it
-is hidden or locked) but its id and its place. The selection does not change.
-
-| Parameter | |
-| --- | --- |
-| `drawing` | The drawing the shapes are in. |
-| `ids` | The ids of the shapes to copy, in any order. An id that is not in the drawing is skipped. |
-| `options` | `offset` is how far from its shape each copy is put, in drawing units. Default `{ x: 16, y: 16 }`, to the right and down. |
-
-**Returns:** The ids of the copies, bottom to top; empty when no shape was copied
-
-**Throws:**
-
-- `TypeError` if `drawing` is not a drawing, `ids` is not an array of strings, or `offset`
-  is not an object with two numbers
-- `RangeError` if a number of `offset` is not finite
-
-#### Example
-
-```ts
-// duplicate what is selected, and select the copies
-drawing.select(duplicateShapes(drawing, drawing.selection.ids));
-```
 
 ### `editTool`
 
@@ -862,6 +823,42 @@ no-ops, and the listeners of [`Drawing.onChange`](#drawingonchange) are not call
 
 It takes back everything [`draw`](#draw) did to the canvas. Call it before you drop the canvas, or
 to attach another drawing to the same canvas.
+
+#### `Drawing.duplicate`
+
+```ts
+duplicate(ids: readonly string[], options?: {
+    offset?: {
+      x: number;
+      y: number;
+    };
+  }): string[];
+```
+
+Adds a copy of each of the shapes, as one undo step, with one call of
+[`Drawing.onChange`](#drawingonchange). The copies get new ids and are put together just above the topmost
+of the shapes, in the same order as the shapes.
+
+A copy has everything the shape has (the path, the style, the text or the image, and whether
+it is hidden or locked) but its id and its place. The selection does not change.
+```ts
+// duplicate what is selected, and select the copies
+drawing.select(drawing.duplicate(drawing.selection.ids));
+```
+
+| Parameter | |
+| --- | --- |
+| `ids` | The ids of the shapes to copy, in any order. An id that is not in the drawing is skipped. |
+| `options` | `offset` is how far from its shape each copy is put, in drawing units. Default `{ x: 16, y: 16 }`, to the right and down. |
+
+**Returns:** The ids of the copies, bottom to top. It is empty, with no undo step and no call of
+`onChange`, when no shape was copied, and for a drawing that is destroyed
+
+**Throws:**
+
+- `TypeError`, and writes nothing, if `ids` is not an array of strings, or `offset` is
+  not an object with two numbers
+- `RangeError`, and writes nothing, if a number of `offset` is not finite
 
 #### `Drawing.fill`
 
