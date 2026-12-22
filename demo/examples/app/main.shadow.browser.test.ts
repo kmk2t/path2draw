@@ -57,7 +57,7 @@ describe("Shadow DOM focus and keyboard handling", () => {
     expect(shadow.activeElement).toBe(rows()[1]);
   });
 
-  it("app.ts: does not steal focus from controls inside Shadow DOM on canvas pointerdown", () => {
+  it("app.ts: a canvas press takes the focus from a button inside Shadow DOM, not from a text field", () => {
     const { shadow, root, canvas } = setupShadowApp();
     const penRadio = shadow.querySelector<HTMLInputElement>('input[value="pen"]')!;
     const outside = document.createElement("button");
@@ -70,7 +70,15 @@ describe("Shadow DOM focus and keyboard handling", () => {
     canvas.dispatchEvent(
       new PointerEvent("pointerdown", { bubbles: true, isPrimary: true, pointerId: 1 }),
     );
-    expect(shadow.activeElement).toBe(penRadio);
+    expect(shadow.activeElement).toBe(root);
+
+    const field = document.createElement("input");
+    root.append(field);
+    field.focus();
+    canvas.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, isPrimary: true, pointerId: 1 }),
+    );
+    expect(shadow.activeElement).toBe(field);
 
     outside.focus();
     expect(document.activeElement).toBe(outside);
