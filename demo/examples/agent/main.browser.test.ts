@@ -7,6 +7,7 @@ interface Shape {
   id: string;
   bounds: { x: number; y: number; width: number; height: number } | null;
   style: Record<string, unknown>;
+  groups?: string[];
 }
 interface State {
   width: number;
@@ -112,7 +113,14 @@ describe("the page agent", () => {
     button("add").click();
     await eventually(() => expect($<HTMLTextAreaElement>("#result").value).toContain('"added"'));
     await frames();
-    expect((await call<State>("path2draw_read_drawing")).shapes).toHaveLength(5);
+    const { shapes } = await call<State>("path2draw_read_drawing");
+    expect(shapes.map((shape) => shape.groups)).toEqual([
+      undefined,
+      ["house-1"],
+      ["house-1"],
+      ["house-1"],
+      undefined,
+    ]);
     expect(button("move").disabled).toBe(false);
 
     button("move").click();

@@ -81,6 +81,14 @@ const STYLE_PROPERTY = {
   additionalProperties: true,
 } as const;
 
+const GROUPS_PROPERTY = {
+  type: "array",
+  maxItems: 32,
+  items: { type: "string", pattern: ID_FORM.source },
+  description:
+    "The groups the shape is in, as ids from the outermost in. The person selects and moves the shapes of a group together, so give one group to all the shapes of a picture drawn with several",
+} as const;
+
 const IDS = { type: "array", items: { type: "string" } } as const;
 
 const INPUT_SCHEMA = {
@@ -104,6 +112,7 @@ const INPUT_SCHEMA = {
             ...STYLE_PROPERTY,
             description: `${STYLE_PROPERTY.description}. What it leaves out is taken from the pen the person draws with now: the color, fill and line width, with round ends and corners. A style with a fillStyle and no strokeStyle is a fill with no line`,
           },
+          groups: GROUPS_PROPERTY,
           ...STACK_PROPERTIES,
         },
         additionalProperties: false,
@@ -137,6 +146,10 @@ const INPUT_SCHEMA = {
             maxItems: 6,
             description: "Where the shape is drawn: the a, b, c, d, e, f of a 2D matrix",
           },
+          groups: {
+            ...GROUPS_PROPERTY,
+            description: `${GROUPS_PROPERTY.description}. They replace those the shape has; [] takes it out of all. moveBy still moves this shape only`,
+          },
           ...STACK_PROPERTIES,
           hidden: { type: "boolean", description: "A hidden shape is not drawn or exported" },
           locked: { type: "boolean", description: "The person cannot select or move it" },
@@ -149,7 +162,8 @@ const INPUT_SCHEMA = {
       type: "array",
       maxItems: MAX_ITEMS,
       items: { type: "string" },
-      description: "The ids of the shapes to remove",
+      description:
+        "The ids of the shapes to remove. When all of a group that the person can select is removed, its hidden and locked shapes go too",
     },
   },
   additionalProperties: false,
@@ -351,6 +365,14 @@ function readStyle(item: Input, at: string, issues: Issues): PathStyle | undefin
   return toObject(item.style, join(at, "style"), issues) as PathStyle | undefined;
 }
 
+function readGroupStrings(item: Input, at: string, issues: Issues): readonly string[] | undefined {
+  const { groups } = item;
+  if (groups === undefined) return undefined;
+  if (Array.isArray(groups) && groups.every((id) => typeof id === "string")) return groups;
+  issues.add(join(at, "groups"), "pass an array of group ids (strings)");
+  return undefined;
+}
+
 function readList(input: Input, key: string, issues: Issues): readonly unknown[] {
   const list = input[key];
   if (list === undefined) return [];
@@ -411,13 +433,14 @@ interface Plan {
   readonly removed: readonly string[];
 }
 
-const ADD_KEYS = ["id", ...FORMS, "style", "above", "below"];
+const ADD_KEYS = ["id", ...FORMS, "style", "groups", "above", "below"];
 const CHANGE_KEYS = [
   "id",
   ...FORMS,
   "style",
   "moveBy",
   "transform",
+  "groups",
   "above",
   "below",
   "hidden",
@@ -443,6 +466,7 @@ function planAdd(
   placed: Set<string>,
 ): string[] {
   const ids: string[] = [];
+  const groupIds = new Set(drawing.shapes.flatMap((shape) => shape.groups ?? []));
   readList(input, "add", issues).forEach((value, index) => {
     const at = join("add", index);
     const item = toObject(value, at, issues);
@@ -456,6 +480,8 @@ function planAdd(
       issues.add(join(at, "id"), "pass 1 to 64 letters, digits, _ or -");
     } else if (placed.has(item.id)) {
       issues.add(join(at, "id"), "a shape has this id already; use change to change it");
+    } else if (groupIds.has(item.id)) {
+      issues.add(join(at, "id"), "a group has this id; give the shape another one");
     } else {
       id = item.id;
     }
@@ -463,9 +489,11 @@ function planAdd(
     const given = readStyle(item, at, issues);
     const fillOnly = given?.fillStyle !== undefined && given.strokeStyle === undefined;
     const style = fillOnly ? given : { ...defaultStyle(drawing), ...given };
+    const groups = readGroupStrings(item, at, issues);
+    for (const group of groups ?? []) groupIds.add(group);
     const z = readStack(item, at, issues, placed);
     if (id === undefined || d === undefined) return;
-    updates.push({ id, d, style, ...(z && { z }) });
+    updates.push({ id, d, style, ...(groups && { groups }), ...(z && { z }) });
     origins.push(at);
     placed.add(id);
     ids.push(id);
@@ -520,6 +548,8 @@ function planChange(
       const matrix = readMatrix(item.transform, join(at, "transform"), issues);
       if (matrix) update.transform = matrix;
     }
+    const groups = readGroupStrings(item, at, issues);
+    if (groups) update.groups = groups;
     const z = readStack(item, at, issues, placed);
     if (z) update.z = z;
     const hidden = readFlag(item, "hidden", at, issues);

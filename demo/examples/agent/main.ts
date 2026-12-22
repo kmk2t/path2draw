@@ -48,13 +48,14 @@ const HOUSE = [
     rect: { x: 375, y: 370, width: 50, height: 80, radius: 6 },
     style: { strokeStyle: "#1c7ed6", fillStyle: "#a5d8ff", lineWidth: 4 },
   },
-  {
-    ellipse: { cx: 640, cy: 120, rx: 50, ry: 50 },
-    style: { strokeStyle: "#f08c00", fillStyle: "#ffe066", lineWidth: 4 },
-  },
 ];
+const SUN = {
+  ellipse: { cx: 640, cy: 120, rx: 50, ry: 50 },
+  style: { strokeStyle: "#f08c00", fillStyle: "#ffe066", lineWidth: 4 },
+};
 
 let house: string[] = [];
+let houses = 0;
 
 async function call(name: string, input?: unknown): Promise<Record<string, unknown>> {
   const out = (await tools.call(name, input)) as Record<string, unknown>;
@@ -63,7 +64,9 @@ async function call(name: string, input?: unknown): Promise<Record<string, unkno
 }
 
 button("add").addEventListener("click", async () => {
-  const out = await call("path2draw_edit_shapes", { add: HOUSE });
+  const groups = [`house-${++houses}`];
+  const add = [...HOUSE.map((part) => ({ ...part, groups })), SUN];
+  const out = await call("path2draw_edit_shapes", { add });
   house = (out.added as string[] | undefined) ?? house;
   sync();
 });
