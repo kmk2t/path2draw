@@ -141,11 +141,11 @@ describe("the list of shapes of the app", () => {
     expect(top).toBe(bottom);
   });
 
-  it('says "No shapes yet" while there is no shape', () => {
+  it('says "Nothing drawn yet" while there is no shape', () => {
     const { layers, drawing, rows } = setup(0);
     const empty = layers.querySelector<HTMLElement>(".p2d-layers-empty") as HTMLElement;
     expect(empty.hidden).toBe(false);
-    expect(empty.textContent).toBe("No shapes yet");
+    expect(empty.textContent).toBe("Nothing drawn yet");
     addShape(drawing, curveD(0), { strokeStyle: "#000" });
     expect(empty.hidden).toBe(true);
     expect(rows()).toHaveLength(1);

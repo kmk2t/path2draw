@@ -139,6 +139,14 @@
     border-end-end-radius: 0;
   }
 
+  .p2d-tool-label {
+    width: max-content;
+    max-width: 4.5rem;
+    overflow-wrap: anywhere;
+    text-align: center;
+    white-space: normal;
+  }
+
   .p2d-toolbar[data-labels="hidden"] .p2d-tool-label,
   [data-p2d-low] .p2d-app-tools .p2d-tool-label {
     position: absolute;
@@ -1594,6 +1602,13 @@
   .p2d-selection[data-side="top"] {
     top: 8px;
     bottom: auto;
+  }
+
+  @container p2d-app (width < 360px) {
+    .p2d-selection > .p2d-button {
+      gap: 3px;
+      padding-inline: 3px;
+    }
   }
 
   @container p2d-app (width < 640px) {

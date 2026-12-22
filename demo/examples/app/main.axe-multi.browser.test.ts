@@ -23,7 +23,7 @@ describe("the app with several shapes selected", () => {
         expect(inspector.checkVisibility()).toBe(true);
         expect(
           inspector.querySelector<HTMLOutputElement>(":scope > .p2d-inspector-row > output")?.value,
-        ).toBe(lang === "en" ? "Mixed" : "混在");
+        ).toBe(lang === "en" ? "Mixed" : "いろいろ");
         expect(await axeViolations(root)).toEqual([]);
       });
     }

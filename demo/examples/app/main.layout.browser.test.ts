@@ -112,7 +112,7 @@ describe("the app", () => {
     it("changes the background of a button and of a tool that is not picked under the pointer", async () => {
       const { root, canvas, button } = setup({}, 1000);
       drawLine(canvas);
-      const clear = button("Clear")!;
+      const clear = button("Erase everything")!;
       const line = [...root.querySelectorAll(".p2d-tool")][1] as HTMLElement;
       const face = line.querySelector(".p2d-tool-face")!;
       const before = [

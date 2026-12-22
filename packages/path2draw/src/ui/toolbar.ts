@@ -121,12 +121,15 @@ export function mountToolbar(
     const icon = el("span", "p2d-icon");
     setIcon(icon, tool.icon);
     const caption = el("span", "p2d-tool-label");
-    caption.textContent = text;
+    const group = tool.group;
+    const size = group ? (sizes.get(group) ?? 0) : 0;
+    const namedByGroup = group === "erasers" || (group === "shapes" && size > 1);
+    caption.textContent = namedByGroup ? labelText(editor.labels, group) : text;
+    if (namedByGroup) radio.setAttribute("aria-label", `${caption.textContent}: ${text}`);
     face.append(icon, caption);
 
     label.append(radio, face);
-    const group = tool.group;
-    if (group && (sizes.get(group) ?? 0) > 1) {
+    if (group && size > 1) {
       const slot = slots.get(group) ?? makeSlot(group, tool);
       const item = document.createElement("button");
       item.type = "button";

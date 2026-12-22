@@ -14,7 +14,7 @@ describe("the page export-and-upload", () => {
       await import("./main.ts");
       const status = document.querySelector("#status") as HTMLElement;
       const trigger = document.querySelector<HTMLButtonElement>(".p2d-export > button");
-      expect(status.textContent).toBe("Draw, then open Download and choose SVG or PNG.");
+      expect(status.textContent).toBe("Draw, then open Save and choose SVG or PNG.");
       expect(trigger?.disabled).toBe(true);
 
       await drawAcross(appCanvas());

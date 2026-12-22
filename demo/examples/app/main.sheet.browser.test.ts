@@ -271,7 +271,7 @@ describe("the slots in the app", () => {
       [...container.querySelectorAll(".p2d-tool-more")].map((more) =>
         more.getAttribute("aria-label"),
       ),
-    ).toEqual(["More erasers"]);
+    ).toEqual(["Eraser"]);
   });
 });
 

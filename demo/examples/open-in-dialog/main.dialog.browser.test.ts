@@ -104,7 +104,7 @@ describe("openDrawingAppDialog", () => {
     const { dialog, cancel, done } = await open({ title: "Sign here", lang: "ja", export: false });
     const heading = document.getElementById(dialog.getAttribute("aria-labelledby") ?? "");
     expect(heading?.textContent).toBe("Sign here");
-    expect(cancel.textContent).toBe("やめる");
+    expect(cancel.textContent).toBe("キャンセル");
     expect(done.textContent).toBe("完了");
     expect(dialog.querySelector(".p2d-export")).toBeNull();
   });

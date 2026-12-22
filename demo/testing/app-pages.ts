@@ -47,7 +47,7 @@ export async function exportAs(root: ParentNode, format: "svg" | "png"): Promise
   if (part.querySelector(".p2d-menu")) {
     await userEvent.click(part.querySelector("button") as HTMLButtonElement);
   }
-  const name = `Download as ${format.toUpperCase()}`;
+  const name = { png: "Save as PNG image", svg: "Save as SVG (sharp at any size)" }[format];
   const item = [...part.querySelectorAll("button")].find(
     (b) => (b.getAttribute("aria-label") ?? b.textContent) === name,
   );

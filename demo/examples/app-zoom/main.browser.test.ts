@@ -33,7 +33,7 @@ describe("the page app-zoom", () => {
     expect(openPage(html)).toBeNull();
     await import("./main.ts");
     const zoomIn = () => $<HTMLButtonElement>('.p2d-zoom button[aria-label^="Zoom in"]');
-    const reset = () => $<HTMLButtonElement>('.p2d-zoom button[aria-label^="Reset zoom"]');
+    const reset = () => $<HTMLButtonElement>('.p2d-zoom button[aria-label^="Back to 100%"]');
     expect(reset().dataset.zoom).toBe("100%");
     zoomIn().click();
     expect(reset().dataset.zoom).toBe("125%");
@@ -53,18 +53,18 @@ describe("the page app-zoom", () => {
 describe("the zoom bar", () => {
   it("zooms by 1.25 and goes back to 100%, and the percentage is read aloud", () => {
     const { app, zoomButton, status } = setup();
-    expect(zoomButton("Reset zoom")?.dataset.zoom).toBe("100%");
+    expect(zoomButton("Back to 100%")?.dataset.zoom).toBe("100%");
     click(zoomButton("Zoom in"));
     expect(app.drawing.view.zoom).toBe(1.25);
-    expect(zoomButton("Reset zoom")?.dataset.zoom).toBe("125%");
-    expect(zoomButton("Reset zoom")?.getAttribute("aria-label")).toBe("Reset zoom 125%");
+    expect(zoomButton("Back to 100%")?.dataset.zoom).toBe("125%");
+    expect(zoomButton("Back to 100%")?.getAttribute("aria-label")).toBe("Back to 100% 125%");
     expect(status()).toBe("125%");
     click(zoomButton("Zoom in"));
     click(zoomButton("Zoom in"));
-    expect(zoomButton("Reset zoom")?.dataset.zoom).toBe("195%");
+    expect(zoomButton("Back to 100%")?.dataset.zoom).toBe("195%");
     click(zoomButton("Zoom out"));
     expect(app.drawing.view.zoom).toBe(1.5625);
-    click(zoomButton("Reset zoom"));
+    click(zoomButton("Back to 100%"));
     expect(app.drawing.view.zoom).toBe(1);
     expect(status()).toBe("100%");
   });
@@ -72,10 +72,10 @@ describe("the zoom bar", () => {
   it("follows a zoom that the page sets, and a sheet stops at 1 and 8", () => {
     const { app, zoomButton } = setup({ width: 800, height: 500 });
     app.drawing.changeCanvas({ zoom: 2 });
-    expect(zoomButton("Reset zoom")?.dataset.zoom).toBe("200%");
+    expect(zoomButton("Back to 100%")?.dataset.zoom).toBe("200%");
     for (let i = 0; i < 20; i++) click(zoomButton("Zoom in"));
     expect(app.drawing.view.zoom).toBe(8);
-    expect(zoomButton("Reset zoom")?.dataset.zoom).toBe("800%");
+    expect(zoomButton("Back to 100%")?.dataset.zoom).toBe("800%");
     for (let i = 0; i < 30; i++) click(zoomButton("Zoom out"));
     expect(app.drawing.view.zoom).toBe(1);
   });
@@ -84,7 +84,7 @@ describe("the zoom bar", () => {
     const { zoomButton } = setup({ lang: "ja" });
     expect(zoomButton("拡大")).not.toBeNull();
     expect(zoomButton("縮小")).not.toBeNull();
-    expect(zoomButton("拡大率を戻す")).not.toBeNull();
+    expect(zoomButton("100% に戻す")).not.toBeNull();
   });
 
   it("is disabled while the app is", () => {

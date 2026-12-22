@@ -39,8 +39,8 @@ describe("the slider of the line widths", () => {
       "1",
       "5",
     ]);
-    expect(slider().getAttribute("aria-label")).toBe("Custom width");
-    expect(slider().title).toBe("Custom width");
+    expect(slider().getAttribute("aria-label")).toBe("Width");
+    expect(slider().title).toBe("Width");
     expect(number().textContent).toBe("5");
     expect(sample().getBoundingClientRect().height).toBeCloseTo(5, 0);
     expect(getComputedStyle(sample()).backgroundColor).toBe(getComputedStyle(number()).color);

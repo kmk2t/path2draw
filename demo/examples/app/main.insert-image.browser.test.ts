@@ -49,7 +49,7 @@ describe("the app takes a picture", () => {
   it("shows an Insert image button left of Download, and a file input for pictures", () => {
     const { root, button } = setup();
     const insert = button("Insert image") as HTMLButtonElement;
-    const download = button("Download") as HTMLButtonElement;
+    const download = button("Save") as HTMLButtonElement;
     expect(insert).not.toBeNull();
     expect(insert.type).toBe("button");
     expect(
@@ -62,7 +62,7 @@ describe("the app takes a picture", () => {
 
   it("names the button in Japanese with lang: ja", () => {
     const { button } = setup({ lang: "ja" });
-    expect(button("画像を挿入")).not.toBeNull();
+    expect(button("画像を入れる")).not.toBeNull();
   });
 
   it("opens the file picker when the button is pressed", () => {
@@ -128,9 +128,7 @@ describe("the app takes a picture", () => {
     const dropped = dropOn(root, text);
     expect(pasted.defaultPrevented).toBe(false);
     expect(dropped.drop.defaultPrevented).toBe(true);
-    expect(root.querySelector(".p2d-notice-box")?.textContent).toBe(
-      "The picture could not be added",
-    );
+    expect(root.querySelector(".p2d-notice-box")?.textContent).toBe("This image could not be read");
     expect(decode).not.toHaveBeenCalled();
     expect(app.drawing.shapes).toHaveLength(0);
   });
@@ -161,9 +159,7 @@ describe("the app takes a picture", () => {
     const { app, root } = setup();
     pick(root, new File(["not a picture"], "broken.png", { type: "image/png" }));
     await until(() => root.querySelector(".p2d-notice-box") !== null);
-    expect(root.querySelector(".p2d-notice-box")?.textContent).toBe(
-      "The picture could not be added",
-    );
+    expect(root.querySelector(".p2d-notice-box")?.textContent).toBe("This image could not be read");
     expect(root.querySelector(".p2d-notice")?.getAttribute("aria-live")).toBe("polite");
     expect(app.drawing.shapes).toHaveLength(0);
   });
@@ -198,7 +194,7 @@ describe("the app takes a picture", () => {
     const text = details.innerText;
     expect(text).toContain("Opacity");
     expect(text).toContain("Position & size");
-    for (const word of ["Line", "Fill", "Width", "Style details", "Path data"]) {
+    for (const word of ["Line", "Fill", "Width", "Dashes and corners", "Shape data (SVG path)"]) {
       expect(text, word).not.toContain(word);
     }
     expect(await axeViolations(root)).toEqual([]);

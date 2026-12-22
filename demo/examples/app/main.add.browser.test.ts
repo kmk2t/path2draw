@@ -25,8 +25,8 @@ function open(options?: DrawingAppOptions, who: "mouse" | "touch" = "touch") {
     t.root.querySelector<HTMLButtonElement>(
       `.p2d-selection button[aria-label="${name}"]`,
     ) as HTMLButtonElement;
-  const isAdding = () => button("Add").getAttribute("aria-pressed") === "true";
-  return { ...t, button, isAdding, tapAdd: () => userEvent.click(button("Add")) };
+  const isAdding = () => button("Select more").getAttribute("aria-pressed") === "true";
+  return { ...t, button, isAdding, tapAdd: () => userEvent.click(button("Select more")) };
 }
 
 describe("Add in the bar of the selected shapes", () => {
@@ -143,9 +143,9 @@ describe("Add in the bar of the selected shapes", () => {
     const t = open({ tools: ["pen", "move", "edit"], tool: "edit" });
     t.press(IN_BOX);
     expect(t.button("Duplicate").checkVisibility()).toBe(true);
-    expect(t.button("Add").checkVisibility()).toBe(false);
+    expect(t.button("Select more").checkVisibility()).toBe(false);
     t.app.tool = "move";
-    expect(t.button("Add").checkVisibility()).toBe(true);
+    expect(t.button("Select more").checkVisibility()).toBe(true);
   });
 
   it("stays away while the app is disabled, with a tool that cannot add", () => {
@@ -153,14 +153,14 @@ describe("Add in the bar of the selected shapes", () => {
     t.press(IN_BOX);
     t.app.disabled = true;
     expect(t.button("Duplicate").checkVisibility()).toBe(true);
-    expect(t.button("Add").checkVisibility()).toBe(false);
+    expect(t.button("Select more").checkVisibility()).toBe(false);
   });
 
   it("gives the focus to the canvas when a key takes it away", () => {
     const t = open({ tools: ["pen", "move", "edit"], tool: "move" });
     t.press(IN_BOX);
-    t.button("Add").focus();
-    pressKey(t.button("Add"), "a");
+    t.button("Select more").focus();
+    pressKey(t.button("Select more"), "a");
     expect(t.app.tool).toBe("edit");
     expect(document.activeElement).toBe(t.canvas);
   });
@@ -177,8 +177,8 @@ describe("Add in the bar of the selected shapes", () => {
     t.press(IN_BOX);
     await t.tapAdd();
     t.app.disabled = true;
-    expect(t.button("Add").disabled).toBe(true);
-    expect(t.button("Add").checkVisibility()).toBe(true);
+    expect(t.button("Select more").disabled).toBe(true);
+    expect(t.button("Select more").checkVisibility()).toBe(true);
     t.app.disabled = false;
     expect(t.isAdding()).toBe(false);
   });
@@ -200,7 +200,7 @@ it.each(["light", "dark"] as const)("axe-core finds no violation in Add, %s", as
   theme(container, name);
   drawing.update([box]);
   drawing.select(["b"]);
-  root.querySelector<HTMLButtonElement>('.p2d-selection button[aria-label="Add"]')?.click();
+  root.querySelector<HTMLButtonElement>('.p2d-selection button[aria-label="Select more"]')?.click();
   expect(root.querySelector('.p2d-selection [aria-pressed="true"]')).not.toBeNull();
   expect(await axeViolations(root)).toEqual([]);
 });

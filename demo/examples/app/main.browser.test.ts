@@ -112,7 +112,7 @@ describe("mountDrawingApp", () => {
     const style = app.drawing.shapes[0]?.style;
     expect([style?.strokeStyle, style?.lineWidth]).toEqual(["#abcdef", 12]);
     expect(canvas.getAttribute("aria-label")).toBe("絵");
-    expect(root.querySelector(".p2d-app-hint")?.textContent).toBe("ここに描いてください");
+    expect(root.querySelector(".p2d-app-hint")?.textContent).toBe("ここに描けます");
   });
 
   it("shows the hint while the drawing is empty and no one is pressing on it", () => {

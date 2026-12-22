@@ -34,7 +34,7 @@ describe("what the app gives back", () => {
       onChange.mockClear();
       button("Undo")!.click();
       expect(onChange).toHaveBeenCalledTimes(1);
-      button("Clear")!.click();
+      button("Erase everything")!.click();
       await eventually(() => expect(onChange).toHaveBeenCalledTimes(2));
       expect(app.drawing.shapes).toHaveLength(0);
       button("Undo")!.click();
@@ -53,9 +53,9 @@ describe("what the app gives back", () => {
       const { canvas, button } = setup({ fileName: "sketch", onExport: (f) => void files.push(f) });
       drawLine(canvas);
       const encoded = stubEncoder();
-      button("Download as SVG")!.click();
-      await eventually(() => expect(button("Download as PNG")!.disabled).toBe(false));
-      button("Download as PNG")!.click();
+      button("Save as SVG (sharp at any size)")!.click();
+      await eventually(() => expect(button("Save as PNG image")!.disabled).toBe(false));
+      button("Save as PNG image")!.click();
       await eventually(() => expect(files).toHaveLength(2));
       expect(files.map((f) => [f.format, f.fileName, f.blob.type])).toEqual([
         ["svg", "sketch.svg", "image/svg+xml"],
@@ -77,9 +77,9 @@ describe("what the app gives back", () => {
       );
       const { canvas, button } = setup({ onExport });
       drawLine(canvas);
-      const svg = button("Download as SVG")!;
-      const png = button("Download as PNG")!;
-      const menu = button("Download")!;
+      const svg = button("Save as SVG (sharp at any size)")!;
+      const png = button("Save as PNG image")!;
+      const menu = button("Save")!;
       svg.click();
       await eventually(() => expect(onExport).toHaveBeenCalledTimes(1));
       expect([menu.disabled, svg.disabled, png.disabled]).toEqual([true, true, true]);
@@ -95,7 +95,7 @@ describe("what the app gives back", () => {
       later(() => click.mockRestore());
       const { canvas, button } = setup();
       drawLine(canvas);
-      button("Download as SVG")!.click();
+      button("Save as SVG (sharp at any size)")!.click();
       await eventually(() => expect(click).toHaveBeenCalledTimes(1));
       expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("drawing.svg");
     });
@@ -105,7 +105,7 @@ describe("what the app gives back", () => {
     const confirmClear = vi.fn(() => false);
     const { app, canvas, button } = setup({ confirmClear });
     drawLine(canvas);
-    button("Clear")!.click();
+    button("Erase everything")!.click();
     await Promise.resolve();
     expect(confirmClear).toHaveBeenCalledTimes(1);
     expect(app.drawing.shapes).toHaveLength(1);

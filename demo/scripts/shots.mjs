@@ -361,7 +361,7 @@ async function openDemo(browser, url, contextOptions) {
 }
 
 async function startBlank(page) {
-  await page.locator('.p2d-app button[aria-label="Clear"]').click();
+  await page.locator('.p2d-app button[aria-label="Erase everything"]').click();
   await page.waitForFunction(() => document.querySelector(".p2d-app-hint")?.hidden === false);
 }
 
@@ -778,7 +778,7 @@ async function shootTop(browser, url, { viewport, touch }) {
   if (handlePixels < 10) throw new Error("The select tool shows no handle on the end of the hello");
   shots.push(["-selected", await page.screenshot()]);
   await pick("tool", "pen");
-  await tap(button("Clear"));
+  await tap(button("Erase everything"));
   await shapes(0);
 
   await expect("the hint on the blank drawing", () => {
@@ -840,7 +840,7 @@ async function shootTop(browser, url, { viewport, touch }) {
   await expectColor("after Redo", onTheLine, red);
   if (touch) shots.push(["", await page.screenshot()]);
 
-  await tap(button("Clear"));
+  await tap(button("Erase everything"));
   await shapes(0);
   await tap(button("Undo"));
   await shapes(5);
@@ -852,7 +852,7 @@ async function shootTop(browser, url, { viewport, touch }) {
         writeFileSync(file, await page.screenshot());
         throw new Error(`The ${format} button downloaded nothing. See ${file}`, { cause: error });
       }),
-      tap(button("Download")).then(() => tap(`.p2d-export-menu button[value="${format}"]`)),
+      tap(button("Save")).then(() => tap(`.p2d-export-menu button[value="${format}"]`)),
     ]);
     if (download.suggestedFilename() !== `drawing.${format}`) {
       throw new Error(`The ${format} button downloaded ${download.suggestedFilename()}`);

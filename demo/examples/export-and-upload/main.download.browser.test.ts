@@ -40,7 +40,7 @@ function setup(options: DrawingAppOptions = {}) {
     buttons().find(
       (b) => (b.getAttribute("aria-label") ?? b.textContent) === name,
     ) as HTMLButtonElement;
-  const trigger = () => button("Download");
+  const trigger = () => button("Save");
   const menu = () => part.querySelector<HTMLElement>(".p2d-menu") as HTMLElement;
   const items = () => [...menu().querySelectorAll("button")];
   const pick = async (name: string) => {
@@ -67,19 +67,19 @@ describe("the Download control of the app", () => {
     const { container, part, trigger, menu, items } = setup();
     expect(container.contains(part)).toBe(true);
     expect(part.getAttribute("role")).toBe("group");
-    expect(part.getAttribute("aria-label")).toBe("Download");
+    expect(part.getAttribute("aria-label")).toBe("Save");
     expect(part.querySelectorAll(":scope > button")).toHaveLength(1);
-    expect(trigger().title).toBe("Download");
+    expect(trigger().title).toBe("Save");
     expect(trigger().getAttribute("aria-haspopup")).toBe("menu");
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
     expect(trigger().disabled).toBe(true);
     expect(trigger().nextElementSibling).toBe(menu());
     expect(menu().getAttribute("role")).toBe("menu");
-    expect(menu().getAttribute("aria-label")).toBe("Download");
+    expect(menu().getAttribute("aria-label")).toBe("Save");
     expect(menu().checkVisibility()).toBe(false);
     expect(items().map((b) => [b.getAttribute("role"), b.textContent])).toEqual([
-      ["menuitem", "Download as SVG"],
-      ["menuitem", "Download as PNG"],
+      ["menuitem", "Save as SVG (sharp at any size)"],
+      ["menuitem", "Save as PNG image"],
     ]);
   });
 
@@ -101,9 +101,9 @@ describe("the Download control of the app", () => {
     await userEvent.click(trigger());
     expect(menu().matches(":popover-open")).toBe(true);
     expect(trigger().getAttribute("aria-expanded")).toBe("true");
-    expect(document.activeElement).toBe(button("Download as SVG"));
+    expect(document.activeElement).toBe(button("Save as SVG (sharp at any size)"));
 
-    await userEvent.click(button("Download as SVG"));
+    await userEvent.click(button("Save as SVG (sharp at any size)"));
     expect(menu().matches(":popover-open")).toBe(false);
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(trigger());
@@ -117,15 +117,15 @@ describe("the Download control of the app", () => {
 
     await userEvent.keyboard("{ArrowDown}");
     expect(menu().matches(":popover-open")).toBe(true);
-    expect(document.activeElement).toBe(button("Download as SVG"));
+    expect(document.activeElement).toBe(button("Save as SVG (sharp at any size)"));
     await userEvent.keyboard("{ArrowDown}");
-    expect(document.activeElement).toBe(button("Download as PNG"));
+    expect(document.activeElement).toBe(button("Save as PNG image"));
     await userEvent.keyboard("{ArrowDown}");
-    expect(document.activeElement).toBe(button("Download as SVG"));
+    expect(document.activeElement).toBe(button("Save as SVG (sharp at any size)"));
     await userEvent.keyboard("{End}");
-    expect(document.activeElement).toBe(button("Download as PNG"));
+    expect(document.activeElement).toBe(button("Save as PNG image"));
     await userEvent.keyboard("{Home}");
-    expect(document.activeElement).toBe(button("Download as SVG"));
+    expect(document.activeElement).toBe(button("Save as SVG (sharp at any size)"));
 
     await userEvent.keyboard("{Escape}");
     expect(menu().matches(":popover-open")).toBe(false);
@@ -137,7 +137,7 @@ describe("the Download control of the app", () => {
     const { app, drawOne, pick, downloads } = setup();
     drawOne();
 
-    await pick("Download as SVG");
+    await pick("Save as SVG (sharp at any size)");
 
     expect(downloads).toHaveLength(1);
     expect(downloads[0]?.name).toBe("drawing.svg");
@@ -150,7 +150,7 @@ describe("the Download control of the app", () => {
     drawOne();
     const encoded = stubEncoder();
 
-    await pick("Download as PNG");
+    await pick("Save as PNG image");
     await eventually(() => expect(downloads).toHaveLength(1));
 
     expect(downloads[0]?.name).toBe("drawing.png");
@@ -166,19 +166,22 @@ describe("the Download control of the app", () => {
   it("takes the file name and the formats from the options: one format is a button that downloads at once", async () => {
     const { part, drawOne, button, downloads } = setup({ fileName: "my-art", export: ["svg"] });
     expect(part.querySelectorAll("button")).toHaveLength(1);
-    expect(button("Download as SVG").textContent).toBe("SVG");
-    expect(button("Download as SVG").hasAttribute("aria-haspopup")).toBe(false);
+    expect(button("Save as SVG (sharp at any size)").textContent).toBe("SVG");
+    expect(button("Save as SVG (sharp at any size)").hasAttribute("aria-haspopup")).toBe(false);
     expect(part.querySelector(".p2d-menu")).toBeNull();
     drawOne();
 
-    await userEvent.click(button("Download as SVG"));
+    await userEvent.click(button("Save as SVG (sharp at any size)"));
 
     expect(downloads[0]?.name).toBe("my-art.svg");
   });
 
   it("gives PNG first in the menu when the formats say so", () => {
     const { items } = setup({ export: ["png", "svg"] });
-    expect(items().map((b) => b.textContent)).toEqual(["Download as PNG", "Download as SVG"]);
+    expect(items().map((b) => b.textContent)).toEqual([
+      "Save as PNG image",
+      "Save as SVG (sharp at any size)",
+    ]);
   });
 
   it("leaves the control out with export: false", () => {
@@ -191,7 +194,7 @@ describe("the Download control of the app", () => {
     try {
       const { drawOne, button, revokeObjectURL } = setup();
       drawOne();
-      button("Download as SVG").click();
+      button("Save as SVG (sharp at any size)").click();
       expect(revokeObjectURL).not.toHaveBeenCalled();
       vi.advanceTimersByTime(999);
       expect(revokeObjectURL).not.toHaveBeenCalled();
@@ -204,9 +207,12 @@ describe("the Download control of the app", () => {
 
   it("uses the words of the language", () => {
     const { part, items } = setup({ lang: "ja" });
-    expect(part.getAttribute("aria-label")).toBe("書き出し");
-    expect(part.querySelector("button")?.title).toBe("書き出し");
-    expect(items().map((b) => b.textContent)).toEqual(["SVG で書き出す", "PNG で書き出す"]);
+    expect(part.getAttribute("aria-label")).toBe("保存");
+    expect(part.querySelector("button")?.title).toBe("保存");
+    expect(items().map((b) => b.textContent)).toEqual([
+      "SVG で保存（拡大してもきれい）",
+      "PNG 画像で保存",
+    ]);
   });
 
   it.each(["light", "dark"] as const)(
@@ -235,7 +241,7 @@ describe("the Download control of the app", () => {
       });
       const menuCase = setup({ onExport });
       menuCase.drawOne();
-      await menuCase.pick("Download as SVG");
+      await menuCase.pick("Save as SVG (sharp at any size)");
       await eventually(() => expect(onExport).toHaveBeenCalledTimes(1));
       await eventually(() => expect(menuCase.trigger().disabled).toBe(false));
       expect(unhandled).toEqual([]);
@@ -250,7 +256,7 @@ describe("the Download control of the app", () => {
       try {
         const singleCase = setup({ export: ["png"] });
         singleCase.drawOne();
-        const pngBtn = singleCase.button("Download as PNG");
+        const pngBtn = singleCase.button("Save as PNG image");
         await userEvent.click(pngBtn);
         await eventually(() => expect(pngBtn.disabled).toBe(false));
         expect(unhandled).toEqual([]);

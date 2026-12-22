@@ -118,18 +118,18 @@ describe("the details of the selected shape", () => {
     const { drawing, line, rect, noneOf, text } = setup();
     drawing.select([line]);
     expect(noneOf(0).disabled).toBe(true);
-    expect(noneOf(0).title).toBe("Keep line or fill");
+    expect(noneOf(0).title).toBe("Line and fill cannot both be None");
     expect(noneOf(1).disabled).toBe(false);
     drawing.select([rect]);
     await userEvent.click(noneOf(0));
     expect(noneOf(1).disabled).toBe(true);
-    expect(noneOf(1).title).toBe("Keep line or fill");
+    expect(noneOf(1).title).toBe("Line and fill cannot both be None");
     expect(noneOf(0).disabled).toBe(false);
     drawing.select([line]);
     const before = drawing.toJSON();
     await typeInto(text(0), "{Enter}");
     expect(text(0).getAttribute("aria-invalid")).toBe("true");
-    expect(errorOf(text(0))).toBe("Keep line or fill");
+    expect(errorOf(text(0))).toBe("Line and fill cannot both be None");
     expect(drawing.toJSON()).toEqual(before);
   });
 
@@ -256,7 +256,16 @@ describe("the details of the selected shape", () => {
     const { drawing, line, inspector } = setup({ lang: "ja" });
     drawing.select([line]);
     const text = inspector().textContent;
-    for (const word of ["線", "塗り", "なし", "太さ", "不透明度", "パスデータ", "反映", "戻す"]) {
+    for (const word of [
+      "線",
+      "塗り",
+      "なし",
+      "太さ",
+      "不透明度",
+      "形のデータ（SVG パス）",
+      "反映",
+      "戻す",
+    ]) {
       expect(text).toContain(word);
     }
   });
