@@ -2796,14 +2796,16 @@ export interface Room {
    * Parse JSON before passing it to `receive`: the room checks the decoded value
    * (`room.receive(JSON.parse(text) as RoomMessage)`). If your `send` callback throws while
    * answering a join, the error propagates to the caller. A message with your own id changes
-   * nothing. After {@link Room.destroy} it does nothing.
+   * nothing. After {@link Room.destroy}, or once the drawing is destroyed, it takes
+   * nothing.
    *
    * @param message A message as the `send` of another room got it.
    * @returns `true` if the message was taken: an `"edit"` whose shapes were all written (or were
    * already as given), a `"join"`, a `"move"` or a `"leave"`, or a message with your own id.
    * `false` if `message` is not a message of a room (nothing changes then; a `member.editing`
    * that is not an object of shapes or `null` by id makes it one), if some shapes of an `"edit"`
-   * were skipped (the others are written), or after {@link Room.destroy}
+   * were skipped (the others are written), after {@link Room.destroy} or once the drawing is
+   * destroyed
    */
   receive(message: RoomMessage): boolean;
   /**

@@ -12,6 +12,7 @@ import {
   freezeShapes,
   frozenShapes,
   internals,
+  isDestroyed,
   onFreeze,
   onPaint,
   onWrite,
@@ -347,6 +348,7 @@ function createDeferredDrawing(
     frozenShapes: () => frozenShapes(real),
     onFreeze: later(onFreeze),
     canvas,
+    destroyed: () => !!real && isDestroyed(real),
     onPaint: later(onPaint),
   });
 

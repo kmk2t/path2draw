@@ -1464,6 +1464,7 @@ export function attachDrawingToStore(
     frozenShapes: () => frozen,
     onFreeze: listenerOf(freezeListeners),
     canvas,
+    destroyed: () => destroyed,
     imageSource: (image) => images.get(image),
     onPaint(painter) {
       if (destroyed) return () => {};

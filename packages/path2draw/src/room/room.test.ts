@@ -180,3 +180,20 @@ describe("room.receive", () => {
     expect(room.receive({ type: "edit", shapes: { a: LINE } })).toBe(false);
   });
 });
+
+describe("a room whose drawing was destroyed", () => {
+  it("sends nothing but its leave, and takes nothing", () => {
+    const frame = stubFrames();
+    const { room, sent, writes, destroyDrawing } = setup();
+    room.receive({ type: "move", member: { ...member("you"), cursor: { x: 1, y: 1 } } });
+    destroyDrawing();
+    room.join();
+    expect(room.receive({ type: "join", member: member("you") })).toBe(false);
+    expect(room.receive({ type: "edit", member: member("you"), shapes: { a: LINE } })).toBe(false);
+    frame();
+    expect(sent).toEqual([]);
+    expect(writes).toEqual([]);
+    room.destroy();
+    expect(sent).toEqual([{ type: "leave", id: "me" }]);
+  });
+});
