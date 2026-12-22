@@ -25,9 +25,8 @@ jobs:
   # The job names are the required checks of main; on a pull request without release:fix the browser jobs
   # are skipped, and the required one counts as passed.
   #
-  # A pull request of Dependabot (its author) that changes only the package.json files and bun.lock runs only the
-  # check of the licenses here: the required check waits for it, and the other steps are left to Release, which
-  # runs this job before it makes a tag. Any other pull request, of Dependabot too, runs every step.
+  # A pull request of Dependabot runs every step too: it merges itself once the required checks pass, and the
+  # steps take less than half a minute. Only the check of the licenses is skipped when nothing it reads changed.
   check:
     name: lint, typecheck, test, build, api:check, pack
     runs-on: ubuntu-latest
@@ -43,22 +42,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           NUMBER: ${{ github.event.pull_request.number }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           if [ -z "$NUMBER" ]; then
             echo "Not a pull request (Release): every step runs"
-            printf 'full=true\nlicenses=true\n' >> "$GITHUB_OUTPUT"
+            echo "licenses=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)')
-          deps='^(bun\.lock|package\.json|(packages/[^/]+|demo)/package\.json)$'
           licenses='^(bun\.lock|(.+/)?package\.json|(packages/[^/]+|demo)/license-allowlist\.json|scripts/(check|bundle)-licenses\.mjs|\.github/workflows/ci\.yml|\.github/actions/setup-bun/.+)$'
-          if [ "$AUTHOR" = "dependabot[bot]" ] && [ -n "$files" ] && ! grep -v -E "$deps" <<< "$files" > /dev/null; then
-            echo "An update of Dependabot of the dependencies only: only the licenses are checked"
-            echo "full=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "full=true" >> "$GITHUB_OUTPUT"
-          fi
           if grep -E "$licenses" <<< "$files" > /dev/null; then
             echo "licenses=true" >> "$GITHUB_OUTPUT"
           else
@@ -74,20 +65,13 @@ jobs:
       - uses: ./.github/actions/setup-bun
       - if: steps.changes.outputs.licenses == 'true'
         run: bun run licenses:check
-      - if: steps.changes.outputs.full == 'true'
-        run: bun run lint
-      - if: steps.changes.outputs.full == 'true'
-        run: bun run build
-      - if: steps.changes.outputs.full == 'true'
-        run: bun run typecheck
-      - if: steps.changes.outputs.full == 'true'
-        run: bun run test
-      - if: steps.changes.outputs.full == 'true'
-        run: bun run docs:check
-      - if: steps.changes.outputs.full == 'true'
-        run: bun run pack:check
-      - if: steps.changes.outputs.full == 'true'
-        run: bun run demo:build
+      - run: bun run lint
+      - run: bun run build
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bun run docs:check
+      - run: bun run pack:check
+      - run: bun run demo:build
 
   browser-demo:
     name: browser tests of the example pages (${{ matrix.browser }})
@@ -122,11 +106,12 @@ jobs:
         run: bun run --filter path2draw-demo test:pages
         env:
           PATH2DRAW_BROWSERS: ${{ matrix.browser }}
+          E2E_START_LIMIT_SECONDS: 60
           E2E_BUDGET_FIXED_SECONDS: 10
           E2E_BUDGET_SECONDS_PER_TEST: ${{ matrix.seconds-per-test }}
           E2E_TEST_LIMIT_SECONDS: 6
           E2E_FILE_LIMIT_SECONDS: 25
-        timeout-minutes: 5
+        timeout-minutes: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -135,10 +120,18 @@ jobs:
           if-no-files-found: ignore
 
   browser-examples:
-    name: the examples (Chromium, WebKit)
+    name: the examples (${{ matrix.browser }})
     if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            install: chromium-headless-shell
+          - browser: webkit
+            install: webkit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -148,12 +141,14 @@ jobs:
       - uses: ./.github/actions/setup-bun
       - uses: ./.github/actions/setup-playwright
         with:
-          browsers: chromium-headless-shell webkit
-      - name: The check of the examples (the test:browser of demo), taking their pictures
+          browsers: ${{ matrix.install }}
+      - name: The check of the examples (the test:browser of demo), taking their pictures (Chromium)
         run: bun run --filter path2draw-demo examples:shots "$RUNNER_TEMP/shots"
+        env:
+          PATH2DRAW_BROWSERS: ${{ matrix.browser }}
         timeout-minutes: 4
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ always() && matrix.browser == 'chromium' }}
         with:
           name: examples-shots
           path: ${{ runner.temp }}/shots

@@ -9,6 +9,7 @@ import { chromium, webkit } from "playwright";
 import { createServer } from "vite";
 import { examplePages } from "../vite.config.ts";
 import { withFixedFont } from "./fixed-font.ts";
+import { requestLog } from "./request-log.mjs";
 
 const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const examples = resolve(demo, "examples");
@@ -413,7 +414,24 @@ async function open(browser, url, { viewport, touch, deviceScaleFactor }) {
     if (m.type() === "error" || m.type() === "warning") logged.push(`${m.type()}: ${m.text()}`);
   });
   page.on("pageerror", (error) => logged.push(`uncaught: ${error.message}`));
-  await page.goto(url);
+  const asked = requestLog();
+  page.on("request", (request) => asked.start(request, request.url()));
+  page.on("response", (response) => asked.note(response.request(), `status ${response.status()}`));
+  page.on("requestfinished", (request) => asked.end(request));
+  page.on("requestfailed", (request) => asked.end(request, request.failure()?.errorText));
+  served.clear();
+  try {
+    await page.goto(url);
+  } catch (error) {
+    const why = [
+      error.message,
+      asked.report("the browser"),
+      served.report("the server"),
+      `the console: ${logged.join(" / ") || "nothing"}`,
+    ];
+    await context.close();
+    throw new Error(why.join("\n  "));
+  }
   return { page, logged };
 }
 
@@ -535,8 +553,24 @@ async function writePreview(browser, base, name) {
 }
 
 if (shotsDir) mkdirSync(shotsDir, { recursive: true });
+const served = requestLog();
 const server = await createServer({
   configFile: resolve(demo, "vite.config.ts"),
+  plugins: [
+    {
+      name: "log-what-is-served",
+      configureServer(server) {
+        server.middlewares.use((request, response, next) => {
+          served.start(response, request.url);
+          response.on("finish", () => served.end(response));
+          response.on("close", () => {
+            if (!response.writableFinished) served.end(response, "closed before the end");
+          });
+          next();
+        });
+      },
+    },
+  ],
   logLevel: "error",
   server: { port: 0 },
 });

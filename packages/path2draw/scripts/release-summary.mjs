@@ -1,8 +1,7 @@
-// Shows what a release would ship, for the maintainer who picks the bump (patch, minor or major)
-// of the Release workflow: the pull requests merged into main since the latest tag, grouped by
-// the labels new-feature and breaking-change that CI set on them, what changed for users between
-// the latest tag and main (compared as the check of the labels does), the tag each bump makes,
-// and whether CHANGELOG.md names that version yet. It points to no bump: the maintainer picks it.
+// Shows what a release would ship, before the Release workflow is run: the pull requests merged
+// into main since the latest tag, grouped by the labels new-feature and breaking-change that CI
+// set on them, what changed for users between the latest tag and main (compared as the check of
+// the labels does), the tag each bump makes, and whether CHANGELOG.md names that version yet.
 // It only reads (git and gh); it makes no tag and runs no workflow.
 //   git fetch origin main --tags
 //   node packages/path2draw/scripts/release-summary.mjs [--json]
@@ -110,7 +109,7 @@ export function render(result) {
     `${result.repo}, origin/main at ${result.commit.slice(0, 7)}`,
     `latest tag: ${result.latest ?? "none (the first release)"}`,
     `next tag: ${BUMPS.map((b) => `${b} → ${next[b]}`).join(", ")}`,
-    `came in: ${counts(groups)}. The maintainer picks the bump.`,
+    `came in: ${counts(groups)}. The bump is patch unless the maintainer asked for another.`,
   ];
   const named = BUMPS.find((b) => next[b] === `v${changelog.latest}`);
   out.push(

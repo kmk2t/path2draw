@@ -1,6 +1,6 @@
 # Dependency updates, once a week. dependabot-auto-merge.yml merges all of them, major too, once the
-# required checks pass. An update of the package.json files and bun.lock only runs the license check of ci.yml and no other
-# CI; the others run all of CI. Release runs the full CI before a tag is made (CONTRIBUTING.md, "Dependencies").
+# required checks pass: the lint, the types, the build and the unit tests, as on any pull request. Release runs the
+# full CI, with the browser tests, before a tag is made (CONTRIBUTING.md, "Dependencies").
 version: 2
 updates:
   - package-ecosystem: bun

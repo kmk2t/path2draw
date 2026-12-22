@@ -173,6 +173,30 @@ describe("the library", () => {
     }
   });
 
+  it("labels a wider type of a property that users read and set breaking-change", () => {
+    const wider = labelsOf({
+      surface: edit(
+        surface,
+        "-path2draw:Drawing.color property: string",
+        "path2draw:Drawing.color property: string | null",
+      ),
+    });
+    expect(wider.changes).toEqual([
+      {
+        label: "breaking-change",
+        text: "`path2draw:Drawing.color`: the type changed from `string` to `string | null`",
+      },
+    ]);
+    const widerAndSettable = labelsOf({
+      surface: edit(
+        surface,
+        "-path2draw:Drawing.width property readonly: number",
+        "path2draw:Drawing.width property: number | null",
+      ),
+    });
+    expect(widerAndSettable.labels).toEqual(["new-feature", "breaking-change"]);
+  });
+
   it("labels a function renamed both: the new name is new, the old one is gone", () => {
     const result = labelsOf({
       surface: edit(

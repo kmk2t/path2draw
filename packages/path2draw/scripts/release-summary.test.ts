@@ -91,7 +91,7 @@ describe("render", () => {
       changelog: { latest: "0.0.1", unreleased: true },
     });
     expect(text).toContain(
-      "came in: 0 breaking-change, 1 new-feature, 0 with no release label, 0 commit(s) of no pull request. The maintainer picks the bump.",
+      "came in: 0 breaking-change, 1 new-feature, 0 with no release label, 0 commit(s) of no pull request. The bump is patch unless the maintainer asked for another.",
     );
     expect(text).not.toMatch(/suggest|point to/);
     expect(text).toContain("## New features (new-feature): 1\n- #1 change 1 [bug]\n");
