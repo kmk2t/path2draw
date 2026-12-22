@@ -153,14 +153,14 @@ export function directions(records) {
 const has = (dirs, ...ways) => ways.some((w) => dirs.has(w));
 const label = (labels, name, text) => labels.push({ label: name, text });
 
-function typeChange(where, before, after, dirs, out) {
+function typeChange(where, before, after, dirs, out, usersReadIt = false) {
   const [a, b] = [unionOf(before), unionOf(after)];
   const removed = a.filter((t) => !b.includes(t));
   const added = b.filter((t) => !a.includes(t));
   if (removed.length === 0 && added.length === 0) return;
   const text = `${where}: the type changed from \`${before}\` to \`${after}\``;
   const takesIn = has(dirs, IN, PARTIAL);
-  if ((removed.length > 0 && takesIn) || (added.length > 0 && !takesIn)) {
+  if ((removed.length > 0 && takesIn) || (added.length > 0 && (!takesIn || usersReadIt))) {
     label(out, LABEL_BREAKING, text);
   } else {
     label(out, undefined, `${text} (it accepts more: no label)`);
@@ -257,7 +257,8 @@ export function compareSurface(before, after) {
     if (a.readonly && !b.readonly && has(ways, OUT)) {
       label(out, LABEL_FEATURE, `${where}: can be set now`);
     }
-    if (a.type !== b.type) typeChange(where, a.type, b.type, ways, out);
+    const usersReadIt = a.kind === "property" && !(a.readonly && b.readonly) && has(ways, OUT);
+    if (a.type !== b.type) typeChange(where, a.type, b.type, ways, out, usersReadIt);
   }
   return out;
 }

@@ -14,6 +14,7 @@
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
     "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
     "test:pages": "bun run build:lib && vitest run -c vitest.browser.config.ts"
   },
   "dependencies": {

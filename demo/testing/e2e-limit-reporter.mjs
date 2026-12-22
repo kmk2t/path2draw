@@ -12,7 +12,9 @@ const seconds = (name) => {
 
 export default class E2eLimitReporter {
   #timer;
-  #startedAt = 0;
+  #initAt = 0;
+  #startedAt;
+  #startLimit = seconds("E2E_START_LIMIT_SECONDS");
   #fixed = seconds("E2E_BUDGET_FIXED_SECONDS");
   #perTest = seconds("E2E_BUDGET_SECONDS_PER_TEST");
   #testLimit = seconds("E2E_TEST_LIMIT_SECONDS");
@@ -26,8 +28,10 @@ export default class E2eLimitReporter {
   #stopped = false;
 
   onInit() {
-    this.#startedAt = performance.now();
-    this.#arm();
+    this.#initAt = performance.now();
+    if (this.#startLimit) {
+      this.#timer = setTimeout(() => this.#stop(this.#noStartText()), this.#startLimit * 1000);
+    }
   }
 
   onTestRunStart(specifications) {
@@ -43,6 +47,7 @@ export default class E2eLimitReporter {
     const k = key(testModule.project.name, testModule.moduleId);
     if (this.#collected.has(k)) return;
     this.#collected.add(k);
+    this.#startBudgetClockOnce();
     for (const test of testModule.children.allTests()) {
       if (test.options.mode !== "skip" && test.options.mode !== "todo") this.#tests += 1;
     }
@@ -59,6 +64,8 @@ export default class E2eLimitReporter {
   }
 
   onTestModuleEnd(testModule) {
+    // A file that failed to load is never collected
+    this.#startBudgetClockOnce();
     this.#ended.set(key(testModule.project.name, testModule.moduleId), testModule);
     const ms = testModule.diagnostic().duration;
     if (this.#fileLimit && ms > this.#fileLimit * 1000) {
@@ -70,9 +77,9 @@ export default class E2eLimitReporter {
     clearTimeout(this.#timer);
     if (this.#stopped) return;
     const lines = [];
-    if (this.#budget()) {
+    if (this.#budget() && this.#startedAt !== undefined) {
       lines.push(
-        `E2E time: ${sec(performance.now() - this.#startedAt)} of the budget ${this.#budgetText()}.`,
+        `E2E time: ${sec(performance.now() - this.#startedAt)} of the budget ${this.#budgetText()}, after a start of ${sec(this.#startedAt - this.#initAt)}.`,
       );
     }
     const over = [];
@@ -100,6 +107,13 @@ export default class E2eLimitReporter {
     summary(lines);
   }
 
+  #startBudgetClockOnce() {
+    if (this.#startedAt !== undefined) return;
+    this.#startedAt = performance.now();
+    clearTimeout(this.#timer);
+    this.#arm();
+  }
+
   #budget() {
     if (!this.#fixed && !this.#perTest) return 0;
     return this.#fixed + this.#perTest * this.#tests;
@@ -109,15 +123,29 @@ export default class E2eLimitReporter {
     return `${this.#budget().toFixed(1)} s (${this.#fixed} s + ${this.#perTest} s × ${this.#tests} tests)`;
   }
 
+  #budgetReachedText() {
+    return (
+      `E2E time budget ${this.#budgetText()} reached; the run fails. ` +
+      "Make the tests faster (the budget grows with the number of tests, see CONTRIBUTING.md)."
+    );
+  }
+
+  #noStartText() {
+    return (
+      `No test file started within E2E_START_LIMIT_SECONDS (${this.#startLimit} s); the run fails. ` +
+      "The browser or Vite did not start: no test is slow."
+    );
+  }
+
   #arm() {
     const budget = this.#budget();
     if (!budget || this.#stopped) return;
     clearTimeout(this.#timer);
     const left = this.#startedAt + budget * 1000 - performance.now();
-    this.#timer = setTimeout(() => this.#stop(), Math.max(0, left));
+    this.#timer = setTimeout(() => this.#stop(this.#budgetReachedText()), Math.max(0, left));
   }
 
-  #stop() {
+  #stop(reason) {
     if (this.#stopped) return;
     this.#stopped = true;
     let passed = 0;
@@ -141,11 +169,10 @@ export default class E2eLimitReporter {
     }
     const notRun = [...this.#specs].filter(([k]) => !this.#ended.has(k)).map(([, file]) => file);
     const head =
-      `E2E time budget ${this.#budgetText()} reached; the run fails. ` +
+      `${reason} ` +
       `Finished files: ${this.#ended.size} ` +
       `(${passed} passed, ${failedTests.length} failed, ${skippedInDone} skipped). ` +
-      `Files that did not finish: ${this.#specs.size === 0 ? "all (the run had not started)" : notRun.length}. ` +
-      "Make the tests faster (the budget grows with the number of tests, see CONTRIBUTING.md).";
+      `Files that did not finish: ${this.#specs.size === 0 ? "all (the run had not started)" : notRun.length}.`;
     const lines = [head];
     if (failedTests.length > 0) {
       lines.push("", "Failed tests:");

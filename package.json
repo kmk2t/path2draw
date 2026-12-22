@@ -10,7 +10,7 @@
     "lint": "biome check --error-on-warnings . && knip --no-progress && node scripts/check-docs.mjs && bun run --filter './packages/*' --filter path2draw-demo lint",
     "format": "biome check --write .",
     "typecheck": "tsc -p tsconfig.json && bun run --filter './packages/*' --filter path2draw-demo typecheck",
-    "test": "vitest run && bun run --filter './packages/*' test",
+    "test": "vitest run && bun run --filter './packages/*' --filter path2draw-demo test",
     "test:browser": "bun run --filter path2draw-demo test:browser",
     "build": "bun run --filter path2draw build",
     "api": "bun run build && node scripts/api-report.mjs",
@@ -49,6 +49,7 @@
   },
   "overrides": {
     "@microsoft/api-extractor>minimatch": "11.0.10",
+    "semver": "7.8.6",
     "ws": "8.23.4"
   },
   "trustedDependencies": [
