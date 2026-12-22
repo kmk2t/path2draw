@@ -1,4 +1,6 @@
+import { given, groupsOf, levelAround, levelsOf, partsOf } from "../core/groups.ts";
 import { applyToPoint, IDENTITY, invert, type Matrix, scaleOf } from "../core/matrix.ts";
+import { sortedShapes } from "../core/patch.ts";
 import type { Patch, Scene, Shape, ShapeId } from "../core/types.ts";
 import { localBox, touchable, touchableFor } from "./hit.ts";
 import type { ToolEnv, ToolParts } from "./tool.ts";
@@ -8,6 +10,7 @@ export const DEFAULT_SELECTION_COLOR = "#2563eb";
 const FRAME_GAP_CSS_PX = 4;
 const FRAME_DASH_CSS_PX = 4;
 const FRAME_LINE_WIDTH_CSS_PX = 1;
+const FAINT = 0.4;
 
 export const shapeIn = (scene: Scene, id: ShapeId | null | undefined): Shape | undefined =>
   id != null && Object.hasOwn(scene.shapes, id) ? scene.shapes[id] : undefined;
@@ -36,21 +39,38 @@ export function selectedShapesIn(
 export const asPressed = (env: Pick<ToolEnv, "store" | "touchable">, pressed: Shape): boolean =>
   shapeIn(env.store.getScene(), pressed.id) === pressed && touchableFor(env, pressed);
 
+/** The hidden and locked shapes that go along with the shapes: those of each group that is there whole. */
+export const thoseAlong = (scene: Scene, shapes: readonly Shape[]): Shape[] =>
+  given(
+    sortedShapes(scene),
+    shapes.map((shape) => shape.id),
+  ).shapes.filter((shape) => !touchable(shape));
+
 /**
  * Writes, as one undo step, the patches of the pressed shapes that are {@link asPressed}: a shape
- * someone else removed, changed, hid, locked or froze while it was pressed keeps what they wrote.
+ * someone else removed, changed, hid, locked or froze while it was pressed keeps what they wrote,
+ * and so do the other pressed shapes of its outermost group, so that a group never comes apart.
+ * A pressed shape that was hidden or locked already ({@link thoseAlong}) is written too.
  */
 export function writeExisting(
-  env: Pick<ToolEnv, "store" | "touchable">,
+  env: Pick<ToolEnv, "store" | "touchable" | "held">,
   pressed: readonly Shape[],
   patches: readonly Patch[],
 ): boolean {
   const { store } = env;
-  const kept = patches.filter(
-    (patch) =>
-      patch.op === "update" &&
-      pressed.some((shape) => shape.id === patch.id && asPressed(env, shape)),
+  const changed = pressed.filter((shape) =>
+    touchable(shape)
+      ? !asPressed(env, shape)
+      : shapeIn(store.getScene(), shape.id) !== shape || env.held?.(shape),
   );
+  const groupsChanged = new Set(changed.map((shape) => shape.groups?.[0]));
+  const ids = new Set(
+    pressed.flatMap((shape) => {
+      const isChanged = shape.groups ? groupsChanged.has(shape.groups[0]) : changed.includes(shape);
+      return isChanged ? [] : shape.id;
+    }),
+  );
+  const kept = patches.filter((patch) => patch.op === "update" && ids.has(patch.id));
   if (kept.length === 0) return false;
   const step = store.beginStep();
   store.apply(kept);
@@ -202,14 +222,33 @@ function strokeBox(
   ctx.restore();
 }
 
-export function strokeBoxAroundEach(
+/**
+ * A thin box around each group and each shape beside them while the selection has several, and a
+ * faint frame around the group that the selection is a part of.
+ */
+export function strokeBoxAroundEachPart(
   ctx: OverlayArguments[0],
+  scene: OverlayArguments[1],
   shapes: readonly Shape[],
   unitsPerCssPx: number,
   color: string,
 ): void {
-  for (const shape of shapes) {
-    const box = selectionBoxOf(shape, unitsPerCssPx);
+  const [first] = shapes;
+  if (!first) return;
+  const groups = groupsOf(sortedShapes(scene));
+  const levels = levelsOf(groups, first);
+  const around = levels[levelAround(levels, shapes)];
+  const outer = around && selectionBoxOfShapes(around, unitsPerCssPx);
+  if (outer) {
+    ctx.save();
+    ctx.globalAlpha = FAINT;
+    strokeBox(ctx, unitsPerCssPx, color, outer, outer.gap);
+    ctx.restore();
+  }
+  const parts = partsOf(groups, shapes);
+  if (parts.length < 2) return;
+  for (const part of parts) {
+    const box = selectionBoxOfShapes(part, unitsPerCssPx);
     if (box) strokeBox(ctx, unitsPerCssPx, color, box, box.gap / 4, false);
   }
 }

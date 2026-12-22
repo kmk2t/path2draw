@@ -6,6 +6,20 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Groups
+
+`path2draw`: shapes can be put in a group, and a group in another.
+
+- `drawing.group(ids)` puts the shapes in one new group and returns its id, or `null` when there is nothing to group. `drawing.ungroup(ids)` undoes the outermost group of the shapes and returns the ids of the groups it undid. Each is one undo step.
+- The id of a group stands for all its shapes in `drawing.select`, `remove`, `duplicate`, `group`, `ungroup` and `getByIds`, and in an item of `drawing.update`, which then takes `transformBy`, `style`, `hidden` and `locked`. `drawing.duplicate` of a whole group makes a new group.
+- `ShapeData` has an optional `groups`: the ids of the groups the shape is in, the outermost first. `ShapeProps` takes it in `drawing.update`, and `[]` takes the shape out.
+- An item of `drawing.update` takes `transformBy`, for one shape too: it moves, resizes or turns the shape from where it is, while `transform` replaces its place.
+- `moveTool`, and Select and Move of the drawing app: a press selects the whole group, and a double press one level further in, down to the one shape. A frame and Shift select whole groups. Hidden and locked shapes of a group go along when the whole group is moved or resized. If something else changes a shape of the group during the drag, nothing of the group is moved. Several selected things have a box for each group, not for each shape in it, and the group around a selected part has a faint frame.
+- `toSVG()` puts neighboring shapes of a group in a `<g>`.
+- `path2draw/agent`: `path2draw_read_drawing` gives the `groups` of each shape.
+- The warning lines of the size check are 37 kB for the pages with five and with all seven tools, and 35 kB for a page of `path2draw/agent`.
+- **Note:** a saved drawing with groups needs this version or a later one: 0.0.12 and earlier refuse it with a `ValidationError`. A drawing without groups still opens in 0.0.11 and later. Everyone in a room (`path2draw/room`) needs this version: a member with an earlier one does not get the shapes of a group.
+
 ### One Select tool in the drawing app
 
 `path2draw/ui`: the drawing app has one **Select** tool (`"select"`, key V) in place of Move and Edit, so several shapes can be selected at any time.
@@ -31,7 +45,6 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/ui`: the bar of the selected shapes has an **Add** button that stays pressed. While it is on, a press with `select` or `move` adds a shape to the selection or takes it out, as with Shift, so a phone can do it too. A press on a blank place then keeps the selection, and a drag from there adds the shapes it touches; a drag from a selected shape moves them all. It goes off when nothing is selected, with another tool, and when the points of a shape show; turning it on ends the editing of points.
 - `moveTool`, and Select and Move of the drawing app: while two or more shapes are selected, each of them has a thin solid box of its own, inside the dashed frame around them all, in the color of `frame`. `frame: false` draws neither.
 - New label `addToSelection`, in English and Japanese.
-- The warning line of the size check of the page with all seven tools is 35 kB.
 
 ### Other changes
 

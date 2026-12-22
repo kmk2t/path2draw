@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import saved0012 from "../../testing/fixtures/drawing-0.0.12.json" with { type: "json" };
 import sample from "../../testing/fixtures/drawing-schema-1.json" with { type: "json" };
 import { sampleScene } from "../../testing/scene.ts";
 import { validationError } from "../../testing/validation-error.ts";
@@ -168,6 +169,59 @@ describe("schema 2", () => {
     const data = { ...sampleScene(), schema: 2, extra: true };
     data.shapes.a = { ...data.shapes.a, label: "hello" } as never;
     expect(issuePaths(data).sort()).toEqual(["extra", "shapes.a.label"]);
+  });
+});
+
+describe("a drawing saved by 0.0.12, before groups (drawing-0.0.12.json is a saved file: never edit it to make this pass)", () => {
+  it("is read, with nothing dropped or changed, and written back as the same JSON", () => {
+    const scene = sceneFromData(saved0012);
+    expect(scene).toEqual(saved0012);
+    expect(JSON.stringify(sceneToData(scene))).toBe(JSON.stringify(saved0012));
+  });
+});
+
+describe("the groups of a shape", () => {
+  const withGroups = (groups: unknown, id = "line") => {
+    const data = JSON.parse(JSON.stringify(saved0012));
+    data.shapes[id].groups = groups;
+    return data;
+  };
+  const ids = (count: number) => Array.from({ length: count }, (_, i) => `g${i}`);
+
+  it.each([
+    ["one", ["body"]],
+    ["one inside another", ["body", "eye_L-1"]],
+    ["32", ids(32)],
+    ["an id of 64 characters", ["a".repeat(64)]],
+  ])("are saved and read again unchanged, through JSON text: %s", (_, groups) => {
+    const data = withGroups(groups);
+    const saved = JSON.stringify(sceneToData(sceneFromData(data)));
+    expect(saved).toBe(JSON.stringify(data));
+    expect(JSON.parse(saved).schema).toBe(2);
+    expect(sceneFromData(JSON.parse(saved)).shapes.line).toEqual(data.shapes.line);
+  });
+
+  it.each([
+    ["not an array", "body"],
+    ["null", null],
+    ["an empty array", []],
+    ["33 ids", ids(33)],
+    ["an id twice", ["a", "b", "a"]],
+    ["an id that is not a string", [1]],
+    ["an empty id", [""]],
+    ["an id with a slash", ["a/b"]],
+    ["an id of 65 characters", ["a".repeat(65)]],
+  ])("are refused: %s", (_, groups) => {
+    expect(new Set(issuePaths(withGroups(groups)))).toEqual(new Set(["shapes.line.groups"]));
+  });
+
+  it("are refused in schema 1, and on a pen line kept as points", () => {
+    const old = JSON.parse(JSON.stringify(sampleScene()));
+    old.shapes.a.groups = ["body"];
+    expect(issuePaths({ ...old, schema: 1 })).toEqual(["shapes.a.groups"]);
+    const stroke = JSON.parse(JSON.stringify(sampleScene()));
+    stroke.shapes.b.groups = ["body"];
+    expect(issuePaths({ ...stroke, schema: 2 })).toEqual(["shapes.b.groups"]);
   });
 });
 

@@ -53,6 +53,7 @@ export interface ShapeState {
   readonly image?: { readonly width: number; readonly height: number };
   readonly hidden?: true;
   readonly locked?: true;
+  readonly groups?: readonly string[];
   readonly d?: string;
   readonly transform?: readonly number[];
 }
@@ -92,7 +93,7 @@ export function drawingState(drawing: Drawing, options: StateOptions = {}): Draw
     const bounds = boundsOf(shape);
     if (bounds && !shape.hidden) visible = union(visible, bounds);
     if (wanted && !wanted.has(shape.id)) continue;
-    const { id, style, hidden, locked, d, transform, text, image } = shape;
+    const { id, style, hidden, locked, groups, d, transform, text, image } = shape;
     shapes.push({
       id,
       bounds: rounded(bounds),
@@ -101,6 +102,7 @@ export function drawingState(drawing: Drawing, options: StateOptions = {}): Draw
       ...(image && { image: { width: image.width, height: image.height } }),
       ...(hidden && { hidden }),
       ...(locked && { locked }),
+      ...(groups && { groups }),
       ...(withPathData && { d, ...(transform && { transform }) }),
     });
   }
@@ -207,6 +209,12 @@ export const STATE_SCHEMA = {
           locked: {
             type: "boolean",
             description: "Present and true while the person cannot select or move the shape",
+          },
+          groups: {
+            type: "array",
+            items: { type: "string" },
+            description:
+              "Present on a shape in a group: the ids of its groups, from the outermost in. The person selects and moves the shapes of a group together",
           },
           d: {
             type: "string",

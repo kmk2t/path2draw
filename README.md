@@ -29,6 +29,23 @@ Use **Insert image**, paste a picture with Ctrl/⌘+V, or drop an image file on 
 
 Select a shape to get **Add**, **Duplicate** (Ctrl/⌘+D) and **Delete** on the canvas. While **Add** is on, each press adds a shape to the selection or takes it out, so a finger can pick several one by one. On your own canvas, `drawing.duplicate` does the same.
 
+In code, `drawing.update` changes shapes. `transform` puts a shape in a place, and `transformBy` moves, resizes or turns it from where it is:
+
+```ts
+drawing.update([{ id: "tree", transformBy: new DOMMatrix().translate(40, 0) }]); // 40 units to the right
+```
+
+`drawing.group` puts shapes in a group. A press with `moveTool` then selects the whole group, and a double press goes one level further in. The id of the group stands for all its shapes:
+
+```ts
+const word = drawing.group(drawing.selection.ids); // null for fewer than two shapes
+if (word) {
+  drawing.update([{ id: word, transformBy: new DOMMatrix().translate(40, 0) }]);
+  drawing.select(drawing.duplicate([word]));
+  drawing.ungroup([word]);
+}
+```
+
 ESM-only, browser-only (needs a bundler, or try `https://kmk2t.github.io/path2draw/path2draw.js`). Setup for npm, pnpm, Yarn and Bun: [Install](packages/path2draw/docs/install.md).
 
 - `path2draw/ui`: [`mountDrawingApp`](packages/path2draw/docs/reference/path2draw-ui.md#mountdrawingapp) puts the app in an element, and [`openDrawingAppDialog`](packages/path2draw/docs/reference/path2draw-ui.md#opendrawingappdialog) opens it in a dialog. Their options and callbacks: [`DrawingAppOptions`](packages/path2draw/docs/reference/path2draw-ui.md#drawingappoptions).

@@ -37,16 +37,16 @@ Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`]
 
 ## Size
 
-`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 34 kB (35 kB for the page with all seven tools, 84 kB for a page of `path2draw/ui`, 33 kB for a page of `path2draw/agent`).
+`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 34 kB (37 kB for the pages with five and with all seven tools, 84 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent`).
 
 <!-- generated:size-pages -->
 
 | Page                                                   | Minified | Gzip  |
 | ------------------------------------------------------ | -------- | ----- |
-| `draw`, `penTool`, `eraserTool`                        | 68 kB    | 26 kB |
-| All seven tools                                        | 90 kB    | 34 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 232 kB   | 80 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 238 kB   | 82 kB |
+| `draw`, `penTool`, `eraserTool`                        | 72 kB    | 27 kB |
+| All seven tools                                        | 95 kB    | 36 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 238 kB   | 82 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 243 kB   | 84 kB |
 
 <!-- /generated:size-pages -->
 
@@ -60,10 +60,10 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | `polylineTool`                              | the pen and the eraser                          | +0.7 kB |
 | `textTool`                                  | the pen and the eraser                          | +2.0 kB |
 | `imageShape`                                | the pen and the eraser                          | +1.2 kB |
-| `zoomGestures`                              | the pen and the eraser                          | +1.8 kB |
-| `createRoom` of `path2draw/room`            | the pen and the eraser                          | +2.9 kB |
+| `zoomGestures`                              | the pen and the eraser                          | +1.9 kB |
+| `createRoom` of `path2draw/room`            | the pen and the eraser                          | +3.0 kB |
 | `registerDrawingTools` of `path2draw/agent` | the pen and the eraser                          | +6.8 kB |
-| `editTool`                                  | the pen, the eraser, `moveTool` and `shapeTool` | +5.0 kB |
+| `editTool`                                  | the pen, the eraser, `moveTool` and `shapeTool` | +4.9 kB |
 
 <!-- /generated:size-tools -->
 
