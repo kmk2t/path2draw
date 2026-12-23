@@ -3,29 +3,19 @@ import type { Pause } from "./ink.ts";
 import { convexHull, type Dot, dilated, isInsideHull, partsOf } from "./morph.ts";
 
 export interface Objects {
-  /** The number of the object each pixel is in (its silhouette, not only its ink), or 0 */
   readonly objectAt: Int32Array;
-  /** The numbers of the objects to keep, the largest first */
   readonly kept: readonly number[];
 }
 
-/** A gap narrower than this share of the longer side does not part an object */
 const BRIDGE = 0.006;
-/** What is not in the main object is one object with what is this near */
 const NEAR = 0.015;
-/** An object with less ink than this share of the picture is a speck */
 const SPECK = 0.0002;
 const INSIDE_SHARE = 0.5;
 const AT_EDGE = 2;
 const MAIN = 1;
 
-/**
- * Parts the ink into objects (a character, a word): what touches or nearly touches is one, what the
- * hull of the largest holds belongs to it (its eyes), and what reaches the edge of the picture or of
- * the sheet (a piece of another drawing) and the specks are left out.
- */
 export async function objectsOf(label: Uint8Array, field: Field, pause: Pause): Promise<Objects> {
-  const { width, height, outside } = field;
+  const { width, height, offSheet } = field;
   const long = Math.max(width, height);
   const bridged = await dilated(label, width, height, Math.max(2, long * BRIDGE), pause);
   const around = await partsOf(
@@ -88,7 +78,7 @@ export async function objectsOf(label: Uint8Array, field: Field, pause: Pause): 
   const ink = new Uint32Array(objects);
   const isAtEdge = new Uint8Array(objects);
   const isOutside = (x: number, y: number) =>
-    x < 0 || y < 0 || x >= width || y >= height || outside[y * width + x] === 1;
+    x < 0 || y < 0 || x >= width || y >= height || offSheet[y * width + x] === 1;
   for (let y = 0; y < height; y++) {
     for (let x = 0, at = y * width; x < width; x++, at++) {
       const object = objectOf[parts.label[at] as number] as number;

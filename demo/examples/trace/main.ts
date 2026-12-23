@@ -37,7 +37,8 @@ function fitInDrawing({ width, height }: { width: number; height: number }) {
   const scale = Math.min(WIDTH / width, HEIGHT / height);
   const [left, top] = [(WIDTH - width * scale) / 2, (HEIGHT - height * scale) / 2];
   return (shape: ShapeDraft): ShapeDraft => {
-    const [, , , , x = 0, y = 0] = shape.transform ?? [];
+    const place = shape.transform;
+    const [x, y] = place && "length" in place ? [place[4], place[5]] : [0, 0];
     return { ...shape, transform: [scale, 0, 0, scale, left + x * scale, top + y * scale] };
   };
 }

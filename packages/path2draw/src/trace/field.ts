@@ -4,14 +4,11 @@ import { convexHull, type Dot, isInsideHull, partsOf } from "./morph.ts";
 export interface Field {
   readonly width: number;
   readonly height: number;
-  /** RGB of each pixel, with the paper under it made white */
-  readonly even: Uint8ClampedArray;
-  /** OKLab of `even`: paper is near L = 1, a = b = 0 */
+  readonly whitened: Uint8ClampedArray;
   readonly L: Float32Array;
   readonly a: Float32Array;
   readonly b: Float32Array;
-  /** 1 where the pixel is off the sheet of paper (the desk) */
-  readonly outside: Uint8Array;
+  readonly offSheet: Uint8Array;
 }
 
 interface Surface {
@@ -25,13 +22,9 @@ interface Surface {
 const TILES_ALONG = 128;
 const SMALLEST_TILE = 8;
 const PAPER_SHARE = 0.75;
-/** A tile whose median is darker than this share of its lighter quarter is a gap in a filling */
 const MOSTLY_PAPER = 0.8;
-/** How far the weakest channel of a tile may fall behind the strongest, as against the paper */
 const SAME_TINT = 0.2;
-/** A tile darker than this share of the lightest paper is a deep shadow or a black filling */
 const DARKEST_PAPER = 0.4;
-/** A run of paper tiles larger than this share of all tiles is a part of the sheet */
 const PART_OF_SHEET = 0.02;
 
 const LINEAR = Float32Array.from({ length: 256 }, (_, v) => {
@@ -240,21 +233,16 @@ const flatSurface = ({ width, height }: Pixels, color: Color): Surface => ({
   isOutside: new Uint8Array(1),
 });
 
-/**
- * Makes the paper white under every pixel, so that shadows, folds and the gray of the paper are
- * gone, and finds what is off the sheet. `flat` is the one color of the ground of a picture that
- * is not a photo.
- */
 export async function fieldOf(pixels: Pixels, flat: Color | null, pause: Pause): Promise<Field> {
   const { data, width, height } = pixels;
   const { size, columns, rows, colors, isOutside } = flat
     ? flatSurface(pixels, flat)
     : await surfaceOfPaper(pixels, pause);
-  const even = new Uint8ClampedArray(width * height * 3);
+  const whitened = new Uint8ClampedArray(width * height * 3);
   const L = new Float32Array(width * height);
   const a = new Float32Array(width * height);
   const b = new Float32Array(width * height);
-  const outside = new Uint8Array(width * height);
+  const offSheet = new Uint8Array(width * height);
   const line = new Float32Array((columns + 1) * 3);
   const linear = [0, 0, 0];
   for (let y = 0; y < height; y++) {
@@ -277,8 +265,8 @@ export async function fieldOf(pixels: Pixels, flat: Color | null, pause: Pause):
       for (let k = 0; k < 3; k++) {
         const p = line[first * 3 + k] as number;
         const paper = p + ((line[(first + 1) * 3 + k] as number) - p) * part;
-        even[at * 3 + k] = ((data[at * 4 + k] as number) * 255) / Math.max(1, paper);
-        linear[k] = LINEAR[even[at * 3 + k] as number] as number;
+        whitened[at * 3 + k] = ((data[at * 4 + k] as number) * 255) / Math.max(1, paper);
+        linear[k] = LINEAR[whitened[at * 3 + k] as number] as number;
       }
       const [r, g, bl] = linear as [number, number, number];
       const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl);
@@ -287,9 +275,9 @@ export async function fieldOf(pixels: Pixels, flat: Color | null, pause: Pause):
       L[at] = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
       a[at] = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
       b[at] = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
-      outside[at] = isOutside[tileRow + Math.min(columns - 1, Math.floor(x / size))] as number;
+      offSheet[at] = isOutside[tileRow + Math.min(columns - 1, Math.floor(x / size))] as number;
     }
     await pause();
   }
-  return { width, height, even, L, a, b, outside };
+  return { width, height, whitened, L, a, b, offSheet };
 }

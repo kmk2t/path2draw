@@ -9,6 +9,11 @@ type Box = readonly [left: number, top: number, right: number, bottom: number];
 const cutout = (picture: HTMLCanvasElement, signal?: AbortSignal) =>
   traceImage(picture, { method: "cutout", ...(signal ? { signal } : {}) });
 
+function placeOf({ transform }: ShapeDraft): readonly [x: number, y: number] {
+  if (!transform || !("length" in transform)) throw new Error("a cutout has a place");
+  return [transform[4], transform[5]];
+}
+
 async function decoded(shape: ShapeDraft): Promise<HTMLImageElement> {
   const image = new Image();
   image.src = shape.image!.src;
@@ -23,7 +28,7 @@ async function drawnOnNothing(shapes: readonly ShapeDraft[], size: HTMLCanvasEle
   });
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   for (const shape of shapes) {
-    ctx.setTransform(...shape.transform!);
+    ctx.setTransform(1, 0, 0, 1, ...placeOf(shape));
     ctx.drawImage(await decoded(shape), 0, 0, shape.image!.width, shape.image!.height);
   }
   const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -48,7 +53,7 @@ async function drawnOnNothing(shapes: readonly ShapeDraft[], size: HTMLCanvasEle
 }
 
 function boxOf(shape: ShapeDraft): Box {
-  const [, , , , x, y] = shape.transform!;
+  const [x, y] = placeOf(shape);
   return [x, y, x + shape.image!.width, y + shape.image!.height];
 }
 
@@ -95,12 +100,12 @@ describe("the cutout of a photo of a drawing in crayons", () => {
   it("is clear where the desk, the paper and the piece of another drawing were", async () => {
     const photo = photoOfCrayons();
     const drawn = await drawnOnNothing(await cutout(photo), photo);
-    const [desk, paper, piece]: Box[] = [
+    const deskPaperAndPiece: Box[] = [
       [0, 0, 15, 900],
       around(onTurnedSheet(700, 200), 60),
       [780, 780, 900, 900],
     ];
-    for (const box of [desk, paper, piece]) expect(drawn.opaqueShare(box)).toBeLessThan(0.01);
+    for (const box of deskPaperAndPiece) expect(drawn.opaqueShare(box)).toBeLessThan(0.01);
   });
 
   it("is opaque where a filling is, in the same color in and out of the shadow", async () => {

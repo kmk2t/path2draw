@@ -3,13 +3,9 @@ import type { Pause } from "./ink.ts";
 import { partsOf } from "./morph.ts";
 
 export interface Inked {
-  /** 0 on paper, else the number of the ink of the pixel */
   readonly label: Uint8Array;
-  /** How much of an ink the pixel is, 0 to 255: {@link INK_LEVEL} and more is ink */
   readonly level: Uint8Array;
-  /** `#rrggbb` of each ink; [0] is not used */
   readonly colors: readonly string[];
-  /** The number of the ink without a hue (black, gray), or 0 when there is none */
   readonly black: number;
 }
 
@@ -17,24 +13,20 @@ export const INK_LEVEL = 80;
 const CHROMA_OF_INK = 0.045;
 const DARKNESS_OF_INK = 0.2;
 const ACHROMATIC = 0.03;
-/** The darker a pixel is, the more chroma it may have and still be black */
 const ACHROMATIC_PER_DARK = 0.12;
 const HUE_BINS = 120;
-/** A peak of hue with less than this share of the colored ink is no ink of its own */
 const LEAST_SHARE = 0.01;
 const APART_DEGREES = 28;
 const VALLEY = 0.6;
-/** A run of gray whose mean darkness is below this is the shadow of a fold, not a line */
 const FAINT_GREY = 0.35;
 const SPECK_OF_COLOR = 0.00015;
 const TINTED = 0.035;
 
-/** Ink is what is vivid or dark: light yellow counts as much as black. */
-export async function scoreInk({ L, a, b, outside, width }: Field, pause: Pause) {
+export async function scoreInk({ L, a, b, offSheet, width }: Field, pause: Pause) {
   const level = new Uint8Array(L.length);
   for (let at = 0; at < level.length; at++) {
     if (at % width === 0) await pause();
-    if (outside[at]) continue;
+    if (offSheet[at]) continue;
     const chroma = Math.hypot(a[at] as number, b[at] as number);
     const dark = 1 - (L[at] as number);
     level[at] = Math.min(255, Math.max(chroma / CHROMA_OF_INK, dark / DARKNESS_OF_INK) * INK_LEVEL);
@@ -89,7 +81,7 @@ const hex = (...rgb: number[]) =>
   `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
 
 async function colorsOf(
-  { even, width }: Field,
+  { whitened, width }: Field,
   label: Uint8Array,
   level: Uint8Array,
   inks: number,
@@ -113,18 +105,12 @@ async function colorsOf(
     const own = label[at] as number;
     if (!own || (level[at] as number) < (medians[own] as number)) continue;
     const sum = sums[own] as number[];
-    for (let c = 0; c < 3; c++) (sum[c] as number) += even[at * 3 + c] as number;
+    for (let c = 0; c < 3; c++) (sum[c] as number) += whitened[at * 3 + c] as number;
     (sum[3] as number)++;
   }
   return sums.map(([r = 0, g = 0, b = 0, n = 0]) => (n ? hex(r / n, g / n, b / n) : "#000000"));
 }
 
-/**
- * Gives every pixel of `keep` the number of its ink: one for all that has no hue, and one for each
- * peak among the hues. Shades of one hue are one ink.
- *
- * @param mostColors The most inks there can be, black included
- */
 export async function labelInks(
   field: Field,
   level: Uint8Array,
@@ -191,11 +177,6 @@ export async function labelInks(
   return { label, level, colors: await colorsOf(field, label, level, inks, pause), black };
 }
 
-/**
- * Looks again at each run of black pixels: one that is only faint gray (what is left of the shadow
- * of a fold, and a faint pencil line too) is taken out, and a small tinted one inside a filling of
- * a color (where the crayon was pressed harder) gets that color.
- */
 export async function dropFaintGrey(inked: Inked, field: Field, pause: Pause): Promise<void> {
   const { label, black } = inked;
   if (!black) return;

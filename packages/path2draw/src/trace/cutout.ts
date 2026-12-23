@@ -25,7 +25,6 @@ export interface Drawings {
   readonly objects: Objects;
 }
 
-/** The ink of a drawing on paper, with the paper, its shadows and the desk left out, in objects. */
 export async function findDrawings(pixels: Pixels, pause: Pause): Promise<Drawings> {
   const { width, height } = pixels;
   layOnBackdrop(pixels);
@@ -58,17 +57,12 @@ function dataUrlOf(canvas: HTMLCanvasElement): string {
   return small.canvas.toDataURL();
 }
 
-/**
- * One image for each object: the pixels of the photo with the paper clear. The opacity is how much
- * of an ink a pixel is, and the color has the shadow and, at soft edges, the white of the paper
- * taken out.
- */
 export async function traceCutouts(image: CanvasImageSource, pause: Pause): Promise<ShapeDraft[]> {
   const LEAST_SHARE_OF_INK = 0.3;
   const { pixels, scale } = readPixels(image, MOST_PIXELS_ALONG);
   const { width, height } = pixels;
   const { field, inked, objects } = await findDrawings(pixels, pause);
-  const { even } = field;
+  const { whitened } = field;
   const { level, label } = inked;
   const { objectAt } = objects;
   const kept = objects.kept.slice(0, MOST_IMAGES);
@@ -106,7 +100,7 @@ export async function traceCutouts(image: CanvasImageSource, pause: Pause): Prom
         const to = (y * across + x) * 4;
         const ink = Math.max(Math.min(1, alpha), LEAST_SHARE_OF_INK);
         for (let c = 0; c < 3; c++)
-          cut.data[to + c] = 255 - (255 - (even[at * 3 + c] as number)) / ink;
+          cut.data[to + c] = 255 - (255 - (whitened[at * 3 + c] as number)) / ink;
         cut.data[to + 3] = alpha * 255;
       }
       await pause();

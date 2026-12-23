@@ -1824,6 +1824,8 @@ stays the same object until the shape changes, so `===` tells what changed.
 interface ShapeDraft extends ShapeProps { … }
 ```
 
+**Examples:** [trace](https://kmk2t.github.io/path2draw/examples/trace/) ([source](../../../../demo/examples/trace/main.ts))
+
 A shape with no `id`: what [`Drawing.preview`](#drawingpreview) draws (a shape that is not in the drawing),
 and an item of [`Drawing.update`](#drawingupdate) that adds a new shape with an id the drawing makes.
 

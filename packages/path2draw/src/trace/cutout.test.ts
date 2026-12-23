@@ -38,7 +38,7 @@ describe("the ink of a drawing on paper", () => {
     const paper = pixelsOf(photo, (x, y) => !isNearSquare(x, y));
     expect(Math.max(...paper.map((at) => inked.level[at] as number))).toBeLessThan(INK_LEVEL);
     expect(paper.every((at) => inked.label[at] === 0)).toBe(true);
-    expect(Math.min(...paper.map((at) => field.even[at * 3] as number))).toBeGreaterThan(245);
+    expect(Math.min(...paper.map((at) => field.whitened[at * 3] as number))).toBeGreaterThan(245);
     const inside = pixelsOf(photo, inBox(...grown(square, -2)));
     expect(new Set(inside.map((at) => inked.label[at]))).toEqual(new Set([1]));
     expect(inked.colors[1]).toMatch(/^#[c-f].[0-4].[0-4].$/);
@@ -55,7 +55,7 @@ describe("the ink of a drawing on paper", () => {
     });
     const { field, inked } = await find(photo);
     const desk = pixelsOf(photo, (x) => x < DESK);
-    expect(desk.every((at) => field.outside[at] === 1 && inked.level[at] === 0)).toBe(true);
+    expect(desk.every((at) => field.offSheet[at] === 1 && inked.level[at] === 0)).toBe(true);
     expect(pixelsOf(photo, (x, y) => !isSquare(x, y)).every((at) => inked.label[at] === 0)).toBe(
       true,
     );
