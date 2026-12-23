@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.17] - 2026-12-23
+
 ### Fixed: a tab with an old drawing removed the new shapes of another tab
 
 - `path2draw/ui`: with `storageKey`, a page that you come back to with the Back button takes in what another tab saved in the meantime. Before, in Firefox, it still showed the old drawing, and the next line you drew there saved that one: the new shapes were gone in both tabs.
