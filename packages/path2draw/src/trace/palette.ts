@@ -4,6 +4,7 @@ import {
   type Color,
   flatBorder,
   inkOnPaper,
+  isMostlyLight,
   LEAST_CONTRAST,
   layOnBackdrop,
   type Pause,
@@ -73,14 +74,6 @@ function isMostlyClearAround(clear: Uint8Array, width: number, height: number): 
     look(y * width + width - 1);
   }
   return empty >= seen * MOSTLY;
-}
-
-function isMostlyLight(data: Uint8ClampedArray): boolean {
-  let light = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    if ((data[i] as number) + (data[i + 1] as number) + (data[i + 2] as number) > 3 * 128) light++;
-  }
-  return light * 8 > data.length;
 }
 
 async function photoOnEvenPaper(
