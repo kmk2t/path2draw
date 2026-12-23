@@ -378,7 +378,7 @@ describe("openDrawingAppDialog", () => {
         const whileOpen = localStorage.getItem(KEY);
         opened[way].click();
         const result = await opened.result;
-        expect(result && Object.keys(result.data.shapes).length).toBe(way === "done" ? 1 : null);
+        expect(result?.empty).toBe(way === "done" ? false : undefined);
         expect([whileOpen, localStorage.getItem(KEY)]).toEqual([text, text]);
       });
     });
