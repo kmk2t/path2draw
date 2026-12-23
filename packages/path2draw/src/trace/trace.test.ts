@@ -132,6 +132,83 @@ it("puts the smallest areas in one shape over the limit, and leaves none out", a
   expect(shapes.every(isClosed)).toBe(true);
 });
 
+describe("the limits, with every method", () => {
+  const METHODS = ["areas", "lines", "photo"] as const;
+  const LONGEST_PATH = 60_000;
+  const onPaper = (colorAt: (x: number, y: number) => number) => {
+    const [width, height] = [500, 400];
+    const isOn = inBox(10, 10, width - 10, height - 10);
+    return picture(width, height, (x, y) => {
+      const color = isOn(x, y) ? colorAt(x, y) : 0xffffff;
+      return [color >> 16, (color >> 8) & 255, color & 255];
+    });
+  };
+  const isWithin = (shapes: readonly ShapeDraft[]) => {
+    expect(shapes.length).toBeGreaterThan(0);
+    expect(shapes.length).toBeLessThanOrEqual(MOST_SHAPES_DRAGGED_AT_30_FPS);
+    for (const { d } of shapes) expect(String(d).length).toBeLessThanOrEqual(LONGEST_PATH);
+  };
+
+  describe.each(METHODS)("%s", (method) => {
+    it.each([2, 6])("of a page full of dots (colors: %i)", { timeout: 30_000 }, async (colors) => {
+      const inks = [0x111111, 0xd02020, 0x2040c0, 0x208040, 0xe0a010];
+      const dots = onPaper((x, y) =>
+        x % 7 > 3 || y % 7 > 3
+          ? 0xffffff
+          : (inks[(Math.floor(x / 7) * 3 + Math.floor(y / 7)) % inks.length] as number),
+      );
+      isWithin(await trace(dots, { method, colors, detail: 1 }));
+    });
+
+    it("of a net whose lines are all one area", { timeout: 30_000 }, async () => {
+      const wave = (v: number) => Math.round(2 * Math.sin(v / 3));
+      const net = onPaper((x, y) =>
+        (x + wave(y)) % 9 < 3 || (y + wave(x)) % 9 < 3 ? 0 : 0xffffff,
+      );
+      isWithin(await trace(net, { method, detail: 1 }));
+    });
+
+    it("of short lines in every direction", { timeout: 30_000 }, async () => {
+      const dashes = onPaper((x, y) => {
+        const [across, down] = [(x % 16) - 8, (y % 16) - 8];
+        const turn = Math.floor(x / 16) + Math.floor(y / 16) * 7;
+        const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+        const isOn = Math.abs(across * sin - down * cos) < 1.5;
+        return isOn && Math.abs(across * cos + down * sin) < 6 ? 0 : 0xffffff;
+      });
+      isWithin(await trace(dashes, { method }));
+    });
+
+    it("stops on the way when the signal is aborted", async () => {
+      const controller = new AbortController();
+      const tracing = trace(twoSquares(), { method, signal: controller.signal });
+      controller.abort();
+      await expect(tracing).rejects.toMatchObject({ name: "AbortError" });
+    });
+  });
+});
+
+describe("one area with too many holes for one path", () => {
+  it.each(["areas", "photo"] as const)(
+    "keeps every hole (%s)",
+    { timeout: 30_000 },
+    async (method) => {
+      const [width, height, step] = [900, 600, 14];
+      const isOn = inBox(10, 10, width - 10, height - 10);
+      const squared = picture(width, height, (x, y) =>
+        isOn(x, y) && (x % step < 4 || y % step < 4) ? 0 : 255,
+      );
+      const shapes = await trace(squared, { method, colors: 2 });
+      const black = shapes.filter(({ style }) => style?.fillStyle === "#000000");
+      const outlines = black.flatMap(({ d }) => String(d).match(/M/g) ?? []);
+      const holes = Math.floor((width - 20) / step) * Math.floor((height - 20) / step);
+      expect(black.length).toBeGreaterThan(1);
+      expect(outlines.length).toBeGreaterThan(holes * 0.95);
+      for (const { d } of shapes) expect(String(d).length).toBeLessThanOrEqual(60_000);
+    },
+  );
+});
+
 describe("the options", () => {
   it("stops when the signal is aborted, before or on the way", async () => {
     await expect(trace(twoSquares(), { signal: AbortSignal.abort() })).rejects.toMatchObject({
@@ -150,8 +227,10 @@ describe("the options", () => {
     { detail: -0.1 },
     { detail: 2 },
     { detail: Number.NaN },
+    { method: "corners" },
+    { method: "toString" },
   ])("refuses %o", async (options) => {
-    await expect(trace(twoSquares(), options)).rejects.toThrow(RangeError);
+    await expect(trace(twoSquares(), options as never)).rejects.toThrow(RangeError);
   });
 
   it("refuses what is not a picture that has loaded", async () => {

@@ -2,6 +2,8 @@ import { fitCubics, relativePathData, type Writable } from "../core/bezier.ts";
 import type { Point } from "../core/stroke.ts";
 import type { Pause } from "./ink.ts";
 
+export const LONGEST_PATH = 60_000;
+
 const DIRECTION_SPAN_POINTS = 3;
 
 function cosAt(points: readonly Point[], i: number, reach: number): number {
@@ -31,35 +33,38 @@ function findCorners(points: readonly Point[]): number[] {
   return corners;
 }
 
+export function meetingPoint(a: Point, b: Point, c: Point, d: Point): Point {
+  const cross = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x);
+  const t = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / cross;
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
 function cutOffTipOf(points: readonly Point[], i: number): Point {
   const NEAR = 2;
   const farthest = Math.min(2.5, points.length * 0.03);
   const at = (k: number) => points[(i + k + points.length) % points.length] as Point;
   const own = at(0);
-  const [a, b, c, d] = [
+  const tip = meetingPoint(
     at(-DIRECTION_SPAN_POINTS - 1),
     at(-NEAR),
     at(NEAR),
     at(DIRECTION_SPAN_POINTS + 1),
-  ];
-  const cross = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x);
-  const t = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / cross;
-  const tip = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+  );
   return Math.hypot(tip.x - own.x, tip.y - own.y) <= farthest ? tip : own;
 }
 
-function direction(from: Point, to: Point): Point {
+export function direction(from: Point, to: Point): Point {
   const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
   return { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
 }
 
-function isStraight(run: readonly Point[], tolerance: number): boolean {
+export function isStraight(run: readonly Point[], tolerance: number): boolean {
   const a = run[0] as Point;
   const along = direction(a, run.at(-1) as Point);
   return run.every((p) => Math.abs((p.x - a.x) * along.y - (p.y - a.y) * along.x) <= tolerance);
 }
 
-function withoutPixelSteps(run: readonly Point[]): readonly Point[] {
+export function withoutPixelSteps(run: readonly Point[]): readonly Point[] {
   return run.map((p, i) => {
     const a = run[i - 1];
     const b = run[i + 1];
@@ -115,6 +120,19 @@ export function outlineCommands(points: readonly Point[], farthest: number): Wri
   });
   commands.push(["Z"]);
   return commands;
+}
+
+export function withFewerPoints(outline: readonly Point[], every: number): readonly Point[] {
+  const FEWEST = 12;
+  const step = Math.min(every, Math.floor(outline.length / FEWEST));
+  if (step < 2) return outline;
+  return Array.from({ length: Math.ceil(outline.length / step) }, (_, i) => {
+    const near = outline.slice(i * step, (i + 1) * step);
+    return {
+      x: near.reduce((sum, { x }) => sum + x, 0) / near.length,
+      y: near.reduce((sum, { y }) => sum + y, 0) / near.length,
+    };
+  });
 }
 
 export async function pathOfOutlines(

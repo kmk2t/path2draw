@@ -9,10 +9,19 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 ### Changed: the app converts images to shapes without an option
 
 - `path2draw/ui`: `mountDrawingApp` and `openDrawingAppDialog` now have **Convert to shapes** by default. **Your app gets a new button without a change of code**: it shows in the bar beside a selected image. Pass `trace: false` to leave it out.
-- The panel and the tracing load when the button is pressed, as separate files next to the app (about 11 kB, gzipped); the app itself does not get larger. When they cannot be loaded, the app says so, and the next press tries again. `Labels` has a new text for it (`convertNotLoaded`).
+- The panel and the tracing load when the button is pressed, as separate files next to the app (about 15 kB, gzipped); the app itself does not get larger. When they cannot be loaded, the app says so, and the next press tries again. `Labels` has a new text for it (`convertNotLoaded`).
 - If your build puts everything into one HTML file, turn code splitting off so that they are in it, or pass `trace: false`.
 - `trace: traceImage` works as before, but loads the tracing with the page. Remove it to load the page faster.
 - **Breaking**, for types only: `trace` also takes `true` and `false`, so `DrawingAppOptions["trace"]` is no longer only a function. Code that uses it as the type of a function needs `Exclude<DrawingAppOptions["trace"], boolean | undefined>`.
+
+### Added: tracing a drawing into lines, and a photo
+
+- `path2draw/trace`: `traceImage(image, { method })` takes `"areas"` (as before, and the default), `"lines"` (thin lines become strokes, whose width and points you can change) and `"photo"` (all of the picture, in 8 colors unless `colors` says otherwise).
+
+### Changed: one value for each color of a traced image
+
+- `path2draw/trace`: all areas of one color that `traceImage` gives have the same color value. Before, each had the average of its own pixels, so the areas of one pen differed a little.
+- No shape has a path longer than 60,000 characters: a very detailed one is traced more coarsely, or comes as a few shapes that look like one.
 
 ## [0.0.17] - 2026-12-23
 

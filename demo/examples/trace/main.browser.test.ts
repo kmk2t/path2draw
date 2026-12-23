@@ -12,6 +12,7 @@ import {
   inkOfPaperDrawing,
   logo,
   photoOfColoredPens,
+  photoOfFruit,
   photoOfPaper,
 } from "./samples.ts";
 
@@ -73,8 +74,11 @@ const pixelsOf = (ctx: CanvasRenderingContext2D) =>
 function drawnOn(color: string, size: Picture, shapes: readonly ShapeDraft[]) {
   const ctx = blank(size, color);
   for (const shape of shapes) {
-    ctx.fillStyle = shape.style!.fillStyle!;
-    ctx.fill(new Path2D(shape.d as string));
+    const path = new Path2D(shape.d as string);
+    const { fillStyle, ...stroke } = shape.style!;
+    Object.assign(ctx, fillStyle ? { fillStyle } : stroke);
+    if (fillStyle) ctx.fill(path);
+    else ctx.stroke(path);
   }
   return pixelsOf(ctx);
 }
@@ -136,6 +140,41 @@ async function loaded(src: string): Promise<Picture> {
   return ctx.canvas;
 }
 
+describe("a net that is one area, with too many holes for one shape", () => {
+  it.each([
+    ["areas", 0.5],
+    ["photo", 1],
+  ] as const)("shows no line where it is cut (%s)", async (method, detail) => {
+    const [width, height, step] = [1500, 1000, 26];
+    const net = blank({ width, height });
+    net.strokeStyle = "#000";
+    net.lineWidth = 7;
+    for (let at = step; at < width; at += step) {
+      net.stroke(new Path2D(`M${at} 10q8 250 0 490t0 490M10 ${at}q370 8 740 0t740 0`));
+    }
+    const shapes = await traceImage(net.canvas, { method, detail, colors: 2 });
+    const black = shapes.filter(({ style }) => style!.fillStyle! < "#404040");
+    expect(black.length).toBeGreaterThan(1);
+    const [truth, traced] = [pixelsOf(net), drawnOn("#fff", net.canvas, shapes)];
+    let inside = 0;
+    let wrong = 0;
+    for (let y = 2; y < height - 2; y++) {
+      for (let x = 2; x < width - 2; x++) {
+        const own = truth[(y * width + x) * 4]!;
+        const isFlat = [-2, -1, 1, 2].every(
+          (by) =>
+            truth[(y * width + x + by) * 4] === own && truth[((y + by) * width + x) * 4] === own,
+        );
+        if (!isFlat || (own && own < 255)) continue;
+        inside++;
+        if (Math.abs(traced[(y * width + x) * 4]! - own) > 24) wrong++;
+      }
+    }
+    expect(inside).toBeGreaterThan(width * height * 0.2);
+    expect(wrong).toBe(0);
+  });
+});
+
 describe("the shapes of a few colors over the sample", () => {
   const DIFFERENT_SHARE_LIMIT = 0.0001;
 
@@ -176,6 +215,69 @@ describe("the shapes of a few colors over the sample", () => {
   });
 });
 
+describe("the lines over the sample", () => {
+  const DIFFERENT_SHARE_LIMIT = 0.0001;
+
+  it.each([
+    ["photo", photoOfPaper, inkOfPaperDrawing, 2, 20],
+    ["logo", logo, logo, 2, 0],
+    ["colored pens", photoOfColoredPens, inkOfColoredPens, 8, 20],
+    ["colored logo", coloredLogo, coloredLogo, 8, 0],
+  ] as const)("%s: cover its ink", async (name, sample, ink, colors, leastLines) => {
+    const picture = sample();
+    const shapes = await traceImage(picture, { method: "lines", colors });
+    expect(shapes.filter(({ style }) => style?.strokeStyle).length).toBeGreaterThanOrEqual(
+      leastLines,
+    );
+    const look: Look =
+      name === "colored pens"
+        ? penColor
+        : name === "colored logo"
+          ? logoColor
+          : (data, i) => (data[i]! < 128 ? 1 : 0);
+    const truth = blank(picture);
+    truth.drawImage(ink(), 0, 0);
+    const share = differentShareAwayFromEdges(
+      looksOf(pixelsOf(truth), look),
+      looksOf(drawnOn("#fff", picture, shapes), look),
+      picture.width,
+    );
+    expect(share).toBeLessThanOrEqual(DIFFERENT_SHARE_LIMIT);
+  });
+});
+
+describe('the method "photo" over the sample', () => {
+  const FAR = 90;
+
+  it.each([
+    ["fruit", photoOfFruit, 0.01],
+    ["colored logo", coloredLogo, 0.005],
+  ])("%s: covers all of it in colors like its own", async (_, sample, limit) => {
+    const picture = sample();
+    const shapes = await traceImage(picture, { method: "photo" });
+    expect(new Set(shapes.map(({ style }) => style?.fillStyle)).size).toBeLessThanOrEqual(8);
+    const own = blank(picture);
+    own.drawImage(picture, 0, 0);
+    const truth = pixelsOf(own);
+    const onWhite = drawnOn("#fff", picture, shapes);
+    const onBlack = drawnOn("#000", picture, shapes);
+    let far = 0;
+    let through = 0;
+    for (let i = 0; i < truth.length; i += 4) {
+      const [r, g, b] = [0, 1, 2].map((c) => onWhite[i + c]! - truth[i + c]!) as [
+        number,
+        number,
+        number,
+      ];
+      if (Math.hypot(r, g, b) > FAR) far++;
+      if (Math.abs(onWhite[i]! - onBlack[i]!) > 8) through++;
+    }
+    const share = far / (truth.length / 4);
+    expect(through).toBe(0);
+    expect(share).toBeLessThanOrEqual(limit);
+  });
+});
+
 describe("the page trace", () => {
   it("selects the traced picture as one, also when one of its shapes is pressed", async () => {
     openPage(html);
@@ -202,6 +304,16 @@ describe("the page trace", () => {
     fire(board, "pointerup", ...onSquare);
     await frames();
     expect(pixels()).toBe(selected);
+
+    const method = $<HTMLSelectElement>("#method");
+    button("photo").click();
+    await eventually(() => expect(status.textContent).toMatch(/^22 shapes/));
+    method.value = "lines";
+    method.dispatchEvent(new Event("change"));
+    await eventually(() => expect(status.textContent).toMatch(/^2[5-9] shapes/));
+    button("fruit").click();
+    expect(method.value).toBe("photo");
+    await eventually(() => expect(status.textContent).toMatch(/^\d+ shapes/));
   });
 });
 
@@ -238,6 +350,22 @@ describe.runIf(server.browser === "chromium")("speed, as on the development mach
     const ms = await bestMs("traceImage, 8 colors", LIMIT_MS, async () => {
       const started = performance.now();
       await traceImage(photo, { colors: 8 });
+      return performance.now() - started;
+    });
+    expect(ms).toBeLessThan(LIMIT_MS);
+  });
+
+  it.each([
+    ["lines", photoOfPaper, 2],
+    ["lines", photoOfColoredPens, 8],
+    ["photo", photoOfFruit, 8],
+  ] as const)("traces with the method %s within two seconds", async (method, sample, colors) => {
+    const LIMIT_MS = 2000;
+    const photo = sample();
+    expect(Math.max(photo.width, photo.height)).toBe(2000);
+    const ms = await bestMs(`traceImage, ${method}, ${colors} colors`, LIMIT_MS, async () => {
+      const started = performance.now();
+      await traceImage(photo, { method, colors });
       return performance.now() - started;
     });
     expect(ms).toBeLessThan(LIMIT_MS);
