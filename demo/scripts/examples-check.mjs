@@ -9,6 +9,7 @@ import { chromium, webkit } from "playwright";
 import { createServer } from "vite";
 import { examplePages } from "../vite.config.ts";
 import { withFixedFont } from "./fixed-font.ts";
+import { HELLO } from "./hello-path.mjs";
 import { requestLog } from "./request-log.mjs";
 
 const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -33,13 +34,6 @@ const SIZES = [
 const PREVIEW = { viewport: { width: 1024, height: 760 }, deviceScaleFactor: 1 };
 const CANVAS = ".p2d-app-canvas, #board, #ann-board";
 const PAPER = ".p2d-app-paper, #board, #ann-board";
-const HELLO =
-  "M0 92C16 86 37 46 39 22C40 5 26 3 26 22C26 50 26 80 26 100C26 80 36 58 47 58C58 58 58 75 58 88" +
-  "C58 97 64 101 72 97C84 91 98 76 96 66C94 54 78 56 78 76C78 94 92 102 106 96" +
-  "C122 88 136 45 137 22C138 4 123 2 123 24C123 50 123 80 127 92C130 100 138 100 146 95" +
-  "C162 87 176 45 177 22C178 4 163 2 163 24C163 50 163 80 167 92C170 100 178 100 186 95" +
-  "C196 90 204 62 216 60C200 58 194 76 198 90C202 102 222 102 228 86C234 70 226 60 216 60" +
-  "C226 68 240 66 252 58";
 const HELLO_SIZE = { width: 252, height: 104 };
 const PICTURE_SVG_SIZE = "960x640"; // examples/annotate-image/picture.svg
 const RED_PIXELS_OF_A_STROKE = 500;

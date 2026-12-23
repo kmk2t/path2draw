@@ -163,6 +163,7 @@ describe("Clear without a question", () => {
     const { root, canvas, button } = setup();
     drawLine(canvas);
     button("Erase everything")!.click();
+    await userEvent.hover(canvas);
     expect(await axeViolations(root)).toEqual([]);
   });
 });

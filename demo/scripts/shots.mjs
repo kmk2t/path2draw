@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { withFixedFont } from "./fixed-font.ts";
+import { HELLO } from "./hello-path.mjs";
 
 const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv[2] === "--top" ? "--top" : "readme";
@@ -109,13 +110,6 @@ const PHONE_STILL = {
   },
 };
 
-const HELLO_IN_ONE_STROKE =
-  "M0 92C16 86 37 46 39 22C40 5 26 3 26 22C26 50 26 80 26 100C26 80 36 58 47 58C58 58 58 75 58 88" +
-  "C58 97 64 101 72 97C84 91 98 76 96 66C94 54 78 56 78 76C78 94 92 102 106 96" +
-  "C122 88 136 45 137 22C138 4 123 2 123 24C123 50 123 80 127 92C130 100 138 100 146 95" +
-  "C162 87 176 45 177 22C178 4 163 2 163 24C163 50 163 80 167 92C170 100 178 100 186 95" +
-  "C196 90 204 62 216 60C200 58 194 76 198 90C202 102 222 102 228 86C234 70 226 60 216 60" +
-  "C226 68 240 66 252 58";
 const WAVY_UNDERLINE = "M0 0C30 -9 50 9 82 0S134 -9 166 0S218 9 250 -3";
 const HOUSE_WALL_X = 36;
 const HOUSE_FLOOR_Y = 45;
@@ -259,7 +253,7 @@ async function drawHelloHouseAndFrame(page, hand, layout, frameDrawnOffTheHouseB
     scale,
   });
 
-  await hand.drag(await pointsAlongPath(page, HELLO_IN_ONE_STROKE, onBoard(layout.hello)));
+  await hand.drag(await pointsAlongPath(page, HELLO, onBoard(layout.hello)));
   await hand.pick("color", RED);
   const underline = await pointsAlongPath(page, WAVY_UNDERLINE, onBoard(layout.underline));
   await hand.drag(underline);

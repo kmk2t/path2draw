@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PathShape, StrokeShape } from "../core/types.ts";
+import type { PathShape, StrokeShape } from "../../testing/fake-store.ts";
 import { shapeGeometry, shapePathData } from "./shape-d.ts";
 
 function countingPath(d: string): { shape: PathShape; reads: () => number } {
