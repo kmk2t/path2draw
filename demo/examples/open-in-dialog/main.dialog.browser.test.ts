@@ -13,6 +13,7 @@ import {
   theDialog,
 } from "../../testing/open-in-dialog-helpers.ts";
 import { later, openLayers } from "../../testing/ui.ts";
+import { UNREADABLE_SAVES } from "../../testing/unreadable-saves.ts";
 import { eventually } from "../../testing/wait.ts";
 
 beforeEach(resetViewport);
@@ -365,6 +366,21 @@ describe("openDrawingAppDialog", () => {
       drawLine(canvas);
       window.dispatchEvent(new Event("pagehide"));
       expect(Object.keys(JSON.parse(localStorage.getItem(KEY) as string).shapes)).toHaveLength(2);
+    });
+
+    describe.each(UNREADABLE_SAVES)("that cannot be read: %s", (_, text) => {
+      it.each(["cancel", "done"] as const)("keeps it after a line and %s", async (way) => {
+        localStorage.setItem(KEY, text);
+        const opened = await open({ storageKey: KEY });
+        expect(shapes(opened.dialog)).toBe(0);
+        drawLine(opened.canvas);
+        window.dispatchEvent(new Event("pagehide"));
+        const whileOpen = localStorage.getItem(KEY);
+        opened[way].click();
+        const result = await opened.result;
+        expect(result?.empty).toBe(way === "done" ? false : undefined);
+        expect([whileOpen, localStorage.getItem(KEY)]).toEqual([text, text]);
+      });
     });
 
     it("resolves with null when the saved drawing cannot be put back", async () => {

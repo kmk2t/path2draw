@@ -1,8 +1,9 @@
-import type { DrawingApp, ExportedFile } from "path2draw/ui";
+import type { DrawingApp, DrawingAppOptions, ExportedFile } from "path2draw/ui";
 import { describe, expect, it, vi } from "vitest";
 import { drawLine, fire, forget, KEY, SAVE_DELAY_MS, setup } from "../../testing/app-main-mount.ts";
 import { stubEncoder } from "../../testing/encoder.ts";
 import { later } from "../../testing/ui.ts";
+import { READABLE_SAVE, UNREADABLE_SAVES } from "../../testing/unreadable-saves.ts";
 import { eventually } from "../../testing/wait.ts";
 
 describe("what the app gives back", () => {
@@ -262,6 +263,89 @@ describe("what the app gives back", () => {
       expect(app.drawing.shapes).toHaveLength(0);
       drawLine(canvas);
       expect(app.drawing.shapes).toHaveLength(1);
+    });
+
+    describe("with a saved drawing that cannot be read", () => {
+      const NOT_OPENED = "The saved drawing could not be opened. It is kept as it was";
+      const openOn = (text: string, options: DrawingAppOptions = {}) => {
+        forget();
+        fakeTimers();
+        localStorage.setItem(KEY, text);
+        const opened = setup({ storageKey: KEY, ...options });
+        return { ...opened, notice: () => opened.part(".p2d-notice-box")?.textContent };
+      };
+
+      it.each(UNREADABLE_SAVES)("keeps it, and says so: %s", (_, text) => {
+        const { app, canvas, notice } = openOn(text);
+        expect(app.drawing.shapes).toHaveLength(0);
+        const first = notice();
+        drawLine(canvas);
+        vi.advanceTimersByTime(SAVE_DELAY_MS);
+        expect(localStorage.getItem(KEY)).toBe(text);
+        expect([first, notice()]).toEqual([NOT_OPENED, NOT_KEPT]);
+        drawLine(canvas);
+        app.destroy();
+        expect(localStorage.getItem(KEY)).toBe(text);
+      });
+
+      const [, unreadable] = UNREADABLE_SAVES[0];
+
+      it("keeps it when the new drawing is emptied again, with nothing to tell", () => {
+        const { app, canvas, notice } = openOn(unreadable);
+        drawLine(canvas);
+        app.drawing.undo();
+        vi.advanceTimersByTime(SAVE_DELAY_MS);
+        expect(localStorage.getItem(KEY)).toBe(unreadable);
+        expect(notice()).toBeUndefined();
+      });
+
+      it("keeps what another tab saves in its place", () => {
+        const { canvas } = openOn(unreadable);
+        localStorage.setItem(KEY, READABLE_SAVE);
+        drawLine(canvas);
+        vi.advanceTimersByTime(SAVE_DELAY_MS);
+        expect(localStorage.getItem(KEY)).toBe(READABLE_SAVE);
+      });
+
+      it("saves again once the page has removed the key", () => {
+        const { app, canvas } = openOn(unreadable);
+        localStorage.removeItem(KEY);
+        for (let strokes = 1; strokes <= 2; strokes++) {
+          drawLine(canvas);
+          vi.advanceTimersByTime(SAVE_DELAY_MS);
+          expect(localStorage.getItem(KEY)).toBe(JSON.stringify(app.drawing));
+        }
+      });
+
+      it.each([
+        [
+          "in Japanese",
+          { lang: "ja" },
+          "保存した絵を開けませんでした。元の絵はそのまま残しています",
+        ],
+        ["in your own words", { labels: { openFailed: "Too new" } }, "Too new"],
+        ["on a paper of its own size", { width: 300, height: 200 }, NOT_OPENED],
+        ["on a paper with one side given", { width: 300 }, NOT_OPENED],
+      ] as const)("says that it could not be opened %s", (_, options, words) => {
+        expect(openOn(unreadable, options).notice()).toBe(words);
+      });
+
+      it.each(["", "null"])("saves over %j, which holds no drawing", (text) => {
+        const { app, canvas, notice } = openOn(text);
+        expect(notice()).toBeUndefined();
+        drawLine(canvas);
+        vi.advanceTimersByTime(SAVE_DELAY_MS);
+        expect(localStorage.getItem(KEY)).toBe(JSON.stringify(app.drawing));
+      });
+
+      it("opens a drawing it can read without a notice, and saves over it", () => {
+        const { app, canvas, notice } = openOn(READABLE_SAVE);
+        expect(app.drawing.shapes).toHaveLength(1);
+        expect(notice()).toBeUndefined();
+        drawLine(canvas);
+        vi.advanceTimersByTime(SAVE_DELAY_MS);
+        expect(localStorage.getItem(KEY)).toBe(JSON.stringify(app.drawing));
+      });
     });
 
     it("starts from data, not from the saved drawing, when both are there", () => {

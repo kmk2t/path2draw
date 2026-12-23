@@ -6,6 +6,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Fixed: a saved drawing that cannot be read was lost
+
+- `path2draw/ui`: when the drawing under `storageKey` cannot be read (a newer version saved it, or the text is broken), the app still starts blank, but it no longer writes over the saved drawing or removes it. The version that can read it opens it again. Before, the next change replaced it.
+- A notice under the canvas says so at the start. Until the page removes the key, new changes are not saved under it, and the notice of a drawing that could not be saved says that too. `onChange` and the result of `openDrawingAppDialog` stay the same.
+- `Labels` has a new text for it (`openFailed`).
+
 ### Changed: Cancel of the dialog puts the saved drawing back
 
 - `path2draw/ui`: when `openDrawingAppDialog` with `storageKey` resolves with `null` (Cancel, Escape, the back gesture, a click outside, or `signal`), what was saved under the key when the dialog opened is put back. Before, the cancelled changes stayed saved and came back the next time. While the dialog is open, the drawing is still saved, and "Done" keeps it.

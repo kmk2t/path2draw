@@ -15,6 +15,11 @@ const PLAIN_WORDS = [
   ["insertImage", "Insert image", "画像を入れる"],
   ["imageFailed", "This image could not be read", "この画像は読み込めませんでした"],
   [
+    "openFailed",
+    "The saved drawing could not be opened. It is kept as it was",
+    "保存した絵を開けませんでした。元の絵はそのまま残しています",
+  ],
+  [
     "saveFailed",
     "The drawing could not be kept here. Save it as a file",
     "絵をここに残せませんでした。ファイルに保存してください",

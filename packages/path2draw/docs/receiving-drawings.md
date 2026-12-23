@@ -123,4 +123,4 @@ A version that gets a field from a newer one, or from anywhere else, refuses it:
 
 - `room.receive` skips each shape it cannot read, writes the others and returns `false`.
 - `draw` with `data` throws a [`ValidationError`](reference/path2draw.md#validationerror) for the whole drawing, and so does `drawing.update` for its call.
-- The drawing app with `storageKey` starts blank when the saved drawing has such a field, and the next change writes over it. Do not go back to an older version while drawings of a newer one are saved.
+- The drawing app with `storageKey` starts blank when the saved drawing has such a field. It says so in a notice and keeps the saved drawing: nothing new is saved under the key until you remove it, and the newer version opens the drawing again. 0.0.14 and earlier write over it with the next change, so do not go back to one of them while drawings of a newer version are saved.
