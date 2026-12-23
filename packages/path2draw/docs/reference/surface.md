@@ -90,7 +90,7 @@ path2draw/ui:DrawingAppOptions.confirmClear property?: () => boolean | Promise<b
 path2draw/ui:DrawingAppOptions.customColor property?: boolean
 path2draw/ui:DrawingAppOptions.customLineWidth property?: boolean
 path2draw/ui:DrawingAppOptions.data property?: DrawingData
-path2draw/ui:DrawingAppOptions.export property?: boolean | readonly ("svg" | "png")[]
+path2draw/ui:DrawingAppOptions.export property?: boolean | readonly ("svg" | "png" | "copy" | "share")[]
 path2draw/ui:DrawingAppOptions.fileName property?: string
 path2draw/ui:DrawingAppOptions.fill property?: string | null
 path2draw/ui:DrawingAppOptions.fit property?: "contain" | "width" | "auto"
@@ -121,10 +121,13 @@ path2draw/ui:ExportedFile.fileName property readonly: string
 path2draw/ui:ExportedFile.format property readonly: "svg" | "png"
 path2draw/ui:Labels interface
 path2draw/ui:Labels.addToSelection property readonly: string
+path2draw/ui:Labels.angle property readonly: string
 path2draw/ui:Labels.apply property readonly: string
 path2draw/ui:Labels.black property readonly: string
 path2draw/ui:Labels.blackAndWhite property readonly: string
 path2draw/ui:Labels.blue property readonly: string
+path2draw/ui:Labels.blur property readonly: string
+path2draw/ui:Labels.brightness property readonly: string
 path2draw/ui:Labels.cancel property readonly: string
 path2draw/ui:Labels.capButt property readonly: string
 path2draw/ui:Labels.capRound property readonly: string
@@ -139,11 +142,15 @@ path2draw/ui:Labels.colorCount property readonly: string
 path2draw/ui:Labels.colorDetails property readonly: string
 path2draw/ui:Labels.colorFormat property readonly: string
 path2draw/ui:Labels.colors property readonly: string
+path2draw/ui:Labels.contrast property readonly: string
 path2draw/ui:Labels.convert property readonly: string
 path2draw/ui:Labels.convertNotLoaded property readonly: string
 path2draw/ui:Labels.convertToShapes property readonly: string
 path2draw/ui:Labels.convertToShapesCaption property readonly: string
 path2draw/ui:Labels.converting property readonly: string
+path2draw/ui:Labels.copied property readonly: string
+path2draw/ui:Labels.copyFailed property readonly: string
+path2draw/ui:Labels.copyImage property readonly: string
 path2draw/ui:Labels.cornerRadius property readonly: string
 path2draw/ui:Labels.customColor property readonly: string
 path2draw/ui:Labels.customLineWidth property readonly: string
@@ -166,6 +173,8 @@ path2draw/ui:Labels.drawing property readonly: string
 path2draw/ui:Labels.duplicate property readonly: string
 path2draw/ui:Labels.edit property readonly: string
 path2draw/ui:Labels.editPoints property readonly: string
+path2draw/ui:Labels.editText property readonly: string
+path2draw/ui:Labels.effects property readonly: string
 path2draw/ui:Labels.ellipse property readonly: string
 path2draw/ui:Labels.eraser property readonly: string
 path2draw/ui:Labels.erasers property readonly: string
@@ -179,6 +188,7 @@ path2draw/ui:Labels.font property readonly: string
 path2draw/ui:Labels.fontMonospace property readonly: string
 path2draw/ui:Labels.fontSansSerif property readonly: string
 path2draw/ui:Labels.fontSerif property readonly: string
+path2draw/ui:Labels.grayscale property readonly: string
 path2draw/ui:Labels.green property readonly: string
 path2draw/ui:Labels.group property readonly: string
 path2draw/ui:Labels.hide property readonly: string
@@ -228,6 +238,7 @@ path2draw/ui:Labels.recentColors property readonly: string
 path2draw/ui:Labels.rect property readonly: string
 path2draw/ui:Labels.red property readonly: string
 path2draw/ui:Labels.redo property readonly: string
+path2draw/ui:Labels.resetEffects property readonly: string
 path2draw/ui:Labels.resetZoom property readonly: string
 path2draw/ui:Labels.revert property readonly: string
 path2draw/ui:Labels.roundRect property readonly: string
@@ -236,11 +247,17 @@ path2draw/ui:Labels.saveFileFailed property readonly: string
 path2draw/ui:Labels.select property readonly: string
 path2draw/ui:Labels.selection property readonly: string
 path2draw/ui:Labels.selectionActions property readonly: string
+path2draw/ui:Labels.sepia property readonly: string
+path2draw/ui:Labels.shadow property readonly: string
+path2draw/ui:Labels.shadowOn property readonly: string
 path2draw/ui:Labels.shape property readonly: string
 path2draw/ui:Labels.shapeCount property readonly: string
+path2draw/ui:Labels.shapePoints property readonly: string
 path2draw/ui:Labels.shapeRect property readonly: string
 path2draw/ui:Labels.shapes property readonly: string
 path2draw/ui:Labels.shapesSelected property readonly: string
+path2draw/ui:Labels.share property readonly: string
+path2draw/ui:Labels.shareFailed property readonly: string
 path2draw/ui:Labels.show property readonly: string
 path2draw/ui:Labels.showAllPoints property readonly: string
 path2draw/ui:Labels.smallerText property readonly: string

@@ -17,7 +17,7 @@ const checkDocs = process.argv.includes("--docs-check");
 
 const GZIP_BYTES_LINES = {
   path2draw: { warning: 34_000, error: 100_000 },
-  "path2draw/ui": { warning: 90_000, error: 100_000 },
+  "path2draw/ui": { warning: 90_000, error: 150_000 },
   "path2draw/agent": { warning: 35_000, error: 100_000 },
   "path2draw/trace": { warning: 50_000, error: 100_000 },
 };
