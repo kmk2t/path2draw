@@ -246,8 +246,54 @@
     gap: 2px;
   }
 
+  :is(.p2d-size-panel, .p2d-typing-size) {
+    box-sizing: border-box;
+    width: max-content;
+    padding: 2px;
+    border: 1px solid var(--_p2d-border);
+    border-radius: var(--_p2d-radius);
+    background: var(--_p2d-surface);
+    color: var(--_p2d-fg);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
+  }
+
+  .p2d-size-panel {
+    inset: auto;
+    margin: 6px;
+    position-area: block-start span-all;
+    position-try-fallbacks: flip-block;
+  }
+
+  .p2d-size-panel[data-p2d-side="below"] {
+    position-area: block-end span-all;
+  }
+
+  .p2d-typing-size {
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    left: 0;
+  }
+
+  .p2d-size-steps {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .p2d-size-value {
+    min-width: 5ch;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    text-align: center;
+  }
+
   :is(.p2d-menu, .p2d-zoom-panel)[data-p2d-open],
-  .p2d-paint-panel[data-p2d-open] {
+  :is(.p2d-paint-panel, .p2d-size-panel)[data-p2d-open] {
     position: fixed;
     z-index: 10;
     margin: 0;
@@ -337,6 +383,11 @@
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .p2d-size-steps > .p2d-button {
+    border-color: transparent;
+    touch-action: none;
   }
 
   .p2d-button:has(.p2d-icon) {

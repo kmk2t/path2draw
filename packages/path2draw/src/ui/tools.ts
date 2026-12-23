@@ -105,7 +105,7 @@ export function text(options: Partial<ToolDef> = {}): ToolDef {
     icon: svg("M5 6V4h14v2M12 4v16M9 20h6"),
     label: "text",
     key: "t",
-    make: ({ labels }) => textTool({ label: labels?.text }),
+    make: ({ labels }) => textTool({ label: labels?.text, sizeByDrag: true }),
     ...options,
   };
 }

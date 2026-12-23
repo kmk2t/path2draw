@@ -9,7 +9,7 @@ const shiftInto = (from: number, to: number, lo: number, hi: number): number => 
 };
 
 // The keyboard of a phone may cover the page without resizing it: only visualViewport gets smaller
-const shiftCanvasToCaret: FollowCaret = (env, { text, at }, field, placeField) => {
+const shiftCanvasToCaret: FollowCaret = (env, options, field, placeField) => {
   const canvas = env.canvas as HTMLCanvasElement;
   const MARGIN_PX = 8;
   const { translate, clipPath } = canvas.style;
@@ -21,8 +21,8 @@ const shiftCanvasToCaret: FollowCaret = (env, { text, at }, field, placeField) =
     if (overflowY === "hidden") scrolledOnlyByTheBrowser.push([e, "scrollTop", e.scrollTop]);
   }
   const scrollBack = (): void => {
-    for (const [element, side, at] of scrolledOnlyByTheBrowser) {
-      if (element[side] !== at) element[side] = at;
+    for (const [element, side, start] of scrolledOnlyByTheBrowser) {
+      if (element[side] !== start) element[side] = start;
     }
   };
   let x = 0;
@@ -30,6 +30,7 @@ const shiftCanvasToCaret: FollowCaret = (env, { text, at }, field, placeField) =
   let canvasSize = "";
 
   const caretBox = () => {
+    const { text, at } = options;
     const { value, selectionStart, selectionEnd, selectionDirection } = field;
     const caret = selectionDirection === "backward" ? selectionStart : selectionEnd;
     const lines = textLines(value.slice(0, caret));
@@ -94,8 +95,11 @@ const shiftCanvasToCaret: FollowCaret = (env, { text, at }, field, placeField) =
     scrollBack();
   };
 
-  return () => {
-    if (!field.isConnected) return end();
+  const place = (): void => {
+    if (!field.isConnected) {
+      end();
+      return;
+    }
     const before = canvasSize;
     canvasSize = `${canvas.clientWidth} ${canvas.clientHeight}`;
     const shifted = x !== 0 || y !== 0;
@@ -103,6 +107,7 @@ const shiftCanvasToCaret: FollowCaret = (env, { text, at }, field, placeField) =
     if (!onlyScrolledByTheUser) show();
     else placeField();
   };
+  return { place, show };
 };
 
 export const keepCaretsInSight = (): void => followCaretsWith(shiftCanvasToCaret);

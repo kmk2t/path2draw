@@ -1712,6 +1712,12 @@ export interface TextToolOptions {
   fillStyle?: string;
   /** The accessible name of the text field, which screen readers say. Default `"Text"` */
   label?: string;
+  /**
+   * `true` lets a drag set the size: the text gets the size at which one line is as high as the
+   * drag, and starts at the top left of it. A press without a drag takes `size`. With `false`, a
+   * drag is the same as a press. Default `false`
+   */
+  sizeByDrag?: boolean;
 }
 /**
  * Adds a text where the canvas is pressed: a text field opens there, and what is typed in it
@@ -1736,6 +1742,11 @@ export interface TextToolOptions {
  * added as one undo step, with its box as `d` (measured with the font of the device) and its
  * place as `transform`. A text that is empty, or only spaces and line breaks, is not added. The
  * focus goes back to where it was before the field opened, when the field still had it.
+ *
+ * With `sizeByDrag`, a drag in any direction shows a frame with a sample of the text as large as it
+ * will be, and the release opens the field there. What counts is what is seen: on a drawing zoomed
+ * in, the same drag makes a smaller text. A flat drag (less than 12 CSS pixels high) takes `size`,
+ * and a pointer that moves less than 4 CSS pixels (a finger 8) is a press.
  *
  * {@link editTool} edits the words of a text again: double click or double tap it.
  *
@@ -1949,8 +1960,12 @@ export interface Labels {
   readonly width: string;
   /** The name of the opacity slider of the selected shape. */
   readonly opacity: string;
-  /** The name of the field for the size of the selected text. */
+  /** The name of the field for the size of the selected text, of the button for it on the bar of the selected shapes, and of the buttons beside the field where a text is typed. */
   readonly textSize: string;
+  /** The name of the button that makes the text smaller, while it is typed or selected. */
+  readonly smallerText: string;
+  /** The name of the button that makes the text larger, while it is typed or selected. */
+  readonly largerText: string;
   /** The name of the menu of the font of the selected text. */
   readonly font: string;
   /** The font of the menu `font`: the sans-serif fonts of the device. */
@@ -2052,8 +2067,10 @@ export interface Labels {
  * @remarks
  * - `"pen"`: a freehand line ({@link penTool}).
  * - `"line"`: a line of straight pieces ({@link polylineTool}).
- * - `"text"`: a text where the canvas is pressed ({@link textTool}). While a text is selected, the
- *   details of the shape (under the list of shapes) set its size and its font.
+ * - `"text"`: a text where the canvas is pressed, or as high as a drag ({@link textTool} with
+ *   `sizeByDrag`). A press takes the size that was used last. Two buttons beside the text field make
+ *   the text smaller and larger while it is typed, and so does Size beside the selected texts. The
+ *   details of the shape (under the list of shapes) set its size as a number, and its font.
  * - `"rect"`, `"roundRect"` and `"ellipse"`: the three shapes of {@link shapeTool}.
  * - `"eraser"` and `"partEraser"`: {@link eraserTool} without and with `part: true`.
  * - `"select"`: {@link moveTool} and {@link editTool} in one tool. A press selects a whole shape, a

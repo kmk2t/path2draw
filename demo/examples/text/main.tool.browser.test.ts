@@ -2,6 +2,7 @@ import { type Drawing, draw, editTool, penTool, type ShapeData, textTool } from 
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { drag, later, setupDrawing } from "../../testing/ui.ts";
+import { eventually } from "../../testing/wait.ts";
 
 const SIZE = 20;
 const LINE = SIZE * 1.2;
@@ -217,6 +218,142 @@ describe("textTool in a browser", () => {
     expect(text?.transform?.[4]).toBeCloseTo(point.x, 6);
     expect(text?.transform?.[5]).toBeCloseTo(point.y - LINE / 2, 6);
     expect(text?.transform?.[5]).toBeLessThan(-900);
+  });
+});
+
+describe("textTool with sizeByDrag in a browser", () => {
+  const isPainted = (canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+    return data.some((byte, i) => i % 4 === 3 && byte > 0);
+  };
+  const type = async (words: string) => {
+    await userEvent.keyboard(words);
+    await userEvent.keyboard("{Escape}");
+  };
+
+  for (const pointerType of ["mouse", "touch"]) {
+    for (const zoom of [1, 2]) {
+      it(`one line is as high as the drag, in any direction, with a ${pointerType} at zoom ${zoom}`, async () => {
+        const { canvas, drawing } = setup({ sizeByDrag: true });
+        drawing.changeCanvas({ zoom });
+        const corners = [
+          [100, 100],
+          [220, 160],
+        ] as const;
+        const [[x0, y0], [x1, y1]] = corners;
+        for (const [from, to] of [
+          [
+            [x0, y0],
+            [x1, y1],
+          ],
+          [
+            [x1, y1],
+            [x0, y0],
+          ],
+          [
+            [x1, y0],
+            [x0, y1],
+          ],
+          [
+            [x0, y1],
+            [x1, y0],
+          ],
+        ] as [[number, number], [number, number]][]) {
+          drag(canvas, [from, to], pointerType);
+          const seen = field()!.getBoundingClientRect();
+          const cssPerUnit = canvas.getBoundingClientRect().width / 800;
+          expect(seen.height).toBeCloseTo(60 * cssPerUnit, 0);
+          await type("Tall");
+          const [text] = texts(drawing);
+          const units = 1 / zoom;
+          expect(text?.text?.size).toBeCloseTo((60 / 1.2) * units, 1);
+          expect(boxOf(text?.d ?? "").height).toBeCloseTo(60 * units, 1);
+          const { x, y } = drawing.pointOf({
+            clientX: canvas.getBoundingClientRect().left + x0 * cssPerUnit,
+            clientY: canvas.getBoundingClientRect().top + y0 * cssPerUnit,
+          });
+          expect(text?.transform?.[4]).toBeCloseTo(x, 1);
+          expect(text?.transform?.[5]).toBeCloseTo(y, 1);
+          drawing.undo();
+          expect(drawing.shapes).toHaveLength(0);
+          expect(drawing.canUndo).toBe(false);
+        }
+      });
+    }
+  }
+
+  it("shows the size while the pointer moves and adds nothing before the release; without a word nothing is added", async () => {
+    const canvas = document.createElement("canvas");
+    canvas.style.cssText = "position:fixed;left:0;top:0;width:400px;height:300px";
+    document.body.append(canvas);
+    canvas.setPointerCapture = () => {};
+    const drawing = draw(canvas, { width: 400, height: 300, tool: textTool({ sizeByDrag: true }) });
+    later(() => {
+      drawing.destroy();
+      canvas.remove();
+    });
+    const at = (name: string, clientX: number, clientY: number) =>
+      canvas.dispatchEvent(
+        new PointerEvent(name, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 1,
+          isPrimary: true,
+          pointerType: "touch",
+          clientX,
+          clientY,
+        }),
+      );
+    const painted = (is: boolean) => eventually(() => expect(isPainted(canvas)).toBe(is));
+    await painted(false);
+    at("pointerdown", 50, 50);
+    at("pointermove", 200, 150);
+    await painted(true);
+    expect(field()).toBeNull();
+    expect(drawing.shapes).toHaveLength(0);
+    at("pointercancel", 200, 150);
+    await painted(false);
+    expect(field()).toBeNull();
+
+    at("pointerdown", 50, 50);
+    at("pointermove", 200, 150);
+    at("pointerup", 200, 150);
+    expect(field()).not.toBeNull();
+    await userEvent.keyboard("{Escape}");
+    expect(drawing.shapes).toHaveLength(0);
+    expect(drawing.canUndo).toBe(false);
+    await painted(false);
+  });
+
+  it("a press, a trembling finger and a flat drag take the size of the tool; so does every drag without sizeByDrag", async () => {
+    const { canvas, drawing } = setup({ sizeByDrag: true });
+    const sizeOf = async (points: [number, number][]) => {
+      drag(canvas, points, "touch");
+      await type("a");
+      const size = texts(drawing).at(-1)?.text?.size;
+      drawing.undo();
+      return size;
+    };
+    expect(await sizeOf([[100, 100]])).toBe(SIZE);
+    expect(
+      await sizeOf([
+        [100, 100],
+        [102, 102],
+      ]),
+    ).toBe(SIZE);
+    expect(
+      await sizeOf([
+        [100, 100],
+        [300, 101],
+      ]),
+    ).toBe(SIZE);
+    drawing.tool = textTool({ size: SIZE });
+    expect(
+      await sizeOf([
+        [100, 100],
+        [300, 200],
+      ]),
+    ).toBe(SIZE);
   });
 });
 

@@ -11,6 +11,9 @@ describe("textTool", () => {
     expect(() => textTool({ family: "cursive" as TextToolOptions["family"] })).toThrow(
       new TypeError("textTool: family must be one of sans-serif, serif, monospace"),
     );
+    expect(() => textTool({ sizeByDrag: 1 as unknown as boolean })).toThrow(
+      new TypeError("textTool: sizeByDrag must be a boolean"),
+    );
     expect(() => textTool({ label: 1 as unknown as string })).toThrow(TypeError);
     expect(() => textTool({ label: 1 as unknown as string })).toThrow("textTool: label");
     expect(() =>
