@@ -113,9 +113,14 @@ const svgPausedAt = (svg: string, seconds: number) =>
       `${start}${Number(delay) - seconds}s${rest} paused"`,
   );
 
-async function expectSame(name: string, a: ReturnType<typeof rasterOf>, b: typeof a) {
+async function expectSame(
+  name: string,
+  a: ReturnType<typeof rasterOf>,
+  b: typeof a,
+  assert: typeof expect | typeof expect.soft = expect.soft,
+) {
   const { ratio, message } = await compare(`animate.${name}`, a, b);
-  expect(ratio, message).toBeLessThan(GOLDEN_RATIO_LIMIT);
+  assert(ratio, message).toBeLessThan(GOLDEN_RATIO_LIMIT);
 }
 
 describe("at a time of the motion, the canvas looks as the <img> of toAnimatedSVG does", () => {
@@ -128,6 +133,7 @@ describe("at a time of the motion, the canvas looks as the <img> of toAnimatedSV
           `rest.${name}`,
           rasterOf(canvas),
           await svgRaster(drawing.toSVG(), SIZE, SIZE),
+          expect,
         );
       });
       const rest = rasterOf(canvas);
