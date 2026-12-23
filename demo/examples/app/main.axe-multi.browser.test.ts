@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { setup } from "../../testing/app-main-mount.ts";
-import { axeViolations } from "../../testing/ui.ts";
+import { axeViolations, openLayers } from "../../testing/ui.ts";
 
 describe("the app with several shapes selected", () => {
   for (const theme of ["light", "dark"] as const) {
     for (const lang of ["en", "ja"] as const) {
       it(`axe-core finds no violation, ${theme}, ${lang}`, async () => {
         const { app, root } = setup({ theme, lang }, 1000, 700);
+        openLayers(root);
         app.drawing.update([
           { id: "a", d: "M10 10L100 100", style: { strokeStyle: "#e03131", lineWidth: 5 } },
           {

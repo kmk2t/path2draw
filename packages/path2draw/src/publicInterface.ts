@@ -1792,6 +1792,11 @@ export interface Labels {
   readonly drawing: string;
   /** The name of the button that shows the current color and width and opens the colors and the widths, and of what it opens. */
   readonly paint: string;
+  /**
+   * The short word on that button. A word that is not in `paint` gives way to `paint`, so that
+   * voice control finds the button by the word on it.
+   */
+  readonly paintCaption: string;
   /** The name of the toggle between line color and fill color in the palette. */
   readonly paintTarget: string;
   /** The name of the group of color swatches (the legend of the palette). */
@@ -1814,10 +1819,14 @@ export interface Labels {
   readonly cleared: string;
   /** The name of the button that opens the file picker to put a picture in the drawing (and of its group). */
   readonly insertImage: string;
+  /** The short word on that button. A word that is not in `insertImage` gives way to `insertImage`. */
+  readonly insertImageCaption: string;
   /** What the notice under the canvas says when a picture could not be put in (a file that is not a picture, or one the browser cannot decode). */
   readonly imageFailed: string;
   /** The name of the group of download buttons. */
   readonly download: string;
+  /** The short word on the Save button. A word that is not in `download` gives way to `download`. */
+  readonly downloadCaption: string;
   /** The name of the button that downloads the drawing as an SVG file. */
   readonly downloadSvg: string;
   /** The name of the button that downloads the drawing as a PNG file. */
@@ -1882,15 +1891,20 @@ export interface Labels {
    * `{position}` where it is now, counted from the top of the list, and `{count}` the number of shapes.
    */
   readonly moved: string;
+  /**
+   * The name of the group of the zoom buttons, and of the button that opens them, which has the
+   * percentage after it ("Zoom 125%").
+   */
+  readonly zoom: string;
   /** The name of the button that zooms in. */
   readonly zoomIn: string;
   /** The name of the button that zooms out. */
   readonly zoomOut: string;
-  /** The name of the button that shows the zoom as a percentage and puts it back to 100%. */
+  /** The name of the button that puts the zoom back to 100%. */
   readonly resetZoom: string;
   /**
    * The name of the button that zooms and scrolls so that everything drawn is in view (the last
-   * button of the zoom bar of an app on an infinite canvas).
+   * of the zoom buttons, in an app on an infinite canvas).
    */
   readonly fitAll: string;
   /** The title of the details while several shapes are selected. `{count}` is how many there are. */
@@ -2264,7 +2278,7 @@ export interface DrawingAppOptions {
    * share one slot: `"rect"`, `"roundRect"` and `"ellipse"` (the group `"shapes"`), `"eraser"` and
    * `"partEraser"` (`"erasers"`), and `"select"`, `"move"` and `"edit"` (`"selection"`) where
    * `tools` lists more than one of them. A slot shows the tool
-   * picked last (the first at the start; it is not saved). The ▾ button beside it opens a menu of
+   * picked last (the first at the start; it is not saved). The ▾ button on its corner opens a menu of
    * its tools, each with its icon and its name: ArrowDown opens it too, the arrow keys, Home and
    * End move in it, Enter or a click picks one, and Escape closes it. The button of the shapes and
    * of the erasers is captioned with the name of the group ("Shapes", "Eraser"), its icon shows the
@@ -2375,11 +2389,12 @@ export interface DrawingAppOptions {
    * and keys work on all its shapes, as one step of Undo. A row moves only among the rows of the
    * same group. Removing a row in a group follows {@link Drawing.remove}: when it was the last
    * shape of the group that could be selected, the hidden and locked ones go with it.
-   * On a narrow container it opens as a sheet from the bottom.
+   * It starts closed, and the Layers button opens and closes it: beside the canvas, or as a sheet
+   * over it in an app that is narrow, or low and wide.
    */
   layers?: boolean;
   /**
-   * False leaves out the zoom bar, the keys that zoom (`+`, `-`, `0`) and the gestures (pinch,
+   * False leaves out the zoom button, the keys that zoom (`+`, `-`, `0`) and the gestures (pinch,
    * Ctrl or ⌘ + wheel, moving the paper with two fingers). The paper then stays where it is. The
    * keys that resize and move the selected shapes stay. The default is true.
    *
@@ -2393,8 +2408,8 @@ export interface DrawingAppOptions {
    * the middle button, or with Space held down, moves the paper too; the wheel and the keys
    * scroll only while there is more of the paper than the room shows, and stop at its edges.
    *
-   * The zoom bar is a small bar over a corner of the room (bottom right; top right when the app
-   * is narrower than 640px): **−**, the zoom and **+**. Pressing the zoom puts the view back
+   * One button outside the canvas shows the zoom ("100%"), and opens the buttons that change it:
+   * **−**, **100%** and **+**, which stay open while you press them. **100%** puts the view back
    * where it starts: 100%, with the paper where it was, also when only the paper was moved; the
    * `0` key does the same. Each press of **−** and **+** is 1.25 times, around the middle of the
    * view; the zoom goes from 100% to 800% (from 10% on an infinite canvas, where a fourth button
@@ -2404,7 +2419,7 @@ export interface DrawingAppOptions {
    * {@link zoomGestures}, and screen readers hear the zoom (`aria-live`). The scroll bars and the
    * page keys of `fit` and `scrollBeyond` work with `zoom: false` too; the wheel and two fingers
    * come with `zoom`. An infinite canvas has no scroll bars, so with `zoom: false` it keeps the
-   * gestures (they are the only way to move it by pointer) and loses the bar and the zoom keys.
+   * gestures (they are the only way to move it by pointer) and loses the button and the zoom keys.
    */
   zoom?: boolean;
   /**
@@ -2487,11 +2502,11 @@ export interface DrawingAppOptions {
    *   is never written.
    */
   inspector?: boolean;
-  /** The Download control: true (the default) shows a Save menu for SVG and PNG, false leaves it out, or pass the formats in their order, such as `["png"]` (one format becomes a button that downloads at once). */
+  /** The Download control: true (the default) shows a Save menu for PNG and SVG, false leaves it out, or pass the formats in their order, such as `["png"]` (one format becomes a button that downloads at once). */
   export?: boolean | readonly ("svg" | "png")[];
   /**
-   * Putting a picture in the drawing: true (the default) shows an Insert image button (left of
-   * Download; its file picker offers the photos, or the camera, on a phone), and also takes a
+   * Putting a picture in the drawing: true (the default) shows an Insert image button (before
+   * Save; its file picker offers the photos, or the camera, on a phone), and also takes a
    * picture that is pasted (Ctrl/⌘ + V while the focus is in the app) or dropped on the app. false
    * leaves out the button, the paste and the drop.
    *
@@ -2592,7 +2607,7 @@ export interface DrawingAppOptions {
    *   `"contain"` otherwise. It chooses again when the room changes size (a window resized or a
    *   phone turned), and keeps the drawing and Undo.
    *
-   * 100% on the zoom bar is the drawing as it fits. Until the view is zoomed or moved, the paper
+   * A zoom of 100% is the drawing as it fits. Until the view is zoomed or moved, the paper
    * is put back where it starts when the room changes size. The scroll bar and the page keys
    * work with `zoom: false` too. `app.drawing.view.fit` is `{ width }` for every fit: the number of
    * drawing units the room shows across at 100%.
@@ -2711,20 +2726,22 @@ export interface DrawingApp {
  * Layout. It follows the width of the container, not of the window (a container query), so the app
  * fits a column of your page too:
  *
- * - Narrower than 640px: Undo, Redo, Clear, Download and the button of the list of shapes on top,
- *   the canvas, then the tools with the button of the colors and the widths at the end of their row
- *   (the tools take a second row when large text, or an app narrower than about 340px, makes them
- *   too wide to fit). The panel of the colors and the widths opens above its button. The list of
- *   shapes opens as a sheet from the bottom.
- * - 640px or wider: the tools and, under them, the button of the colors and the widths in a column
- *   on the left, the canvas in the middle, the list of shapes on the right. The panel opens beside
- *   its button, over the canvas. The same button closes and opens the list.
+ * - Everything is beside the canvas, never over it: on top, Undo, Redo and Clear, then the zoom, and
+ *   at the other end Insert image, Save and the button of the list of shapes; under the canvas, in
+ *   the middle, the tools with the button of the colors and the widths at the end of their row (they
+ *   take a second row when large text makes them too wide to fit). The panel of the colors and the
+ *   widths opens above its button. With `paintPopover: false`, the colors and the widths are a row
+ *   over the tools. A part that you leave out leaves no gap, and a bar with nothing in it is not
+ *   there.
+ * - The list of shapes starts closed. At 640px or wider it opens on the right of the canvas, and the
+ *   paper is fitted into what is left; narrower than that it opens as a sheet from the bottom.
+ * - Narrower than 390px, the bars go to the edges of the app. Narrower than 350px, Insert image and
+ *   Save show their icons only; their names stay for screen readers and in their tooltips.
  * - Low and wide (480px high or less, and at least 1.3 times as wide as high, such as a phone held
  *   sideways), at any width: the tools (by their icons; their names stay for screen readers and in
  *   their tooltips) and the button of the colors and the widths in a column on the left, the canvas
- *   in the middle with the whole height, and Undo, Redo, Clear, Download and the button of the list
- *   of shapes in a column on the right. The list of shapes starts closed and opens over the canvas
- *   from the right. The app marks this with `data-p2d-low` on its root.
+ *   in the middle with the whole height, and what is on top otherwise in a column on the right. The
+ *   list of shapes opens over the canvas from the right. The app marks this with `data-p2d-low` on its root.
  *
  * The canvas fills the room it has, and the paper keeps the aspect ratio of the drawing in the
  * middle of it, on a desk of another color; see `zoom` for how the paper moves. "Draw here" shows
@@ -2736,7 +2753,7 @@ export interface DrawingApp {
  * sideways, two fingers, dragging with the middle button or with Space, and the keys), also left
  * of and above where it started. Faint dots every 24 CSS pixels (their spacing doubles or halves
  * with the zoom) show that the view moves; they are not in the exports. The zoom goes from 10% to
- * 800%, and a button after **+**, named "Show everything", zooms and scrolls so that
+ * 800%, and a zoom button after **+**, named "Show everything", zooms and scrolls so that
  * everything drawn is in view. Downloads are the size of what is drawn, with a margin (see
  * {@link Drawing.toSVG}). A drawing saved under `storageKey`, or given as `data`, opens in the
  * kind it was saved in. `fit` and `scrollBeyond` need a paper: on an infinite canvas they are a
@@ -2757,25 +2774,28 @@ export interface DrawingApp {
  *   `aria-expanded`); its panel is a popover with `role="dialog"` and the same name, and the focus
  *   goes to the color that is picked when it opens. Inside, a radio group ("Line or fill")
  *   switches between line color and fill color. The Save button (`aria-haspopup="menu"`) opens
- *   a popover with `role="menu"` of two `menuitem`s. Escape in a panel or a menu closes only that,
+ *   a popover with `role="menu"` of two `menuitem`s, and the zoom button (`aria-expanded`), named
+ *   "Zoom 125%" with the zoom it shows, a popover with the zoom buttons. Escape in a panel or a menu closes only that,
  *   gives the focus back to its button, and leaves a dialog around the app open.
  * - Every button that shows only an icon has an `aria-label`, and a `title` that names its key.
  *   Hide and Lock are `aria-pressed`; the rows of the selected shapes are `aria-current`; the button
- *   of the sheet has `aria-expanded` and `aria-controls`.
+ *   of the list of shapes has `aria-expanded` and `aria-controls`. The word on the button of the
+ *   colors, of Insert image and of Save is part of its name, for voice control.
+ * - Tab goes through the bar on top, then the tools and the colors, also when they are in columns.
  * - The focus shows as a ring (`:focus-visible`). A button is 44px on a touch screen and 32px
- *   otherwise. The colors meet WCAG AA, light and dark. The list of shapes is `role="list"`.
- * - The sheet of the list of shapes on a narrow screen is a dialog while it is open:
+ *   otherwise; the ▾ is a corner of about 32px over the button of its slot. The colors meet WCAG AA, light and dark. The list of shapes is `role="list"`.
+ * - The sheet of the list of shapes (in an app that is narrow, or low and wide) is a dialog while it is open:
  *   `role="dialog"` and `aria-modal`, named by the title of the list. The focus moves to its close
  *   button and goes round inside it with Tab, the rest of the app is `inert` (a browser before
  *   Chrome 102, Firefox 112 and Safari 15.5 ignores `inert`), and Escape or the close button gives
  *   the focus back to the button that opened it.
- * - In forced colors (Windows high contrast), the tool that is picked is filled with `Highlight`,
+ * - In forced colors (Windows high contrast), the bars and their buttons have borders, the tool that is
+ *   picked is filled with `Highlight`,
  *   the color swatches keep their colors, the width samples are drawn, and the color or width that
  *   is picked has a ring.
  * - The canvas is an image (`role="img"`) named "Drawing". The list of shapes reads where a moved
- *   shape went (`aria-live`). The zoom bar has named buttons (the one that puts the zoom back is
- *   "Back to 100% 125%", with the percentage it shows), and the zoom is read aloud (`aria-live`)
- *   when it changes.
+ *   shape went (`aria-live`). The zoom is read aloud (`aria-live`) when it changes, also by
+ *   a key or a pinch.
  * - The scroll bars have 32px-wide touch targets on a coarse pointer and stay 12px thick visually;
  *   they are hidden from assistive technology.
  * - In the details of the color, the slider is named "Color opacity" and reads its value

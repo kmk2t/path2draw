@@ -66,6 +66,7 @@ export function mountInsertImage(container: HTMLElement, editor: Editor, failed:
       {
         name: labels.insertImage,
         icon: ICON,
+        caption: labels.insertImageCaption,
         disabled: () => false,
         click: () => input.click(),
       },

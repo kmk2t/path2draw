@@ -6,6 +6,19 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### A new look for the drawing app
+
+`path2draw/ui`: the picture comes first. Every control is outside the canvas, and the paper is larger at every size.
+
+- The tools are in one row under the canvas, also on a wide app (they were a column on the left). On top are three groups: Undo, Redo and Clear; the zoom; Insert image, Save and Layers. A part that you turn off leaves no gap.
+- **The list of shapes starts closed at every width.** The Layers button opens it; on a wide app it opens beside the canvas, and the paper is fitted into what is left. A test that uses the list or the details of a shape needs to press Layers first.
+- **The zoom is one button** that shows the percentage, and opens **−**, **100%**, **+** and, on an infinite canvas, **Show everything**. It was a bar over the canvas. The keys and the gestures are the same.
+- The Save menu has PNG first; `export: ["svg", "png"]` gives the order it had.
+- The ▾ of a slot is a corner of its button. Its name, its menu and its keys are the same.
+- The button of the colors and the widths shows the line as a dot and the fill as a square, with the word **Color**, and no longer the width (with `colors: false` it shows the width).
+- `Labels` has `paintCaption`, `insertImageCaption` and `downloadCaption`, the short words on those buttons, and `zoom`.
+- The class names inside the app changed with the layout. They are not part of the API; the `--p2d-*` variables are, and are the same.
+
 ### Groups for AI agents
 
 - `path2draw/agent`: the shapes in `add` and `change` of `path2draw_edit_shapes` take `groups` (`[]` takes a shape out of all), so an agent can make one group of a picture it draws with several shapes, which the person then moves as one. `change` and `remove` still take the ids of shapes only.

@@ -1,11 +1,11 @@
 import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { dragOn, mountApp, press, theme } from "../../testing/app-layers-mount.ts";
+import { dragOn, mountAppWithLayers, press, theme } from "../../testing/app-layers-mount.ts";
 import { $, frames, openPage } from "../../testing/page.ts";
 import { addShape, idsOf, shapeOf } from "../../testing/shapes.ts";
 import { bestOfRounds, ROWS_UPDATE_LIMITS } from "../../testing/speed.ts";
-import { axeViolations, later } from "../../testing/ui.ts";
+import { axeViolations, later, openLayers } from "../../testing/ui.ts";
 import { eventually } from "../../testing/wait.ts";
 import html from "./index.html?raw";
 
@@ -14,7 +14,7 @@ const COLORS = ["#1f2328", "#e03131", "#f08c00", "#2f9e44", "#1c7ed6"];
 const curveD = (x: number) => `M${x} ${x}Q${x + 30} ${x} ${x + 60} ${x + 40}`;
 
 function setup(shapes = 5, options: DrawingAppOptions = {}) {
-  const parts = mountApp(options);
+  const parts = mountAppWithLayers(options);
   const { drawing, root } = parts;
   for (let i = 0; i < shapes; i++) {
     addShape(drawing, curveD(40 + i * 8), {
@@ -583,6 +583,7 @@ describe("the page app-layers", () => {
   it("lists the shapes of the page, and its buttons hide, lock and delete them", async () => {
     openPage(html);
     await import("./main.ts");
+    openLayers(document);
     const rows = () => [...document.querySelectorAll<HTMLElement>(".p2d-layer-row")];
     expect(rows().map((r) => r.getAttribute("aria-label"))).toEqual(["Line", "Shape", "Pen"]);
     const inRow = (index: number, label: string) =>

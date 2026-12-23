@@ -1,5 +1,6 @@
 import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { inApp, LINE, stroke, THEMES } from "../../testing/app-toolbar-app.ts";
 import { $, frames, key, openPage } from "../../testing/page.ts";
 import { shapeOf } from "../../testing/shapes.ts";
@@ -10,9 +11,10 @@ function setup(options: DrawingAppOptions = {}, width = 1000, height = 600) {
   const made = inApp(options, width, height);
   const zoomButton = (name: string) =>
     made.root.querySelector<HTMLButtonElement>(`.p2d-zoom button[aria-label^="${name}"]`);
+  const level = () => made.root.querySelector<HTMLButtonElement>(".p2d-zoom-level");
   const status = () => made.root.querySelector(".p2d-zoom [aria-live]")?.textContent;
   const keyOn = (target: EventTarget, name: string) => key({ key: name, composed: true }, target);
-  return { ...made, zoomButton, status, keyOn };
+  return { ...made, zoomButton, level, status, keyOn };
 }
 
 const click = (b: HTMLButtonElement | null) => (b as HTMLButtonElement).click();
@@ -33,10 +35,10 @@ describe("the page app-zoom", () => {
     expect(openPage(html)).toBeNull();
     await import("./main.ts");
     const zoomIn = () => $<HTMLButtonElement>('.p2d-zoom button[aria-label^="Zoom in"]');
-    const reset = () => $<HTMLButtonElement>('.p2d-zoom button[aria-label^="Back to 100%"]');
-    expect(reset().dataset.zoom).toBe("100%");
+    const level = () => $<HTMLButtonElement>(".p2d-zoom-level");
+    expect(level().textContent).toBe("100%");
     zoomIn().click();
-    expect(reset().dataset.zoom).toBe("125%");
+    expect(level().textContent).toBe("125%");
 
     const noZoom = $<HTMLInputElement>("#no-zoom");
     noZoom.click();
@@ -46,22 +48,23 @@ describe("the page app-zoom", () => {
 
     noZoom.click();
     await frames();
-    expect(reset().dataset.zoom).toBe("100%");
+    expect(level().textContent).toBe("100%");
   });
 });
 
 describe("the zoom bar", () => {
   it("zooms by 1.25 and goes back to 100%, and the percentage is read aloud", () => {
-    const { app, zoomButton, status } = setup();
-    expect(zoomButton("Back to 100%")?.dataset.zoom).toBe("100%");
+    const { app, zoomButton, level, status } = setup();
+    expect(level()?.textContent).toBe("100%");
     click(zoomButton("Zoom in"));
     expect(app.drawing.view.zoom).toBe(1.25);
-    expect(zoomButton("Back to 100%")?.dataset.zoom).toBe("125%");
-    expect(zoomButton("Back to 100%")?.getAttribute("aria-label")).toBe("Back to 100% 125%");
+    expect(level()?.textContent).toBe("125%");
+    expect(level()?.getAttribute("aria-label")).toBe("Zoom 125%");
+    expect(level()?.title).toBe("Zoom 125%");
     expect(status()).toBe("125%");
     click(zoomButton("Zoom in"));
     click(zoomButton("Zoom in"));
-    expect(zoomButton("Back to 100%")?.dataset.zoom).toBe("195%");
+    expect(level()?.textContent).toBe("195%");
     click(zoomButton("Zoom out"));
     expect(app.drawing.view.zoom).toBe(1.5625);
     click(zoomButton("Back to 100%"));
@@ -70,49 +73,32 @@ describe("the zoom bar", () => {
   });
 
   it("follows a zoom that the page sets, and a sheet stops at 1 and 8", () => {
-    const { app, zoomButton } = setup({ width: 800, height: 500 });
+    const { app, zoomButton, level } = setup({ width: 800, height: 500 });
     app.drawing.changeCanvas({ zoom: 2 });
-    expect(zoomButton("Back to 100%")?.dataset.zoom).toBe("200%");
+    expect(level()?.textContent).toBe("200%");
     for (let i = 0; i < 20; i++) click(zoomButton("Zoom in"));
     expect(app.drawing.view.zoom).toBe(8);
-    expect(zoomButton("Back to 100%")?.dataset.zoom).toBe("800%");
+    expect(level()?.textContent).toBe("800%");
     for (let i = 0; i < 30; i++) click(zoomButton("Zoom out"));
     expect(app.drawing.view.zoom).toBe(1);
   });
 
   it("uses the words of lang", () => {
-    const { zoomButton } = setup({ lang: "ja" });
+    const { zoomButton, level } = setup({ lang: "ja" });
+    expect(level()?.getAttribute("aria-label")).toBe("拡大率 100%");
     expect(zoomButton("拡大")).not.toBeNull();
     expect(zoomButton("縮小")).not.toBeNull();
     expect(zoomButton("100% に戻す")).not.toBeNull();
   });
 
   it("is disabled while the app is", () => {
-    const { app, zoomButton } = setup();
+    const { app, zoomButton, level } = setup();
     app.disabled = true;
+    expect(level()?.disabled).toBe(true);
     expect(zoomButton("Zoom in")?.disabled).toBe(true);
     app.disabled = false;
+    expect(level()?.disabled).toBe(false);
     expect(zoomButton("Zoom in")?.disabled).toBe(false);
-  });
-
-  it("sits over the canvas with a 36px button at least, in the corner that fits the width", () => {
-    for (const [width, corner] of [
-      [1000, "bottom"],
-      [390, "top"],
-    ] as const) {
-      const { root, canvas } = setup({}, width, 600);
-      const bar = root.querySelector(".p2d-zoom") as HTMLElement;
-      const paper = canvas.getBoundingClientRect();
-      const at = bar.getBoundingClientRect();
-      expect(Math.abs(at.right - paper.right)).toBeLessThan(12);
-      expect(
-        Math.abs(corner === "top" ? at.top - paper.top : paper.bottom - at.bottom),
-      ).toBeLessThan(12);
-      for (const b of bar.querySelectorAll("button")) {
-        expect(b.getBoundingClientRect().height).toBeGreaterThanOrEqual(36);
-        expect(b.getBoundingClientRect().width).toBeGreaterThanOrEqual(36);
-      }
-    }
   });
 
   it("has no bar, no zoom keys and no gestures with zoom: false", () => {
@@ -190,10 +176,11 @@ describe("axe-core finds no violation in the zoom bar", () => {
   for (const theme of THEMES) {
     for (const lang of ["en", "ja"] as const) {
       for (const width of [1000, 390]) {
-        it(`${theme}, ${lang}, ${width}px wide, zoomed in`, async () => {
-          const { app, root } = setup({ theme, lang }, width, 700);
+        it(`${theme}, ${lang}, ${width}px wide, zoomed in, with the buttons open`, async () => {
+          const { app, root, level } = setup({ theme, lang }, width, 700);
           expect(await axeViolations(root)).toEqual([]);
           app.drawing.changeCanvas({ zoom: 2 });
+          await userEvent.click(level() as HTMLButtonElement);
           expect(await axeViolations(root)).toEqual([]);
         });
       }

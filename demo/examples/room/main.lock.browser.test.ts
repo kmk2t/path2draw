@@ -15,7 +15,7 @@ import { userEvent } from "vitest/browser";
 import { frame, press } from "../../testing/app-layers-mount.ts";
 import { isBlack, isBlue, isRed, isWhite, LINE_STYLE } from "../../testing/eraser-board.ts";
 import { BLUE, frames, peer, roomBoard } from "../../testing/room-board.ts";
-import { axeViolations, later } from "../../testing/ui.ts";
+import { axeViolations, later, openLayers } from "../../testing/ui.ts";
 
 const shape = (id: string, d: string): ShapeData => ({ id, z: id, d, style: LINE_STYLE });
 const A = shape("a", "M100 100L300 100");
@@ -274,6 +274,7 @@ describe("the drawing app with a room, and a shape that someone else has selecte
     const app = mountDrawingApp(container, { width: 800, height: 600 });
     later(() => app.destroy());
     const { drawing } = app;
+    openLayers(container);
     const room = createRoom(drawing, { id: "me", send: () => {} });
     room.receive({
       type: "edit",

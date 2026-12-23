@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { drawLine, fire, setup } from "../../testing/app-main-mount.ts";
 import { decoded, fileOf, solid } from "../../testing/pictures.ts";
-import { axeViolations, later } from "../../testing/ui.ts";
+import { axeViolations, later, openLayers } from "../../testing/ui.ts";
 import { until } from "../../testing/wait.ts";
 
 const picture = (color = "#e03131", width = 120, height = 60) =>
@@ -186,6 +186,7 @@ describe("the app takes a picture", () => {
 
   it("shows only the details that fit a picture (opacity, position and size), not line, fill or path data", async () => {
     const { app, root } = setup();
+    openLayers(root);
     pick(root, await picture());
     await until(() => app.drawing.shapes[0]?.image !== undefined);
     await until(() => (root.querySelector(".p2d-layers") as HTMLElement).offsetParent !== null);

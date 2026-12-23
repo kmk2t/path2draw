@@ -133,8 +133,8 @@ describe("an app without a size is an infinite canvas", () => {
     for (let i = 0; i < 20; i++) out.click();
     await frames();
     expect(app.drawing.view.zoom).toBeCloseTo(0.1, 6);
-    expect(part(".p2d-zoom [data-zoom]")?.dataset.zoom).toBe("10%");
-    expect(button("Back to 100% 10%")).not.toBeNull();
+    expect(part(".p2d-zoom-level")?.textContent).toBe("10%");
+    expect(button("Zoom 10%")).not.toBeNull();
   });
 
   it("puts the fit button after the plus, in English and in Japanese", () => {
@@ -153,7 +153,7 @@ describe("an app without a size is an infinite canvas", () => {
 
   it("has no fit button on a paper", () => {
     const { root } = setup({ width: 800, height: 600 }, 1000, 600);
-    expect(root.querySelectorAll(".p2d-zoom button")).toHaveLength(3);
+    expect(root.querySelectorAll(".p2d-zoom-button")).toHaveLength(3);
   });
 
   it("shows everything drawn when the fit button is pressed", async () => {
@@ -175,7 +175,7 @@ describe("an app without a size is an infinite canvas", () => {
     expect(from.y).toBeLessThanOrEqual(y + 1e-6);
     expect(to.x).toBeGreaterThanOrEqual(x + width - 1e-6);
     expect(to.y).toBeGreaterThanOrEqual(y + height - 1e-6);
-    expect(app.drawing.view.zoom).toBeLessThan(0.2);
+    expect(app.drawing.view.zoom).toBeLessThan(0.3);
     expect(app.drawing.view.zoom).toBeGreaterThanOrEqual(0.1);
   });
 
@@ -260,17 +260,22 @@ describe("an app without a size is an infinite canvas", () => {
     const mounted = setup({}, 1000, 600);
     await frames();
     drawAt(mounted, 100, 100);
-    const { app, button } = mounted;
+    const { app, button, part } = mounted;
+    const zoom = () => app.drawing.view.zoom;
+    part(".p2d-zoom-level")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await eventually(() => expect(document.activeElement).toBe(button("Zoom out")));
+    await userEvent.keyboard("{Enter}");
+    expect(zoom()).toBeCloseTo(0.8, 6);
+    button("Back to 100%")!.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(zoom()).toBe(1);
     button("Zoom in")!.focus();
     await userEvent.keyboard("{Enter}");
-    expect(app.drawing.view.zoom).toBeCloseTo(1.25, 6);
-    button("Zoom out")!.focus();
-    await userEvent.keyboard("{Enter}");
-    await userEvent.keyboard("{Enter}");
-    expect(app.drawing.view.zoom).toBeCloseTo(0.8, 6);
+    expect(zoom()).toBeCloseTo(1.25, 6);
     button("Show everything")!.focus();
     await userEvent.keyboard("{Enter}");
-    expect(app.drawing.view.zoom).toBeGreaterThan(1);
+    expect(zoom()).toBeGreaterThan(1.25);
   });
 
   it("moves a selected shape by a step that follows the zoom", async () => {
@@ -373,7 +378,7 @@ describe("what keeps its paper", () => {
   it("is a sheet with a width and a height, with only one of them, and with a picture", async () => {
     const sized = setup({ width: 800, height: 600 }, 1000, 600);
     expect(sized.app.drawing.width).toBe(800);
-    expect(sized.root.querySelector(".p2d-zoom")?.querySelectorAll("button")).toHaveLength(3);
+    expect(sized.root.querySelectorAll(".p2d-zoom-button")).toHaveLength(3);
     const half = setup({ width: 800 }, 1000, 600);
     expect(half.app.drawing.width).toBe(800);
     expect(Number.isFinite(half.app.drawing.height)).toBe(true);
@@ -393,7 +398,7 @@ describe("what keeps its paper", () => {
     await frames();
     expect([app.drawing.width, app.drawing.height]).toEqual([640, 480]);
     expect(app.drawing.shapes).toHaveLength(1);
-    expect(root.querySelectorAll(".p2d-zoom button")).toHaveLength(3);
+    expect(root.querySelectorAll(".p2d-zoom-button")).toHaveLength(3);
   });
 
   it("opens data with a size as a sheet, in an app without a size", () => {
@@ -462,7 +467,7 @@ describe("what was saved by an infinite canvas", () => {
     await frames();
     expect(app.drawing.width).toBe(Number.POSITIVE_INFINITY);
     expect(app.drawing.shapes).toHaveLength(1);
-    expect(root.querySelectorAll(".p2d-zoom button")).toHaveLength(4);
+    expect(root.querySelectorAll(".p2d-zoom-button")).toHaveLength(4);
     expect(root.querySelector(".p2d-scroll")).toBeNull();
   });
 });

@@ -14,7 +14,7 @@ export type { ExportedFile };
  */
 export interface ExportOptions {
   fileName?: string;
-  /** The formats to offer in the Download menu (or as a single button when one is passed). The default is `["svg", "png"]`. */
+  /** The formats to offer in the Download menu (or as a single button when one is passed). The default is `["png", "svg"]`. */
   formats?: readonly ("svg" | "png")[];
   onExport?: (file: ExportedFile) => void | Promise<void>;
   /** The picture under the lines: the PNG is the background, white, the picture and the lines, one pixel per drawing unit. */
@@ -69,7 +69,7 @@ export function mountExport(
 ): Part {
   const {
     fileName = "drawing",
-    formats = ["svg", "png"],
+    formats = ["png", "svg"],
     onExport = download,
     backgroundImage,
   } = options;
@@ -115,13 +115,18 @@ export function mountExport(
   const part = mountButtons(container, editor, {
     kind: "export",
     legend: labels.download,
-    buttons: [{ name: labels.download, icon: DOWNLOAD_ICON, disabled, click() {} }],
+    buttons: [
+      {
+        name: labels.download,
+        icon: DOWNLOAD_ICON,
+        caption: labels.downloadCaption,
+        disabled,
+        click() {},
+      },
+    ],
   });
   const trigger = part.element.querySelector("button") as HTMLButtonElement;
   trigger.setAttribute("aria-haspopup", "menu");
-  const caret = el("span", "p2d-caret", "▾");
-  caret.setAttribute("aria-hidden", "true");
-  trigger.append(caret);
 
   const menu = el("div", "p2d-menu p2d-export-menu");
   menu.setAttribute("role", "menu");
