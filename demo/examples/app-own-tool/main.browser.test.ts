@@ -151,7 +151,7 @@ describe("a tool of your own in the app", () => {
       });
       later(() => app.destroy());
       expect(make).toHaveBeenCalledTimes(1);
-      expect(observeCalls).toBe(4);
+      expect(observeCalls).toBe(7);
     } finally {
       globalThis.ResizeObserver = RealResizeObserver;
     }

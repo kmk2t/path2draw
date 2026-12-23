@@ -96,7 +96,7 @@ export function isLowAndWide(root: HTMLElement): boolean {
 
 export function watchRoom(root: HTMLElement): () => void {
   if (typeof ResizeObserver === "undefined") return () => {};
-  const fit = () => {
+  const markTheRoom = () => {
     root.toggleAttribute("data-p2d-low", isLowAndWide(root));
     for (const name of COLUMNS) {
       const column = root.querySelector<HTMLElement>(`.p2d-app-${name}`);
@@ -108,7 +108,8 @@ export function watchRoom(root: HTMLElement): () => void {
       );
     }
   };
-  const observer = new ResizeObserver(fit);
+  markTheRoom();
+  const observer = new ResizeObserver(markTheRoom);
   observer.observe(root);
   return () => observer.disconnect();
 }
