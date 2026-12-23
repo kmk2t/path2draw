@@ -58,6 +58,8 @@ With that version `X.Y.Z` (the tag without `v`), open a pull request that change
 
 ## 5. Run the Release
 
+On the commit to release, run `bun run --filter path2draw-demo test:pages:ci` and check that the example page tests pass within the CI budgets. See [browser setup and budgets](../../../CONTRIBUTING.md#the-time-of-the-browser-tests).
+
 Only on `main`, with the bump of step 3:
 
 ```sh
@@ -81,9 +83,9 @@ If Release reports a Pages dispatch failure, the tag and Publish run are already
 
 1. Put the logs of the failed runs side by side and find what they have in common (a wait for a time or a frame, a limit that is too tight, the start of a browser, one browser only).
 2. Look for the same weakness in every test and script, not only in the ones that failed, and fix all of it in one pull request.
-3. Add the label `release:fix` to that pull request (`gh pr edit <number> --add-label release:fix`), so that the full CI runs on it. If you are not allowed to add it, ask the maintainer to. Merge it when the full CI passes, and only then run step 5 again.
+3. Run the example page tests with the CI budgets as in step 5. For a failure that only shows up on CI, have the maintainer run Release on the fix branch with `dry_run=true` to verify the fix. Merge it when the checks pass, and only then run step 5 again.
 
-A failure from a dependency that Dependabot merged (its pull request runs no browser tests) is fixed on `main` by a pull request (fix the code, or pin the dependency back), as [Releasing](../../../CONTRIBUTING.md#releasing) says. Publish that fails keeps its tag: follow [Releasing](../../../CONTRIBUTING.md#releasing) (re-run it, or `gh workflow run publish.yml --ref vX.Y.Z`); do not move or delete the tag.
+A failure from a dependency that Dependabot merged is fixed on `main` by a pull request (fix the code, or pin the dependency back), as [Releasing](../../../CONTRIBUTING.md#releasing) says. Publish that fails keeps its tag: follow [Releasing](../../../CONTRIBUTING.md#releasing) (re-run it, or `gh workflow run publish.yml --ref vX.Y.Z`); do not move or delete the tag.
 
 ## 7. Report
 
