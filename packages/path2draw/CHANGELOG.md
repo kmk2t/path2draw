@@ -12,6 +12,13 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `moveTool({ rotate: false })` leaves it out, as does `frame: false`.
 - `path2draw/ui`: the bar of the selected shapes stays clear of the handle, so above a shape it is 28 pixels higher than before.
 
+### Changed: a drawing open in two tabs stays the same in both
+
+- `path2draw/ui`: with `storageKey`, the app takes in the drawing that another tab saves under the same key: it shows the new shapes and removes those that are gone. Before, the tab that drew last replaced the drawing of the other one. Taking it in is no step of Undo and does not call `onChange`; shapes you changed and that are not saved yet stay.
+- When another tab saves a drawing that cannot be read here, the app goes on with its own and does not write over the saved one.
+- Cancel of `openDrawingAppDialog` puts back what another tab saved while the dialog was open, not the older drawing from when it opened.
+- To draw in two tabs at the same time, use `path2draw/room`.
+
 ### Changed: limits on what a room keeps of the others
 
 - `path2draw/room`: a room keeps at most 64 members, the first ones it hears of. It does not show one more, but still writes their `"edit"` and answers their `"join"`. Once a `"leave"` or `join()` has made room, a member is kept from their next message on.

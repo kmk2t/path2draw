@@ -52,8 +52,8 @@ Types: [`TraceImageOptions`](path2draw-trace.md#traceimageoptions)
 | ------------------------------------------------------ | -------- | ----- |
 | `draw`, `penTool`, `eraserTool`                        | 73 kB    | 28 kB |
 | All seven tools                                        | 98 kB    | 38 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 273 kB   | 94 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 279 kB   | 96 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 274 kB   | 95 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 280 kB   | 96 kB |
 
 <!-- /generated:size-pages -->
 

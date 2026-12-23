@@ -2,6 +2,7 @@ import type { DrawingAppDialogOptions, DrawingAppDialogResult } from "../publicI
 import {
   type DrawingApp,
   element,
+  isAnotherTabsSave,
   mountDrawingApp,
   validateAppOptions,
   withImageSize,
@@ -38,17 +39,27 @@ function activeFocusOf(doc: Document, anchor?: Element): Element | null {
   return active;
 }
 
-function restorerOf(key: string): () => void {
+interface SaveToPutBack {
+  follow(event: Event): void;
+  putBack(): void;
+}
+
+function saveToPutBack(key: string): SaveToPutBack | undefined {
   try {
-    const text = localStorage.getItem(key);
-    return () => {
-      try {
-        if (text === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, text);
-      } catch {}
+    let text = localStorage.getItem(key);
+    return {
+      follow(event) {
+        if (isAnotherTabsSave(event, key)) text = event.newValue;
+      },
+      putBack() {
+        try {
+          if (text === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, text);
+        } catch {}
+      },
     };
   } catch {
-    return () => {};
+    return undefined;
   }
 }
 
@@ -129,7 +140,7 @@ function show(
 
   let app: DrawingApp;
   let settled = false;
-  let restoreSaved: (() => void) | undefined;
+  let saved: SaveToPutBack | undefined;
   const tearDown = () => {
     settled = true;
     for (const stop of stops.splice(0).reverse()) stop();
@@ -141,7 +152,7 @@ function show(
   const finish = (result: DrawingAppDialogResult | null) => {
     if (settled) return;
     tearDown();
-    if (result === null) restoreSaved?.();
+    if (result === null) saved?.putBack();
     resolve(result);
   };
   const fail = (error: unknown) => {
@@ -157,7 +168,8 @@ function show(
     throw error;
   }
   const { drawing } = app;
-  if (appOptions.storageKey !== undefined) restoreSaved = restorerOf(appOptions.storageKey);
+  if (appOptions.storageKey !== undefined) saved = saveToPutBack(appOptions.storageKey);
+  if (saved) listen(window, "storage", saved.follow);
   const first =
     body.querySelector<HTMLElement>(".p2d-toolbar .p2d-radio:checked") ??
     body.querySelector<HTMLElement>(".p2d-app");
