@@ -6,6 +6,10 @@ export const NAME_LIMIT = 24;
 /** The longest color a room keeps: a longer one is no color it can use */
 export const COLOR_LIMIT = 100;
 
+export const PEER_LIMIT = 64;
+const SELECTED_LIMIT = 1000;
+const EDITING_LIMIT = 100;
+
 export interface Peer {
   readonly id: string;
   readonly name: string | undefined;
@@ -30,10 +34,10 @@ export function shortName(name: string | undefined): string | undefined {
 export function peerOf({ id, name, color, cursor, selected, editing }: RoomMember): Peer {
   const short = shortName(name);
   const at = cursor && Object.freeze({ x: cursor.x, y: cursor.y });
-  const ids = Object.freeze([...selected]);
+  const ids = Object.freeze(selected.slice(0, SELECTED_LIMIT));
   const usable = color !== undefined && color.length <= COLOR_LIMIT ? color : undefined;
   const shown: [string, ShapeData | null][] = [];
-  for (const [shapeId, value] of Object.entries(editing ?? {})) {
+  for (const [shapeId, value] of Object.entries(editing ?? {}).slice(0, EDITING_LIMIT)) {
     const shape = value && checkedShape(shapeId, value);
     if (shape !== undefined) shown.push([shapeId, shape]);
   }
