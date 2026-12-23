@@ -6,8 +6,9 @@ Turning a picture into shapes, with `traceImage`: a drawing on paper, a logo, an
 becomes filled outlines or lines in one group.
 
 `traceImage(image)` returns shapes to pass to `drawing.update` of `path2draw` (or of the
-`app.drawing` of `path2draw/ui`). It traces black and white, or up to 16 colors with `colors`. `method` says
-what the picture becomes: filled areas, lines with a width, or a photo in a few colors.
+`app.drawing` of `path2draw/ui`). It traces black and white, or up to 16 colors with `colors`.
+`method` says what the picture becomes: filled areas, lines with a width, or a photo in a few
+colors.
 
 It is an entry of the same package as `path2draw`, so there is nothing more to install, and a
 page that does not import it carries none of it.
@@ -92,15 +93,18 @@ that no seam shows between two colors. Lines are above all filled shapes. Moving
 shape of the group therefore shows that the one below goes on under it. All colors are one group,
 with no group for each color. The transparent parts of an image give no shape, except with
 `"photo"`, which puts them on one color, and its white does (in black and white, white on
-transparency is taken for background). As in black and white, a picture whose border is not one color, such as a drawing
-painted to its edges, is taken for a photo of paper. A color that is only in lines a few pixels
-thin may come out a little paler than it is, or in another color of the picture when it lies
-between two others, and a hard shadow across a photo may give a thin shape along its edge.
+transparency is taken for background). As in black and white, a picture whose border is not one
+color, such as a drawing painted to its edges, is taken for a photo of paper. A color that is
+only in lines a few pixels thin may come out a little paler than it is, or in another color of
+the picture when it lies between two others, and a hard shadow across a photo may give a thin
+shape along its edge.
 
 At most 500 shapes come back, so that the group can be dragged smoothly. When a picture has more
 areas or lines, such as a page full of writing, the smallest ones of a color share one shape. It
 looks the same, but lines that share a shape have one width. No path (`d`) is longer than 60,000
-characters: an area with more detail than that is traced more coarsely. What slows dragging down
+characters: an area with more detail than that is traced more coarsely, and when that is not
+enough, as with a sheet of squared paper, it comes as a few shapes that overlap a little and look
+like one. What slows dragging down
 then is the number of points: trace a page of small writing with a lower `detail`, or show it as
 a picture ([`imageShape`](path2draw.md#imageshape)).
 

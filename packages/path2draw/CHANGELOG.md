@@ -15,6 +15,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/trace`: all areas of one color that `traceImage` gives have the same color value. Before, each had the average of its own pixels, so the areas of one pen differed a little.
 - No shape has a path longer than 60,000 characters: a very detailed one is traced more coarsely, or comes as a few shapes that look like one.
 
+## [0.0.17] - 2026-12-23
+
 ### Fixed: a tab with an old drawing removed the new shapes of another tab
 
 - `path2draw/ui`: with `storageKey`, a page that you come back to with the Back button takes in what another tab saved in the meantime. Before, in Firefox, it still showed the old drawing, and the next line you drew there saved that one: the new shapes were gone in both tabs.
