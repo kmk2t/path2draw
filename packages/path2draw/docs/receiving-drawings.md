@@ -1,0 +1,126 @@
+# Receiving drawings in your own code
+
+Some code takes drawings and does its own thing with them: a server that accepts only the SVG it knows, a bridge that copies the fields of a shape into another store, a converter to another format. A new version of path2draw can put more into a drawing, such as texts, images or groups. It does so with new optional fields, which break no type of yours: without the steps below, your code refuses the new drawings, or drops a part of them without a word.
+
+## What a drawing can contain
+
+Each change of these lists is in the [changelog](../CHANGELOG.md) under **Drawings can contain more**, with the option of the drawing app that stops the screen from making the new thing.
+
+### Fields of a shape
+
+[`ShapeData`](reference/path2draw.md#shapedata):
+
+| Field       | Since             | Written in the SVG as                   | Option of the app that stops it |
+| ----------- | ----------------- | --------------------------------------- | ------------------------------- |
+| `id`        | 0.0.10 or earlier | nothing                                 | none                            |
+| `z`         | 0.0.10 or earlier | the order of the elements               | none                            |
+| `d`         | 0.0.10 or earlier | `d` of a `<path>`                       | none                            |
+| `style`     | 0.0.10 or earlier | the attributes below                    | none                            |
+| `transform` | 0.0.10 or earlier | `transform`                             | none                            |
+| `hidden`    | 0.0.10 or earlier | the shape is left out                   | `layers: false`                 |
+| `locked`    | 0.0.10 or earlier | nothing                                 | `layers: false`                 |
+| `text`      | 0.0.11            | `<text>` with a `<tspan>` for each line | `tools` without `"text"`        |
+| `image`     | 0.0.12            | `<image>`                               | `insertImage: false`            |
+| `groups`    | 0.0.13            | `<g>` around neighboring shapes         | none                            |
+
+[`ShapeText`](reference/path2draw.md#shapetext) is `value`, `size` and `family` (0.0.11), and [`ShapeImage`](reference/path2draw.md#shapeimage) is `src`, `width` and `height` (0.0.12).
+
+The options are those of [`DrawingAppOptions`](reference/path2draw-ui.md#drawingappoptions). They stop what a person can do on the screen, not what code can write: `drawing.update`, `data` and a room take every field.
+
+### Style
+
+[`PathStyle`](reference/path2draw.md#pathstyle), all of it since 0.0.10 or earlier:
+
+| Field            | SVG attribute                               |
+| ---------------- | ------------------------------------------- |
+| `fillStyle`      | `fill` (`fill="none"` on a path without it) |
+| `fillRule`       | `fill-rule`                                 |
+| `strokeStyle`    | `stroke`                                    |
+| `lineWidth`      | `stroke-width`                              |
+| `lineCap`        | `stroke-linecap`                            |
+| `lineJoin`       | `stroke-linejoin`                           |
+| `miterLimit`     | `stroke-miterlimit`                         |
+| `lineDash`       | `stroke-dasharray`                          |
+| `lineDashOffset` | `stroke-dashoffset`                         |
+| `globalAlpha`    | `fill-opacity`, `stroke-opacity`, `opacity` |
+
+### SVG of `toSVG`
+
+| Element   | Attributes                                                                                                                                                                                           | Since             |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `<svg>`   | `xmlns`, `width`, `height`, `viewBox`                                                                                                                                                                | 0.0.10 or earlier |
+| `<rect>`  | the background: `width`, `height`, `fill`, and `x`, `y` (0.0.11) where it does not start at 0, 0                                                                                                     | 0.0.10 or earlier |
+| `<path>`  | `d`, `transform`, `fill`, `fill-rule`, `fill-opacity`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset`, `stroke-opacity` | 0.0.10 or earlier |
+| `<text>`  | `transform`, `fill`, `fill-opacity`, `font-family`, `font-size`, `xml:space`                                                                                                                         | 0.0.11            |
+| `<tspan>` | `x`, `y`                                                                                                                                                                                             | 0.0.11            |
+| `<image>` | `transform`, `href`, `x`, `y`, `width`, `height`, `preserveAspectRatio`, `opacity`                                                                                                                   | 0.0.12            |
+| `<g>`     | none                                                                                                                                                                                                 | 0.0.13            |
+
+## Pin the version
+
+Depend on one exact version (`"path2draw": "X.Y.Z"`, with no `^`), and move to a new one with a change of your own, so that your type check and your tests run before the new version reaches anybody. Copies that share drawings (a page and a server, the members of a room) move together: an older version refuses a field it does not know.
+
+## Tie your lists to the types
+
+Write down what your code does with each field, and let TypeScript check that the list is complete:
+
+```ts
+import type { PathStyle, ShapeData, ShapeImage, ShapeText } from "path2draw";
+
+type Handling = "kept" | "refused";
+
+export const HANDLED = {
+  id: "kept",
+  z: "kept",
+  d: "kept",
+  style: "kept",
+  transform: "kept",
+  hidden: "kept", // left out of the SVG
+  locked: "kept",
+  text: "kept",
+  image: "refused", // the app is mounted with insertImage: false
+  groups: "kept",
+} as const satisfies Record<keyof ShapeData, Handling>;
+
+export const HANDLED_STYLE = {
+  fillStyle: "kept",
+  fillRule: "kept",
+  strokeStyle: "kept",
+  lineWidth: "kept",
+  lineCap: "kept",
+  lineJoin: "kept",
+  miterLimit: "kept",
+  lineDash: "kept",
+  lineDashOffset: "kept",
+  globalAlpha: "kept",
+} as const satisfies Record<keyof PathStyle, Handling>;
+
+export const HANDLED_TEXT = {
+  value: "kept",
+  size: "kept",
+  family: "kept",
+} as const satisfies Record<keyof ShapeText, Handling>;
+
+export const HANDLED_IMAGE = {
+  src: "refused",
+  width: "refused",
+  height: "refused",
+} as const satisfies Record<keyof ShapeImage, Handling>;
+```
+
+When path2draw adds a field, `tsc` fails on the list that misses it. `HANDLED_STYLE` matters as much as the others: a new field of the style can be a new attribute in the SVG.
+
+A list only says what you mean to do. Add a test that runs the code itself (it needs no browser):
+
+- A drawing with every `"kept"` field goes through your code and comes out whole.
+- For every `"refused"` field, the option of the app that stops it is set.
+
+The types do not show a new value of a field (one more font family, say), so read **Drawings can contain more** when you update.
+
+## What happens to a field that is not known
+
+A version that gets a field from a newer one, or from anywhere else, refuses it:
+
+- `room.receive` skips each shape it cannot read, writes the others and returns `false`.
+- `draw` with `data` throws a [`ValidationError`](reference/path2draw.md#validationerror) for the whole drawing, and so does `drawing.update` for its call.
+- The drawing app with `storageKey` starts blank when the saved drawing has such a field, and the next change writes over it. Do not go back to an older version while drawings of a newer one are saved.
