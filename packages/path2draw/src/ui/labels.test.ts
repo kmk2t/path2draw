@@ -128,6 +128,11 @@ describe("labels", () => {
     expect(keys.map((key) => ja[key])).toEqual(["サイズ", "書体", "ゴシック体", "明朝体", "等幅"]);
   });
 
+  it("name the buttons of the size of a text, in both languages", () => {
+    expect([en.smallerText, en.largerText]).toEqual(["Smaller text", "Larger text"]);
+    expect([ja.smallerText, ja.largerText]).toEqual(["文字を小さく", "文字を大きく"]);
+  });
+
   it("name the button that inserts a picture, its failure and a picture in the list, in both languages", () => {
     const keys = ["insertImage", "imageFailed", "image"] as const;
     expect(keys.map((key) => en[key])).toEqual([

@@ -24,6 +24,7 @@ export {
   pathsOf,
 } from "../core/groups.ts";
 export { textBox } from "./text-box.ts";
+export { type SizableField, textSizings } from "./text-sizing.ts";
 
 /**
  * What the modules of this package reach in a drawing besides its public members. No entry of

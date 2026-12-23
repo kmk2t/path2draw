@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeBar } from "./bar-place.ts";
+import { placeBar, placeBesideField } from "./bar-place.ts";
 import type { Edges } from "./clear-room.ts";
 
 const edges = (left: number, top: number, right: number, bottom: number): Edges => ({
@@ -7,6 +7,23 @@ const edges = (left: number, top: number, right: number, bottom: number): Edges 
   top,
   right,
   bottom,
+});
+
+describe("placeBesideField", () => {
+  const room = edges(8, 60, 382, 400);
+  const bar = { width: 150, height: 50 };
+
+  it("is 8px above the field, at its left edge, and in the room at both sides", () => {
+    expect(placeBesideField({ left: 100, top: 200 }, bar, room)).toEqual({ left: 100, top: 142 });
+    expect(placeBesideField({ left: -40, top: 200 }, bar, room).left).toBe(8);
+    expect(placeBesideField({ left: 350, top: 200 }, bar, room).left).toBe(232);
+  });
+
+  it("is at the bottom of the room when there is no room above, or the field is below the room", () => {
+    expect(placeBesideField({ left: 100, top: 118 }, bar, room).top).toBe(60);
+    expect(placeBesideField({ left: 100, top: 117 }, bar, room).top).toBe(350);
+    expect(placeBesideField({ left: 100, top: 900 }, bar, room).top).toBe(350);
+  });
 });
 
 describe("placeBar", () => {
