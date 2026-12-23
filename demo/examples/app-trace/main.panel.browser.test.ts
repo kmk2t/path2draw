@@ -5,7 +5,9 @@ import {
   type ConvertApp,
   convertApp,
   imageData,
+  inDifferentColors,
   stripesTracer,
+  tracer,
 } from "../../testing/convert-mount.ts";
 import { open } from "../../testing/open-in-dialog-helpers.ts";
 import { paperBox } from "../../testing/paper.ts";
@@ -13,12 +15,12 @@ import { axeViolations } from "../../testing/ui.ts";
 import { eventually, laidOut, until } from "../../testing/wait.ts";
 
 const SIZES = [
-  ["a PC", 1280, 800],
-  ["a phone", 390, 844],
-  ["a narrow phone", 320, 640],
-  ["a phone held sideways", 844, 390],
-  ["a small phone held sideways", 568, 320],
-  ["a small dialog", 400, 480],
+  ["a PC", 1280, 800, "32px"],
+  ["a phone", 390, 844, "44px"],
+  ["a narrow phone", 320, 640, "44px"],
+  ["a phone held sideways", 844, 390, "44px"],
+  ["a small phone held sideways", 568, 320, "44px"],
+  ["a small dialog", 400, 480, "32px"],
 ] as const;
 const PAPER = { width: 800, height: 600 };
 
@@ -29,12 +31,21 @@ const overlap = (a: DOMRect, b: DOMRect) =>
 const controls = ({ root }: ConvertApp) =>
   root.querySelector(".p2d-app-controls")!.getBoundingClientRect();
 
+const targets = ({ panel }: ConvertApp) =>
+  [...panel.querySelectorAll<HTMLElement>("input:not([type=radio]), button, .p2d-seg-face")].filter(
+    (part) => part.checkVisibility(),
+  );
+
 function expectAllInside(mounted: ConvertApp) {
   const app = mounted.root.getBoundingClientRect();
   const box = controls(mounted);
   const parts = [
-    ...mounted.panel.querySelectorAll<HTMLElement>("input, button, .p2d-convert-title"),
-  ].map((part) => part.getBoundingClientRect());
+    ...mounted.panel.querySelectorAll<HTMLElement>(
+      "input:not([type=color]), button, .p2d-seg-face, [role=group], .p2d-convert-title",
+    ),
+  ]
+    .filter((part) => part.checkVisibility())
+    .map((part) => part.getBoundingClientRect());
   for (const at of [box, ...parts]) {
     expect(at.width * at.height).toBeGreaterThan(0);
     expect(at.left).toBeGreaterThanOrEqual(app.left - 0.5);
@@ -47,7 +58,36 @@ function expectAllInside(mounted: ConvertApp) {
 }
 
 describe("the place of the panel", () => {
-  for (const [name, width, height] of SIZES) {
+  for (const [name, width, height, target] of SIZES) {
+    it.each(["en", "ja"] as const)(
+      `holds each method and 16 colors beside the paper, on ${name} (%s)`,
+      async (lang) => {
+        const { trace } = tracer(({ method }) =>
+          method === "cutout" ? [imageData("cut")] : inDifferentColors(16),
+        );
+        const mounted = await convertApp({ ...PAPER, lang, trace }, { width, height });
+        const { root, canvas, barButton, isReady, pickMethod } = mounted;
+        root.style.setProperty("--p2d-target", target);
+        await laidOut();
+        barButton(lang === "ja" ? "図形に変換" : undefined)?.click();
+        await until(isReady);
+        for (const method of ["lineart", "photo", "cutout"]) {
+          if (method !== "lineart") await pickMethod(method);
+          await laidOut();
+          await eventually(() =>
+            expect(overlap(controls(mounted), paperBox(canvas)), method).toBe(false),
+          );
+          expectAllInside(mounted);
+          for (const part of targets(mounted)) {
+            const { width, height } = part.getBoundingClientRect();
+            expect(Math.min(width, height), part.outerHTML).toBeGreaterThanOrEqual(
+              Number.parseInt(target, 10),
+            );
+          }
+        }
+      },
+    );
+
     it(`is where the tools were, beside the paper, on ${name}`, async () => {
       const mounted = await convertApp(PAPER, { width, height });
       const { root, canvas, open, cancel } = mounted;
@@ -128,7 +168,7 @@ describe("the place of the panel", () => {
       buttons[0]?.click();
       await until(mounted.isReady);
       await laidOut();
-      for (const part of mounted.panel.querySelectorAll("input, button")) {
+      for (const part of targets(mounted)) {
         const { width, height } = part.getBoundingClientRect();
         expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
       }
@@ -153,16 +193,19 @@ const at = (drawing: ConvertApp["drawing"], x: number, y: number): [number, numb
 
 describe("the keyboard and screen readers", () => {
   it("go from the selected image to the group and move it, without a pointer", async () => {
+    const mounted = await convertApp({});
     const { drawing, canvas, barButton, colors, detail, cancel, convert, isReady, isOpen } =
-      await convertApp({});
+      mounted;
+    const lineart = mounted.methodNamed("lineart");
     barButton()?.focus();
     await userEvent.keyboard("{Enter}");
     expect(isOpen()).toBe(true);
-    expect(document.activeElement).toBe(colors);
+    expect(document.activeElement).toBe(lineart);
     await until(isReady);
-    await userEvent.keyboard("{ArrowRight}");
-    expect(colors.value).toBe("3");
-    for (const next of [detail, cancel, convert, colors]) {
+    await userEvent.keyboard("{Tab}{ArrowLeft}");
+    expect(colors.value).toBe("5");
+    await until(isReady);
+    for (const next of [...mounted.swatches(), detail, cancel, convert, lineart]) {
       await userEvent.keyboard("{Tab}");
       expect(document.activeElement).toBe(next);
     }
@@ -171,7 +214,7 @@ describe("the keyboard and screen readers", () => {
     await until(isReady);
     await userEvent.keyboard("{Enter}");
     expect(isOpen()).toBe(false);
-    expect(drawing.shapes).toHaveLength(3);
+    expect(drawing.shapes).toHaveLength(5);
     expect(document.activeElement).toBe(canvas);
     const left = drawing.selection.bounds?.left as number;
     await userEvent.keyboard("{ArrowRight}");
@@ -209,9 +252,12 @@ describe("the keyboard and screen readers", () => {
     expect(panel.getAttribute("role")).toBe("dialog");
     expect(panel.getAttribute("aria-modal")).toBe("true");
     await expect.element(page.getByRole("dialog", { name: "Convert to shapes" })).toBeVisible();
+    await expect.element(page.getByRole("radiogroup", { name: "Method" })).toBeVisible();
+    await expect.element(page.getByRole("radio", { name: "Line art" })).toBeChecked();
+    await expect.element(page.getByRole("group", { name: "Color" })).toBeVisible();
     await expect.element(page.getByRole("slider", { name: "Colors" })).toBeVisible();
     await expect.element(page.getByRole("slider", { name: "Detail" })).toBeVisible();
-    expect(colors.getAttribute("aria-valuetext")).toBe("Black and white");
+    expect(colors.getAttribute("aria-valuetext")).toBe("6 colors");
     expect(detail.getAttribute("aria-valuetext")).toBe("50%");
     slide(colors, 5);
     slide(detail, 70);

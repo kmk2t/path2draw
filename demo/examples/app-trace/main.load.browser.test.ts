@@ -34,7 +34,7 @@ describe("loading Convert to shapes", () => {
     const { root } = await appWithAnImage({ trace });
     expect(requestsOf(PANEL)).toBe(0);
     convertButtonIn(root)?.click();
-    await until(() => statusIn(root) === "Shapes: 2");
+    await until(() => statusIn(root) === "Shapes: 6");
     expect(calls).toHaveLength(1);
     expect([requestsOf(PANEL), requestsOf(TRACING)]).toEqual([1, 0]);
   });

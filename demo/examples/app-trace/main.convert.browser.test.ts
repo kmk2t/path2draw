@@ -22,6 +22,7 @@ const LINE: ShapeDraft & { id: string } = {
   style: { strokeStyle: "#1f2328", lineWidth: 6 },
 };
 const [BLUE, GREEN] = STRIPES.map(rgb) as [string, string];
+const AT_FIRST = 6;
 const WHITE = "255,255,255";
 
 const transferOf = (file: File) => {
@@ -111,7 +112,7 @@ describe("converting", () => {
       await open();
       convert.click();
       expect(isOpen()).toBe(false);
-      expect(drawing.shapes).toHaveLength(2);
+      expect(drawing.shapes).toHaveLength(AT_FIRST);
       expect(drawing.selection.ids).toEqual(drawing.shapes.map((shape) => shape.id));
       expect(drawing.selection.bounds).toMatchObject({ left: from?.left, top: from?.top });
       expect(new Set(drawing.shapes.map((shape) => shape.groups?.join())).size).toBe(1);
@@ -132,8 +133,12 @@ describe("converting", () => {
     const { drawing, open, colors, detail, slide, isReady, colorAt, status, convert, isOpen } =
       await convertApp();
     await open();
-    expect([colors.value, colors.min, colors.max]).toEqual(["2", "2", "16"]);
+    expect([colors.value, colors.min, colors.max]).toEqual(["6", "2", "16"]);
     expect([detail.value, detail.min, detail.max, detail.step]).toEqual(["50", "0", "100", "10"]);
+    expect(status()).toBe("Shapes: 6");
+    slide(colors, 2);
+    await until(isReady);
+    await frames();
     expect(status()).toBe("Shapes: 2");
     const POINTS = [
       [330, 180],
@@ -304,7 +309,7 @@ describe("stopping", () => {
 
     barButton()?.click();
     await until(() => calls.length === 4);
-    expect(calls[3]).toMatchObject({ colors: 2, detail: 0.5 });
+    expect(calls[3]).toMatchObject({ colors: AT_FIRST, detail: 0.5 });
     app.destroy();
     expect(calls[3]?.signal?.aborted).toBe(true);
     waiting[3]?.(stripes(2, 0.5));
@@ -387,6 +392,6 @@ describe("what happens to the image while the panel is open", () => {
     await until(() => edits().length > 0);
     const got = Object.assign({}, ...edits());
     expect(got.picture).toBeNull();
-    expect(Object.keys(got)).toHaveLength(3);
+    expect(Object.keys(got)).toHaveLength(1 + AT_FIRST);
   });
 });

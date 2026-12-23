@@ -1870,11 +1870,19 @@ export interface Labels {
   readonly convertNotLoaded: string;
   /** The name of the button of the panel that puts the shapes in the place of the image. */
   readonly convert: string;
+  /** The name of the choice of what the image becomes: line art, a cutout or a photo. */
+  readonly traceMethod: string;
+  /** The choice of areas and lines in the colors of the drawing (`"lineart"` of {@link traceImage}). */
+  readonly traceLineart: string;
+  /** The choice of the drawing without the paper, as images (`"cutout"`). */
+  readonly traceCutout: string;
+  /** The choice of areas that cover all of the image (`"photo"`). */
+  readonly tracePhoto: string;
   /** The name of the slider for how many colors the shapes have. */
   readonly traceColors: string;
-  /** What that slider says at 2 colors. */
+  /** Not shown any more: the slider says `colorCount` at 2 colors too. */
   readonly blackAndWhite: string;
-  /** What that slider says at 3 colors and more. `{count}` is how many there are. */
+  /** What that slider says. `{count}` is how many colors there can be. */
   readonly colorCount: string;
   /** The name of the slider for how fine the shapes follow the image. */
   readonly detail: string;
@@ -1882,6 +1890,8 @@ export interface Labels {
   readonly converting: string;
   /** What the panel says once they are made. `{count}` is how many there are. */
   readonly shapeCount: string;
+  /** What the panel says instead when they are images (a cutout). `{count}` is how many there are. */
+  readonly imageCount: string;
   /** What the panel says when the image gives no shape. */
   readonly onlyBackground: string;
   /** The name of the group of download buttons. */
@@ -2628,9 +2638,17 @@ export interface DrawingAppOptions {
    * `trace: traceImage` for example, loads the tracing at the start.
    *
    * While one image alone is selected, however it came into the drawing, the bar beside it has a
-   * **Convert to shapes** button. It opens a panel in the place of the tools, with a slider for the
-   * number of colors (2, black and white, to 16) and one for the detail, and shows the shapes in
-   * the place of the image. That preview is not in the drawing: `toJSON()`, `onChange`, downloads
+   * **Convert to shapes** button. It opens a panel in the place of the tools and shows the shapes in
+   * the place of the image. The panel has the methods **Line art** (the one it opens with),
+   * **Cutout** and **Photo** (`"lineart"`, `"cutout"` and `"photo"` of {@link traceImage}), a slider
+   * for the most colors there can be (2 to 16; 6 for line art and 8 for a photo until it is moved),
+   * the colors that were found, the one that covers most first, and a slider for the detail. A press
+   * on a color changes it in all the shapes that have it, without tracing again. It stays changed at
+   * another detail that finds nearly the same color, and goes back with another method or number
+   * of colors. For a cutout, the panel
+   * has only the methods. It opens with the same settings each time.
+   *
+   * That preview is not in the drawing: `toJSON()`, `onChange`, downloads
    * and the others in a room have the image until **Convert** (or Enter) replaces it with the
    * shapes, as one step of Undo. They are selected, and take over the place, the size, the turn, the
    * opacity, the place in the stack and the groups of the image. **Cancel** (or Escape) changes
@@ -2639,8 +2657,9 @@ export interface DrawingAppOptions {
    * While the panel is open, only zooming and scrolling work. It closes without converting when the
    * image is removed, hidden, locked or no longer selected, and when `disabled`, `tool` or
    * `destroy()` of the app is used. The function gets the image as an `<img>` that has loaded,
-   * `colors`, `detail` from 0 to 1, and a `signal` that stops it when the settings change or the
-   * panel closes. When it gives an empty list or fails, the panel says so and shows the image.
+   * `method`, `colors`, `detail` from 0 to 1, and a `signal` that stops it when the settings change
+   * or the panel closes. When it gives an empty list or fails, the panel says so and shows the
+   * image. When its shapes have more than 16 colors, the panel does not show the colors.
    */
   trace?:
     | boolean
@@ -2951,9 +2970,11 @@ export interface DrawingApp {
  *   Chrome 102, Firefox 112 and Safari 15.5 ignores `inert`), and Escape or the close button gives
  *   the focus back to the button that opened it.
  * - The panel of Convert to shapes (see `trace`) is a dialog named by its title (`role="dialog"`,
- *   `aria-modal`). The focus goes to the slider of the colors and round inside the panel with Tab,
- *   and the bars and the list of shapes are `inert`. The sliders read their values
- *   (`aria-valuetext`: "Black and white", "5 colors", "50%"), and the number of shapes and what went
+ *   `aria-modal`). The focus goes to the method that is picked and round inside the panel with Tab,
+ *   and the bars and the list of shapes are `inert`. The methods are a radio group ("Method"), which
+ *   the arrow keys change. The colors that were found are a group ("Color") of color inputs named
+ *   "Color 1", "Color 2" and so on. The sliders read their values (`aria-valuetext`: "5 colors",
+ *   "50%"), and the number of shapes or images and what went
  *   wrong are read aloud (`role="status"`). Enter converts and Escape cancels, also after a press on
  *   the canvas; the focus then goes to the canvas, or back to the button.
  * - In forced colors (Windows high contrast), the bars and their buttons have borders, the tool that is
