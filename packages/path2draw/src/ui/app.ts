@@ -65,14 +65,20 @@ const LAYERS_ICON = () => createSvgIcon("m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 
 
 let apps = 0;
 
-function readSaved(key: string): DrawingData | undefined {
+function readSaved(key: string): DrawingData | "unreadable" | undefined {
+  let text: string | null;
   try {
-    const text = localStorage.getItem(key);
-    if (text === null) return undefined;
-    const parsed: unknown = JSON.parse(text);
-    return typeof parsed === "object" && parsed !== null ? (parsed as DrawingData) : undefined;
+    text = localStorage.getItem(key);
   } catch {
     return undefined;
+  }
+  if (!text) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed === null) return undefined;
+    return typeof parsed === "object" ? (parsed as DrawingData) : "unreadable";
+  } catch {
+    return "unreadable";
   }
 }
 
@@ -484,15 +490,19 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       });
     };
 
+    let keepsUnreadableSave = false;
     if (options.data !== undefined) {
       drawing = opened(options.data);
     } else if (storageKey !== undefined) {
       const saved = readSaved(storageKey);
-      if (saved !== undefined) {
+      if (saved === "unreadable") {
+        keepsUnreadableSave = true;
+      } else if (saved !== undefined) {
         try {
           drawing = opened(saved);
         } catch (error) {
           if (!isValidationError(error)) throw error;
+          keepsUnreadableSave = true;
         }
       }
     }
@@ -936,20 +946,28 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
     let toldNotSaved = false;
     const isSeen = () => !destroyed && !document.hidden;
+    const tellNotSaved = () => {
+      if (toldNotSaved || !isSeen()) return;
+      toldNotSaved = true;
+      notice?.show(labels.saveFailed);
+    };
     const flushPendingSave = () => {
       if (saveTimer === undefined || storageKey === undefined) return;
       clearTimeout(saveTimer);
       saveTimer = undefined;
+      const empty = mountedDrawing.shapes.length === 0;
       try {
-        if (mountedDrawing.shapes.length === 0) localStorage.removeItem(storageKey);
+        if (keepsUnreadableSave && localStorage.getItem(storageKey) !== null) {
+          if (!empty) tellNotSaved();
+          return;
+        }
+        if (empty) localStorage.removeItem(storageKey);
         else localStorage.setItem(storageKey, JSON.stringify(mountedDrawing));
+        keepsUnreadableSave = false;
         toldNotSaved = false;
       } catch {
         // localStorage throws where the browser blocks it or it is full: the drawing is not kept
-        if (!toldNotSaved && isSeen()) {
-          toldNotSaved = true;
-          notice?.show(labels.saveFailed);
-        }
+        tellNotSaved();
       }
     };
     if (storageKey !== undefined) {
@@ -971,6 +989,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         }),
       );
     }
+    if (keepsUnreadableSave) notice?.show(labels.openFailed);
 
     return {
       drawing: mountedDrawing,

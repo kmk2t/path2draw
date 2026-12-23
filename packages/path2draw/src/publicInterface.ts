@@ -1839,7 +1839,9 @@ export interface Labels {
   readonly insertImageCaption: string;
   /** What the notice under the canvas says when a picture could not be put in (a file that is not a picture, or one the browser cannot decode). */
   readonly imageFailed: string;
-  /** What the notice under the canvas says when the drawing could not be saved under `storageKey` (`localStorage` is full, or the browser blocks it). */
+  /** What the notice under the canvas says at the start when the drawing saved under `storageKey` could not be read. */
+  readonly openFailed: string;
+  /** What the notice under the canvas says when the drawing could not be saved under `storageKey` (`localStorage` is full, the browser blocks it, or a saved drawing that cannot be read is kept there). */
   readonly saveFailed: string;
   /** What the notice under the canvas says when the Save menu or button could not make the file, or `onExport` threw or rejected. */
   readonly saveFileFailed: string;
@@ -2738,9 +2740,9 @@ export interface DrawingAppOptions {
   data?: DrawingData;
   /**
    * Keeps the drawing in `localStorage` under this key: it is saved 300 ms after the last change (at
-   * once when the page is hidden or the app is destroyed), and loaded the next time. A saved
-   * drawing that cannot be read is left out, and the drawing starts blank. A drawing without shapes
-   * removes the key.
+   * once when the page is hidden or the app is destroyed), and loaded the next time. A drawing
+   * without shapes removes the key. When the saved drawing cannot be read, the drawing starts blank,
+   * and the saved one is kept: nothing is saved over it.
    *
    * @remarks
    * A browser keeps about 5 MB of `localStorage` for all the pages of an origin, and one photo in
@@ -2748,6 +2750,12 @@ export interface DrawingAppOptions {
    * the browser blocks `localStorage`), the last one that was saved stays under the key, and a
    * notice under the canvas says so: once, and again only after a save that worked. To keep larger
    * drawings, save what `onChange` gives you somewhere else, and pass it as `data`.
+   *
+   * A saved drawing cannot be read when a newer version of path2draw wrote something this one does
+   * not know, or when the text is not a drawing. A notice says so at the start, and the notice of a
+   * drawing that could not be saved comes after the first change; `onChange` is called as always.
+   * The version that can read the saved drawing opens it again. To give it up, remove the key (copy
+   * the text somewhere else first if you want it): the next change is saved again.
    *
    * In {@link openDrawingAppDialog}, closing without "Done" puts back what was saved when the
    * dialog opened.

@@ -210,6 +210,7 @@ path2draw/ui:Labels.none property readonly: string
 path2draw/ui:Labels.notAColor property readonly: string
 path2draw/ui:Labels.onlyBackground property readonly: string
 path2draw/ui:Labels.opacity property readonly: string
+path2draw/ui:Labels.openFailed property readonly: string
 path2draw/ui:Labels.openPath property readonly: string
 path2draw/ui:Labels.orange property readonly: string
 path2draw/ui:Labels.paint property readonly: string
