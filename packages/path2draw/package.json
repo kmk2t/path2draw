@@ -25,6 +25,7 @@
     "typescript"
   ],
   "license": "MIT",
+  "author": "kmk2t",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/kmk2t/path2draw.git",
@@ -35,6 +36,8 @@
   },
   "homepage": "https://kmk2t.github.io/path2draw/",
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

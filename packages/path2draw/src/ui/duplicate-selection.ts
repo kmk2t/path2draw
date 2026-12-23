@@ -1,5 +1,5 @@
 import type { Drawing } from "../index.ts";
-import { inkBox } from "./drawn.ts";
+import { boxWithoutSharpCorners } from "./drawn.ts";
 import { unitsPerPixelOf } from "./shortcuts.ts";
 
 const STEP_CSS_PX = 16;
@@ -19,7 +19,7 @@ function turnedWhereThePaperEnds(
 }
 
 const selectedAndWhere = ({ selection }: Drawing): string => {
-  const box = inkBox(selection.shapes);
+  const box = boxWithoutSharpCorners(selection.shapes);
   return [selection.ids.join(), box?.x, box?.y].join(" ");
 };
 
@@ -36,7 +36,7 @@ export function selectionDuplicator(drawing: Drawing, canvas: HTMLCanvasElement)
   let lastCopies = "";
   return () => {
     const { ids, shapes } = drawing.selection;
-    const box = inkBox(shapes);
+    const box = boxWithoutSharpCorners(shapes);
     if (!box || drawing.active) return;
     if (selectedAndWhere(drawing) !== lastCopies) run = newRun();
     const step = STEP_CSS_PX * (unitsPerPixelOf(drawing, canvas) || 1);

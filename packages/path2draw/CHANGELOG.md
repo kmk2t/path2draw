@@ -6,6 +6,14 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Fixed: a copy of a thick line past the end of the paper
+
+- `path2draw/ui`: Duplicate turns the other way at the right and bottom of the paper also for a thick line with sharp corners. Before, on a paper shown large, the copy could go on past the end.
+
+### Package
+
+- `package.json` has `main` and `types` (for tools that do not read `exports`) and `author`.
+
 ### Fixed: a drawing or a file that could not be saved, without a word
 
 - `path2draw/ui`: when the drawing cannot be saved under `storageKey` (`localStorage` is full, which a few photos can do, or the browser blocks it), a notice under the canvas says so. Before, nothing did, and the next visit opened an older drawing. The notice comes once, and again only after a save that worked.

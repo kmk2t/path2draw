@@ -136,6 +136,21 @@ describe("the bar of the selected shapes", () => {
     expect(y).toBeGreaterThan(0);
   });
 
+  it.each([
+    ["right", "M690 200H795V300H690Z", -1, 1],
+    ["bottom", "M300 490H400V595H300Z", 1, -1],
+  ])(
+    "turns back at the %s end of the paper for a thick line with sharp corners",
+    (_, d, across, down) => {
+      const t = open([{ id: "s", d, style: FILLED }]);
+      t.drawing.select(["s"]);
+      t.click("Duplicate");
+      const [x, y] = t.places()[1] ?? [0, 0];
+      expect(Math.sign(x)).toBe(across);
+      expect(Math.sign(y)).toBe(down);
+    },
+  );
+
   it("puts the focus on the canvas after Delete", () => {
     const t = open([box]);
     t.press(IN_BOX);
