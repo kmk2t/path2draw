@@ -1862,10 +1862,12 @@ export interface Labels {
   readonly saveFailed: string;
   /** What the notice under the canvas says when the Save menu or button could not make the file, or `onExport` threw or rejected. */
   readonly saveFileFailed: string;
-  /** The name of the button beside a selected image that opens the panel to convert it into shapes, and the title of the panel. The button is there with `trace`. */
+  /** The name of the button beside a selected image that opens the panel to convert it into shapes, and the title of the panel. The button is not there with `trace: false`. */
   readonly convertToShapes: string;
   /** The short word on that button. A word that is not in `convertToShapes` gives way to `convertToShapes`. */
   readonly convertToShapesCaption: string;
+  /** What the notice under the canvas says when the panel or the tracing could not be loaded. The next press of the button tries again. */
+  readonly convertNotLoaded: string;
   /** The name of the button of the panel that puts the shapes in the place of the image. */
   readonly convert: string;
   /** The name of the slider for how many colors the shapes have. */
@@ -2605,18 +2607,26 @@ export interface DrawingAppOptions {
    */
   insertImage?: boolean;
   /**
-   * Converting an image of the drawing into shapes: pass {@link traceImage} of `path2draw/trace`,
-   * or a function of your own that takes the same and gives the same. Without it (the default),
-   * the app has no way to convert an image, and your page does not load the tracing.
+   * Converting an image of the drawing into shapes: true (the default) does it with
+   * {@link traceImage} of `path2draw/trace`, which you do not have to import. false leaves the
+   * button out and loads nothing. Or pass a function of your own that takes the same as
+   * `traceImage` and gives the same.
    *
    * ```ts
-   * import { traceImage } from "path2draw/trace";
    * import { mountDrawingApp } from "path2draw/ui";
    *
-   * mountDrawingApp(element, { trace: traceImage });
+   * mountDrawingApp(element, { trace: false });
    * ```
    *
    * @remarks
+   * The panel and the tracing are files of their own next to the app, which the page loads with
+   * `import()` when the button is pressed for the first time (with a function of your own, only the
+   * panel). When they cannot be loaded, a notice under the canvas says so, and the next press tries
+   * again. A bundler that splits code keeps them apart. When your build puts everything into one
+   * HTML file, turn code splitting off so that they are in it, or pass `trace: false`: otherwise the
+   * button shows and its files are missing. A page that imports `traceImage` itself, for
+   * `trace: traceImage` for example, loads the tracing at the start.
+   *
    * While one image alone is selected, however it came into the drawing, the bar beside it has a
    * **Convert to shapes** button. It opens a panel in the place of the tools, with a slider for the
    * number of colors (2, black and white, to 16) and one for the detail, and shows the shapes in
@@ -2632,7 +2642,9 @@ export interface DrawingAppOptions {
    * `colors`, `detail` from 0 to 1, and a `signal` that stops it when the settings change or the
    * panel closes. When it gives an empty list or fails, the panel says so and shows the image.
    */
-  trace?: (image: CanvasImageSource, options?: TraceImageOptions) => Promise<ShapeDraft[]>;
+  trace?:
+    | boolean
+    | ((image: CanvasImageSource, options?: TraceImageOptions) => Promise<ShapeDraft[]>);
   /**
    * The keys. True (the default) hears them while the focus is in the app; `"window"` hears them
    * on the whole page, for a page that is only the app, but PageUp, PageDown and Home still
@@ -3472,7 +3484,7 @@ export interface DrawingTools {
  * @throws `TypeError` if `drawing` is not a drawing
  */
 export declare function registerDrawingTools(drawing: Drawing): DrawingTools;
-/** The options of {@link traceImage}. */
+/** The options of {@link traceImage}, which a function of your own in `trace` of {@link DrawingAppOptions} gets too. */
 export interface TraceImageOptions {
   /**
    * How many colors to trace, the background included, from 2 to 16. 2 (black and white) by

@@ -69,15 +69,17 @@ describe("the button in the bar of the selected shapes", () => {
     }
   });
 
-  it("is not there without trace", async () => {
-    const { barButton, panel } = await convertApp({ trace: undefined });
+  it("is not there with trace: false", async () => {
+    const { barButton, panel } = await convertApp({ trace: false });
     expect(barButton()).toBeNull();
     expect(panel).toBeNull();
   });
 
-  it("does not take something that is not a function", () => {
+  it("does not take something that is not a boolean or a function", () => {
     const container = frame(400, 300);
-    expect(() => mountDrawingApp(container, { trace: true as never })).toThrow(TypeError);
+    expect(() => mountDrawingApp(container, { trace: "yes" as never })).toThrow(
+      new TypeError("mountDrawingApp: trace must be a boolean or a function"),
+    );
     expect(container.childElementCount).toBe(0);
   });
 

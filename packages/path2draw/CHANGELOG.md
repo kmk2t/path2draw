@@ -6,6 +6,13 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: the app converts images to shapes without an option
+
+- `path2draw/ui`: `mountDrawingApp` and `openDrawingAppDialog` now have **Convert to shapes** by default. **Your app gets a new button without a change of code**: it shows in the bar beside a selected image. Pass `trace: false` to leave it out.
+- The panel and the tracing load when the button is pressed, as separate files next to the app (about 11 kB, gzipped); the app itself does not get larger. When they cannot be loaded, the app says so, and the next press tries again. `Labels` has a new text for it (`convertNotLoaded`).
+- If your build puts everything into one HTML file, turn code splitting off so that they are in it, or pass `trace: false`.
+- `trace: traceImage` works as before, but loads the tracing with the page. Remove it to load the page faster. `trace` also takes `true` and `false`.
+
 ## [0.0.17] - 2026-12-23
 
 ### Fixed: a tab with an old drawing removed the new shapes of another tab

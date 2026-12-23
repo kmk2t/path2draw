@@ -258,6 +258,38 @@
       }
     },
     {
+      "includes": ["src/ui/convert-on-press.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../core/**",
+                      "../canvas/**",
+                      "../pointer/**",
+                      "../room/**",
+                      "../room.ts",
+                      "../agent/**",
+                      "../agent.ts",
+                      "../trace/**",
+                      "path2draw",
+                      "path2draw/*",
+                      "node:*"
+                    ],
+                    "message": "src/ui/convert-on-press.ts uses of the rest of path2draw only the tracing (../trace.ts, with import() so that the app does not load it at the start), the main entry (../index.ts) and the public interface (../publicInterface.ts)"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["src/ui/drawn.ts"],
       "linter": {
         "rules": {
