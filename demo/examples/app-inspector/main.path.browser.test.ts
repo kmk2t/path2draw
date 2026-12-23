@@ -6,7 +6,7 @@ import {
   TYPING_TEST_TIMEOUT_MS,
   typeInto,
 } from "../../testing/app-inspector-fields.ts";
-import { dragOn, mountApp } from "../../testing/app-layers-mount.ts";
+import { dragOn, mountAppWithLayers } from "../../testing/app-layers-mount.ts";
 import { paperInBitmap } from "../../testing/paper.ts";
 import { nodesOf } from "../../testing/path-d.ts";
 import { addShape, idsOf, shapeOf } from "../../testing/shapes.ts";
@@ -300,7 +300,7 @@ describe("points, closing and the edit tool", () => {
   });
 
   it("leaves the edit button out when the app has no edit tool", () => {
-    const { drawing, root } = mountApp({ tools: ["pen"] });
+    const { drawing, root } = mountAppWithLayers({ tools: ["pen"] });
     const path = addShape(drawing, "M10 10L100 100", { strokeStyle: "#000" });
     drawing.select([path]);
     expect(root.querySelector<HTMLElement>(".p2d-edit-points")?.hidden).toBe(true);

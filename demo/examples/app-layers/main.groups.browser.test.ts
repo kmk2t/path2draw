@@ -1,12 +1,12 @@
 import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import { mountApp } from "../../testing/app-layers-mount.ts";
+import { mountAppWithLayers } from "../../testing/app-layers-mount.ts";
 import { idsOf, shapeOf } from "../../testing/shapes.ts";
 import { axeViolations } from "../../testing/ui.ts";
 
 function setup(shapes: Record<string, string[]>, options: DrawingAppOptions = {}) {
-  const parts = mountApp(options);
+  const parts = mountAppWithLayers(options);
   const { drawing, root } = parts;
   Object.entries(shapes).forEach(([id, groups], i) => {
     const x = 40 + i * 12;

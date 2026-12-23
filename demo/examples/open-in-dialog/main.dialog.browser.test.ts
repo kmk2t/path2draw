@@ -11,7 +11,7 @@ import {
   shapes,
   theDialog,
 } from "../../testing/open-in-dialog-helpers.ts";
-import { later } from "../../testing/ui.ts";
+import { later, openLayers } from "../../testing/ui.ts";
 import { eventually } from "../../testing/wait.ts";
 
 beforeEach(resetViewport);
@@ -159,6 +159,7 @@ describe("openDrawingAppDialog", () => {
   it("clears the selection on Escape first, and closes on the next Escape", async () => {
     const { result, dialog, canvas } = await open();
     drawLine(canvas);
+    openLayers(dialog);
     await userEvent.click(dialog.querySelector(".p2d-layer-name") as HTMLElement);
     expect(dialog.querySelector('.p2d-layer-row[aria-current="true"]')).not.toBeNull();
     await userEvent.keyboard("{Escape}");

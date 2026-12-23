@@ -230,7 +230,7 @@ describe("the options of mountDrawingApp", () => {
             lineWidth: 3,
           });
           app.drawing.select([shape]);
-          if (width < 640) toggle().click();
+          toggle().click();
           await frames();
           const side = part(".p2d-app-side")!;
           for (const more of side.querySelectorAll<HTMLDetailsElement>(MORE)) more.open = true;
@@ -290,7 +290,14 @@ describe("the options of mountDrawingApp", () => {
     it("leaves out the top bar when nothing is in it, and the canvas takes the room", () => {
       const all = setup({}, 390, 700);
       const none = setup(
-        { undo: false, clear: false, export: false, layers: false, insertImage: false },
+        {
+          undo: false,
+          clear: false,
+          zoom: false,
+          export: false,
+          layers: false,
+          insertImage: false,
+        },
         390,
         700,
       );
@@ -399,8 +406,8 @@ describe("customLineWidth of mountDrawingApp", () => {
     return { app: mounted, part };
   }
 
-  it("is on by default, in the panel of the colors and the widths, and the button shows the width picked", () => {
-    const { app: mounted, part } = app();
+  it("is on by default, in the panel of the colors and the widths, and the button of the widths alone shows the one picked", () => {
+    const { app: mounted, part } = app({ colors: false });
     const slider = part<HTMLInputElement>(".p2d-paint-panel .p2d-widths input[type=range]")!;
     expect(slider.getAttribute("aria-label")).toBe("Width");
 
@@ -417,13 +424,15 @@ describe("customLineWidth of mountDrawingApp", () => {
     expect(app({ lineWidths: false }).part(".p2d-widths input[type=range]")).toBeNull();
   });
 
-  it("fits the column of the tools when paintPopover: false lays the widths out by them", () => {
+  it("is in the row over the tools when paintPopover: false lays the widths out by them", () => {
     const { part } = app({ paintPopover: false });
-    const tool = part(".p2d-tool-face")!.getBoundingClientRect();
+    const row = part(".p2d-app-controls")!.getBoundingClientRect();
+    const tools = part(".p2d-app-tools")!.getBoundingClientRect();
     const slider = part(".p2d-widths input[type=range]")!.getBoundingClientRect();
     expect(slider.width).toBeGreaterThan(40);
-    expect(slider.left).toBeGreaterThanOrEqual(tool.left - 3);
-    expect(slider.right).toBeLessThanOrEqual(tool.right + 3);
+    expect(slider.left).toBeGreaterThanOrEqual(row.left);
+    expect(slider.right).toBeLessThanOrEqual(row.right);
+    expect(slider.bottom).toBeLessThanOrEqual(tools.top);
   });
 
   it("has the name of the language, and the one of labels", () => {

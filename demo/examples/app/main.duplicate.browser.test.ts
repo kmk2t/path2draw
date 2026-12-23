@@ -15,7 +15,8 @@ import { axeViolations } from "../../testing/ui.ts";
 
 const curve = { id: "a", d: CURVE, style: INK };
 const box = { id: "b", d: "M300 200H400V300H300Z", style: FILLED };
-const inTheCorner = { id: "c", d: "M690 490H790V590H690Z", style: FILLED };
+const TIGHT = { ...FILLED, lineJoin: "round" } as const;
+const inTheCorner = { id: "c", d: "M690 490H790V590H690Z", style: TIGHT };
 const IN_BOX: XY = [350, 250];
 const LOW = { id: "l", d: "M350 500H450V590H350Z", style: FILLED };
 
@@ -128,7 +129,7 @@ describe("the bar of the selected shapes", () => {
   });
 
   it("goes the other way only on the side where the paper ends", () => {
-    const t = open([{ id: "r", d: "M690 200H790V300H690Z", style: FILLED }]);
+    const t = open([{ id: "r", d: "M690 200H790V300H690Z", style: TIGHT }]);
     t.press([740, 250]);
     t.click("Duplicate");
     const [x, y] = t.places()[1] ?? [0, 0];

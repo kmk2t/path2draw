@@ -40,11 +40,11 @@ const shortcutText = (key: string) =>
     .join("+");
 
 /**
- * Adds the tool buttons of the editor to the container: radio buttons that look like buttons,
- * one for each tool, with its icon and its name. Tools with the same `group` (the shapes, the
- * erasers, and the tools that select) share one button, which shows the one picked last, with a ▾
- * button beside it that opens a menu of them. The ▾ button and the menu are named by the group: a
- * key of the labels (`"shapes"`), or the text itself.
+ * Adds the tool buttons of the editor to the container: radio buttons that look like buttons, one
+ * for each tool, with its icon and its name. Tools with the same `group` (the shapes, the erasers,
+ * and the tools that select) share one button, which shows the one picked last, with a ▾ button on
+ * its corner that opens a menu of them. The ▾ button and the menu are named by the group: a key of
+ * the labels (`"shapes"`), or the text itself.
  */
 export function mountToolbar(
   container: HTMLElement,
@@ -80,7 +80,6 @@ export function mountToolbar(
     more.title = text;
     more.setAttribute("aria-label", text);
     more.setAttribute("aria-haspopup", "menu");
-    more.textContent = "▾";
 
     const menu = el("div", "p2d-menu p2d-tool-menu");
     menu.setAttribute("role", "menu");

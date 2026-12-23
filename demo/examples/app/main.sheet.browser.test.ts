@@ -146,10 +146,9 @@ describe("the app", () => {
 
       it("is the column it was beside the canvas: no role, nothing inert, and the focus stays where it was", () => {
         const { root, toggle, side } = setup({}, 1000);
-        expect(side().hasAttribute("role")).toBe(false);
         toggle().focus();
         toggle().click();
-        toggle().click();
+        expect(side().checkVisibility()).toBe(true);
         expect(side().hasAttribute("role")).toBe(false);
         expect(behind(root).some((part) => part.hasAttribute("inert"))).toBe(false);
         expect(document.activeElement).toBe(toggle());
@@ -169,6 +168,7 @@ describe("the app", () => {
 
     it("has no scrim and no close button to see when the column of layers is beside the canvas", () => {
       const { part, toggle } = setup({}, 1000);
+      toggle().click();
       expect(toggle().getAttribute("aria-expanded")).toBe("true");
       expect((part(".p2d-layers-close") as HTMLElement).checkVisibility()).toBe(false);
       expect((part(".p2d-app-scrim") as HTMLElement).checkVisibility()).toBe(false);
@@ -238,8 +238,10 @@ describe("the app", () => {
       expect(without.part(".p2d-inspector")).toBeNull();
     });
 
-    it("on a wide app, the button closes and opens the column of layers, and Escape leaves it open", () => {
+    it("on a wide app, the button opens and closes the column of layers, and Escape leaves it open", () => {
       const { toggle, side } = setup({}, 1000);
+      toggle().click();
+      expect(side().checkVisibility()).toBe(true);
       toggle().click();
       expect(side().checkVisibility()).toBe(false);
       toggle().click();

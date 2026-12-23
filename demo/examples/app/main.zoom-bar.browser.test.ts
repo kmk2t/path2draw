@@ -1,79 +1,117 @@
 import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
+import { server, userEvent } from "vitest/browser";
 import { frames, setup } from "../../testing/app-main-mount.ts";
 import { paperBox } from "../../testing/paper.ts";
+import { eventually } from "../../testing/wait.ts";
 
-const overlap = (a: DOMRect, b: DOMRect) =>
-  Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
-  Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+const PAPER: DrawingAppOptions = { width: 1280, height: 960 };
 
-const SKETCH: DrawingAppOptions = {
-  width: 1280,
-  height: 960,
-  scrollBeyond: { width: 1280, height: 960 },
-  layers: false,
-  export: false,
-};
+const SIZES = [
+  ["a wide app", 1280, 800],
+  ["a phone", 390, 844],
+  ["a low and wide room", 844, 390],
+] as const;
 
-async function open(options: DrawingAppOptions, width: number, height: number) {
+async function open(options: DrawingAppOptions = PAPER, width = 1280, height = 800) {
   const mounted = setup(options, width, height);
   await frames();
-  const bar = mounted.part(".p2d-zoom")!;
-  const stage = mounted.part(".p2d-app-stage")!;
-  return { ...mounted, bar, stage };
+  const { part } = mounted;
+  const level = part(".p2d-zoom-level") as HTMLButtonElement;
+  const panel = part(".p2d-zoom-panel") as HTMLElement;
+  const stage = part(".p2d-app-stage") as HTMLElement;
+  const isOpen = () => panel.matches(":popover-open");
+  const names = () => [...panel.querySelectorAll("button")].map((b) => b.ariaLabel);
+  const press = async () => {
+    await userEvent.click(level);
+    await eventually(() => expect(panel.contains(document.activeElement)).toBe(true));
+  };
+  return { ...mounted, level, panel, stage, isOpen, names, press };
 }
 
-describe("the zoom bar and the paper at 100%", () => {
-  for (const [name, options] of [
-    ["a paper of 1280 × 960", SKETCH],
-    ["a paper of 1280 × 960 with the layers open", { ...SKETCH, layers: true }],
-    ["a paper of 1200 × 800", { width: 1200, height: 800 }],
-    ["a paper of 1200 × 800 with the layers closed", { width: 1200, height: 800, layers: false }],
-  ] as const) {
-    it(`does not cover ${name} in a room of 1280 × 800`, async () => {
-      const { canvas, bar } = await open(options, 1280, 800);
-      expect(overlap(bar.getBoundingClientRect(), paperBox(canvas))).toBe(false);
+describe("the zoom of the app", () => {
+  for (const [name, width, height] of SIZES) {
+    it(`is one button beside the canvas, not over it, and the paper gets the whole room, in ${name}`, async () => {
+      const { root, canvas, level, panel, stage } = await open(PAPER, width, height);
+      expect(level.textContent).toBe("100%");
+      expect(panel.checkVisibility()).toBe(false);
+      const room = stage.getBoundingClientRect();
+      const at = level.getBoundingClientRect();
+      const beside = at.bottom <= room.top || at.left >= room.right;
+      expect(beside).toBe(true);
+      expect(stage.querySelector(".p2d-zoom")).toBeNull();
+      expect(root.querySelectorAll(".p2d-zoom")).toHaveLength(1);
+      expect(canvas.getBoundingClientRect().height).toBeCloseTo(room.height, 0);
+      const paper = paperBox(canvas);
+      const fills =
+        Math.abs(paper.width - room.width) < 2 || Math.abs(paper.height - room.height) < 2;
+      expect(fills).toBe(true);
+    });
+
+    it(`opens its buttons on a press, inside the screen, in ${name}`, async () => {
+      const { level, panel, isOpen, names, press } = await open(PAPER, width, height);
+      expect(level.getAttribute("aria-expanded")).toBe("false");
+      expect(level.getAttribute("aria-label")).toBe("Zoom 100%");
+      await press();
+      expect(isOpen()).toBe(true);
+      expect(level.getAttribute("aria-expanded")).toBe("true");
+      expect(panel.getAttribute("aria-label")).toBe("Zoom");
+      expect(names()).toEqual(["Zoom out", "Back to 100%", "Zoom in"]);
+      const at = panel.getBoundingClientRect();
+      expect(at.left).toBeGreaterThanOrEqual(0);
+      expect(at.top).toBeGreaterThanOrEqual(0);
+      expect(at.right).toBeLessThanOrEqual(width);
+      expect(at.bottom).toBeLessThanOrEqual(height);
     });
   }
 
-  it("stays 8px from the bottom and right of the room, not of the paper", async () => {
-    const { bar, stage } = await open(SKETCH, 1280, 800);
-    const b = bar.getBoundingClientRect();
-    const r = stage.getBoundingClientRect();
-    expect(Math.abs(r.bottom - b.bottom - 8)).toBeLessThanOrEqual(1);
-    expect(Math.abs(r.right - b.right - 8)).toBeLessThanOrEqual(1);
+  it("has a button that shows everything on a canvas without edges", async () => {
+    const { names } = await open({});
+    expect(names()).toEqual(["Zoom out", "Back to 100%", "Zoom in", "Show everything"]);
   });
 
-  it("is under the paper, which is shown whole in the room above it", async () => {
-    const { canvas, bar, stage } = await open(SKETCH, 1280, 800);
-    const paper = paperBox(canvas);
-    const room = stage.getBoundingClientRect();
-    expect(bar.getBoundingClientRect().top).toBeGreaterThanOrEqual(paper.bottom);
-    expect(paper.top).toBeGreaterThanOrEqual(room.top - 0.5);
-    expect(paper.left).toBeGreaterThanOrEqual(room.left - 0.5);
-    expect(paper.right).toBeLessThanOrEqual(room.right + 0.5);
+  it("zooms in, out and back, and stays open while its buttons are pressed", async () => {
+    const { app, level, isOpen, button, press } = await open();
+    await press();
+    await userEvent.click(button("Zoom in") as HTMLButtonElement);
+    await userEvent.click(button("Zoom in") as HTMLButtonElement);
+    expect(app.drawing.view.zoom).toBe(1.5625);
+    expect(level.textContent).toBe("156%");
+    await userEvent.click(button("Zoom out") as HTMLButtonElement);
+    expect(app.drawing.view.zoom).toBe(1.25);
+    await userEvent.click(button("Back to 100%") as HTMLButtonElement);
+    expect(app.drawing.view.zoom).toBe(1);
+    expect(level.textContent).toBe("100%");
+    expect(isOpen()).toBe(true);
   });
 
-  for (const [name, options, width, height] of [
-    ["where the margin holds the bar already", { width: 1200, height: 800 }, 1280, 800],
-    ["of a paper that fills the room", {}, 1280, 800],
-    ["of a narrow room, where the bar is at the top", SKETCH, 390, 844],
-  ] as const) {
-    it(`takes no room from the paper ${name}`, async () => {
-      const { canvas, stage } = await open(options, width, height);
-      expect(canvas.getBoundingClientRect().height).toBeCloseTo(
-        stage.getBoundingClientRect().height,
-        1,
-      );
-    });
-  }
-
-  it("is clear of the paper again when the view is put back after zooming", async () => {
-    const { app, canvas, bar } = await open(SKETCH, 1280, 800);
-    app.drawing.changeCanvas({ zoom: 2 });
-    await frames();
-    app.drawing.changeCanvas({ reset: true });
-    await frames();
-    expect(overlap(bar.getBoundingClientRect(), paperBox(canvas))).toBe(false);
+  it("closes on Escape, and gives the focus back to its button", async () => {
+    const { level, isOpen, press } = await open();
+    await press();
+    await userEvent.keyboard("{Escape}");
+    expect(isOpen()).toBe(false);
+    expect(level.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(level);
   });
+
+  it("closes on a press outside, and gives the focus back to its button", async () => {
+    const { stage, level, isOpen, press } = await open();
+    await press();
+    await userEvent.click(stage, { position: { x: 5, y: 300 } });
+    await eventually(() => expect(isOpen()).toBe(false));
+    await eventually(() => expect(document.activeElement).toBe(level));
+  });
+
+  // A press on a control does not focus it in Safari
+  it.skipIf(server.browser === "webkit")(
+    "leaves the focus on what a press outside put it on",
+    async () => {
+      const { isOpen, press, part } = await open();
+      await press();
+      await userEvent.click(part(".p2d-tool[data-tool=line]") as HTMLElement);
+      await eventually(() => expect(isOpen()).toBe(false));
+      await frames();
+      expect(document.activeElement).toBe(part(".p2d-toolbar input[value=line]"));
+    },
+  );
 });

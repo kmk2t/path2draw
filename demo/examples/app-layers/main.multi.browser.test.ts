@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import { mountApp } from "../../testing/app-layers-mount.ts";
+import { mountAppWithLayers } from "../../testing/app-layers-mount.ts";
 import { addShape, idsOf, shapeOf } from "../../testing/shapes.ts";
 
 type Keys = { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean };
 
 function setup(shapes = 6) {
-  const parts = mountApp();
+  const parts = mountAppWithLayers();
   const { drawing, root } = parts;
   for (let i = 0; i < shapes; i++) {
     addShape(drawing, `M${40 + i * 8} 40Q${70 + i * 8} 40 ${100 + i * 8} 120`, {

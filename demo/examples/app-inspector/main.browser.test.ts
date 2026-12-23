@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { errorOf, fire, setup, typeInto } from "../../testing/app-inspector-fields.ts";
-import { mountApp } from "../../testing/app-layers-mount.ts";
+import { mountAppWithLayers } from "../../testing/app-layers-mount.ts";
 import { openPage } from "../../testing/page.ts";
 import { addShape, shapeOf } from "../../testing/shapes.ts";
+import { openLayers } from "../../testing/ui.ts";
 import html from "./index.html?raw";
 
 describe("the details of the selected shape", () => {
@@ -271,7 +272,7 @@ describe("the details of the selected shape", () => {
   });
 
   it("is left out with inspector: false", () => {
-    const { drawing, root } = mountApp({ inspector: false });
+    const { drawing, root } = mountAppWithLayers({ inspector: false });
     drawing.select([addShape(drawing, "M10 10L100 100", { strokeStyle: "#000" })]);
     expect(root.querySelector(".p2d-inspector")).toBeNull();
     expect(root.querySelector(".p2d-layers")).not.toBeNull();
@@ -385,6 +386,7 @@ describe("the page app-inspector", () => {
   it("shows the details of the shape it selects, and a color typed there recolors the shape", async () => {
     openPage(html);
     await import("./main.ts");
+    openLayers(document);
     const inspector = document.querySelector<HTMLFieldSetElement>(
       ".p2d-inspector",
     ) as HTMLFieldSetElement;

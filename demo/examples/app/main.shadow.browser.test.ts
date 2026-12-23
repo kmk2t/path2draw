@@ -2,7 +2,7 @@ import { mountDrawingApp } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { addShape } from "../../testing/shapes.ts";
-import { later } from "../../testing/ui.ts";
+import { later, openLayers } from "../../testing/ui.ts";
 
 describe("Shadow DOM focus and keyboard handling", () => {
   function setupShadowApp() {
@@ -19,6 +19,7 @@ describe("Shadow DOM focus and keyboard handling", () => {
       host.remove();
     });
     const root = shadow.querySelector<HTMLElement>(".p2d-app")!;
+    openLayers(root);
     const canvas = shadow.querySelector<HTMLCanvasElement>(".p2d-app-canvas")!;
     canvas.setPointerCapture = () => {};
     return { host, shadow, container, app, root, canvas };
