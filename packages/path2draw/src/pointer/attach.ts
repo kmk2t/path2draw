@@ -247,22 +247,17 @@ function checkFlag(member: string, value: unknown): boolean | undefined {
   return value;
 }
 
-function sameStyle(a: Style, b: Style): boolean {
-  const aKeys = Object.keys(a).filter((k) => a[k as keyof Style] !== undefined);
-  const bKeys = Object.keys(b).filter((k) => b[k as keyof Style] !== undefined);
-  return (
-    aKeys.length === bKeys.length &&
-    aKeys.every((k) => JSON.stringify(a[k as keyof Style]) === JSON.stringify(b[k as keyof Style]))
-  );
+function sameProps<T extends Style | ShapeText | ShapeImage>(a?: T, b?: T): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const keys = Object.keys({ ...a, ...b }) as (keyof T)[];
+  return keys.every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
 }
 
 function textOf(value: unknown, member: string): ShapeText {
   if (!isObj(value)) throw new TypeError(`${member}.text: pass an object: { value, size, family }`);
   return { ...value } as unknown as ShapeText;
 }
-
-const sameText = (a: ShapeText | undefined, b: ShapeText | undefined): boolean =>
-  a === b || (!!a && !!b && a.value === b.value && a.size === b.size && a.family === b.family);
 
 function imageOf(value: unknown, member: string): ShapeImage {
   if (!isObj(value)) {
@@ -271,21 +266,18 @@ function imageOf(value: unknown, member: string): ShapeImage {
   return { ...value } as unknown as ShapeImage;
 }
 
-const sameImage = (a: ShapeImage | undefined, b: ShapeImage | undefined): boolean =>
-  a === b || (!!a && !!b && a.src === b.src && a.width === b.width && a.height === b.height);
-
 function sameShape(a: PathShape, b: Shape): boolean {
   return (
     b.type === "path" &&
     a.d === b.d &&
-    sameText(a.text, b.text) &&
-    sameImage(a.image, b.image) &&
+    sameProps(a.text, b.text) &&
+    sameProps(a.image, b.image) &&
     JSON.stringify(a.groups) === JSON.stringify(b.groups) &&
     a.z === b.z &&
     !a.hidden === !b.hidden &&
     !a.locked === !b.locked &&
     (a.transform ?? IDENTITY).every((n, i) => n === (b.transform ?? IDENTITY)[i]) &&
-    sameStyle(a.style, b.style)
+    sameProps(a.style, b.style)
   );
 }
 
@@ -1623,7 +1615,7 @@ export function attachDrawingToStore(
     env: envSharedByEveryDragAndOverlay,
     patchesOf,
     destroyed: () => destroyed,
-    imageSource: (image) => images.get(image),
+    images,
     insetStart(inset) {
       startInset = inset;
       placeViewAfterCanvasOrFitChanged();

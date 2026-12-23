@@ -47,6 +47,22 @@ export function drawnBounds(shape: Shape): Bounds | null {
   return box;
 }
 
+export const BLUR_REACH_IN_SIGMAS = 3;
+
+export function boundsWithEffects(shape: Shape): Bounds | null {
+  const box = drawnBounds(shape);
+  const { shadow, blur } = resolveStyle(shape.style);
+  if (!box || !(shadow || blur)) return box;
+  const { x, y, blur: shadowBlur } = shadow ?? { x: 0, y: 0, blur: 0 };
+  const reach = BLUR_REACH_IN_SIGMAS * Math.hypot(blur, shadowBlur / 2);
+  return {
+    x: box.x + Math.min(x, 0) - reach,
+    y: box.y + Math.min(y, 0) - reach,
+    width: box.width + Math.abs(x) + 2 * reach,
+    height: box.height + Math.abs(y) + 2 * reach,
+  };
+}
+
 /**
  * The part of the drawing its exports show, in drawing units: the sheet; on an infinite canvas,
  * the box around what is drawn of the shapes that are not hidden, with 16 units on each side,
@@ -63,7 +79,7 @@ export function exportBox(scene: Scene): Bounds {
   let bottom = Number.NEGATIVE_INFINITY;
   for (const shape of Object.values(scene.shapes)) {
     const { fill, stroke } = resolveStyle(shape.style);
-    const box = !shape.hidden && (fill || stroke || imageOf(shape)) && drawnBounds(shape);
+    const box = !shape.hidden && (fill || stroke || imageOf(shape)) && boundsWithEffects(shape);
     if (!box) continue;
     left = Math.min(left, box.x);
     top = Math.min(top, box.y);

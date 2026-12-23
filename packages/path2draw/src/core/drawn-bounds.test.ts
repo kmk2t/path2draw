@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawnBounds, overlaps } from "./drawn-bounds.ts";
+import { boundsWithEffects, drawnBounds, overlaps } from "./drawn-bounds.ts";
 import type { PathShape, StrokeShape } from "./types.ts";
 
 const path = (d: string, rest: Partial<PathShape> = {}): PathShape => ({
@@ -135,5 +135,33 @@ describe("overlaps", () => {
     expect(overlaps(box, { x: 10, y: 0, width: 5, height: 9 })).toBe(false);
     expect(overlaps(box, { x: 0, y: 10, width: 9, height: 5 })).toBe(false);
     expect(overlaps(box, { x: 10, y: 21, width: 5, height: 5 })).toBe(false);
+  });
+});
+
+describe("boundsWithEffects", () => {
+  const plain = path("M0 0H10V10H0Z");
+  const withStyle = (style: PathShape["style"]) =>
+    path("M0 0H10V10H0Z", { style: { fillStyle: "#000", ...style } });
+
+  it("is the drawn box of a shape without effects, also with a shadow that is not drawn", () => {
+    expect(boundsWithEffects(plain)).toEqual(drawnBounds(plain));
+    expect(boundsWithEffects(withStyle({ shadowBlur: 9, shadowOffsetX: 9 }))).toEqual(
+      drawnBounds(plain),
+    );
+    expect(boundsWithEffects(withStyle({ shadowColor: "#000" }))).toEqual(drawnBounds(plain));
+  });
+
+  it("takes in the shadow on its side", () => {
+    const style = { shadowColor: "#000", shadowOffsetX: 5, shadowOffsetY: -7 };
+    expect(boundsWithEffects(withStyle(style))).toEqual({ x: 0, y: -7, width: 15, height: 17 });
+  });
+
+  it("reaches three standard deviations out for a blur, and leaves drawnBounds as it is", () => {
+    const blurred = withStyle({ blur: 2 });
+    expect(boundsWithEffects(blurred)).toEqual({ x: -6, y: -6, width: 22, height: 22 });
+    expect(boundsWithEffects(withStyle({ shadowColor: "#000", shadowBlur: 4 }))).toEqual(
+      boundsWithEffects(blurred),
+    );
+    expect(drawnBounds(blurred)).toEqual(drawnBounds(plain));
   });
 });

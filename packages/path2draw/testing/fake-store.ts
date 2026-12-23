@@ -15,6 +15,11 @@ export interface Style {
   lineDash?: readonly number[];
   lineDashOffset?: number;
   globalAlpha?: number;
+  shadowColor?: string;
+  shadowBlur?: number;
+  shadowOffsetX?: number;
+  shadowOffsetY?: number;
+  blur?: number;
 }
 
 export type Matrix = [number, number, number, number, number, number];

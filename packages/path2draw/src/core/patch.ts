@@ -49,6 +49,6 @@ export function applyPatches(scene: Scene, patches: readonly Patch[]): Scene {
 }
 
 /** Shapes ordered from bottom (drawn first) to top. */
-export function sortedShapes(scene: Scene): Shape[] {
+export function sortedShapes(scene: Pick<Scene, "shapes">): Shape[] {
   return Object.values(scene.shapes).sort(compareZ);
 }

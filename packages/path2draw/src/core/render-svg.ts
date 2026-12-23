@@ -1,11 +1,12 @@
+import { colorMatrices } from "./color-matrices.ts";
 import { formatNumber } from "./commands.ts";
-import { exportBox } from "./drawn-bounds.ts";
+import { boundsWithEffects, exportBox } from "./drawn-bounds.ts";
 import { groupsOf, pathsOf } from "./groups.ts";
 import { imageOf } from "./image.ts";
 import { IDENTITY } from "./matrix.ts";
 import { sortedShapes } from "./patch.ts";
 import { strokeToPathData } from "./stroke.ts";
-import { resolveStyle } from "./style.ts";
+import { type ResolvedStyle, resolveStyle } from "./style.ts";
 import { baselineOf, textLines } from "./text.ts";
 import type { Scene, Shape } from "./types.ts";
 
@@ -32,10 +33,34 @@ export function shapeD(shape: Shape): string {
   return shape.type === "path" ? shape.d : strokeToPathData(shape);
 }
 
+function effectsOf(
+  shape: Shape,
+  { shadow, blur }: ResolvedStyle,
+  n: (v: number) => string,
+): string {
+  const image = imageOf(shape);
+  const box = boundsWithEffects(shape);
+  const soften = (deviation: number) =>
+    deviation ? `<feGaussianBlur stdDeviation="${n(deviation)}"/>` : "";
+  let steps = "";
+  for (const matrix of image ? colorMatrices(image) : []) {
+    steps += `<feColorMatrix values="${matrix.map((v) => formatNumber(v, 6)).join(" ")} 0 0 0 1 0"/>`;
+  }
+  steps += soften(blur);
+  if (shadow) {
+    steps += `<feOffset result="a"/>${soften(shadow.blur / 2)}<feOffset dx="${n(shadow.x)}" dy="${n(shadow.y)}" result="b"/><feFlood flood-color="${escapeXml(shadow.color)}"/><feComposite in2="b" operator="in" result="c"/><feComposite in="a" in2="c"/>`;
+  }
+  if (!steps || !box) return "";
+  // The font of another device can be wider
+  const room = shape.type === "path" && shape.text ? box.width : 0;
+  return `<filter id="p2d-${shape.id}" filterUnits="userSpaceOnUse" x="${n(box.x - room)}" y="${n(box.y)}" width="${n(box.width + 2 * room)}" height="${n(box.height)}" color-interpolation-filters="sRGB">${steps}</filter>`;
+}
+
 /**
  * Renders `scene` to an SVG string (no DOM needed; within the SVG 1.1 feature set). The result is meant to look the same as canvas (`drawScene`):
  * - `globalAlpha` becomes `fill-opacity` / `stroke-opacity` (canvas applies it to fill and stroke separately; `opacity` would change how overlaps look)
  * - Neighboring shapes of a group are in a `<g>` without attributes; a group that another shape lies between is several
+ * - The shadow, the blur and the image colors are one `<filter>` for the shape; its id is made of the id of the shape
  * - Stroke values are always written out (the default `miterLimit` is 10 in canvas and 4 in SVG)
  */
 export function renderToSVG(scene: Scene, options: RenderToSVGOptions = {}): string {
@@ -64,30 +89,24 @@ export function renderToSVG(scene: Scene, options: RenderToSVGOptions = {}): str
     body += "</g>".repeat(open.length - kept) + "<g>".repeat(paths.length - kept);
     open = paths;
   };
-  for (const shape of shapes) {
-    const { fill, stroke, alpha } = resolveStyle(shape.style);
+  const elementOf = (shape: Shape, { fill, stroke, alpha }: ResolvedStyle): string => {
     const text = shape.type === "path" && shape.text;
     const image = imageOf(shape);
-    if (shape.hidden || (!image && !fill && (text || !stroke))) continue;
-    goInto(pathsOf(shape).filter((path) => (groups.get(path)?.length ?? 0) > 1));
     const transform = shape.transform?.some((v, i) => v !== IDENTITY[i])
       ? ` transform="matrix(${shape.transform.map(n).join(" ")})"`
       : "";
     if (image) {
-      body += `<image${transform} href="${escapeXml(image.src)}" x="0" y="0" width="${n(image.width)}" height="${n(image.height)}" preserveAspectRatio="none"`;
-      body += alpha === 1 ? "/>" : ` opacity="${n(alpha)}"/>`;
-      continue;
+      return `<image${transform} href="${escapeXml(image.src)}" x="0" y="0" width="${n(image.width)}" height="${n(image.height)}" preserveAspectRatio="none"${alpha === 1 ? "" : ` opacity="${n(alpha)}"`}/>`;
     }
     if (text && fill) {
       const { size } = text;
-      body += `<text${transform} fill="${escapeXml(fill.color)}"`;
-      if (alpha !== 1) body += ` fill-opacity="${n(alpha)}"`;
-      body += ` font-family="${text.family}" font-size="${n(size)}" xml:space="preserve">`;
+      let element = `<text${transform} fill="${escapeXml(fill.color)}"`;
+      if (alpha !== 1) element += ` fill-opacity="${n(alpha)}"`;
+      element += ` font-family="${text.family}" font-size="${n(size)}" xml:space="preserve">`;
       textLines(text.value).forEach((line, i) => {
-        body += `<tspan x="0" y="${n(baselineOf(i, size))}">${escapeXml(line)}</tspan>`;
+        element += `<tspan x="0" y="${n(baselineOf(i, size))}">${escapeXml(line)}</tspan>`;
       });
-      body += "</text>";
-      continue;
+      return `${element}</text>`;
     }
     let attrs = `d="${escapeXml(shapeD(shape))}"${transform}`;
     if (fill) {
@@ -106,7 +125,19 @@ export function renderToSVG(scene: Scene, options: RenderToSVGOptions = {}): str
       }
       if (alpha !== 1) attrs += ` stroke-opacity="${n(alpha)}"`;
     }
-    body += `<path ${attrs}/>`;
+    return `<path ${attrs}/>`;
+  };
+  for (const shape of shapes) {
+    const style = resolveStyle(shape.style);
+    const { fill, stroke } = style;
+    const text = shape.type === "path" && shape.text;
+    if (shape.hidden || (!imageOf(shape) && !fill && (text || !stroke))) continue;
+    goInto(pathsOf(shape).filter((path) => (groups.get(path)?.length ?? 0) > 1));
+    const effects = effectsOf(shape, style, n);
+    // Around the shape, so that the transform of the shape does not turn or stretch its effects
+    body += effects
+      ? `${effects}<g filter="url(#p2d-${shape.id})">${elementOf(shape, style)}</g>`
+      : elementOf(shape, style);
   }
   goInto([]);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${n(box.x)} ${n(box.y)} ${w} ${h}">${body}</svg>`;

@@ -18,6 +18,11 @@ export interface Style {
   lineDash?: readonly number[];
   lineDashOffset?: number;
   globalAlpha?: number;
+  shadowColor?: string;
+  shadowBlur?: number;
+  shadowOffsetX?: number;
+  shadowOffsetY?: number;
+  blur?: number;
 }
 
 export interface ShapeBase {
@@ -42,6 +47,10 @@ export interface ShapeImage {
   src: string;
   width: number;
   height: number;
+  grayscale?: number;
+  sepia?: number;
+  brightness?: number;
+  contrast?: number;
 }
 
 /** The source of truth is SVG path data (`d`). */

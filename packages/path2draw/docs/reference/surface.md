@@ -396,6 +396,7 @@ path2draw:MoveToolOptions.resize property?: boolean
 path2draw:MoveToolOptions.rotate property?: boolean
 path2draw:MoveToolOptions.tolerance property?: number | ((event: PointerEvent) => number)
 path2draw:PathStyle interface
+path2draw:PathStyle.blur property?: number
 path2draw:PathStyle.fillRule property?: "nonzero" | "evenodd"
 path2draw:PathStyle.fillStyle property?: string
 path2draw:PathStyle.globalAlpha property?: number
@@ -405,6 +406,10 @@ path2draw:PathStyle.lineDashOffset property?: number
 path2draw:PathStyle.lineJoin property?: "bevel" | "round" | "miter"
 path2draw:PathStyle.lineWidth property?: number
 path2draw:PathStyle.miterLimit property?: number
+path2draw:PathStyle.shadowBlur property?: number
+path2draw:PathStyle.shadowColor property?: string
+path2draw:PathStyle.shadowOffsetX property?: number
+path2draw:PathStyle.shadowOffsetY property?: number
 path2draw:PathStyle.strokeStyle property?: string
 path2draw:PenToolOptions interface
 path2draw:PenToolOptions.lineWidth property?: number
@@ -426,7 +431,11 @@ path2draw:ShapeDraft interface
 path2draw:ShapeDraft.d property readonly: string | ((path: CanvasPath) => void)
 path2draw:ShapeDraft[extends] extends: ShapeProps
 path2draw:ShapeImage interface
+path2draw:ShapeImage.brightness property readonly?: number
+path2draw:ShapeImage.contrast property readonly?: number
+path2draw:ShapeImage.grayscale property readonly?: number
 path2draw:ShapeImage.height property readonly: number
+path2draw:ShapeImage.sepia property readonly?: number
 path2draw:ShapeImage.src property readonly: string
 path2draw:ShapeImage.width property readonly: number
 path2draw:ShapeProps interface

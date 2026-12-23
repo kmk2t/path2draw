@@ -190,3 +190,40 @@ describe("createImageStore", () => {
     await expect(store.ready(sceneOf(imageShape("a", imageOf("AAAA"))))).resolves.toBeUndefined();
   });
 });
+
+describe("an image with adjusted colors", () => {
+  let made = 0;
+  beforeEach(() => {
+    made = 0;
+    vi.stubGlobal(
+      "OffscreenCanvas",
+      class {
+        constructor() {
+          made++;
+        }
+        getContext() {
+          return {
+            drawImage() {},
+            getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+            putImageData() {},
+          };
+        }
+      },
+    );
+  });
+
+  it("is another picture than the file, made once for as long as the image is not changed", async () => {
+    const store = createImageStore();
+    const gray = { ...imageOf("AAAA"), grayscale: 1 };
+    store.get(gray);
+    await FakeImage.made[0]?.finish();
+    const picture = store.get(gray);
+    expect(picture).toBeInstanceOf(OffscreenCanvas);
+    store.use(sceneOf(imageShape("a", gray)));
+    expect(store.get(gray)).toBe(picture);
+    expect(made).toBe(1);
+    expect(store.get({ ...gray, grayscale: 0.5 })).not.toBe(picture);
+    expect(store.get(imageOf("AAAA"))).toBe(FakeImage.made[0]);
+    expect(FakeImage.made).toHaveLength(1);
+  });
+});

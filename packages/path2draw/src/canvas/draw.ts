@@ -1,5 +1,5 @@
 import type { Bounds } from "../core/bounds.ts";
-import { drawnBounds, overlaps } from "../core/drawn-bounds.ts";
+import { BLUR_REACH_IN_SIGMAS, boundsWithEffects, overlaps } from "../core/drawn-bounds.ts";
 import { imageOf } from "../core/image.ts";
 import { IDENTITY } from "../core/matrix.ts";
 import { sortedShapes } from "../core/patch.ts";
@@ -9,6 +9,7 @@ import { baselineOf, textLines } from "../core/text.ts";
 import { tracePath } from "../core/trace-path.ts";
 import type { Scene, Shape, ShapeText } from "../core/types.ts";
 import type { ImageStore } from "./images.ts";
+import { createSurface, type Surface } from "./surface.ts";
 
 export interface DrawSceneOptions {
   /** Storage for each shape's Path2D. The Path2D of the same shape (the same object) is not rebuilt (used only when `Path2D` is available) */
@@ -61,7 +62,7 @@ export function clearScene(
 }
 
 interface DrawShapesOptions extends DrawSceneOptions {
-  /** In drawing units. The shapes whose drawn box (`drawnBounds`) is outside of it are not drawn */
+  /** In drawing units. The shapes whose drawn box (`boundsWithEffects`) is outside of it are not drawn */
   view?: Bounds;
 }
 
@@ -75,63 +76,124 @@ export function fillTextLines(ctx: Context, { value, size, family }: Readonly<Sh
   });
 }
 
-// paintShapes (room/paint.ts) draws the shapes others are editing the same way: change both together
-export function drawShapes(ctx: Context, scene: Scene, options: DrawShapesOptions = {}): void {
+const layers: Surface[] = [];
+
+const MAX_LAYER_SIGMA_PX = 2;
+
+/**
+ * Paints on a layer, blurs it by `blur` drawing units, and draws it on `ctx` in one go, so that all
+ * that `paint` draws in `box` has one shadow. The blur is copies of the layer laid over each other,
+ * first along x and then along y: Safari has no `filter` of the context.
+ */
+function paintOnLayer(ctx: Context, box: Bounds, blur: number, paint: (to: Context) => void): void {
+  const { a, d, e, f } = ctx.getTransform();
+  const sigma = blur * a;
+  const scale = Math.min(1, MAX_LAYER_SIGMA_PX / sigma);
+  const visibleSpan = (start: number, size: number, canvasSize: number, offset: number) => {
+    const reach = Math.abs(offset) + BLUR_REACH_IN_SIGMAS * (ctx.shadowBlur / 2 + sigma);
+    const from = Math.floor(Math.max(start, -reach));
+    return [from, Math.ceil(Math.min(start + size, canvasSize + reach)) - from] as const;
+  };
+  const [x, width] = visibleSpan(box.x * a + e, box.width * a, ctx.canvas.width, ctx.shadowOffsetX);
+  const [y, height] = visibleSpan(
+    box.y * d + f,
+    box.height * d,
+    ctx.canvas.height,
+    ctx.shadowOffsetY,
+  );
+  if (width <= 0 || height <= 0) return;
+  // Two canvases kept for all drawings; a new size clears them
+  const layer = (index: number): Surface => {
+    layers[index] ??= createSurface(1, 1);
+    const kept = layers[index] as Surface;
+    kept.canvas.width = Math.ceil(width * scale);
+    kept.canvas.height = Math.ceil(height * scale);
+    return kept;
+  };
+  let { canvas, ctx: to } = layer(0);
+  to.setTransform(a * scale, 0, 0, d * scale, (e - x) * scale, (f - y) * scale);
+  paint(to);
+  for (const axis of sigma ? [1, 0] : []) {
+    const sharp = canvas;
+    ({ canvas, ctx: to } = layer(axis));
+    to.globalCompositeOperation = "lighter";
+    for (let k = -6; k <= 6; k++) {
+      const by = (k * sigma * scale) / 2;
+      to.globalAlpha = Math.exp((k * k) / -8) / 5;
+      to.drawImage(sharp, axis * by, (1 - axis) * by);
+    }
+  }
+  ctx.setTransform(1 / scale, 0, 0, 1 / scale, x, y);
+  ctx.drawImage(canvas, 0, 0);
+}
+
+export function drawShapes(
+  ctx: Context,
+  scene: Pick<Scene, "shapes">,
+  options: DrawShapesOptions = {},
+): void {
   const { cache, view, images } = options;
   const hasPath2D = typeof globalThis.Path2D === "function";
   for (const shape of sortedShapes(scene)) {
-    const { fill, stroke, alpha } = resolveStyle(shape.style);
+    const { fill, stroke, alpha, shadow, blur } = resolveStyle(shape.style);
     const text = shape.type === "path" && shape.text;
     const image = imageOf(shape);
     if (shape.hidden || (!image && !fill && (text || !stroke))) continue;
-    const drawn = view && drawnBounds(shape);
-    if (view && drawn && !overlaps(drawn, view)) continue;
-    if (image) {
-      const element = images?.get(image);
-      if (!element) continue;
-      ctx.save();
-      ctx.transform(...(shape.transform ?? IDENTITY));
-      ctx.globalAlpha = alpha;
-      ctx.drawImage(element, 0, 0, image.width, image.height);
-      ctx.restore();
-      continue;
-    }
+    const box = boundsWithEffects(shape);
+    if (view && box && !overlaps(box, view)) continue;
+    const picture = image && images?.get(image);
+    if (image && !picture) continue;
     let path: Path2D | undefined;
-    if (hasPath2D && !text) {
+    if (hasPath2D && !text && !image) {
       path = cache?.get(shape);
       if (!path) {
         path = shapePath(shape);
         cache?.set(shape, path);
       }
     }
+    const paint = (to: Context): void => {
+      to.transform(...(shape.transform ?? IDENTITY));
+      to.globalAlpha = alpha;
+      if (image && picture) {
+        to.drawImage(picture, 0, 0, image.width, image.height);
+        return;
+      }
+      if (fill) {
+        to.fillStyle = fill.color;
+        if (text) fillTextLines(to, text);
+        else if (path) to.fill(path, fill.rule);
+        else {
+          traceShape(to, shape);
+          to.fill(fill.rule);
+        }
+      }
+      if (stroke && !text) {
+        to.strokeStyle = stroke.color;
+        to.lineWidth = stroke.width;
+        to.lineCap = stroke.cap;
+        to.lineJoin = stroke.join;
+        to.miterLimit = stroke.miterLimit;
+        to.setLineDash([...stroke.dash]);
+        to.lineDashOffset = stroke.dashOffset;
+        if (path) to.stroke(path);
+        else {
+          traceShape(to, shape);
+          to.stroke();
+        }
+      }
+    };
     ctx.save();
-    ctx.transform(...(shape.transform ?? IDENTITY));
-    ctx.globalAlpha = alpha;
-    if (text && fill) {
-      ctx.fillStyle = fill.color;
-      fillTextLines(ctx, text);
-    } else if (fill) {
-      ctx.fillStyle = fill.color;
-      if (path) ctx.fill(path, fill.rule);
-      else {
-        traceShape(ctx, shape);
-        ctx.fill(fill.rule);
-      }
+    if (shadow) {
+      // In pixels: the canvas does not transform a shadow
+      const { a, d } = ctx.getTransform();
+      ctx.shadowColor = shadow.color;
+      ctx.shadowBlur = shadow.blur * a;
+      ctx.shadowOffsetX = shadow.x * a;
+      ctx.shadowOffsetY = shadow.y * d;
     }
-    if (stroke && !text) {
-      ctx.strokeStyle = stroke.color;
-      ctx.lineWidth = stroke.width;
-      ctx.lineCap = stroke.cap;
-      ctx.lineJoin = stroke.join;
-      ctx.miterLimit = stroke.miterLimit;
-      ctx.setLineDash([...stroke.dash]);
-      ctx.lineDashOffset = stroke.dashOffset;
-      if (path) ctx.stroke(path);
-      else {
-        traceShape(ctx, shape);
-        ctx.stroke();
-      }
-    }
+    const twoShadows = shadow && fill && stroke && !text && !image;
+    if (box && (blur || twoShadows)) paintOnLayer(ctx, box, blur, paint);
+    else paint(ctx);
     ctx.restore();
   }
 }

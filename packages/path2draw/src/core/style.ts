@@ -15,6 +15,9 @@ export interface ResolvedStyle {
     dashOffset: number;
   } | null;
   alpha: number;
+  /** Only with a `shadowColor`, and not when it is sharp and right behind the shape (the canvas draws none then) */
+  shadow: { color: string; blur: number; x: number; y: number } | null;
+  blur: number;
 }
 
 /**
@@ -22,6 +25,7 @@ export interface ResolvedStyle {
  * `miterLimit` is 10 in canvas and 4 in SVG, so the value is always written out for SVG).
  */
 export function resolveStyle(style: Style): ResolvedStyle {
+  const { shadowColor: color, shadowBlur = 0, shadowOffsetX: x = 0, shadowOffsetY: y = 0 } = style;
   return {
     fill:
       style.fillStyle === undefined
@@ -40,5 +44,8 @@ export function resolveStyle(style: Style): ResolvedStyle {
             dashOffset: style.lineDashOffset ?? 0,
           },
     alpha: style.globalAlpha ?? 1,
+    shadow:
+      color !== undefined && (shadowBlur || x || y) ? { color, blur: shadowBlur, x, y } : null,
+    blur: style.blur ?? 0,
   };
 }

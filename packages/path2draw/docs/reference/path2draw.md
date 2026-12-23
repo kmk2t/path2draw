@@ -91,7 +91,7 @@ import { … } from "path2draw";
 function draw(canvas: HTMLCanvasElement, options?: DrawOptions): Drawing;
 ```
 
-**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [custom-tool](https://kmk2t.github.io/path2draw/examples/custom-tool/) ([source](../../../../demo/examples/custom-tool/main.ts)), [edit](https://kmk2t.github.io/path2draw/examples/edit/) ([source](../../../../demo/examples/edit/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [groups](https://kmk2t.github.io/path2draw/examples/groups/) ([source](../../../../demo/examples/groups/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [trace](https://kmk2t.github.io/path2draw/examples/trace/) ([source](../../../../demo/examples/trace/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [custom-tool](https://kmk2t.github.io/path2draw/examples/custom-tool/) ([source](../../../../demo/examples/custom-tool/main.ts)), [edit](https://kmk2t.github.io/path2draw/examples/edit/) ([source](../../../../demo/examples/edit/main.ts)), [effects](https://kmk2t.github.io/path2draw/examples/effects/) ([source](../../../../demo/examples/effects/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [groups](https://kmk2t.github.io/path2draw/examples/groups/) ([source](../../../../demo/examples/groups/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [trace](https://kmk2t.github.io/path2draw/examples/trace/) ([source](../../../../demo/examples/trace/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Makes `canvas` a drawing surface: it shows the drawing and runs `options.tool` on pointer input.
 It returns the [`Drawing`](#drawing), the object with everything else.
@@ -304,7 +304,7 @@ from [`shapeTool`](#shapetool), a polyline, or a Bézier curve you added):
 function imageShape(source: Blob | CanvasImageSource, drawing: Drawing): Promise<ShapeDraft>;
 ```
 
-**Examples:** [app-trace](https://kmk2t.github.io/path2draw/examples/app-trace/) ([source](../../../../demo/examples/app-trace/main.ts)), [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts))
+**Examples:** [app-trace](https://kmk2t.github.io/path2draw/examples/app-trace/) ([source](../../../../demo/examples/app-trace/main.ts)), [effects](https://kmk2t.github.io/path2draw/examples/effects/) ([source](../../../../demo/examples/effects/main.ts)), [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts))
 
 Makes an image shape ([`ShapeImage`](#shapeimage)) of a picture, to add to a drawing: as large as fits
 in the drawing, in the middle of it, with its box as `d`.
@@ -394,7 +394,7 @@ starts, with round ends.
 function moveTool(options?: MoveToolOptions): Tool;
 ```
 
-**Examples:** [groups](https://kmk2t.github.io/path2draw/examples/groups/) ([source](../../../../demo/examples/groups/main.ts)), [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts)), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [trace](https://kmk2t.github.io/path2draw/examples/trace/) ([source](../../../../demo/examples/trace/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+**Examples:** [effects](https://kmk2t.github.io/path2draw/examples/effects/) ([source](../../../../demo/examples/effects/main.ts)), [groups](https://kmk2t.github.io/path2draw/examples/groups/) ([source](../../../../demo/examples/groups/main.ts)), [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts)), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [trace](https://kmk2t.github.io/path2draw/examples/trace/) ([source](../../../../demo/examples/trace/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Selects the topmost shape under the pointer, or the group it is in, and moves it; with several
 shapes selected, it moves, resizes and rotates them together. A move is one undo step, written on
@@ -1273,12 +1273,14 @@ toSVG(options?: ToSVGOptions): string;
 
 The drawing as an SVG string.
 
-It does not need a DOM, so it is the same on any page. A hidden shape is not in it. An SVG
+It does not need a DOM, so it is the same on any page. A hidden shape is not in it. The
+shadow, the blur and the adjusted colors of a shape are a `<filter>` (SVG 1.1), whose id is
+`p2d-` and the id of the shape. An SVG
 cannot be loaded back into a drawing: to edit a drawing again later, save it with
 [`Drawing.toJSON`](#drawingtojson).
 
 A sheet is exported at its size. An infinite canvas is exported as what is drawn: the box
-around the shapes that are not hidden, as they are drawn (line widths included), with 16
+around the shapes that are not hidden, as they are drawn (line widths, shadows and blurs included), with 16
 drawing units more on each side, rounded out to whole units. That box is the `viewBox` (its origin can be negative), and
 the background fills it. With no shapes, it is 1 × 1 unit at `(0, 0)`. [`Drawing.toBlob`](#drawingtoblob)
 gives the same part.
@@ -1746,6 +1748,14 @@ what `setLineDash` takes, `fillRule` what `fill` takes).
 
 A shape with neither `fillStyle` nor `strokeStyle` draws nothing and cannot be hit.
 
+A shape has one shadow, of all that is drawn of it (the fill, the line, the words or the
+picture). The shadow and the blur are in drawing units, whatever the `transform` of the shape: a
+shape that is turned or made larger keeps its shadow in the same direction and at the same
+distance. A shadow with no `shadowBlur` and no offset is right behind the shape, and is not
+drawn. A blurred shape throws a blurred shadow. Neither changes where the shape is hit: it is
+hit as it is without them. They are on the canvas, in [`Drawing.toBlob`](#drawingtoblob) and in
+[`Drawing.toSVG`](#drawingtosvg) alike.
+
 [`Drawing.update`](#drawingupdate) and [`Drawing.preview`](#drawingpreview) take an object literal
 without this type. Name the type when you keep a style in a variable, because TypeScript widens
 `lineCap: "round"` to `string`, and those methods reject it: `const style: PathStyle = { lineCap:
@@ -1753,6 +1763,7 @@ without this type. Name the type when you keep a style in a variable, because Ty
 
 | Member | Type | |
 | --- | --- | --- |
+| `blur?` | `number` | How soft the shape itself is, in drawing units, 0 or more, as the length of `blur()` in CSS. Default 0, a sharp shape |
 | `fillRule?` | `"nonzero" \| "evenodd"` | Which parts count as inside when filling. Default `"nonzero"` |
 | `fillStyle?` | `string` | The fill color (a CSS color). Without it the shape is not filled |
 | `globalAlpha?` | `number` | Opacity, from 0 to 1. Default 1 |
@@ -1762,6 +1773,10 @@ without this type. Name the type when you keep a style in a variable, because Ty
 | `lineJoin?` | `"bevel" \| "round" \| "miter"` | The shape of the corners. Default `"miter"` |
 | `lineWidth?` | `number` | The line width, in drawing units. Default 1 |
 | `miterLimit?` | `number` | How far a `"miter"` corner may extend before it is cut off. Default 10 |
+| `shadowBlur?` | `number` | How soft the edge of the shadow is, in drawing units, 0 or more. Default 0, a sharp edge |
+| `shadowColor?` | `string` | The color of the shadow (a CSS color, with its opacity). Without it the shape has no shadow |
+| `shadowOffsetX?` | `number` | How far to the right the shadow is, in drawing units; negative for the left. Default 0 |
+| `shadowOffsetY?` | `number` | How far down the shadow is, in drawing units; negative for up. Default 0 |
 | `strokeStyle?` | `string` | The line color (a CSS color). Without it the outline is not drawn |
 
 ### `PenToolOptions`
@@ -1854,9 +1869,17 @@ that cannot be decoded is left out, and the export goes on). The erasers remove 
 whole. A large picture makes the saved drawing large: it is in `toJSON()` once as text, about a
 third larger than the file.
 
+`grayscale`, `sepia`, `brightness` and `contrast` adjust its colors, in this order, as the
+filter functions of CSS with the same names do. `src` stays as it is, so leaving them out
+brings the colors back.
+
 | Member | Type | |
 | --- | --- | --- |
+| `brightness?` | `number` | How bright the picture is, 0 or more: 0 is black, 1 (the default) is unchanged, 2 is twice as bright |
+| `contrast?` | `number` | How much contrast the picture has, 0 or more: 0 is an even gray, 1 (the default) is unchanged |
+| `grayscale?` | `number` | How gray the picture is, from 0 (its own colors, the default) to 1 (only grays) |
 | `height` | `number` | The height of the box the picture is stretched to, in the units of the shape; a finite number greater than 0 |
+| `sepia?` | `number` | How brown the picture is, as an old photo, from 0 (its own colors, the default) to 1 |
 | `src` | `string` | A base64 `data:` URL of a PNG, JPEG, WebP or GIF picture |
 | `width` | `number` | The width of the box the picture is stretched to, in the units of the shape; a finite number greater than 0 |
 
@@ -1875,7 +1898,7 @@ write than the one a [`ShapeData`](#shapedata) has.
 | `d?` | `string \| ((path: CanvasPath) => void)` | New path data, before `transform` (the shape keeps its transform unless the item gives one too). Or a function that draws on the `CanvasPath` it is given (`moveTo`, `arc`, `bezierCurveTo`, …), called once: the shape gets the path data of what it drew. Not a `Path2D` |
 | `groups?` | `readonly string[]` | The groups the shape is in, the outermost first, in place of those it has; `[]` takes it out of all. At most 32 ids, none twice, each 1 to 64 letters, digits, `_` or `-`. [`Drawing.group`](#drawinggroup) and [`Drawing.ungroup`](#drawingungroup) write it for you. [`Drawing.preview`](#drawingpreview) does not use it |
 | `hidden?` | `boolean` | Hide (`true`) or show (`false`) the shape |
-| `image?` | `ShapeImage` | The picture of an image shape, all three properties: they replace the image the shape has. Give its box as `d` with it, when its size changes ([`ShapeImage`](#shapeimage)) |
+| `image?` | `ShapeImage` | The picture of an image shape, with all its properties: they replace the image the shape has, so `{ ...shape.image, grayscale: 1 }` changes one of them. Give its box as `d` with it, when its size changes ([`ShapeImage`](#shapeimage)) |
 | `locked?` | `boolean` | Lock (`true`) or unlock (`false`) the shape |
 | `style?` | `PathStyle` | Laid over the current style: the properties named are replaced, the others stay, and one set to `undefined` is removed |
 | `text?` | `ShapeText` | The words of a text shape, all three properties: they replace the text the shape has. Give its box as `d` with it, when the words or the size change ([`ShapeText`](#shapetext)) |
