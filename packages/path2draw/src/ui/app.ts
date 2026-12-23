@@ -33,11 +33,11 @@ import { injectStyle } from "./inject-style.ts";
 import { bindImageInput, mountInsertImage } from "./insert-image.ts";
 import { mountLayers } from "./layers.ts";
 import { isLowAndWide, layOut, type Slot, watchRoom } from "./layout.ts";
-import { mountPaintButton } from "./paint.ts";
-import { mountPalette } from "./palette.ts";
-import { activeElementOf } from "./popup.ts";
+import { mountMoreStyles, mountPaintButton } from "./paint.ts";
+import { mountPalette, type Palette } from "./palette.ts";
+import { activeElementOf, isShown } from "./popup.ts";
 import { mountScrollBar, type ScrollBar } from "./scroll-bar.ts";
-import { mountSelectionBar } from "./selection-bar.ts";
+import { mountSelectionBar, type SelectionBar } from "./selection-bar.ts";
 import { bindShortcuts, takesText } from "./shortcuts.ts";
 import css from "./style.css?inline";
 import { createSvgIcon } from "./svg.ts";
@@ -542,8 +542,12 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     canvas.setAttribute("aria-label", labels.drawing);
     hint.textContent = labels.drawHere;
 
+    let selectionBar: SelectionBar | undefined;
+    const placeSelectionBar = () => selectionBar?.place();
     const floating =
-      infinite && paintPopover ? floatOver(root, stage, canvas, editorDrawing) : undefined;
+      infinite && paintPopover
+        ? floatOver(root, stage, canvas, editorDrawing, placeSelectionBar)
+        : undefined;
     if (floating) stops.push(floating.destroy);
     const room = () => floating?.room() ?? wholeCanvas(canvas.getBoundingClientRect());
 
@@ -581,11 +585,13 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         return { element: toggle, destroy: () => toggle.remove() };
       },
       toolbar: (box) => mountToolbar(box, mountedEditor),
-      palette: (box) =>
-        mountPalette(paintBox(box), mountedEditor, {
+      palette: (box) => {
+        palette = mountPalette(paintBox(box), mountedEditor, {
           custom: options.customColor ?? true,
           fill: true,
-        }),
+        });
+        return palette;
+      },
       widths: (box) =>
         mountWidths(paintBox(box), mountedEditor, { custom: options.customLineWidth ?? true }),
       layers: (box) =>
@@ -595,6 +601,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
           customColor: options.customColor,
         }),
     };
+    let palette: Palette | undefined;
     let paint: ReturnType<typeof mountPaintButton> | undefined;
     const paintBox = (box: HTMLElement) => {
       if (!paintPopover) return box;
@@ -613,7 +620,13 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     if (paint) parts.push(paint);
     const duplicate = selectionDuplicator(editorDrawing, canvas);
     if (tools.some((tool) => tool.selects)) {
-      parts.push(mountSelectionBar(stage, mountedEditor, canvas, duplicate));
+      selectionBar = mountSelectionBar(stage, mountedEditor, canvas, {
+        duplicate,
+        uncoveredCanvas: room,
+        notice: notice?.element,
+        colors: paint && palette && { paint, palette },
+      });
+      parts.push(selectionBar);
     }
     const keys = shortcuts === false ? null : shortcuts === "window" ? window : root;
 
@@ -647,10 +660,27 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         floating?.sync();
       };
       const closeButton = () => side.querySelector<HTMLElement>(".p2d-layers-close");
+      let cameFrom: { readonly button: HTMLElement; readonly wasOpen: boolean } | undefined;
       closeSheet = () => {
-        setOpen(false);
-        toggle.focus();
+        const { button, wasOpen } = cameFrom ?? { button: toggle, wasOpen: false };
+        cameFrom = undefined;
+        if (!wasOpen) setOpen(false);
+        (isShown(button) ? button : toggle).focus();
       };
+      const openDetails = (button: HTMLElement) => {
+        cameFrom = { button, wasOpen: !side.hidden };
+        if (side.hidden) setOpen(true);
+        const details = side.querySelector<HTMLElement>(".p2d-inspector");
+        if (details) details.tabIndex = -1;
+        details?.focus();
+      };
+      if (paint && options.inspector !== false) {
+        parts.push(mountMoreStyles(paint, mountedEditor, openDetails));
+      }
+      listen(side, "focusout", (event) => {
+        const to = event instanceof FocusEvent && event.relatedTarget;
+        if (to instanceof Node && !side.contains(to)) cameFrom = undefined;
+      });
       const followWidth = () => {
         const now =
           canLayOutWide && root.clientWidth >= layout.layersBesideFrom && !isLowAndWide(root);
@@ -663,6 +693,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       observer.observe(root);
       stops.push(() => observer.disconnect());
       listen(toggle, "click", () => {
+        cameFrom = undefined;
         setOpen(toggle.getAttribute("aria-expanded") !== "true");
         if (!wide && !side.hidden) closeButton()?.focus();
       });
@@ -684,7 +715,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       scrim.onclick = closeSheet;
       listen(root, "keydown", (event) => {
         if (!(event instanceof KeyboardEvent)) return;
-        if (event.key !== "Escape" || event.defaultPrevented || wide || side.hidden) return;
+        if (event.key !== "Escape" || event.defaultPrevented || side.hidden) return;
+        if (wide && !cameFrom) return;
         const inside =
           event.target instanceof Node && (side.contains(event.target) || event.target === toggle);
         if (!inside) return;
@@ -782,6 +814,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         followPaper();
       }
       for (const bar of scrollBars) bar.sync();
+      placeSelectionBar();
       mountedDrawing.redraw();
     };
     stops.push(
@@ -804,6 +837,11 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     if (!infinite && scrollBeyond)
       scrollBars.push(mountScrollBar(stage, canvas, mountedEditor, "x", null));
     parts.push(...scrollBars);
+    stops.push(
+      mountedDrawing.onChange((change) => {
+        if (change.view) placeSelectionBar();
+      }),
+    );
     const observer = new ResizeObserver(followRoom);
     observer.observe(stage);
     stops.push(() => observer.disconnect());

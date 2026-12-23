@@ -27,7 +27,6 @@ const barOf = (root: HTMLElement) => {
   return {
     bar,
     shows: () => !!bar?.checkVisibility(),
-    side: () => bar?.dataset.side,
     button,
     click: (name: string) => button(name).click(),
   };
@@ -51,7 +50,7 @@ const overlap = (a: DOMRect, b: DOMRect) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 describe("the bar of the selected shapes", () => {
-  it("shows while a shape is selected, with Add, Duplicate and Delete", () => {
+  it("shows while a shape is selected, with Color, Duplicate, Delete and Select more", () => {
     const t = open([curve]);
     expect(t.shows()).toBe(false);
     t.press(MIDDLE_OF_CURVE);
@@ -60,7 +59,7 @@ describe("the bar of the selected shapes", () => {
     expect(t.bar?.getAttribute("aria-label")).toBe("Selected shapes");
     expect(
       [...(t.bar?.querySelectorAll("button:not([hidden])") ?? [])].map((b) => b.textContent),
-    ).toEqual(["Select more", "Duplicate", "Delete"]);
+    ).toEqual(["Color", "Duplicate", "Delete", "Select more"]);
     t.press(NOWHERE);
     expect(t.shows()).toBe(false);
   });
@@ -171,16 +170,17 @@ describe("the bar of the selected shapes", () => {
     expect(t.shows()).toBe(true);
   });
 
-  it("goes to the top when the selection would be under it, and only when a press ends", () => {
-    const t = open([box, LOW]);
+  it("goes with the shape, above it or below it", () => {
+    const t = open([box]);
+    const top = () => (t.bar as HTMLElement).getBoundingClientRect().top;
     t.press(IN_BOX);
-    expect(t.side()).toBe("bottom");
-    t.drawing.update([{ id: "b", transform: [1, 0, 0, 1, 50, 290] }]);
-    expect(t.side()).toBe("bottom");
-    t.press([400, 550]);
-    expect(t.side()).toBe("top");
-    t.drag([400, 550], [400, 300]);
-    expect(t.side()).toBe("bottom");
+    const above = top();
+    t.drag(IN_BOX, [350, 350]);
+    expect(top()).toBeGreaterThan(above);
+    t.drag([350, 350], [350, 60]);
+    const paper = t.root.querySelector(".p2d-app-paper")!.getBoundingClientRect();
+    const underTheShape = paper.top + (110 * paper.height) / t.drawing.height;
+    expect(top()).toBeGreaterThan(underTheShape);
   });
 
   it.each([
@@ -193,12 +193,11 @@ describe("the bar of the selected shapes", () => {
       const { root, drawing } = mountApp({ tool: "select", lang }, width, height);
       if (width < 640) root.style.setProperty("--p2d-target", "44px");
       drawing.update([box, LOW]);
-      const { bar, shows, side } = barOf(root);
+      const { bar, shows } = barOf(root);
       const zoom = root.querySelector(".p2d-zoom") as HTMLElement;
       const stage = root.querySelector(".p2d-app-stage") as HTMLElement;
-      drawing.select(["l"]);
-      const sides = [side()];
-      for (const _ of [0, 1]) {
+      for (const id of ["l", "b"]) {
+        drawing.select([id]);
         expect(shows()).toBe(true);
         const at = (bar as HTMLElement).getBoundingClientRect();
         const room = stage.getBoundingClientRect();
@@ -215,10 +214,7 @@ describe("the bar of the selected shapes", () => {
           expect(b.width).toBeGreaterThanOrEqual(target);
           expect(b.height).toBeLessThan(target + 8);
         }
-        (bar as HTMLElement).dataset.side = side() === "top" ? "bottom" : "top";
-        sides.push(side());
       }
-      expect(new Set(sides).size).toBe(2);
     }
   });
 

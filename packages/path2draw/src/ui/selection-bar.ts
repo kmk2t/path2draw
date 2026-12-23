@@ -1,14 +1,32 @@
+import type { ShapeData } from "../index.ts";
+import { placeBar } from "./bar-place.ts";
 import { mountButtons, shortcutHint } from "./buttons.ts";
-import { inkBox } from "./drawn.ts";
+import { BESIDE_A_BAR_CSS_PX, type Edges } from "./clear-room.ts";
+import { el } from "./color-control.ts";
+import { type Box, boxWithoutSharpCorners } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
 import { groupActionOf } from "./groups.ts";
+import type { PaintButton } from "./paint.ts";
+import type { Palette } from "./palette.ts";
 import { activeElementOf } from "./popup.ts";
+import { coloredShape, setSwatch } from "./radios.ts";
 import { unitsPerPixelOf } from "./shortcuts.ts";
 import { createSvgIcon, TRASH } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 import { findTool } from "./tools.ts";
 
-const FRAME_AND_HANDLES_REACH_CSS_PX = 14;
+const BESIDE_A_SCROLL_BAR_AND_A_FINGER_CSS_PX = 20;
+
+export interface SelectionBarOptions {
+  duplicate(): void;
+  uncoveredCanvas(): Edges;
+  notice?: HTMLElement | undefined;
+  colors?: { readonly paint: PaintButton; readonly palette: Palette } | undefined;
+}
+
+export interface SelectionBar extends Part {
+  place(): void;
+}
 
 function focusOnce(canvas: HTMLCanvasElement): void {
   if (!canvas.hasAttribute("tabindex")) {
@@ -22,8 +40,8 @@ export function mountSelectionBar(
   stage: HTMLElement,
   editor: Editor,
   canvas: HTMLCanvasElement,
-  duplicate: () => void,
-): Part {
+  options: SelectionBarOptions,
+): SelectionBar {
   const { drawing, labels } = editor;
   const groupFaces = {
     group: {
@@ -40,20 +58,28 @@ export function mountSelectionBar(
       text: labels.ungroup,
     },
   };
+  const { colors, notice } = options;
+  const shownColor = (): { target: "stroke" | "fill"; color: string | undefined } => {
+    const { fillStyle, strokeStyle } = coloredShape(editor)?.style ?? {};
+    return fillStyle === undefined
+      ? { target: "stroke", color: strokeStyle }
+      : { target: "fill", color: fillStyle };
+  };
   const part = mountButtons(stage, editor, {
     kind: "selection",
     legend: labels.selectionActions,
     focusedButtonHides: () => focusOnce(canvas),
     buttons: [
-      {
-        name: labels.addToSelection,
-        icon: () => createSvgIcon("M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 8v8M8 12h8"),
-        text: labels.addToSelection,
-        disabled: () => false,
-        pressed: () => !!editor.adding,
-        hidden: () => editor.adding === undefined,
-        click: () => editor.setAdding(!editor.adding),
-      },
+      ...(colors
+        ? [
+            {
+              name: labels.colors,
+              disabled: () => false,
+              hidden: () => !coloredShape(editor),
+              click: () => colors.palette.setTarget(shownColor().target),
+            },
+          ]
+        : []),
       {
         ...groupFaces.group,
         currentFace: () => {
@@ -73,7 +99,7 @@ export function mountSelectionBar(
         icon: () => createSvgIcon("M8 8h12v12H8zM16 8V4H4v12h4"),
         text: labels.duplicate,
         disabled: () => false,
-        click: duplicate,
+        click: options.duplicate,
       },
       {
         name: labels.delete,
@@ -85,43 +111,105 @@ export function mountSelectionBar(
           focusOnce(canvas);
         },
       },
+      {
+        name: labels.addToSelection,
+        icon: () => createSvgIcon("M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 8v8M8 12h8"),
+        text: labels.addToSelection,
+        disabled: () => false,
+        pressed: () => !!editor.adding,
+        hidden: () => editor.adding === undefined,
+        click: () => editor.setAdding(!editor.adding),
+      },
     ],
   });
   const { element } = part;
 
-  const isUnderTheBar = (): boolean => {
+  const dot = el("span", "p2d-paint-dot");
+  const colorButton = colors && element.querySelector("button");
+  if (colorButton) {
+    colorButton.prepend(dot);
+    colorButton.setAttribute("aria-haspopup", "dialog");
+    colors.paint.addTrigger(colorButton);
+  }
+
+  const wouldMoveTheOpenPanel = () => colorButton?.getAttribute("aria-expanded") === "true";
+
+  let framed: { readonly shapes: readonly ShapeData[]; readonly box: Box | null } | undefined;
+  const shapesOnTheCanvas = (): Edges | undefined => {
+    const { shapes } = drawing.selection;
+    if (framed?.shapes !== shapes) framed = { shapes, box: boxWithoutSharpCorners(shapes) };
+    const { box } = framed;
     const unitsPerPixel = unitsPerPixelOf(drawing, canvas);
-    const box = inkBox(drawing.selection.shapes);
-    if (!box || !(unitsPerPixel > 0)) return false;
+    if (!box || !(unitsPerPixel > 0)) return undefined;
     const view = canvas.getBoundingClientRect();
     const start = drawing.pointOf({ clientX: view.left, clientY: view.top });
-    const left = view.left + (box.x - start.x) / unitsPerPixel;
-    const top = view.top + (box.y - start.y) / unitsPerPixel;
-    const bar = element.getBoundingClientRect();
-    const reach = FRAME_AND_HANDLES_REACH_CSS_PX;
-    return (
-      left - reach < bar.right &&
-      left + box.width / unitsPerPixel + reach > bar.left &&
-      top - reach < bar.bottom &&
-      top + box.height / unitsPerPixel + reach > bar.top
-    );
+    const left = (box.x - start.x) / unitsPerPixel;
+    const top = (box.y - start.y) / unitsPerPixel;
+    return {
+      left,
+      top,
+      right: left + box.width / unitsPerPixel,
+      bottom: top + box.height / unitsPerPixel,
+    };
+  };
+  const roomForTheBar = (): Edges => {
+    const at = stage.getBoundingClientRect();
+    const room = options.uncoveredCanvas();
+    let right = Math.min(room.right, at.width - BESIDE_A_BAR_CSS_PX);
+    let bottom = Math.min(room.bottom, at.height - BESIDE_A_BAR_CSS_PX);
+    for (const scroll of stage.querySelectorAll<HTMLElement>(".p2d-scroll:not([hidden])")) {
+      const { left, top } = scroll.getBoundingClientRect();
+      const beside = BESIDE_A_SCROLL_BAR_AND_A_FINGER_CSS_PX;
+      if (scroll.dataset.axis === "y") right = Math.min(right, left - at.left - beside);
+      else bottom = Math.min(bottom, top - at.top - beside);
+    }
+    return {
+      left: Math.max(room.left, BESIDE_A_BAR_CSS_PX),
+      top: Math.max(room.top, BESIDE_A_BAR_CSS_PX),
+      right,
+      bottom,
+    };
+  };
+  const place = () => {
+    if (element.hidden) return;
+    const room = roomForTheBar();
+    const across = room.right - room.left;
+    element.style.maxWidth = "";
+    element.removeAttribute("data-p2d-narrow");
+    element.toggleAttribute("data-p2d-narrow", element.offsetWidth > across);
+    element.style.maxWidth = `${across}px`;
+    const shapes = shapesOnTheCanvas();
+    const bar = { width: element.offsetWidth, height: element.offsetHeight };
+    let { left, top } = placeBar(shapes, bar, room);
+    const said = notice?.getBoundingClientRect();
+    if (said && said.height > 0) {
+      const from = stage.getBoundingClientRect();
+      const isOverTheNotice =
+        left < said.right - from.left &&
+        left + bar.width > said.left - from.left &&
+        top + bar.height > said.top - from.top &&
+        top < said.bottom - from.top;
+      if (isOverTheNotice) {
+        const bottom = said.top - from.top - BESIDE_A_BAR_CSS_PX;
+        ({ left, top } = placeBar(shapes, bar, { ...room, bottom }));
+      }
+    }
+    // Not `translate`: Firefox puts the panel of the colors where its button is without it.
+    element.style.left = `${Math.round(left)}px`;
+    element.style.top = `${Math.round(top)}px`;
   };
 
   const pressing = new Set<number>();
-  let sideChosenFor = "";
   const sync = () => {
-    const ids = drawing.selection.ids.join();
-    const shows = ids !== "" && !!findTool(editor.tools, editor.tool)?.selects;
+    const shows =
+      drawing.selection.ids.length > 0 && !!findTool(editor.tools, editor.tool)?.selects;
     const hadFocus = element.contains(activeElementOf(element));
+    const wasHidden = element.hidden;
     element.hidden = !shows || pressing.size > 0;
-    if (!shows) sideChosenFor = "";
+    setSwatch(dot, "--p2d-swatch", shownColor().color);
     if (element.hidden) {
       if (hadFocus && pressing.size === 0) focusOnce(canvas);
-    } else if (ids !== sideChosenFor) {
-      sideChosenFor = ids;
-      element.dataset.side = "bottom";
-      if (isUnderTheBar()) element.dataset.side = "top";
-    }
+    } else if (wasHidden || !wouldMoveTheOpenPanel()) place();
   };
 
   const events = new AbortController();
@@ -139,18 +227,22 @@ export function mountSelectionBar(
       type,
       (event) => {
         if (!pressing.delete(event.pointerId) || pressing.size > 0) return;
-        sideChosenFor = "";
         sync();
       },
       { signal },
     );
   }
   const stop = editor.watch(sync);
+  colors?.paint.panel.addEventListener("toggle", place, { signal });
+  const notices = new ResizeObserver(place);
+  if (notice) notices.observe(notice);
   return {
     element,
+    place,
     destroy() {
       events.abort();
       stop();
+      notices.disconnect();
       part.destroy();
     },
   };

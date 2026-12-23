@@ -20,10 +20,13 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - The tools are in one row at the bottom, also on a wide app (they were a column on the left). On top are three groups: Undo, Redo and Clear; the zoom; Insert image, Save and Layers. A part that you turn off leaves no gap.
 - **The list of shapes starts closed at every width.** The Layers button opens it; on a wide app it opens beside a paper, which is fitted into what is left, and over an infinite canvas. A test that uses the list or the details of a shape needs to press Layers first.
 - **The zoom is one button** that shows the percentage, and opens **−**, **100%**, **+** and, on an infinite canvas, **Show everything**. It was a bar over the canvas. The keys and the gestures are the same.
+- **The bar of the selected shapes is beside them**: above, below where there is no room above, and in the shape when it is large. It follows them when the view or the size of the app changes, and keeps clear of the controls. It was at the bottom or the top of the canvas.
+- The bar has **Color**, which opens the colors and the widths next to it, at the fill of a shape that has one and else at the line. Select more is now the last button. There is no Color for an image, with `paintPopover: false` and with `colors: false`.
+- While a shape is selected, the panel of the colors and the widths ends with **Opacity, dashes and more**, which opens the details of the shape in the list of shapes. Escape goes back.
 - The Save menu has PNG first; `export: ["svg", "png"]` gives the order it had.
 - The ▾ of a slot is a corner of its button. Its name, its menu and its keys are the same.
 - The button of the colors and the widths shows the line as a dot and the fill as a square, with the word **Color**, and no longer the width (with `colors: false` it shows the width).
-- `Labels` has `paintCaption`, `insertImageCaption` and `downloadCaption`, the short words on those buttons, and `zoom`.
+- `Labels` has `paintCaption`, `insertImageCaption` and `downloadCaption`, the short words on those buttons, `zoom`, and `moreStyles`, the button at the end of the panel of the colors.
 - The class names inside the app changed with the layout. They are not part of the API; the `--p2d-*` variables are, and are the same.
 
 ### Groups for AI agents
@@ -39,7 +42,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/ui`: from a part of a group, Escape selects the next group around it instead of clearing the selection.
 - `path2draw/ui`: the arrow keys, `]` and `[` move and resize the hidden and locked shapes of a selected group with it, as a drag does.
 - `path2draw/ui`: `Labels` has `group` and `ungroup`.
-- `path2draw/ui`: in an app narrower than 360px, the icons of the buttons for the selected shapes are above their words.
+- `path2draw/ui`: where the buttons for the selected shapes do not fit in one line, their icons are above their words.
 
 ### Plain words in the drawing app
 

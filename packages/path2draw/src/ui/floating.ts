@@ -18,6 +18,7 @@ export function floatOver(
   stage: HTMLElement,
   canvas: HTMLCanvasElement,
   drawing: Drawing,
+  onRoom: () => void,
 ): Floating {
   root.toggleAttribute("data-p2d-float", true);
 
@@ -41,6 +42,7 @@ export function floatOver(
       root.style.setProperty(`--_p2d-${side}-gap`, `${Math.max(BESIDE_A_BAR_CSS_PX, pixels)}px`);
     }
     insetStart(drawing, { x: left, y: top });
+    onRoom();
   };
 
   const pressing = new Map<number, PointerEvent>();

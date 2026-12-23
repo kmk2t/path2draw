@@ -124,7 +124,10 @@ Accessibility:
  ▾ on Escape).
 - The button of the colors and the widths is named "Color and width" (`aria-haspopup="dialog"`,
  `aria-expanded`); its panel is a popover with `role="dialog"` and the same name, and the focus
- goes to the color that is picked when it opens. Inside, a radio group ("Line or fill")
+ goes to the color that is picked when it opens. Color beside the selected shapes opens the same
+ panel, and Escape gives the focus back to the button that opened it. Its last button, "Opacity,
+ dashes and more", moves the focus to the details in the list of shapes, and Escape there goes
+ back. Inside, a radio group ("Line or fill")
  switches between line color and fill color. The Save button (`aria-haspopup="menu"`) opens
  a popover with `role="menu"` of two `menuitem`s, and the zoom button (`aria-expanded`), named
  "Zoom 125%" with the zoom it shows, a popover with the zoom buttons. Escape in a panel or a menu closes only that,
@@ -381,8 +384,11 @@ The options of [`mountDrawingApp`](#mountdrawingapp). Every part is on by defaul
 Selection. The select tool and the list of shapes select one shape or several (see
 [`ToolName`](#toolname)). What the toolbar (color, fill, width) and the keys do to the selected shape,
 they do to every selected shape, as one step of Undo. While something is selected with `select`,
-`move` or `edit`, a bar at the bottom of the canvas (at the top when the selection is in its way)
-has buttons for it. Select more, which `edit` does not have, stays pressed: while it is on, a
+`move` or `edit`, a bar beside it (above it, or where there is room)
+has buttons for it. Color, which is there unless only images are selected, opens the panel of the
+colors and the widths next to the bar, at the fill of a shape that has one and at the line of
+one that has none; the panel ends with a button that goes on to the details of the shape (with
+`paintPopover: false` or `colors: false` there is no Color in the bar). Select more, which `edit` does not have, stays pressed: while it is on, a
 press adds a shape to the selection or takes it out, as with Shift, a press on a blank place
 keeps the selection, and a drag from there adds the shapes it touches. It goes off when nothing
 is selected, with another tool, and when the points of a shape show. Group, with two or more
@@ -545,7 +551,7 @@ back to the base dictionary chosen by `lang`.
 | `colorAlpha` | `string` | The name of the slider of the opacity of a color. |
 | `colorDetails` | `string` | The name of the button that unfolds the sliders and the numbers of a color. |
 | `colorFormat` | `string` | The name of the list that picks how a color is typed: HEX, RGB or HSL. |
-| `colors` | `string` | The name of the group of color swatches (the legend of the palette). |
+| `colors` | `string` | The name of the group of color swatches (the legend of the palette), and of the button beside the selected shapes that opens them. |
 | `cornerRadius` | `string` | The name of the field for how round the corners of a rectangle are. |
 | `customColor` | `string` | The name of the color input that opens the color picker of the browser. |
 | `customLineWidth` | `string` | The name of the slider that picks any line width. |
@@ -603,6 +609,7 @@ back to the base dictionary chosen by `lang`.
 | `medium` | `string` | The name of the default width 5. |
 | `miterLimit` | `string` | The name of the limit on how long a sharp corner can get. |
 | `mixed` | `string` | What the width and the opacity of the details show while the selected shapes do not share the value. |
+| `moreStyles` | `string` | The button under the colors and the widths, while something is selected, that goes on to the details of the selected shapes in the list of shapes. |
 | `move` | `string` | The name of the move tool. |
 | `moved` | `string` | What screen readers read after a shape moved in the list. `{name}` is the name it had, `{position}` where it is now, counted from the top of the list, and `{count}` the number of shapes. |
 | `needStrokeOrFill` | `string` | What says that the last line or fill of the selected shape cannot be taken away. |
@@ -629,7 +636,7 @@ back to the base dictionary chosen by `lang`.
 | `roundRect` | `string` | The name of the rounded rectangle tool. A rounded rectangle in the list of shapes is named `shapeRect`. |
 | `select` | `string` | The name of the select tool. |
 | `selection` | `string` | The name of the ▾ button of the toolbar that opens the menu of the tools that select, and of the menu. It is there when `tools` lists two or more of `select`, `move` and `edit`. |
-| `selectionActions` | `string` | The name of the group of buttons under the canvas that act on the selected shapes. |
+| `selectionActions` | `string` | The name of the group of buttons beside the selected shapes that act on them. |
 | `shape` | `string` | The name of a shape in the list that is not a pen line, a line, a rectangle or an ellipse. When the list has several shapes with the same name, they are numbered from the bottom: "Pen 1", "Pen 2". |
 | `shapeRect` | `string` | The name of a rectangle, rounded or not, in the list (`pen` and `line` name the other kinds). |
 | `shapes` | `string` | The name of the group of the shapes (the rectangle, the rounded rectangle and the ellipse): the caption of their button, the first half of what screen readers read on it, and the name of its ▾ button and menu. |

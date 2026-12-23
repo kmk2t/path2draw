@@ -390,7 +390,12 @@
     grid-column: 1 / -1;
   }
 
-  :is(.p2d-paint-button, .p2d-zoom-level, .p2d-export > .p2d-button)[aria-expanded="true"] {
+  :is(
+    .p2d-paint-button,
+    .p2d-zoom-level,
+    .p2d-export > .p2d-button,
+    .p2d-selection > .p2d-button
+  )[aria-expanded="true"] {
     background: color-mix(in srgb, var(--_p2d-accent) 22%, var(--_p2d-surface));
     color: var(--_p2d-fg);
   }
@@ -424,6 +429,7 @@
   .p2d-paint-panel {
     inset: auto;
     box-sizing: border-box;
+    width: max-content;
     max-width: calc(100vw - 8px);
     margin: 4px;
     padding: 8px;
@@ -434,8 +440,11 @@
     position-area: block-start span-inline-start;
     position-try-fallbacks:
       flip-block,
+      block-start span-all,
+      block-end span-all,
       flip-inline,
-      flip-block flip-inline;
+      flip-block flip-inline,
+      span-all;
   }
 
   .p2d-paint-panel:is(:popover-open, [data-p2d-open]) {
@@ -566,6 +575,12 @@
     font: 600 0.8125rem / 1 var(--_p2d-font);
     font-variant-numeric: tabular-nums;
     text-align: end;
+  }
+
+  .p2d-more-styles {
+    justify-content: start;
+    min-height: var(--_p2d-target);
+    text-align: start;
   }
 
   .p2d-paint-panel > .p2d-palette {
@@ -1588,54 +1603,41 @@
   }
 
   .p2d-selection {
-    --_p2d-notice-height: calc(max(36px, var(--_p2d-target)) + 6px);
     position: absolute;
     z-index: 1;
-    bottom: var(--_p2d-bottom-gap, 8px);
-    left: calc((100% + var(--_p2d-left-gap, 0px) - var(--_p2d-right-gap, 0px)) / 2);
+    top: 0;
+    left: 0;
     display: flex;
+    flex-wrap: wrap;
+    box-sizing: border-box;
+    width: max-content;
     gap: 2px;
     padding: 2px;
     border: 1px solid var(--_p2d-border);
     border-radius: var(--_p2d-radius);
     background: var(--_p2d-surface);
     box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
-    transform: translateX(-50%);
   }
 
   .p2d-selection[hidden] {
     display: none;
   }
 
-  .p2d-selection[data-side="top"] {
-    top: var(--_p2d-top-gap, 8px);
-    bottom: auto;
+  .p2d-selection[data-p2d-narrow] {
+    gap: 0;
   }
 
-  @container p2d-app (width < 360px) {
-    .p2d-selection > .p2d-button {
-      grid-auto-flow: row;
-      gap: 0;
-      padding-inline: 3px;
-    }
-  }
-
-  @container p2d-app (width < 640px) {
-    .p2d-notice:has(.p2d-notice-box) ~ .p2d-selection[data-side="bottom"] {
-      bottom: calc(var(--_p2d-bottom-gap, 8px) + var(--_p2d-notice-height) + 6px);
-    }
+  .p2d-selection[data-p2d-narrow] > .p2d-button {
+    grid-auto-flow: row;
+    gap: 0;
+    padding-inline: 1px;
+    font-size: 0.75rem;
   }
 
   @container p2d-app (width >= 640px) {
     .p2d-notice {
       left: var(--_p2d-left-gap, 8px);
       transform: none;
-    }
-
-    @container (width < 760px) {
-      .p2d-notice:has(.p2d-notice-box) ~ .p2d-selection[data-side="bottom"] {
-        bottom: calc(var(--_p2d-bottom-gap, 8px) + var(--_p2d-notice-height) + 6px);
-      }
     }
   }
 
@@ -2222,12 +2224,8 @@
     }
   }
 
-  [data-p2d-float] :is(.p2d-notice, .p2d-selection) {
+  [data-p2d-float] .p2d-notice {
     max-width: calc(100cqw - var(--_p2d-left-gap, 8px) - var(--_p2d-right-gap, 8px));
-  }
-
-  [data-p2d-float] .p2d-notice:has(.p2d-notice-box) ~ .p2d-selection[data-side="bottom"] {
-    bottom: calc(var(--_p2d-bottom-gap, 8px) + var(--_p2d-notice-height) + 6px);
   }
 
   [data-p2d-layout="standard"][data-p2d-float] [data-p2d-under] {
@@ -2333,6 +2331,7 @@
       .p2d-paint-button,
       .p2d-zoom-level,
       .p2d-export > .p2d-button,
+      .p2d-selection > .p2d-button,
       .p2d-app-toggle
     )[aria-expanded="true"],
     :is(.p2d-lock, .p2d-edit-points, .p2d-selection > .p2d-button)[aria-pressed="true"] {
@@ -2359,7 +2358,12 @@
     :where(.p2d-tool-slot:has(> .p2d-tool-more[aria-expanded="true"]))
       .p2d-radio:not(:checked)
       + .p2d-tool-face,
-    :is(.p2d-paint-button, .p2d-zoom-level, .p2d-export > .p2d-button)[aria-expanded="true"],
+    :is(
+      .p2d-paint-button,
+      .p2d-zoom-level,
+      .p2d-export > .p2d-button,
+      .p2d-selection > .p2d-button
+    )[aria-expanded="true"],
     :is(.p2d-lock, .p2d-edit-points, .p2d-selection > .p2d-button)[aria-pressed="true"],
     .p2d-target[aria-checked="true"],
     .p2d-layer-row[aria-current="true"],
