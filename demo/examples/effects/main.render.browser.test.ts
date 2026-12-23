@@ -21,7 +21,6 @@ async function blobRaster(data: DrawingData, scale = 1): Promise<Raster> {
 
 async function expectSame(name: string, a: Raster, b: Raster, limit = GOLDEN_RATIO_LIMIT) {
   const { ratio, message } = await compare(`effects.${name}`, a, b);
-  // Soft: one run on CI tells every picture that differs, not only the first
   expect.soft(ratio, message).toBeLessThan(limit);
 }
 
