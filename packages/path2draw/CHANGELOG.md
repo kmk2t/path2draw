@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.19] - 2026-12-24
+
 ### Drawings can contain more
 
 - The style of a shape can have `shadowColor`, `shadowBlur`, `shadowOffsetX`, `shadowOffsetY` and `blur`, and an image can have `grayscale`, `sepia`, `brightness` and `contrast`. All are optional. Your code can write them, and so can the drawing app (see below). Version 0.0.18 and earlier refuse a drawing that has one, so update the pages and servers that share drawings together.
@@ -33,6 +35,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 - `path2draw/ui`: the Save menu starts with **Copy image**, which puts the drawing on the clipboard as a PNG, and **Share…**, which opens the share sheet of the device with the PNG. **Your app gets two new items without a change of code**, where the browser can do them; pass `export: ["png", "svg"]` to have the menu of before.
 - `export` takes `"copy"` and `"share"` too, in the order you like: `export: ["copy"]` is one button that copies. `onExport` still gets only the files of **Save as PNG image** and **Save as SVG**.
+- **Breaking**, for types only: the list of `export` can hold `"copy"` and `"share"`, so `DrawingAppOptions["export"]` is wider. Code that passes a value is not affected. Code that reads that type as a list of file formats (`"png"` and `"svg"`), such as a `switch` over all its items or a function that takes them, no longer compiles: use `ExportedFile["format"]` for the formats.
 - A notice says when the image is copied, and when it could not be copied or shared. `Labels` has five new texts: `copyImage`, `share`, `copied`, `copyFailed` and `shareFailed`.
 
 ### Added: shapes that move (`path2draw/animate`)
