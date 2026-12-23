@@ -2,12 +2,14 @@ import type { ShapeDraft } from "path2draw";
 import { traceImage } from "path2draw/trace";
 import { describe, expect, it } from "vitest";
 import { server } from "vitest/browser";
+import { bestTraceMs, drawnOnce, type Picture, tracedOnce } from "../../testing/traced.ts";
 import { mascotLogo, photoOfCrayons } from "./samples.ts";
 
 type Box = readonly [left: number, top: number, right: number, bottom: number];
 
-const cutout = (picture: HTMLCanvasElement, signal?: AbortSignal) =>
-  traceImage(picture, { method: "cutout", ...(signal ? { signal } : {}) });
+const cutout = (sample: () => Picture) => tracedOnce(sample, { method: "cutout" });
+
+const largePhotoOfCrayons = () => photoOfCrayons(2000);
 
 function placeOf({ transform }: ShapeDraft): readonly [x: number, y: number] {
   if (!transform || !("length" in transform)) throw new Error("a cutout has a place");
@@ -83,7 +85,7 @@ describe("the cutout of a photo of a drawing in crayons", () => {
   const LETTERS = onTurnedSheet(130, 108);
 
   it("is one image for the character and one for the letters, the larger first", async () => {
-    const shapes = await cutout(photoOfCrayons());
+    const shapes = await cutout(photoOfCrayons);
     expect(shapes).toHaveLength(2);
     expect(shapes.every(({ image, groups, style }) => image && !groups && !style)).toBe(true);
     const [character, letters] = shapes.map(boxOf) as [Box, Box];
@@ -98,8 +100,8 @@ describe("the cutout of a photo of a drawing in crayons", () => {
   });
 
   it("is clear where the desk, the paper and the piece of another drawing were", async () => {
-    const photo = photoOfCrayons();
-    const drawn = await drawnOnNothing(await cutout(photo), photo);
+    const photo = drawnOnce(photoOfCrayons);
+    const drawn = await drawnOnNothing(await cutout(photoOfCrayons), photo);
     const deskPaperAndPiece: Box[] = [
       [0, 0, 15, 900],
       around(onTurnedSheet(700, 200), 60),
@@ -110,8 +112,8 @@ describe("the cutout of a photo of a drawing in crayons", () => {
 
   it("is opaque where a filling is, in the same color in and out of the shadow", async () => {
     const SHARE_OF_STROKES_IN_FILLING = 0.6;
-    const photo = photoOfCrayons();
-    const drawn = await drawnOnNothing(await cutout(photo), photo);
+    const photo = drawnOnce(photoOfCrayons);
+    const drawn = await drawnOnNothing(await cutout(photoOfCrayons), photo);
     expect(drawn.opaqueShare(around(CHARACTER, 15))).toBeGreaterThan(SHARE_OF_STROKES_IN_FILLING);
     const inShadow = drawn.colorOfOpaque(around(onTurnedSheet(450, 240), 15));
     const inLight = drawn.colorOfOpaque(around(onTurnedSheet(255, 585), 12));
@@ -122,7 +124,8 @@ describe("the cutout of a photo of a drawing in crayons", () => {
 
   it("stops when it is aborted on the way", async () => {
     const stop = new AbortController();
-    const tracing = cutout(photoOfCrayons(2000), stop.signal);
+    const photo = drawnOnce(largePhotoOfCrayons);
+    const tracing = traceImage(photo, { method: "cutout", signal: stop.signal });
     setTimeout(() => stop.abort(), 20);
     await expect(tracing).rejects.toMatchObject({ name: "AbortError" });
   });
@@ -130,8 +133,8 @@ describe("the cutout of a photo of a drawing in crayons", () => {
 
 describe("the cutout of a logo on a flat ground", () => {
   it("is images with the white ground clear", async () => {
-    const logo = mascotLogo();
-    const shapes = await cutout(logo);
+    const logo = drawnOnce(mascotLogo);
+    const shapes = await cutout(mascotLogo);
     expect(shapes).toHaveLength(2);
     expect(holds(boxOf(shapes[0]!), [320, 200])).toBe(true);
     expect(holds(boxOf(shapes[1]!), [140, 70])).toBe(true);
@@ -161,7 +164,7 @@ describe("the image of a cutout", () => {
   }
 
   it("is where the drawing is in the picture, in the pixels of the picture", async () => {
-    const [ring] = await cutout(largeRing());
+    const [ring] = await cutout(largeRing);
     const NEAR = 6;
     boxOf(ring!).forEach((side, n) => {
       expect(Math.abs(side - [50, 100, 1550, 1100][n]!)).toBeLessThanOrEqual(NEAR);
@@ -169,7 +172,7 @@ describe("the image of a cutout", () => {
   });
 
   it("is a WebP, or a PNG of at most 1024 pixels where the browser makes no WebP", async () => {
-    const shapes = await cutout(largeRing());
+    const shapes = await cutout(largeRing);
     expect(shapes).toHaveLength(1);
     const image = await decoded(shapes[0]!);
     const type = /^data:(image\/\w+);base64,/.exec(image.src)?.[1];
@@ -178,5 +181,19 @@ describe("the image of a cutout", () => {
     expect(["image/webp", "image/png"]).toContain(type);
     expect(along).toBeLessThanOrEqual(type === "image/webp" ? 1280 : 1024);
     expect(along).toBeGreaterThan(1000);
+  });
+});
+
+describe.runIf(server.browser === "chromium")("speed, as on the development machine", () => {
+  it("cuts a drawing out of a photo of 2000 pixels within a second and a half", async () => {
+    const LIMIT_MS = 1500;
+    expect(await cutout(largePhotoOfCrayons)).toHaveLength(2);
+    const ms = await bestTraceMs(
+      "traceImage, cutout",
+      largePhotoOfCrayons,
+      { method: "cutout" },
+      LIMIT_MS,
+    );
+    expect(ms).toBeLessThan(LIMIT_MS);
   });
 });

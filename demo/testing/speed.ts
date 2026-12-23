@@ -190,6 +190,26 @@ export function describeMachine({ referenceMs, slowness }: Machine): string {
   return `a machine ${slowness.toFixed(2)} times slower than the development machine (reference ${referenceMs.toFixed(1)}ms)`;
 }
 
+export interface TimedRound {
+  ms: number;
+  machine: Machine;
+}
+
+export async function bestRoundMs(
+  name: string,
+  limitMs: number,
+  round: (n: number) => Promise<TimedRound>,
+): Promise<number> {
+  const ROUNDS = 3;
+  let best = Infinity;
+  for (let n = 0; n < ROUNDS && best >= limitMs; n++) {
+    const { ms, machine } = await round(n);
+    best = Math.min(best, ms / machine.slowness);
+    console.info(`${name}: ${ms.toFixed(1)}ms on ${describeMachine(machine)}`);
+  }
+  return best;
+}
+
 export interface Spread {
   median: number;
   p95: number;
@@ -212,7 +232,7 @@ export const MOVE_LIMITS = { median: 3, p95: 16 } as const;
 
 export const ROWS_UPDATE_LIMITS = { median: 3 } as const;
 
-function meanOf(a: Machine, b: Machine): Machine {
+export function meanOf(a: Machine, b: Machine): Machine {
   return {
     referenceMs: (a.referenceMs + b.referenceMs) / 2,
     slowness: (a.slowness + b.slowness) / 2,

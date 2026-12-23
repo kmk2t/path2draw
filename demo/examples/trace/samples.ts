@@ -9,10 +9,10 @@ function newCanvas(width: number, height: number): [HTMLCanvasElement, Ctx] {
 }
 
 function seededRandom(seed: number): () => number {
-  let state = seed;
+  const state = Uint32Array.of(seed);
   return () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 2 ** 32;
+    state[0] = state[0]! * 1664525 + 1013904223;
+    return state[0] / 2 ** 32;
   };
 }
 

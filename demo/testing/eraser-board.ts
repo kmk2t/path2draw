@@ -58,6 +58,10 @@ export function board(tool: Tool | null, { shownWidth = WIDTH, data, zoom }: Boa
     drawing.update([{ id, d, style }]);
     return id;
   };
+  const lines = (ds: readonly string[], style: PathStyle = {}) =>
+    drawing.update(
+      ds.map((d) => ({ id: `shape-${++added}`, d, style: { ...LINE_STYLE, ...style } })),
+    );
   const unitsPerPixel = WIDTH / shownWidth;
 
   const down = ([x, y]: Xy, init: PointerEventInit = {}) => fire(canvas, "pointerdown", x, y, init);
@@ -96,6 +100,7 @@ export function board(tool: Tool | null, { shownWidth = WIDTH, data, zoom }: Boa
     unitsPerPixel,
     add,
     line: (d: string, style: PathStyle = {}) => add(d, { ...LINE_STYLE, ...style }),
+    lines,
     down,
     move,
     up,
@@ -114,6 +119,13 @@ export function board(tool: Tool | null, { shownWidth = WIDTH, data, zoom }: Boa
 }
 
 export type Board = ReturnType<typeof board>;
+
+export const linesNearTheLimit = (): string[] =>
+  Array.from({ length: 2000 }, (_, i) => {
+    const x = (i % 50) * 8;
+    const y = Math.floor(i / 50) * 8;
+    return `M${x} ${y}L${x + 6} ${y + 3}L${x + 2} ${y + 7}`;
+  });
 
 export const isWhite = ([r, g, b]: Rgb) => r > 240 && g > 240 && b > 240;
 export const isBlack = ([r, g, b]: Rgb) => r < 60 && g < 60 && b < 60;

@@ -1,6 +1,6 @@
 import type { ShapeDraft } from "path2draw";
-import { traceImage } from "path2draw/trace";
 import { describe, expect, it } from "vitest";
+import { drawnOnce, tracedOnce } from "../../testing/traced.ts";
 import {
   inkOfCrayons,
   inkOfThinPens,
@@ -13,7 +13,7 @@ type Picture = HTMLCanvasElement;
 type Look = (data: Uint8ClampedArray, i: number) => boolean;
 type At = readonly [x: number, y: number];
 
-const lineart = (picture: Picture) => traceImage(picture, { method: "lineart" });
+const lineart = (sample: () => Picture) => tracedOnce(sample, { method: "lineart" });
 
 function layer({ width, height }: Picture) {
   const canvas = Object.assign(document.createElement("canvas"), { width, height });
@@ -107,10 +107,10 @@ describe.each([
   ["a photo of thin pens", photoOfThinPens, inkOfThinPens, isOpaque],
 ] as const)("the line art of %s", (_, sample, ink, isInk) => {
   it("covers the ink, within the limits of shapes and of the length of a path", async () => {
-    const shapes = await lineart(sample());
+    const shapes = await lineart(sample);
     expect(shapes.length).toBeLessThanOrEqual(500);
     for (const { d } of shapes) expect(String(d).length).toBeLessThanOrEqual(60_000);
-    const truth = ink();
+    const truth = drawnOnce(ink);
     const covered = shareOf(copyOf(truth), isInk, drawnOnNothing(shapes, truth), isOpaque);
     expect(covered).toBeGreaterThan(0.9);
   });
@@ -122,7 +122,7 @@ describe("the line art of a photo of crayons", () => {
   const LETTER = onTurnedSheet(130, 108);
 
   it("is blue, yellow and black, the character and the letters each a group", async () => {
-    const shapes = await lineart(photoOfCrayons());
+    const shapes = await lineart(photoOfCrayons);
     expect(colorNames(shapes)).toEqual(["black", "blue", "yellow"]);
     expect(new Set(shapes.map(colorOf)).size).toBe(3);
     const groups = [...groupsOf(shapes)];
@@ -131,7 +131,7 @@ describe("the line art of a photo of crayons", () => {
     const [character, letters] = groups.map(([, own]) => own) as [ShapeDraft[], ShapeDraft[]];
     expect(character.some((shape) => holdsPoint(shape, EYE))).toBe(true);
     expect(colorNames(letters)).toEqual(["black"]);
-    const drawn = drawnOnNothing(letters, photoOfCrayons());
+    const drawn = drawnOnNothing(letters, drawnOnce(photoOfCrayons));
     let nearLetters = 0;
     for (let i = 3; i < drawn.length; i += 4) {
       if (!drawn[i]) continue;
@@ -144,8 +144,8 @@ describe("the line art of a photo of crayons", () => {
   });
 
   it("has nothing where the desk and the piece of another drawing were", async () => {
-    const photo = photoOfCrayons();
-    const drawn = drawnOnNothing(await lineart(photo), photo);
+    const photo = drawnOnce(photoOfCrayons);
+    const drawn = drawnOnNothing(await lineart(photoOfCrayons), photo);
     for (let y = 0; y < 900; y++) {
       for (let x = 0; x < 900; x++) {
         const isDesk = x < 15 || y < 10 || (x > 780 && y > 780);
@@ -155,8 +155,8 @@ describe("the line art of a photo of crayons", () => {
   });
 
   it("has a blue area without a hole, and the eyes and the mouth above it", async () => {
-    const photo = photoOfCrayons();
-    const shapes = await lineart(photo);
+    const photo = drawnOnce(photoOfCrayons);
+    const shapes = await lineart(photoOfCrayons);
     const isBlueArea = (shape: ShapeDraft) => !isLine(shape) && nameOf(colorOf(shape)) === "blue";
     const drawn = drawnOnNothing(shapes.filter(isBlueArea), photo);
     let [inside, empty] = [0, 0];
@@ -181,7 +181,7 @@ describe("the line art of a photo of crayons", () => {
 
 describe("the line art of a logo", () => {
   it("is a few shapes in the four colors of the logo", async () => {
-    const shapes = await lineart(mascotLogo());
+    const shapes = await lineart(mascotLogo);
     expect(colorNames(shapes)).toEqual(["black", "blue", "red", "yellow"]);
     expect(new Set(shapes.map(colorOf)).size).toBe(4);
     expect(shapes.length).toBeLessThanOrEqual(12);
@@ -190,16 +190,16 @@ describe("the line art of a logo", () => {
 
 describe("the line art of a photo of thin pens", () => {
   it("is lines, with nothing between those that run side by side", async () => {
-    const shapes = await lineart(photoOfThinPens());
+    const shapes = await lineart(photoOfThinPens);
     expect(shapes.filter(isLine).length).toBeGreaterThanOrEqual(8);
     const person = shapes.filter((shape) => nameOf(colorOf(shape)) === "red");
-    const truth = inkOfThinPens();
+    const truth = drawnOnce(inkOfThinPens);
     const empty = shareOf(copyOf(truth), isClear, drawnOnNothing(person, truth), isClear);
     expect(empty).toBeGreaterThan(0.98);
   });
 
   it("fills the triangle whose inside is colored in lightly", async () => {
-    const shapes = await lineart(photoOfThinPens());
+    const shapes = await lineart(photoOfThinPens);
     const area = shapes.find((shape) => !isLine(shape) && holdsPoint(shape, [485, 670]));
     expect(nameOf(colorOf(area!))).toBe("orange");
     for (const corner of [

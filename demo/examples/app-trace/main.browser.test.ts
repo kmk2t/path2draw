@@ -5,7 +5,7 @@ import { server } from "vitest/browser";
 import { convertApp, imageData, tracer } from "../../testing/convert-mount.ts";
 import { $, frames, openPage } from "../../testing/page.ts";
 import { paintedCanvas } from "../../testing/pictures.ts";
-import { bestOfRounds, describeMachine, machineNow } from "../../testing/speed.ts";
+import { bestOfRounds, bestRoundMs, machineNow } from "../../testing/speed.ts";
 import { until } from "../../testing/wait.ts";
 import { photoOfPaper } from "../trace/samples.ts";
 import html from "./index.html?raw";
@@ -42,21 +42,19 @@ describe.runIf(server.browser === "chromium")("the speed", () => {
       { trace: traceImage },
       { image: imageData("picture", { d, image }) },
     );
-    let best = Number.POSITIVE_INFINITY;
-    let machine = machineNow("shapes");
-    for (let i = 0; i < 3; i++) {
+    const LIMIT_MS = 1000;
+    const best = await bestRoundMs("preview of 2000 px", LIMIT_MS, async () => {
       const started = performance.now();
       barButton()?.click();
       await until(isReady);
       await frames();
       const ms = performance.now() - started;
-      machine = machineNow("shapes");
-      best = Math.min(best, ms / machine.slowness);
+      const machine = machineNow("shapes");
       cancel.click();
       expect(isOpen()).toBe(false);
-    }
-    console.info(`preview of 2000 px: ${best.toFixed(0)}ms on ${describeMachine(machine)}`);
-    expect(best).toBeLessThan(1000);
+      return { ms, machine };
+    });
+    expect(best).toBeLessThan(LIMIT_MS);
   });
 
   it("writes the most shapes there can be, 500, within 100 ms", async () => {
