@@ -248,6 +248,32 @@ describe("the groups in the list of shapes", () => {
     expect(current()).toEqual(["Shape 4", "Group", "Shape 1"]);
   });
 
+  it("selects only the rows in sight with Shift across the row of an open group", async () => {
+    const { drawing, press, open } = setup(PAIR);
+    await open("Group");
+    await press("Shape 4");
+    await press("Shape 3", { modifiers: ["Shift"] });
+    expect([...drawing.selection.ids].sort()).toEqual(["c", "d"]);
+  });
+
+  it("moves a group with other shapes between as one block", async () => {
+    const { drawing, row } = setup({ a: ["g"], b: [], c: ["g"], d: [] });
+    row("Group").focus();
+    await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    expect(idsOf(drawing)).toEqual(["b", "d", "a", "c"]);
+    drawing.undo();
+    await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    expect(idsOf(drawing)).toEqual(["a", "c", "b", "d"]);
+  });
+
+  it("moves the focus to the row below when a delete ends the group", async () => {
+    const { row, open } = setup(PAIR);
+    await open("Group");
+    row("Shape 3").focus();
+    await userEvent.keyboard("{Delete}");
+    expect(focused()).toBe("Shape 2");
+  });
+
   it("names the rows and the button in Japanese", async () => {
     const { names, expander, open } = setup(PAIR, { lang: "ja" });
     expect(names()).toEqual(["図形 4", "グループ", "図形 1"]);

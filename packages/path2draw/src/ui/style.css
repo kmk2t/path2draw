@@ -762,7 +762,8 @@
   }
 
   .p2d-layer-row:is([data-hidden], [data-locked], [data-frozen]),
-  .p2d-layers[data-disabled] .p2d-layer-row {
+  .p2d-layer-row:is([data-hidden], [data-locked], [data-frozen]) > .p2d-layer-line,
+  .p2d-layers[data-disabled] :is(.p2d-layer-row, .p2d-layer-line) {
     cursor: default;
   }
 
@@ -2178,7 +2179,7 @@
     .p2d-custom-color[data-current="true"] + .p2d-chip-face,
     :is(.p2d-palette, .p2d-widths) .p2d-radio:checked + .p2d-chip-face,
     .p2d-target[aria-checked="true"],
-    .p2d-layer-row[aria-current="true"],
+    .p2d-layer-row[aria-current="true"]:not([data-group]),
     .p2d-layer-row[aria-current="true"] > .p2d-layer-line {
       border-color: Highlight;
       outline: 2px solid Highlight;

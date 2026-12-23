@@ -545,10 +545,10 @@ export function mountLayers(
     }
     const part = thumbnails ? partShownBy(drawing) : { x: 0, y: 0, width: 1, height: 1 };
     const next: Row[] = [];
-    const lists: [HTMLUListElement, Row[]][] = [];
+    const placed: [HTMLUListElement, Row[]][] = [];
     const build = (items: readonly Item[], into: HTMLUListElement, parent: Row | undefined) => {
       const own: Row[] = [];
-      lists.push([into, own]);
+      placed.push([into, own]);
       for (const item of items) {
         const row = rows.get(item.key) ?? makeRow(item.key, !!item.items);
         row.shapes = item.shapes;
@@ -561,12 +561,13 @@ export function mountLayers(
     };
     build(treeOf(shapes, groups), list, undefined);
     const kept = new Set(next);
+    const before = order;
     for (const row of order) {
       if (kept.has(row)) continue;
       row.element.remove();
       rows.delete(row.key);
     }
-    for (const [into, own] of lists) {
+    for (const [into, own] of placed) {
       let child = into.firstElementChild;
       for (const row of own) {
         if (row.element === child) child = child.nextElementSibling;
@@ -577,8 +578,12 @@ export function mountLayers(
 
     if (drag && !rows.has(drag.row.key)) finishDrag(false);
     if (roving !== null && !rows.has(roving)) {
+      // the next one down that is still there, else the next one up
       const neighbor =
-        focusedIndex >= 0 ? order[Math.min(focusedIndex, order.length - 1)] : undefined;
+        focusedIndex >= 0
+          ? (before.slice(focusedIndex + 1).find((row) => kept.has(row)) ??
+            before.slice(0, focusedIndex).findLast((row) => kept.has(row)))
+          : undefined;
       roving = neighbor?.key ?? null;
     }
     updateRoving();
@@ -656,7 +661,11 @@ export function mountLayers(
     if (keys.shiftKey && from >= 0) {
       const to = order.indexOf(row);
       const [lo, hi] = from < to ? [from, to] : [to, from];
-      drawing.select([...new Set(order.slice(lo, hi + 1).flatMap(pickOf))]);
+      // between the ends, the row of an open group stands for no more than the rows in sight
+      const range = order
+        .slice(lo, hi + 1)
+        .filter((r, i) => i === 0 || i === hi - lo || !(r.childList && open.has(r.key)));
+      drawing.select([...new Set(range.flatMap(pickOf))]);
       return;
     }
     const own = pickOf(row);

@@ -2373,7 +2373,8 @@ export interface DrawingAppOptions {
    * shapes one step in, and its button or ← hides them; selecting one of them alone on the canvas
    * opens the group too. A press on the row of a group selects the whole group, and its buttons
    * and keys work on all its shapes, as one step of Undo. A row moves only among the rows of the
-   * same group.
+   * same group. Removing a row in a group follows {@link Drawing.remove}: when it was the last
+   * shape of the group that could be selected, the hidden and locked ones go with it.
    * On a narrow container it opens as a sheet from the bottom.
    */
   layers?: boolean;
