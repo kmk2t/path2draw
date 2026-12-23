@@ -1,42 +1,49 @@
 import type { Pause } from "./ink.ts";
 
-const THIRDS_OF_PIXEL = 3;
+export const THIRDS_OF_PIXEL = 3;
 const FAR = 65535;
 const STEPS_AT_ONCE = 65536;
 
-async function distanceTo(
+function sweepRow(
+  d: Uint16Array,
+  from: number,
+  width: number,
+  step: number,
+  toNextRow: number,
+): void {
+  let before = FAR;
+  let asideBefore = FAR;
+  let aside = d[from + toNextRow] as number;
+  for (let n = 1, at = from; n <= width; n++, at += step) {
+    const asideAfter = n < width ? (d[at + toNextRow + step] as number) : FAR;
+    let best = d[at] as number;
+    if (best) {
+      const straight = Math.min(before, aside) + 3;
+      const slanted = Math.min(asideBefore, asideAfter) + 4;
+      if (straight < best) best = straight;
+      if (slanted < best) best = slanted;
+      d[at] = best;
+    }
+    before = best;
+    asideBefore = aside;
+    aside = asideAfter;
+  }
+}
+
+export async function distanceTo(
   mask: ArrayLike<number>,
   width: number,
   height: number,
   pause: Pause,
 ): Promise<Uint16Array> {
   const d = new Uint16Array(width * height);
-  for (let y = 0, at = 0; y < height; y++) {
-    for (let x = 0; x < width; x++, at++) {
-      if (mask[at]) continue;
-      let best = FAR;
-      if (x) best = Math.min(best, (d[at - 1] as number) + 3);
-      if (y) {
-        best = Math.min(best, (d[at - width] as number) + 3);
-        if (x) best = Math.min(best, (d[at - width - 1] as number) + 4);
-        if (x < width - 1) best = Math.min(best, (d[at - width + 1] as number) + 4);
-      }
-      d[at] = best;
-    }
+  for (let at = 0; at < d.length; at++) d[at] = mask[at] ? 0 : FAR;
+  for (let y = 0; y < height; y++) {
+    sweepRow(d, y * width, width, 1, y ? -width : 0);
     await pause();
   }
-  for (let y = height - 1, at = width * height - 1; y >= 0; y--) {
-    for (let x = width - 1; x >= 0; x--, at--) {
-      let best = d[at] as number;
-      if (!best) continue;
-      if (x < width - 1) best = Math.min(best, (d[at + 1] as number) + 3);
-      if (y < height - 1) {
-        best = Math.min(best, (d[at + width] as number) + 3);
-        if (x < width - 1) best = Math.min(best, (d[at + width + 1] as number) + 4);
-        if (x) best = Math.min(best, (d[at + width - 1] as number) + 4);
-      }
-      d[at] = best;
-    }
+  for (let y = height - 1; y >= 0; y--) {
+    sweepRow(d, (y + 1) * width - 1, width, -1, y < height - 1 ? width : 0);
     await pause();
   }
   return d;
@@ -54,6 +61,44 @@ export async function dilated(
   const reach = radius * THIRDS_OF_PIXEL;
   for (let at = 0; at < out.length; at++) out[at] = (d[at] as number) <= reach ? 1 : 0;
   return out;
+}
+
+export function inverted(mask: Uint8Array): Uint8Array {
+  const out = new Uint8Array(mask.length);
+  for (let at = 0; at < out.length; at++) out[at] = mask[at] ? 0 : 1;
+  return out;
+}
+
+export async function eroded(
+  mask: Uint8Array,
+  width: number,
+  height: number,
+  radius: number,
+  pause: Pause,
+): Promise<Uint8Array> {
+  return inverted(await dilated(inverted(mask), width, height, radius, pause));
+}
+
+export async function closed(
+  mask: Uint8Array,
+  width: number,
+  height: number,
+  radius: number,
+  pause: Pause,
+): Promise<Uint8Array> {
+  const wider = await dilated(mask, width, height, radius, pause);
+  return eroded(wider, width, height, radius, pause);
+}
+
+export async function opened(
+  mask: Uint8Array,
+  width: number,
+  height: number,
+  radius: number,
+  pause: Pause,
+): Promise<Uint8Array> {
+  const narrower = await eroded(mask, width, height, radius, pause);
+  return dilated(narrower, width, height, radius, pause);
 }
 
 export interface Parts {
@@ -108,6 +153,21 @@ export async function partsOf(
     touchesBorder.push(touches);
   }
   return { label, sizes, touchesBorder };
+}
+
+export async function withHolesFilled(
+  mask: Uint8Array,
+  width: number,
+  height: number,
+  pause: Pause,
+  staysOpen?: (holes: Parts) => (hole: number) => boolean,
+): Promise<Uint8Array> {
+  const holes = await partsOf(inverted(mask), width, height, pause, false);
+  const isOpen = staysOpen?.(holes);
+  const isFilled = holes.sizes.map(
+    (_, hole) => hole > 0 && !holes.touchesBorder[hole] && !isOpen?.(hole),
+  );
+  return mask.map((own, at) => (own || isFilled[holes.label[at] as number] ? 1 : 0));
 }
 
 export type Dot = readonly [x: number, y: number];

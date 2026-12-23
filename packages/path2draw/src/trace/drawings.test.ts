@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { inBox, type Picture, picture } from "../../testing/picture.ts";
-import { findDrawings } from "./cutout.ts";
+import { findDrawings } from "./drawings.ts";
 import { INK_LEVEL } from "./inks.ts";
 
 const [WIDTH, HEIGHT] = [320, 240];
 const RED = [200, 40, 40] as const;
 
-const find = (of: Picture) => findDrawings(of, () => undefined);
+const find = (of: Picture) => findDrawings(of, { colors: 6, smallest: 4 }, () => undefined);
 
 const shadedPaper = (x: number) => 235 - x / 4;
 

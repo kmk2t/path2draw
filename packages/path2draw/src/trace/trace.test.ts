@@ -133,7 +133,7 @@ it("puts the smallest areas in one shape over the limit, and leaves none out", a
 });
 
 describe("the limits, with every method", () => {
-  const METHODS = ["areas", "lines", "photo"] as const;
+  const METHODS = ["areas", "lineart", "photo"] as const;
   const LONGEST_PATH = 60_000;
   const onPaper = (colorAt: (x: number, y: number) => number) => {
     const [width, height] = [500, 400];
@@ -228,6 +228,7 @@ describe("the options", () => {
     { detail: 2 },
     { detail: Number.NaN },
     { method: "corners" },
+    { method: "lines" },
     { method: "toString" },
   ])("refuses %o", async (options) => {
     await expect(trace(twoSquares(), options as never)).rejects.toThrow(RangeError);

@@ -216,7 +216,7 @@ describe("the shapes of a few colors over the sample", () => {
   });
 });
 
-describe("the lines over the sample", () => {
+describe("the line art over the sample", () => {
   const DIFFERENT_SHARE_LIMIT = 0.0001;
 
   it.each([
@@ -226,7 +226,7 @@ describe("the lines over the sample", () => {
     ["colored logo", coloredLogo, coloredLogo, 8, 0],
   ] as const)("%s: cover its ink", async (name, sample, ink, colors, leastLines) => {
     const picture = sample();
-    const shapes = await traceImage(picture, { method: "lines", colors });
+    const shapes = await traceImage(picture, { method: "lineart", colors });
     expect(shapes.filter(({ style }) => style?.strokeStyle).length).toBeGreaterThanOrEqual(
       leastLines,
     );
@@ -309,15 +309,18 @@ describe("the page trace", () => {
     const method = $<HTMLSelectElement>("#method");
     button("photo").click();
     await eventually(() => expect(status.textContent).toMatch(/^22 shapes/));
-    method.value = "lines";
+    method.value = "lineart";
     method.dispatchEvent(new Event("change"));
-    await eventually(() => expect(status.textContent).toMatch(/^2[5-9] shapes/));
+    await eventually(() => expect(status.textContent).toMatch(/^\d+ shapes .* as \d groups$/));
     button("fruit").click();
     expect(method.value).toBe("photo");
     await eventually(() => expect(status.textContent).toMatch(/^\d+ shapes/));
     button("crayons").click();
     expect(method.value).toBe("cutout");
     await eventually(() => expect(status.textContent).toMatch(/^2 images/));
+    button("thin-pens").click();
+    expect(method.value).toBe("lineart");
+    await eventually(() => expect(status.textContent).toMatch(/^\d+ shapes .* as 2 groups$/));
   });
 });
 
@@ -360,12 +363,11 @@ describe.runIf(server.browser === "chromium")("speed, as on the development mach
   });
 
   it.each([
-    ["lines", photoOfPaper, 2],
-    ["lines", photoOfColoredPens, 8],
-    ["photo", photoOfFruit, 8],
-  ] as const)("traces with the method %s within two seconds", async (method, sample, colors) => {
-    const LIMIT_MS = 2000;
-    const photo = sample();
+    ["lineart", photoOfColoredPens, 8, 2500],
+    ["lineart", photoOfCrayons, 6, 2500],
+    ["photo", photoOfFruit, 8, 2000],
+  ] as const)("traces with the method %s in time", async (method, sample, colors, LIMIT_MS) => {
+    const photo = sample(2000);
     expect(Math.max(photo.width, photo.height)).toBe(2000);
     const ms = await bestMs(`traceImage, ${method}, ${colors} colors`, LIMIT_MS, async () => {
       const started = performance.now();

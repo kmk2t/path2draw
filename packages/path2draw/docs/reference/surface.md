@@ -54,7 +54,7 @@ path2draw/room:createRoom(2) param options: RoomOptions
 path2draw/trace:TraceImageOptions interface
 path2draw/trace:TraceImageOptions.colors property?: number
 path2draw/trace:TraceImageOptions.detail property?: number
-path2draw/trace:TraceImageOptions.method property?: "areas" | "lines" | "photo" | "cutout"
+path2draw/trace:TraceImageOptions.method property?: "areas" | "lineart" | "photo" | "cutout"
 path2draw/trace:TraceImageOptions.signal property?: AbortSignal
 path2draw/trace:traceImage function
 path2draw/trace:traceImage() returns: Promise<ShapeDraft[]>

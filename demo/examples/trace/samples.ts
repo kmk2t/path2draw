@@ -258,24 +258,28 @@ function hatched(
   ctx.restore();
 }
 
-export function photoOfCrayons(size = SHEET): HTMLCanvasElement {
-  const random = seededRandom(76);
+function newSheet(size: number): [HTMLCanvasElement, Ctx] {
   const [canvas, ctx] = newCanvas(size, size);
   ctx.scale(size / SHEET, size / SHEET);
+  return [canvas, ctx];
+}
+
+function drawDesk(ctx: Ctx, random: () => number): void {
   ctx.fillStyle = "#6b4a2f";
   ctx.fillRect(0, 0, SHEET, SHEET);
   for (let y = 0; y < SHEET; y += 7) {
     ctx.fillStyle = `rgba(30,15,5,${0.1 + random() * 0.25})`;
     ctx.fillRect(0, y, SHEET, 2 + random() * 3);
   }
+}
 
+function turnSheet(ctx: Ctx): void {
   ctx.translate(SHEET / 2, SHEET / 2);
   ctx.rotate(-0.03);
   ctx.translate(-SHEET / 2, -SHEET / 2);
-  const sheet = new Path2D("M30 20H850V870H30Z");
-  ctx.fillStyle = "#e9e7e2";
-  ctx.fill(sheet);
-  ctx.clip(sheet);
+}
+
+function drawInCrayons(ctx: Ctx, random: () => number): void {
   for (const d of [
     "M450 120L560 330H340Z",
     "M150 600L360 470L380 640Z",
@@ -297,6 +301,38 @@ export function photoOfCrayons(size = SHEET): HTMLCanvasElement {
   ctx.stroke();
   ctx.font = "64px sans-serif";
   ctx.fillText("ABC", 70, 130);
+}
+
+export function inkOfCrayons(): HTMLCanvasElement {
+  const random = seededRandom(76);
+  const [canvas, ctx] = newSheet(SHEET);
+  drawDesk(ctx, random);
+  ctx.clearRect(0, 0, SHEET, SHEET);
+  turnSheet(ctx);
+  drawInCrayons(ctx, random);
+  return canvas;
+}
+
+function addEvenGrain(ctx: Ctx, random: () => number): void {
+  const { width, height } = ctx.canvas;
+  const image = ctx.getImageData(0, 0, width, height);
+  for (let i = 0; i < image.data.length; i += 4) {
+    const grain = (random() - 0.5) * 16;
+    for (let c = i; c < i + 3; c++) image.data[c]! += grain;
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+export function photoOfCrayons(size = SHEET): HTMLCanvasElement {
+  const random = seededRandom(76);
+  const [canvas, ctx] = newSheet(size);
+  drawDesk(ctx, random);
+  turnSheet(ctx);
+  const sheet = new Path2D("M30 20H850V870H30Z");
+  ctx.fillStyle = "#e9e7e2";
+  ctx.fill(sheet);
+  ctx.clip(sheet);
+  drawInCrayons(ctx, random);
   ctx.beginPath();
   ctx.arc(860, 860, 60, 0, 7);
   ctx.stroke();
@@ -315,13 +351,56 @@ export function photoOfCrayons(size = SHEET): HTMLCanvasElement {
   light.addColorStop(1, "#cdcdc8");
   ctx.fillStyle = light;
   ctx.fill(sheet);
+  addEvenGrain(ctx, random);
+  return canvas;
+}
 
-  const image = ctx.getImageData(0, 0, size, size);
-  for (let i = 0; i < image.data.length; i += 4) {
-    const grain = (random() - 0.5) * 16;
-    for (let c = i; c < i + 3; c++) image.data[c]! += grain;
+const PERSON =
+  "M420 300A120 150 0 1 1 420 299.9ZM150 330C160 200 220 140 300 138M362 362A70 70 0 0 1 238 362M228 330C226 380 250 410 290 414M300 450V640M300 500L210 540M300 500L400 480M300 640L260 760M300 640L350 760";
+
+export function inkOfThinPens(): HTMLCanvasElement {
+  const random = seededRandom(78);
+  const [canvas, ctx] = newCanvas(600, 800);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#c2202f";
+  ctx.lineWidth = 7;
+  ctx.stroke(new Path2D(PERSON));
+  const scribbled = (points: number, at: (n: number) => readonly [x: number, y: number]) => {
+    ctx.beginPath();
+    for (let n = 0; n < points; n++) ctx.lineTo(...at(n));
+    ctx.stroke();
+  };
+  scribbled(26, (n) => [250 + n * 5, 150 + (n % 2 ? -22 : 6) + random() * 6]);
+  scribbled(14, (n) => [250 + (n % 2 ? 22 : 0) + random() * 4, 262 + n * 2.5]);
+
+  ctx.globalAlpha = 0.55;
+  ctx.strokeStyle = "#e07a2a";
+  ctx.lineWidth = 3;
+  for (let n = 0; n < 12; n++) {
+    ctx.beginPath();
+    ctx.moveTo(446 + n * 7, 638 + random() * 8);
+    ctx.lineTo(442 + n * 7 + random() * 6, 712 - Math.abs(n - 5.5) * 12);
+    ctx.stroke();
   }
-  ctx.putImageData(image, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = "#2a2a2c";
+  ctx.lineWidth = 4;
+  ctx.stroke(new Path2D("M430 630H540L485 740Z"));
+  return canvas;
+}
+
+export function photoOfThinPens(): HTMLCanvasElement {
+  const [canvas, ctx] = newCanvas(600, 800);
+  const shade = ctx.createLinearGradient(0, 0, 600, 800);
+  shade.addColorStop(0, "#b9b6ae");
+  shade.addColorStop(1, "#e9e8e4");
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, 600, 800);
+  ctx.fillStyle = "rgba(60,60,55,0.25)";
+  ctx.fillRect(0, 0, 600, 330);
+  ctx.drawImage(inkOfThinPens(), 0, 0);
+  addEvenGrain(ctx, seededRandom(79));
   return canvas;
 }
 

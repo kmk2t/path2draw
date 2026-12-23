@@ -10,8 +10,10 @@ const REACH = 8;
 const CUT_OFF = 3;
 const STEPS_AT_ONCE = 1024;
 const MOST_ENDS = 6;
+export const WIDEST_LINE = 1 / 25;
 
 export interface Stroke {
+  readonly start: Point;
   readonly d: string;
   readonly length: number;
   readonly lineWidth: number;
@@ -85,7 +87,7 @@ function areasTooThickForLines(
   const LEAST_OF_WIDE_ONES = 8;
   const long = Math.max(width, areaAt.length / width);
   const WIDE = long / 100;
-  const WIDEST = long / 25;
+  const WIDEST = long * WIDEST_LINE;
   const deepest = new Uint16Array(pixels.length);
   const middles: number[] = [];
   for (const at of inked) {
@@ -491,8 +493,9 @@ export async function findLines(
     drawn.add(areaAt[line[0] as number] as number);
     const across = (2 * median(line.map((at) => depth[at] as number))) / DEPTH_OF_ONE_PIXEL;
     const lineWidth = Math.round(Math.max(1, across - HALF_PIXELS_AT_EDGES) * scale * 10) / 10;
+    const start = placeOf(line[0] as number, width);
     for (const d of pathsOfLine(line, width, tolerance, scale)) {
-      strokes.push({ d, length: line.length, lineWidth });
+      strokes.push({ start, d, length: line.length, lineWidth });
     }
   }
   for (let area = 1; area < pixels.length; area++) if (!drawn.has(area)) thick.add(area);
