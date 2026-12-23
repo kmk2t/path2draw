@@ -2,7 +2,7 @@
 
 <!-- Made by `bun run api` from the public interface (src/publicInterface.ts). Do not edit: change it and run it again. -->
 
-The pages below list every function and type the package exports, with its signature and what its doc comment says, and the example pages that use it. They are made from the public interface of the package (`src/publicInterface.ts`, with `bun run api`), and the checks fail when they are out of date (`bun run api:check`), so they are what the code has. Start with `draw` of `path2draw`, which draws on your canvas with the tools you give it, or `mountDrawingApp` of `path2draw/ui`, the whole drawing app in one call. `createRoom` of `path2draw/room` joins copies of one drawing over a connection you bring, and `registerDrawingTools` of `path2draw/agent` gives an AI agent tools to read and change a drawing. Every example page is in [the list of examples](https://kmk2t.github.io/path2draw/examples/).
+The pages below list every function and type the package exports, with its signature and what its doc comment says, and the example pages that use it. They are made from the public interface of the package (`src/publicInterface.ts`, with `bun run api`), and the checks fail when they are out of date (`bun run api:check`), so they are what the code has. Start with `draw` of `path2draw`, which draws on your canvas with the tools you give it, or `mountDrawingApp` of `path2draw/ui`, the whole drawing app in one call. `createRoom` of `path2draw/room` joins copies of one drawing over a connection you bring, `registerDrawingTools` of `path2draw/agent` gives an AI agent tools to read and change a drawing, and `traceImage` of `path2draw/trace` turns a picture into shapes. Every example page is in [the list of examples](https://kmk2t.github.io/path2draw/examples/).
 
 | Import | Names | For |
 | --- | --- | --- |
@@ -10,6 +10,7 @@ The pages below list every function and type the package exports, with its signa
 | [`path2draw/ui`](path2draw-ui.md) | 10 | The whole drawing app in one call, its CSS included, with `mountDrawingApp` or `openDrawingAppDialog`. |
 | [`path2draw/room`](path2draw-room.md) | 5 | A room for a drawing, with `createRoom`. |
 | [`path2draw/agent`](path2draw-agent.md) | 4 | Tools for an AI agent to read and change a drawing, with `registerDrawingTools`. |
+| [`path2draw/trace`](path2draw-trace.md) | 2 | Turning a picture into shapes, with `traceImage`. |
 
 ## `path2draw`
 
@@ -35,9 +36,15 @@ Functions: [`registerDrawingTools`](path2draw-agent.md#registerdrawingtools)
 
 Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`](path2draw-agent.md#drawingtools), [`DrawingToolsSurface`](path2draw-agent.md#drawingtoolssurface)
 
+## `path2draw/trace`
+
+Functions: [`traceImage`](path2draw-trace.md#traceimage)
+
+Types: [`TraceImageOptions`](path2draw-trace.md#traceimageoptions)
+
 ## Size
 
-`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 34 kB (37 kB for the pages with five and with all seven tools, 90 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent`).
+`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 34 kB (37 kB for the pages with five and with all seven tools, 90 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent` or `path2draw/trace`).
 
 <!-- generated:size-pages -->
 
@@ -46,7 +53,7 @@ Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`]
 | `draw`, `penTool`, `eraserTool`                        | 72 kB    | 27 kB |
 | All seven tools                                        | 95 kB    | 36 kB |
 | `mountDrawingApp` of `path2draw/ui`, with its CSS      | 242 kB   | 84 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 248 kB   | 86 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 248 kB   | 85 kB |
 
 <!-- /generated:size-pages -->
 
@@ -61,8 +68,9 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | `textTool`                                  | the pen and the eraser                          | +2.0 kB |
 | `imageShape`                                | the pen and the eraser                          | +1.2 kB |
 | `zoomGestures`                              | the pen and the eraser                          | +1.9 kB |
-| `createRoom` of `path2draw/room`            | the pen and the eraser                          | +3.0 kB |
+| `createRoom` of `path2draw/room`            | the pen and the eraser                          | +2.9 kB |
 | `registerDrawingTools` of `path2draw/agent` | the pen and the eraser                          | +7.1 kB |
+| `traceImage` of `path2draw/trace`           | the pen and the eraser                          | +4.1 kB |
 | `editTool`                                  | the pen, the eraser, `moveTool` and `shapeTool` | +4.9 kB |
 
 <!-- /generated:size-tools -->

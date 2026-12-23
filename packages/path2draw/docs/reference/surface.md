@@ -51,6 +51,14 @@ path2draw/room:createRoom function
 path2draw/room:createRoom() returns: Room
 path2draw/room:createRoom(1) param drawing: Drawing
 path2draw/room:createRoom(2) param options: RoomOptions
+path2draw/trace:TraceImageOptions interface
+path2draw/trace:TraceImageOptions.colors property?: number
+path2draw/trace:TraceImageOptions.detail property?: number
+path2draw/trace:TraceImageOptions.signal property?: AbortSignal
+path2draw/trace:traceImage function
+path2draw/trace:traceImage() returns: Promise<ShapeDraft[]>
+path2draw/trace:traceImage(1) param image: CanvasImageSource
+path2draw/trace:traceImage(2) param options?: TraceImageOptions
 path2draw/ui:AppTool type: { readonly id: ToolName; readonly paints?: boolean; readonly selects?: boolean; readonly icon?: string | (() => SVGElement); readonly label?: string; readonly key?: string; readonly group?: string; make?(context: { readonly reach: (event: PointerEvent) => number; }): Tool; } | { readonly id: string & {}; readonly paints: boolean; readonly selects: boolean; readonly icon: string | (() => SVGElement); readonly label: string; readonly key?: string; readonly group?: string; make(context: { readonly reach: (event: PointerEvent) => number; }): Tool; }
 path2draw/ui:DrawingApp interface
 path2draw/ui:DrawingApp.destroy method

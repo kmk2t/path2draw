@@ -218,7 +218,14 @@ export function joinCubics(a: readonly number[], b: readonly number[]): number[]
   return [c1.x, c1.y, c2.x, c2.y, end.x, end.y];
 }
 
-function fitRun(pts: readonly Point[], t1: Point, t2: Point, tolerance: number, out: Seg[]): void {
+function fitRun(
+  pts: readonly Point[],
+  t1: Point,
+  t2: Point,
+  tolerance: number,
+  out: Seg[],
+  reach = 1,
+): void {
   let at = alongTheRun(pts);
   let seg = fitHandles(pts, at, t1, t2);
   for (let tries = 0; ; tries++) {
@@ -236,9 +243,11 @@ function fitRun(pts: readonly Point[], t1: Point, t2: Point, tolerance: number, 
       return;
     }
     if (tries > 3 || worst > tolerance * 4) {
-      const mid = unit(sub(pts[far - 1] as Point, pts[far + 1] as Point));
-      fitRun(pts.slice(0, far + 1), t1, mid, tolerance, out);
-      fitRun(pts.slice(far), mul(mid, -1), t2, tolerance, out);
+      const before = pts[Math.max(0, far - reach)] as Point;
+      const after = pts[Math.min(pts.length - 1, far + reach)] as Point;
+      const mid = unit(sub(before, after));
+      fitRun(pts.slice(0, far + 1), t1, mid, tolerance, out, reach);
+      fitRun(pts.slice(far), mul(mid, -1), t2, tolerance, out, reach);
       return;
     }
     const now = seg;
@@ -252,14 +261,16 @@ function fitRun(pts: readonly Point[], t1: Point, t2: Point, tolerance: number, 
   }
 }
 
+/** Where the run is split, its direction is that from `reach` points before to `reach` points after. */
 export function fitCubics(
   points: readonly Point[],
   firstTangent: Point,
   lastTangent: Point,
   tolerance: number,
+  reach = 1,
 ): Cubic[] {
   const out: Seg[] = [];
-  if (points.length > 1) fitRun(points, firstTangent, lastTangent, tolerance, out);
+  if (points.length > 1) fitRun(points, firstTangent, lastTangent, tolerance, out, reach);
   return out.map((s) => [s[0].x, s[0].y, s[1].x, s[1].y, s[2].x, s[2].y, s[3].x, s[3].y]);
 }
 

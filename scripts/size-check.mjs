@@ -10,6 +10,7 @@ const dist = resolve(root, "dist/index.js");
 const distUi = resolve(root, "dist/ui.js");
 const distRoom = resolve(root, "dist/room.js");
 const distAgent = resolve(root, "dist/agent.js");
+const distTrace = resolve(root, "dist/trace.js");
 
 const writeDocs = process.argv.includes("--docs");
 const checkDocs = process.argv.includes("--docs-check");
@@ -18,6 +19,7 @@ const GZIP_BYTES_LINES = {
   path2draw: { warning: 34_000, error: 100_000 },
   "path2draw/ui": { warning: 90_000, error: 100_000 },
   "path2draw/agent": { warning: 35_000, error: 100_000 },
+  "path2draw/trace": { warning: 35_000, error: 100_000 },
 };
 
 const FIVE_OR_MORE_TOOLS_WARNING = 37_000;
@@ -32,10 +34,12 @@ const NOT_THE_APP = [APP_CSS, APP_CODE, DIALOG];
 const ROOM = { text: "createRoom:", of: "path2draw/room" };
 const ZOOM_GESTURES = { text: "gesturestart", of: "zoomGestures" };
 const AGENT = { text: "path2draw_read_drawing", of: "path2draw/agent" };
+const TRACE = { text: "traceImage: colors", of: "path2draw/trace" };
 
 const MAIN = "path2draw";
 const UI = "path2draw/ui";
 const AGENT_ENTRY = "path2draw/agent";
+const TRACE_ENTRY = "path2draw/trace";
 
 const CASES = [
   {
@@ -58,6 +62,7 @@ drawing.tool = eraserTool();
       ...NOT_THE_APP,
       ROOM,
       AGENT,
+      TRACE,
     ],
   },
   {
@@ -90,7 +95,7 @@ drawing.tool = moveTool();
 drawing.tool = editTool();
 `,
     mustContain: [EDIT_TOOL],
-    mustNotContain: [...NOT_THE_APP, ROOM, AGENT],
+    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE],
   },
   {
     name: "four tools, without editTool (penTool, eraserTool, moveTool, shapeTool)",
@@ -106,7 +111,7 @@ drawing.tool = eraserTool();
 drawing.tool = moveTool();
 drawing.tool = shapeTool();
 `,
-    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT, TRACE],
   },
   {
     name: "four tools, with every shape of shapeTool (penTool, eraserTool, moveTool, shapeTool)",
@@ -124,7 +129,7 @@ drawing.tool = shapeTool();
 drawing.tool = shapeTool({ shape: "ellipse" });
 drawing.tool = shapeTool({ shape: "roundRect" });
 `,
-    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT, TRACE],
   },
   {
     name: "five tools (penTool, eraserTool, moveTool, shapeTool, editTool)",
@@ -143,7 +148,7 @@ drawing.tool = shapeTool();
 drawing.tool = editTool();
 `,
     mustContain: [EDIT_TOOL],
-    mustNotContain: [...NOT_THE_APP, ROOM, AGENT],
+    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE],
   },
   {
     name: "quick start and eraserTool({ part: true })",
@@ -158,7 +163,7 @@ const drawing = draw(document.querySelector("canvas"), {
 drawing.tool = eraserTool();
 drawing.tool = eraserTool({ part: true });
 `,
-    mustNotContain: [...NOT_THE_APP, ROOM, AGENT],
+    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE],
   },
   {
     name: "quick start and lineTool",
@@ -173,7 +178,7 @@ const drawing = draw(document.querySelector("canvas"), {
 drawing.tool = eraserTool();
 drawing.tool = lineTool();
 `,
-    mustNotContain: [...NOT_THE_APP, ROOM, AGENT],
+    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE],
   },
   {
     name: "quick start and polylineTool",
@@ -188,7 +193,7 @@ const drawing = draw(document.querySelector("canvas"), {
 drawing.tool = eraserTool();
 drawing.tool = polylineTool();
 `,
-    mustNotContain: [...NOT_THE_APP, ROOM, AGENT],
+    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE],
   },
   {
     name: "quick start and textTool",
@@ -204,7 +209,7 @@ drawing.tool = eraserTool();
 drawing.tool = textTool();
 `,
     mustContain: [TEXT_FIELD],
-    mustNotContain: [EDIT_TOOL, ...NOT_THE_APP, ROOM, AGENT],
+    mustNotContain: [EDIT_TOOL, ...NOT_THE_APP, ROOM, AGENT, TRACE],
   },
   {
     name: "quick start and imageShape",
@@ -222,7 +227,7 @@ document.querySelector("input").addEventListener("change", async (event) => {
 });
 `,
     mustContain: [IMAGE_SHAPE],
-    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT, TRACE],
   },
   {
     name: "path2draw/ui (mountDrawingApp: every tool, every part, and the CSS)",
@@ -232,7 +237,7 @@ import { mountDrawingApp } from ${JSON.stringify(distUi)};
 mountDrawingApp(document.body, { storageKey: "drawing" });
 `,
     mustContain: [EDIT_TOOL, APP_CSS, APP_CODE, ZOOM_GESTURES],
-    mustNotContain: [DIALOG, ROOM, AGENT],
+    mustNotContain: [DIALOG, ROOM, AGENT, TRACE],
   },
   {
     name: "path2draw/ui openDrawingAppDialog (the whole app in a dialog, and the CSS of both)",
@@ -242,7 +247,7 @@ import { openDrawingAppDialog } from ${JSON.stringify(distUi)};
 document.querySelector("button").onclick = () => openDrawingAppDialog({ size: "small" });
 `,
     mustContain: [EDIT_TOOL, ...NOT_THE_APP],
-    mustNotContain: [ROOM, AGENT],
+    mustNotContain: [ROOM, AGENT, TRACE],
   },
   {
     name: "quick start and zoomGestures",
@@ -258,7 +263,7 @@ const drawing = draw(document.querySelector("canvas"), {
 drawing.tool = eraserTool();
 `,
     mustContain: [ZOOM_GESTURES],
-    mustNotContain: [...NOT_THE_APP, ROOM, AGENT],
+    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE],
   },
   {
     name: "quick start and createRoom (path2draw/room)",
@@ -278,7 +283,7 @@ channel.onmessage = (event) => room.receive(event.data);
 room.join();
 `,
     mustContain: [ROOM],
-    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, AGENT],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, AGENT, TRACE],
   },
   {
     name: "quick start and registerDrawingTools (path2draw/agent)",
@@ -295,11 +300,28 @@ drawing.tool = eraserTool();
 registerDrawingTools(drawing);
 `,
     mustContain: [AGENT],
-    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, ROOM],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, ROOM, TRACE],
+  },
+  {
+    name: "quick start and traceImage (path2draw/trace)",
+    entry: TRACE_ENTRY,
+    code: `
+import { draw, eraserTool, penTool } from ${JSON.stringify(dist)};
+import { traceImage } from ${JSON.stringify(distTrace)};
+const drawing = draw(document.querySelector("canvas"), {
+  width: 800,
+  height: 600,
+  tool: penTool(),
+});
+drawing.tool = eraserTool();
+drawing.select(drawing.update(await traceImage(document.querySelector("img"))));
+`,
+    mustContain: [TRACE],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, ROOM, AGENT],
   },
 ];
 
-for (const file of [dist, distUi, distRoom, distAgent]) {
+for (const file of [dist, distUi, distRoom, distAgent, distTrace]) {
   if (!existsSync(file)) {
     console.error(
       `${file} is missing. Run \`bun run build\` first (\`bun run size\` does it for you).`,
@@ -443,6 +465,11 @@ const DOCS = {
         "`registerDrawingTools` of `path2draw/agent`",
         "the pen and the eraser",
         `+${added("quick start and registerDrawingTools", "quick start")}`,
+      ],
+      [
+        "`traceImage` of `path2draw/trace`",
+        "the pen and the eraser",
+        `+${added("quick start and traceImage", "quick start")}`,
       ],
       [
         "`editTool`",

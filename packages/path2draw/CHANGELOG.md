@@ -6,6 +6,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Trace a picture into shapes
+
+- `path2draw/trace` is a new entry. `traceImage(image)` turns a drawing on paper, taken with a phone or scanned, or a black and white logo into filled shapes: `drawing.select(drawing.update(await traceImage(image)))`. Shadows, uneven light and specks give no shape.
+- The shapes of a picture are one group, so they move, resize and are removed as one. Copy the picture with `drawing.duplicate(ids)`, and take it apart with `drawing.ungroup(ids)`.
+- At most 500 shapes come back; the smallest areas share one when there are more. `detail` says how fine the result is, and `signal` stops it. More than one color of ink is not supported yet: `colors` can only be 2.
+
 ### Groups for AI agents
 
 - `path2draw/agent`: the shapes in `add` and `change` of `path2draw_edit_shapes` take `groups` (`[]` takes a shape out of all), so an agent can make one group of a picture it draws with several shapes, which the person then moves as one. `change` and `remove` still take the ids of shapes only.

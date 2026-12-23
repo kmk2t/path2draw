@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Trace a picture · path2draw examples</title>
+    <meta
+      name="description"
+      content="Turn a photo of a drawing on paper, or a black and white logo, into shapes with traceImage of path2draw/trace."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .pick {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--card);
+      }
+      .pick:focus-within {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .pick input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+      }
+      .pictures {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+        gap: 12px;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        margin-bottom: 4px;
+        color: var(--muted);
+      }
+      .pictures canvas {
+        display: block;
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--line);
+        background: #fff;
+      }
+      #source {
+        object-fit: contain;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Trace a picture</h1>
+        <p class="lead">
+          <code>traceImage</code> turns a drawing on paper, taken with a phone, or a black and white logo into shapes.
+          They are one group: press it to move, resize or copy the whole picture.
+        </p>
+        <p class="meta">
+          <code>path2draw/trace</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/trace">Source</a>
+        </p>
+      </header>
+      <main>
+        <div class="toolbar">
+          <button class="button" type="button" id="photo">Photo of paper</button>
+          <button class="button" type="button" id="logo">Logo</button>
+          <label class="pick">Your picture…<input type="file" id="file" accept="image/*" /></label>
+        </div>
+        <div class="toolbar">
+          <button class="button" type="button" id="tool-move" aria-pressed="true">Select</button>
+          <button class="button" type="button" id="tool-pen" aria-pressed="false">Pen</button>
+          <button class="button" type="button" id="duplicate">Duplicate</button>
+          <button class="button" type="button" id="ungroup">Ungroup</button>
+          <button class="button" type="button" id="undo">Undo</button>
+        </div>
+        <p id="status" class="status" role="status"></p>
+        <div class="pictures">
+          <figure>
+            <figcaption>The picture</figcaption>
+            <canvas id="source" role="img" aria-label="The picture that is traced"></canvas>
+          </figure>
+          <figure>
+            <figcaption>The shapes</figcaption>
+            <canvas id="board" aria-label="Drawing"></canvas>
+          </figure>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
