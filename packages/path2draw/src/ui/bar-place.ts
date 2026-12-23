@@ -1,0 +1,30 @@
+import type { Edges } from "./clear-room.ts";
+
+const CORNER_AND_FINGER_CSS_PX = 22;
+
+export interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface Place {
+  readonly left: number;
+  readonly top: number;
+}
+
+export function placeBar(shapes: Edges | undefined, bar: Size, room: Edges): Place {
+  const lowest = Math.max(room.top, room.bottom - bar.height);
+  const farthest = Math.max(room.left, room.right - bar.width);
+  const { left, right } = shapes ?? room;
+  const middle = (left + right - bar.width) / 2;
+  const across = Math.max(room.left, Math.min(farthest, middle));
+  if (!shapes) return { left: across, top: lowest };
+
+  const above = shapes.top - CORNER_AND_FINGER_CSS_PX - bar.height;
+  const below = shapes.bottom + CORNER_AND_FINGER_CSS_PX;
+  const inside = shapes.bottom - CORNER_AND_FINGER_CSS_PX - bar.height;
+  const clearOfTheUpperCorners = inside >= shapes.top + CORNER_AND_FINGER_CSS_PX;
+  const isInTheRoom = (top: number) => top >= room.top && top + bar.height <= room.bottom;
+  const top = [above, below, ...(clearOfTheUpperCorners ? [inside] : [])].find(isInTheRoom);
+  return { left: across, top: top ?? lowest };
+}

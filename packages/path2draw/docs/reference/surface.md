@@ -192,6 +192,7 @@ path2draw/ui:Labels.lockAspect property readonly: string
 path2draw/ui:Labels.medium property readonly: string
 path2draw/ui:Labels.miterLimit property readonly: string
 path2draw/ui:Labels.mixed property readonly: string
+path2draw/ui:Labels.moreStyles property readonly: string
 path2draw/ui:Labels.move property readonly: string
 path2draw/ui:Labels.moved property readonly: string
 path2draw/ui:Labels.needStrokeOrFill property readonly: string

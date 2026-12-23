@@ -22,6 +22,10 @@ export interface PaletteOptions {
   fill?: boolean;
 }
 
+export interface Palette extends Part {
+  setTarget(target: "stroke" | "fill"): void;
+}
+
 const FIRST_CUSTOM_COLOR = "#7048e8";
 let palettes = 0;
 
@@ -36,7 +40,7 @@ export function mountPalette(
   container: HTMLElement,
   editor: Editor,
   options: PaletteOptions = {},
-): Part {
+): Palette {
   const id = ++palettes;
   let target: "stroke" | "fill" = "stroke";
   const activeColor = () => {
@@ -204,11 +208,16 @@ export function mountPalette(
         : undefined,
   });
 
-  if (!root) return part;
+  const setTarget = (next: "stroke" | "fill") => {
+    target = next;
+    syncExtra();
+  };
+  if (!root) return { ...part, setTarget };
   root.append(part.element);
   container.append(root);
   return {
     element: root,
+    setTarget,
     destroy() {
       part.destroy();
       colorControl?.destroy();

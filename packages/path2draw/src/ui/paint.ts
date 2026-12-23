@@ -1,11 +1,15 @@
 import { createCaption } from "./buttons.ts";
 import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
-import { bindPopup } from "./popup.ts";
+import { bindPopup, hidePopup, type Popup } from "./popup.ts";
 import { setSwatch, shownStyle } from "./radios.ts";
 import type { Part } from "./toolbar.ts";
 
 let paints = 0;
+
+export interface PaintButton extends Part, Popup {
+  readonly panel: HTMLElement;
+}
 
 /**
  * Adds one button to the container that shows the line color and the fill color in use (those of
@@ -14,10 +18,7 @@ let paints = 0;
  * and on a press outside, and stays open while colors and widths are picked. Opening it moves the
  * focus to the color or width that is picked.
  */
-export function mountPaintButton(
-  container: HTMLElement,
-  editor: Editor,
-): Part & { readonly panel: HTMLElement } {
+export function mountPaintButton(container: HTMLElement, editor: Editor): PaintButton {
   const { labels } = editor;
   const button = document.createElement("button");
   button.type = "button";
@@ -36,7 +37,7 @@ export function mountPaintButton(
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", labels.paint);
   container.append(button, panel);
-  bindPopup(button, panel, `p2d-paint-${++paints}`, () => {
+  const popup = bindPopup(button, panel, `p2d-paint-${++paints}`, () => {
     const checked = [...panel.querySelectorAll<HTMLElement>("input:checked")].find(
       (el) => !el.closest(".p2d-paint-target"),
     );
@@ -54,10 +55,36 @@ export function mountPaintButton(
   return {
     element: button,
     panel,
+    ...popup,
     destroy() {
       stop();
       button.remove();
       panel.remove();
+    },
+  };
+}
+
+export function mountMoreStyles(
+  { panel, opener }: PaintButton,
+  editor: Editor,
+  open: (from: HTMLElement) => void,
+): Part {
+  const element = el("button", "p2d-button p2d-more-styles", editor.labels.moreStyles);
+  element.type = "button";
+  element.addEventListener("click", () => {
+    hidePopup(panel);
+    open(opener());
+  });
+  const stop = editor.watch(() => {
+    element.disabled = editor.disabled;
+    if (editor.drawing.selection.ids.length === 0) element.remove();
+    else if (!element.isConnected) panel.append(element);
+  });
+  return {
+    element,
+    destroy() {
+      stop();
+      element.remove();
     },
   };
 }
