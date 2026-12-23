@@ -268,7 +268,9 @@ describe("the ellipse tool and the rounded rectangle tool of the app", () => {
 
   it("draws an ellipse with its button in the menu, and the layer is named Ellipse", async () => {
     const { app, container, draw, names } = mount();
-    await userEvent.click(container.querySelector<HTMLElement>(".p2d-tool-more")!);
+    await userEvent.click(
+      container.querySelector<HTMLElement>('[data-tool="rect"] .p2d-tool-face')!,
+    );
     await userEvent.click(
       container.querySelector<HTMLElement>('.p2d-tool-menu [value="ellipse"]')!,
     );
@@ -299,7 +301,9 @@ describe("the ellipse tool and the rounded rectangle tool of the app", () => {
 
   it("draws a rounded rectangle with its button, and the layer is named Rectangle", async () => {
     const { app, container, draw, names } = mount();
-    await userEvent.click(container.querySelector<HTMLElement>(".p2d-tool-more")!);
+    await userEvent.click(
+      container.querySelector<HTMLElement>('[data-tool="rect"] .p2d-tool-face')!,
+    );
     await userEvent.click(
       container.querySelector<HTMLElement>('.p2d-tool-menu [value="roundRect"]')!,
     );

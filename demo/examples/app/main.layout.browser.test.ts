@@ -118,18 +118,18 @@ describe("the app", () => {
     it("changes the background of a button and of a tool that is not picked under the pointer", async () => {
       const { root, canvas, button } = setup({}, 1000);
       drawLine(canvas);
-      const clear = button("Erase everything")!;
+      const undo = button("Undo")!;
       const line = [...root.querySelectorAll(".p2d-tool")][1] as HTMLElement;
       const face = line.querySelector(".p2d-tool-face")!;
       const before = [
-        getComputedStyle(clear).backgroundColor,
+        getComputedStyle(undo).backgroundColor,
         getComputedStyle(face).backgroundColor,
       ];
-      await userEvent.hover(clear);
-      expect(getComputedStyle(clear).backgroundColor).not.toBe(before[0]);
+      await userEvent.hover(undo);
+      expect(getComputedStyle(undo).backgroundColor).not.toBe(before[0]);
       await userEvent.hover(line);
       expect(getComputedStyle(face).backgroundColor).not.toBe(before[1]);
-      expect(getComputedStyle(clear).backgroundColor).toBe(before[0]);
+      expect(getComputedStyle(undo).backgroundColor).toBe(before[0]);
     });
   });
 
@@ -316,9 +316,11 @@ function pressable(face: HTMLElement): boolean {
   return hit !== null && face.contains(hit);
 }
 
-function cornerPressReaches(more: HTMLElement): boolean {
+function cornerPressReachesTheTool(more: HTMLElement): boolean {
   const { right, bottom, width, height } = more.getBoundingClientRect();
-  return document.elementFromPoint(right - width / 5, bottom - height / 5) === more;
+  const hit = document.elementFromPoint(right - width / 5, bottom - height / 5);
+  const tool = hit?.closest(".p2d-tool");
+  return !!tool && !!more.parentElement?.contains(tool);
 }
 
 type ToolName = Extract<NonNullable<DrawingAppOptions["tools"]>[number], string>;
@@ -434,7 +436,7 @@ describe("mountDrawingApp in a low and wide room", () => {
         expect(button.getBoundingClientRect().width, nameOf(button)).toBeGreaterThanOrEqual(44);
       }
       for (const more of root.querySelectorAll<HTMLButtonElement>(".p2d-tool-more")) {
-        expect(cornerPressReaches(more), nameOf(more)).toBe(true);
+        expect(cornerPressReachesTheTool(more), nameOf(more)).toBe(true);
       }
     });
   }
@@ -516,7 +518,7 @@ describe("mountDrawingApp on a narrow phone", () => {
           expect(pressable(button), nameOf(button)).toBe(true);
         }
         for (const more of root.querySelectorAll<HTMLButtonElement>(".p2d-tool-more")) {
-          expect(cornerPressReaches(more), nameOf(more)).toBe(true);
+          expect(cornerPressReachesTheTool(more), nameOf(more)).toBe(true);
         }
         const groups = [...root.querySelectorAll(GROUPS)].map((group) =>
           group.getBoundingClientRect(),
@@ -644,7 +646,6 @@ describe.skipIf(server.browser === "webkit")("the Tab key", () => {
     const order = [
       "Undo",
       "Redo",
-      "Erase everything",
       "Zoom 100%",
       "Insert image",
       "Save",

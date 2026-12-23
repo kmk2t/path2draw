@@ -7,7 +7,7 @@ import { axeViolations } from "../../testing/ui.ts";
 import { eventually } from "../../testing/wait.ts";
 
 function setup(options: DrawingAppOptions = {}) {
-  const parts = mountApp(options);
+  const parts = mountApp({ tools: ["pen", "rect"], ...options });
   const history = parts.root.querySelector<HTMLElement>(".p2d-history") as HTMLElement;
   const button = (name: string) =>
     history.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`) as HTMLButtonElement;

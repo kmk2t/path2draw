@@ -43,7 +43,7 @@ describe("the page app-own-tool", () => {
     await lineAcross(canvas);
     expect(isRed(colorAt(canvas, below(canvas, 0)))).toBe(true);
     expect(isWhite(colorAt(canvas, below(canvas, 8)))).toBe(true);
-    $<HTMLButtonElement>('#app button[aria-label="Erase everything"]').click();
+    $<HTMLButtonElement>('#app .p2d-tool-menu [role="menuitem"]').click();
     await frames();
 
     key(canvas, { key: "m" });

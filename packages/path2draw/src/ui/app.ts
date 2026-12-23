@@ -27,7 +27,7 @@ import { selectionDuplicator } from "./duplicate-selection.ts";
 import { createEditor, type Editor, onSettled } from "./editor.ts";
 import { mountExport, paintPicture } from "./export.ts";
 import { floatOver } from "./floating.ts";
-import { mountHistory } from "./history.ts";
+import { clearCommand, mountHistory } from "./history.ts";
 import { isInfinite, isInfiniteData } from "./infinite.ts";
 import { injectStyle } from "./inject-style.ts";
 import { bindImageInput, mountInsertImage } from "./insert-image.ts";
@@ -35,13 +35,13 @@ import { mountLayers } from "./layers.ts";
 import { isLowAndWide, layOut, type Slot, watchRoom } from "./layout.ts";
 import { mountMoreStyles, mountPaintButton } from "./paint.ts";
 import { mountPalette, type Palette } from "./palette.ts";
-import { activeElementOf, isShown } from "./popup.ts";
+import { activeElementOf, hidePopup, isPopupOpen, isShown } from "./popup.ts";
 import { mountScrollBar, type ScrollBar } from "./scroll-bar.ts";
 import { mountSelectionBar, type SelectionBar } from "./selection-bar.ts";
 import { bindShortcuts, takesText } from "./shortcuts.ts";
 import css from "./style.css?inline";
 import { createSvgIcon } from "./svg.ts";
-import { mountToolbar, type Part } from "./toolbar.ts";
+import { mountToolbarOfTheApp, type Part } from "./toolbar.ts";
 import {
   DEFAULT_TOOL_NAMES,
   findTool,
@@ -397,8 +397,10 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
   } = options;
   let currentTheme: "auto" | "light" | "dark" = options.theme ?? "auto";
   const formats = exported === true ? (["png", "svg"] as const) : exported || [];
+  const clearInTheErasers = clear && tools.some((tool) => tool.group === "erasers");
+  const clearBesideRedo = clear && !clearInTheErasers;
   const on: Record<Slot, boolean> = {
-    history: undo || clear,
+    history: undo || clearBesideRedo,
     zoom,
     insert: insertImage,
     export: formats.length > 0,
@@ -567,9 +569,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       history: (box) =>
         mountHistory(box, mountedEditor, {
           undo,
-          clear,
-          confirmClear: options.confirmClear,
-          onClear: () => notice?.show(),
+          clear: clearBesideRedo,
+          ...clearOptions,
         }),
       zoom: (box) => mountZoomBar(box, mountedEditor, canvas, room),
       insert: (box) => mountInsertImage(box, mountedEditor, imageFailed),
@@ -584,7 +585,13 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         box.append(toggle);
         return { element: toggle, destroy: () => toggle.remove() };
       },
-      toolbar: (box) => mountToolbar(box, mountedEditor),
+      toolbar: (box) =>
+        mountToolbarOfTheApp(
+          box,
+          mountedEditor,
+          {},
+          clearInTheErasers ? clearCommand(mountedEditor, clearOptions) : undefined,
+        ),
       palette: (box) => {
         palette = mountPalette(paintBox(box), mountedEditor, {
           custom: options.customColor ?? true,
@@ -601,6 +608,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
           customColor: options.customColor,
         }),
     };
+    const clearOptions = { confirmClear: options.confirmClear, onClear: () => notice?.show() };
     let palette: Palette | undefined;
     let paint: ReturnType<typeof mountPaintButton> | undefined;
     const paintBox = (box: HTMLElement) => {
@@ -609,8 +617,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       paint ??= mountPaintButton(box, mountedEditor);
       return paint.panel;
     };
-    const notice =
-      (on.history && clear) || insertImage ? mountClearNotice(stage, mountedEditor) : undefined;
+    const notice = clear || insertImage ? mountClearNotice(stage, mountedEditor) : undefined;
     if (notice) parts.push(notice);
     const imageFailed = () => notice?.show(labels.imageFailed);
     for (const slot of layout.slots) {
@@ -862,6 +869,10 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     stops.push(mountedEditor.watch(update));
     for (const type of ["pointerdown", "pointerup", "pointercancel"]) listen(canvas, type, update);
     listen(canvas, "pointerdown", () => {
+      // The browser closes a popover only when the pointer is lifted, over what is being drawn
+      for (const menu of root.querySelectorAll<HTMLElement>(".p2d-tool-menu")) {
+        if (isPopupOpen(menu)) hidePopup(menu);
+      }
       const active = activeElementOf(root);
       const typing = root.contains(active) && takesText(active ?? undefined);
       if (active !== canvas && !typing) root.focus({ preventScroll: true });

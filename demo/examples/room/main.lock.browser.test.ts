@@ -289,7 +289,7 @@ describe("the drawing app with a room, and a shape that someone else has selecte
     const inspector = () => container.querySelector<HTMLFieldSetElement>(".p2d-inspector");
     const clear = () =>
       container.querySelector<HTMLButtonElement>(
-        'button[aria-label="Erase everything"]',
+        '.p2d-tool-menu [role="menuitem"]',
       ) as HTMLButtonElement;
     const canvas = container.querySelector<HTMLCanvasElement>(
       ".p2d-app-canvas",

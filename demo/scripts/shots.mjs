@@ -53,7 +53,8 @@ async function pickControl(page, tap, name, value) {
     if (await page.locator(CONTROL.tool(value)).first().isVisible()) {
       return tap(page.locator(CONTROL.tool(value)).first());
     }
-    await tap(page.locator(`.p2d-tool-slot:has(.p2d-tool[data-tool="${value}"]) .p2d-tool-more`));
+    const slot = `.p2d-tool-slot:has(.p2d-tool[data-tool="${value}"])`;
+    await tap(page.locator(`${slot} .p2d-tool:not([hidden]) .p2d-tool-face`).first());
     return tap(page.locator(`.p2d-tool-menu button[value="${value}"]`));
   }
   const paint = page.locator(PAINT_BUTTON).first();
@@ -359,8 +360,13 @@ async function openDemo(browser, url, contextOptions) {
   return page;
 }
 
+async function eraseEverythingKeepingTool(page, tap) {
+  await page.locator('.p2d-app .p2d-tool-more[aria-label="Eraser"]').press("Enter");
+  await tap(page.locator('.p2d-app .p2d-tool-menu [role="menuitem"]'));
+}
+
 async function startBlank(page) {
-  await page.locator('.p2d-app button[aria-label="Erase everything"]').click();
+  await eraseEverythingKeepingTool(page, (item) => item.click());
   await page.waitForFunction(() => document.querySelector(".p2d-app-hint")?.hidden === false);
 }
 
@@ -777,7 +783,7 @@ async function shootTop(browser, url, { viewport, touch }) {
   if (handlePixels < 10) throw new Error("The select tool shows no handle on the end of the hello");
   shots.push(["-selected", await page.screenshot()]);
   await pick("tool", "pen");
-  await tap(button("Erase everything"));
+  await eraseEverythingKeepingTool(page, tapLocator);
   await shapes(0);
 
   await expect("the hint on the blank drawing", () => {
@@ -839,7 +845,7 @@ async function shootTop(browser, url, { viewport, touch }) {
   await expectColor("after Redo", onTheLine, red);
   if (touch) shots.push(["", await page.screenshot()]);
 
-  await tap(button("Erase everything"));
+  await eraseEverythingKeepingTool(page, tapLocator);
   await shapes(0);
   await tap(button("Undo"));
   await shapes(5);

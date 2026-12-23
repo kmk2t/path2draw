@@ -12,12 +12,18 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - The shapes of a picture are one group, so they move, resize and are removed as one. Copy the picture with `drawing.duplicate(ids)`, and take it apart with `drawing.ungroup(ids)`.
 - At most 500 shapes come back; the smallest areas share one when there are more. `detail` says how fine the result is, and `signal` stops it. It traces black and white by default; `colors` (3 to 16) traces drawings in colored pens, logos and flat illustrations, each shape in its own color, with no seams where two colors meet.
 
+### The menus of the tools
+
+- `path2draw/ui`: a press of a mouse or a finger on the shapes or the erasers picks the tool **and opens its menu**; another press, or the start of a line, closes it. The arrow keys and the shortcuts do not open it. This is also so for `mountToolbar`.
+- The ▾ is no longer a place of its own for a mouse or a finger. It is still the button that opens the menu from the keyboard and for screen readers, with the same name and keys. A test that clicks it needs to press the tool instead.
+- **Erase everything moved from beside Redo to the end of the menu of the erasers**, so it takes two presses instead of one. An app with one eraser has a menu for it too. Without an eraser it stays beside Redo, and `clear: false` still leaves it out. The notice with Undo, `confirmClear` and when it is disabled are the same.
+
 ### A new look for the drawing app
 
 `path2draw/ui`: the picture comes first. Every control is outside a paper, which is larger at every size, and floats over an infinite canvas.
 
 - **An infinite canvas takes the whole app**, with the controls over it. A line goes on under them, and the group of buttons at the pointer fades until you lift it. The drawing starts, and **Show everything** puts it, clear of the controls. So `(0, 0)` is no longer at the top left corner of the canvas: a test that presses the canvas at the place of a shape needs `drawing.pointOf`. With `paintPopover: false` the controls stay outside.
-- The tools are in one row at the bottom, also on a wide app (they were a column on the left). On top are three groups: Undo, Redo and Clear; the zoom; Insert image, Save and Layers. A part that you turn off leaves no gap.
+- The tools are in one row at the bottom, also on a wide app (they were a column on the left). On top are three groups: Undo and Redo; the zoom; Insert image, Save and Layers. A part that you turn off leaves no gap.
 - **The list of shapes starts closed at every width.** The Layers button opens it; on a wide app it opens beside a paper, which is fitted into what is left, and over an infinite canvas. A test that uses the list or the details of a shape needs to press Layers first.
 - **The zoom is one button** that shows the percentage, and opens **−**, **100%**, **+** and, on an infinite canvas, **Show everything**. It was a bar over the canvas. The keys and the gestures are the same.
 - **The bar of the selected shapes is beside them**: above, below where there is no room above, and in the shape when it is large. It follows them when the view or the size of the app changes, and keeps clear of the controls. It was at the bottom or the top of the canvas.
