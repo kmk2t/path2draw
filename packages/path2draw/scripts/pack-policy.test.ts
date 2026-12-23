@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkAppLoadsTracingLater,
   checkPackageLicense,
   checkPublishedManifest,
   checkTarballBinaries,
+  checkTarballImports,
   checkTarballTests,
   publishedManifest,
 } from "./pack-policy.mjs";
@@ -43,6 +45,42 @@ describe("checkTarballBinaries", () => {
     const errors = checkTarballBinaries([{ path: "package/dist/disguised.js", bytes }]);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain(`forbidden ${kind} binary content`);
+  });
+});
+
+describe("checkTarballImports and checkAppLoadsTracingLater", () => {
+  const tarball = (files: Record<string, string>) =>
+    Object.entries(files).map(([name, code]) => ({
+      path: `package/dist/${name}`,
+      bytes: encode(code),
+    }));
+  const UI = 'import{a as t}from"./src-1.js";let l=()=>import(`./trace.js`);';
+  const REST = { "src-1.js": "export{t as a};", "trace.js": 'import"./src-1.js";' };
+
+  it("passes an app that loads the tracing later", () => {
+    expect(checkTarballImports(tarball({ "ui.js": UI, ...REST }))).toEqual([]);
+    expect(checkAppLoadsTracingLater(tarball({ "ui.js": UI, ...REST }))).toEqual([]);
+  });
+
+  it("rejects an import of a file that is not there, also with import()", () => {
+    const files = tarball({ "ui.js": `${UI}import("./convert-1.js")`, "trace.js": "" });
+    expect(checkTarballImports(files)).toEqual([
+      "package/dist/ui.js imports package/dist/src-1.js, which is not in tarball",
+      "package/dist/ui.js imports package/dist/convert-1.js, which is not in tarball",
+    ]);
+  });
+
+  it("rejects an app that loads the tracing at the start, also through another file", () => {
+    const files = { "ui.js": UI, ...REST, "src-1.js": 'import{t}from"./trace.js";' };
+    expect(checkAppLoadsTracingLater(tarball(files))).toEqual([
+      "package/dist/ui.js loads package/dist/trace.js at the start",
+    ]);
+  });
+
+  it("rejects an app that does not load the tracing", () => {
+    expect(checkAppLoadsTracingLater(tarball({ "ui.js": "", ...REST }))).toEqual([
+      "package/dist/ui.js does not load package/dist/trace.js with import()",
+    ]);
   });
 });
 

@@ -20,6 +20,7 @@ describe("the page app-trace", () => {
     const button = inThePage("Convert to shapes");
     expect(button.checkVisibility()).toBe(true);
     button.click();
+    await until(() => document.querySelector(".p2d-convert") !== null);
     const convert = [...document.querySelectorAll<HTMLButtonElement>(".p2d-convert button")].at(-1);
     await until(() => convert?.getAttribute("aria-disabled") !== "true");
     expect($(".p2d-convert [role=status]").textContent).toMatch(/^Shapes: \d+$/);

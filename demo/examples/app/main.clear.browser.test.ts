@@ -149,7 +149,7 @@ describe("Clear without a question", () => {
   });
 
   it("has no place for a notice when nothing can show one, and none is left after destroy", () => {
-    const nothingToTell = { clear: false, insertImage: false, export: false };
+    const nothingToTell = { clear: false, insertImage: false, export: false, trace: false };
     expect(setup(nothingToTell).part(".p2d-notice")).toBeNull();
     expect(setup({ ...nothingToTell, clear: true }).part(".p2d-notice")).not.toBeNull();
     const { app, canvas, button, root } = setup();
