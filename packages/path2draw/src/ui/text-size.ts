@@ -1,6 +1,6 @@
 import { type SizableField, textSizings } from "../pointer/internals.ts";
 import type { Labels } from "../publicInterface.ts";
-import { placeBesideField } from "./bar-place.ts";
+import { placeAboveFieldOrAtTheBottom } from "./bar-place.ts";
 import { BESIDE_A_BAR_CSS_PX, type Edges } from "./clear-room.ts";
 import { el } from "./color-control.ts";
 import { createSvgIcon } from "./svg.ts";
@@ -12,7 +12,6 @@ const REPEATS_EVERY_MS = 120;
 
 export type Direction = -1 | 1;
 
-/** The next round size in the direction, about a fifth larger or smaller, or the same size at the limit. */
 export function nextSize(size: number, direction: Direction): number {
   const OF_EACH_POWER_OF_TEN = [1, 1.2, 1.4, 1.6, 2, 2.4, 2.8, 3.2, 4, 4.8, 5.6, 6.4, 8];
   const TOO_CLOSE_TO_SEE = 1.05;
@@ -32,17 +31,14 @@ export const sizeInWords = (size: number): string =>
   String(size < 10 ? Math.round(size * 10) / 10 : Math.round(size));
 
 export interface SizeTarget {
-  /** The sizes of the texts, as they are shown */
-  sizes(): readonly number[];
+  shownSizes(): readonly number[];
   step(direction: Direction): void;
-  /** Called once after the steps of one press */
   settle?(): void;
 }
 
 export interface SizeStepper {
   readonly element: HTMLElement;
   sync(): void;
-  /** Ends a press that is still held */
   release(): void;
 }
 
@@ -53,7 +49,7 @@ export function createSizeStepper(labels: Labels, target: SizeTarget): SizeStepp
   let held: AbortController | undefined;
 
   const canStep = (direction: Direction) =>
-    target.sizes().some((size) => nextSize(size, direction) !== size);
+    target.shownSizes().some((size) => nextSize(size, direction) !== size);
   const step = (direction: Direction) => {
     if (canStep(direction)) target.step(direction);
     sync();
@@ -113,7 +109,7 @@ export function createSizeStepper(labels: Labels, target: SizeTarget): SizeStepp
   const larger = makeButton(1, labels.largerText, "M2.5 19 8.5 4l6 15M4.7 14h7.6M16 12h6M19 9v6");
 
   const sync = () => {
-    const words = [...new Set(target.sizes().map(sizeInWords))];
+    const words = [...new Set(target.shownSizes().map(sizeInWords))];
     const text = words.length > 1 ? labels.mixed : (words[0] ?? "");
     if (value.value !== text) value.value = text;
     // Not `disabled`: a button that is disabled loses the focus, and the text field ends with it
@@ -124,10 +120,6 @@ export function createSizeStepper(labels: Labels, target: SizeTarget): SizeStepp
   return { element, sync, release };
 }
 
-/**
- * Puts the steps of the size beside each text field that opens over the canvas, and lets the
- * texts start in the size that was used last. Returns a function that stops it.
- */
 export function sizeTextsWhileTyping(
   stage: HTMLElement,
   canvas: HTMLCanvasElement,
@@ -153,16 +145,16 @@ export function sizeTextsWhileTyping(
 
   const open = (field: SizableField) => {
     const { element, sync, release } = createSizeStepper(labels, {
-      sizes: () => [field.size],
-      step: (direction) => field.resize(nextSize(field.size, direction)),
+      shownSizes: () => [field.shownSize],
+      step: (direction) => field.resize(nextSize(field.shownSize, direction)),
     });
     element.classList.add("p2d-root", "p2d-typing-size");
     element.setAttribute("role", "group");
     element.setAttribute("aria-label", labels.textSize);
-    const has = (target: EventTarget | null) =>
+    const keepsFocus = (target: EventTarget | null) =>
       target === field.element || (target instanceof Node && element.contains(target));
     element.addEventListener("focusout", ({ relatedTarget }) => {
-      if (!has(relatedTarget)) field.end();
+      if (!keepsFocus(relatedTarget)) field.end();
     });
     element.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
@@ -173,12 +165,12 @@ export function sizeTextsWhileTyping(
     sync();
     field.element.after(element);
     return {
-      has,
+      keepsFocus,
       place() {
         const from = stage.getBoundingClientRect();
         const at = field.element.getBoundingClientRect();
         const bar = { width: element.offsetWidth, height: element.offsetHeight };
-        const place = placeBesideField(
+        const place = placeAboveFieldOrAtTheBottom(
           { left: at.left - from.left, top: at.top - from.top },
           bar,
           seenRoom(bar.height),

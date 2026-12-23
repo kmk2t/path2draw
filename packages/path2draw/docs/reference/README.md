@@ -65,7 +65,7 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | ------------------------------------------- | ----------------------------------------------- | ------- |
 | `lineTool`                                  | the pen and the eraser                          | +0.3 kB |
 | `polylineTool`                              | the pen and the eraser                          | +0.7 kB |
-| `textTool`                                  | the pen and the eraser                          | +2.5 kB |
+| `textTool`                                  | the pen and the eraser                          | +2.6 kB |
 | `imageShape`                                | the pen and the eraser                          | +1.2 kB |
 | `zoomGestures`                              | the pen and the eraser                          | +1.9 kB |
 | `createRoom` of `path2draw/room`            | the pen and the eraser                          | +2.9 kB |

@@ -11,7 +11,7 @@ import type { PaintButton } from "./paint.ts";
 import type { Palette } from "./palette.ts";
 import { activeElementOf } from "./popup.ts";
 import { coloredShape, setSwatch } from "./radios.ts";
-import { mountSelectionSize, selectedTexts } from "./selection-size.ts";
+import { mountSelectionSize, textsIfOnlyTextsAreSelected } from "./selection-size.ts";
 import { unitsPerPixelOf } from "./shortcuts.ts";
 import { createSvgIcon, TRASH } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
@@ -82,7 +82,7 @@ export function mountSelectionBar(
         icon: () => createSvgIcon("M2.5 19 8.5 4l6 15M4.7 14h7.6M15.5 19l3-8 3 8M16.6 16.5h3.8"),
         text: labels.textSize,
         disabled: () => false,
-        hidden: () => selectedTexts(editor).length === 0,
+        hidden: () => textsIfOnlyTextsAreSelected(editor).length === 0,
         click: () => {},
       },
       ...(convert

@@ -1,7 +1,7 @@
 import type { ShapeData } from "path2draw";
 import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page, server, userEvent } from "vitest/browser";
 import { frames, key, setup } from "../../testing/app-main-mount.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
 import { eventually } from "../../testing/wait.ts";
@@ -187,12 +187,17 @@ describe("the size of a text while it is typed", () => {
     const open = field() as HTMLTextAreaElement;
     const buttons = () => [named(typing(), "Smaller text"), named(typing(), "Larger text")];
     // Safari leaves buttons out of the Tab order unless the Mac is set to have them in it
-    buttons()[1]?.focus();
+    const hasButtonsInTheTabOrder = server.browser !== "webkit";
+    if (hasButtonsInTheTabOrder) await userEvent.keyboard("{Tab}{Tab}");
+    else buttons()[1]?.focus();
+    expect(document.activeElement).toBe(buttons()[1]);
     expect(field()).toBe(open);
     await userEvent.keyboard("{Enter}");
     await userEvent.keyboard("{Enter}");
     expect(typing()?.querySelector("output")?.value).toBe("28");
-    open.focus();
+    if (hasButtonsInTheTabOrder) await userEvent.keyboard("{Shift>}{Tab}{Tab}{/Shift}");
+    else open.focus();
+    expect(document.activeElement).toBe(open);
     await userEvent.keyboard("c");
     expect(open.value).toBe("abc");
     buttons()[0]?.focus();

@@ -17,19 +17,16 @@ const scaleOf = ({ transform }: ShapeData): number => {
   return Math.sqrt(Math.abs(a * d - b * c)) || 1;
 };
 
-/** The selected shapes when all of them are texts, and none otherwise. */
-export function selectedTexts({ drawing }: Editor): readonly Text[] {
+export function textsIfOnlyTextsAreSelected({ drawing }: Editor): readonly Text[] {
   const { shapes } = drawing.selection;
   return shapes.every(isText) ? shapes : [];
 }
 
 export interface SelectionSize extends Part {
   readonly isOpen: boolean;
-  /** On which side of its button the panel opens: the one away from the text */
   openTowards(side: "above" | "below"): void;
 }
 
-/** Makes the button open the steps of the size of the selected texts. */
 export function mountSelectionSize(
   container: HTMLElement,
   button: HTMLButtonElement,
@@ -40,14 +37,14 @@ export function mountSelectionSize(
   const { drawing, labels } = editor;
   let resized: ReadonlyMap<string, ShapeText> = new Map();
   const texts = () =>
-    selectedTexts(editor).map((shape) => ({
+    textsIfOnlyTextsAreSelected(editor).map((shape) => ({
       id: shape.id,
       scale: scaleOf(shape),
       text: resized.get(shape.id) ?? shape.text,
     }));
 
   const stepper = createSizeStepper(labels, {
-    sizes: () => texts().map(({ text, scale }) => text.size * scale),
+    shownSizes: () => texts().map(({ text, scale }) => text.size * scale),
     step(direction) {
       if (editor.disabled) return;
       const next = texts().map(({ id, text, scale }) => {
@@ -88,7 +85,10 @@ export function mountSelectionSize(
   panel.addEventListener("toggle", toggled);
 
   const stop = editor.watch(() => {
-    if (isPopupOpen(panel) && (editor.disabled || selectedTexts(editor).length === 0)) {
+    if (
+      isPopupOpen(panel) &&
+      (editor.disabled || textsIfOnlyTextsAreSelected(editor).length === 0)
+    ) {
       hidePopup(panel);
     }
     stepper.sync();

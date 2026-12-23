@@ -95,8 +95,7 @@ export function line(options: Partial<ToolDef> = {}): ToolDef {
 }
 
 /**
- * The text: a text field where the canvas is pressed, in the color of the editor. A drag makes
- * the text as high as the drag, and a press takes the size that was used last.
+ * The text: a text field where the canvas is pressed, in the color of the editor.
  */
 export function text(options: Partial<ToolDef> = {}): ToolDef {
   return {

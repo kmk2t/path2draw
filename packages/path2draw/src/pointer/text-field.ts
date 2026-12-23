@@ -30,13 +30,10 @@ export interface TextFieldOptions {
 }
 
 export interface CaretFollower {
-  /** Called in place of `placeField`, and once more when the field is removed from the page */
   place(): void;
-  /** Called when the size of the text changed: shows the caret wherever it is now */
   show(): void;
 }
 
-/** Keeps the caret of a field in sight. It reads `options.text` again each time: its size may change */
 export type FollowCaret = (
   env: ToolEnvBetweenPresses,
   options: Readonly<TextFieldOptions>,
@@ -174,7 +171,7 @@ export function openTextField(
     forget();
     removeEventListener("scroll", place, true);
     const { activeElement } = document;
-    const hadFocus = activeElement === field || !!control?.has(activeElement);
+    const hadFocus = activeElement === field || !!control?.keepsFocus(activeElement);
     control?.remove();
     field.remove();
     place();
@@ -207,14 +204,14 @@ export function openTextField(
     end();
   });
   field.addEventListener("blur", ({ relatedTarget }) => {
-    if (!control?.has(relatedTarget)) end();
+    if (!control?.keepsFocus(relatedTarget)) end();
   });
   addEventListener("scroll", place, { capture: true, passive: true });
   if (shape) env.holdDraft?.([{ op: "delete", id: shape.id }]);
   canvas.after(field);
   control = sizing?.open({
     element: field,
-    get size() {
+    get shownSize() {
       return options.text.size * shownScale;
     },
     resize(shown) {

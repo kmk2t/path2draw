@@ -20,11 +20,6 @@ export const pressedText = ({ x, y }: { x: number; y: number }, size: number): T
   size,
 });
 
-/**
- * The line of text that is as high as the drag, or `null` while the pointer has not moved further
- * than a press does. A drag that is too flat to read a text of its height is a line of `usualSize`
- * at the height of the press.
- */
 export function tracedText(
   press: PointerSample,
   to: PointerSample,

@@ -14,11 +14,7 @@ export interface Place {
 
 const ABOVE_A_FIELD_CSS_PX = 8;
 
-/**
- * Above the field, at its left edge. Without room there, at the bottom of the room and not just
- * below the field: the field grows downwards, and the bar is not to move from under the finger.
- */
-export function placeBesideField(field: Place, bar: Size, room: Edges): Place {
+export function placeAboveFieldOrAtTheBottom(field: Place, bar: Size, room: Edges): Place {
   const above = field.top - ABOVE_A_FIELD_CSS_PX - bar.height;
   const lowest = Math.max(room.top, room.bottom - bar.height);
   return {
