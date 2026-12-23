@@ -102,14 +102,14 @@ export function mountConvert(
   );
   const status = el("p", "p2d-convert-status");
   status.setAttribute("role", "status");
-  const button = (className: string, text: string, click: () => void) => {
-    const made = el("button", `p2d-button p2d-convert-button ${className}`, text);
+  const button = (text: string, click: () => void) => {
+    const made = el("button", "p2d-button p2d-convert-button", text);
     made.type = "button";
     made.addEventListener("click", click);
     return made;
   };
-  const cancelButton = button("p2d-convert-cancel", labels.cancel, () => cancel());
-  const convertButton = button("p2d-convert-done", labels.convert, () => convert());
+  const cancelButton = button(labels.cancel, () => cancel());
+  const convertButton = button(labels.convert, () => convert());
   const end = el("div", "p2d-convert-end");
   end.append(status, cancelButton, convertButton);
   element.append(end);

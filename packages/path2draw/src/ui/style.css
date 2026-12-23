@@ -2295,7 +2295,7 @@
     font-size: inherit;
   }
 
-  .p2d-convert-done {
+  .p2d-convert-button:last-child {
     border-color: var(--_p2d-accent);
     background: var(--_p2d-accent);
     color: var(--_p2d-accent-fg);
@@ -2311,7 +2311,6 @@
   }
 
   [data-p2d-layout="standard"] .p2d-app-controls[data-p2d-convert] {
-    justify-self: center;
     width: 480px;
   }
 
