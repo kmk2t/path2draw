@@ -8,9 +8,18 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ### Drawings can contain more
 
-- The style of a shape can have `shadowColor`, `shadowBlur`, `shadowOffsetX`, `shadowOffsetY` and `blur`, and an image can have `grayscale`, `sepia`, `brightness` and `contrast`. All are optional, and only your code writes them so far: no control of the drawing app does. Version 0.0.18 and earlier refuse a drawing that has one, so update the pages and servers that share drawings together.
+- The style of a shape can have `shadowColor`, `shadowBlur`, `shadowOffsetX`, `shadowOffsetY` and `blur`, and an image can have `grayscale`, `sepia`, `brightness` and `contrast`. All are optional. Your code can write them, and so can the drawing app (see below). Version 0.0.18 and earlier refuse a drawing that has one, so update the pages and servers that share drawings together.
 - `drawing.toSVG` has new elements for them, only when a shape has an effect: `<filter>` with `<feColorMatrix>`, `<feGaussianBlur>`, `<feOffset>`, `<feFlood>` and `<feComposite>`, and a `<g>` with the attribute `filter` around the shape.
 - [Receiving drawings in your own code](docs/receiving-drawings.md) lists the fields, elements and attributes.
+
+### Added: Effects in the drawing app
+
+- `path2draw/ui`: the details of the selected shapes have a part **Effects**, without an option. **Shadow** gives a shape a shadow with a color, a blur and an offset, and **Blur** makes the shape soft; with several shapes selected, they change all of them in one step of Undo. One selected image also has **Grayscale**, **Sepia**, **Brightness** and **Contrast**. **Reset effects** takes all of them away.
+- `Labels` has nine new texts: `effects`, `shadow`, `shadowOn`, `blur`, `grayscale`, `sepia`, `brightness`, `contrast` and `resetEffects`.
+
+### Fixed
+
+- `path2draw/ui`: on an infinite canvas in Chrome, the details of a shape with several parts open went on past the end of their panel and did not scroll.
 
 ### Added: shadows, blur and image colors
 

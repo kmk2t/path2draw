@@ -2089,6 +2089,24 @@ export interface Labels {
   readonly fillNonzero: string;
   /** The fill rule that leaves a hole where the path crosses itself. */
   readonly fillEvenodd: string;
+  /** The title of the section with the shadow, the blur and the colors of an image. */
+  readonly effects: string;
+  /** The name of the shadow of the selected shape, and of the field of its color. */
+  readonly shadow: string;
+  /** The name of the box that gives the shape a shadow. */
+  readonly shadowOn: string;
+  /** The name of the slider for how soft the shape is, and of the one for its shadow. */
+  readonly blur: string;
+  /** The name of the slider for how gray the selected image is. */
+  readonly grayscale: string;
+  /** The name of the slider for how brown the selected image is, as an old photo. */
+  readonly sepia: string;
+  /** The name of the slider for how bright the selected image is. */
+  readonly brightness: string;
+  /** The name of the slider for the contrast of the selected image. */
+  readonly contrast: string;
+  /** The name of the button that takes every effect of the selected shapes away. */
+  readonly resetEffects: string;
   /** The title of the section with the position and the size of the selected shape. */
   readonly positionAndSize: string;
   /** The name of the button that keeps the width and the height in proportion. */
@@ -2552,14 +2570,14 @@ export interface DrawingAppOptions {
   zoom?: boolean;
   /**
    * False leaves out the details of the selected shape under the list of shapes: its line and fill
-   * colors (any CSS color), its width, its opacity, its dash, line ends, corners and fill rule, and
-   * its path data. The default is true; without `layers` there are none.
+   * colors (any CSS color), its width, its opacity, its dash, line ends, corners and fill rule, its
+   * effects, its position and size, and its path data. The default is true; without `layers` there are none.
    *
    * @remarks
    * Nothing selected: the details are not shown. Each change is one step of Undo.
    *
    * Several shapes selected: a title says how many, and the details are the line color, the fill
-   * color, the width and the opacity. A width or an opacity the shapes do not share shows as
+   * color, the width, the opacity and the effects. A number the shapes do not share shows as
    * **Mixed**. A color they do not share shows as the color of the first selected shape that has
    * one, and Enter in its field gives that color to all of them. A change is written to every
    * selected shape, as one step of Undo. A **None** box is disabled while checking it would leave
@@ -2596,6 +2614,14 @@ export interface DrawingAppOptions {
    *   picture each, so they do not rely on color. **Sharpness limit** is a number over 0 (10 when
    *   not set), and is disabled unless the corners are Sharp. **Overlaps** (Filled, Cut out) is
    *   disabled while there is no fill. A choice of the default is written as no value.
+   * - **Effects** is a closed part. **Shadow** has a box that turns it **On** (`#00000066`, with a
+   *   blur of 8 and 4 to the right and down, or as it was before it was turned off), its color,
+   *   its **Blur** and its offset, **X** and **Y**; they are disabled while there is no shadow.
+   *   **Blur** makes the shape itself soft. An image that is selected alone also has **Grayscale**
+   *   and **Sepia** (0% to 100%), and **Brightness** and **Contrast** (100% is the picture as it
+   *   is). A slider writes its value once, when it is let go, and a number with Enter. **Reset
+   *   effects** takes all of them away from every selected shape, in one step of Undo. A value of
+   *   the default is written as no value.
    * - **Position & size** is a closed part with the box of the shape ({@link ShapeSelection.bounds}, in
    *   drawing units, two decimals). **X** and **Y** move the shape with its `transform`. **W** and
    *   **H** resize it from its top left corner, and the lock button beside them (**Lock aspect

@@ -1105,6 +1105,23 @@
     gap: var(--_p2d-gap);
   }
 
+  .p2d-inspector-group,
+  .p2d-inspector-nested {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .p2d-inspector-group > .p2d-inspector-row:has(.p2d-color-field) > :first-child {
+    width: 2.75rem;
+  }
+
+  .p2d-inspector-nested {
+    margin-inline-start: 2px;
+    padding-inline-start: 8px;
+    border-inline-start: 2px solid var(--_p2d-border);
+  }
+
   .p2d-inspector-pair:has(.p2d-lock) {
     grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   }
@@ -1119,7 +1136,7 @@
     width: calc(50% - var(--_p2d-gap) / 2);
   }
 
-  :is(.p2d-inspector-cell, .p2d-inspector-row, .p2d-inspector-pair)[hidden] {
+  :is(.p2d-inspector-cell, .p2d-inspector-row, .p2d-inspector-pair, .p2d-inspector-group)[hidden] {
     display: none;
   }
 
@@ -1890,8 +1907,9 @@
 
   [data-p2d-layout="standard"] .p2d-app-side {
     grid-area: side;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    /* As a flex box with a max-height, Chromium 160 does not let the details in it scroll */
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     box-sizing: border-box;
     width: 290px;
     min-height: 0;
@@ -1907,10 +1925,6 @@
 
   [data-p2d-layout="standard"] .p2d-app-side[hidden] {
     display: none;
-  }
-
-  [data-p2d-layout="standard"] .p2d-app-side > .p2d-layers {
-    flex: 1;
   }
 
   [data-p2d-layout="standard"] .p2d-app-scrim {

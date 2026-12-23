@@ -87,7 +87,7 @@ describe("the options of mountDrawingApp", () => {
       const inside = (root: Element, selector: string) =>
         root.querySelector<HTMLInputElement>(selector)!;
 
-      it("is in the palette and in the details of the selected shape, line and fill: four places", () => {
+      it("is in the palette and in the details of the selected shape: line, fill and shadow", () => {
         const { app, root } = setup();
         const shape = addShape(app.drawing, "M20 20L100 20L100 100Z", {
           strokeStyle: "#e03131",
@@ -96,7 +96,7 @@ describe("the options of mountDrawingApp", () => {
         });
         app.drawing.select([shape]);
         expect(root.querySelectorAll(`.p2d-palette ${MORE}`)).toHaveLength(1);
-        expect(root.querySelectorAll(`.p2d-inspector ${MORE}`)).toHaveLength(2);
+        expect(root.querySelectorAll(`.p2d-inspector ${MORE}`)).toHaveLength(3);
       });
 
       it("customColor: false leaves out the details and the recent colors, in the palette and in the details of the shape", () => {
@@ -109,7 +109,7 @@ describe("the options of mountDrawingApp", () => {
         app.drawing.select([shape]);
         expect(root.querySelector(MORE)).toBeNull();
         expect(root.querySelector(".p2d-color-recent")).toBeNull();
-        expect(root.querySelectorAll(".p2d-inspector .p2d-color-field")).toHaveLength(2);
+        expect(root.querySelectorAll(".p2d-inspector .p2d-color-field")).toHaveLength(3);
       });
 
       it("share the recent colors: one picked in the palette is there in the details of the shape, and the other way round", () => {
@@ -129,7 +129,7 @@ describe("the options of mountDrawingApp", () => {
         change(inside(root, `.p2d-palette ${MORE} input[type="text"]`), "#0ca678");
         expect(app.drawing.getByIds([shape])[0]?.style.strokeStyle).toBe("#0ca678");
         expect(chips(".p2d-palette")).toEqual(["#0ca678"]);
-        expect(chips(".p2d-inspector")).toEqual(["#0ca678", "#0ca678"]);
+        expect(chips(".p2d-inspector")).toEqual(["#0ca678", "#0ca678", "#0ca678"]);
 
         const fillMore = root.querySelectorAll<HTMLElement>(`.p2d-inspector ${MORE}`)[1]!;
         change(fillMore.querySelector<HTMLInputElement>('input[type="text"]')!, "#f783ac");
