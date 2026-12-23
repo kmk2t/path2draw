@@ -1,5 +1,6 @@
 import { findAreas } from "./areas.ts";
 import {
+  apartFrom,
   type Color,
   flatBorder,
   inkOnPaper,
@@ -47,19 +48,12 @@ const colorAt = (data: Uint8ClampedArray, at: number): Color => [
   data[at * 4 + 2] as number,
 ];
 
-function differs(data: Uint8ClampedArray, at: number, [r, g, b]: Color): number {
-  const i = at * 4;
-  return Math.max(
-    Math.abs((data[i] as number) - r),
-    Math.abs((data[i + 1] as number) - g),
-    Math.abs((data[i + 2] as number) - b),
-  );
-}
-
 function clearPixels({ data }: Pixels): Uint8Array {
-  return Uint8Array.from({ length: data.length / 4 }, (_, at) =>
-    (data[at * 4 + 3] as number) < HALF_COVERED ? 1 : 0,
-  );
+  const clear = new Uint8Array(data.length / 4);
+  for (let at = 0; at < clear.length; at++) {
+    clear[at] = (data[at * 4 + 3] as number) < HALF_COVERED ? 1 : 0;
+  }
+  return clear;
 }
 
 function isMostlyClearAround(clear: Uint8Array, width: number, height: number): boolean {
@@ -108,7 +102,9 @@ async function photoOnEvenPaper(
     for (let at = y * width; at < (y + 1) * width; at++) {
       const paper = Math.max(1, papers[at] as number);
       for (let i = at * 4; i < at * 4 + 3; i++) {
-        even[i] = Math.abs(flip - (Math.abs(flip - (data[i] as number)) * 255) / paper);
+        even[i] = Math.abs(
+          flip - Math.min(255, (Math.abs(flip - (data[i] as number)) * 255) / paper),
+        );
       }
       empty[at] = clear[at] || !label[at] ? 1 : 0;
     }
@@ -144,7 +140,7 @@ function isInsideArea({ data, width, height }: Picture, x: number, y: number): b
     const down = Math.min(height - 1, Math.max(0, y + dy));
     for (let dx = -2; dx <= 2; dx += 2) {
       const other = (down * width + Math.min(width - 1, Math.max(0, x + dx))) * 4;
-      for (let c = 0; c < 3; c++) {
+      for (let c = 0; c < 4; c++) {
         const apart = (data[other + c] as number) - (data[own + c] as number);
         if (apart > SAME_AREA || apart < -SAME_AREA) return false;
       }
@@ -154,18 +150,25 @@ function isInsideArea({ data, width, height }: Picture, x: number, y: number): b
 }
 
 function isMiddleOfThinLine(picture: Picture, x: number, y: number): boolean {
-  const { data, width, height, empty, background } = picture;
+  const { data, width, height, empty, emptyIsDecided } = picture;
   const REACH = 3;
-  const own = background ? differs(data, y * width + x, background) : 0;
-  const isFainter = (across: number, down: number) => {
-    if (across < 0 || down < 0 || across >= width || down >= height) return false;
+  const own = colorAt(data, y * width + x);
+  const sideAt = (across: number, down: number): Color | "clear" | null => {
+    if (across < 0 || down < 0 || across >= width || down >= height) return null;
     const at = down * width + across;
-    if (empty[at]) return true;
-    return !!background && differs(data, at, background) < own - LEAST_CONTRAST;
+    return empty[at] && !emptyIsDecided ? "clear" : colorAt(data, at);
+  };
+  const standsOut = (from: Color | "clear" | null, to: Color | "clear" | null) => {
+    if (!from || !to) return false;
+    const unlike = (side: Color | "clear") =>
+      side === "clear" || squared(side, own) >= APART_COLORS ** 2;
+    if (!unlike(from) || !unlike(to)) return false;
+    if (from === "clear" || to === "clear") return true;
+    return onTheWay(from, to, own).apart >= APART_COLORS ** 2;
   };
   return (
-    (isFainter(x - REACH, y) && isFainter(x + REACH, y)) ||
-    (isFainter(x, y - REACH) && isFainter(x, y + REACH))
+    standsOut(sideAt(x - REACH, y), sideAt(x + REACH, y)) ||
+    standsOut(sideAt(x, y - REACH), sideAt(x, y + REACH))
   );
 }
 
@@ -191,7 +194,7 @@ async function sampleColors(picture: Picture, inside: Uint8Array, pause: Pause) 
       if (empty[at]) continue;
       const isInside = isInsideArea(picture, x, y);
       inside[at] = isInside ? 1 : 0;
-      if (background && differs(data, at, background) < LEAST_CONTRAST) continue;
+      if (background && apartFrom(data, at * 4, background) < LEAST_CONTRAST) continue;
       if (isInside) addTo(areas, colorAt(data, at));
       else if (isMiddleOfThinLine(picture, x, y)) addTo(lines, colorAt(data, at));
     }
@@ -306,27 +309,39 @@ function colorsOfAreas(bins: readonly Bin[], most: number, picture: Picture): Co
       (other) =>
         squared(other.color, color) < APART_COLORS ** 2 ||
         isInOtherLight(color, other.color, picture) ||
-        (count < other.count * WEAK && isShadeOf(color, other.color, picture)),
+        (picture.emptyIsDecided &&
+          count < other.count * WEAK &&
+          isShadeOf(color, other.color, picture)),
     );
     if (!isTaken) kept.push(ink);
   }
   return kept.map((ink) => ink.color);
 }
 
-function addColorsOfThinLines(
+function isBlendOfTwo(color: Color, inks: readonly Color[]): boolean {
+  return inks.some((from, i) =>
+    inks.slice(i + 1).some((to) => onTheWay(from, to, color).apart < APART_COLORS ** 2),
+  );
+}
+
+async function addColorsOfThinLines(
   bins: readonly Bin[],
   inks: Color[],
   most: number,
   picture: Picture,
-): void {
+  pause: Pause,
+): Promise<void> {
   const { background } = picture;
   const from = background ?? [255, 255, 255];
   const strongestFirst = bins
     .map((bin) => ({ bin, color: meanOf(bin) }))
     .sort((a, b) => squared(from, b.color) - squared(from, a.color));
+  const rejected: Color[] = [];
   for (const { color } of strongestFirst) {
     if (inks.length >= most) return;
-    if (inks.some((ink) => isShadeOf(color, ink, picture))) continue;
+    if (inks.some((ink) => isShadeOf(color, ink, picture)) || isBlendOfTwo(color, inks)) continue;
+    if (rejected.some((other) => squared(other, color) < (APART_COLORS / 4) ** 2)) continue;
+    await pause();
     const alike = { count: 0, r: 0, g: 0, b: 0 };
     for (const { bin, color: other } of strongestFirst) {
       if (squared(other, color) >= APART_COLORS ** 2) continue;
@@ -335,9 +350,13 @@ function addColorsOfThinLines(
       alike.g += bin.g;
       alike.b += bin.b;
     }
-    if (alike.count < 2 * FEWEST_PIXELS) continue;
     const mean = meanOf(alike);
-    if (!inks.some((ink) => isShadeOf(mean, ink, picture))) inks.push(mean);
+    const isNew =
+      alike.count >= 2 * FEWEST_PIXELS &&
+      !inks.some((ink) => isShadeOf(mean, ink, picture)) &&
+      !isBlendOfTwo(mean, inks);
+    if (isNew) inks.push(mean);
+    else rejected.push(color);
   }
 }
 
@@ -489,6 +508,6 @@ export async function findColors(
   const inside = new Uint8Array(picture.width * picture.height);
   const { areas, lines } = await sampleColors(picture, inside, pause);
   const inks = colorsOfAreas(areas, colors - 1, picture);
-  addColorsOfThinLines(lines, inks, colors - 1, picture);
+  await addColorsOfThinLines(lines, inks, colors - 1, picture, pause);
   return inks.length ? labelPixels(picture, inside, inks, pause) : null;
 }

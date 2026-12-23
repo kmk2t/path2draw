@@ -39,7 +39,7 @@ export function layOnBackdrop({ data }: Pixels): void {
   }
 }
 
-const apartFrom = (data: Uint8ClampedArray, i: number, [r, g, b]: Color): number =>
+export const apartFrom = (data: Uint8ClampedArray, i: number, [r, g, b]: Color): number =>
   Math.max(
     Math.abs((data[i] as number) - r),
     Math.abs((data[i + 1] as number) - g),

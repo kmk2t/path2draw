@@ -134,7 +134,7 @@ function withinLimit(traced: readonly Traced[], most: number): Traced[] {
   return out;
 }
 
-function hexOf([r, g, b, count]: Traced["sum"]): string {
+export function hexOf([r, g, b, count]: readonly [number, number, number, number]): string {
   const hex = [r, g, b].map((v) =>
     Math.round(v / count)
       .toString(16)

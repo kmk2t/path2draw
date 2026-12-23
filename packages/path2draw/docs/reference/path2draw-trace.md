@@ -75,7 +75,8 @@ for. A photo taken at an angle is not straightened.
 
 **A few colors.** With `colors` of 3 or more, the shapes of a color that covers more come first,
 below the others, and they reach under the colors on top of them, so that no seam shows between
-two colors. Moving or removing one shape of the group therefore shows that the one below goes on
+two colors. As in black and white, a picture whose border is not one color, such as a drawing
+painted to its edges, is taken for a photo of paper. Moving or removing one shape of the group therefore shows that the one below goes on
 under it. All colors are one group, with no group for each color. The transparent parts of an
 image give no shape, and its white does (in black and white, white on transparency is taken for
 background). A color that is only in lines a few pixels thin may come out a little paler than it

@@ -1,7 +1,7 @@
 import { newShapeId } from "../core/id.ts";
 import type { ShapeDraft, TraceImageOptions } from "../publicInterface.ts";
 import { type Areas, findAreas } from "./areas.ts";
-import { traceColors } from "./colors.ts";
+import { hexOf, traceColors } from "./colors.ts";
 import { pathOfOutlines } from "./curves.ts";
 import { findInk, type Ink, type Pause, type Pixels } from "./ink.ts";
 import { findOutlines } from "./outline.ts";
@@ -41,18 +41,7 @@ function inkColor({ data }: Pixels, { level, threshold }: Ink, { label }: Areas)
     for (let c = 0; c < 3; c++) (sums[from + c] as number) += data[at * 4 + c] as number;
     (sums[from + 3] as number)++;
   }
-  const [r, g, b, count] = (sums[3] ? sums.slice(0, 4) : sums.slice(4)) as [
-    number,
-    number,
-    number,
-    number,
-  ];
-  const hex = [r, g, b].map((v) =>
-    Math.round(v / count)
-      .toString(16)
-      .padStart(2, "0"),
-  );
-  return `#${hex.join("")}`;
+  return hexOf((sums[3] ? sums.slice(0, 4) : sums.slice(4)) as [number, number, number, number]);
 }
 
 function smallestOf(pixels: readonly number[]): ReadonlySet<number> {

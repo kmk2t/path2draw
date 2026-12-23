@@ -41,6 +41,21 @@ function startsOf(shape: ShapeDraft): [number, number][] {
   return starts;
 }
 
+function rightmostOf(shape: ShapeDraft): number {
+  let [x, start, right] = [0, 0, -Infinity];
+  for (const [, type = "", rest = ""] of String(shape.d).matchAll(/([a-z])([^a-z]*)/gi)) {
+    if (type === "z") x = start;
+    const numbers = (rest.match(/-?(\d*\.)?\d+/g) ?? []).map(Number);
+    const step = type === "c" ? 6 : 2;
+    for (let i = 0; i + step <= numbers.length; i += step) {
+      x = (type === "M" ? 0 : x) + (numbers[i + step - 2] as number);
+      if (type === "M") start = x;
+      right = Math.max(right, x);
+    }
+  }
+  return right;
+}
+
 const boxes = (
   width: number,
   height: number,
@@ -123,6 +138,39 @@ describe("a few colors", () => {
     );
     expect(shapes).toHaveLength(2);
     expect(isNear(shapes[1] as ShapeDraft, RED)).toBe(true);
+  });
+
+  it("keeps the color of a thin outline around a fill", async () => {
+    const shapes = await trace(
+      boxes(120, 80, [BLACK, inBox(20, 10, 90, 70)], [RED, inBox(23, 13, 87, 67)]),
+      8,
+    );
+    expect(shapes.map((shape) => [isNear(shape, BLACK), isNear(shape, RED)])).toContainEqual([
+      true,
+      false,
+    ]);
+    expect(shapes).toHaveLength(2);
+  });
+
+  it("keeps a small area of a paler shade of a large color", async () => {
+    const GRAY: Rgb = [170, 170, 170];
+    const shapes = await trace(
+      boxes(200, 100, [BLACK, inBox(10, 10, 120, 90)], [GRAY, inBox(150, 30, 180, 60)]),
+      16,
+    );
+    expect(shapes).toHaveLength(2);
+    expect(isNear(shapes[1] as ShapeDraft, GRAY)).toBe(true);
+  });
+
+  it("keeps the half-clear edge of black on a clear background in its place", async () => {
+    const onNothing = picture(60, 40, (x, y) => {
+      if (!inBox(10, 10, 41, 30)(x, y)) return [0, 0, 0, 0];
+      return x === 40 ? [0, 0, 0, 160] : [0, 0, 0, 255];
+    });
+    const [shape] = await trace(onNothing);
+    const right = rightmostOf(shape as ShapeDraft);
+    expect(right).toBeGreaterThan(40.4);
+    expect(right).toBeLessThan(40.85);
   });
 
   it("keeps pens apart on paper with uneven light", async () => {
