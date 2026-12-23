@@ -1,11 +1,12 @@
 import type { ShapeDraft } from "../index.ts";
 import { DEFAULT_SELECTION_COLOR, onPaint, toolEnvOf } from "../pointer/internals.ts";
-import type { DrawingAppOptions } from "../publicInterface.ts";
+import type { DrawingAppOptions, TraceImageOptions } from "../publicInterface.ts";
 import { BESIDE_A_BAR_CSS_PX, type Edges } from "./clear-room.ts";
 import { el } from "./color-control.ts";
 import { inkBox } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
 import { focusOnce } from "./focus.ts";
+import { carryOver, findColors, recolor } from "./found-colors.ts";
 import { activeElementOf, isShown } from "./popup.ts";
 import { planReplacement, type Replacement } from "./replace-image.ts";
 import { unitsPerPixelOf } from "./shortcuts.ts";
@@ -14,6 +15,11 @@ import type { Part } from "./toolbar.ts";
 const SETTLED_MS = 150;
 const TAKES_LONG_MS = 200;
 const FRAME_DASH_CSS_PX = 4;
+
+type Method = Exclude<TraceImageOptions["method"], "areas" | undefined>;
+const FIRST_METHOD: Method = "lineart";
+const FIRST_COLORS: Record<Method, number> = { lineart: 6, cutout: 6, photo: 8 };
+const FIRST_DETAIL_PERCENT = 50;
 
 export interface ConvertOptions {
   trace: Exclude<DrawingAppOptions["trace"], boolean | undefined>;
@@ -39,6 +45,7 @@ interface Session {
   picture?: HTMLImageElement | undefined;
   run: AbortController;
   drafts?: readonly ShapeDraft[] | undefined;
+  colors: readonly string[];
   ready?: boolean;
   replacement?: Replacement | undefined;
 }
@@ -60,8 +67,9 @@ export function mountConvert(
 
   const slider = (
     name: string,
-    range: { min: number; max: number; step: number; value: number },
+    range: { min: number; max: number; step: number },
     textOf: (value: number) => string,
+    onSlide?: () => void,
   ) => {
     const input = el("input", "p2d-width-range");
     input.type = "range";
@@ -81,25 +89,74 @@ export function mountConvert(
     element.append(row);
     input.addEventListener("input", () => {
       show();
+      onSlide?.();
       if (session) trace(session, SETTLED_MS);
     });
     return {
       input,
-      reset() {
-        input.value = String(range.value);
+      row,
+      set(value: number) {
+        input.value = String(value);
         show();
       },
     };
   };
+  const namedList = (kind: string, name: string, role: string, className: string) => {
+    const row = el("div", "p2d-convert-row");
+    const label = el("span", "p2d-convert-name", name);
+    label.id = `${title.id}-${kind}`;
+    const list = el("div", className);
+    list.setAttribute("role", role);
+    list.setAttribute("aria-labelledby", label.id);
+    row.append(label, list);
+    element.append(row);
+    return { row, list, id: label.id };
+  };
   element.append(title);
-  const colors = slider(labels.traceColors, { min: 2, max: 16, step: 1, value: 2 }, (count) =>
-    count === 2 ? labels.blackAndWhite : labels.colorCount.replace("{count}", String(count)),
+  let method = FIRST_METHOD;
+  let isColorCountPicked = false;
+  let changed = new Map<string, string>();
+  const methods = namedList("method", labels.traceMethod, "radiogroup", "p2d-seg");
+  const radios = (
+    [
+      ["lineart", labels.traceLineart],
+      ["cutout", labels.traceCutout],
+      ["photo", labels.tracePhoto],
+    ] as const satisfies readonly (readonly [Method, string])[]
+  ).map(([value, text]) => {
+    const item = el("label", "p2d-seg-item");
+    const radio = el("input", "p2d-radio");
+    radio.type = "radio";
+    radio.name = methods.id;
+    radio.value = value;
+    item.append(radio, el("span", "p2d-seg-face", text));
+    methods.list.append(item);
+    radio.addEventListener("change", () => {
+      pickMethod(value);
+      if (!session) return;
+      forgetChangedColors(session);
+      trace(session, 0);
+    });
+    return radio;
+  });
+  const checkedRadio = () => radios.find((radio) => radio.checked) as HTMLInputElement;
+  const colors = slider(
+    labels.traceColors,
+    { min: 2, max: 16, step: 1 },
+    (count) => labels.colorCount.replace("{count}", String(count)),
+    () => {
+      isColorCountPicked = true;
+      if (session) forgetChangedColors(session);
+    },
   );
-  const detail = slider(
-    labels.detail,
-    { min: 0, max: 100, step: 10, value: 50 },
-    (percent) => `${percent}%`,
-  );
+  const found = namedList("found", labels.colors, "group", "p2d-convert-colors");
+  const detail = slider(labels.detail, { min: 0, max: 100, step: 10 }, (percent) => `${percent}%`);
+  const pickMethod = (picked: Method) => {
+    method = picked;
+    for (const radio of radios) radio.checked = radio.value === picked;
+    if (!isColorCountPicked) colors.set(FIRST_COLORS[picked]);
+    for (const { row } of [colors, found, detail]) row.hidden = picked === "cutout";
+  };
   const status = el("p", "p2d-convert-status");
   status.setAttribute("role", "status");
   const button = (text: string, click: () => void) => {
@@ -132,8 +189,47 @@ export function mountConvert(
     const { picture, drafts } = at;
     if (!picture || !drafts) return;
     const pixels = { width: picture.naturalWidth, height: picture.naturalHeight };
-    at.replacement = planReplacement(drawing, at.id, pixels, drafts);
+    at.replacement = planReplacement(drawing, at.id, pixels, recolor(drafts, changed));
     hold(at.replacement?.preview ?? []);
+  };
+
+  const colorInputs = () => [...found.list.children] as HTMLInputElement[];
+  const addColorInput = (n: number) => {
+    const input = el("input", "p2d-custom");
+    input.type = "color";
+    input.setAttribute("aria-label", `${labels.colors} ${n + 1}`);
+    input.addEventListener("input", () => {
+      const hex = session?.colors[n];
+      if (!session || !hex) return;
+      changed.set(hex, input.value);
+      preview(session);
+    });
+    input.addEventListener("focus", () =>
+      input.scrollIntoView({ block: "nearest", inline: "nearest" }),
+    );
+    found.list.append(input);
+    return input;
+  };
+  const showColors = (hexes: readonly string[]) => {
+    const inputs = colorInputs();
+    const focused = activeElementOf(found.list);
+    for (const [n, hex] of hexes.entries()) {
+      (inputs[n] ?? addColorInput(n)).value = changed.get(hex) ?? hex;
+    }
+    const extra = inputs.slice(hexes.length);
+    for (const input of extra) input.remove();
+    if (extra.some((input) => input === focused)) (colorInputs().at(-1) ?? checkedRadio()).focus();
+  };
+  const setColors = (at: Session, hexes: readonly string[]) => {
+    at.colors = hexes;
+    found.row.hidden = hexes.length === 0;
+    showColors(hexes);
+  };
+  const forgetChangedColors = (at: Session) => {
+    if (changed.size === 0) return;
+    changed.clear();
+    showColors(at.colors);
+    preview(at);
   };
 
   const trace = (at: Session, delay: number) => {
@@ -151,6 +247,7 @@ export function mountConvert(
     const showTheImage = (why: string) => {
       at.drafts = undefined;
       at.replacement = undefined;
+      setColors(at, []);
       hold([]);
       finish(why);
     };
@@ -164,6 +261,7 @@ export function mountConvert(
           at.picture = picture;
         }
         const drafts = await options.trace(at.picture, {
+          method,
           colors: colors.input.valueAsNumber,
           detail: detail.input.valueAsNumber / 100,
           signal,
@@ -173,9 +271,15 @@ export function mountConvert(
           showTheImage(labels.onlyBackground);
           return;
         }
+        const { naturalWidth: width, naturalHeight: height } = at.picture;
+        const hexes = method === "cutout" ? [] : findColors(drafts, { width, height });
+        changed = carryOver(changed, hexes);
         at.drafts = drafts;
         preview(at);
-        finish(labels.shapeCount.replace("{count}", String(drafts.length)));
+        setColors(at, hexes);
+        const isOnlyImages = drafts.every((draft) => draft.image);
+        const count = isOnlyImages ? labels.imageCount : labels.shapeCount;
+        finish(count.replace("{count}", String(drafts.length)));
         setReady(at, true);
       } catch {
         if (!signal.aborted) showTheImage(labels.imageFailed);
@@ -288,7 +392,14 @@ export function mountConvert(
       origin === document.body || (origin instanceof Node && root.contains(origin));
     if (!isOfTheApp) return;
     if (event.key === "Tab") {
-      const stops = [colors.input, detail.input, cancelButton, convertButton];
+      const stops = [
+        checkedRadio(),
+        colors.input,
+        ...colorInputs(),
+        detail.input,
+        cancelButton,
+        convertButton,
+      ].filter(isShown);
       const at = stops.indexOf(origin as (typeof stops)[number]);
       const step = event.shiftKey ? (at < 0 ? 0 : -1) : 1;
       stops.at((at + step) % stops.length)?.focus();
@@ -318,12 +429,23 @@ export function mountConvert(
       if (session || editor.disabled || !shape?.image) return;
       const { tool } = drawing;
       drawing.tool = null;
-      for (const { reset } of [colors, detail]) reset();
+      isColorCountPicked = false;
+      pickMethod(FIRST_METHOD);
+      detail.set(FIRST_DETAIL_PERCENT);
+      changed.clear();
+      found.list.replaceChildren();
       say("");
-      session = { id: shape.id, src: shape.image.src, opener, tool, run: new AbortController() };
+      session = {
+        id: shape.id,
+        src: shape.image.src,
+        opener,
+        tool,
+        run: new AbortController(),
+        colors: [],
+      };
       element.hidden = false;
       container.toggleAttribute("data-p2d-convert", true);
-      colors.input.focus({ preventScroll: true });
+      checkedRadio().focus({ preventScroll: true });
       const corner = () => drawing.pointOf({ clientX: 0, clientY: 0 });
       const before = corner();
       options.onToggle();

@@ -12,6 +12,7 @@ export const STRIPES = ["#1c7ed6", "#2f9e44", "#f08c00", "#862e9c"];
 
 type Trace = Exclude<DrawingAppOptions["trace"], boolean | undefined>;
 export interface TraceCall {
+  readonly method: string | undefined;
   readonly colors: number | undefined;
   readonly detail: number | undefined;
   readonly signal: AbortSignal | undefined;
@@ -28,12 +29,20 @@ export function stripes(colors: number, detail: number): ShapeDraft[] {
   }));
 }
 
+/** Shapes in as many different colors. */
+export const shades = (count: number): ShapeDraft[] =>
+  Array.from({ length: count }, (_, i) => ({
+    d: `M${i * 10} 0H${i * 10 + 10}V100H${i * 10}Z`,
+    style: { fillStyle: `#${(i * 12 + 16).toString(16)}4060` },
+  }));
+
 export function tracer(
   give: (call: TraceCall, nth: number) => ShapeDraft[] | Promise<ShapeDraft[]>,
 ) {
   const calls: TraceCall[] = [];
   const trace: Trace = async (_image, options = {}) => {
-    const call = { colors: options.colors, detail: options.detail, signal: options.signal };
+    const { method, colors, detail, signal } = options;
+    const call = { method, colors, detail, signal };
     calls.push(call);
     return give(call, calls.length);
   };
@@ -86,7 +95,14 @@ export async function convertApp(
   if (options.trace !== false) await loadThePanelWithoutOpeningIt();
   const panel = root.querySelector<HTMLElement>(".p2d-convert") as HTMLElement;
   const isOpen = () => panel?.checkVisibility() ?? false;
-  const [colors, detail] = [...(panel?.querySelectorAll("input") ?? [])] as HTMLInputElement[];
+  const inputsOf = (type: string) => [
+    ...(panel?.querySelectorAll<HTMLInputElement>(`input[type=${type}]`) ?? []),
+  ];
+  const [colors, detail] = inputsOf("range");
+  const methods = inputsOf("radio");
+  const methodNamed = (value: string) =>
+    methods.find((radio) => radio.value === value) as HTMLInputElement;
+  const swatches = () => inputsOf("color").filter((input) => input.checkVisibility());
   const [cancel, convert] = [...(panel?.querySelectorAll("button") ?? [])] as HTMLButtonElement[];
   const status = () => panel.querySelector("[role=status]")?.textContent ?? "";
   const isReady = () => convert?.getAttribute("aria-disabled") !== "true";
@@ -99,6 +115,18 @@ export async function convertApp(
     if (!slider) throw new Error("there is no slider");
     slider.value = String(value);
     slider.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const pickMethod = async (value: string) => {
+    methodNamed(value).click();
+    await until(isReady);
+    await frames();
+  };
+  const changeColor = async (n: number, hex: string) => {
+    const swatch = swatches()[n];
+    if (!swatch) throw new Error(`there is no color ${n}`);
+    swatch.value = hex;
+    swatch.dispatchEvent(new Event("input", { bubbles: true }));
+    await frames();
   };
   const screen = (x: number, y: number) => {
     const box = canvas.getBoundingClientRect();
@@ -136,6 +164,10 @@ export async function convertApp(
     isReady,
     colors: colors as HTMLInputElement,
     detail: detail as HTMLInputElement,
+    methodNamed,
+    swatches,
+    pickMethod,
+    changeColor,
     cancel: cancel as HTMLButtonElement,
     convert: convert as HTMLButtonElement,
     status,

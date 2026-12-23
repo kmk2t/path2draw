@@ -2324,6 +2324,7 @@
   }
 
   .p2d-convert[hidden],
+  .p2d-convert-row[hidden],
   [data-p2d-convert] > :not(.p2d-convert) {
     display: none;
   }
@@ -2334,9 +2335,31 @@
 
   .p2d-convert-row {
     display: grid;
-    grid-template-columns: 3.5rem minmax(0, 1fr) 6.5rem;
+    grid-template-columns: 3.5rem minmax(0, 1fr) 4.5rem;
     align-items: center;
     gap: 0 10px;
+  }
+
+  .p2d-convert-row > div {
+    grid-column: 2 / -1;
+  }
+
+  .p2d-convert-colors {
+    display: flex;
+    gap: var(--_p2d-gap);
+    min-height: var(--_p2d-target);
+    margin: -4px;
+    padding: 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 4px;
+    scrollbar-width: thin;
+  }
+
+  @media (pointer: coarse) {
+    .p2d-convert-colors {
+      scrollbar-width: none;
+    }
   }
 
   .p2d-convert-end {
@@ -2387,11 +2410,16 @@
   }
 
   [data-p2d-low] .p2d-convert-row {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 3rem minmax(0, 1fr) 3.7rem;
+    gap: 0 6px;
   }
 
-  [data-p2d-low] .p2d-convert-row > input {
-    grid-row: 2;
+  [data-p2d-low] :is(.p2d-convert-title, .p2d-convert-name) {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  [data-p2d-low] .p2d-convert-row > div {
     grid-column: 1 / -1;
   }
 

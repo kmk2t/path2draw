@@ -25,7 +25,7 @@ describe("the page app-trace", () => {
     await until(() => convert?.getAttribute("aria-disabled") !== "true");
     expect($(".p2d-convert [role=status]").textContent).toMatch(/^Shapes: \d+$/);
     convert?.click();
-    expect(inThePage("Ungroup").checkVisibility()).toBe(true);
+    expect(inThePage("Duplicate").checkVisibility()).toBe(true);
   });
 });
 

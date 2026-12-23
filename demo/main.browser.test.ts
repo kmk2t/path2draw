@@ -33,6 +33,6 @@ describe("the top page", () => {
     await until(() => convert?.getAttribute("aria-disabled") !== "true");
     expect($(".p2d-convert [role=status]").textContent).toMatch(/^Shapes: [1-9]\d*$/);
     convert?.click();
-    expect(inTheApp("Ungroup").checkVisibility()).toBe(true);
+    expect(inTheApp("Duplicate").checkVisibility()).toBe(true);
   });
 });
