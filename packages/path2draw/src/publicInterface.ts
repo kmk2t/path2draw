@@ -2748,6 +2748,9 @@ export interface DrawingAppOptions {
    * the browser blocks `localStorage`), the last one that was saved stays under the key, and a
    * notice under the canvas says so: once, and again only after a save that worked. To keep larger
    * drawings, save what `onChange` gives you somewhere else, and pass it as `data`.
+   *
+   * In {@link openDrawingAppDialog}, closing without "Done" puts back what was saved when the
+   * dialog opened.
    */
   storageKey?: string;
   /** The id of the first tool. The default is the first tool. `"move"` and `"edit"` mean `"select"` where only that is in `tools`. */
@@ -2997,6 +3000,11 @@ export interface DrawingAppDialogResult {
  * behind does not scroll: the dialog and its backdrop have `overscroll-behavior: contain` (a
  * browser that ignores it on a box that does not scroll, such as Safari, may move the page a
  * little), and the app leaves the style of the page alone.
+ *
+ * With `storageKey`, the drawing is saved while the dialog is open, as in the app, so a reload
+ * keeps the unfinished drawing. When the dialog resolves with `null`, what was under the key when
+ * it opened is put back (or the key is removed); if it cannot be written, the last saved drawing
+ * stays.
  *
  * @param options The options of the app and of the dialog (see {@link DrawingAppDialogOptions}).
  * All of them are optional.
