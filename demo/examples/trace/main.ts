@@ -1,6 +1,13 @@
-import { draw, moveTool, penTool } from "path2draw";
+import { draw, moveTool, penTool, type ShapeDraft } from "path2draw";
 import { type TraceImageOptions, traceImage } from "path2draw/trace";
-import { coloredLogo, logo, photoOfColoredPens, photoOfFruit, photoOfPaper } from "./samples.ts";
+import {
+  coloredLogo,
+  logo,
+  photoOfColoredPens,
+  photoOfCrayons,
+  photoOfFruit,
+  photoOfPaper,
+} from "./samples.ts";
 
 const button = (id: string) => document.querySelector<HTMLButtonElement>(`#${id}`)!;
 const source = document.querySelector<HTMLCanvasElement>("#source")!;
@@ -28,8 +35,12 @@ function show(picture: HTMLCanvasElement | ImageBitmap) {
 
 function fitInDrawing({ width, height }: { width: number; height: number }) {
   const scale = Math.min(WIDTH / width, HEIGHT / height);
-  const [x, y] = [(WIDTH - width * scale) / 2, (HEIGHT - height * scale) / 2];
-  return [scale, 0, 0, scale, x, y] as const;
+  const [left, top] = [(WIDTH - width * scale) / 2, (HEIGHT - height * scale) / 2];
+  return (shape: ShapeDraft): ShapeDraft => {
+    const place = shape.transform;
+    const [x, y] = place && "length" in place ? [place[4], place[5]] : [0, 0];
+    return { ...shape, transform: [scale, 0, 0, scale, left + x * scale, top + y * scale] };
+  };
 }
 
 let tracing: AbortController | undefined;
@@ -51,14 +62,13 @@ async function trace(picture: HTMLCanvasElement | ImageBitmap) {
     });
     const ms = Math.round(performance.now() - started);
 
-    const transform = fitInDrawing(picture);
-
     drawing.remove(drawing.shapes.map((shape) => shape.id));
-    const ids = drawing.update(shapes.map((shape) => ({ ...shape, transform })));
+    const ids = drawing.update(shapes.map(fitInDrawing(picture)));
     drawing.select(ids);
-    status.textContent = shapes.length
-      ? `${shapes.length} shapes in ${ms} ms, selected as one group`
-      : "Nothing but background in this picture";
+    const found = shapes[0]?.image
+      ? `${shapes.length} images in ${ms} ms, selected`
+      : `${shapes.length} shapes in ${ms} ms, selected as one group`;
+    status.textContent = shapes.length ? found : "Nothing but background in this picture";
   } catch (error) {
     if (signal.aborted) return;
     status.textContent = `The picture could not be traced: ${error instanceof Error ? error.message : error}`;
@@ -71,6 +81,7 @@ for (const [id, sample, itsColors, itsMethod] of [
   ["colored-logo", coloredLogo, 8, "areas"],
   ["pens", photoOfColoredPens, 8, "areas"],
   ["fruit", photoOfFruit, 8, "photo"],
+  ["crayons", photoOfCrayons, 8, "cutout"],
 ] as const) {
   button(id).addEventListener("click", () => {
     colors.value = String(itsColors);

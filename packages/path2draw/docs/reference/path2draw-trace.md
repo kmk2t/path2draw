@@ -65,7 +65,7 @@ A picture that gives one shape is a plain shape, with no `groups`.
 To place it elsewhere or at another size, give each shape a `transform` when you add it:
 `shapes.map((shape) => ({ ...shape, transform: [0.5, 0, 0, 0.5, 40, 40] }))`.
 
-**Three methods.** `method` says what the picture is turned into:
+**Four methods.** `method` says what the picture is turned into:
 
 - `"areas"` (the default) gives filled outlines. It suits a drawing on paper, a logo, and a
  picture of a few flat colors.
@@ -77,6 +77,9 @@ To place it elsewhere or at another size, give each shape a `transform` when you
 - `"photo"` evens out the grain, and gives every part of the picture one of a few colors: no
  background is left out. It suits a photo and a picture with gradients. In a photo of a drawing
  on paper, the paper and its shadows become shapes too.
+- `"cutout"` gives images ([`ShapeImage`](path2draw.md#shapeimage)) instead of outlines: the pixels of the photo, with
+ the paper made clear. It suits a photo of a drawing in crayons or colored pencils, whose
+ texture the outlines would lose. See "Cutouts" below.
 
 **What becomes a shape.** Each connected area of ink is one shape, with the holes in it (the
 inside of an "O") left empty. All shapes of one color have the same color value, the mean of that
@@ -99,6 +102,19 @@ only in lines a few pixels thin may come out a little paler than it is, or in an
 the picture when it lies between two others, and a hard shadow across a photo may give a thin
 shape along its edge.
 
+**Cutouts.** With `"cutout"`, the paper is made white under every pixel first, so that its gray,
+its shadows and its folds are gone, and what lies beside the sheet (the desk) is left out. Ink is
+what is then vivid or dark: light yellow counts as much as black. Each drawing on the sheet (a
+character, a word) gives one image, at most 8, the largest first, with no group. What touches
+or nearly touches is one drawing, and so is what lies inside the outline of the largest, such as
+its eyes. A piece of another drawing at the edge of the sheet, and specks, are left out. An image
+is as opaque as its pixel is ink, and has the color without the shadow. Its `transform` is its
+place in the picture, so to place the result elsewhere, add to that `transform` rather than
+replacing it. The images are WebP, or PNG of at most 1024 pixels on the longer side in a browser
+that makes no WebP. `colors` and `detail` are not used. Faint pencil lines go with the shadows
+of the folds, and a white desk, colored paper or patterned paper cannot be told from the
+drawing. A logo on one flat color is cut out of that color.
+
 At most 500 shapes come back, so that the group can be dragged smoothly. When a picture has more
 areas or lines, such as a page full of writing, the smallest ones of a color share one shape. It
 looks the same, but lines that share a shape have one width. No path (`d`) is longer than 60,000
@@ -109,8 +125,8 @@ then is the number of points: trace a page of small writing with a lower `detail
 a picture ([`imageShape`](path2draw.md#imageshape)).
 
 It runs on the main thread and gives control back to the page every few milliseconds. An image
-with more than 2048 pixels on its longer side is scaled down to that first, and the shapes are
-scaled back.
+with more than 2048 pixels on its longer side (1280 with `"cutout"`) is scaled down to that
+first, and the shapes are scaled back.
 
 | Parameter | |
 | --- | --- |
@@ -122,7 +138,7 @@ background
 
 **Throws:**
 
-- `RangeError` if `method` is not one of the three, `colors` is not a whole number
+- `RangeError` if `method` is not one of the four, `colors` is not a whole number
   from 2 to 16, or `detail` is not from 0 to 1
 - `TypeError` if `image` is not a picture
 - `Error` if the picture has no size (it has not loaded), or it is from another site and
@@ -144,5 +160,5 @@ The options of [`traceImage`](#traceimage), which a function of your own in `tra
 | --- | --- | --- |
 | `colors?` | `number` | How many colors to trace, the background included, from 2 to 16. By default 2 (black and white: one color on the background), and 8 with the method `"photo"`, which leaves no background out. With 3 or more, each color of the picture gives its own shapes. It is the most there can be: shades that are close to each other count as one, so a picture with fewer colors can be given 16. When it has more than asked for, those that are alike are traced as one |
 | `detail?` | `number` | How fine the result is, from 0 (fewer points, smoother lines, small specks left out) to 1 (as close to the pixels as it gets, every speck kept). 0.5 by default, which leaves out what is smaller than 4 pixels |
-| `method?` | `"areas" \| "lines" \| "photo"` | What the picture is turned into. `"areas"` by default.<br><br>- `"areas"`: filled outlines, for a drawing on paper, a logo or an icon - `"lines"`: lines with a width, for a drawing made with a pen, whose lines you want to change  afterwards. What is too thick for a line stays a filled outline - `"photo"`: filled areas of a few colors that cover all of the picture, for a photo or a  picture with gradients |
+| `method?` | `"areas" \| "lines" \| "photo" \| "cutout"` | What the picture is turned into. `"areas"` by default.<br><br>- `"areas"`: filled outlines, for a drawing on paper, a logo or an icon - `"lines"`: lines with a width, for a drawing made with a pen, whose lines you want to change  afterwards. What is too thick for a line stays a filled outline - `"photo"`: filled areas of a few colors that cover all of the picture, for a photo or a  picture with gradients - `"cutout"`: images with the paper made clear, one for each drawing on the sheet, for a photo  of a drawing in crayons or colored pencils whose texture you want to keep. `colors` and  `detail` are not used |
 | `signal?` | `AbortSignal` | Stops the tracing when it is aborted: the promise is then rejected with its reason (an `AbortError`) |

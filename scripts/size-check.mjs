@@ -19,7 +19,7 @@ const GZIP_BYTES_LINES = {
   path2draw: { warning: 34_000, error: 100_000 },
   "path2draw/ui": { warning: 90_000, error: 100_000 },
   "path2draw/agent": { warning: 35_000, error: 100_000 },
-  "path2draw/trace": { warning: 35_000, error: 100_000 },
+  "path2draw/trace": { warning: 45_000, error: 100_000 },
 };
 
 const FIVE_OR_MORE_TOOLS_WARNING = 37_000;
