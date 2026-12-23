@@ -13,6 +13,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ### Groups in the drawing app
 
+- `path2draw/ui`: the list of shapes shows a group as one row, closed at first, with a button (or → and ←) that shows its shapes one step in. The row selects, hides, locks, deletes and moves the whole group, each as one step of Undo, and a row moves only among the rows of the same group. **A group no longer has a row for each of its shapes until it is opened**: a test that finds them by name needs to open the group first.
+- `path2draw/ui`: `Labels` has `expand` and `collapse`.
 - `path2draw/ui`: the bar of the selected shapes has **Group** (two or more shapes selected) and **Ungroup** (one group selected), and the keys are Ctrl/⌘+G and Ctrl/⌘+Shift+G. The details show a selected group under the name **Group**.
 - `path2draw/ui`: from a part of a group, Escape selects the next group around it instead of clearing the selection.
 - `path2draw/ui`: the arrow keys, `]` and `[` move and resize the hidden and locked shapes of a selected group with it, as a drag does.

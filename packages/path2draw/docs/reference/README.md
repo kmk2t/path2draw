@@ -45,8 +45,8 @@ Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`]
 | ------------------------------------------------------ | -------- | ----- |
 | `draw`, `penTool`, `eraserTool`                        | 72 kB    | 27 kB |
 | All seven tools                                        | 95 kB    | 36 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 239 kB   | 83 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 245 kB   | 84 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 242 kB   | 84 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 248 kB   | 86 kB |
 
 <!-- /generated:size-pages -->
 
@@ -67,4 +67,4 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 
 <!-- /generated:size-tools -->
 
-The app of `path2draw/ui` adds <!-- generated:size-app-added -->46 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->48 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.

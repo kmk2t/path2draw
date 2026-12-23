@@ -1869,6 +1869,10 @@ export interface Labels {
   readonly group: string;
   /** The name of the button that undoes the selected group. */
   readonly ungroup: string;
+  /** The name of the button on the closed row of a group in the list of shapes, which shows the shapes in it. */
+  readonly expand: string;
+  /** The name of the button on the open row of a group in the list of shapes, which hides the shapes in it. */
+  readonly collapse: string;
   /** The name of the group of buttons under the canvas that act on the selected shapes. */
   readonly selectionActions: string;
   /** What the list of shapes shows while there is no shape. */
@@ -2365,6 +2369,12 @@ export interface DrawingAppOptions {
    * out. After a selection made on the canvas, Shift selects the rows from the shape selected
    * last. Every selected row is marked. The buttons and the keys of a row (hide, lock, remove,
    * reorder) work on the shape of that row alone.
+   * A group is one row, closed at first. Its button, or → in the list, shows the rows of its
+   * shapes one step in, and its button or ← hides them; selecting one of them alone on the canvas
+   * opens the group too. A press on the row of a group selects the whole group, and its buttons
+   * and keys work on all its shapes, as one step of Undo. A row moves only among the rows of the
+   * same group. Removing a row in a group follows {@link Drawing.remove}: when it was the last
+   * shape of the group that could be selected, the hidden and locked ones go with it.
    * On a narrow container it opens as a sheet from the bottom.
    */
   layers?: boolean;
