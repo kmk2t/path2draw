@@ -13,12 +13,15 @@ interface Box {
   readonly bottom: number;
 }
 
-export interface AreaTracing {
+export interface Fineness {
+  readonly smallest: number;
+  readonly tolerance: number;
+}
+
+export interface AreaTracing extends Fineness {
   readonly ink: Ink;
   readonly areas: Areas;
   readonly width: number;
-  readonly smallest: number;
-  readonly tolerance: number;
   readonly scale: number;
   readonly pause: Pause;
 }

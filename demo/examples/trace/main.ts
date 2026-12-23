@@ -7,6 +7,7 @@ import {
   photoOfCrayons,
   photoOfFruit,
   photoOfPaper,
+  photoOfThinPens,
 } from "./samples.ts";
 
 const button = (id: string) => document.querySelector<HTMLButtonElement>(`#${id}`)!;
@@ -65,9 +66,10 @@ async function trace(picture: HTMLCanvasElement | ImageBitmap) {
     drawing.remove(drawing.shapes.map((shape) => shape.id));
     const ids = drawing.update(shapes.map(fitInDrawing(picture)));
     drawing.select(ids);
-    const found = shapes[0]?.image
-      ? `${shapes.length} images in ${ms} ms, selected`
-      : `${shapes.length} shapes in ${ms} ms, selected as one group`;
+    const groups = new Set(shapes.flatMap((shape) => shape.groups ?? [])).size;
+    const kind = shapes[0]?.image ? "images" : "shapes";
+    const selected = groups > 1 ? `${groups} groups` : groups ? "one group" : "";
+    const found = `${shapes.length} ${kind} in ${ms} ms, selected${selected && ` as ${selected}`}`;
     status.textContent = shapes.length ? found : "Nothing but background in this picture";
   } catch (error) {
     if (signal.aborted) return;
@@ -82,6 +84,7 @@ for (const [id, sample, itsColors, itsMethod] of [
   ["pens", photoOfColoredPens, 8, "areas"],
   ["fruit", photoOfFruit, 8, "photo"],
   ["crayons", photoOfCrayons, 8, "cutout"],
+  ["thin-pens", photoOfThinPens, 8, "lineart"],
 ] as const) {
   button(id).addEventListener("click", () => {
     colors.value = String(itsColors);

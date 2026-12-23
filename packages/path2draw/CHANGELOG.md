@@ -9,14 +9,15 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 ### Changed: the app converts images to shapes without an option
 
 - `path2draw/ui`: `mountDrawingApp` and `openDrawingAppDialog` now have **Convert to shapes** by default. **Your app gets a new button without a change of code**: it shows in the bar beside a selected image. Pass `trace: false` to leave it out.
-- The panel and the tracing load when the button is pressed, as separate files next to the app (about 15 kB, gzipped); the app itself does not get larger. When they cannot be loaded, the app says so, and the next press tries again. `Labels` has a new text for it (`convertNotLoaded`).
+- The panel and the tracing load when the button is pressed, as separate files next to the app (about 22 kB, gzipped); the app itself does not get larger. When they cannot be loaded, the app says so, and the next press tries again. `Labels` has a new text for it (`convertNotLoaded`).
 - If your build puts everything into one HTML file, turn code splitting off so that they are in it, or pass `trace: false`.
 - `trace: traceImage` works as before, but loads the tracing with the page. Remove it to load the page faster.
 - **Breaking**, for types only: `trace` also takes `true` and `false`, so `DrawingAppOptions["trace"]` is no longer only a function. Code that uses it as the type of a function needs `Exclude<DrawingAppOptions["trace"], boolean | undefined>`.
 
-### Added: tracing a drawing into lines, and a photo
+### Added: tracing a drawing into line art, and a photo
 
-- `path2draw/trace`: `traceImage(image, { method })` takes `"areas"` (as before, and the default), `"lines"` (thin lines become strokes, whose width and points you can change) and `"photo"` (all of the picture, in 8 colors unless `colors` says otherwise).
+- `path2draw/trace`: `traceImage(image, { method })` takes `"areas"` (as before, and the default), `"lineart"` and `"photo"` (all of the picture, in 8 colors unless `colors` says otherwise).
+- `"lineart"` takes a drawing in pens or crayons off the paper, also in a photo with shadows: what is colored in becomes an area of one color without the gaps between the strokes, and thin lines become strokes, whose width and points you can change. It finds up to 6 colors, black included, unless `colors` says otherwise. Each drawing on the sheet is a group of its own.
 
 ### Added: cutting a drawing out of a photo of paper
 

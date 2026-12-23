@@ -207,7 +207,7 @@ describe("a few colors", () => {
     expect(shapes).toHaveLength(1);
   });
 
-  it.each(["areas", "lines"] as const)(
+  it.each(["areas", "lineart"] as const)(
     "gives all that one pen drew the same color on paper with uneven light (%s)",
     async (method) => {
       const pens = [RED, BLUE, GREEN];

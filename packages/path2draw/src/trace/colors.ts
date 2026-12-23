@@ -1,17 +1,25 @@
+import type { Point } from "../core/stroke.ts";
 import { findAreas } from "./areas.ts";
 import type { Pause, Pixels } from "./ink.ts";
 import type { Traced } from "./limits.ts";
 import { findOutlines } from "./outline.ts";
 import { COVERED, type Colored, HALF_COVERED } from "./palette.ts";
-import { pathsOfArea } from "./pieces.ts";
+import { type Fineness, pathsOfArea } from "./pieces.ts";
 
-function bottomFirst({ first, inks }: Colored): number[] {
+export interface TracedArea extends Traced {
+  readonly start: Point;
+}
+
+function bottomFirst({ first, inks }: Colored, top: number): number[] {
   const pixels = new Array<number>(inks + 1).fill(0);
   for (const label of first) (pixels[label] as number)++;
   return pixels
     .map((_, label) => label)
     .slice(1)
-    .sort((a, b) => (pixels[b] as number) - (pixels[a] as number));
+    .sort(
+      (a, b) =>
+        Number(a === top) - Number(b === top) || (pixels[b] as number) - (pixels[a] as number),
+    );
 }
 
 function fillLayer(
@@ -67,19 +75,20 @@ export const colorsOfInks = (image: Pixels, { first, shareOfFirst, inks }: Color
 export async function traceLayers(
   colored: Colored,
   colors: readonly string[],
-  { width, height }: Pixels,
-  { smallest, tolerance }: { readonly smallest: number; readonly tolerance: number },
+  { width, height }: Pick<Pixels, "width" | "height">,
+  { smallest, tolerance }: Fineness,
   scale: number,
   pause: Pause,
-): Promise<Traced[]> {
-  const order = bottomFirst(colored);
+  top = 0,
+): Promise<TracedArea[]> {
+  const order = bottomFirst(colored, top);
   const heights = new Int8Array(colored.inks + 1).fill(-1);
   order.forEach((ink, n) => {
     heights[ink] = n;
   });
   const level = new Uint8Array(width * height);
   const own = new Uint8Array(width * height);
-  const traced: Traced[] = [];
+  const traced: TracedArea[] = [];
   for (const [layer, color] of order.entries()) {
     fillLayer(colored, heights, layer, level, own);
     await pause();
@@ -91,8 +100,9 @@ export async function traceLayers(
     for (let area = 1; area < outlines.length; area++) {
       const size = areas.pixels[area] as number;
       const style = { fillStyle: colors[color] as string };
+      const start = outlines[area]?.[0]?.[0] as Point;
       for (const d of await pathsOfArea(tracing, area, outlines[area] ?? [])) {
-        traced.push({ layer, size, d, style });
+        traced.push({ layer, size, d, style, start });
       }
     }
   }

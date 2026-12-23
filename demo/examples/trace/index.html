@@ -80,8 +80,10 @@
         <h1>Trace a picture</h1>
         <p class="lead">
           <code>traceImage</code> turns a drawing on paper, taken with a phone, a logo of a few colors, or any
-          photo into shapes: filled areas, or lines whose width you can change.
-          They are one group: press it to move, resize or copy the whole picture.
+          photo into shapes that move as one group: press it to move, resize or copy the whole picture.
+          The method Line art takes a drawing in a few colors off the paper: what is colored in
+          becomes an area of one color, the thin lines become lines whose width and color you can
+          change, and each drawing on the sheet is a group of its own.
           The method Cutout keeps the pixels of a drawing in crayons and makes only the paper clear:
           one image for each drawing on the sheet.
         </p>
@@ -98,10 +100,11 @@
           <button class="button" type="button" id="colored-logo">Colored logo</button>
           <button class="button" type="button" id="fruit">Fruit</button>
           <button class="button" type="button" id="crayons">Crayons</button>
+          <button class="button" type="button" id="thin-pens">Thin pens</button>
           <label class="pick">Method
             <select id="method">
               <option value="areas">Areas</option>
-              <option value="lines">Lines</option>
+              <option value="lineart">Line art</option>
               <option value="photo">Photo</option>
               <option value="cutout">Cutout</option>
             </select>

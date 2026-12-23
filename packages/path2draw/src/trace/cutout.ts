@@ -1,16 +1,12 @@
 import type { ShapeDraft } from "../publicInterface.ts";
-import { findAreas } from "./areas.ts";
-import { type Field, fieldOf } from "./field.ts";
-import { flatBorder, layOnBackdrop, type Pause, type Pixels } from "./ink.ts";
-import { dropFaintGrey, INK_LEVEL, type Inked, labelInks, scoreInk } from "./inks.ts";
+import { findDrawings, MOST_PIXELS_ALONG } from "./drawings.ts";
+import type { Pause } from "./ink.ts";
+import { INK_LEVEL } from "./inks.ts";
 import { dilated } from "./morph.ts";
-import { type Objects, objectsOf } from "./objects.ts";
 import { canvasOf, readPixels } from "./pixels.ts";
 
-const MOST_PIXELS_ALONG = 1280;
 const MOST_IMAGES = 8;
-const MOST_INKS = 6;
-const SMALLEST_INK = 4;
+const SOUGHT = { colors: 6, smallest: 4 };
 const CLEAR_BELOW = 0.55 * INK_LEVEL;
 const SOLID_ABOVE = 1.5 * INK_LEVEL;
 const SOFT_EDGE = 2;
@@ -18,31 +14,6 @@ const MARGIN = 2;
 const WEBP = "image/webp";
 const WEBP_QUALITY = 0.9;
 const MOST_PIXELS_ALONG_PNG = 1024;
-
-export interface Drawings {
-  readonly field: Field;
-  readonly inked: Inked;
-  readonly objects: Objects;
-}
-
-export async function findDrawings(pixels: Pixels, pause: Pause): Promise<Drawings> {
-  const { width, height } = pixels;
-  layOnBackdrop(pixels);
-  await pause();
-  const field = await fieldOf(pixels, flatBorder(pixels), pause);
-  const level = await scoreInk(field, pause);
-  const ink = { level, threshold: INK_LEVEL };
-  const areas = await findAreas(ink, width, height, SMALLEST_INK, pause);
-  const inked = await labelInks(field, level, areas.label, MOST_INKS, pause);
-  await dropFaintGrey(inked, field, pause);
-  const objects = await objectsOf(inked.label, field, pause);
-  const { label } = inked;
-  const isKept = new Set(objects.kept);
-  for (let at = 0; at < label.length; at++) {
-    if (label[at] && !isKept.has(objects.objectAt[at] as number)) label[at] = 0;
-  }
-  return { field, inked, objects };
-}
 
 function dataUrlOf(canvas: HTMLCanvasElement): string {
   const url = canvas.toDataURL(WEBP, WEBP_QUALITY);
@@ -61,7 +32,7 @@ export async function traceCutouts(image: CanvasImageSource, pause: Pause): Prom
   const LEAST_SHARE_OF_INK = 0.3;
   const { pixels, scale } = readPixels(image, MOST_PIXELS_ALONG);
   const { width, height } = pixels;
-  const { field, inked, objects } = await findDrawings(pixels, pause);
+  const { field, inked, objects } = await findDrawings(pixels, SOUGHT, pause);
   const { whitened } = field;
   const { level, label } = inked;
   const { objectAt } = objects;
