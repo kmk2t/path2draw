@@ -7,7 +7,7 @@ import {
 } from "../index.ts";
 import { textBox } from "../pointer/internals.ts";
 import { createColorControl, el, errorLine } from "./color-control.ts";
-import { drawnPathData, reshaped, scaledByTransform, uprightOf } from "./drawn.ts";
+import { drawnPathData, reshaped, scaledByTransform, type Upright, uprightOf } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
 import { groupActionOf } from "./groups.ts";
 import {
@@ -788,7 +788,12 @@ function openShape(env: Env) {
   return shape && commands && !env.editor.disabled ? { shape, commands } : null;
 }
 
-type GeometryKey = "x" | "y" | "width" | "height" | "radius";
+type GeometryKey = "x" | "y" | "width" | "height" | "angle" | "radius";
+
+const degreesOf = ({ turn: [cos, sin] }: Upright): number => {
+  const degrees = round2((Math.atan2(sin, cos) * 180) / Math.PI);
+  return degrees === -180 ? 180 : degrees;
+};
 
 function geometrySection(env: Env): Section {
   const { editor, id } = env;
@@ -868,13 +873,33 @@ function geometrySection(env: Env): Section {
     drawing.update([reshaped(found.data, next, found.upright.turn)]);
   };
 
+  const rotate = (degrees: number) => {
+    const shape = env.shape();
+    if (!shape || editor.disabled) return;
+    const upright = uprightOf(shape.data);
+    if (!upright?.bounds) return;
+    const { bounds, turn, rest } = upright;
+    const [x, y] = [bounds.x + bounds.width / 2, bounds.y + bounds.height / 2];
+    const center = new DOMMatrix([...turn]).transformPoint({ x, y });
+    drawing.update([
+      {
+        id: shape.data.id,
+        transform: new DOMMatrix()
+          .translate(center.x, center.y)
+          .rotate(degrees)
+          .translate(-x, -y)
+          .multiply(new DOMMatrix([...rest])),
+      },
+    ]);
+  };
+
   const make = (
     key: GeometryKey,
     name: string,
     valid: (value: number) => boolean,
     apply: (value: number) => void,
   ) => {
-    const min = key === "x" || key === "y" ? undefined : key === "radius" ? "0" : "1";
+    const min = key === "radius" ? "0" : key === "width" || key === "height" ? "1" : undefined;
     const { cell, input, show } = numberCell(`${id}-${key}`, name, valid, apply, min);
     fields[key] = input;
     cells[key] = cell;
@@ -892,7 +917,10 @@ function geometrySection(env: Env): Section {
   body.append(
     row2(make("x", "X", any, move("x")), make("y", "Y", any, move("y"))),
     sizes,
-    make("radius", labels.cornerRadius, (value) => value >= 0, round),
+    row2(
+      make("angle", labels.angle, any, rotate),
+      make("radius", labels.cornerRadius, (value) => value >= 0, round),
+    ),
   );
 
   const show = (key: GeometryKey, value: number) => shows[key](value);
@@ -911,6 +939,8 @@ function geometrySection(env: Env): Section {
       fields.width.disabled = width <= 0;
       fields.height.disabled = height <= 0;
       lock.disabled = fields.width.disabled || fields.height.disabled;
+      cells.angle.hidden = !upright?.bounds;
+      if (upright) show("angle", degreesOf(upright));
       const commands = upright && parsePath(upright.d);
       const box = commands && detectBoxShape(commands);
       const rounds =

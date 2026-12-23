@@ -23,6 +23,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - They need the select tool: an app with `tools: ["move", "edit"]` does not get them.
 - `Labels` has two new texts: `shapePoints` and `editText`.
 
+### Added: the angle of a shape
+
+- `path2draw/ui`: **Position & size** in the details has the field **Angle**: how far the selected shape, text or image is turned, in degrees clockwise. A number turns it about the center of its frame to that angle, in one step of Undo, so a shape can be turned with the keyboard alone, and 0 puts it upright again.
+- `Labels` has a new text: `angle`.
+
 ### Fixed
 
 - `path2draw/ui`: on an infinite canvas in Chrome, the details of a shape with several parts open went on past the end of their panel and did not scroll.

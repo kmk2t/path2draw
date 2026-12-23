@@ -2115,6 +2115,8 @@ export interface Labels {
   readonly positionAndSize: string;
   /** The name of the button that keeps the width and the height in proportion. */
   readonly lockAspect: string;
+  /** The name of the field for how far the selected shape is turned, in degrees. */
+  readonly angle: string;
   /** The name of the field for how round the corners of a rectangle are. */
   readonly cornerRadius: string;
   /** The title of the list of the points (and control points) of the selected shape. */
@@ -2638,7 +2640,10 @@ export interface DrawingAppOptions {
    *   line no H. The shape is written again with {@link Drawing.update}, so the scale goes into its
    *   geometry and the line stays as wide as it was drawn. A rectangle, a rounded rectangle and an
    *   ellipse are written again in the form {@link editTool} has handles for, so they keep them;
-   *   any other path is scaled point by point (an arc becomes the scaled ellipse). **Corner
+   *   any other path is scaled point by point (an arc becomes the scaled ellipse). **Angle** is
+   *   how far the `transform` turns the shape, in degrees clockwise, over -180 and up to 180; a
+   *   number turns it about the center of its frame to that angle. A shape written again without a
+   *   `transform` (see below) has the angle 0. **Corner
    *   radius** shows for a rectangle and a rounded rectangle written as {@link shapeTool} writes
    *   them: 0 is a rectangle, more is a rounded rectangle, up to half of the shorter side.
    *   **W**, **H** and **Corner radius** of a shape whose `transform` turns it are those along its

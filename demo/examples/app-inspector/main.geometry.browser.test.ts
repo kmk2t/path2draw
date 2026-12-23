@@ -5,6 +5,7 @@ import { dragOn } from "../../testing/app-layers-mount.ts";
 import { imageData } from "../../testing/convert-mount.ts";
 import { readD } from "../../testing/path-d.ts";
 import { addShape, idsOf, matrixOf, shapeOf } from "../../testing/shapes.ts";
+import { axeViolations } from "../../testing/ui.ts";
 
 describe("position and size", () => {
   const opened = (lang?: "ja") => {
@@ -391,6 +392,118 @@ describe("position and size", () => {
       expect(info()?.d).toBe("M400 400L500 400L500 500L400 500Z");
       expect(info()?.style.lineWidth).toBeCloseTo(4, 6);
       expectTransform(info(), turn);
+    });
+  });
+
+  describe("Angle", () => {
+    const centerOf = ({ drawing }: ReturnType<typeof opened>) => {
+      const { x, y, width, height } = drawing.selection.bounds as DOMRectReadOnly;
+      return [x + width / 2, y + height / 2] as const;
+    };
+    const expectCenter = (t: ReturnType<typeof opened>, [x, y]: readonly [number, number]) => {
+      const [nowX, nowY] = centerOf(t);
+      expect(nowX).toBeCloseTo(x, 6);
+      expect(nowY).toBeCloseTo(y, 6);
+    };
+
+    it("turns a rectangle about its center, in one step of Undo, and back with 0", () => {
+      const t = opened();
+      const { field, set, info, values, steps, before, drawing } = t;
+      const { d } = info() as ShapeData;
+      expect(field("angle").value).toBe("0");
+      set("angle", "30");
+      expect(field("angle").value).toBe("30");
+      const m = new DOMMatrix().translate(250, 250).rotate(30).translate(-250, -250);
+      expectTransform(info(), [m.a, m.b, m.c, m.d, m.e, m.f]);
+      expect(info()?.d).toBe(d);
+      expectCenter(t, [250, 250]);
+      expect(values().slice(2)).toEqual(["100", "100"]);
+      expect(steps()).toBe(before + 1);
+      set("angle", "0");
+      expect(field("angle").value).toBe("0");
+      expect(info()?.transform).toBeUndefined();
+      drawing.undo();
+      expect(field("angle").value).toBe("30");
+    });
+
+    it.each([
+      ["-90", "-90"],
+      ["180", "180"],
+      ["-180", "180"],
+      ["270", "-90"],
+      ["370", "10"],
+      ["12.345", "12.35"],
+    ])("shows %s as %s", (typed, shown) => {
+      const { field, set } = opened();
+      set("angle", typed);
+      expect(field("angle").value).toBe(shown);
+    });
+
+    it("puts back what is not a number", () => {
+      const { field, set, steps, before } = opened();
+      for (const typed of ["", "abc"]) {
+        set("angle", typed);
+        expect(field("angle").value).toBe("0");
+      }
+      expect(steps()).toBe(before);
+    });
+
+    it("follows the handle that rotates", () => {
+      const t = opened();
+      const { canvas, drawing, field } = t;
+      drawing.select([t.rect]);
+      t.app.tool = "select";
+      drawing.select([t.rect]);
+      dragOn(canvas, [
+        [250, 171],
+        [300, 200],
+        [329, 250],
+      ]);
+      expect(Number(field("angle").value)).toBeCloseTo(90, 0);
+      expectCenter(t, [250, 250]);
+    });
+
+    it("stays when W, H and the corner radius change", () => {
+      const { field, set, lock } = opened();
+      lock().click();
+      set("angle", "30");
+      for (const [key, value] of [
+        ["width", "160"],
+        ["height", "40"],
+        ["radius", "8"],
+      ] as const) {
+        set(key, value);
+        expect(field(key).value).toBe(value);
+        expect(field("angle").value).toBe("30");
+      }
+    });
+
+    it.each([
+      ["a text", { text: { value: "Hello", size: 40, family: "sans-serif" }, d: "M0 0H120V48H0Z" }],
+      ["an image", imageData("other", {})],
+      ["a mirrored line", { d: "M0 0L80 40", style: { strokeStyle: "#000", lineWidth: 2 } }],
+    ] as const)("turns %s about its center", (name, shape) => {
+      const t = opened();
+      const { drawing, field, set, info } = t;
+      const flip = name === "a mirrored line" ? -1 : 1;
+      drawing.update([{ ...shape, id: "it", transform: [flip, 0, 0, 1, 300, 150] }]);
+      drawing.select(["it"]);
+      expect(field("angle").closest("[hidden]")).toBeNull();
+      expect(field("angle").value).toBe("0");
+      const center = centerOf(t);
+      set("angle", "30");
+      expect(field("angle").value).toBe("30");
+      expectCenter(t, center);
+      set("angle", "0");
+      expectTransform(info(), [flip, 0, 0, 1, 300, 150]);
+    });
+
+    it("has a name in Japanese, is gone with several shapes, and passes axe-core", async () => {
+      const { drawing, field, geometry, line, rect, container } = opened("ja");
+      expect(field("angle").labels?.[0]?.textContent).toBe("角度");
+      expect(await axeViolations(container)).toEqual([]);
+      drawing.select([line, rect]);
+      expect(geometry().checkVisibility()).toBe(false);
     });
   });
 

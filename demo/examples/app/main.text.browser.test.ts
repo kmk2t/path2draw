@@ -174,7 +174,7 @@ describe("the details of a selected text", () => {
     );
     geometry!.open = true;
     const names = [...geometry!.querySelectorAll("label")].filter(shown);
-    expect(names.map((label) => label.textContent)).toEqual(["X", "Y"]);
+    expect(names.map((label) => label.textContent)).toEqual(["X", "Y", "Angle"]);
   });
 
   it("change its size and its font, each as one undo step, with its box measured again", async () => {
