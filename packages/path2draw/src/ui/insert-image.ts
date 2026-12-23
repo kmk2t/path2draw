@@ -102,6 +102,7 @@ export function bindImageInput(
   pasteTarget: EventTarget,
   dropTarget: HTMLElement,
   failed: () => void,
+  takesNone: () => boolean = () => false,
 ): () => void {
   const imageEvents = new AbortController();
   const take = async (files: readonly File[]) => {
@@ -109,6 +110,7 @@ export function bindImageInput(
   };
   const onPaste = (event: Event) => {
     if (!(event instanceof ClipboardEvent) || takesText(event.composedPath()[0])) return;
+    if (takesNone()) return;
     const files = picturesOf(event.clipboardData);
     if (files.length === 0) return;
     event.preventDefault();
@@ -118,11 +120,12 @@ export function bindImageInput(
   const onDragOver = (event: Event) => {
     if (!(event instanceof DragEvent) || !hasFiles(event)) return;
     event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    if (event.dataTransfer) event.dataTransfer.dropEffect = takesNone() ? "none" : "copy";
   };
   const onDrop = (event: Event) => {
     if (!(event instanceof DragEvent) || !hasFiles(event)) return;
     event.preventDefault();
+    if (takesNone()) return;
     const pictures = picturesOf(event.dataTransfer);
     if (pictures.length === 0) failed();
     else void take(pictures);

@@ -127,6 +127,10 @@ const BEFORE_STROKE = {
     await until(page, "the starting picture", showsBlueCenter, "#board");
     await page.locator("#tool-pen").click();
   },
+  async "app-trace"(page) {
+    await page.locator('#app button[aria-label="Convert to shapes"]').waitFor();
+    await page.locator('#app .p2d-toolbar [data-tool="pen"]').click();
+  },
   async trace(page) {
     await until(page, "the traced photo", () =>
       document.querySelector("#status").textContent.includes("selected as one group"),

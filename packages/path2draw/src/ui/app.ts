@@ -16,12 +16,14 @@ import {
   onFreeze,
   onPaint,
   onWrite,
+  patchesOf,
   toolEnvOf,
   writeShapes,
 } from "../pointer/internals.ts";
 import type { DrawingApp, DrawingAppOptions } from "../publicInterface.ts";
 import { mountClearNotice } from "./clear-notice.ts";
 import { wholeCanvas } from "./clear-room.ts";
+import { type ConvertPanel, mountConvert } from "./convert.ts";
 import { paintDots } from "./dots.ts";
 import { selectionDuplicator } from "./duplicate-selection.ts";
 import { createEditor, type Editor, onSettled } from "./editor.ts";
@@ -143,6 +145,9 @@ export function validateAppOptions(options: DrawingAppOptions, tools: readonly T
   }
   if (options.insertImage !== undefined && typeof options.insertImage !== "boolean") {
     throw new TypeError("mountDrawingApp: insertImage must be a boolean");
+  }
+  if (options.trace !== undefined && typeof options.trace !== "function") {
+    throw new TypeError("mountDrawingApp: trace must be a function");
   }
   if (options.colors !== undefined && options.colors !== false && !Array.isArray(options.colors)) {
     throw new TypeError("mountDrawingApp: colors must be an array or false");
@@ -356,6 +361,7 @@ function createDeferredDrawing(
     get env() {
       return real && toolEnvOf(real);
     },
+    patchesOf: (items) => (real && patchesOf(real, items)) ?? { ids: [], patches: [] },
     destroyed: () => !!real && isDestroyed(real),
     onPaint: later(onPaint),
   });
@@ -545,10 +551,16 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     hint.textContent = labels.drawHere;
 
     let selectionBar: SelectionBar | undefined;
+    let convert: ConvertPanel | undefined;
+    const isConverting = () => !!convert?.isOpen;
     const placeSelectionBar = () => selectionBar?.place();
+    const followTheBars = () => {
+      placeSelectionBar();
+      convert?.bringImageIntoView();
+    };
     const floating =
       infinite && paintPopover
-        ? floatOver(root, stage, canvas, editorDrawing, placeSelectionBar)
+        ? floatOver(root, stage, canvas, editorDrawing, followTheBars)
         : undefined;
     if (floating) stops.push(floating.destroy);
     const room = () => floating?.room() ?? wholeCanvas(canvas.getBoundingClientRect());
@@ -626,16 +638,45 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     }
     if (paint) parts.push(paint);
     const duplicate = selectionDuplicator(editorDrawing, canvas);
+    const keys = shortcuts === false ? null : shortcuts === "window" ? window : root;
+    let sheetIsOpen = false;
+    const setInert = () => {
+      for (const [part, off] of [
+        [layout.frame.querySelector(".p2d-app-top"), sheetIsOpen || isConverting()],
+        [layout.frame.querySelector(".p2d-app-controls"), sheetIsOpen],
+        [stage, sheetIsOpen],
+        [side, isConverting()],
+      ] as const) {
+        part?.toggleAttribute("inert", off);
+      }
+    };
     if (tools.some((tool) => tool.selects)) {
+      const controls = layout.frame.querySelector<HTMLElement>(".p2d-app-controls");
+      if (options.trace && controls) {
+        convert = mountConvert(controls, mountedEditor, {
+          trace: options.trace,
+          id,
+          root,
+          canvas,
+          keys: keys ?? root,
+          uncoveredCanvas: floating?.room,
+          onToggle() {
+            setInert();
+            selectionBar?.sync();
+            floating?.sync();
+          },
+        });
+        parts.push(convert);
+      }
       selectionBar = mountSelectionBar(stage, mountedEditor, canvas, {
         duplicate,
         uncoveredCanvas: room,
         notice: notice?.element,
         colors: paint && palette && { paint, palette },
+        convert,
       });
       parts.push(selectionBar);
     }
-    const keys = shortcuts === false ? null : shortcuts === "window" ? window : root;
 
     if (side) {
       toggle.type = "button";
@@ -648,7 +689,6 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         typeof CSS !== "undefined" && CSS.supports("container-type: inline-size");
       let wide: boolean | undefined;
       const scrim = element("div", "p2d-app-scrim", layout.frame);
-      const behind = [...layout.frame.children].filter((part) => part !== side && part !== scrim);
       const asDialog = {
         role: "dialog",
         "aria-modal": "true",
@@ -663,7 +703,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
           if (sheet) side.setAttribute(name, value);
           else side.removeAttribute(name);
         }
-        for (const part of behind) part.toggleAttribute("inert", sheet);
+        sheetIsOpen = sheet;
+        setInert();
         floating?.sync();
       };
       const closeButton = () => side.querySelector<HTMLElement>(".p2d-layers-close");
@@ -857,9 +898,17 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
 
     if (keys) {
       const viewHeight = () => room().bottom - room().top;
-      stops.push(bindShortcuts(mountedEditor, keys, canvas, duplicate, { undo, zoom, viewHeight }));
+      stops.push(
+        bindShortcuts(mountedEditor, keys, canvas, duplicate, {
+          undo,
+          zoom,
+          viewHeight,
+          onlyZooms: isConverting,
+        }),
+      );
     }
-    if (insertImage) stops.push(bindImageInput(mountedEditor, keys ?? root, root, imageFailed));
+    if (insertImage)
+      stops.push(bindImageInput(mountedEditor, keys ?? root, root, imageFailed, isConverting));
 
     const update = () => {
       hint.hidden =

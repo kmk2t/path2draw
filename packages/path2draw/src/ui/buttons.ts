@@ -17,7 +17,7 @@ export interface ButtonSpec extends ButtonFace {
   disabled(): boolean;
   pressed?(): boolean;
   hidden?(): boolean;
-  click(): void | Promise<void>;
+  click(button: HTMLButtonElement): void | Promise<void>;
 }
 
 export interface ButtonGroup {
@@ -65,7 +65,7 @@ export function mountButtons(
     const button = el("button", "p2d-button");
     button.type = "button";
     show(button, spec);
-    button.addEventListener("click", () => spec.click());
+    button.addEventListener("click", () => spec.click(button));
     element.append(button);
     return [spec, button] as const;
   });

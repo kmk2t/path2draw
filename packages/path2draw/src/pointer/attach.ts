@@ -1068,8 +1068,9 @@ export function attachDrawingToStore(
     return shapeIdsOf(list, ids).flatMap((id) => byId.get(id) ?? []);
   };
 
-  const update = (items: readonly (ShapeUpdate | ShapeDraft)[]): string[] => {
-    if (destroyed) return [];
+  const patchesOf = (
+    items: readonly (ShapeUpdate | ShapeDraft)[],
+  ): { ids: string[]; patches: Patch[] } => {
     if (!Array.isArray(items)) {
       throw new TypeError("drawing.update: pass an array of shapes");
     }
@@ -1199,7 +1200,15 @@ export function attachDrawingToStore(
       if (!current || !sameShape(shape, current)) write({ op: "put", shape }, member);
       return id;
     };
-    const ids = items.map((item, i) => writeItem(item, `drawing.update: shapes[${i}]`));
+    return {
+      ids: items.map((item, i) => writeItem(item, `drawing.update: shapes[${i}]`)),
+      patches,
+    };
+  };
+
+  const update = (items: readonly (ShapeUpdate | ShapeDraft)[]): string[] => {
+    if (destroyed) return [];
+    const { ids, patches } = patchesOf(items);
     if (patches.length > 0) writeAsItsOwnStep(patches);
     return ids;
   };
@@ -1589,6 +1598,7 @@ export function attachDrawingToStore(
     onFreeze: listenerOf(freezeListeners),
     canvas,
     env: envSharedByEveryDragAndOverlay,
+    patchesOf,
     destroyed: () => destroyed,
     imageSource: (image) => images.get(image),
     insetStart(inset) {

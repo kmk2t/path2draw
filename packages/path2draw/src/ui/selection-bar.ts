@@ -5,6 +5,7 @@ import { BESIDE_A_BAR_CSS_PX, type Edges } from "./clear-room.ts";
 import { el } from "./color-control.ts";
 import { type Box, boxWithoutSharpCorners } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
+import { focusOnce } from "./focus.ts";
 import { groupActionOf } from "./groups.ts";
 import type { PaintButton } from "./paint.ts";
 import type { Palette } from "./palette.ts";
@@ -22,18 +23,12 @@ export interface SelectionBarOptions {
   uncoveredCanvas(): Edges;
   notice?: HTMLElement | undefined;
   colors?: { readonly paint: PaintButton; readonly palette: Palette } | undefined;
+  convert?: { readonly isOpen: boolean; open(opener: HTMLElement): void } | undefined;
 }
 
 export interface SelectionBar extends Part {
   place(): void;
-}
-
-function focusOnce(canvas: HTMLCanvasElement): void {
-  if (!canvas.hasAttribute("tabindex")) {
-    canvas.tabIndex = -1;
-    canvas.addEventListener("blur", () => canvas.removeAttribute("tabindex"), { once: true });
-  }
-  canvas.focus({ preventScroll: true });
+  sync(): void;
 }
 
 export function mountSelectionBar(
@@ -58,7 +53,7 @@ export function mountSelectionBar(
       text: labels.ungroup,
     },
   };
-  const { colors, notice } = options;
+  const { colors, convert, notice } = options;
   const shownColor = (): { target: "stroke" | "fill"; color: string | undefined } => {
     const { fillStyle, strokeStyle } = coloredShape(editor)?.style ?? {};
     return fillStyle === undefined
@@ -77,6 +72,21 @@ export function mountSelectionBar(
               disabled: () => false,
               hidden: () => !coloredShape(editor),
               click: () => colors.palette.setTarget(shownColor().target),
+            },
+          ]
+        : []),
+      ...(convert
+        ? [
+            {
+              name: labels.convertToShapes,
+              icon: () => createSvgIcon("M4 4h9v9H4zM17 11a5 5 0 1 1-6 6M17 3v5M14.5 5.5h5"),
+              caption: labels.convertToShapesCaption,
+              disabled: () => false,
+              hidden: () => {
+                const { shapes } = drawing.selection;
+                return shapes.length !== 1 || !shapes[0]?.image;
+              },
+              click: convert.open,
             },
           ]
         : []),
@@ -202,7 +212,9 @@ export function mountSelectionBar(
   const pressing = new Set<number>();
   const sync = () => {
     const shows =
-      drawing.selection.ids.length > 0 && !!findTool(editor.tools, editor.tool)?.selects;
+      drawing.selection.ids.length > 0 &&
+      !!findTool(editor.tools, editor.tool)?.selects &&
+      !convert?.isOpen;
     const hadFocus = element.contains(activeElementOf(element));
     const wasHidden = element.hidden;
     element.hidden = !shows || pressing.size > 0;
@@ -239,6 +251,7 @@ export function mountSelectionBar(
   return {
     element,
     place,
+    sync,
     destroy() {
       events.abort();
       stop();
