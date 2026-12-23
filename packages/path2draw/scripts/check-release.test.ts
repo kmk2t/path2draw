@@ -11,11 +11,11 @@ type Input = {
   packageJsons: Record<string, string>;
   install: string;
   changelog: string;
-  contributing: string;
 };
 
 const PIN = "@0123456789abcdef0123456789abcdef01234567";
-const FULL = "inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix')";
+const CHANGED_OR_FULL =
+  "!cancelled() && (inputs.full || needs.browser-test-changes.outputs.has-tests == 'true')";
 
 const NEXT_TAG = `set -euo pipefail
 gh api tags > "$RUNNER_TEMP/tags.txt"
@@ -82,12 +82,11 @@ ${NEXT_TAG.replace(/^/gm, "          ")}
 const CI = `name: CI
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
   workflow_call:
     inputs:
       full:
         type: boolean
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -99,16 +98,16 @@ jobs:
       pull-requests: read
     runs-on: ubuntu-latest
   browser-demo:
-    if: \${{ ${FULL} }}
+    if: \${{ ${CHANGED_OR_FULL} }}
     runs-on: ubuntu-latest
   browser-examples:
-    if: \${{ ${FULL} }}
+    if: \${{ inputs.full }}
     runs-on: ubuntu-latest
   browser:
-    if: \${{ !cancelled() && (${FULL}) }}
+    if: \${{ !cancelled() && inputs.full }}
     runs-on: ubuntu-latest
   demo-shots:
-    if: \${{ ${FULL} }}
+    if: \${{ inputs.full }}
     runs-on: ubuntu-latest
 `;
 
@@ -135,23 +134,6 @@ jobs:
       pull-requests: write
     steps:
       - run: gh api --method POST "repos/$REPO/issues/$NUMBER/labels" -f "labels[]=$name"
-`;
-
-const CONTRIBUTING = `# Contributing
-
-## Development
-
-See the section CI (the label \`release:fix\` is there).
-
-## CI
-
-The label \`release:fix\` runs the full CI on a pull request.
-
-### Details
-
-More about the full CI.
-
-## Layout
 `;
 
 const PUBLISH_STEP = '      - run: npm publish "$RUNNER_TEMP/tarball/path2draw-$VERSION.tgz"\n';
@@ -201,13 +183,12 @@ function input(): Input {
     install:
       "pnpm add https://github.com/kmk2t/path2draw/releases/download/v0.0.2/path2draw-0.0.2.tgz\n",
     changelog: "## [Unreleased]\n\n## [0.0.2] - 2026-01-02\n\n## [0.0.1] - 2026-01-01\n",
-    contributing: CONTRIBUTING,
   };
 }
 
 /** The problems after `field` of the input has `from` changed to `to`. */
 function problemsWith(
-  field: "release" | "publish" | "ci" | "labels" | "install" | "contributing",
+  field: "release" | "publish" | "ci" | "labels" | "install",
   from: string,
   to: string,
 ) {
@@ -354,56 +335,28 @@ describe("the release workflow (release.yml)", () => {
 });
 
 describe("the CI workflow (ci.yml)", () => {
-  it("runs the browser jobs with full: true or on a pull request with release:fix, not on a run by hand", () => {
-    expect(problemsWith("ci", ", labeled]", "]")).toEqual([
-      "ci.yml: a pull request does not run it again when it gets a label (release:fix)",
+  it("runs on pull request changes and cannot be run by hand", () => {
+    expect(problemsWith("ci", "reopened]", "reopened, labeled]")).toEqual([
+      "ci.yml: a pull request does not run it on open, synchronize and reopen only",
     ]);
     expect(
-      problemsWith(
-        "ci",
-        "  workflow_dispatch:\n",
-        "  workflow_dispatch:\n    inputs:\n      full:\n",
-      ),
-    ).toEqual(["ci.yml: a run by hand can ask for the browser jobs (full)"]);
+      problemsWith("ci", "  workflow_call:\n", "  workflow_dispatch:\n  workflow_call:\n"),
+    ).toEqual(["ci.yml: can be run by hand"]);
+  });
+
+  it("runs example page tests with full: true or when browser tests changed", () => {
+    expect(problemsWith("ci", CHANGED_OR_FULL, "inputs.full")).toEqual([
+      "ci.yml: the job browser-demo does not run only with full or changed browser tests",
+    ]);
+  });
+
+  it("keeps the full browser checks and pictures on Release", () => {
     expect(
-      problemsWith("ci", `  demo-shots:\n    if: \${{ ${FULL} }}\n`, "  demo-shots:\n"),
-    ).toEqual(["ci.yml: the job demo-shots does not run only with full or the label release:fix"]);
-    expect(problemsWith("ci", "!cancelled() && ", "")).toEqual([
-      "ci.yml: the job browser does not run only with full or the label release:fix",
+      problemsWith("ci", `  demo-shots:\n    if: \${{ inputs.full }}\n`, "  demo-shots:\n"),
+    ).toEqual(["ci.yml: the job demo-shots does not run only with full"]);
+    expect(problemsWith("ci", "!cancelled() && inputs.full }}", "inputs.full }}")).toEqual([
+      "ci.yml: the job browser does not run only with full",
     ]);
-  });
-});
-
-describe("the label of the full CI in CONTRIBUTING.md", () => {
-  it("is named in the section CI, and a mention in another section does not count", () => {
-    expect(problemsWith("contributing", "The label `release:fix` runs", "The label runs")).toEqual([
-      'CONTRIBUTING.md: the section "CI" does not name the label `release:fix` of ci.yml',
-    ]);
-  });
-
-  it("needs the section CI", () => {
-    expect(problemsWith("contributing", "## CI\n", "## Continuous integration\n")).toEqual([
-      'CONTRIBUTING.md: has no section "CI" (## CI)',
-    ]);
-  });
-
-  it("is checked by the name that ci.yml has now, so a rename of the label in ci.yml alone fails", () => {
-    const changed = input();
-    changed.ci = changed.ci.replaceAll("release:fix", "release:repair");
-    expect(checkRelease(changed)).toContain(
-      'CONTRIBUTING.md: the section "CI" does not name the label `release:repair` of ci.yml',
-    );
-  });
-
-  it("needs a label in the conditions of ci.yml", () => {
-    const changed = input();
-    changed.ci = changed.ci.replaceAll(
-      "contains(github.event.pull_request.labels.*.name, 'release:fix')",
-      "false",
-    );
-    expect(checkRelease(changed)).toContain(
-      "ci.yml: no label that runs the full CI is found in the conditions of the jobs",
-    );
   });
 });
 

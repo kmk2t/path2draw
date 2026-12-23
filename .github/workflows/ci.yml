@@ -2,9 +2,7 @@ name: CI
 
 on:
   pull_request:
-    # labeled: the label release:fix runs the browser jobs on a pull request. It is only for a pull request that
-    # fixes a failure of the CI of Release, and a maintainer removes it when the fix is done (CONTRIBUTING.md, "CI").
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
   # Release passes full: true, so the browser jobs run before a tag is made.
   # There is no run by hand, and no run on a push to main.
   workflow_call:
@@ -22,9 +20,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The job names are the required checks of main; on a pull request without release:fix the browser jobs
-  # are skipped, and the required one counts as passed.
-  #
   # A pull request of Dependabot runs every step too: it merges itself once the required checks pass, and the
   # steps take less than half a minute. Only the check of the licenses is skipped when nothing it reads changed.
   check:
@@ -73,44 +68,66 @@ jobs:
       - run: bun run pack:check
       - run: bun run demo:build
 
+  browser-test-changes:
+    name: find changed browser tests
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      has-tests: ${{ steps.select.outputs.has-tests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          check-latest: true
+      - name: Select browser tests from the PR merge commit
+        id: select
+        run: |
+          node scripts/changed-browser-tests.ts > "$RUNNER_TEMP/browser-tests.json"
+          has_tests=$(jq 'length > 0' "$RUNNER_TEMP/browser-tests.json")
+          echo "has-tests=$has_tests" >> "$GITHUB_OUTPUT"
+
   browser-demo:
     name: browser tests of the example pages (${{ matrix.browser }})
-    if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix') }}
+    needs: browser-test-changes
+    if: ${{ !cancelled() && (inputs.full || needs.browser-test-changes.outputs.has-tests == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         include:
-          # seconds-per-test: the time budget of each test (CONTRIBUTING.md, "The time of the browser tests")
           - browser: chromium
             install: chromium-headless-shell
-            seconds-per-test: 0.07
           - browser: webkit
             install: webkit
-            seconds-per-test: 0.24
           - browser: firefox
             install: firefox
-            seconds-per-test: 0.21
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ inputs.full && 1 || 2 }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           check-latest: true
+      - name: Select browser tests from the PR merge commit
+        if: ${{ !inputs.full }}
+        run: node scripts/changed-browser-tests.ts > "$RUNNER_TEMP/browser-tests.json"
       - uses: ./.github/actions/setup-bun
       - uses: ./.github/actions/setup-playwright
         with:
           browsers: ${{ matrix.install }}
       - name: The browser tests of the example pages
-        run: bun run --filter path2draw-demo test:pages
+        run: bun run --filter path2draw-demo test:pages:ci
         env:
           PATH2DRAW_BROWSERS: ${{ matrix.browser }}
-          E2E_START_LIMIT_SECONDS: 60
-          E2E_BUDGET_FIXED_SECONDS: 10
-          E2E_BUDGET_SECONDS_PER_TEST: ${{ matrix.seconds-per-test }}
-          E2E_TEST_LIMIT_SECONDS: 6
-          E2E_FILE_LIMIT_SECONDS: 25
+          PATH2DRAW_BROWSER_TEST_FILES: ${{ !inputs.full && format('{0}/browser-tests.json', runner.temp) || '' }}
         timeout-minutes: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
@@ -121,7 +138,7 @@ jobs:
 
   browser-examples:
     name: the examples (${{ matrix.browser }})
-    if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix') }}
+    if: ${{ inputs.full }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -159,7 +176,7 @@ jobs:
   browser:
     name: browser tests (Chromium, WebKit, Firefox)
     needs: [browser-demo, browser-examples]
-    if: ${{ !cancelled() && (inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix')) }}
+    if: ${{ !cancelled() && inputs.full }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -174,7 +191,7 @@ jobs:
 
   demo-shots:
     name: demo pictures (Chromium)
-    if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix') }}
+    if: ${{ inputs.full }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

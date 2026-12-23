@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import { tracingCommands } from "./testing/block-tracing.ts";
@@ -5,6 +6,12 @@ import { pickBrowsers } from "./testing/browsers.ts";
 
 const testsOf = (pages: string[]) => pages.map((page) => `examples/${page}/*.browser.test.ts`);
 const top = "main.browser.test.ts";
+const changedFiles = process.env.PATH2DRAW_BROWSER_TEST_FILES;
+const changedInclude = changedFiles
+  ? (JSON.parse(readFileSync(changedFiles, "utf8")) as string[]).map((file) =>
+      file.replace(/[\\()[\]{}*?!+@|]/g, "\\$&"),
+    )
+  : undefined;
 const webkitAndFirefox = testsOf([
   "zoom-and-resize",
   "infinite-canvas",
@@ -64,7 +71,7 @@ const chromium = {
 
 export default defineConfig({
   test: {
-    include: [top, "examples/**/*.browser.test.ts"],
+    include: changedInclude ?? [top, "examples/**/*.browser.test.ts"],
     setupFiles: ["./testing/browser-setup.ts"],
     provide: { updateGolden: process.env.UPDATE_GOLDEN === "1" },
     fileParallelism: false,
@@ -79,8 +86,11 @@ export default defineConfig({
         ? [chromium]
         : pickBrowsers([
             chromium,
-            { browser: "webkit", include: [top, ...webkitAndFirefox, ...webkitOnly] },
-            { browser: "firefox", include: [top, ...webkitAndFirefox] },
+            {
+              browser: "webkit",
+              include: changedInclude ?? [top, ...webkitAndFirefox, ...webkitOnly],
+            },
+            { browser: "firefox", include: changedInclude ?? [top, ...webkitAndFirefox] },
           ]),
     },
   },

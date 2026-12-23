@@ -38,13 +38,15 @@ Set `PW_TEST_CONNECT_WS_ENDPOINT` to the address of a Playwright browser server 
 
 ### The time of the browser tests
 
-On CI the browser tests have a time budget that grows with the number of tests, so that a new test does not need a new limit and a slower test fails the run (`demo/testing/e2e-limit-reporter.mjs`; locally there is no limit):
+`bun run --filter path2draw-demo test:pages:ci` runs the example page tests locally with the same browser test time limits as CI. Install the three Playwright browsers as described above first. The command runs each browser separately so that each has its own budget. On Linux, use the same Playwright system dependencies as CI (`bunx playwright install-deps chromium-headless-shell webkit firefox` in `demo`).
+
+The budget grows with the number of tests, so that a new test does not need a new limit and a slower test fails the run (`demo/testing/e2e-limit-reporter.mjs`):
 
 - **The budget of a run** is `E2E_BUDGET_FIXED_SECONDS + E2E_BUDGET_SECONDS_PER_TEST × the tests that run` (skipped tests do not count). Its clock starts when the first test file is loaded, so a slow start of the browser does not use it up. At the budget the run fails and lists the files that did not finish; at the end of a run the log shows the time and the budget.
 - **The start** (Vite, the browser and the first file) may take `E2E_START_LIMIT_SECONDS` (60 s, for every browser). Over it the run fails and says that no file started: no test is slow then.
 - **One test** may take `E2E_TEST_LIMIT_SECONDS` and **one file** `E2E_FILE_LIMIT_SECONDS`; a test or a file over its limit fails the run, by name.
 
-The numbers are in `.github/workflows/ci.yml`, about twice what the slowest of two CI runs measured (2026-12, #5817), so that a slow runner passes and a test that became twice as slow does not:
+The numbers are set by `demo/scripts/test-pages-ci.mjs`, about twice what the slowest of two CI runs measured (2026-12, #5817), so that a slow runner passes and a test that became twice as slow does not:
 
 |                                          | fixed | per test | one test | one file |
 | ---------------------------------------- | ----- | -------- | -------- | -------- |
@@ -88,13 +90,9 @@ Saved drawings (`drawing.toJSON()`) must stay readable in every later version. `
 The jobs are in `.github/workflows/ci.yml`. What runs, and when:
 
 - **An ordinary pull request** runs the static checks and the unit tests: `lint`, `build`, `typecheck`, `test`, `docs:check`, `pack:check` and `demo:build`. `bun run check` runs the same checks in the same order, so run it before you open a pull request.
-- **An ordinary pull request does not run the browser tests** (`bun run test:browser`), and you need not run them yourself before you open one: they cost much more than the checks.
+- **A pull request that adds or changes browser test files** runs just those files on Linux in Chromium, WebKit and Firefox. If it changes no browser test files or only deletes them, CI skips the browser jobs and installation.
 - **Release runs the full CI** (`ci.yml` with `full: true`) before it makes a tag: the checks, the browser tests of three browsers, and the pictures of the demo and the examples. What fails there is fixed before the release.
 - Nothing runs on a push to `main`, and CI is not run by hand.
-
-The label `release:fix` makes a pull request run the full CI too. Add it only when the CI of Release does not pass: the pull request fixes that failure, and the label runs the full CI on it, so that you see the fix work before you run Release again. A maintainer adds it (`gh pr edit <number> --add-label release:fix`); every later push to the pull request runs the full CI again. Remove it when the fix is done (`gh pr edit <number> --remove-label release:fix`).
-
-Do not add it for any other reason: not "to be safe", not "to check before the merge", and not for a browser test that fails on CI and passes on your machine in an ordinary pull request. The full CI runs at Release anyway, and the browser tests cost much more than the checks.
 
 ## Layout
 
@@ -195,7 +193,7 @@ It reads only git (no install, no build), so it takes seconds, and CI (`ci.yml`)
 
 Which way a type goes decides some of these. The check follows the types from the parameters of the functions (users pass them) and from their return types (path2draw gives them); the parameters of a method go the other way from its type, a property that users can set goes both ways, and a type taken as `Partial<…>` (`Labels`) takes a new member as optional. A change of a type that is not one more or one less value of a union counts as breaking.
 
-The check does not see behaviour, defaults, what the app of `path2draw/ui` shows, or the doc comments. A label that is wrong or missing is not fixed on the pull request: at release time, the summary also compares the latest tag with `main` directly, and the report of the release says what came in, these too. A pull request from a fork is compared, but its labels are not set (its token cannot write). GitHub's default labels (`enhancement`, `bug`, `documentation`) are for issues; `release:fix` is about CI only ([CI](#ci)).
+The check does not see behaviour, defaults, what the app of `path2draw/ui` shows, or the doc comments. A label that is wrong or missing is not fixed on the pull request: at release time, the summary also compares the latest tag with `main` directly, and the report of the release says what came in, these too. A pull request from a fork is compared, but its labels are not set (its token cannot write). GitHub's default labels (`enhancement`, `bug`, `documentation`) are for issues.
 
 ## Releasing
 
@@ -206,9 +204,10 @@ Publish writes the version of the tag into `packages/path2draw/package.json` bef
 1. See what would ship: `git fetch origin main --tags && node packages/path2draw/scripts/release-summary.mjs` lists the pull requests merged since the latest tag by the [release labels](#release-labels) that the check set, what changed for users between the latest tag and `main` (compared as the check does, so a label that was missed shows up there), and the tag each bump makes (as the step "Pick the next tag" of `release.yml` works it out). It points to no bump: the bump is patch unless the maintainer asked for another, also when something came in with a label. Read what the check does not see too (behaviour, defaults, the app), and say in the report what changes for users. A dry run of Release (`-f dry_run=true`, on any branch) shows the next tag too, but it runs the full CI; keep it for a failure that shows up on CI alone.
 2. In `CHANGELOG.md`, rename "Unreleased" to `## [X.Y.Z] - <date>` with that version and add an empty "Unreleased" above it. The text of that section becomes the description of the Release; without one, the Release has notes generated by GitHub.
 3. In `packages/path2draw/docs/install.md`, change the version in the release-file URLs (`releases/download/vX.Y.Z/path2draw-X.Y.Z.tgz`). `bun run test` fails when one differs from the latest version in `CHANGELOG.md`.
-4. Merge that change, check that the summary of step 1 now says `[X.Y.Z] is ready for bump=<the bump>`, then release `main` with that bump: `gh workflow run release.yml --ref main -f bump=<patch|minor|major>`. A real release runs only on `main`.
+4. Merge that change, check that the summary of step 1 now says `[X.Y.Z] is ready for bump=<the bump>`, and run `bun run --filter path2draw-demo test:pages:ci` on the commit to release. See [The time of the browser tests](#the-time-of-the-browser-tests) for browser setup and budgets.
+5. Release `main` with that bump by running `gh workflow run release.yml --ref main -f bump=<patch|minor|major>`. A real release runs only on `main`.
 
-If Release fails before it creates a tag, fix the cause and run it again. If it creates a tag but fails to start Publish, start Publish on that tag as described below. When it fails a second time in a row, look for what the failures have in common before you fix the last one, fix that everywhere in one pull request, and run the full CI on it with `release:fix` ([CI](#ci)) before you run Release again. When the cause is a dependency that Dependabot updated ([Dependencies](#dependencies); its pull request runs no browser tests), find it in `git log` since the latest tag, and fix the code for it or pin the dependency back on `main` in a pull request (its CI runs), then run Release again. If it says that the commit has a tag already, that commit was released; run Publish on that tag instead (below).
+If Release fails before it creates a tag, fix the cause and run it again. If it creates a tag but fails to start Publish, start Publish on that tag as described below. When it fails a second time in a row, look for what the failures have in common and fix that everywhere in one pull request. For a failure that only shows up on CI, use a Release dry run on the fix branch before you try the real release again. When the cause is a dependency that Dependabot updated ([Dependencies](#dependencies)), find it in `git log` since the latest tag, and fix the code for it or pin the dependency back on `main` in a pull request, then run Release again. If it says that the commit has a tag already, that commit was released; run Publish on that tag instead (below).
 
 If Release cannot start Pages, the Release run reports the error, the tag stays in place, and Publish keeps running independently. Check the Publish and Pages runs separately. If Pages did not start or its deployment failed, fix the cause and run `gh workflow run pages.yml --ref main` to update the demo.
 
