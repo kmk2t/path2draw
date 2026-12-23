@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.14] - 2026-12-23
+
 ### The size of a text
 
 - `path2draw/ui`: drag with the Text tool, and the text is as high as the drag. A frame with a sample of the text shows the size while you drag. A press still opens the text field at once, now in the size that was used last.
