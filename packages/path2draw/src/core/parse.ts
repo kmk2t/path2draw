@@ -14,6 +14,9 @@ export interface PathParseResult {
 
 // SVG 1.1 §8.3.9 number: sign, decimals, exponent. `1.5.5` (→ 1.5 and .5) and `-1-2` (→ -1 and -2) are split naturally by the regex
 const NUMBER = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
+const [PLUS, MINUS, POINT, ZERO, NINE, LETTER_E] = [43, 45, 46, 48, 57, 101] as const;
+// Up to here the digits as an integer, and the power of 10 that divides them, are exact doubles
+const MAX_EXACT_DIGITS = 15;
 const ARITY: Record<string, number> = {
   M: 2,
   L: 2,
@@ -57,6 +60,24 @@ export function parsePathData(d: string): PathParseResult {
     while (i < n && isWs(d[i])) i++;
   };
   const readNumber = (): number | null => {
+    let at = i;
+    const sign = d.charCodeAt(at);
+    if (sign === MINUS || sign === PLUS) at++;
+    const start = at;
+    let whole = 0;
+    let point = -1;
+    let code = d.charCodeAt(at);
+    for (; ; code = d.charCodeAt(++at)) {
+      if (code >= ZERO && code <= NINE) whole = whole * 10 + code - ZERO;
+      else if (code === POINT && point < 0) point = at;
+      else break;
+    }
+    const digits = at - start - (point < 0 ? 0 : 1);
+    if (digits > 0 && digits <= MAX_EXACT_DIGITS && (code | 32) !== LETTER_E) {
+      if (point >= 0) whole /= 10 ** (at - point - 1);
+      i = at;
+      return sign === MINUS ? -whole : whole;
+    }
     NUMBER.lastIndex = i;
     const m = NUMBER.exec(d);
     if (!m) return null;

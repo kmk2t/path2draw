@@ -1,3 +1,4 @@
+import { roundTo } from "./round.ts";
 import type { StrokeShape } from "./types.ts";
 
 export interface Point {
@@ -37,7 +38,7 @@ const DECIMALS = 2;
 const DOT_LENGTH = 10 ** -DECIMALS;
 
 /** Same rounding as the original (2 decimal places). */
-export const round = (n: number): number => +n.toFixed(DECIMALS);
+export const round = (n: number): number => roundTo(n, DECIMALS);
 
 /** The target `traceStroke` draws into. Requires only three methods of the standard `CanvasPath` (`Path2D`, ctx). */
 export interface StrokeTarget {

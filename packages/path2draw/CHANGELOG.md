@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Faster pen and hit testing
+
+- Numbers are no longer turned into strings to be rounded, and plain decimals in path data are read without a regular expression. A long pen line, pressing on shapes and dragging a group of them take less time, with the same results.
+
 ### Trace a picture into shapes
 
 - `path2draw/trace` is a new entry. `traceImage(image)` turns a drawing on paper, taken with a phone or scanned, or a logo into filled shapes: `drawing.select(drawing.update(await traceImage(image)))`. Shadows, uneven light and specks give no shape.
