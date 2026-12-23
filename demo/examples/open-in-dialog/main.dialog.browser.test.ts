@@ -402,6 +402,20 @@ describe("openDrawingAppDialog", () => {
         expect(localStorage.getItem(KEY)).toBe(text);
       });
 
+      it.each([
+        ["what it saved while the page was in the back/forward cache", THEIRS],
+        ["the drawing from before when it saved nothing in that time", undefined],
+      ])("puts back on Cancel %s", async (_, theirs) => {
+        const { result, canvas, cancel } = await drawAndWaitForSave();
+        drawLine(canvas);
+        window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+        if (theirs) localStorage.setItem(KEY, theirs);
+        window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+        cancel.click();
+        await result;
+        expect(localStorage.getItem(KEY)).toBe(theirs ?? before);
+      });
+
       it("gives both on Done", async () => {
         const { result, canvas, done } = await drawAndWaitForSave();
         saveInAnotherTab(KEY, THEIRS);

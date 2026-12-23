@@ -159,6 +159,63 @@ describe("the same storageKey in two tabs", () => {
     });
   });
 
+  describe("with a save of the other tab that no event told about", () => {
+    const comeBack = () =>
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+
+    it("shows it when the page comes back from the back/forward cache, as with the event", () => {
+      const { drawing, onChange, ids } = openOn(drawingWith(A));
+      const theirs = drawingWith(B);
+      localStorage.setItem(KEY, theirs);
+      comeBack();
+      expect(ids()).toEqual(["b"]);
+      expect(drawing.canUndo).toBe(false);
+      waitForSave();
+      expect(onChange).not.toHaveBeenCalled();
+      expect(localStorage.getItem(KEY)).toBe(theirs);
+    });
+
+    it("removes every shape when the page comes back and the key is gone", () => {
+      const { ids } = openOn(drawingWith(A));
+      localStorage.removeItem(KEY);
+      comeBack();
+      expect(ids()).toEqual([]);
+    });
+
+    it("keeps their new shape when a line is drawn here", () => {
+      const { drawing, canvas, ids } = openOn(drawingWith(A));
+      localStorage.setItem(KEY, drawingWith(A, B));
+      drawLine(canvas);
+      waitForSave();
+      expect(savedIds()).toHaveLength(3);
+      expect(savedIds()).toEqual(expect.arrayContaining(["a", "b"]));
+      expect(ids()).toEqual(savedIds());
+      drawing.undo();
+      expect(ids()).toEqual(["a", "b"]);
+      expect(drawing.canUndo).toBe(false);
+    });
+
+    it("does not bring back the shape they removed when a line is drawn here", () => {
+      const { canvas, ids } = openOn(drawingWith(A, B));
+      localStorage.setItem(KEY, drawingWith(B));
+      drawLine(canvas);
+      waitForSave();
+      expect(savedIds()).toHaveLength(2);
+      expect(savedIds()).not.toContain("a");
+      expect(ids()).toEqual(savedIds());
+    });
+
+    it("saves the whole drawing again after the page itself removed the key", () => {
+      const { canvas, ids } = openOn(drawingWith(A));
+      localStorage.removeItem(KEY);
+      drawLine(canvas);
+      waitForSave();
+      expect(savedIds()).toHaveLength(2);
+      expect(savedIds()).toContain("a");
+      expect(ids()).toEqual(savedIds());
+    });
+  });
+
   describe("while a tool is pressed", () => {
     it("goes on with the line", () => {
       const { canvas, ids } = openOn(drawingWith(A));

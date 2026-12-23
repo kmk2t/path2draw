@@ -6,6 +6,13 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Fixed: a tab with an old drawing removed the new shapes of another tab
+
+- `path2draw/ui`: with `storageKey`, a page that you come back to with the Back button takes in what another tab saved in the meantime. Before, in Firefox, it still showed the old drawing, and the next line you drew there saved that one: the new shapes were gone in both tabs.
+- Before it saves, the app takes in a drawing under the key that it has not seen yet, so two tabs that draw within the same 300 ms keep the shapes of both.
+- Cancel of `openDrawingAppDialog` also puts back what another tab saved while the page with the dialog was left and came back.
+- A tab that still runs version 0.0.15 or older does not do this: a line drawn there can still remove the new shapes. Reload it.
+
 ## [0.0.16] - 2026-12-23
 
 ### Added: a handle that rotates the selected shapes
