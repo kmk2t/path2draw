@@ -3345,12 +3345,13 @@ export interface TraceImageOptions {
  *
  * **A few colors.** With `colors` of 3 or more, the shapes of a color that covers more come first,
  * below the others, and they reach under the colors on top of them, so that no seam shows between
- * two colors. As in black and white, a picture whose border is not one color, such as a drawing
- * painted to its edges, is taken for a photo of paper. Moving or removing one shape of the group therefore shows that the one below goes on
+ * two colors. Moving or removing one shape of the group therefore shows that the one below goes on
  * under it. All colors are one group, with no group for each color. The transparent parts of an
  * image give no shape, and its white does (in black and white, white on transparency is taken for
- * background). A color that is only in lines a few pixels thin may come out a little paler than it
- * is, and a hard shadow across a photo may give a thin shape along its edge.
+ * background). As in black and white, a picture whose border is not one color, such as a drawing
+ * painted to its edges, is taken for a photo of paper. A color that is only in lines a few pixels
+ * thin may come out a little paler than it is, or in another color of the picture when it lies
+ * between two others, and a hard shadow across a photo may give a thin shape along its edge.
  *
  * At most 500 shapes come back, so that the group can be dragged smoothly. When a picture has more
  * areas, such as a page full of writing, the smallest ones share one shape. It looks the same.
