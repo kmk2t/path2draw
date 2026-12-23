@@ -538,10 +538,8 @@ describe("mountDrawingApp with fit", () => {
     it("contains a drawing the size of the reference without showing either scroll bar", async () => {
       const { stage, canvas, paper, vertical, horizontal } = await withRoom(800, 600);
       expect(stage.dataset.p2dFit).toBe("contain");
-      // The paper has 33px at its sides and none above or under it, so the room is shortened by the strip that holds the zoom bar
       const shown = canvas.getBoundingClientRect().height;
-      expect(400 - shown).toBeGreaterThan(0);
-      expect(400 - shown).toBeLessThanOrEqual(54);
+      expect(shown).toBeCloseTo(400, 0);
       expect(paper().width).toBeCloseTo(shown * (800 / 600), 0);
       expect(paper().height).toBeCloseTo(shown, 0);
       expect(vertical.hidden).toBe(true);
@@ -549,7 +547,7 @@ describe("mountDrawingApp with fit", () => {
     });
 
     it("fills the room at 100% and pans when either thumb is dragged", async () => {
-      const { drawing, stage, canvas, box, paper, shown, vertical, horizontal, fire } =
+      const { drawing, root, stage, canvas, box, paper, shown, vertical, horizontal, fire } =
         await withRoom(1600, 1200);
       expect(stage.dataset.p2dFit).toBe("scroll");
       expect(drawing.view.fit).toEqual({ width: expect.closeTo(900, 6) });
@@ -557,9 +555,7 @@ describe("mountDrawingApp with fit", () => {
       expect(box().height).toBeCloseTo(400, 0);
       expect(paper().width).toBeCloseTo(1600 * (400 / 600), 0);
       expect(paper().height).toBeCloseTo(1200 * (400 / 600), 0);
-      expect(stage.querySelector(".p2d-zoom-button[data-zoom]")?.getAttribute("data-zoom")).toBe(
-        "100%",
-      );
+      expect(root.querySelector(".p2d-zoom-level")?.textContent).toBe("100%");
 
       for (const [bar, dx, dy] of [
         [vertical, 0, 40],

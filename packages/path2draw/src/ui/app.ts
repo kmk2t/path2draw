@@ -49,7 +49,6 @@ import {
 } from "./tools.ts";
 import { mountWidths } from "./widths.ts";
 import { mountZoomBar } from "./zoom-bar.ts";
-import { stripUnderTheRoom } from "./zoom-bar-strip.ts";
 
 export type { DrawingApp, DrawingAppOptions };
 
@@ -260,11 +259,6 @@ function fitOf(
     : showing("contain", theWholePaper);
 }
 
-const barIsAtTheBottom = (stage: HTMLElement, bar: HTMLElement): boolean => {
-  const room = stage.getBoundingClientRect();
-  return bar.getBoundingClientRect().top - room.top > room.height / 2;
-};
-
 const NOTHING: readonly never[] = Object.freeze([]);
 const NOTHING_SELECTED = Object.freeze({ ids: NOTHING, shapes: NOTHING, bounds: null });
 const VIEW_BEFORE_THE_DRAWING = Object.freeze({ fit: "contain", zoom: 1, maxZoom: 8 });
@@ -400,9 +394,10 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     scrollBeyond,
   } = options;
   let currentTheme: "auto" | "light" | "dark" = options.theme ?? "auto";
-  const formats = exported === true ? (["svg", "png"] as const) : exported || [];
+  const formats = exported === true ? (["png", "svg"] as const) : exported || [];
   const on: Record<Slot, boolean> = {
     history: undo || clear,
+    zoom,
     insert: insertImage,
     export: formats.length > 0,
     layersButton: layers,
@@ -551,7 +546,10 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     };
 
     const side = on.layers ? layout.box("layers") : undefined;
-    if (side) side.id = `${id}-layers`;
+    if (side) {
+      side.id = `${id}-layers`;
+      side.hidden = true;
+    }
     const toggle = element("button", "p2d-button p2d-app-toggle");
     let closeSheet = () => {};
     const mounters: Partial<Record<Slot, (box: HTMLElement) => Part>> = {
@@ -562,6 +560,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
           confirmClear: options.confirmClear,
           onClear: () => notice?.show(),
         }),
+      zoom: (box) => mountZoomBar(box, mountedEditor, canvas),
       insert: (box) => mountInsertImage(box, mountedEditor, imageFailed),
       export: (box) =>
         mountExport(box, mountedEditor, {
@@ -606,7 +605,6 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     }
     if (paint) parts.push(paint);
     const duplicate = selectionDuplicator(editorDrawing, canvas);
-    if (zoom) parts.push(mountZoomBar(stage, mountedEditor, canvas));
     if (tools.some((tool) => tool.selects)) {
       parts.push(mountSelectionBar(stage, mountedEditor, canvas, duplicate));
     }
@@ -647,10 +645,10 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       };
       const followWidth = () => {
         const now =
-          canLayOutWide && root.clientWidth >= layout.layersOpenFrom && !isLowAndWide(root);
+          canLayOutWide && root.clientWidth >= layout.layersBesideFrom && !isLowAndWide(root);
         if (now === wide) return;
         wide = now;
-        setOpen(now);
+        setOpen(now && !side.hidden);
       };
       followWidth();
       const observer = new ResizeObserver(followWidth);
@@ -688,32 +686,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     }
 
     const fitTheRoom = (width: number, height: number): CanvasView["fit"] => {
-      const paperSize = { width, height };
-      const whole = roomOf(stage);
-      let fitted = fitOf(whole, paperSize, fit, scrollBeyond);
-      let strip = 0;
-      const bar = stage.querySelector<HTMLElement>(":scope > .p2d-zoom");
-      if (whole && bar && fitted.mode === "contain" && barIsAtTheBottom(stage, bar)) {
-        const style = getComputedStyle(bar);
-        strip = stripUnderTheRoom(whole, paperSize, {
-          width: bar.offsetWidth,
-          height: bar.offsetHeight,
-          right: Number.parseFloat(style.right) || 0,
-          bottom: Number.parseFloat(style.bottom) || 0,
-        });
-        if (strip > 0) {
-          const shorter = fitOf(
-            { width: whole.width, height: whole.height - strip },
-            paperSize,
-            fit,
-            scrollBeyond,
-          );
-          if (shorter.mode === "contain") fitted = shorter;
-          else strip = 0;
-        }
-      }
-      stage.style.setProperty("--_p2d-strip", `${strip}px`);
-      const { mode, units } = fitted;
+      const { mode, units } = fitOf(roomOf(stage), { width, height }, fit, scrollBeyond);
       stage.dataset.p2dFit = mode;
       if (scrollBeyond && keys) {
         if (mode === "scroll") canvas.tabIndex = 0;
@@ -765,10 +738,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       const { style } = shadowCornersAndHintOfThePaper;
       style.left = percent(x);
       style.width = percent(width);
-      // Down the canvas, which is the stage less the strip under the room
-      const ofTheCanvasDown = (share: number) => `calc(${share} * (100% - var(--_p2d-strip, 0px)))`;
-      style.top = ofTheCanvasDown(y);
-      style.height = ofTheCanvasDown(height);
+      style.top = percent(y);
+      style.height = percent(height);
       const right = x + width - 1;
       const bottom = y + height - 1;
       const cutFromTheHint = (beyondTheRoom: number, side: number) =>

@@ -9,6 +9,7 @@ export interface ButtonFace {
   title?: string;
   icon?: IconSpec;
   text?: string;
+  caption?: string;
 }
 
 export interface ButtonSpec extends ButtonFace {
@@ -31,7 +32,14 @@ export const isMac = (): boolean => /mac|iphone|ipad/i.test(navigator.platform);
 export const shortcutHint = (name: string, keys: string): string =>
   `${name} (${isMac() ? `⌘${keys.replace("Shift+", "⇧")}` : `Ctrl+${keys}`})`;
 
-function show(button: HTMLButtonElement, { name, title, icon, text }: ButtonFace): void {
+/**
+ * The short word on a button. Voice control finds a button by the word on it, so a word that is
+ * not in the name of the button gives way to the name.
+ */
+export const createCaption = (name: string, caption: string): HTMLElement =>
+  el("span", "p2d-caption", name.toLowerCase().includes(caption.toLowerCase()) ? caption : name);
+
+function show(button: HTMLButtonElement, { name, title, icon, text, caption }: ButtonFace): void {
   button.title = title ?? name;
   button.setAttribute("aria-label", name);
   button.replaceChildren();
@@ -40,7 +48,8 @@ function show(button: HTMLButtonElement, { name, title, icon, text }: ButtonFace
     setIcon(box, icon);
     button.append(box);
   }
-  if (text || !icon) button.append(text ?? name);
+  if (caption) button.append(createCaption(name, caption));
+  else if (text || !icon) button.append(text ?? name);
 }
 
 export function mountButtons(

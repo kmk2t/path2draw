@@ -1,5 +1,6 @@
 export type Slot =
   | "history"
+  | "zoom"
   | "insert"
   | "export"
   | "layersButton"
@@ -17,7 +18,7 @@ interface Box {
 
 interface Layout {
   readonly boxes: readonly Box[];
-  readonly layersOpenFrom: number;
+  readonly layersBesideFrom: number;
 }
 
 export type LayoutName = "standard";
@@ -25,7 +26,13 @@ export type LayoutName = "standard";
 const LAYOUTS: Readonly<Record<LayoutName, Layout>> = {
   standard: {
     boxes: [
-      { className: "p2d-app-top", holds: ["history", "insert", "export", "layersButton"] },
+      {
+        className: "p2d-app-top",
+        boxes: [
+          { className: "p2d-app-view", holds: ["history", "zoom"] },
+          { className: "p2d-app-files", holds: ["insert", "export", "layersButton"] },
+        ],
+      },
       {
         className: "p2d-app-controls",
         boxes: [
@@ -36,7 +43,7 @@ const LAYOUTS: Readonly<Record<LayoutName, Layout>> = {
       { className: "p2d-app-stage", holds: ["stage"] },
       { className: "p2d-app-side", holds: ["layers"] },
     ],
-    layersOpenFrom: 640,
+    layersBesideFrom: 640,
   },
 };
 
@@ -44,7 +51,7 @@ export const LAYOUT_NAMES = Object.keys(LAYOUTS) as LayoutName[];
 
 export interface LaidOut {
   readonly frame: HTMLElement;
-  readonly layersOpenFrom: number;
+  readonly layersBesideFrom: number;
   readonly slots: readonly Slot[];
   box(slot: Slot): HTMLElement;
 }
@@ -71,11 +78,13 @@ export function layOut(root: HTMLElement, name: LayoutName, on: (slot: Slot) => 
   add(layout.boxes, frame);
   return {
     frame,
-    layersOpenFrom: layout.layersOpenFrom,
+    layersBesideFrom: layout.layersBesideFrom,
     slots: [...boxOf.keys()],
     box: (slot) => boxOf.get(slot) as HTMLElement,
   };
 }
+
+const COLUMNS = ["controls", "top"];
 
 const LOW_FROM_HEIGHT = 480;
 const LOW_FROM_WIDTH_PER_HEIGHT = 1.3;
@@ -89,11 +98,14 @@ export function watchRoom(root: HTMLElement): () => void {
   if (typeof ResizeObserver === "undefined") return () => {};
   const fit = () => {
     root.toggleAttribute("data-p2d-low", isLowAndWide(root));
-    const controls = root.querySelector<HTMLElement>(".p2d-app-controls");
-    if (!controls) return;
-    delete root.dataset.p2dShort;
-    if (controls.clientHeight > 0 && controls.scrollHeight > controls.clientHeight) {
-      root.dataset.p2dShort = "";
+    for (const name of COLUMNS) {
+      const column = root.querySelector<HTMLElement>(`.p2d-app-${name}`);
+      if (!column) continue;
+      column.removeAttribute("data-p2d-short");
+      column.toggleAttribute(
+        "data-p2d-short",
+        column.clientHeight > 0 && column.scrollHeight > column.clientHeight,
+      );
     }
   };
   const observer = new ResizeObserver(fit);

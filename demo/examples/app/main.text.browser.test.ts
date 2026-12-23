@@ -3,7 +3,7 @@ import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { fire, frames, key, setup } from "../../testing/app-main-mount.ts";
-import { axeViolations } from "../../testing/ui.ts";
+import { axeViolations, openLayers } from "../../testing/ui.ts";
 
 type Mounted = ReturnType<typeof setup>;
 
@@ -42,6 +42,7 @@ function inspectorOf({ root }: Mounted) {
 
 function withText(options: DrawingAppOptions = {}, width = 1000) {
   const mounted = setup(options, width, 700);
+  openLayers(mounted.root);
   const { app } = mounted;
   app.drawing.update([
     {

@@ -132,13 +132,16 @@ describe("the tools of the app", () => {
     expect(app.drawing.tool).not.toBeNull();
   });
 
-  it("is a column beside a wide canvas, and keeps the names of the tools for screen readers", async () => {
+  it("is a row under a wide canvas, and keeps the names of the tools for screen readers", async () => {
     const { root } = inApp({}, 1000, 640);
     await frames();
     const pen = face(root, "pen").getBoundingClientRect();
     const line = face(root, "line").getBoundingClientRect();
-    expect(line.top).toBeGreaterThan(pen.top);
-    expect(line.left).toBe(pen.left);
+    expect(line.left).toBeGreaterThanOrEqual(pen.right);
+    expect(line.top).toBe(pen.top);
+    expect(pen.top).toBeGreaterThanOrEqual(
+      root.querySelector(".p2d-app-stage")!.getBoundingClientRect().bottom,
+    );
     expect(radio(root, "pen").labels?.[0]?.textContent).toBe("Pen");
   });
 

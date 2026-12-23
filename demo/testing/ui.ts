@@ -10,6 +10,12 @@ afterEach(() => {
 export function later(f: () => void): void {
   cleanup.push(f);
 }
+
+export function openLayers(root: ParentNode): void {
+  const toggle = root.querySelector<HTMLButtonElement>(".p2d-app-toggle");
+  if (toggle?.getAttribute("aria-expanded") === "false") toggle.click();
+}
+
 const CANVAS = { left: 20, top: 30, cssWidth: 400, width: 800, height: 600 };
 const cssPixelsPerUnit = CANVAS.cssWidth / CANVAS.width;
 

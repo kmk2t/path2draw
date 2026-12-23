@@ -290,15 +290,14 @@ async function fillFrame(page, hand, { topLeft, bottomRight }) {
   const middleOfLeftEdge = [topLeft[0], (topLeft[1] + bottomRight[1]) / 2];
   await hand.pick("tool", "select");
   await hand.press(middleOfLeftEdge);
-  const layersAreInASheet =
-    (await page.locator(".p2d-app-toggle").getAttribute("aria-expanded")) === "false";
-  if (layersAreInASheet) await hand.tap(".p2d-app-toggle");
+  await hand.tap(".p2d-app-toggle");
   const fillRow = '.p2d-inspector-row[aria-labelledby$="-fillStyle"]';
   await hand.tap(`${fillRow} .p2d-inspector-none`);
   const fillText = page.locator(`${fillRow} .p2d-color-field > input:not([type])`);
   await fillText.fill(PALE_BLUE);
   await fillText.press("Enter");
-  if (layersAreInASheet) await page.keyboard.press("Escape");
+  const sheetIsOpen = await page.locator(".p2d-layers-close").isVisible();
+  await hand.tap(sheetIsOpen ? ".p2d-layers-close" : ".p2d-app-toggle");
 }
 
 function houseOnPage(house) {
@@ -699,8 +698,8 @@ async function shootTop(browser, url, { viewport, touch }) {
     () => document.querySelector(".p2d-app-hint")?.hidden,
   );
   await expect(
-    "a first drawing on an infinite canvas (the zoom bar has the button that fits everything drawn)",
-    () => document.querySelectorAll(".p2d-zoom button").length === 4,
+    "a first drawing on an infinite canvas (the zoom has the button that fits everything drawn)",
+    () => document.querySelectorAll(".p2d-zoom-button").length === 4,
   );
   const helloNodes = nodesOfRelativePath(doodle.shapes.hello.d);
   const onHello = (i) => [
@@ -860,7 +859,7 @@ async function shootTop(browser, url, { viewport, touch }) {
   }
 
   const openLayers = async () => {
-    if (touch) await tap(button("Layers"));
+    await tap(button("Layers"));
     await expect("showing the layers", () => {
       const toggle = document.querySelector(".p2d-app-toggle");
       const side = document.getElementById(toggle?.getAttribute("aria-controls") ?? "");

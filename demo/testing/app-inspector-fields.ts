@@ -1,9 +1,9 @@
 import type { DrawingAppOptions } from "path2draw/ui";
 import { userEvent } from "vitest/browser";
-import { mountApp } from "./app-layers-mount.ts";
+import { mountAppWithLayers } from "./app-layers-mount.ts";
 
 export function setup(options: DrawingAppOptions = {}) {
-  const parts = mountApp(options);
+  const parts = mountAppWithLayers(options);
   const { drawing, root } = parts;
   const [line, rect] = ["line", "rect"];
   drawing.update([

@@ -1,10 +1,12 @@
 import { addShape } from "../../testing/shapes.ts";
 /// <reference types="@vitest/browser-playwright" />
 
+import { penTool } from "path2draw";
 import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cdp, page, server, userEvent } from "vitest/browser";
 import { drawLine, frame, setup } from "../../testing/app-main-mount.ts";
+import { measurePaperWith, paperBox } from "../../testing/paper.ts";
 import { later } from "../../testing/ui.ts";
 
 describe("the app", () => {
@@ -34,7 +36,7 @@ describe("the app", () => {
       expect(sheetsIn(shadow)).toBe(1);
       const root = container.querySelector<HTMLElement>(".p2d-app")!;
       expect(getComputedStyle(root).display).toBe("flex");
-      expect(getComputedStyle(root.querySelector(".p2d-toolbar")!).flexDirection).toBe("column");
+      expect(getComputedStyle(root.querySelector(".p2d-app-frame")!).display).toBe("grid");
     });
 
     it("works on a page whose Content Security Policy is style-src 'self'", async () => {
@@ -100,6 +102,7 @@ describe("the app", () => {
       await emulate("active");
       later(() => void emulate("none"));
       const { toggle } = setup({}, 1000);
+      toggle().click();
       expect(toggle().getAttribute("aria-expanded")).toBe("true");
       expect(getComputedStyle(toggle()).outlineStyle).toBe("solid");
       toggle().click();
@@ -128,57 +131,44 @@ describe("the app", () => {
   });
 
   describe("layout", () => {
-    const layoutOf = (width: number) => {
-      const { part, toggle, side } = setup({}, width);
-      const toolbar = getComputedStyle(part(".p2d-toolbar")!);
-      return {
-        tools: toolbar.flexDirection,
-        side: getComputedStyle(side()).position,
-        open: toggle().getAttribute("aria-expanded"),
-        sideShown: side().checkVisibility(),
-      };
-    };
-
-    it("puts the tools on the left and the layers on the right from 640px", () => {
-      expect(layoutOf(640)).toEqual({
-        tools: "column",
-        side: "static",
-        open: "true",
-        sideShown: true,
+    for (const width of [640, 639]) {
+      it(`puts the tools under the canvas and starts with the layers closed at ${width}px`, () => {
+        const { part, toggle, side } = setup({}, width);
+        const stage = part(".p2d-app-stage")!.getBoundingClientRect();
+        expect(part(".p2d-app-top")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(stage.top);
+        expect(part(".p2d-app-controls")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          stage.bottom,
+        );
+        expect(toggle().getAttribute("aria-expanded")).toBe("false");
+        expect(side().checkVisibility()).toBe(false);
+        toggle().click();
+        expect(getComputedStyle(side()).position).toBe(width < 640 ? "absolute" : "static");
       });
+    }
+
+    it("opens the layers beside the canvas on a wide app, and fits the paper into what is left", async () => {
+      const { canvas, part, toggle, side } = setup({ width: 800, height: 600 }, 1000, 800);
+      await frames();
+      const before = paperBox(canvas);
+      toggle().click();
+      await frames();
+      const stage = part(".p2d-app-stage")!.getBoundingClientRect();
+      const paper = paperBox(canvas);
+      expect(side().getBoundingClientRect().left).toBeGreaterThanOrEqual(stage.right);
+      expect(paper.width).toBeLessThan(before.width);
+      expect(inside(paper, stage)).toBe(true);
+      toggle().click();
+      await frames();
+      expect(paperBox(canvas).width).toBeCloseTo(before.width, 0);
     });
 
-    it("puts the tools under the canvas and closes the layers below 640px", () => {
-      expect(layoutOf(639)).toEqual({
-        tools: "row",
-        side: "absolute",
-        open: "false",
-        sideShown: false,
-      });
-    });
-
-    it("follows the width of its container, not the width of the window", async () => {
-      const { container, part, toggle } = setup({}, 900);
-      const tools = () => getComputedStyle(part(".p2d-toolbar")!).flexDirection;
-      expect(tools()).toBe("column");
+    it("follows the width of its container, not the width of the window: the layers that were open close below 640px", async () => {
+      const { container, toggle, side } = setup({}, 900);
+      toggle().click();
       container.style.width = "400px";
       await frames();
-      expect(tools()).toBe("row");
       expect(toggle().getAttribute("aria-expanded")).toBe("false");
-    });
-
-    it("scrolls the tools sideways on a narrow phone, and nothing reaches past the app", () => {
-      const { root, part } = setup({}, 320, 640);
-      const toolbar = part(".p2d-toolbar")!;
-      expect(getComputedStyle(toolbar).overflowX).toBe("auto");
-      const right = root.getBoundingClientRect().right;
-      for (const element of root.querySelectorAll(
-        ".p2d-app-frame > *, fieldset, .p2d-history, .p2d-export",
-      )) {
-        expect(element.getBoundingClientRect().right, element.className).toBeLessThanOrEqual(
-          right + 0.5,
-        );
-      }
+      expect(side().checkVisibility()).toBe(false);
     });
 
     for (const labels of ["en", "ja"] as const) {
@@ -195,19 +185,29 @@ describe("the app", () => {
       });
     }
 
-    it("on a wide app with paintPopover: false, the colors and the widths are one column each, as wide as the tools", () => {
-      const { root } = setup({ paintPopover: false }, 1000);
-      const boxes = (selector: string) =>
-        [...root.querySelectorAll<HTMLElement>(selector)].map((e) => e.getBoundingClientRect());
-      const tools = boxes(".p2d-tool-face");
-      const colors = boxes(".p2d-palette .p2d-chip-face");
-      const widths = boxes(".p2d-widths .p2d-chip-face");
-      const center = (box: DOMRect) => box.left + box.width / 2;
-      for (const box of [...colors, ...widths]) {
-        expect(center(box)).toBeCloseTo(center(tools[0] as DOMRect), 0);
-      }
-      for (const box of widths) expect(box.width).toBeCloseTo((tools[0] as DOMRect).width, 0);
-    });
+    for (const [name, width, height] of [
+      ["a wide app", 1000, 640],
+      ["a phone", 390, 844],
+    ] as const) {
+      it(`with paintPopover: false, the colors and the widths are over the tools, in ${name}`, () => {
+        const { root, part } = setup({ paintPopover: false }, width, height);
+        const boxes = (selector: string) =>
+          [...root.querySelectorAll<HTMLElement>(selector)].map((e) => e.getBoundingClientRect());
+        const tools = part(".p2d-app-tools")!.getBoundingClientRect();
+        const app = root.getBoundingClientRect();
+        const colors = boxes(".p2d-palette .p2d-chip-face");
+        const widths = boxes(".p2d-widths .p2d-chip-face");
+        expect(widths).toHaveLength(3);
+        for (const box of [...colors, ...widths]) {
+          expect(box.bottom).toBeLessThanOrEqual(tools.top);
+          expect(inside(box, app)).toBe(true);
+        }
+        for (const box of widths) {
+          expect(box.width).toBeGreaterThanOrEqual(32);
+          expect(box.height).toBeGreaterThanOrEqual(32);
+        }
+      });
+    }
 
     describe("the tools on a phone", () => {
       const rowsOf = (root: HTMLElement) => {
@@ -224,7 +224,7 @@ describe("the app", () => {
         expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth);
       });
 
-      it("wrap onto a second row, none cut off, when the text is 200%", async () => {
+      it("wrap onto a second row with the text at 200%, and so does the top bar: nothing is cut off", async () => {
         const html = document.documentElement;
         html.style.fontSize = "200%";
         later(() => html.style.removeProperty("font-size"));
@@ -234,10 +234,13 @@ describe("the app", () => {
         expect(rowsOf(root)).toBeGreaterThan(1);
         expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth);
         const app = root.getBoundingClientRect();
-        for (const face of root.querySelectorAll(".p2d-tool-face")) {
-          const box = face.getBoundingClientRect();
-          expect(box.left).toBeGreaterThanOrEqual(app.left - 0.5);
-          expect(box.right).toBeLessThanOrEqual(app.right + 0.5);
+        const top = buttonsWithoutMore(root).filter((button) => button.closest(".p2d-app-top"));
+        expect(
+          new Set(top.map((b) => Math.round(b.getBoundingClientRect().top))).size,
+        ).toBeGreaterThan(1);
+        for (const button of buttonsWithoutMore(root)) {
+          expect(inside(button.getBoundingClientRect(), app), nameOf(button)).toBe(true);
+          expect(button.scrollWidth, nameOf(button)).toBeLessThanOrEqual(button.clientWidth + 1);
         }
       });
     });
@@ -254,6 +257,24 @@ describe("the app", () => {
 
 const BAND = 60;
 const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+const inside = (box: DOMRect, room: DOMRect) =>
+  box.left >= room.left - 0.5 &&
+  box.right <= room.right + 0.5 &&
+  box.top >= room.top - 0.5 &&
+  box.bottom <= room.bottom + 0.5;
+const overlap = (a: DOMRect, b: DOMRect) =>
+  Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+  Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+
+const GROUPS = ".p2d-history, .p2d-zoom, .p2d-app-files, .p2d-app-controls";
+const buttonsWithoutMore = (root: HTMLElement) =>
+  [
+    ...root.querySelectorAll<HTMLElement>(
+      ".p2d-tool-face, .p2d-paint-button, .p2d-app-top .p2d-button",
+    ),
+  ].filter((button) => button.checkVisibility());
+const nameOf = (button: HTMLElement) => button.ariaLabel ?? button.textContent ?? "";
 
 async function open(
   width: number,
@@ -293,6 +314,11 @@ function pressable(face: HTMLElement): boolean {
   return hit !== null && face.contains(hit);
 }
 
+function cornerPressReaches(more: HTMLElement): boolean {
+  const { right, bottom, width, height } = more.getBoundingClientRect();
+  return document.elementFromPoint(right - width / 5, bottom - height / 5) === more;
+}
+
 type ToolName = Extract<NonNullable<DrawingAppOptions["tools"]>[number], string>;
 const SEVEN: ToolName[] = ["pen", "line", "rect", "eraser", "partEraser", "move", "edit"];
 const TWO: ToolName[] = ["pen", "eraser"];
@@ -319,6 +345,7 @@ describe("mountDrawingApp in a phone held sideways", () => {
     ] as const) {
       it(`shows every tool, color and width, and you can press them, at ${width}×${height} with ${name}`, async () => {
         const { app, root, chips, radios } = await open(width, height, tools);
+        expect(root.dataset.p2dLow).toBeDefined();
         const toolFaces = [...root.querySelectorAll<HTMLElement>(".p2d-tool-face")].filter((face) =>
           face.checkVisibility(),
         );
@@ -328,6 +355,9 @@ describe("mountDrawingApp in a phone held sideways", () => {
 
         paint.click();
         await frames();
+        const panel = root.querySelector(".p2d-paint-panel")!.getBoundingClientRect();
+        expect(panel.top).toBeGreaterThanOrEqual(0);
+        expect(panel.bottom).toBeLessThanOrEqual(height);
         const colors = chips("p2d-palette");
         const widths = chips("p2d-widths");
         expect(colors).toHaveLength(5 + 1);
@@ -358,21 +388,22 @@ describe("mountDrawingApp in a phone held sideways", () => {
   ] as const) {
     it(`keeps the one column where the controls fit, at ${width}×${height}`, async () => {
       const { root } = await open(width, height, SEVEN, false);
-      expect(root.dataset.p2dShort).toBeUndefined();
+      expect(root.querySelector("[data-p2d-short]")).toBeNull();
     });
   }
 
   it("goes back to the one column when the room grows, and to columns when it shrinks", async () => {
     const { root } = await open(844, 390, NINE_BUTTONS);
-    expect(root.dataset.p2dShort).toBeDefined();
+    const controls = root.querySelector<HTMLElement>(".p2d-app-controls")!;
+    expect(controls.dataset.p2dShort).toBeDefined();
     const container = root.parentElement as HTMLElement;
     container.style.height = "1100px";
     await page.viewport(844, 1160);
     await frames();
-    expect(root.dataset.p2dShort).toBeUndefined();
+    expect(controls.dataset.p2dShort).toBeUndefined();
     container.style.height = "330px";
     await frames();
-    expect(root.dataset.p2dShort).toBeDefined();
+    expect(controls.dataset.p2dShort).toBeDefined();
   });
 });
 
@@ -395,14 +426,13 @@ describe("mountDrawingApp in a low and wide room", () => {
       expect(box(root, ".p2d-app-top").left).toBeGreaterThanOrEqual(stage.right);
       const canvas = box(root, ".p2d-app-canvas");
       expect(canvas.width * canvas.height).toBeGreaterThan(frame.width * frame.height * 0.3);
-      const faces = [
-        ...root.querySelectorAll<HTMLElement>(
-          ".p2d-tool-face, .p2d-tool-more, .p2d-paint-button, .p2d-app-top .p2d-button",
-        ),
-      ].filter((face) => face.checkVisibility());
-      for (const face of faces) {
-        expect(pressable(face), face.className).toBe(true);
-        expect(face.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      for (const button of buttonsWithoutMore(root)) {
+        expect(pressable(button), nameOf(button)).toBe(true);
+        expect(button.getBoundingClientRect().height, nameOf(button)).toBeGreaterThanOrEqual(44);
+        expect(button.getBoundingClientRect().width, nameOf(button)).toBeGreaterThanOrEqual(44);
+      }
+      for (const more of root.querySelectorAll<HTMLButtonElement>(".p2d-tool-more")) {
+        expect(cornerPressReaches(more), nameOf(more)).toBe(true);
       }
     });
   }
@@ -449,7 +479,7 @@ describe("mountDrawingApp in a low and wide room", () => {
     const { root } = await open(1280, 800, undefined, false, {});
     const container = root.parentElement as HTMLElement;
     const toggle = root.querySelector<HTMLElement>(".p2d-app-toggle")!;
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    toggle.click();
     container.style.height = "400px";
     await frames();
     expect(root.dataset.p2dLow).toBeDefined();
@@ -457,6 +487,171 @@ describe("mountDrawingApp in a low and wide room", () => {
     container.style.height = "800px";
     await frames();
     expect(root.dataset.p2dLow).toBeUndefined();
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(box(root, ".p2d-app-top").bottom).toBeLessThanOrEqual(box(root, ".p2d-app-stage").top);
+  });
+});
+
+describe("mountDrawingApp on a narrow phone", () => {
+  for (const lang of ["en", "ja"] as const) {
+    for (const [width, height] of [
+      [320, 640],
+      [344, 740],
+      [360, 740],
+      [390, 844],
+    ] as const) {
+      it(`has every tool and the color in one row, 44px at least, and nothing overlaps, at ${width}px (${lang})`, async () => {
+        const { root } = await open(width, height + BAND, undefined, true, { lang });
+        const app = root.getBoundingClientRect();
+        const buttons = buttonsWithoutMore(root);
+        const row = buttons.filter((button) => button.closest(".p2d-app-controls"));
+        expect(row).toHaveLength(6 + 1);
+        expect(new Set(row.map((b) => Math.round(b.getBoundingClientRect().top))).size).toBe(1);
+        for (const button of buttons) {
+          const at = button.getBoundingClientRect();
+          expect(at.width, nameOf(button)).toBeGreaterThanOrEqual(44);
+          expect(at.height, nameOf(button)).toBeGreaterThanOrEqual(44);
+          expect(inside(at, app), nameOf(button)).toBe(true);
+          expect(pressable(button), nameOf(button)).toBe(true);
+        }
+        for (const more of root.querySelectorAll<HTMLButtonElement>(".p2d-tool-more")) {
+          expect(cornerPressReaches(more), nameOf(more)).toBe(true);
+        }
+        const groups = [...root.querySelectorAll(`${GROUPS}, .p2d-app-stage`)].map((group) =>
+          group.getBoundingClientRect(),
+        );
+        expect(groups).toHaveLength(5);
+        for (const [i, a] of groups.entries()) {
+          for (const b of groups.slice(i + 1)) expect(overlap(a, b)).toBe(false);
+        }
+      });
+    }
+  }
+
+  it("keeps the names of Image and Save for the screen readers where there is no room for the words", async () => {
+    for (const [width, shown] of [
+      [320, false],
+      [390, true],
+    ] as const) {
+      const { root } = await open(width, 700, undefined, true, {});
+      for (const [selector, name] of [
+        [".p2d-insert button", "Insert image"],
+        [".p2d-export > button", "Save"],
+      ] as const) {
+        const button = root.querySelector<HTMLElement>(selector)!;
+        expect(button.ariaLabel).toBe(name);
+        expect(button.querySelector(".p2d-caption")!.getBoundingClientRect().width > 1).toBe(shown);
+      }
+    }
+  });
+});
+
+describe("the paper of 800 × 600 is shown whole, clear of the tools", () => {
+  for (const [name, width, height, at, phone] of [
+    ["on a wide screen", 1280, 800, [896, 672], false],
+    ["on a phone", 390, 844, [374, 280], true],
+    ["on a phone of 320px", 320, 640, [304, 228], true],
+    ["on a phone held sideways", 844, 390, [520, 390], true],
+    ["in a small dialog", 400, 480, [384, 288], false],
+  ] as const) {
+    it(`${name}, ${width}×${height}`, async () => {
+      const band = phone ? BAND : 0;
+      const { app, root } = await open(width, height + band, undefined, phone, {
+        width: 800,
+        height: 600,
+      });
+      const canvas = root.querySelector<HTMLCanvasElement>(".p2d-app-canvas")!;
+      measurePaperWith(canvas, app.drawing);
+      const paper = paperBox(canvas);
+      expect(Math.round(paper.width)).toBeGreaterThanOrEqual(at[0]);
+      expect(Math.round(paper.height)).toBeGreaterThanOrEqual(at[1]);
+      expect(inside(paper, root.getBoundingClientRect())).toBe(true);
+      for (const group of root.querySelectorAll<HTMLElement>(GROUPS)) {
+        expect(overlap(paper, group.getBoundingClientRect()), group.className).toBe(false);
+      }
+    });
+  }
+});
+
+describe("mountDrawingApp without some of its parts", () => {
+  const marker = {
+    id: "marker",
+    paints: true,
+    selects: false,
+    icon: '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 20h16"/></svg>',
+    label: "Highlighter pen",
+    make: () => penTool({ lineWidth: 20 }),
+  };
+  const CASES: [string, DrawingAppOptions][] = [
+    ["only the pen", { tools: ["pen"] }],
+    ["no undo and no clear", { undo: false, clear: false }],
+    ["nothing to insert, save or list", { export: false, insertImage: false, layers: false }],
+    ["no zoom", { zoom: false }],
+    [
+      "nothing in the top bar",
+      { undo: false, clear: false, zoom: false, export: false, insertImage: false, layers: false },
+    ],
+    ["the colors laid out", { paintPopover: false }],
+    ["no colors and no widths", { colors: false, lineWidths: false }],
+    ["a tool of the page", { tools: ["pen", marker, "eraser"] }],
+    [
+      "no tool to choose between, colors or widths",
+      { tools: ["pen"], colors: false, lineWidths: false },
+    ],
+  ];
+  for (const [name, options] of CASES) {
+    it(`has no empty surface, and every button in reach: ${name}`, async () => {
+      for (const [width, height, phone] of [
+        [1280, 800, false],
+        [390, 844, true],
+        [320, 640 + BAND, true],
+      ] as const) {
+        const { root } = await open(width, height, undefined, phone, options);
+        const app = root.getBoundingClientRect();
+        const stage = root.querySelector(".p2d-app-stage")!.getBoundingClientRect();
+        for (const group of root.querySelectorAll<HTMLElement>(`${GROUPS}, .p2d-app-top`)) {
+          const shown = [...group.querySelectorAll("button, input")].filter((c) =>
+            c.checkVisibility(),
+          );
+          expect(shown.length, group.className).toBeGreaterThan(0);
+          expect(inside(group.getBoundingClientRect(), app), group.className).toBe(true);
+          expect(overlap(group.getBoundingClientRect(), stage), group.className).toBe(false);
+        }
+        for (const button of buttonsWithoutMore(root)) {
+          expect(inside(button.getBoundingClientRect(), app), nameOf(button)).toBe(true);
+          expect(pressable(button), nameOf(button)).toBe(true);
+        }
+      }
+    });
+  }
+});
+
+// Safari goes to the buttons with Option + Tab only, unless a setting of the Mac says otherwise
+describe.skipIf(server.browser === "webkit")("the Tab key", () => {
+  it("goes through the top bar, the tools and the color, in the order they are seen", async () => {
+    const { app, canvas, root } = setup({ width: 800, height: 600 }, 1280, 800);
+    drawLine(canvas);
+    drawLine(canvas);
+    app.drawing.undo();
+    app.drawing.select([app.drawing.shapes[0]!.id]);
+    root.focus();
+    const seen: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      await userEvent.tab();
+      const at = document.activeElement as HTMLElement;
+      if (!root.contains(at)) break;
+      seen.push(at.matches(".p2d-toolbar input") ? "tool" : (at.ariaLabel ?? at.textContent ?? ""));
+    }
+    const order = [
+      "Undo",
+      "Redo",
+      "Erase everything",
+      "Zoom 100%",
+      "Insert image",
+      "Save",
+      "Layers",
+      "tool",
+      "Color and width",
+    ];
+    expect(seen.filter((name) => order.includes(name))).toEqual(order);
   });
 });

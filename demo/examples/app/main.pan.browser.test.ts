@@ -280,7 +280,7 @@ describe("panning the paper in the room", () => {
     pan(40, -70);
     expect(Math.abs(paper().left - start.left)).toBeGreaterThan(20);
     expect(drawing.view.zoom).toBeCloseTo(1, 1);
-    part(".p2d-zoom-button[data-zoom]")!.click();
+    part('.p2d-zoom-button[aria-label="Back to 100%"]')!.click();
     sameBox(paper(), start, 0.5);
     expect(drawing.view.zoom).toBe(1);
 
@@ -302,7 +302,6 @@ describe("panning the paper in the room", () => {
     container.style.height = "390px";
     await frames();
     await eventually(() => {
-      // In the part of the room above the strip that holds the zoom bar
       centered(paper(), canvas.getBoundingClientRect());
     });
     const r = room();
@@ -415,21 +414,36 @@ describe("panning the paper in the room", () => {
     });
   });
 
-  it("the zoom bar is at a corner of the room, not of the paper", async () => {
-    const narrow = await setup({ scrollBeyond: undefined });
-    const side = narrow.stage.dataset.p2dFit === "contain" ? 8 : 24;
-    const bar = narrow.part(".p2d-zoom")!.getBoundingClientRect();
-    const r = narrow.room();
-    expect(Math.abs(bar.top - (r.top + 8))).toBeLessThanOrEqual(1);
-    expect(Math.abs(r.right - bar.right - side)).toBeLessThanOrEqual(1);
-
-    const wide = await setup({}, 1000, 700);
-    const wideSide = wide.stage.dataset.p2dFit === "contain" ? 8 : 24;
-    const wb = wide.part(".p2d-zoom")!.getBoundingClientRect();
-    const wr = wide.room();
-    expect(Math.abs(wr.bottom - wb.bottom - 8)).toBeLessThanOrEqual(1);
-    expect(Math.abs(wr.right - wb.right - wideSide)).toBeLessThanOrEqual(1);
-  });
+  for (const [name, width, height] of [
+    ["on a phone", 390, 844],
+    ["on a wide app", 1000, 700],
+    ["in a low and wide room", 844, 390],
+  ] as const) {
+    it(`the scroll bars are clear of the tools and of the top bar ${name}`, async () => {
+      for (const options of [
+        { width: 1280, height: 5000, scrollBeyond: undefined, fit: "width" },
+        { width: 3000, height: 3000, layers: true, export: undefined },
+      ] satisfies DrawingAppOptions[]) {
+        const { part, stage } = await setup(options, width, height);
+        const bars = [...stage.querySelectorAll<HTMLElement>(".p2d-scroll")].filter((bar) =>
+          bar.checkVisibility(),
+        );
+        expect(bars).toHaveLength(options.fit ? 1 : 2);
+        for (const bar of bars) {
+          const b = bar.getBoundingClientRect();
+          for (const selector of [".p2d-app-top", ".p2d-app-controls"]) {
+            const other = part(selector)!.getBoundingClientRect();
+            const apart =
+              b.right <= other.left ||
+              other.right <= b.left ||
+              b.bottom <= other.top ||
+              other.bottom <= b.top;
+            expect(apart, `${bar.dataset.axis} and ${selector}`).toBe(true);
+          }
+        }
+      }
+    });
+  }
 
   it("a shape that extends beyond the paper can be resized by a handle outside the paper", async () => {
     const { app, canvas, paper, pointer } = await setup({ scrollBeyond: undefined }, 1000, 500);

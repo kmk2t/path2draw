@@ -148,6 +148,7 @@ path2draw/ui:Labels.dashSolid property readonly: string
 path2draw/ui:Labels.delete property readonly: string
 path2draw/ui:Labels.done property readonly: string
 path2draw/ui:Labels.download property readonly: string
+path2draw/ui:Labels.downloadCaption property readonly: string
 path2draw/ui:Labels.downloadPng property readonly: string
 path2draw/ui:Labels.downloadSvg property readonly: string
 path2draw/ui:Labels.drawHere property readonly: string
@@ -175,6 +176,7 @@ path2draw/ui:Labels.history property readonly: string
 path2draw/ui:Labels.image property readonly: string
 path2draw/ui:Labels.imageFailed property readonly: string
 path2draw/ui:Labels.insertImage property readonly: string
+path2draw/ui:Labels.insertImageCaption property readonly: string
 path2draw/ui:Labels.invalidDash property readonly: string
 path2draw/ui:Labels.invalidPath property readonly: string
 path2draw/ui:Labels.joinBevel property readonly: string
@@ -200,6 +202,7 @@ path2draw/ui:Labels.opacity property readonly: string
 path2draw/ui:Labels.openPath property readonly: string
 path2draw/ui:Labels.orange property readonly: string
 path2draw/ui:Labels.paint property readonly: string
+path2draw/ui:Labels.paintCaption property readonly: string
 path2draw/ui:Labels.paintTarget property readonly: string
 path2draw/ui:Labels.partEraser property readonly: string
 path2draw/ui:Labels.pathData property readonly: string
@@ -233,6 +236,7 @@ path2draw/ui:Labels.ungroup property readonly: string
 path2draw/ui:Labels.unlock property readonly: string
 path2draw/ui:Labels.width property readonly: string
 path2draw/ui:Labels.widths property readonly: string
+path2draw/ui:Labels.zoom property readonly: string
 path2draw/ui:Labels.zoomIn property readonly: string
 path2draw/ui:Labels.zoomOut property readonly: string
 path2draw/ui:ToolName type: "pen" | "line" | "text" | "rect" | "roundRect" | "ellipse" | "eraser" | "partEraser" | "select" | "move" | "edit"

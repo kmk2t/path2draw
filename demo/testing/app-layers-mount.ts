@@ -1,6 +1,6 @@
 import { type DrawingApp, type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
 import { measurePaperWith, paperBox } from "./paper.ts";
-import { later } from "./ui.ts";
+import { later, openLayers } from "./ui.ts";
 
 type Point = readonly [x: number, y: number];
 
@@ -23,6 +23,12 @@ export function mountApp(options: DrawingAppOptions = {}, width = 1000, height =
   canvas.setPointerCapture = () => {}; // synthetic pointers cannot be captured
   measurePaperWith(canvas, app.drawing);
   return { container, app, drawing: app.drawing, root, canvas };
+}
+
+export function mountAppWithLayers(...args: Parameters<typeof mountApp>) {
+  const parts = mountApp(...args);
+  openLayers(parts.root);
+  return parts;
 }
 
 function fire(canvas: HTMLCanvasElement, type: string, [x, y]: Point, pointerType: string): void {

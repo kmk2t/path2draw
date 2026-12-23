@@ -63,7 +63,7 @@ function setup(options: DrawingAppOptions = {}) {
 }
 
 describe("the Download control of the app", () => {
-  it("is one Download button that opens a menu of SVG and PNG, disabled while there is no shape", () => {
+  it("is one Download button that opens a menu of PNG and SVG, disabled while there is no shape", () => {
     const { container, part, trigger, menu, items } = setup();
     expect(container.contains(part)).toBe(true);
     expect(part.getAttribute("role")).toBe("group");
@@ -78,8 +78,8 @@ describe("the Download control of the app", () => {
     expect(menu().getAttribute("aria-label")).toBe("Save");
     expect(menu().checkVisibility()).toBe(false);
     expect(items().map((b) => [b.getAttribute("role"), b.textContent])).toEqual([
-      ["menuitem", "Save as SVG (sharp at any size)"],
       ["menuitem", "Save as PNG image"],
+      ["menuitem", "Save as SVG (sharp at any size)"],
     ]);
   });
 
@@ -101,7 +101,7 @@ describe("the Download control of the app", () => {
     await userEvent.click(trigger());
     expect(menu().matches(":popover-open")).toBe(true);
     expect(trigger().getAttribute("aria-expanded")).toBe("true");
-    expect(document.activeElement).toBe(button("Save as SVG (sharp at any size)"));
+    expect(document.activeElement).toBe(button("Save as PNG image"));
 
     await userEvent.click(button("Save as SVG (sharp at any size)"));
     expect(menu().matches(":popover-open")).toBe(false);
@@ -117,15 +117,15 @@ describe("the Download control of the app", () => {
 
     await userEvent.keyboard("{ArrowDown}");
     expect(menu().matches(":popover-open")).toBe(true);
-    expect(document.activeElement).toBe(button("Save as SVG (sharp at any size)"));
-    await userEvent.keyboard("{ArrowDown}");
     expect(document.activeElement).toBe(button("Save as PNG image"));
     await userEvent.keyboard("{ArrowDown}");
     expect(document.activeElement).toBe(button("Save as SVG (sharp at any size)"));
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(button("Save as PNG image"));
     await userEvent.keyboard("{End}");
-    expect(document.activeElement).toBe(button("Save as PNG image"));
-    await userEvent.keyboard("{Home}");
     expect(document.activeElement).toBe(button("Save as SVG (sharp at any size)"));
+    await userEvent.keyboard("{Home}");
+    expect(document.activeElement).toBe(button("Save as PNG image"));
 
     await userEvent.keyboard("{Escape}");
     expect(menu().matches(":popover-open")).toBe(false);
@@ -176,11 +176,11 @@ describe("the Download control of the app", () => {
     expect(downloads[0]?.name).toBe("my-art.svg");
   });
 
-  it("gives PNG first in the menu when the formats say so", () => {
-    const { items } = setup({ export: ["png", "svg"] });
+  it("gives SVG first in the menu when the formats say so", () => {
+    const { items } = setup({ export: ["svg", "png"] });
     expect(items().map((b) => b.textContent)).toEqual([
-      "Save as PNG image",
       "Save as SVG (sharp at any size)",
+      "Save as PNG image",
     ]);
   });
 
@@ -210,8 +210,8 @@ describe("the Download control of the app", () => {
     expect(part.getAttribute("aria-label")).toBe("保存");
     expect(part.querySelector("button")?.title).toBe("保存");
     expect(items().map((b) => b.textContent)).toEqual([
-      "SVG で保存（拡大してもきれい）",
       "PNG 画像で保存",
+      "SVG で保存（拡大してもきれい）",
     ]);
   });
 

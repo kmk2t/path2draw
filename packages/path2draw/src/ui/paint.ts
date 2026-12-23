@@ -1,3 +1,4 @@
+import { createCaption } from "./buttons.ts";
 import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import { bindPopup } from "./popup.ts";
@@ -7,11 +8,11 @@ import type { Part } from "./toolbar.ts";
 let paints = 0;
 
 /**
- * Adds one button to the container that shows the color and the width in use (those of the
- * selected shape while there is one) and opens a panel next to it. The panel is empty: mount the
- * colors and the widths into `panel`. It closes on Escape and on a press outside, and stays open
- * while colors and widths are picked. Opening it moves the focus to the color or width that is
- * picked.
+ * Adds one button to the container that shows the line color and the fill color in use (those of
+ * the selected shape while there is one; the width in an app with no colors) and opens a panel
+ * next to it. The panel is empty: mount the colors and the widths into `panel`. It closes on Escape
+ * and on a press outside, and stays open while colors and widths are picked. Opening it moves the
+ * focus to the color or width that is picked.
  */
 export function mountPaintButton(
   container: HTMLElement,
@@ -25,12 +26,11 @@ export function mountPaintButton(
   button.setAttribute("aria-label", labels.paint);
   button.setAttribute("aria-haspopup", "dialog");
   const dot = el("span", "p2d-paint-dot");
-  dot.hidden = editor.colors.length === 0;
   const fillDot = el("span", "p2d-paint-fill");
-  fillDot.hidden = editor.colors.length === 0;
   const bar = el("span", "p2d-paint-bar");
-  bar.hidden = editor.widths.length === 0;
-  button.append(dot, fillDot, bar);
+  if (editor.colors.length > 0) {
+    button.append(dot, fillDot, createCaption(labels.paint, labels.paintCaption));
+  } else button.append(bar, createCaption(labels.paint, labels.widths));
 
   const panel = el("div", "p2d-root p2d-paint-panel");
   panel.setAttribute("role", "dialog");
