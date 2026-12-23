@@ -330,6 +330,154 @@ describe("Color in the bar", () => {
   });
 });
 
+describe("Points and Edit text in the bar", () => {
+  const ELLIPSE = "M150 300a60 60 0 1 0 120 0a60 60 0 1 0 -120 0Z";
+  const WORDS = {
+    id: "t",
+    d: SQUARE,
+    style: { fillStyle: "#1f2328" },
+    text: { value: "Hello", size: 32, family: "sans-serif" },
+    transform: [1, 0, 0, 1, 100, 300],
+  } as const;
+  const press = async (button: HTMLButtonElement, who: Who) => {
+    if (who === "mouse") await userEvent.click(button);
+    else button.click();
+  };
+  const field = ({ canvas }: Mounted) =>
+    canvas.parentElement!.querySelector<HTMLTextAreaElement>("textarea");
+  const shown = ({ bar }: Mounted) =>
+    [...bar.querySelectorAll("button")].filter((b) => !b.hidden).map((b) => b.ariaLabel);
+
+  it.each(["mouse", "touch"] as const)("show the points in three presses: %s", async (who) => {
+    const mounted = await mount(390, 780, { tool: "pen" });
+    const { app, root, drawing, tap, inBar } = mounted;
+    drawing.update([{ id: "a", d: ELLIPSE, style: FILLED }]);
+    root.querySelector<HTMLInputElement>('.p2d-toolbar input[value="select"]')!.click();
+    tap(210, 300, who);
+    const points = inBar("Points");
+    const pressAHandle = () => {
+      tap(150, 300, who);
+      return drawing.selection.ids;
+    };
+    expect(points.ariaPressed).toBe("false");
+    await press(points, who);
+    expect(points.ariaPressed).toBe("true");
+    expect(app.tool).toBe("select");
+    expect(pressAHandle()).toEqual(["a"]);
+    expect(points.ariaPressed).toBe("true");
+    await press(points, who);
+    expect(points.ariaPressed).toBe("false");
+    await press(points, who);
+    pressKey(document.activeElement!, "Escape");
+    expect(points.ariaPressed).toBe("false");
+    expect(drawing.selection.ids).toEqual(["a"]);
+    pressKey(points, "a");
+    expect(points.ariaPressed).toBe("true");
+  });
+
+  it("the points can be dragged after the press, in one step of Undo", async () => {
+    const { drawing, canvas, inBar, screen } = await mount(1280, 800);
+    drawing.update([{ id: "a", d: "M300 300L400 300L400 400", style: LINE }]);
+    drawing.select(["a"]);
+    inBar("Points").click();
+    const at = (x: number, y: number, buttons: number) => {
+      const { x: clientX, y: clientY } = screen(x, y);
+      return { bubbles: true, pointerId: 1, isPrimary: true, buttons, clientX, clientY };
+    };
+    canvas.dispatchEvent(new PointerEvent("pointerdown", at(300, 300, 1)));
+    canvas.dispatchEvent(new PointerEvent("pointermove", at(260, 340, 1)));
+    canvas.dispatchEvent(new PointerEvent("pointerup", at(260, 340, 0)));
+    expect(drawing.shapes[0]?.d).toBe("M260 340l140 -40l0 100");
+    drawing.undo();
+    expect(drawing.shapes[0]?.d).toBe("M300 300L400 300L400 400");
+  });
+
+  it.each(["mouse", "touch"] as const)("open the field of a text: %s", async (who) => {
+    const mounted = await mount(390, 780);
+    const { drawing, inBar } = mounted;
+    drawing.update([WORDS]);
+    drawing.select(["t"]);
+    const edit = inBar("Edit text");
+    expect(edit.ariaPressed).toBeNull();
+    await press(edit, who);
+    expect(document.activeElement).toBe(field(mounted));
+    await userEvent.type(field(mounted)!, " you");
+    await press(edit, who);
+    expect(drawing.shapes[0]?.text?.value).toBe("Hello you");
+    expect(document.activeElement).toBe(field(mounted));
+    expect(field(mounted)?.value).toBe("Hello you");
+    pressKey(field(mounted)!, "Escape");
+    expect(field(mounted)).toBeNull();
+    expect(document.activeElement).toBe(edit);
+    drawing.undo();
+    expect(drawing.shapes[0]?.text?.value).toBe("Hello");
+  });
+
+  it("give the focus to the canvas when the text was emptied and is gone", async () => {
+    const mounted = await mount(390, 780);
+    const { drawing, canvas, inBar } = mounted;
+    drawing.update([WORDS]);
+    drawing.select(["t"]);
+    inBar("Edit text").click();
+    field(mounted)!.value = "";
+    inBar("Edit text").click();
+    expect(drawing.shapes).toEqual([]);
+    expect(document.activeElement).toBe(canvas);
+  });
+
+  it("are there for one shape that has them, with the select tool", async () => {
+    const mounted = await mount(1280, 800);
+    const { app, drawing } = mounted;
+    drawing.update([
+      WORDS,
+      { id: "a", d: ELLIPSE, style: FILLED },
+      { id: "b", d: SQUARE, style: LINE },
+      { id: "i", d: SQUARE, image: { src: PIXEL, width: 60, height: 60 } },
+    ]);
+    const both = (ids: string[]) => {
+      drawing.select(ids);
+      return shown(mounted).filter((name) => name === "Points" || name === "Edit text");
+    };
+    expect(both(["a"])).toEqual(["Points"]);
+    expect(shown(mounted).slice(0, 2)).toEqual(["Color", "Points"]);
+    expect(both(["t"])).toEqual(["Edit text"]);
+    expect(shown(mounted).slice(0, 3)).toEqual(["Color", "Edit text", "Size"]);
+    expect(both(["i"])).toEqual([]);
+    expect(both(["a", "b"])).toEqual([]);
+    expect(both([drawing.group(["a", "b"]) as string])).toEqual([]);
+    app.destroy();
+    const apart = await mount(1280, 800, { tools: ["pen", "move", "edit"], tool: "move" });
+    apart.drawing.update([{ id: "a", d: ELLIPSE, style: FILLED }]);
+    for (const tool of ["move", "edit"]) {
+      apart.app.tool = tool;
+      apart.drawing.select(["a"]);
+      expect(apart.bar.hidden).toBe(false);
+      expect(shown(apart)).not.toContain("Points");
+    }
+  });
+
+  it.each(["en", "ja"] as const)("fit in one row of a phone 320px wide: %s", async (lang) => {
+    const mounted = await mount(320, 640, { lang });
+    const { root, drawing, bar } = mounted;
+    root.style.setProperty("--p2d-target", "44px");
+    drawing.update([WORDS, { id: "a", d: ELLIPSE, style: FILLED }]);
+    for (const id of ["a", "t"]) {
+      drawing.select([id]);
+      const boxes = [...bar.querySelectorAll("button")]
+        .filter((b) => !b.hidden)
+        .map((b) => b.getBoundingClientRect());
+      expect(new Set(boxes.map(({ top }) => top)).size).toBe(1);
+      expect(Math.min(...boxes.flatMap(({ width, height }) => [width, height]))).toBeGreaterThan(
+        43.9,
+      );
+      expectClearBar(mounted);
+    }
+    drawing.select(["a"]);
+    bar.querySelector<HTMLButtonElement>("[aria-pressed]")!.click();
+    expect(await axeViolations(root)).toEqual([]);
+  });
+});
+
 describe("Opacity, dashes and more", () => {
   const more = ({ panel }: Mounted) => panel.querySelector<HTMLButtonElement>(".p2d-more-styles");
   const open = async (width: number, height: number, options?: DrawingAppOptions) => {

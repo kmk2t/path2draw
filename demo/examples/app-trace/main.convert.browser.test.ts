@@ -51,12 +51,12 @@ function bring(how: "button" | "paste" | "drop", root: HTMLElement, file: File) 
 }
 
 describe("the button in the bar of the selected shapes", () => {
-  it("is there for one image alone, second in the bar", async () => {
+  it("is there for one image alone, first in the bar", async () => {
     const { drawing, bar, barButton } = await convertApp({ insertImage: false });
     expect(barButton()?.checkVisibility()).toBe(true);
     expect(barButton()?.textContent).toBe("To shapes");
-    const names = [...bar.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
-    expect(names.slice(0, 2)).toEqual(["Color", "Convert to shapes"]);
+    const first = [...bar.querySelectorAll("button")].find((b) => b.checkVisibility());
+    expect(first?.getAttribute("aria-label")).toBe("Convert to shapes");
 
     drawing.update([imageData("other"), LINE]);
     for (const [ids, shows] of [

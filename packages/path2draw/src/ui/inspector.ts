@@ -1,7 +1,13 @@
-import { isValidationError, type PathStyle, type ShapeData, type ShapeText } from "../index.ts";
+import {
+  isValidationError,
+  type PathStyle,
+  type ShapeData,
+  type ShapeImage,
+  type ShapeText,
+} from "../index.ts";
 import { textBox } from "../pointer/internals.ts";
 import { createColorControl, el, errorLine } from "./color-control.ts";
-import { drawnPathData, reshaped, scaledByTransform, uprightOf } from "./drawn.ts";
+import { drawnPathData, reshaped, scaledByTransform, type Upright, uprightOf } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
 import { groupActionOf } from "./groups.ts";
 import {
@@ -423,42 +429,71 @@ function styleDetailsSection(env: Env): Section {
   };
 }
 
-function opacitySection(env: Env): Section {
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+const sharedOf = (values: readonly number[]) =>
+  values.every((value) => value === values[0]) ? (values[0] ?? null) : null;
+
+interface SliderOptions {
+  readonly id: string;
+  readonly label: string;
+  readonly max: number;
+  readonly unit: "%" | "";
+  readonly mixed: string;
+  readonly onCommit: (value: number) => void;
+}
+
+function slider({ id, label, max, unit, mixed, onCommit }: SliderOptions) {
   const input = el("input", "p2d-inspector-range");
   input.type = "range";
   input.min = "0";
-  input.max = "100";
+  input.max = String(max);
   input.step = "1";
-  input.id = `${env.id}-opacity`;
-  const name = labelFor(env.editor.labels.opacity, input.id);
+  input.id = id;
+  const name = labelFor(label, id);
   const output = el("output", "p2d-inspector-value");
-  output.htmlFor = input.id;
-  let shown: number | null = 100;
+  output.htmlFor = id;
+  let shown: number | null = null;
   const say = (text: string) => {
     output.value = text;
     input.setAttribute("aria-valuetext", text);
   };
-  input.oninput = () => say(`${Math.round(Number(input.value))}%`);
+  input.oninput = () => say(`${input.value}${unit}`);
   input.onchange = () => {
-    const percent = Math.round(Number(input.value));
-    if (percent === shown) return;
-    env.restyle({ globalAlpha: percent === 100 ? undefined : percent / 100 });
-  };
-  const show = (styles: readonly PathStyle[]) => {
-    const values = styles.map((style) => Math.round((style.globalAlpha ?? 1) * 100));
-    const [first = 100] = values;
-    shown = values.every((value) => value === first) ? first : null;
-    input.value = String(first);
-    say(shown === null ? env.editor.labels.mixed : `${shown}%`);
+    const value = Number(input.value);
+    if (value !== shown) onCommit(value);
   };
   return {
     element: row(name, input, output),
-    fill: ({ style }) => show([style]),
-    fillMany: (shapes) => show(shapes.map((shape) => shape.style)),
+    name,
+    input,
+    show(values: readonly number[]) {
+      const [first = 0] = values;
+      shown = sharedOf(values);
+      input.max = String(Math.max(max, Math.ceil(first)));
+      input.value = String(first);
+      say(shown === null ? mixed : `${round2(shown)}${unit}`);
+    },
   };
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+function opacitySection(env: Env): Section {
+  const { element, show } = slider({
+    id: `${env.id}-opacity`,
+    label: env.editor.labels.opacity,
+    max: 100,
+    unit: "%",
+    mixed: env.editor.labels.mixed,
+    onCommit: (percent) =>
+      env.restyle({ globalAlpha: percent === 100 ? undefined : percent / 100 }),
+  });
+  const percentOf = ({ globalAlpha = 1 }: PathStyle) => Math.round(globalAlpha * 100);
+  return {
+    element,
+    fill: ({ style }) => show([percentOf(style)]),
+    fillMany: (shapes) => show(shapes.map((shape) => percentOf(shape.style))),
+  };
+}
 
 const scaleOf = ({ a, b, c, d }: DOMMatrix) => Math.sqrt(Math.abs(a * d - b * c));
 
@@ -554,11 +589,196 @@ function numberCell(
   input.onkeydown = (event) => {
     if (event.key === "Enter") commit();
   };
-  const show = (value: number) => {
-    input.defaultValue = String(round2(value));
+  const show = (value: number | null) => {
+    input.defaultValue = value === null ? "" : String(round2(value));
     input.value = input.defaultValue;
   };
-  return { cell, input, show };
+  return { cell, label, input, show };
+}
+
+const NEW_SHADOW = {
+  shadowColor: "#00000066",
+  shadowBlur: 8,
+  shadowOffsetX: 4,
+  shadowOffsetY: 4,
+} as const satisfies PathStyle;
+const NO_SHADOW = {
+  shadowColor: undefined,
+  shadowBlur: undefined,
+  shadowOffsetX: undefined,
+  shadowOffsetY: undefined,
+} as const satisfies PathStyle;
+
+const UNADJUSTED = { grayscale: 0, sepia: 0, brightness: 1, contrast: 1 } as const;
+type Adjustment = keyof typeof UNADJUSTED;
+const ADJUSTMENTS = Object.keys(UNADJUSTED) as Adjustment[];
+
+const adjustmentsOf = (image: ShapeImage | undefined) =>
+  image && ADJUSTMENTS.map((key) => image[key] ?? UNADJUSTED[key]);
+
+function adjusted(image: ShapeImage, changes: Partial<Record<Adjustment, number>>): ShapeImage {
+  const next: { -readonly [K in keyof ShapeImage]: ShapeImage[K] } = { ...image, ...changes };
+  for (const key of ADJUSTMENTS) if (next[key] === UNADJUSTED[key]) delete next[key];
+  return next;
+}
+
+const hasEffects = ({ style, image }: ShapeData) =>
+  style.blur !== undefined ||
+  Object.keys(NO_SHADOW).some((key) => style[key as keyof typeof NO_SHADOW] !== undefined) ||
+  ADJUSTMENTS.some((key) => image?.[key] !== undefined);
+
+const MAX_BLUR = 50;
+
+function effectsSection(env: Env): Section {
+  const { editor, id } = env;
+  const { drawing, labels } = editor;
+  const lastShadows = new Map<string, PathStyle>();
+
+  const startOfShadow = ({ id: shape, style }: ShapeData): PathStyle =>
+    style.shadowColor === undefined ? (lastShadows.get(shape) ?? NEW_SHADOW) : {};
+  const changeShadow = (change: PathStyle) =>
+    env.restyle((shape) => ({ ...startOfShadow(shape), ...change }));
+
+  const name = el("span", "", labels.shadow);
+  name.id = `${id}-shadow`;
+  const on = el("input");
+  on.type = "checkbox";
+  const onLabel = el("label", "p2d-inspector-none");
+  onLabel.append(on, labels.shadowOn);
+  on.onchange = () => (on.checked ? changeShadow({}) : env.restyle(NO_SHADOW));
+  const color = createColorControl({
+    id: `${id}-shadow-color`,
+    label: labels.shadow,
+    labels,
+    mode: "field",
+    editor,
+    advanced: env.advancedColor,
+    onCommit: (shadowColor) => changeShadow({ shadowColor }),
+    onClear: () => env.restyle(NO_SHADOW),
+  });
+  const lengthSlider = (key: "shadowBlur" | "blur", write: (style: PathStyle) => void) =>
+    slider({
+      id: `${id}-${key}`,
+      label: labels.blur,
+      max: MAX_BLUR,
+      unit: "",
+      mixed: labels.mixed,
+      onCommit: (value) => write({ [key]: value || undefined }),
+    });
+  const softness = lengthSlider("shadowBlur", changeShadow);
+  const offsets = (["shadowOffsetX", "shadowOffsetY"] as const).map((key) => ({
+    key,
+    ...numberCell(
+      `${id}-${key}`,
+      key === "shadowOffsetX" ? "X" : "Y",
+      () => true,
+      (value) => changeShadow({ [key]: value || undefined }),
+    ),
+  }));
+  for (const { input, label } of [{ input: softness.input, label: softness.name }, ...offsets]) {
+    label.id = `${input.id}-name`;
+    input.setAttribute("aria-labelledby", `${name.id} ${label.id}`);
+  }
+
+  const shadow = el("div", "p2d-inspector-group");
+  shadow.setAttribute("role", "group");
+  shadow.setAttribute("aria-labelledby", name.id);
+  const pair = rowOf(
+    "p2d-inspector-pair",
+    offsets.map(({ cell }) => cell),
+  );
+  shadow.append(
+    row(name, onLabel, color.element),
+    rowOf("p2d-inspector-nested", [softness.element, pair]),
+  );
+
+  const blur = lengthSlider("blur", env.restyle);
+
+  const adjust = ADJUSTMENTS.map((key) =>
+    slider({
+      id: `${id}-${key}`,
+      label: labels[key],
+      max: UNADJUSTED[key] === 0 ? 100 : 200,
+      unit: "%",
+      mixed: labels.mixed,
+      onCommit(percent) {
+        const [shape] = drawing.selection.shapes;
+        if (!shape?.image || editor.disabled) return;
+        const image = adjusted(shape.image, { [key]: percent / 100 });
+        drawing.update([{ id: shape.id, image }]);
+      },
+    }),
+  );
+  const pictures = rowOf(
+    "p2d-inspector-group",
+    adjust.map((one) => one.element),
+  );
+
+  const reset = el("button", "p2d-button", labels.resetEffects);
+  reset.type = "button";
+  reset.onclick = () => {
+    const shapes = drawing.selection.shapes.filter(hasEffects);
+    if (shapes.length === 0 || editor.disabled) return;
+    drawing.update(
+      shapes.map((shape) => ({
+        id: shape.id,
+        style: { ...NO_SHADOW, blur: undefined },
+        ...(shape.image && { image: adjusted(shape.image, UNADJUSTED) }),
+      })),
+    );
+    for (const shape of shapes) lastShadows.delete(shape.id);
+  };
+
+  const element = details("effects");
+  const body = el("div", "p2d-inspector-body");
+  body.append(shadow, blur.element, pictures, rowOf("p2d-inspector-actions", [reset]));
+  element.append(el("summary", "", labels.effects), body);
+
+  const show = (shapes: readonly ShapeData[]) => {
+    const styles = shapes.map((shape) => shape.style);
+    for (const { id: shape, style } of shapes) {
+      if (style.shadowColor === undefined) continue;
+      const { shadowColor, shadowBlur, shadowOffsetX, shadowOffsetY } = style;
+      lastShadows.set(shape, { shadowColor, shadowBlur, shadowOffsetX, shadowOffsetY });
+    }
+    const colors = styles.map((style) => style.shadowColor);
+    const shown = colors.find((value) => value !== undefined);
+    const off = shown === undefined;
+    on.checked = !off;
+    on.indeterminate = !off && colors.includes(undefined);
+    color.sync(
+      shown,
+      NEW_SHADOW.shadowColor,
+      off,
+      undefined,
+      colors.some((value) => value !== shown),
+    );
+    softness.show(styles.map((style) => style.shadowBlur ?? 0));
+    softness.input.disabled = off;
+    for (const { key, input, show: showOffset } of offsets) {
+      const shared = sharedOf(styles.map((style) => style[key] ?? 0));
+      showOffset(shared);
+      input.placeholder = shared === null ? labels.mixed : "";
+      input.disabled = off;
+    }
+    blur.show(styles.map((style) => style.blur ?? 0));
+  };
+  return {
+    element,
+    fill({ data }) {
+      show([data]);
+      const values = adjustmentsOf(data.image);
+      pictures.hidden = !values;
+      values?.forEach((value, i) => {
+        adjust[i]?.show([Math.round(value * 100)]);
+      });
+    },
+    fillMany(shapes) {
+      show(shapes);
+      pictures.hidden = true;
+    },
+    stop: color.destroy,
+  };
 }
 
 function openShape(env: Env) {
@@ -567,7 +787,12 @@ function openShape(env: Env) {
   return shape && commands && !env.editor.disabled ? { shape, commands } : null;
 }
 
-type GeometryKey = "x" | "y" | "width" | "height" | "radius";
+type GeometryKey = "x" | "y" | "width" | "height" | "angle" | "radius";
+
+const degreesOf = ({ turn: [cos, sin] }: Upright): number => {
+  const degrees = round2((Math.atan2(sin, cos) * 180) / Math.PI);
+  return degrees === -180 ? 180 : degrees;
+};
 
 function geometrySection(env: Env): Section {
   const { editor, id } = env;
@@ -647,13 +872,33 @@ function geometrySection(env: Env): Section {
     drawing.update([reshaped(found.data, next, found.upright.turn)]);
   };
 
+  const rotate = (degrees: number) => {
+    const shape = env.shape();
+    if (!shape || editor.disabled) return;
+    const upright = uprightOf(shape.data);
+    if (!upright?.bounds) return;
+    const { bounds, turn, rest } = upright;
+    const [x, y] = [bounds.x + bounds.width / 2, bounds.y + bounds.height / 2];
+    const center = new DOMMatrix([...turn]).transformPoint({ x, y });
+    drawing.update([
+      {
+        id: shape.data.id,
+        transform: new DOMMatrix()
+          .translate(center.x, center.y)
+          .rotate(degrees)
+          .translate(-x, -y)
+          .multiply(new DOMMatrix([...rest])),
+      },
+    ]);
+  };
+
   const make = (
     key: GeometryKey,
     name: string,
     valid: (value: number) => boolean,
     apply: (value: number) => void,
   ) => {
-    const min = key === "x" || key === "y" ? undefined : key === "radius" ? "0" : "1";
+    const min = key === "radius" ? "0" : key === "width" || key === "height" ? "1" : undefined;
     const { cell, input, show } = numberCell(`${id}-${key}`, name, valid, apply, min);
     fields[key] = input;
     cells[key] = cell;
@@ -671,7 +916,10 @@ function geometrySection(env: Env): Section {
   body.append(
     row2(make("x", "X", any, move("x")), make("y", "Y", any, move("y"))),
     sizes,
-    make("radius", labels.cornerRadius, (value) => value >= 0, round),
+    row2(
+      make("angle", labels.angle, any, rotate),
+      make("radius", labels.cornerRadius, (value) => value >= 0, round),
+    ),
   );
 
   const show = (key: GeometryKey, value: number) => shows[key](value);
@@ -690,6 +938,8 @@ function geometrySection(env: Env): Section {
       fields.width.disabled = width <= 0;
       fields.height.disabled = height <= 0;
       lock.disabled = fields.width.disabled || fields.height.disabled;
+      cells.angle.hidden = !upright?.bounds;
+      if (upright) show("angle", degreesOf(upright));
       const commands = upright && parsePath(upright.d);
       const box = commands && detectBoxShape(commands);
       const rounds =
@@ -993,6 +1243,7 @@ export function makeInspector(editor: Editor, advancedColor = true): Inspector {
     opacitySection(env),
     textSection(env),
     styleDetailsSection(env),
+    effectsSection(env),
     geometrySection(env),
     pathSection(env),
   ];
@@ -1026,7 +1277,15 @@ export function makeInspector(editor: Editor, advancedColor = true): Inspector {
         const d = drawnPathData(now);
         const { bounds } = drawing.selection;
         const transform = new DOMMatrix(now.transform?.slice());
-        key = JSON.stringify([now.id, style, d, transform.toString(), bounds, now.text]);
+        key = JSON.stringify([
+          now.id,
+          style,
+          d,
+          transform.toString(),
+          bounds,
+          now.text,
+          adjustmentsOf(now.image),
+        ]);
         next = { data: now, style, d, transform, bounds };
       }
       title.textContent = heading;

@@ -285,10 +285,10 @@ describe("the details of a color", () => {
   const alphaOf = (m: HTMLElement) =>
     m.querySelector<HTMLInputElement>('input[type="range"]') as HTMLInputElement;
 
-  it("is a folded details under the text field of the line and of the fill", () => {
+  it("is a folded details under the text field of the line, the fill and the shadow", () => {
     const { drawing, rect, inspector } = setup();
     drawing.select([rect]);
-    expect(inspector().querySelectorAll(".p2d-color-more")).toHaveLength(2);
+    expect(inspector().querySelectorAll(".p2d-color-more")).toHaveLength(3);
     expect(more(inspector(), 0).open).toBe(false);
     expect(more(inspector(), 0).closest(".p2d-color-field")).not.toBeNull();
     expect(alphaOf(more(inspector(), 1)).value).toBe("100");

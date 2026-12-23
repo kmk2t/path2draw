@@ -2019,6 +2019,16 @@ export interface Labels {
   readonly download: string;
   /** The short word on the Save button. A word that is not in `download` gives way to `download`. */
   readonly downloadCaption: string;
+  /** The name of the button that copies the drawing to the clipboard as a PNG image. */
+  readonly copyImage: string;
+  /** The name of the button that opens the share sheet of the device with the drawing as a PNG file. */
+  readonly share: string;
+  /** What the notice under the canvas says when the image is on the clipboard. */
+  readonly copied: string;
+  /** What that notice says when the image could not be copied. */
+  readonly copyFailed: string;
+  /** What that notice says when the image could not be shared. */
+  readonly shareFailed: string;
   /** The name of the button that downloads the drawing as an SVG file. */
   readonly downloadSvg: string;
   /** The name of the button that downloads the drawing as a PNG file. */
@@ -2116,6 +2126,10 @@ export interface Labels {
   readonly width: string;
   /** The name of the opacity slider of the selected shape. */
   readonly opacity: string;
+  /** The name of the button beside the selected shape that shows its points on the canvas, and stays pressed while they show. */
+  readonly shapePoints: string;
+  /** The name of the button beside the selected text that opens the field where its words are typed. */
+  readonly editText: string;
   /** The name of the field for the size of the selected text, of the button for it on the bar of the selected shapes, and of the buttons beside the field where a text is typed. */
   readonly textSize: string;
   /** The name of the button that makes the text smaller, while it is typed or selected. */
@@ -2174,10 +2188,30 @@ export interface Labels {
   readonly fillNonzero: string;
   /** The fill rule that leaves a hole where the path crosses itself. */
   readonly fillEvenodd: string;
+  /** The title of the section with the shadow, the blur and the colors of an image. */
+  readonly effects: string;
+  /** The name of the shadow of the selected shape, and of the field of its color. */
+  readonly shadow: string;
+  /** The name of the box that gives the shape a shadow. */
+  readonly shadowOn: string;
+  /** The name of the slider for how soft the shape is, and of the one for its shadow. */
+  readonly blur: string;
+  /** The name of the slider for how gray the selected image is. */
+  readonly grayscale: string;
+  /** The name of the slider for how brown the selected image is, as an old photo. */
+  readonly sepia: string;
+  /** The name of the slider for how bright the selected image is. */
+  readonly brightness: string;
+  /** The name of the slider for the contrast of the selected image. */
+  readonly contrast: string;
+  /** The name of the button that takes every effect of the selected shapes away. */
+  readonly resetEffects: string;
   /** The title of the section with the position and the size of the selected shape. */
   readonly positionAndSize: string;
   /** The name of the button that keeps the width and the height in proportion. */
   readonly lockAspect: string;
+  /** The name of the field for how far the selected shape is turned, in degrees. */
+  readonly angle: string;
   /** The name of the field for how round the corners of a rectangle are. */
   readonly cornerRadius: string;
   /** The title of the list of the points (and control points) of the selected shape. */
@@ -2385,7 +2419,11 @@ export interface ExportedFile {
  * has buttons for it. Color, which is there unless only images are selected, opens the panel of the
  * colors and the widths next to the bar, at the fill of a shape that has one and at the line of
  * one that has none; the panel ends with a button that goes on to the details of the shape (with
- * `paintPopover: false` or `colors: false` there is no Color in the bar). Select more, which `edit` does not have, stays pressed: while it is on, a
+ * `paintPopover: false` or `colors: false` there is no Color in the bar). With `select` and one
+ * shape selected, Points shows the points of the shape, as a second press on it does, and stays
+ * pressed until another press or Escape goes back to the whole shape; for a text, Edit text opens
+ * the field where its words are typed. Neither is there for an image, a group or several shapes.
+ * Select more, which `edit` does not have, stays pressed: while it is on, a
  * press adds a shape to the selection or takes it out, as with Shift, a press on a blank place
  * keeps the selection, and a drag from there adds the shapes it touches. It goes off when nothing
  * is selected, with another tool, and when the points of a shape show. Group, with two or more
@@ -2637,14 +2675,14 @@ export interface DrawingAppOptions {
   zoom?: boolean;
   /**
    * False leaves out the details of the selected shape under the list of shapes: its line and fill
-   * colors (any CSS color), its width, its opacity, its dash, line ends, corners and fill rule, and
-   * its path data. The default is true; without `layers` there are none.
+   * colors (any CSS color), its width, its opacity, its dash, line ends, corners and fill rule, its
+   * effects, its position and size, and its path data. The default is true; without `layers` there are none.
    *
    * @remarks
    * Nothing selected: the details are not shown. Each change is one step of Undo.
    *
    * Several shapes selected: a title says how many, and the details are the line color, the fill
-   * color, the width and the opacity. A width or an opacity the shapes do not share shows as
+   * color, the width, the opacity and the effects. A number the shapes do not share shows as
    * **Mixed**. A color they do not share shows as the color of the first selected shape that has
    * one, and Enter in its field gives that color to all of them. A change is written to every
    * selected shape, as one step of Undo. A **None** box is disabled while checking it would leave
@@ -2681,6 +2719,14 @@ export interface DrawingAppOptions {
    *   picture each, so they do not rely on color. **Sharpness limit** is a number over 0 (10 when
    *   not set), and is disabled unless the corners are Sharp. **Overlaps** (Filled, Cut out) is
    *   disabled while there is no fill. A choice of the default is written as no value.
+   * - **Effects** is a closed part. **Shadow** has a box that turns it **On** (`#00000066`, with a
+   *   blur of 8 and 4 to the right and down, or as it was before it was turned off), its color,
+   *   its **Blur** and its offset, **X** and **Y**; they are disabled while there is no shadow.
+   *   **Blur** makes the shape itself soft. An image that is selected alone also has **Grayscale**
+   *   and **Sepia** (0% to 100%), and **Brightness** and **Contrast** (100% is the picture as it
+   *   is). A slider writes its value once, when it is let go, and a number with Enter. **Reset
+   *   effects** takes all of them away from every selected shape, in one step of Undo. A value of
+   *   the default is written as no value.
    * - **Position & size** is a closed part with the box of the shape ({@link ShapeSelection.bounds}, in
    *   drawing units, two decimals). **X** and **Y** move the shape with its `transform`. **W** and
    *   **H** resize it from its top left corner, and the lock button beside them (**Lock aspect
@@ -2689,7 +2735,10 @@ export interface DrawingAppOptions {
    *   line no H. The shape is written again with {@link Drawing.update}, so the scale goes into its
    *   geometry and the line stays as wide as it was drawn. A rectangle, a rounded rectangle and an
    *   ellipse are written again in the form {@link editTool} has handles for, so they keep them;
-   *   any other path is scaled point by point (an arc becomes the scaled ellipse). **Corner
+   *   any other path is scaled point by point (an arc becomes the scaled ellipse). **Angle** is
+   *   how far the `transform` turns the shape, in degrees clockwise, over -180 and up to 180; a
+   *   number turns it about the center of its frame to that angle. A shape written again without a
+   *   `transform` (see below) has the angle 0. **Corner
    *   radius** shows for a rectangle and a rounded rectangle written as {@link shapeTool} writes
    *   them: 0 is a rectangle, more is a rounded rectangle, up to half of the shorter side.
    *   **W**, **H** and **Corner radius** of a shape whose `transform` turns it are those along its
@@ -2718,8 +2767,18 @@ export interface DrawingAppOptions {
    *   is never written.
    */
   inspector?: boolean;
-  /** The Download control: true (the default) shows a Save menu for PNG and SVG, false leaves it out, or pass the formats in their order, such as `["png"]` (one format becomes a button that downloads at once). */
-  export?: boolean | readonly ("svg" | "png")[];
+  /**
+   * The Save menu: true (the default) has **Copy image**, **Share…**, **Save as PNG image** and
+   * **Save as SVG**, false leaves it out, or pass what it has in its order, such as
+   * `["png", "svg"]`. One of them alone becomes a button that does it at once.
+   *
+   * @remarks
+   * `"copy"` puts the drawing on the clipboard, and `"share"` opens the share sheet of the device,
+   * both as the PNG that `"png"` saves. Where the browser cannot do it, it is left out: copying
+   * needs a page on `https:` (or `localhost`), and sharing a browser that shares files, as those of
+   * phones do. When nothing is left, there is no Save button.
+   */
+  export?: boolean | readonly ("svg" | "png" | "copy" | "share")[];
   /**
    * Putting a picture in the drawing: true (the default) shows an Insert image button (before
    * Save; its file picker offers the photos, or the camera, on a phone), and also takes a
@@ -2808,7 +2867,8 @@ export interface DrawingAppOptions {
    * `console.error`.
    *
    * @remarks
-   * Use it to show the exported file on the page, or to upload it.
+   * Use it to show the exported file on the page, or to upload it. **Copy image** and **Share…** do
+   * not call it: their picture goes to the clipboard and to the share sheet.
    */
   onExport?: (file: ExportedFile) => void | Promise<void>;
   /**
@@ -3075,7 +3135,7 @@ export interface DrawingApp {
  *   dashes and more", moves the focus to the details in the list of shapes, and Escape there goes
  *   back. Inside, a radio group ("Line or fill")
  *   switches between line color and fill color. The Save button (`aria-haspopup="menu"`) opens
- *   a popover with `role="menu"` of two `menuitem`s, and the zoom button (`aria-expanded`), named
+ *   a popover with `role="menu"` of a `menuitem` for each output, and the zoom button (`aria-expanded`), named
  *   "Zoom 125%" with the zoom it shows, a popover with the zoom buttons. Escape in a panel or a menu closes only that,
  *   gives the focus back to its button, and leaves a dialog around the app open.
  * - Every button that shows only an icon has an `aria-label`, and a `title` that names its key.

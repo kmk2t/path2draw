@@ -258,7 +258,7 @@ describe("Group and Ungroup in the bar", () => {
   it("offers Group for two or more and Ungroup for one group, in one button", () => {
     const t = open([left, right]);
     t.press([150, 150]);
-    expect(t.shown()).toEqual(["Color", "Duplicate", "Delete", "Select more"]);
+    expect(t.shown()).toEqual(["Color", "Points", "Duplicate", "Delete", "Select more"]);
     t.drawing.select(["a", "b"]);
     expect(t.shown()).toEqual(["Color", "Group", "Duplicate", "Delete", "Select more"]);
     const button = t.button("Group");
@@ -281,7 +281,7 @@ describe("Group and Ungroup in the bar", () => {
     const t = open([left, right]);
     t.drawing.group(["a", "b"]);
     t.drawing.select(["a"]);
-    expect(t.shown()).toEqual(["Color", "Duplicate", "Delete", "Select more"]);
+    expect(t.shown()).toEqual(["Color", "Points", "Duplicate", "Delete", "Select more"]);
   });
 
   it("takes a group with one of its two shapes hidden for that shape", () => {
@@ -289,7 +289,7 @@ describe("Group and Ungroup in the bar", () => {
     t.drawing.group(["a", "b"]);
     t.drawing.update([{ id: "b", hidden: true }]);
     t.press([150, 150]);
-    expect(t.shown()).toEqual(["Color", "Duplicate", "Delete", "Select more"]);
+    expect(t.shown()).toEqual(["Color", "Points", "Duplicate", "Delete", "Select more"]);
     t.pressTwice([150, 150]);
     expect(t.stage()).toBe("points");
   });

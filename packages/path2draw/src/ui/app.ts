@@ -30,7 +30,7 @@ import { type ConvertOnPress, convertOnPress } from "./convert-on-press.ts";
 import { paintDots } from "./dots.ts";
 import { selectionDuplicator } from "./duplicate-selection.ts";
 import { createEditor, type Editor, onSettled } from "./editor.ts";
-import { mountExport, paintPicture } from "./export.ts";
+import { mountExport, OUTPUTS, paintPicture, possibleOutputs } from "./export.ts";
 import { floatOver } from "./floating.ts";
 import { clearCommand, mountHistory } from "./history.ts";
 import { isInfinite, isInfiniteData } from "./infinite.ts";
@@ -173,8 +173,10 @@ export function validateAppOptions(options: DrawingAppOptions, tools: readonly T
     throw new TypeError('mountDrawingApp: shortcuts must be a boolean or "window"');
   }
   if (exported !== undefined && typeof exported !== "boolean") {
-    if (!Array.isArray(exported) || exported.some((f) => f !== "svg" && f !== "png")) {
-      throw new TypeError('mountDrawingApp: export must be a boolean or an array of "svg" / "png"');
+    if (!Array.isArray(exported) || exported.some((output) => !OUTPUTS.includes(output))) {
+      throw new TypeError(
+        'mountDrawingApp: export must be a boolean or an array of "copy" / "share" / "png" / "svg"',
+      );
     }
   }
   if (options.insertImage !== undefined && typeof options.insertImage !== "boolean") {
@@ -437,14 +439,15 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     trace = true,
   } = options;
   let currentTheme: "auto" | "light" | "dark" = options.theme ?? "auto";
-  const formats = exported === true ? (["png", "svg"] as const) : exported || [];
+  const { fileName = "drawing" } = options;
+  const outputs = possibleOutputs(exported === true ? OUTPUTS : exported || [], fileName);
   const clearInTheErasers = clear && tools.some((tool) => tool.group === "erasers");
   const clearBesideRedo = clear && !clearInTheErasers;
   const on: Record<Slot, boolean> = {
     history: undo || clearBesideRedo,
     zoom,
     insert: insertImage,
-    export: formats.length > 0,
+    export: outputs.length > 0,
     layersButton: layers,
     toolbar: true,
     palette: colors !== false,
@@ -629,10 +632,10 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       insert: (box) => mountInsertImage(box, mountedEditor, imageFailed),
       export: (box) =>
         mountExport(box, mountedEditor, {
-          formats: [...formats],
-          fileName: options.fileName,
+          outputs,
+          fileName,
           onExport: options.onExport,
-          onFail: () => notice?.show(labels.saveFileFailed),
+          say: (message) => notice?.show(message),
           backgroundImage: picture,
         }),
       layersButton: (box) => {

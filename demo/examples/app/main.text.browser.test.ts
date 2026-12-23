@@ -173,10 +173,8 @@ describe("the details of a selected text", () => {
       'details[data-section="geometry"]',
     );
     geometry!.open = true;
-    expect(shown(labelled("X"))).toBe(true);
-    expect(shown(labelled("Y"))).toBe(true);
-    expect(shown(labelled("W"))).toBe(false);
-    expect(shown(labelled("Corner radius"))).toBe(false);
+    const names = [...geometry!.querySelectorAll("label")].filter(shown);
+    expect(names.map((label) => label.textContent)).toEqual(["X", "Y", "Angle"]);
   });
 
   it("change its size and its font, each as one undo step, with its box measured again", async () => {

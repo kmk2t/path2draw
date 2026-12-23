@@ -16,6 +16,7 @@ import { type Drag, isSecondPress, type PointerSample } from "./track.ts";
 
 export interface PointEditing {
   readonly on: boolean;
+  readonly enterShows: "points" | "words" | undefined;
   enter(words?: boolean): boolean;
   leave(): boolean;
   settle(): void;
@@ -191,9 +192,18 @@ export function selectTool(options: {
       if (adding) edit();
     },
   });
+  let asked: { readonly shape: Shape; readonly hasPoints: boolean } | undefined;
   editingOf.set(tool, {
     get on() {
       return !!editing;
+    },
+    get enterShows() {
+      const env = envNow();
+      const shape = env && selectedAlone(env);
+      if (!shape) return undefined;
+      if (shape.type === "path" && shape.text) return "words";
+      if (asked?.shape !== shape) asked = { shape, hasPoints: !!handlesOf(shape, unitsOf(env)) };
+      return asked.hasPoints ? "points" : undefined;
     },
     enter(words) {
       const env = envNow();

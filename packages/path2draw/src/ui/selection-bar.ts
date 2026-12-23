@@ -20,6 +20,9 @@ import { findTool } from "./tools.ts";
 const BESIDE_A_SCROLL_BAR_AND_A_FINGER_CSS_PX = 20;
 const LOST_BY_ROUNDING_CSS_PX = 0.5;
 
+const focusAlsoInSafari = (button: HTMLButtonElement): void =>
+  button.focus({ preventScroll: true });
+
 export interface SelectionBarOptions {
   duplicate(): void;
   uncoveredCanvas(): Edges;
@@ -77,6 +80,33 @@ export function mountSelectionBar(
             },
           ]
         : []),
+      {
+        name: labels.shapePoints,
+        icon: () =>
+          createSvgIcon(
+            "M5.5 16.5 10 8.5M13.5 8l5 6M6.5 18.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM13.5 6.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM21.5 15.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
+          ),
+        text: labels.shapePoints,
+        disabled: () => false,
+        pressed: () => !!editor.points?.on,
+        hidden: () => editor.points?.enterShows !== "points",
+        click: (button) => {
+          focusAlsoInSafari(button);
+          if (!editor.points?.leave()) editor.points?.enter();
+        },
+      },
+      {
+        name: labels.editText,
+        icon: () => createSvgIcon("M4 7V4h16v3M12 4v16M8.5 20h7"),
+        text: labels.editText,
+        disabled: () => false,
+        hidden: () => editor.points?.enterShows !== "words",
+        click: (button) => {
+          const keepWhatWasTyped = () => focusAlsoInSafari(button);
+          keepWhatWasTyped();
+          if (!editor.points?.enter()) focusOnce(canvas);
+        },
+      },
       ...(convert
         ? [
             {
@@ -153,7 +183,7 @@ export function mountSelectionBar(
   }
 
   const sizeButton = element.querySelector<HTMLButtonElement>(
-    `button:nth-of-type(${1 + Number(!!colors) + Number(!!convert)})`,
+    `button:nth-of-type(${3 + Number(!!colors) + Number(!!convert)})`,
   );
   const size = sizeButton && mountSelectionSize(stage, sizeButton, editor, canvas, () => place());
 

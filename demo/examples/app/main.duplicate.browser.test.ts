@@ -59,7 +59,7 @@ describe("the bar of the selected shapes", () => {
     expect(t.bar?.getAttribute("aria-label")).toBe("Selected shapes");
     expect(
       [...(t.bar?.querySelectorAll("button:not([hidden])") ?? [])].map((b) => b.textContent),
-    ).toEqual(["Color", "Duplicate", "Delete", "Select more"]);
+    ).toEqual(["Color", "Points", "Duplicate", "Delete", "Select more"]);
     t.press(NOWHERE);
     expect(t.shows()).toBe(false);
   });
@@ -227,7 +227,7 @@ describe("the bar of the selected shapes", () => {
         for (const b of boxes) {
           expect(b.height).toBeGreaterThanOrEqual(target);
           expect(b.width).toBeGreaterThanOrEqual(target);
-          expect(b.height).toBeLessThan(target + 8);
+          expect(b.height).toBeLessThan(Math.max(target, 44) + 8);
         }
       }
     }

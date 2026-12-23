@@ -93,6 +93,19 @@ describe("the details of the selected shape and axe-core", () => {
   }
 });
 
+describe("the details of the selected shape on an infinite canvas", () => {
+  it("scroll in their panel when all of them are open, instead of going on past its end", () => {
+    const { drawing, line, inspector } = setup({ width: undefined, height: undefined });
+    drawing.select([line]);
+    for (const part of inspector().querySelectorAll("details")) part.open = true;
+    expect(inspector().scrollHeight).toBeGreaterThan(inspector().clientHeight + 50);
+    inspector().scrollTop = 50;
+    expect(inspector().scrollTop).toBe(50);
+    const { left, bottom } = inspector().getBoundingClientRect();
+    expect(inspector().contains(document.elementFromPoint(left + 20, bottom + 20))).toBe(false);
+  });
+});
+
 describe("the details of the selected shape in a disabled app", () => {
   it("can be scrolled with the keyboard", async () => {
     const { app, drawing, line, inspector, details, styleDetails, geometry } = setup();

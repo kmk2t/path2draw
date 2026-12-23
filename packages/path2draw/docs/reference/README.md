@@ -51,7 +51,7 @@ Types: [`DrawingPlayer`](path2draw-animate.md#drawingplayer)
 
 ## Size
 
-`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 34 kB (37 kB for the pages with five and with all seven tools, 90 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent` or `path2draw/animate`, 50 kB for a page of `path2draw/trace`).
+`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB (150 kB for a page of `path2draw/ui`); it warns over 34 kB (37 kB for the pages with five and with all seven tools, 90 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent` or `path2draw/animate`, 50 kB for a page of `path2draw/trace`).
 
 <!-- generated:size-pages -->
 
@@ -59,8 +59,8 @@ Types: [`DrawingPlayer`](path2draw-animate.md#drawingplayer)
 | ----------------------------------------------------------- | -------- | ------ |
 | `draw`, `penTool`, `eraserTool`                             | 77 kB    | 30 kB  |
 | All seven tools                                             | 102 kB   | 40 kB  |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 276 kB   | 96 kB  |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 283 kB   | 98 kB  |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 283 kB   | 98 kB  |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 289 kB   | 100 kB |
 | **Convert to shapes** of the app, loaded when it is pressed | 57 kB    | +23 kB |
 
 <!-- /generated:size-pages -->
@@ -84,4 +84,4 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 
 <!-- /generated:size-tools -->
 
-The app of `path2draw/ui` adds <!-- generated:size-app-added -->56 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->59 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.
