@@ -50,10 +50,10 @@ Types: [`TraceImageOptions`](path2draw-trace.md#traceimageoptions)
 
 | Page                                                   | Minified | Gzip  |
 | ------------------------------------------------------ | -------- | ----- |
-| `draw`, `penTool`, `eraserTool`                        | 72 kB    | 27 kB |
+| `draw`, `penTool`, `eraserTool`                        | 73 kB    | 28 kB |
 | All seven tools                                        | 95 kB    | 36 kB |
 | `mountDrawingApp` of `path2draw/ui`, with its CSS      | 252 kB   | 86 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 257 kB   | 88 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 258 kB   | 88 kB |
 
 <!-- /generated:size-pages -->
 
@@ -68,7 +68,7 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | `textTool`                                  | the pen and the eraser                          | +2.0 kB |
 | `imageShape`                                | the pen and the eraser                          | +1.2 kB |
 | `zoomGestures`                              | the pen and the eraser                          | +1.9 kB |
-| `createRoom` of `path2draw/room`            | the pen and the eraser                          | +2.9 kB |
+| `createRoom` of `path2draw/room`            | the pen and the eraser                          | +3.0 kB |
 | `registerDrawingTools` of `path2draw/agent` | the pen and the eraser                          | +7.1 kB |
 | `traceImage` of `path2draw/trace`           | the pen and the eraser                          | +7.4 kB |
 | `editTool`                                  | the pen, the eraser, `moveTool` and `shapeTool` | +4.9 kB |

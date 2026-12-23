@@ -1,4 +1,5 @@
 import type { Matrix } from "./matrix.ts";
+import { roundTo } from "./round.ts";
 
 /**
  * A normalized path command. All commands use absolute coordinates, and there are only six kinds (no `H`, `V`, `S`, `T`, or relative commands).
@@ -37,7 +38,7 @@ export function appendCommand(list: Command[], cmd: Command): void {
 
 /** Rounds a number to the given precision (number of decimal places) and converts it to a string. `-0` becomes `0`, and no trailing zeros are added. */
 export function formatNumber(n: number, precision: number): string {
-  const r = Number(n.toFixed(precision));
+  const r = roundTo(n, precision);
   return r === 0 ? "0" : String(r);
 }
 
