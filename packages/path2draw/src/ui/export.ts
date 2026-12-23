@@ -17,7 +17,6 @@ export interface ExportOptions {
   fileName: string;
   outputs: readonly Output[];
   onExport?: ((file: ExportedFile) => void | Promise<void>) | undefined;
-  /** Makes the saved SVG one that moves. */
   animate?: DrawingAppOptions["animate"];
   say?: (message: string) => void;
   /** The picture under the lines: the PNG is the background, white, the picture and the lines, one pixel per drawing unit. */

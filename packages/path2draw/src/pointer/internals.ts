@@ -72,20 +72,14 @@ export interface Inset {
   readonly y: number;
 }
 
-/** What the drawing app reaches in the player of `animate` besides its public members. */
 export interface PlayerInternals {
-  /** True when a shape moves, or when the shape with this id does. */
   moves(id?: string): boolean;
-  /** True while {@link PlayerInternals.preview} plays. */
   readonly previewing: boolean;
-  /** Plays the motion of one shape once: there and back when it alternates. The others rest. */
   preview(id: string): void;
   toSVG(options?: { readonly precision?: number }): string;
-  /** Calls `listener` when it starts and when it stops. Returns a function that ends that. */
   onChange(listener: () => void): () => void;
 }
 
-/** The internals of each player `animate` made. It is here so that the app does not import the player. */
 export const playerInternals = new WeakMap<DrawingPlayer, PlayerInternals>();
 
 /** The internals of each drawing `draw` made, and of the drawing `path2draw/ui` stands in with. */

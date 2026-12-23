@@ -631,7 +631,10 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       else if (playback?.previewing) root.dataset.p2dMotion = "preview";
       else delete root.dataset.p2dMotion;
       const lostTheFocus =
-        focused instanceof HTMLElement && root.contains(focused) && focused.matches(":disabled");
+        !!playback?.playing &&
+        focused instanceof HTMLElement &&
+        root.contains(focused) &&
+        focused.matches(":disabled");
       if (lostTheFocus) root.focus({ preventScroll: true });
     };
 
@@ -991,11 +994,11 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         event.preventDefault();
         playback.stop();
       };
-      const endThePreview = (event: Event) => {
+      const CLICK_AFTER_PRESS_MS = 500;
+      const endThePreviewAndKeepThePressFromTheUnseenSheet = (event: Event) => {
         if (!playback.previewing) return;
         playback.stop();
         if (!sheetIsOpen) return;
-        // The sheet was out of sight, so the press was not meant for what is there
         event.preventDefault();
         event.stopPropagation();
         const swallow = (click: Event) => {
@@ -1003,14 +1006,21 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
           click.stopPropagation();
         };
         root.addEventListener("click", swallow, { capture: true, once: true });
-        setTimeout(() => root.removeEventListener("click", swallow, { capture: true }), 500);
+        setTimeout(
+          () => root.removeEventListener("click", swallow, { capture: true }),
+          CLICK_AFTER_PRESS_MS,
+        );
       };
       const inside = keys ?? root;
       inside.addEventListener("keydown", stopOnEscape, { capture: true });
-      root.addEventListener("pointerdown", endThePreview, { capture: true });
+      root.addEventListener("pointerdown", endThePreviewAndKeepThePressFromTheUnseenSheet, {
+        capture: true,
+      });
       stops.push(() => {
         inside.removeEventListener("keydown", stopOnEscape, { capture: true });
-        root.removeEventListener("pointerdown", endThePreview, { capture: true });
+        root.removeEventListener("pointerdown", endThePreviewAndKeepThePressFromTheUnseenSheet, {
+          capture: true,
+        });
       });
     }
     if (insertImage)

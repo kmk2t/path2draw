@@ -962,6 +962,8 @@
   }
 
   .p2d-inspector {
+    /* Its hidden radio buttons scroll with it, so that the focus on one does not scroll the page */
+    position: relative;
     display: flex;
     flex: 0 1 auto;
     flex-direction: column;
@@ -1931,7 +1933,6 @@
     background: rgb(0 0 0 / 40%);
   }
 
-  /* Nothing covers what moves; the sheet of the shapes is back when the preview ends */
   [data-p2d-motion] .p2d-selection {
     visibility: hidden;
   }

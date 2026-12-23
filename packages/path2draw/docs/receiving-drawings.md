@@ -73,7 +73,7 @@ A shape has a `<filter>`, right before its `<g>`, only when it has a shadow, a b
 
 ### SVG of `toAnimatedSVG`
 
-[`toAnimatedSVG`](reference/path2draw-animate.md#toanimatedsvg) of `path2draw/animate` (after 0.0.18), and the drawing app with `animate`, write the SVG of `toSVG`, and for the shapes with a `motion` also:
+[`toAnimatedSVG`](reference/path2draw-animate.md#toanimatedsvg) of `path2draw/animate` (after 0.0.18), and **Save as SVG** of the drawing app with `animate` (after 0.0.19), write the SVG of `toSVG`, and for the shapes with a `motion` also:
 
 - one `<style>`, the first element in the `<svg>`, with an `@media (prefers-reduced-motion:no-preference)` that holds one `@keyframes` for each shape that moves. Its name is `p2d-motion-` and the id of the shape.
 - a `<g>` with the attribute `style="animation:…"` around each of these shapes.

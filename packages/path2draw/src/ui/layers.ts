@@ -32,7 +32,6 @@ export interface LayersOptions {
    */
   inspector?: boolean;
   customColor?: boolean;
-  /** With it, the details have the motion of the selected shape. */
   playback?: Playback | undefined;
 }
 
@@ -331,11 +330,12 @@ export function mountLayers(
 
   const inspector = details ? makeInspector(editor, customColor, playback) : null;
 
-  let scrolledTo: (readonly [part: HTMLElement, top: number])[] = [];
-  /** A disabled list scrolls as a whole: the details stay where they were, and the parts go back after it. */
-  const scrollAsOnePart = () => {
+  let scrollBeforeDisabled: (readonly [part: HTMLElement, top: number])[] = [];
+  const keepTheDetailsInPlaceAsOneScroller = () => {
     const details = inspector?.element;
-    scrolledTo = [body, list, ...(details ? [details] : [])].map((e) => [e, e.scrollTop] as const);
+    scrollBeforeDisabled = [body, list, ...(details ? [details] : [])].map(
+      (e) => [e, e.scrollTop] as const,
+    );
     const topOfDetails = () =>
       details ? details.getBoundingClientRect().top - details.scrollTop : 0;
     const before = topOfDetails();
@@ -612,7 +612,7 @@ export function mountLayers(
     list.hidden = order.length === 0;
     empty.hidden = order.length > 0;
     const wasDisabled = element.hasAttribute("data-disabled");
-    if (editor.disabled && !wasDisabled) scrollAsOnePart();
+    if (editor.disabled && !wasDisabled) keepTheDetailsInPlaceAsOneScroller();
     if (editor.disabled) element.tabIndex = 0;
     else element.removeAttribute("tabindex");
     element.toggleAttribute("data-disabled", editor.disabled);
@@ -620,7 +620,7 @@ export function mountLayers(
     const only = ids.length === 1 ? ids[0] : undefined;
     inspector?.update((only && names.get(only)) || "");
     if (wasDisabled && !editor.disabled) {
-      for (const [part, top] of scrolledTo) part.scrollTop = top;
+      for (const [part, top] of scrollBeforeDisabled) part.scrollTop = top;
     }
 
     const onAButtonOfARowThatWasJustFrozen = !editor.disabled && !!active?.matches(":disabled");

@@ -11,16 +11,13 @@ type Animate = NonNullable<DrawingAppOptions["animate"]>;
 const PLAY_ICON = () => createSvgIcon("M7 4.5v15l12-7.5z");
 const STOP_ICON = () => createSvgIcon("M6 6h12v12H6z");
 
-/** The motions of the drawing as the parts of the app play them. */
 export interface Playback {
-  /** True while the whole drawing plays, not while one shape is previewed. */
   readonly playing: boolean;
   readonly previewing: boolean;
   moves(id?: string): boolean;
   play(): void;
   preview(id: string): void;
   stop(): void;
-  /** Calls the listener when something starts to play and when it stops. */
   onChange(listener: () => void): void;
 }
 
@@ -32,13 +29,11 @@ function internalsOf(player: DrawingPlayer): PlayerInternals {
   return inner;
 }
 
-/** The SVG that the app saves: one that moves when it has `animate` and a shape has a motion. */
 export function drawingSvg(drawing: Drawing, animate: Animate | undefined): string {
   const options = { precision: 2 };
   return animate ? internalsOf(animate(drawing)).toSVG(options) : drawing.toSVG(options);
 }
 
-/** `connect` gives it the drawing, which the app may make after its parts. */
 export function createPlayback(animate: Animate) {
   let player: DrawingPlayer | undefined;
   let inner: PlayerInternals | undefined;
@@ -77,7 +72,6 @@ export function createPlayback(animate: Animate) {
   };
 }
 
-/** One button: Play, which is Stop while the drawing plays. It is disabled while nothing moves. */
 export function mountPlay(
   container: HTMLElement,
   editor: Editor,

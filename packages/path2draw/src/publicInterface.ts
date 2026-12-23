@@ -2489,8 +2489,8 @@ export interface ExportedFile {
  *   browser keeps both keys.
  * - Ctrl + A: select every shape that can be selected, with the select tool (with `move` in an app
  *   that has it, and nothing in an app without either).
- * - Escape: stop the motions that play; with none, end the line being drawn; with none, go back from the points of a shape to the whole
- *   shape; from a part of a group, select the next group around it; then clear the selection, close
+ * - Escape: stop the motions that play; with none, end the line being drawn; with none, go back
+ *   from the points of a shape to the whole shape; from a part of a group, select the next group around it; then clear the selection, close
  *   the sheet of shapes or, in a dialog, cancel.
  * - Enter (on the canvas or the page): end the line being drawn; with the select tool, show the
  *   points of the one selected shape, or open the text field of a text.
@@ -2903,8 +2903,8 @@ export interface DrawingAppOptions {
    * **Play** (between Insert image and Save) plays the whole drawing again and again, and is
    * **Stop** meanwhile. Escape stops too, and so does setting {@link DrawingApp.disabled} to true.
    * While it plays, the tools, the details and the other buttons are disabled, as with `disabled`
-   * (which stays `false`), and the view can still be moved and zoomed. Play is disabled while no
-   * shape has a motion. Nothing plays until somebody presses it, or your code calls
+   * (which stays `false`); the wheel and two fingers still zoom and scroll. Play is disabled while
+   * no shape has a motion. Nothing plays until somebody presses it, or your code calls
    * `animate(app.drawing).play()`, which the button follows.
    *
    * **Motion** is a closed part under **Effects** while one shape is selected. **Kind** is None,

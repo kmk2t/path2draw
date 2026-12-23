@@ -144,8 +144,7 @@ describe("Play", () => {
     const count = drawing.shapes.length;
     dragOn(canvas, LINE);
     expect(drawing.shapes).toHaveLength(count);
-    // longer than the motion: it did not end by itself
-    await new Promise((r) => setTimeout(r, 500));
+    await new Promise((r) => setTimeout(r, 2.5 * SHORT_MOVE.duration * 1000));
     expect(playing()).toBe("play");
     play().click();
     expect(nameOf(play())).toBe("Play");
@@ -185,6 +184,18 @@ describe("Play", () => {
     expect(nameOf(play())).toBe("Stop");
     animate(drawing).stop();
     expect(nameOf(play())).toBe("Play");
+  });
+
+  it("takes the focus from a part it disables to the app, which the page disabling the app does not", () => {
+    const { app, drawing, open, field, root } = setup();
+    open(LONG_MOVE);
+    field("x").focus();
+    app.disabled = true;
+    app.disabled = false;
+    expect(document.activeElement).not.toBe(root);
+    field("x").focus();
+    animate(drawing).play();
+    expect(document.activeElement).toBe(root);
   });
 
   it("keeps the details where they were scrolled to", async () => {
@@ -298,6 +309,24 @@ describe("Motion", () => {
     button("Preview").click();
     canvas.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
     expect(playing()).toBeUndefined();
+  });
+
+  it("does not scroll the box around a narrow app when a choice below the edge gets the focus", async () => {
+    const { container, drawing, root } = mountApp({ animate }, 390, 640);
+    container.style.overflow = "hidden";
+    drawing.update([
+      { id: "a", d: "M100 100H200V200Z", style: { fillStyle: "#e03131" }, motion: LONG_MOVE },
+    ]);
+    drawing.select(["a"]);
+    openLayers(root);
+    await laidOut();
+    for (const part of root.querySelectorAll<HTMLDetailsElement>(".p2d-inspector details")) {
+      part.open = true;
+    }
+    for (const value of ["alternate", "round"]) {
+      $<HTMLInputElement>(`.p2d-inspector input[type="radio"][value="${value}"]`, root).focus();
+      expect(container.scrollTop).toBe(0);
+    }
   });
 
   it("is out of sight with its sheet while a preview plays on a narrow app", async () => {
