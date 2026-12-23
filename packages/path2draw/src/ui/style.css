@@ -1641,6 +1641,7 @@
   }
 
   .p2d-selection[data-p2d-narrow="icons"] > .p2d-button {
+    align-content: center;
     font-size: 0;
   }
 
