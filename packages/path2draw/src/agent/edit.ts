@@ -1,6 +1,8 @@
 import { newShapeId } from "../core/id.ts";
 import { parsePathData } from "../core/parse.ts";
 import { isValidationError } from "../core/result.ts";
+import { isTextFamily, TEXT_FAMILIES } from "../core/text.ts";
+import { textBox } from "../pointer/text-box.ts";
 import type {
   Drawing,
   PathStyle,
@@ -13,6 +15,9 @@ import { drawingState, STATE_SCHEMA } from "./state.ts";
 
 const MAX_ITEMS = 100;
 const MAX_POINTS = 1000;
+const MAX_TEXT_LENGTH = 1000;
+const MAX_TEXT_SIZE = 10_000;
+const MAX_TEXT_PLACE = 1_000_000;
 const ID_FORM = /^[A-Za-z0-9_-]{1,64}$/;
 const FORMS = ["path", "rect", "ellipse", "line", "polyline"] as const;
 
@@ -69,6 +74,37 @@ const SHAPE_PROPERTIES = {
   },
 } as const;
 
+const TEXT_PLACE = { ...number, minimum: -MAX_TEXT_PLACE, maximum: MAX_TEXT_PLACE } as const;
+
+const TEXT_PROPERTY = {
+  type: "object",
+  description:
+    "Words, such as a label. Its color is style.fillStyle (the color of the pen without it); a text has no line, so no strokeStyle",
+  properties: {
+    value: {
+      type: "string",
+      minLength: 1,
+      maxLength: MAX_TEXT_LENGTH,
+      description: "The words, not only spaces; a line break starts a new line. Nothing wraps",
+    },
+    x: { ...TEXT_PLACE, description: "Left edge" },
+    y: { ...TEXT_PLACE, description: "Top edge of the first line, not its baseline" },
+    size: {
+      ...number,
+      exclusiveMinimum: 0,
+      maximum: MAX_TEXT_SIZE,
+      description: "The size of the font, in drawing units. 20 when left out",
+    },
+    family: {
+      type: "string",
+      enum: TEXT_FAMILIES,
+      description: "sans-serif when left out",
+    },
+  },
+  required: ["value", "x", "y"],
+  additionalProperties: false,
+} as const;
+
 const STACK_PROPERTIES = {
   above: { type: "string", description: "The id of the shape to put this one just above" },
   below: { type: "string", description: "The id of the shape to put this one just below" },
@@ -98,7 +134,7 @@ const INPUT_SCHEMA = {
       type: "array",
       maxItems: MAX_ITEMS,
       description:
-        "Shapes to draw, on top of the others. Give each exactly one of path, rect, ellipse, line and polyline",
+        "Shapes to draw, on top of the others. Give each exactly one of path, rect, ellipse, line, polyline and text",
       items: {
         type: "object",
         properties: {
@@ -108,6 +144,7 @@ const INPUT_SCHEMA = {
             description: "Names the shape. Made up when left out; it is in the result",
           },
           ...SHAPE_PROPERTIES,
+          text: TEXT_PROPERTY,
           style: {
             ...STYLE_PROPERTY,
             description: `${STYLE_PROPERTY.description}. What it leaves out is taken from the pen the person draws with now: the color, fill and line width, with round ends and corners. A style with a fillStyle and no strokeStyle is a fill with no line`,
@@ -360,6 +397,54 @@ function readShape(item: Input, at: string, issues: Issues, required: boolean): 
   return READERS[form](item[form], join(at, form), issues);
 }
 
+function readWords(value: unknown, at: string, issues: Issues): string | undefined {
+  if (typeof value === "string" && value.trim() !== "" && [...value].length <= MAX_TEXT_LENGTH) {
+    return value;
+  }
+  issues.add(at, `pass from 1 to ${MAX_TEXT_LENGTH} characters, not only spaces`);
+  return undefined;
+}
+
+function placeAt(item: Input, key: "x" | "y", at: string, issues: Issues): number | undefined {
+  const value = numberAt(item, key, at, issues);
+  if (value === undefined || Math.abs(value) <= MAX_TEXT_PLACE) return value;
+  issues.add(join(at, key), `pass a number from -${MAX_TEXT_PLACE} to ${MAX_TEXT_PLACE}`);
+  return undefined;
+}
+
+function readText(value: unknown, at: string, issues: Issues) {
+  const item = toObject(value, at, issues);
+  if (!item) return undefined;
+  onlyKeys(item, ["value", "x", "y", "size", "family"], at, issues);
+  const words = readWords(item.value, join(at, "value"), issues);
+  const x = placeAt(item, "x", at, issues);
+  const y = placeAt(item, "y", at, issues);
+  const size = item.size === undefined ? 20 : numberAt(item, "size", at, issues, "positive");
+  if (size !== undefined && size > MAX_TEXT_SIZE) {
+    issues.add(join(at, "size"), `pass at most ${MAX_TEXT_SIZE}`);
+  }
+  const family = item.family ?? "sans-serif";
+  if (!isTextFamily(family)) {
+    issues.add(join(at, "family"), `pass one of ${TEXT_FAMILIES.join(", ")}`);
+    return undefined;
+  }
+  if (words === undefined || x === undefined || y === undefined) return undefined;
+  if (size === undefined || size > MAX_TEXT_SIZE) return undefined;
+  const text = { value: words, size, family };
+  return { d: textBox(text), text, transform: [1, 0, 0, 1, x, y] as const };
+}
+
+function readForm(item: Input, at: string, issues: Issues) {
+  if (item.text === undefined) {
+    const d = readShape(item, at, issues, true);
+    return d === undefined ? undefined : { d };
+  }
+  const other = FORMS.find((form) => item[form] !== undefined);
+  if (other === undefined) return readText(item.text, join(at, "text"), issues);
+  issues.add(at, `give one shape, not ${other} and text`);
+  return undefined;
+}
+
 function readStyle(item: Input, at: string, issues: Issues): PathStyle | undefined {
   if (item.style === undefined) return undefined;
   return toObject(item.style, join(at, "style"), issues) as PathStyle | undefined;
@@ -433,7 +518,7 @@ interface Plan {
   readonly removed: readonly string[];
 }
 
-const ADD_KEYS = ["id", ...FORMS, "style", "groups", "above", "below"];
+const ADD_KEYS = ["id", ...FORMS, "text", "style", "groups", "above", "below"];
 const CHANGE_KEYS = [
   "id",
   ...FORMS,
@@ -455,6 +540,23 @@ function defaultStyle(drawing: Drawing): PathStyle {
     lineCap: "round",
     lineJoin: "round",
   };
+}
+
+function addedStyle(
+  drawing: Drawing,
+  given: PathStyle | undefined,
+  isText: boolean,
+  at: string,
+  issues: Issues,
+): PathStyle {
+  if (isText) {
+    if (given?.strokeStyle !== undefined) {
+      issues.add(join(at, "style.strokeStyle"), "a text has no line; give its color as fillStyle");
+    }
+    return { fillStyle: drawing.color, ...given };
+  }
+  const fillOnly = given?.fillStyle !== undefined && given.strokeStyle === undefined;
+  return fillOnly ? given : { ...defaultStyle(drawing), ...given };
 }
 
 function planAdd(
@@ -485,15 +587,14 @@ function planAdd(
     } else {
       id = item.id;
     }
-    const d = readShape(item, at, issues, true);
+    const form = readForm(item, at, issues);
     const given = readStyle(item, at, issues);
-    const fillOnly = given?.fillStyle !== undefined && given.strokeStyle === undefined;
-    const style = fillOnly ? given : { ...defaultStyle(drawing), ...given };
+    const style = addedStyle(drawing, given, item.text !== undefined, at, issues);
     const groups = readGroupStrings(item, at, issues);
     for (const group of groups ?? []) groupIds.add(group);
     const z = readStack(item, at, issues, placed);
-    if (id === undefined || d === undefined) return;
-    updates.push({ id, d, style, ...(groups && { groups }), ...(z && { z }) });
+    if (id === undefined || form === undefined) return;
+    updates.push({ id, ...form, style, ...(groups && { groups }), ...(z && { z }) });
     origins.push(at);
     placed.add(id);
     ids.push(id);
@@ -619,7 +720,7 @@ function wasWritten(before: ReadonlyMap<string, ShapeData>, drawing: Drawing): b
 export const editShapes: DrawingTool = {
   name: "path2draw_edit_shapes",
   description:
-    "Draws, changes and removes shapes in one call: draw a figure from a few shapes, or move or recolor many at once. All of it is checked first, and if anything is wrong nothing changes and the error says which item. Read the drawing first to know the ids and where things are. The call can be taken back with the undo tool.",
+    "Draws, changes and removes shapes in one call: draw a figure from a few shapes, label it with text, or move or recolor many at once. All of it is checked first, and if anything is wrong nothing changes and the error says which item. Read the drawing first to know the ids and where things are. The call can be taken back with the undo tool.",
   inputSchema: INPUT_SCHEMA,
   outputSchema: OUTPUT_SCHEMA,
   annotations: { readOnlyHint: false },
