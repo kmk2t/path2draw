@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { placeBar } from "./bar-place.ts";
+import type { Edges } from "./clear-room.ts";
+
+const edges = (left: number, top: number, right: number, bottom: number): Edges => ({
+  left,
+  top,
+  right,
+  bottom,
+});
+
+describe("placeBar", () => {
+  const room = edges(8, 60, 382, 700);
+  const bar = { width: 200, height: 50 };
+
+  it("is 22px above the shapes, at their middle", () => {
+    expect(placeBar(edges(100, 300, 300, 400), bar, room)).toEqual({ left: 100, top: 228 });
+    expect(placeBar(edges(100, 132, 300, 232), bar, room).top).toBe(60);
+  });
+
+  it("is 22px below them when there is no room above", () => {
+    expect(placeBar(edges(100, 131, 300, 231), bar, room)).toEqual({ left: 100, top: 253 });
+    expect(placeBar(edges(100, 80, 300, 628), bar, room).top).toBe(650);
+  });
+
+  it("is in large shapes, near their lower edge, when there is no room above or below", () => {
+    expect(placeBar(edges(20, 80, 370, 690), bar, room)).toEqual({ left: 95, top: 618 });
+  });
+
+  it("is at the bottom of the room when the shapes go on beyond it", () => {
+    expect(placeBar(edges(-500, -500, 900, 1500), bar, room)).toEqual({ left: 100, top: 650 });
+  });
+
+  it("is not on the upper corners of shapes that are too low to hold it", () => {
+    const low = edges(8, 0, 382, 150);
+    expect(placeBar(edges(100, 60, 300, 140), bar, low).top).toBe(100);
+  });
+
+  it("stays in the room at its left and right sides", () => {
+    expect(placeBar(edges(10, 300, 40, 400), bar, room).left).toBe(8);
+    expect(placeBar(edges(350, 300, 380, 400), bar, room).left).toBe(182);
+  });
+
+  it("stays in the room for shapes out of sight", () => {
+    expect(placeBar(edges(100, -400, 300, -300), bar, room)).toEqual({ left: 100, top: 650 });
+    expect(placeBar(edges(100, 900, 300, 1000), bar, room)).toEqual({ left: 100, top: 650 });
+    expect(placeBar(edges(-900, 300, -700, 400), bar, room)).toEqual({ left: 8, top: 228 });
+    expect(placeBar(edges(900, 300, 1100, 400), bar, room)).toEqual({ left: 182, top: 228 });
+  });
+
+  it("is at the bottom in the middle for shapes with no box", () => {
+    expect(placeBar(undefined, bar, room)).toEqual({ left: 95, top: 650 });
+  });
+
+  it("starts at the left and the top of a room that is smaller than the bar", () => {
+    expect(placeBar(edges(0, 0, 90, 90), bar, edges(8, 8, 90, 40))).toEqual({ left: 8, top: 8 });
+  });
+});

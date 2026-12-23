@@ -1797,9 +1797,14 @@ export interface Labels {
    * voice control finds the button by the word on it.
    */
   readonly paintCaption: string;
+  /**
+   * The button under the colors and the widths, while something is selected, that goes on to the
+   * details of the selected shapes in the list of shapes.
+   */
+  readonly moreStyles: string;
   /** The name of the toggle between line color and fill color in the palette. */
   readonly paintTarget: string;
-  /** The name of the group of color swatches (the legend of the palette). */
+  /** The name of the group of color swatches (the legend of the palette), and of the button beside the selected shapes that opens them. */
   readonly colors: string;
   /** The name of the group of width swatches (the legend of the widths). */
   readonly widths: string;
@@ -1882,7 +1887,7 @@ export interface Labels {
   readonly expand: string;
   /** The name of the button on the open row of a group in the list of shapes, which hides the shapes in it. */
   readonly collapse: string;
-  /** The name of the group of buttons under the canvas that act on the selected shapes. */
+  /** The name of the group of buttons beside the selected shapes that act on them. */
   readonly selectionActions: string;
   /** What the list of shapes shows while there is no shape. */
   readonly noShapes: string;
@@ -2182,8 +2187,11 @@ export interface ExportedFile {
  * Selection. The select tool and the list of shapes select one shape or several (see
  * {@link ToolName}). What the toolbar (color, fill, width) and the keys do to the selected shape,
  * they do to every selected shape, as one step of Undo. While something is selected with `select`,
- * `move` or `edit`, a bar at the bottom of the canvas (at the top when the selection is in its way)
- * has buttons for it. Select more, which `edit` does not have, stays pressed: while it is on, a
+ * `move` or `edit`, a bar beside it (above it, or where there is room)
+ * has buttons for it. Color, which is there unless only images are selected, opens the panel of the
+ * colors and the widths next to the bar, at the fill of a shape that has one and at the line of
+ * one that has none; the panel ends with a button that goes on to the details of the shape (with
+ * `paintPopover: false` or `colors: false` there is no Color in the bar). Select more, which `edit` does not have, stays pressed: while it is on, a
  * press adds a shape to the selection or takes it out, as with Shift, a press on a blank place
  * keeps the selection, and a drag from there adds the shapes it touches. It goes off when nothing
  * is selected, with another tool, and when the points of a shape show. Group, with two or more
@@ -2777,7 +2785,10 @@ export interface DrawingApp {
  *   ▾ on Escape).
  * - The button of the colors and the widths is named "Color and width" (`aria-haspopup="dialog"`,
  *   `aria-expanded`); its panel is a popover with `role="dialog"` and the same name, and the focus
- *   goes to the color that is picked when it opens. Inside, a radio group ("Line or fill")
+ *   goes to the color that is picked when it opens. Color beside the selected shapes opens the same
+ *   panel, and Escape gives the focus back to the button that opened it. Its last button, "Opacity,
+ *   dashes and more", moves the focus to the details in the list of shapes, and Escape there goes
+ *   back. Inside, a radio group ("Line or fill")
  *   switches between line color and fill color. The Save button (`aria-haspopup="menu"`) opens
  *   a popover with `role="menu"` of two `menuitem`s, and the zoom button (`aria-expanded`), named
  *   "Zoom 125%" with the zoom it shows, a popover with the zoom buttons. Escape in a panel or a menu closes only that,

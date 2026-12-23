@@ -1,3 +1,4 @@
+import type { ShapeData } from "../index.ts";
 import { el } from "./color-control.ts";
 import type { Choice, Editor } from "./editor.ts";
 import type { Part } from "./toolbar.ts";
@@ -20,12 +21,16 @@ export function setSwatch(el: HTMLElement, prop: string, value: string | undefin
   else delete el.dataset.empty;
 }
 
-export function shownStyle({ drawing, color, fill, width }: Editor): {
+export const coloredShape = ({ drawing }: Editor): ShapeData | undefined =>
+  drawing.selection.shapes.find((shape) => !shape.image);
+
+export function shownStyle(editor: Editor): {
   color?: string;
   fill?: string;
   width?: number;
 } {
-  const [selected] = drawing.selection.shapes;
+  const { drawing, color, fill, width } = editor;
+  const selected = coloredShape(editor) ?? drawing.selection.shapes[0];
   if (selected?.text) return { color: selected.style.fillStyle, fill: selected.style.fillStyle };
   const style = selected
     ? selected.style

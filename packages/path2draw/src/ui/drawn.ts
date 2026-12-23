@@ -40,6 +40,9 @@ export function inkBox(shapes: readonly ShapeData[]): Box | null {
   return { x, y, width: right - x, height: bottom - y };
 }
 
+export const boxWithoutSharpCorners = (shapes: readonly ShapeData[]): Box | null =>
+  inkBox(shapes.map((shape) => ({ ...shape, style: { ...shape.style, lineJoin: "round" } })));
+
 /** A shape as the canvas shows it: its path data with its transform applied (2 decimals) */
 export function drawnPathData(shape: ShapeData): string | undefined {
   return shapeGeometry(shapeFromData(shape))?.d;

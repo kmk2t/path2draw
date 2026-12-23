@@ -33,6 +33,13 @@ function positionPopup(trigger: HTMLButtonElement, panel: HTMLElement): void {
   panel.style.left = `${Math.max(0, Math.min(at.left, innerWidth - size.width))}px`;
 }
 
+export interface Popup {
+  addTrigger(button: HTMLButtonElement): void;
+  opener(): HTMLButtonElement;
+}
+
+export const isShown = (element: HTMLElement): boolean => element.getClientRects().length > 0;
+
 /**
  * Makes the button open and close the panel, a popover that closes on a press outside and on
  * Escape: with `commandfor` where the browser has it, with a click otherwise (and a fallback when
@@ -46,19 +53,24 @@ export function bindPopup(
   panel: HTMLElement,
   id: string,
   onOpen?: () => void,
-): void {
+): Popup {
   panel.id = id;
   panel.setAttribute("popover", "auto");
-  trigger.setAttribute("aria-expanded", "false");
+  let opener = trigger;
+  const triggers: HTMLButtonElement[] = [];
+  const showExpanded = (open: boolean) => {
+    for (const button of triggers) {
+      button.setAttribute("aria-expanded", String(open && button === opener));
+    }
+  };
+  let toggle: () => void;
   if (canPopover()) {
-    trigger.setAttribute("commandfor", id);
-    trigger.setAttribute("command", "toggle-popover");
-    if (!canInvoke()) trigger.addEventListener("click", () => panel.togglePopover());
+    toggle = () => panel.togglePopover();
     panel.addEventListener("toggle", (event) => {
       const open = (event as ToggleEvent).newState === "open";
-      trigger.setAttribute("aria-expanded", String(open));
+      showExpanded(open);
       if (!open) return;
-      if (!canAnchor()) positionPopup(trigger, panel);
+      if (!canAnchor() || !canInvoke()) positionPopup(opener, panel);
       onOpen?.();
     });
   } else {
@@ -66,13 +78,13 @@ export function bindPopup(
     const doc = panel.ownerDocument;
     const onPointerDown = (event: Event) => {
       const path = event.composedPath();
-      if (!path.includes(panel) && !path.includes(trigger)) close();
+      if (!path.includes(panel) && !path.includes(opener)) close();
     };
     const close = () => {
       if (!panel.hasAttribute("data-p2d-open")) return;
       panel.hidden = true;
       panel.removeAttribute("data-p2d-open");
-      trigger.setAttribute("aria-expanded", "false");
+      showExpanded(false);
       doc.removeEventListener("pointerdown", onPointerDown, true);
       if (activeFallbackClose === close) activeFallbackClose = undefined;
     };
@@ -82,23 +94,35 @@ export function bindPopup(
       activeFallbackClose = close;
       panel.hidden = false;
       panel.setAttribute("data-p2d-open", "");
-      trigger.setAttribute("aria-expanded", "true");
-      positionPopup(trigger, panel);
+      showExpanded(true);
+      positionPopup(opener, panel);
       doc.addEventListener("pointerdown", onPointerDown, true);
       onOpen?.();
     };
     fallbackClosers.set(panel, close);
-    trigger.addEventListener("click", () => {
-      if (panel.hasAttribute("data-p2d-open")) close();
-      else open();
-    });
+    toggle = () => (panel.hasAttribute("data-p2d-open") ? close() : open());
   }
+  const bind = (button: HTMLButtonElement) => {
+    triggers.push(button);
+    button.setAttribute("aria-expanded", "false");
+    button.addEventListener("click", () => {
+      if (button === opener) return;
+      if (isPopupOpen(panel)) hidePopup(panel);
+      opener = button;
+    });
+    if (canPopover() && canInvoke()) {
+      button.setAttribute("commandfor", id);
+      button.setAttribute("command", "toggle-popover");
+    } else button.addEventListener("click", toggle);
+  };
+  bind(trigger);
   panel.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     event.preventDefault();
     hidePopup(panel);
-    trigger.focus();
+    (isShown(opener) ? opener : trigger).focus();
   });
+  return { addTrigger: bind, opener: () => opener };
 }
 
 /**
