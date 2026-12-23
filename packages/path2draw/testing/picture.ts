@@ -18,7 +18,11 @@ export function picture(
     for (let x = 0; x < width; x++) {
       const color = colorAt(x, y);
       const [r, g, b, alpha = 255] = typeof color === "number" ? [color, color, color] : color;
-      data.set([r, g, b, alpha], (y * width + x) * 4);
+      const i = (y * width + x) * 4;
+      data[i] = r;
+      data[i + 1] = g;
+      data[i + 2] = b;
+      data[i + 3] = alpha;
     }
   }
   return { width, height, data };
