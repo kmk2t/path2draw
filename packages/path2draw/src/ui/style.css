@@ -1640,6 +1640,10 @@
     font-size: 0.75rem;
   }
 
+  .p2d-selection[data-p2d-narrow="icons"] > .p2d-button {
+    font-size: 0;
+  }
+
   @container p2d-app (width >= 640px) {
     .p2d-notice {
       left: var(--_p2d-left-gap, 8px);

@@ -294,9 +294,18 @@ describe("Group and Ungroup in the bar", () => {
     expect(t.stage()).toBe("points");
   });
 
-  it.each(["en", "ja"] as const)("fits in one line on a narrow phone, %s", (lang) => {
+  it.each([
+    ["en", "the font of the tests", "normal"],
+    ["ja", "the font of the tests", "normal"],
+    ["en", "a wider font", "0.12em"],
+    ["en", "a much wider font", "0.5em"],
+    ["ja", "a much wider font", "0.5em"],
+  ] as const)("fits in one line on a narrow phone, %s in %s", (lang, _, letterSpacing) => {
     const t = selectApp([left, right, below], { lang });
     const container = t.root.parentElement as HTMLElement;
+    const wider = document.createElement("style");
+    wider.textContent = `.p2d-selection button { letter-spacing: ${letterSpacing} }`;
+    container.append(wider);
     container.style.width = "320px";
     t.root.style.setProperty("--p2d-target", "44px");
     const bar = t.root.querySelector<HTMLElement>(".p2d-selection") as HTMLElement;
