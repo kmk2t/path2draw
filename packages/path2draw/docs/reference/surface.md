@@ -184,6 +184,7 @@ path2draw/ui:Labels.group property readonly: string
 path2draw/ui:Labels.hide property readonly: string
 path2draw/ui:Labels.history property readonly: string
 path2draw/ui:Labels.image property readonly: string
+path2draw/ui:Labels.imageCount property readonly: string
 path2draw/ui:Labels.imageFailed property readonly: string
 path2draw/ui:Labels.insertImage property readonly: string
 path2draw/ui:Labels.insertImageCaption property readonly: string
@@ -250,6 +251,10 @@ path2draw/ui:Labels.thick property readonly: string
 path2draw/ui:Labels.thin property readonly: string
 path2draw/ui:Labels.tools property readonly: string
 path2draw/ui:Labels.traceColors property readonly: string
+path2draw/ui:Labels.traceCutout property readonly: string
+path2draw/ui:Labels.traceLineart property readonly: string
+path2draw/ui:Labels.traceMethod property readonly: string
+path2draw/ui:Labels.tracePhoto property readonly: string
 path2draw/ui:Labels.undo property readonly: string
 path2draw/ui:Labels.ungroup property readonly: string
 path2draw/ui:Labels.unlock property readonly: string

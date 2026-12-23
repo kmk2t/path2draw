@@ -5,7 +5,7 @@ import {
   type ConvertApp,
   convertApp,
   imageData,
-  shades,
+  inDifferentColors,
   stripesTracer,
   tracer,
 } from "../../testing/convert-mount.ts";
@@ -63,7 +63,7 @@ describe("the place of the panel", () => {
       `holds each method and 16 colors beside the paper, on ${name} (%s)`,
       async (lang) => {
         const { trace } = tracer(({ method }) =>
-          method === "cutout" ? [imageData("cut")] : shades(16),
+          method === "cutout" ? [imageData("cut")] : inDifferentColors(16),
         );
         const mounted = await convertApp({ ...PAPER, lang, trace }, { width, height });
         const { root, canvas, barButton, isReady, pickMethod } = mounted;

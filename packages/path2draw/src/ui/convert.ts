@@ -6,7 +6,7 @@ import { el } from "./color-control.ts";
 import { inkBox } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
 import { focusOnce } from "./focus.ts";
-import { carryOver, findColors, recolor } from "./found-colors.ts";
+import { carryOverToNearest, colorsToShowByArea, recolor } from "./found-colors.ts";
 import { activeElementOf, isShown } from "./popup.ts";
 import { planReplacement, type Replacement } from "./replace-image.ts";
 import { unitsPerPixelOf } from "./shortcuts.ts";
@@ -272,8 +272,8 @@ export function mountConvert(
           return;
         }
         const { naturalWidth: width, naturalHeight: height } = at.picture;
-        const hexes = method === "cutout" ? [] : findColors(drafts, { width, height });
-        changed = carryOver(changed, hexes);
+        const hexes = method === "cutout" ? [] : colorsToShowByArea(drafts, { width, height });
+        changed = carryOverToNearest(changed, hexes);
         at.drafts = drafts;
         preview(at);
         setColors(at, hexes);

@@ -29,8 +29,7 @@ export function stripes(colors: number, detail: number): ShapeDraft[] {
   }));
 }
 
-/** Shapes in as many different colors. */
-export const shades = (count: number): ShapeDraft[] =>
+export const inDifferentColors = (count: number): ShapeDraft[] =>
   Array.from({ length: count }, (_, i) => ({
     d: `M${i * 10} 0H${i * 10 + 10}V100H${i * 10}Z`,
     style: { fillStyle: `#${(i * 12 + 16).toString(16)}4060` },

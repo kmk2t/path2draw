@@ -2644,7 +2644,8 @@ export interface DrawingAppOptions {
    * for the most colors there can be (2 to 16; 6 for line art and 8 for a photo until it is moved),
    * the colors that were found, the one that covers most first, and a slider for the detail. A press
    * on a color changes it in all the shapes that have it, without tracing again. It stays changed at
-   * another detail, and goes back with another method or number of colors. For a cutout, the panel
+   * another detail that finds nearly the same color, and goes back with another method or number
+   * of colors. For a cutout, the panel
    * has only the methods. It opens with the same settings each time.
    *
    * That preview is not in the drawing: `toJSON()`, `onChange`, downloads

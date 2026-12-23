@@ -5,9 +5,9 @@ import { frames } from "../../testing/app-main-mount.ts";
 import {
   convertApp,
   imageData,
+  inDifferentColors,
   rgb,
   STRIPES,
-  shades,
   stripes,
   stripesTracer,
   tracer,
@@ -73,6 +73,14 @@ describe("the methods, with a photo of a drawing in crayons", () => {
     expect(rows()).toEqual([false, false, false]);
     expect(status()).toBe("Images: 2");
     await until(() => colorAt(AT.x + 5, AT.y + 200) === "255,255,255");
+    const isBlueInTheCircle = (across: number) => {
+      const at = [AT.x + across * SHOWN, AT.y + 0.52 * SHOWN] as const;
+      const [red = 0, , blue = 0] = colorAt(...at)
+        .split(",")
+        .map(Number);
+      return blue > red + 60;
+    };
+    await until(() => [0.36, 0.4, 0.44, 0.56, 0.6, 0.64].some(isBlueInTheCircle));
 
     await pickMethod("lineart");
     expect(rows()).toEqual([true, true, true]);
@@ -215,7 +223,7 @@ describe("the colors that were found", () => {
     [16, 16],
     [17, 0],
   ])("of %i colors show %i", async (count, shown) => {
-    const { trace } = tracer(() => shades(count));
+    const { trace } = tracer(() => inDifferentColors(count));
     const { open, swatches, panel, convert, drawing } = await convertApp({ trace });
     await open();
     expect(swatches()).toHaveLength(shown);
@@ -238,7 +246,7 @@ describe("the colors that were found", () => {
   });
 
   it("scroll in their row alone, to the one with the focus", async () => {
-    const { trace } = tracer(() => shades(16));
+    const { trace } = tracer(() => inDifferentColors(16));
     const { open, swatches, panel, colors } = await convertApp(
       { trace },
       { width: 320, height: 640 },

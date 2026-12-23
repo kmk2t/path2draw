@@ -44,8 +44,7 @@ function measureInk(
   return ink;
 }
 
-/** The colors of the shapes as `#rrggbb`, the one that covers most first; none when there are too many to show. */
-export function findColors(
+export function colorsToShowByArea(
   drafts: readonly ShapeDraft[],
   size: { readonly width: number; readonly height: number },
 ): string[] {
@@ -105,8 +104,10 @@ const farthestChannel = (a: string, b: string): number => {
   return Math.max(...channels(a).map((value, i) => Math.abs(value - (other[i] as number))));
 };
 
-/** The changed colors for the result of another trace, where the same color can be a little different. */
-export function carryOver(changed: ChangedColors, found: readonly string[]): Map<string, string> {
+export function carryOverToNearest(
+  changed: ChangedColors,
+  found: readonly string[],
+): Map<string, string> {
   const carried = new Map<string, string>();
   for (const [from, to] of changed) {
     const [nearest] = found
