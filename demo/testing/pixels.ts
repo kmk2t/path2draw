@@ -60,6 +60,7 @@ export async function compare(
 ): Promise<{ ratio: number; message: string }> {
   const d = diffRaw(a, b);
   let note = "";
+  console.log(`COMPARED ${name} ${(d.ratio * 100).toFixed(2)}`);
   if (d.ratio >= limit) {
     const { canvas, ctx } = newCanvas(a.width, a.height);
     const img = ctx.createImageData(a.width, a.height);
