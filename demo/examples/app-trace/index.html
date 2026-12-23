@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Convert an image to shapes · path2draw examples</title>
+    <meta
+      name="description"
+      content="Select an image in the drawing app of path2draw/ui, choose the colors and the detail while you see the result, and convert it to shapes."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Convert an image to shapes</h1>
+        <p class="lead">
+          Press <b>To shapes</b> beside the photo, choose how many colors and how much detail, and press
+          <b>Convert</b>. The shapes are one group that you can move, recolor and take apart. Insert a photo of your
+          own drawing to try it with that.
+        </p>
+        <p class="meta">
+          <code>path2draw/ui</code>
+          <code>path2draw/trace</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/app-trace">Source</a>
+        </p>
+      </header>
+      <main>
+        <div id="app" class="app"></div>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

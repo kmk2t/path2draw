@@ -6,6 +6,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Convert an image to shapes in the app
+
+- `path2draw/ui`: with `trace: traceImage`, one selected image has a **Convert to shapes** button in the bar beside it. A panel in the place of the tools has a slider for the number of colors and one for the detail, and shows the result in the place of the image. **Convert** replaces the image with the shapes, as one group and one step of Undo; **Cancel** changes nothing. Without `trace`, nothing changes and the app does not load the tracing.
+- `Labels` has ten new texts for it (`convertToShapes`, `convertToShapesCaption`, `convert`, `traceColors`, `blackAndWhite`, `colorCount`, `detail`, `converting`, `shapeCount` and `onlyBackground`).
+
 ## [0.0.13] - 2026-12-23
 
 ### Text from an agent

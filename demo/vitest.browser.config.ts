@@ -18,6 +18,7 @@ const webkitAndFirefox = testsOf([
   "app-inspector",
   "app-keys",
   "app-zoom",
+  "app-trace",
   "room",
 ]);
 const webkitOnly = testsOf([

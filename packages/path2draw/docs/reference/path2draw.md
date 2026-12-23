@@ -304,7 +304,7 @@ from [`shapeTool`](#shapetool), a polyline, or a Bézier curve you added):
 function imageShape(source: Blob | CanvasImageSource, drawing: Drawing): Promise<ShapeDraft>;
 ```
 
-**Examples:** [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts))
+**Examples:** [app-trace](https://kmk2t.github.io/path2draw/examples/app-trace/) ([source](../../../../demo/examples/app-trace/main.ts)), [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts))
 
 Makes an image shape ([`ShapeImage`](#shapeimage)) of a picture, to add to a drawing: as large as fits
 in the drawing, in the middle of it, with its box as `d`.

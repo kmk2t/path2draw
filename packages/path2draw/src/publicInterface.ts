@@ -1828,6 +1828,26 @@ export interface Labels {
   readonly insertImageCaption: string;
   /** What the notice under the canvas says when a picture could not be put in (a file that is not a picture, or one the browser cannot decode). */
   readonly imageFailed: string;
+  /** The name of the button beside a selected image that opens the panel to convert it into shapes, and the title of the panel. The button is there with `trace`. */
+  readonly convertToShapes: string;
+  /** The short word on that button. A word that is not in `convertToShapes` gives way to `convertToShapes`. */
+  readonly convertToShapesCaption: string;
+  /** The name of the button of the panel that puts the shapes in the place of the image. */
+  readonly convert: string;
+  /** The name of the slider for how many colors the shapes have. */
+  readonly traceColors: string;
+  /** What that slider says at 2 colors. */
+  readonly blackAndWhite: string;
+  /** What that slider says at 3 colors and more. `{count}` is how many there are. */
+  readonly colorCount: string;
+  /** The name of the slider for how fine the shapes follow the image. */
+  readonly detail: string;
+  /** What the panel says while the shapes are being made. */
+  readonly converting: string;
+  /** What the panel says once they are made. `{count}` is how many there are. */
+  readonly shapeCount: string;
+  /** What the panel says when the image gives no shape. */
+  readonly onlyBackground: string;
   /** The name of the group of download buttons. */
   readonly download: string;
   /** The short word on the Save button. A word that is not in `download` gives way to `download`. */
@@ -2540,6 +2560,35 @@ export interface DrawingAppOptions {
    */
   insertImage?: boolean;
   /**
+   * Converting an image of the drawing into shapes: pass {@link traceImage} of `path2draw/trace`,
+   * or a function of your own that takes the same and gives the same. Without it (the default),
+   * the app has no way to convert an image, and your page does not load the tracing.
+   *
+   * ```ts
+   * import { traceImage } from "path2draw/trace";
+   * import { mountDrawingApp } from "path2draw/ui";
+   *
+   * mountDrawingApp(element, { trace: traceImage });
+   * ```
+   *
+   * @remarks
+   * While one image alone is selected, however it came into the drawing, the bar beside it has a
+   * **Convert to shapes** button. It opens a panel in the place of the tools, with a slider for the
+   * number of colors (2, black and white, to 16) and one for the detail, and shows the shapes in
+   * the place of the image. That preview is not in the drawing: `toJSON()`, `onChange`, downloads
+   * and the others in a room have the image until **Convert** (or Enter) replaces it with the
+   * shapes, as one step of Undo. They are selected, and take over the place, the size, the turn, the
+   * opacity, the place in the stack and the groups of the image. **Cancel** (or Escape) changes
+   * nothing.
+   *
+   * While the panel is open, only zooming and scrolling work. It closes without converting when the
+   * image is removed, hidden, locked or no longer selected, and when `disabled`, `tool` or
+   * `destroy()` of the app is used. The function gets the image as an `<img>` that has loaded,
+   * `colors`, `detail` from 0 to 1, and a `signal` that stops it when the settings change or the
+   * panel closes. When it gives an empty list or fails, the panel says so and shows the image.
+   */
+  trace?: (image: CanvasImageSource, options?: TraceImageOptions) => Promise<ShapeDraft[]>;
+  /**
    * The keys. True (the default) hears them while the focus is in the app; `"window"` hears them
    * on the whole page, for a page that is only the app, but PageUp, PageDown and Home still
    * scroll the page while the focus is not in the app; false binds none. The list of keys is in
@@ -2818,6 +2867,12 @@ export interface DrawingApp {
  *   button and goes round inside it with Tab, the rest of the app is `inert` (a browser before
  *   Chrome 102, Firefox 112 and Safari 15.5 ignores `inert`), and Escape or the close button gives
  *   the focus back to the button that opened it.
+ * - The panel of Convert to shapes (see `trace`) is a dialog named by its title (`role="dialog"`,
+ *   `aria-modal`). The focus goes to the slider of the colors and round inside the panel with Tab,
+ *   and the bars and the list of shapes are `inert`. The sliders read their values
+ *   (`aria-valuetext`: "Black and white", "5 colors", "50%"), and the number of shapes and what went
+ *   wrong are read aloud (`role="status"`). Enter converts and Escape cancels, also after a press on
+ *   the canvas; the focus then goes to the canvas, or back to the button.
  * - In forced colors (Windows high contrast), the bars and their buttons have borders, the tool that is
  *   picked is filled with `Highlight`,
  *   the color swatches keep their colors, the width samples are drawn, and the color or width that

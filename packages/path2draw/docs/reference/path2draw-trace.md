@@ -31,7 +31,7 @@ import { … } from "path2draw/trace";
 function traceImage(image: CanvasImageSource, options?: TraceImageOptions): Promise<ShapeDraft[]>;
 ```
 
-**Examples:** [trace](https://kmk2t.github.io/path2draw/examples/trace/) ([source](../../../../demo/examples/trace/main.ts))
+**Examples:** [app-trace](https://kmk2t.github.io/path2draw/examples/app-trace/) ([source](../../../../demo/examples/app-trace/main.ts)), [trace](https://kmk2t.github.io/path2draw/examples/trace/) ([source](../../../../demo/examples/trace/main.ts))
 
 Turns a picture into shapes: a drawing on paper (scanned, or photographed with a phone), a logo
 or an icon becomes filled outlines that can be selected, moved, recolored and edited like any

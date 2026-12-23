@@ -110,6 +110,7 @@ path2draw/ui:DrawingAppOptions.storageKey property?: string
 path2draw/ui:DrawingAppOptions.theme property?: "auto" | "light" | "dark"
 path2draw/ui:DrawingAppOptions.tool property?: ToolName | (string & {})
 path2draw/ui:DrawingAppOptions.tools property?: readonly (ToolName | AppTool)[]
+path2draw/ui:DrawingAppOptions.trace property?: (image: CanvasImageSource, options?: TraceImageOptions) => Promise<ShapeDraft[]>
 path2draw/ui:DrawingAppOptions.undo property?: boolean
 path2draw/ui:DrawingAppOptions.width property?: number
 path2draw/ui:DrawingAppOptions.zoom property?: boolean
@@ -121,6 +122,7 @@ path2draw/ui:Labels interface
 path2draw/ui:Labels.addToSelection property readonly: string
 path2draw/ui:Labels.apply property readonly: string
 path2draw/ui:Labels.black property readonly: string
+path2draw/ui:Labels.blackAndWhite property readonly: string
 path2draw/ui:Labels.blue property readonly: string
 path2draw/ui:Labels.cancel property readonly: string
 path2draw/ui:Labels.capButt property readonly: string
@@ -132,9 +134,14 @@ path2draw/ui:Labels.close property readonly: string
 path2draw/ui:Labels.closePath property readonly: string
 path2draw/ui:Labels.collapse property readonly: string
 path2draw/ui:Labels.colorAlpha property readonly: string
+path2draw/ui:Labels.colorCount property readonly: string
 path2draw/ui:Labels.colorDetails property readonly: string
 path2draw/ui:Labels.colorFormat property readonly: string
 path2draw/ui:Labels.colors property readonly: string
+path2draw/ui:Labels.convert property readonly: string
+path2draw/ui:Labels.convertToShapes property readonly: string
+path2draw/ui:Labels.convertToShapesCaption property readonly: string
+path2draw/ui:Labels.converting property readonly: string
 path2draw/ui:Labels.cornerRadius property readonly: string
 path2draw/ui:Labels.customColor property readonly: string
 path2draw/ui:Labels.customLineWidth property readonly: string
@@ -146,6 +153,7 @@ path2draw/ui:Labels.dashDotted property readonly: string
 path2draw/ui:Labels.dashOffset property readonly: string
 path2draw/ui:Labels.dashSolid property readonly: string
 path2draw/ui:Labels.delete property readonly: string
+path2draw/ui:Labels.detail property readonly: string
 path2draw/ui:Labels.done property readonly: string
 path2draw/ui:Labels.download property readonly: string
 path2draw/ui:Labels.downloadCaption property readonly: string
@@ -199,6 +207,7 @@ path2draw/ui:Labels.needStrokeOrFill property readonly: string
 path2draw/ui:Labels.noShapes property readonly: string
 path2draw/ui:Labels.none property readonly: string
 path2draw/ui:Labels.notAColor property readonly: string
+path2draw/ui:Labels.onlyBackground property readonly: string
 path2draw/ui:Labels.opacity property readonly: string
 path2draw/ui:Labels.openPath property readonly: string
 path2draw/ui:Labels.orange property readonly: string
@@ -221,6 +230,7 @@ path2draw/ui:Labels.select property readonly: string
 path2draw/ui:Labels.selection property readonly: string
 path2draw/ui:Labels.selectionActions property readonly: string
 path2draw/ui:Labels.shape property readonly: string
+path2draw/ui:Labels.shapeCount property readonly: string
 path2draw/ui:Labels.shapeRect property readonly: string
 path2draw/ui:Labels.shapes property readonly: string
 path2draw/ui:Labels.shapesSelected property readonly: string
@@ -232,6 +242,7 @@ path2draw/ui:Labels.textSize property readonly: string
 path2draw/ui:Labels.thick property readonly: string
 path2draw/ui:Labels.thin property readonly: string
 path2draw/ui:Labels.tools property readonly: string
+path2draw/ui:Labels.traceColors property readonly: string
 path2draw/ui:Labels.undo property readonly: string
 path2draw/ui:Labels.ungroup property readonly: string
 path2draw/ui:Labels.unlock property readonly: string
