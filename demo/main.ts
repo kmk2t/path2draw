@@ -1,4 +1,5 @@
 import type { Drawing, DrawingData } from "path2draw";
+import { traceImage } from "path2draw/trace";
 import { mountDrawingApp } from "path2draw/ui";
 import area from "./sample/doodle-area.json";
 import tall from "./sample/doodle-tall.json";
@@ -69,6 +70,7 @@ const { drawing } = mountDrawingApp(app, {
   storageKey: KEY_OF_THE_DEMO_BEFORE_PATH2DRAW_UI,
   shortcuts: "window",
   data: first?.data as DrawingData | undefined,
+  trace: traceImage,
 });
 const canvas = app.querySelector<HTMLCanvasElement>(".p2d-app-canvas");
 if (first && canvas) {

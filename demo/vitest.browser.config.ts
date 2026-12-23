@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 import { pickBrowsers } from "./testing/browsers.ts";
 
 const testsOf = (pages: string[]) => pages.map((page) => `examples/${page}/*.browser.test.ts`);
+const top = "main.browser.test.ts";
 const webkitAndFirefox = testsOf([
   "zoom-and-resize",
   "infinite-canvas",
@@ -59,7 +60,7 @@ const chromium = {
 
 export default defineConfig({
   test: {
-    include: ["examples/**/*.browser.test.ts"],
+    include: [top, "examples/**/*.browser.test.ts"],
     setupFiles: ["./testing/browser-setup.ts"],
     provide: { updateGolden: process.env.UPDATE_GOLDEN === "1" },
     fileParallelism: false,
@@ -73,8 +74,8 @@ export default defineConfig({
         ? [chromium]
         : pickBrowsers([
             chromium,
-            { browser: "webkit", include: [...webkitAndFirefox, ...webkitOnly] },
-            { browser: "firefox", include: webkitAndFirefox },
+            { browser: "webkit", include: [top, ...webkitAndFirefox, ...webkitOnly] },
+            { browser: "firefox", include: [top, ...webkitAndFirefox] },
           ]),
     },
   },
