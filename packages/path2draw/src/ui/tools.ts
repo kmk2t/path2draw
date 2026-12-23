@@ -95,7 +95,8 @@ export function line(options: Partial<ToolDef> = {}): ToolDef {
 }
 
 /**
- * The text: a text field where the canvas is pressed, in the color of the editor.
+ * The text: a text field where the canvas is pressed, in the color of the editor. A drag makes
+ * the text as high as the drag, and a press takes the size that was used last.
  */
 export function text(options: Partial<ToolDef> = {}): ToolDef {
   return {
@@ -105,7 +106,7 @@ export function text(options: Partial<ToolDef> = {}): ToolDef {
     icon: svg("M5 6V4h14v2M12 4v16M9 20h6"),
     label: "text",
     key: "t",
-    make: ({ labels }) => textTool({ label: labels?.text }),
+    make: ({ labels }) => textTool({ label: labels?.text, sizeByDrag: true }),
     ...options,
   };
 }

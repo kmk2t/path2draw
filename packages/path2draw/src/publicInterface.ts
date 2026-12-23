@@ -2067,8 +2067,10 @@ export interface Labels {
  * @remarks
  * - `"pen"`: a freehand line ({@link penTool}).
  * - `"line"`: a line of straight pieces ({@link polylineTool}).
- * - `"text"`: a text where the canvas is pressed ({@link textTool}). While a text is selected, the
- *   details of the shape (under the list of shapes) set its size and its font.
+ * - `"text"`: a text where the canvas is pressed, or as high as a drag ({@link textTool} with
+ *   `sizeByDrag`). A press takes the size that was used last. Two buttons beside the text field make
+ *   the text smaller and larger while it is typed, and so does Size beside the selected texts. The
+ *   details of the shape (under the list of shapes) set its size as a number, and its font.
  * - `"rect"`, `"roundRect"` and `"ellipse"`: the three shapes of {@link shapeTool}.
  * - `"eraser"` and `"partEraser"`: {@link eraserTool} without and with `part: true`.
  * - `"select"`: {@link moveTool} and {@link editTool} in one tool. A press selects a whole shape, a

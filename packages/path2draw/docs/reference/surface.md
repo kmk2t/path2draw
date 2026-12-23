@@ -190,6 +190,7 @@ path2draw/ui:Labels.invalidPath property readonly: string
 path2draw/ui:Labels.joinBevel property readonly: string
 path2draw/ui:Labels.joinMiter property readonly: string
 path2draw/ui:Labels.joinRound property readonly: string
+path2draw/ui:Labels.largerText property readonly: string
 path2draw/ui:Labels.layers property readonly: string
 path2draw/ui:Labels.line property readonly: string
 path2draw/ui:Labels.lineCap property readonly: string
@@ -236,6 +237,7 @@ path2draw/ui:Labels.shapes property readonly: string
 path2draw/ui:Labels.shapesSelected property readonly: string
 path2draw/ui:Labels.show property readonly: string
 path2draw/ui:Labels.showAllPoints property readonly: string
+path2draw/ui:Labels.smallerText property readonly: string
 path2draw/ui:Labels.styleDetails property readonly: string
 path2draw/ui:Labels.text property readonly: string
 path2draw/ui:Labels.textSize property readonly: string
@@ -449,6 +451,7 @@ path2draw:TextToolOptions.family property?: "sans-serif" | "serif" | "monospace"
 path2draw:TextToolOptions.fillStyle property?: string
 path2draw:TextToolOptions.label property?: string
 path2draw:TextToolOptions.size property?: number
+path2draw:TextToolOptions.sizeByDrag property?: boolean
 path2draw:ToBlobOptions interface
 path2draw:ToBlobOptions.beforeDraw method?
 path2draw:ToBlobOptions.beforeDraw() returns: void

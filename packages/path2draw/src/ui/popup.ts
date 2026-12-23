@@ -26,9 +26,11 @@ export function isPopupOpen(panel: HTMLElement): boolean {
 }
 
 function positionPopup(trigger: HTMLButtonElement, panel: HTMLElement): void {
+  const prefersAbove = panel.dataset.p2dSide === "above";
   const at = trigger.getBoundingClientRect();
   const size = panel.getBoundingClientRect();
-  const below = at.bottom + size.height <= innerHeight;
+  const fitsAbove = at.top - size.height >= 0;
+  const below = at.bottom + size.height <= innerHeight && !(prefersAbove && fitsAbove);
   panel.style.top = `${Math.max(0, below ? at.bottom : at.top - size.height)}px`;
   panel.style.left = `${Math.max(0, Math.min(at.left, innerWidth - size.width))}px`;
 }

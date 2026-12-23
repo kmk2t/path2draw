@@ -43,6 +43,7 @@ import { mountSelectionBar, type SelectionBar } from "./selection-bar.ts";
 import { bindShortcuts, takesText } from "./shortcuts.ts";
 import css from "./style.css?inline";
 import { createSvgIcon } from "./svg.ts";
+import { sizeTextsWhileTyping } from "./text-size.ts";
 import { mountToolbarOfTheApp, type Part } from "./toolbar.ts";
 import {
   DEFAULT_TOOL_NAMES,
@@ -564,6 +565,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         : undefined;
     if (floating) stops.push(floating.destroy);
     const room = () => floating?.room() ?? wholeCanvas(canvas.getBoundingClientRect());
+    stops.push(sizeTextsWhileTyping(stage, canvas, labels, room));
 
     const listen = (target: EventTarget, type: string, listener: (event: Event) => void) => {
       target.addEventListener(type, listener);
