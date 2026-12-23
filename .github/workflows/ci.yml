@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, labeled]
   # Release passes full: true, so the browser jobs run before a tag is made.
   # There is no run by hand, and no run on a push to main.
   workflow_call:
@@ -70,7 +70,7 @@ jobs:
 
   browser-test-changes:
     name: find changed browser tests
-    if: github.event_name == 'pull_request'
+    if: ${{ github.event_name == 'pull_request' && !inputs.full && !contains(github.event.pull_request.labels.*.name, 'release:fix') }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
@@ -94,7 +94,7 @@ jobs:
   browser-demo:
     name: browser tests of the example pages (${{ matrix.browser }})
     needs: browser-test-changes
-    if: ${{ !cancelled() && (inputs.full || needs.browser-test-changes.outputs.has-tests == 'true') }}
+    if: ${{ !cancelled() && (inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix') || needs.browser-test-changes.outputs.has-tests == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -111,13 +111,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: ${{ inputs.full && 1 || 2 }}
+          fetch-depth: ${{ needs.browser-test-changes.outputs.has-tests == 'true' && 2 || 1 }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           check-latest: true
       - name: Select browser tests from the PR merge commit
-        if: ${{ !inputs.full }}
+        if: ${{ needs.browser-test-changes.outputs.has-tests == 'true' }}
         run: node scripts/changed-browser-tests.ts > "$RUNNER_TEMP/browser-tests.json"
       - uses: ./.github/actions/setup-bun
       - uses: ./.github/actions/setup-playwright
@@ -127,7 +127,7 @@ jobs:
         run: bun run --filter path2draw-demo test:pages:ci
         env:
           PATH2DRAW_BROWSERS: ${{ matrix.browser }}
-          PATH2DRAW_BROWSER_TEST_FILES: ${{ !inputs.full && format('{0}/browser-tests.json', runner.temp) || '' }}
+          PATH2DRAW_BROWSER_TEST_FILES: ${{ needs.browser-test-changes.outputs.has-tests == 'true' && format('{0}/browser-tests.json', runner.temp) || '' }}
         timeout-minutes: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
@@ -138,7 +138,7 @@ jobs:
 
   browser-examples:
     name: the examples (${{ matrix.browser }})
-    if: ${{ inputs.full }}
+    if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -176,7 +176,7 @@ jobs:
   browser:
     name: browser tests (Chromium, WebKit, Firefox)
     needs: [browser-demo, browser-examples]
-    if: ${{ !cancelled() && inputs.full }}
+    if: ${{ !cancelled() && (inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -191,7 +191,7 @@ jobs:
 
   demo-shots:
     name: demo pictures (Chromium)
-    if: ${{ inputs.full }}
+    if: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

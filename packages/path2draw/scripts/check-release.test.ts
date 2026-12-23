@@ -11,11 +11,14 @@ type Input = {
   packageJsons: Record<string, string>;
   install: string;
   changelog: string;
+  contributing: string;
 };
 
 const PIN = "@0123456789abcdef0123456789abcdef01234567";
-const CHANGED_OR_FULL =
-  "!cancelled() && (inputs.full || needs.browser-test-changes.outputs.has-tests == 'true')";
+const RELEASE_FIX = "contains(github.event.pull_request.labels.*.name, 'release:fix')";
+const FULL = `inputs.full || ${RELEASE_FIX}`;
+const CHANGES_ONLY = `github.event_name == 'pull_request' && !inputs.full && !${RELEASE_FIX}`;
+const CHANGED_OR_FULL = `!cancelled() && (${FULL} || needs.browser-test-changes.outputs.has-tests == 'true')`;
 
 const NEXT_TAG = `set -euo pipefail
 gh api tags > "$RUNNER_TEMP/tags.txt"
@@ -82,7 +85,7 @@ ${NEXT_TAG.replace(/^/gm, "          ")}
 const CI = `name: CI
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, labeled]
   workflow_call:
     inputs:
       full:
@@ -97,17 +100,20 @@ jobs:
       contents: read
       pull-requests: read
     runs-on: ubuntu-latest
+  browser-test-changes:
+    if: \${{ ${CHANGES_ONLY} }}
+    runs-on: ubuntu-latest
   browser-demo:
     if: \${{ ${CHANGED_OR_FULL} }}
     runs-on: ubuntu-latest
   browser-examples:
-    if: \${{ inputs.full }}
+    if: \${{ ${FULL} }}
     runs-on: ubuntu-latest
   browser:
-    if: \${{ !cancelled() && inputs.full }}
+    if: \${{ !cancelled() && (${FULL}) }}
     runs-on: ubuntu-latest
   demo-shots:
-    if: \${{ inputs.full }}
+    if: \${{ ${FULL} }}
     runs-on: ubuntu-latest
 `;
 
@@ -134,6 +140,23 @@ jobs:
       pull-requests: write
     steps:
       - run: gh api --method POST "repos/$REPO/issues/$NUMBER/labels" -f "labels[]=$name"
+`;
+
+const CONTRIBUTING = `# Contributing
+
+## Development
+
+See the section CI (the label \`release:fix\` is there).
+
+## CI
+
+The label \`release:fix\` runs the full CI on a pull request.
+
+### Details
+
+More about the full CI.
+
+## Layout
 `;
 
 const PUBLISH_STEP = '      - run: npm publish "$RUNNER_TEMP/tarball/path2draw-$VERSION.tgz"\n';
@@ -183,12 +206,13 @@ function input(): Input {
     install:
       "pnpm add https://github.com/kmk2t/path2draw/releases/download/v0.0.2/path2draw-0.0.2.tgz\n",
     changelog: "## [Unreleased]\n\n## [0.0.2] - 2026-01-02\n\n## [0.0.1] - 2026-01-01\n",
+    contributing: CONTRIBUTING,
   };
 }
 
 /** The problems after `field` of the input has `from` changed to `to`. */
 function problemsWith(
-  field: "release" | "publish" | "ci" | "labels" | "install",
+  field: "release" | "publish" | "ci" | "labels" | "install" | "contributing",
   from: string,
   to: string,
 ) {
@@ -335,28 +359,64 @@ describe("the release workflow (release.yml)", () => {
 });
 
 describe("the CI workflow (ci.yml)", () => {
-  it("runs on pull request changes and cannot be run by hand", () => {
-    expect(problemsWith("ci", "reopened]", "reopened, labeled]")).toEqual([
-      "ci.yml: a pull request does not run it on open, synchronize and reopen only",
+  it("runs on pull request changes and labels and cannot be run by hand", () => {
+    expect(problemsWith("ci", ", labeled]", "]")).toEqual([
+      "ci.yml: a pull request does not run it again when it gets a label (release:fix)",
     ]);
     expect(
       problemsWith("ci", "  workflow_call:\n", "  workflow_dispatch:\n  workflow_call:\n"),
     ).toEqual(["ci.yml: can be run by hand"]);
   });
 
-  it("runs example page tests with full: true or when browser tests changed", () => {
+  it("selects changed browser tests only on pull requests outside the full CI", () => {
+    expect(
+      problemsWith("ci", CHANGES_ONLY, `github.event_name == 'pull_request' && !inputs.full`),
+    ).toEqual(["ci.yml: the job browser-test-changes does not skip full CI"]);
+  });
+
+  it("runs example page tests with full: true, release:fix or changed browser tests", () => {
     expect(problemsWith("ci", CHANGED_OR_FULL, "inputs.full")).toEqual([
-      "ci.yml: the job browser-demo does not run only with full or changed browser tests",
+      "ci.yml: the job browser-demo does not run only with full, release:fix or changed browser tests",
     ]);
   });
 
-  it("keeps the full browser checks and pictures on Release", () => {
+  it("runs the full browser checks and pictures on Release or with release:fix", () => {
     expect(
-      problemsWith("ci", `  demo-shots:\n    if: \${{ inputs.full }}\n`, "  demo-shots:\n"),
-    ).toEqual(["ci.yml: the job demo-shots does not run only with full"]);
-    expect(problemsWith("ci", "!cancelled() && inputs.full }}", "inputs.full }}")).toEqual([
-      "ci.yml: the job browser does not run only with full",
+      problemsWith("ci", `  demo-shots:\n    if: \${{ ${FULL} }}\n`, "  demo-shots:\n"),
+    ).toEqual(["ci.yml: the job demo-shots does not run only with full or the label release:fix"]);
+    expect(problemsWith("ci", `!cancelled() && (${FULL}) }}`, `${FULL} }}`)).toEqual([
+      "ci.yml: the job browser does not run only with full or the label release:fix",
     ]);
+  });
+});
+
+describe("the label of the full CI in CONTRIBUTING.md", () => {
+  it("is named in the section CI, and a mention in another section does not count", () => {
+    expect(problemsWith("contributing", "The label `release:fix` runs", "The label runs")).toEqual([
+      'CONTRIBUTING.md: the section "CI" does not name the label `release:fix` of ci.yml',
+    ]);
+  });
+
+  it("needs the section CI", () => {
+    expect(problemsWith("contributing", "## CI\n", "## Continuous integration\n")).toEqual([
+      'CONTRIBUTING.md: has no section "CI" (## CI)',
+    ]);
+  });
+
+  it("is checked by the name that ci.yml has now, so a rename of the label in ci.yml alone fails", () => {
+    const changed = input();
+    changed.ci = changed.ci.replaceAll("release:fix", "release:repair");
+    expect(checkRelease(changed)).toContain(
+      'CONTRIBUTING.md: the section "CI" does not name the label `release:repair` of ci.yml',
+    );
+  });
+
+  it("needs a label in the conditions of ci.yml", () => {
+    const changed = input();
+    changed.ci = changed.ci.replaceAll(RELEASE_FIX, "false");
+    expect(checkRelease(changed)).toContain(
+      "ci.yml: no label that runs the full CI is found in the conditions of the jobs",
+    );
   });
 });
 
