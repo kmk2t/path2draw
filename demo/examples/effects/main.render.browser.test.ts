@@ -1,11 +1,11 @@
-import { type DrawingData, shapeAt } from "path2draw";
+import { type DrawingData, type PathStyle, shapeAt } from "path2draw";
 import { describe, expect, inject, it } from "vitest";
 import { server } from "vitest/browser";
 import { drawScene, GOLDEN_RATIO_LIMIT } from "../../testing/color-and-width-fixtures.ts";
 import { effects, shadowOfWords } from "../../testing/effects-fixtures.ts";
 import { stubEncoder } from "../../testing/encoder.ts";
 import { compare, loadRaster, newCanvas, svgRaster, writePng } from "../../testing/pixels.ts";
-import type { Raster } from "../../testing/render/diff.ts";
+import { diffRaw, type Raster } from "../../testing/render/diff.ts";
 
 const goldenUrls = import.meta.glob<string>("../../testing/golden/effects-*.png", {
   query: "?url",
@@ -21,7 +21,8 @@ async function blobRaster(data: DrawingData, scale = 1): Promise<Raster> {
 
 async function expectSame(name: string, a: Raster, b: Raster, limit = GOLDEN_RATIO_LIMIT) {
   const { ratio, message } = await compare(`effects.${name}`, a, b);
-  expect(ratio, message).toBeLessThan(limit);
+  // Soft: one run on CI tells every picture that differs, not only the first
+  expect.soft(ratio, message).toBeLessThan(limit);
 }
 
 describe("each effect looks the same on the canvas, in toBlob and in toSVG (testing/golden; UPDATE_GOLDEN=1 writes the ones that do not match)", () => {
@@ -52,20 +53,38 @@ describe("each effect looks the same on the canvas, in toBlob and in toSVG (test
     await expectSame("svg.words", await svgRaster(svg, 120, 120), await blobRaster(shadowOfWords));
   });
 
-  it("at twice the size, where the shadow and the blur are twice as large", async () => {
-    for (const name of [
-      "blur-and-shadow",
-      "one-shadow-of-a-fill-and-its-line",
-      "all-at-once",
-    ] as const) {
-      const svg = drawScene(effects[name]).drawing.toSVG();
-      await expectSame(
-        `twice.${name}`,
-        await svgRaster(svg, 240, 240),
-        await blobRaster(effects[name], 2),
-        // WebKit makes a filter in the size of the SVG and enlarges it: the edges are softer
-        server.browser === "webkit" ? 0.015 : GOLDEN_RATIO_LIMIT,
-      );
+  describe("at twice the size, where the shadow and the blur are twice as large", () => {
+    const twice = {
+      "blur-and-shadow": GOLDEN_RATIO_LIMIT,
+      // WebKit makes a filter in the size of the SVG and enlarges it, so edges without a blur are softer:
+      // 1.67% of the pixels on Linux (as on CI), 1.06% on macOS
+      "one-shadow-of-a-fill-and-its-line": server.browser === "webkit" ? 0.02 : GOLDEN_RATIO_LIMIT,
+      "all-at-once": GOLDEN_RATIO_LIMIT,
+    };
+    for (const [name, limit] of Object.entries(twice) as [keyof typeof twice, number][]) {
+      const svgWith = (style: PathStyle) => {
+        const { drawing } = drawScene(effects[name]);
+        drawing.update([{ id: "a", style }]);
+        return svgRaster(drawing.toSVG(), 240, 240);
+      };
+
+      it(name, async () => {
+        const drawn = await blobRaster(effects[name], 2);
+        await expectSame(`twice.${name}`, await svgWith({}), drawn, limit);
+      });
+
+      it(`${name}: the limit tells a wrong effect apart`, async () => {
+        const drawn = await blobRaster(effects[name], 2);
+        const wrong: Record<string, PathStyle> = {
+          "no shadow": { shadowColor: undefined },
+          "a shadow 4 units to the side": { shadowOffsetX: 14 },
+          ...(name !== "one-shadow-of-a-fill-and-its-line" && { "no blur": { blur: undefined } }),
+        };
+        for (const [what, style] of Object.entries(wrong)) {
+          const { ratio } = diffRaw(await svgWith(style), drawn);
+          expect.soft(ratio, what).toBeGreaterThan(limit);
+        }
+      });
     }
   });
 });
