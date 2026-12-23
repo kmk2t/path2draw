@@ -1,4 +1,6 @@
 import type { ShapeData, ShapeDraft } from "path2draw";
+import { traceImage } from "path2draw/trace";
+import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { frames } from "../../testing/app-main-mount.ts";
@@ -12,6 +14,7 @@ import {
   stripesTracer,
   tracer,
 } from "../../testing/convert-mount.ts";
+import { drawnOnce } from "../../testing/traced.ts";
 import { axeViolations } from "../../testing/ui.ts";
 import { until } from "../../testing/wait.ts";
 import { photoOfCrayons } from "../trace/samples.ts";
@@ -20,13 +23,26 @@ const CRAYONS = 900;
 const SHOWN = 450;
 const AT = { x: 100, y: 60 };
 
-const photoOfCrayonsInTheApp = () =>
+const tracesOfCrayons = new Map<string, Promise<ShapeDraft[]>>();
+
+const traceCrayonsOnce: typeof traceImage = (image, { signal: _, ...options } = {}) => {
+  const key = JSON.stringify(options);
+  const shapes = tracesOfCrayons.get(key) ?? traceImage(image, options);
+  tracesOfCrayons.set(key, shapes);
+  return shapes;
+};
+
+const photoOfCrayonsInTheApp = (trace: DrawingAppOptions["trace"] = traceCrayonsOnce) =>
   convertApp(
-    { trace: true },
+    { trace },
     {
       image: imageData("picture", {
         d: `M0 0H${SHOWN}V${SHOWN}H0Z`,
-        image: { src: photoOfCrayons().toDataURL("image/png"), width: SHOWN, height: SHOWN },
+        image: {
+          src: drawnOnce(photoOfCrayons).toDataURL("image/png"),
+          width: SHOWN,
+          height: SHOWN,
+        },
         transform: [1, 0, 0, 1, AT.x, AT.y],
       }),
     },
@@ -44,7 +60,7 @@ const isOnTheDesk = ({ x, y }: DOMPoint) => {
 describe("the methods, with a photo of a drawing in crayons", () => {
   it("make line art when nothing is touched, and one Undo brings the image back", async () => {
     const { drawing, open, convert, methodNamed, colors, detail, swatches } =
-      await photoOfCrayonsInTheApp();
+      await photoOfCrayonsInTheApp(true);
     const before = drawing.toJSON();
     await open();
     expect(methodNamed("lineart").checked).toBe(true);
