@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.15] - 2026-12-23
+
 ### Fixed: a saved drawing that cannot be read was lost
 
 - `path2draw/ui`: when the drawing under `storageKey` cannot be read (a newer version saved it, or the text is broken), the app still starts blank, but it no longer writes over the saved drawing or removes it. The version that can read it opens it again. Before, the next change replaced it.
