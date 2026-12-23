@@ -346,6 +346,7 @@ describe("any valid drawing survives the round trip", () => {
   const num = fc.double({ min: -1e6, max: 1e6, noNaN: true });
   const positive = fc.double({ min: 1e-3, max: 1e6, noNaN: true });
   const unit = fc.double({ min: 0, max: 1, noNaN: true });
+  const distance = fc.double({ min: 0, max: 1e6, noNaN: true });
   const text = fc.string({ unit: "binary", maxLength: 20 });
   const style: fc.Arbitrary<Style> = fc.record(
     {
@@ -359,6 +360,11 @@ describe("any valid drawing survives the round trip", () => {
       lineDash: fc.array(fc.double({ min: 0, max: 100, noNaN: true }), { maxLength: 4 }),
       lineDashOffset: num,
       globalAlpha: unit,
+      shadowColor: text,
+      shadowBlur: distance,
+      shadowOffsetX: num,
+      shadowOffsetY: num,
+      blur: distance,
     },
     { requiredKeys: [] },
   );
@@ -536,6 +542,38 @@ describe("an image shape", () => {
   it.each(["png", "jpeg", "webp", "gif"])("takes a data: URL of a %s", (kind) => {
     const src = `data:image/${kind};base64,AAAA`;
     expect(() => sceneFromData(withImage({ image: { ...image, src } }))).not.toThrow();
+  });
+
+  it("keeps its adjusted colors, saved and read again", () => {
+    const colors = { grayscale: 0.5, sepia: 1, brightness: 0, contrast: 3 };
+    const data = withImage({ image: { ...image, ...colors } });
+    expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);
+  });
+
+  it.each([
+    ["grayscale", 1.1],
+    ["grayscale", -0.1],
+    ["sepia", 2],
+    ["sepia", "1"],
+    ["brightness", -1],
+    ["brightness", null],
+    ["contrast", -0.5],
+    ["contrast", Number.POSITIVE_INFINITY],
+  ])("refuses a %s of %j", (key, value) => {
+    expect(issuePaths(withImage({ image: { ...image, [key]: value } }))).toEqual([
+      `shapes.i.image.${key}`,
+    ]);
+  });
+
+  it.each([
+    ["shadowColor", 1],
+    ["shadowBlur", -1],
+    ["shadowOffsetX", "1"],
+    ["shadowOffsetY", Number.NaN],
+    ["blur", -1],
+    ["blur", Number.POSITIVE_INFINITY],
+  ])("refuses a style with a %s of %j", (key, value) => {
+    expect(issuePaths(withImage({ style: { [key]: value } }))).toEqual([`shapes.i.style.${key}`]);
   });
 
   it("is not in schema 1: there image is an unknown property", () => {

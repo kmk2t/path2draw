@@ -238,3 +238,40 @@ describe("drawShapes of an image", () => {
     expect(calls.filter(([name]) => name === "drawImage")).toHaveLength(1);
   });
 });
+
+describe("drawShapes with effects", () => {
+  const shadow = { shadowColor: "#123", shadowBlur: 10, shadowOffsetX: 3, shadowOffsetY: -4 };
+
+  it("gives the canvas the shadow in pixels: the canvas does not zoom a shadow", () => {
+    const at: unknown[] = [];
+    const ctx = {
+      save() {},
+      restore() {},
+      transform() {},
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      closePath() {},
+      getTransform: () => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }),
+      fill() {
+        at.push([this.shadowColor, this.shadowBlur, this.shadowOffsetX, this.shadowOffsetY]);
+      },
+      shadowColor: "",
+      shadowBlur: 0,
+      shadowOffsetX: 0,
+      shadowOffsetY: 0,
+    };
+    const shape = box("a", 0, 0, { style: { fillStyle: "a", ...shadow } });
+    drawShapes(ctx as unknown as CanvasRenderingContext2D, sceneOf(shape));
+    expect(at).toEqual([["#123", 20, 6, -8]]);
+  });
+
+  it("draws a shape outside the view whose shadow reaches into it", () => {
+    const view = { x: 0, y: 0, width: 100, height: 100 };
+    const { ctx, drawn } = recorder();
+    Object.assign(ctx, { getTransform: () => ({ a: 1, d: 1 }) });
+    const style = { fillStyle: "s", shadowColor: "#000", shadowOffsetX: -50 };
+    drawShapes(ctx, sceneOf(box("s", 120, 0, { style }), box("t", 120, 0)), { view });
+    expect(drawn).toEqual(["s"]);
+  });
+});

@@ -23,38 +23,50 @@ Each change of these lists is in the [changelog](../CHANGELOG.md) under **Drawin
 | `image`     | 0.0.12            | `<image>`                               | `insertImage: false`            |
 | `groups`    | 0.0.13            | `<g>` around neighboring shapes         | none                            |
 
-[`ShapeText`](reference/path2draw.md#shapetext) is `value`, `size` and `family` (0.0.11), and [`ShapeImage`](reference/path2draw.md#shapeimage) is `src`, `width` and `height` (0.0.12).
+[`ShapeText`](reference/path2draw.md#shapetext) is `value`, `size` and `family` (0.0.11), and [`ShapeImage`](reference/path2draw.md#shapeimage) is `src`, `width` and `height` (0.0.12) and `grayscale`, `sepia`, `brightness` and `contrast` (after 0.0.18; each a `<feColorMatrix>` in the `<filter>` of the shape).
 
 The options are those of [`DrawingAppOptions`](reference/path2draw-ui.md#drawingappoptions). They stop what a person can do on the screen, not what code can write: `drawing.update`, `data` and a room take every field.
 
 ### Style
 
-[`PathStyle`](reference/path2draw.md#pathstyle), all of it since 0.0.10 or earlier:
+[`PathStyle`](reference/path2draw.md#pathstyle), since 0.0.10 or earlier, and the shadow and the blur after 0.0.18:
 
-| Field            | SVG attribute                               |
-| ---------------- | ------------------------------------------- |
-| `fillStyle`      | `fill` (`fill="none"` on a path without it) |
-| `fillRule`       | `fill-rule`                                 |
-| `strokeStyle`    | `stroke`                                    |
-| `lineWidth`      | `stroke-width`                              |
-| `lineCap`        | `stroke-linecap`                            |
-| `lineJoin`       | `stroke-linejoin`                           |
-| `miterLimit`     | `stroke-miterlimit`                         |
-| `lineDash`       | `stroke-dasharray`                          |
-| `lineDashOffset` | `stroke-dashoffset`                         |
-| `globalAlpha`    | `fill-opacity`, `stroke-opacity`, `opacity` |
+| Field                            | In the SVG                                       |
+| -------------------------------- | ------------------------------------------------ |
+| `fillStyle`                      | `fill` (`fill="none"` on a path without it)      |
+| `fillRule`                       | `fill-rule`                                      |
+| `strokeStyle`                    | `stroke`                                         |
+| `lineWidth`                      | `stroke-width`                                   |
+| `lineCap`                        | `stroke-linecap`                                 |
+| `lineJoin`                       | `stroke-linejoin`                                |
+| `miterLimit`                     | `stroke-miterlimit`                              |
+| `lineDash`                       | `stroke-dasharray`                               |
+| `lineDashOffset`                 | `stroke-dashoffset`                              |
+| `globalAlpha`                    | `fill-opacity`, `stroke-opacity`, `opacity`      |
+| `shadowColor`                    | `<feFlood>` in the `<filter>` of the shape       |
+| `shadowBlur`                     | `<feGaussianBlur>` in the `<filter>`, half of it |
+| `shadowOffsetX`, `shadowOffsetY` | `<feOffset>` in the `<filter>`                   |
+| `blur`                           | `<feGaussianBlur>` in the `<filter>`             |
 
 ### SVG of `toSVG`
 
-| Element   | Attributes                                                                                                                                                                                           | Since             |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| `<svg>`   | `xmlns`, `width`, `height`, `viewBox`                                                                                                                                                                | 0.0.10 or earlier |
-| `<rect>`  | the background: `width`, `height`, `fill`, and `x`, `y` (0.0.11) where it does not start at 0, 0                                                                                                     | 0.0.10 or earlier |
-| `<path>`  | `d`, `transform`, `fill`, `fill-rule`, `fill-opacity`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset`, `stroke-opacity` | 0.0.10 or earlier |
-| `<text>`  | `transform`, `fill`, `fill-opacity`, `font-family`, `font-size`, `xml:space`                                                                                                                         | 0.0.11            |
-| `<tspan>` | `x`, `y`                                                                                                                                                                                             | 0.0.11            |
-| `<image>` | `transform`, `href`, `x`, `y`, `width`, `height`, `preserveAspectRatio`, `opacity`                                                                                                                   | 0.0.12            |
-| `<g>`     | none                                                                                                                                                                                                 | 0.0.13            |
+| Element            | Attributes                                                                                                                                                                                           | Since             |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `<svg>`            | `xmlns`, `width`, `height`, `viewBox`                                                                                                                                                                | 0.0.10 or earlier |
+| `<rect>`           | the background: `width`, `height`, `fill`, and `x`, `y` (0.0.11) where it does not start at 0, 0                                                                                                     | 0.0.10 or earlier |
+| `<path>`           | `d`, `transform`, `fill`, `fill-rule`, `fill-opacity`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset`, `stroke-opacity` | 0.0.10 or earlier |
+| `<text>`           | `transform`, `fill`, `fill-opacity`, `font-family`, `font-size`, `xml:space`                                                                                                                         | 0.0.11            |
+| `<tspan>`          | `x`, `y`                                                                                                                                                                                             | 0.0.11            |
+| `<image>`          | `transform`, `href`, `x`, `y`, `width`, `height`, `preserveAspectRatio`, `opacity`                                                                                                                   | 0.0.12            |
+| `<g>`              | none, or `filter` (after 0.0.18) around a shape with effects                                                                                                                                         | 0.0.13            |
+| `<filter>`         | `id`, `filterUnits`, `x`, `y`, `width`, `height`, `color-interpolation-filters`                                                                                                                      | after 0.0.18      |
+| `<feColorMatrix>`  | `values`                                                                                                                                                                                             | after 0.0.18      |
+| `<feGaussianBlur>` | `stdDeviation`                                                                                                                                                                                       | after 0.0.18      |
+| `<feOffset>`       | `dx`, `dy`, `result`                                                                                                                                                                                 | after 0.0.18      |
+| `<feFlood>`        | `flood-color`                                                                                                                                                                                        | after 0.0.18      |
+| `<feComposite>`    | `in`, `in2`, `operator`, `result`                                                                                                                                                                    | after 0.0.18      |
+
+A shape has a `<filter>`, right before its `<g>`, only when it has a shadow, a blur or adjusted colors. Its `id` is `p2d-` and the id of the shape, and the `<g>` refers to it with `filter="url(#p2d-…)"`. Two drawings in one page can have shapes with the same id: show each SVG as an image (`<img>`) then.
 
 ## Pin the version
 
@@ -93,6 +105,11 @@ export const HANDLED_STYLE = {
   lineDash: "kept",
   lineDashOffset: "kept",
   globalAlpha: "kept",
+  shadowColor: "refused",
+  shadowBlur: "refused",
+  shadowOffsetX: "refused",
+  shadowOffsetY: "refused",
+  blur: "refused",
 } as const satisfies Record<keyof PathStyle, Handling>;
 
 export const HANDLED_TEXT = {
@@ -105,6 +122,10 @@ export const HANDLED_IMAGE = {
   src: "refused",
   width: "refused",
   height: "refused",
+  grayscale: "refused",
+  sepia: "refused",
+  brightness: "refused",
+  contrast: "refused",
 } as const satisfies Record<keyof ShapeImage, Handling>;
 ```
 

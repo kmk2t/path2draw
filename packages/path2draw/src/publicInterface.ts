@@ -168,6 +168,14 @@ export interface ToBlobOptions {
  * @remarks
  * A shape with neither `fillStyle` nor `strokeStyle` draws nothing and cannot be hit.
  *
+ * A shape has one shadow, of all that is drawn of it (the fill, the line, the words or the
+ * picture). The shadow and the blur are in drawing units, whatever the `transform` of the shape: a
+ * shape that is turned or made larger keeps its shadow in the same direction and at the same
+ * distance. A shadow with no `shadowBlur` and no offset is right behind the shape, and is not
+ * drawn. A blurred shape throws a blurred shadow. Neither changes where the shape is hit: it is
+ * hit as it is without them. They are on the canvas, in {@link Drawing.toBlob} and in
+ * {@link Drawing.toSVG} alike.
+ *
  * {@link Drawing.update} and {@link Drawing.preview} take an object literal
  * without this type. Name the type when you keep a style in a variable, because TypeScript widens
  * `lineCap: "round"` to `string`, and those methods reject it: `const style: PathStyle = { lineCap:
@@ -194,6 +202,19 @@ export interface PathStyle {
   lineDashOffset?: number;
   /** Opacity, from 0 to 1. Default 1 */
   globalAlpha?: number;
+  /** The color of the shadow (a CSS color, with its opacity). Without it the shape has no shadow */
+  shadowColor?: string;
+  /** How soft the edge of the shadow is, in drawing units, 0 or more. Default 0, a sharp edge */
+  shadowBlur?: number;
+  /** How far to the right the shadow is, in drawing units; negative for the left. Default 0 */
+  shadowOffsetX?: number;
+  /** How far down the shadow is, in drawing units; negative for up. Default 0 */
+  shadowOffsetY?: number;
+  /**
+   * How soft the shape itself is, in drawing units, 0 or more, as the length of `blur()` in CSS.
+   * Default 0, a sharp shape
+   */
+  blur?: number;
 }
 /**
  * A saved drawing: what {@link Drawing.toJSON} returns, and what the `data` option of {@link draw}
@@ -317,6 +338,10 @@ export interface ShapeData {
  * that cannot be decoded is left out, and the export goes on). The erasers remove an image
  * whole. A large picture makes the saved drawing large: it is in `toJSON()` once as text, about a
  * third larger than the file.
+ *
+ * `grayscale`, `sepia`, `brightness` and `contrast` adjust its colors, in this order, as the
+ * filter functions of CSS with the same names do. `src` stays as it is, so leaving them out
+ * brings the colors back.
  */
 export interface ShapeImage {
   /** A base64 `data:` URL of a PNG, JPEG, WebP or GIF picture */
@@ -325,6 +350,14 @@ export interface ShapeImage {
   readonly width: number;
   /** The height of the box the picture is stretched to, in the units of the shape; a finite number greater than 0 */
   readonly height: number;
+  /** How gray the picture is, from 0 (its own colors, the default) to 1 (only grays) */
+  readonly grayscale?: number;
+  /** How brown the picture is, as an old photo, from 0 (its own colors, the default) to 1 */
+  readonly sepia?: number;
+  /** How bright the picture is, 0 or more: 0 is black, 1 (the default) is unchanged, 2 is twice as bright */
+  readonly brightness?: number;
+  /** How much contrast the picture has, 0 or more: 0 is an even gray, 1 (the default) is unchanged */
+  readonly contrast?: number;
 }
 /**
  * The words of a text shape ({@link ShapeData.text}): several lines, in one size and one family
@@ -402,7 +435,8 @@ export interface ShapeProps {
    */
   readonly text?: ShapeText;
   /**
-   * The picture of an image shape, all three properties: they replace the image the shape has.
+   * The picture of an image shape, with all its properties: they replace the image the shape has,
+   * so `{ ...shape.image, grayscale: 1 }` changes one of them.
    * Give its box as `d` with it, when its size changes ({@link ShapeImage})
    */
   readonly image?: ShapeImage;
@@ -853,12 +887,14 @@ export interface Drawing {
    * The drawing as an SVG string.
    *
    * @remarks
-   * It does not need a DOM, so it is the same on any page. A hidden shape is not in it. An SVG
+   * It does not need a DOM, so it is the same on any page. A hidden shape is not in it. The
+   * shadow, the blur and the adjusted colors of a shape are a `<filter>` (SVG 1.1), whose id is
+   * `p2d-` and the id of the shape. An SVG
    * cannot be loaded back into a drawing: to edit a drawing again later, save it with
    * {@link Drawing.toJSON}.
    *
    * A sheet is exported at its size. An infinite canvas is exported as what is drawn: the box
-   * around the shapes that are not hidden, as they are drawn (line widths included), with 16
+   * around the shapes that are not hidden, as they are drawn (line widths, shadows and blurs included), with 16
    * drawing units more on each side, rounded out to whole units. That box is the `viewBox` (its origin can be negative), and
    * the background fills it. With no shapes, it is 1 × 1 unit at `(0, 0)`. {@link Drawing.toBlob}
    * gives the same part.

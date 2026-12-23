@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Shadows, blur and image colors · path2draw examples</title>
+    <meta
+      name="description"
+      content="Give shapes a shadow or a blur, and adjust the colors of a picture. The canvas and the exported SVG look the same."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      .controls {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 4px 20px;
+        margin-bottom: 12px;
+      }
+      .controls label {
+        display: grid;
+        grid-template-columns: 6em 1fr;
+        align-items: center;
+        min-height: 44px;
+      }
+      .views {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 16px;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        margin-top: 6px;
+        color: var(--muted);
+      }
+      #board,
+      #svg {
+        display: block;
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--line);
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Shadows, blur and image colors</h1>
+        <p class="lead">
+          Shadow and blur are part of the style of a shape, and the colors of a picture are adjusted without
+          changing the picture itself. Move the sliders: the canvas and the SVG made from the drawing look the same.
+        </p>
+        <p class="meta">
+          <code>path2draw</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/effects">Source</a>
+        </p>
+      </header>
+      <main>
+        <div class="controls">
+          <label>Shadow <input type="range" id="shadow" min="0" max="40" value="16" /></label>
+          <label>Blur <input type="range" id="blur" min="0" max="20" value="6" /></label>
+          <label>Grayscale <input type="range" id="grayscale" min="0" max="1" step="0.05" value="0" /></label>
+          <label>Sepia <input type="range" id="sepia" min="0" max="1" step="0.05" value="0.6" /></label>
+          <label>Brightness <input type="range" id="brightness" min="0" max="2" step="0.05" value="1" /></label>
+          <label>Contrast <input type="range" id="contrast" min="0" max="2" step="0.05" value="1" /></label>
+        </div>
+        <div class="views">
+          <figure>
+            <canvas id="board"></canvas>
+            <figcaption>The canvas. Drag a shape to move it.</figcaption>
+          </figure>
+          <figure>
+            <img id="svg" alt="The same drawing as an SVG" />
+            <figcaption>The SVG of <code>drawing.toSVG()</code></figcaption>
+          </figure>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -358,3 +358,81 @@ describe("the groups of renderToSVG", () => {
     expect(outline({ a: "g", b: "g" }, { a: { hidden: true }, b: { hidden: true } })).toBe("");
   });
 });
+
+describe("renderToSVG of effects", () => {
+  const svgOf = (...shapes: object[]) =>
+    renderToSVG({
+      schema: 2,
+      width: 100,
+      height: 100,
+      shapes: Object.fromEntries(
+        shapes.map((shape, i) => {
+          const id = `s${i}`;
+          return [id, { type: "path", id, z: "G", d: "M0 0H10V10H0Z", style: {}, ...shape }];
+        }),
+      ) as Scene["shapes"],
+    });
+  const image = { src: "data:image/png;base64,AAAA", width: 10, height: 10 };
+
+  it("writes no filter for a shape without effects, or whose effects change nothing", () => {
+    const svg = svgOf(
+      { style: { fillStyle: "#000", blur: 0, shadowBlur: 5, shadowOffsetX: 5 } },
+      { style: { fillStyle: "#000", shadowColor: "#f00" } },
+      { image: { ...image, grayscale: 0, sepia: 0, brightness: 1, contrast: 1 } },
+    );
+    expect(svg).not.toContain("filter");
+    expect(svg).not.toContain("<g");
+  });
+
+  it("puts the filter around the shape, so that its transform does not turn the shadow", () => {
+    const style = { fillStyle: "#000", shadowColor: 'r"<', shadowBlur: 4, shadowOffsetX: 3 };
+    expect(svgOf({ style, transform: [2, 0, 0, 2, 0, 0] })).toContain(
+      '<filter id="p2d-s0" filterUnits="userSpaceOnUse" x="-6" y="-6" width="35" height="32" color-interpolation-filters="sRGB">' +
+        '<feOffset result="a"/><feGaussianBlur stdDeviation="2"/><feOffset dx="3" dy="0" result="b"/>' +
+        '<feFlood flood-color="r&#34;&#60;"/><feComposite in2="b" operator="in" result="c"/><feComposite in="a" in2="c"/></filter>' +
+        '<g filter="url(#p2d-s0)"><path d="M0 0H10V10H0Z" transform="matrix(2 0 0 2 0 0)" fill="#000" fill-rule="nonzero"/></g>',
+    );
+  });
+
+  it("writes a sharp shadow without a blur, and a blur without a shadow", () => {
+    const sharp = svgOf({ style: { fillStyle: "#000", shadowColor: "#f00", shadowOffsetY: 2 } });
+    expect(sharp).not.toContain("feGaussianBlur");
+    const blurred = svgOf({ style: { fillStyle: "#000", blur: 3 } });
+    expect(blurred).toContain('"><feGaussianBlur stdDeviation="3"/></filter>');
+  });
+
+  it("gives each shape its own filter", () => {
+    const style = { fillStyle: "#000", blur: 3 };
+    const svg = svgOf({ style }, { style }, { style: { fillStyle: "#000" } });
+    expect(svg.match(/<filter id="[^"]*"/g)).toEqual([
+      '<filter id="p2d-s0"',
+      '<filter id="p2d-s1"',
+    ]);
+    expect(svg.match(/url\([^)]*\)/g)).toEqual(["url(#p2d-s0)", "url(#p2d-s1)"]);
+  });
+
+  it("writes a matrix for each color adjustment of an image, whatever the precision", () => {
+    const svg = renderToSVG(
+      {
+        schema: 2,
+        width: 9,
+        height: 9,
+        shapes: {
+          a: {
+            type: "path",
+            id: "a",
+            z: "G",
+            d: "M0 0H10V10H0Z",
+            style: {},
+            image: { ...image, brightness: 1.25, contrast: 0.5 },
+          },
+        },
+      },
+      { precision: 0 },
+    );
+    expect(svg.match(/<feColorMatrix[^>]*>/g)).toEqual([
+      '<feColorMatrix values="1.25 0 0 0 0 0 1.25 0 0 0 0 0 1.25 0 0 0 0 0 1 0"/>',
+      '<feColorMatrix values="0.5 0 0 0 0.25 0 0.5 0 0 0.25 0 0 0.5 0 0.25 0 0 0 1 0"/>',
+    ]);
+  });
+});

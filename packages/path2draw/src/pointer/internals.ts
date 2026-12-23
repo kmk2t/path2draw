@@ -1,3 +1,4 @@
+import type { ImageStore } from "../canvas/images.ts";
 import type { Bounds } from "../core/bounds.ts";
 import { parsePathData } from "../core/parse.ts";
 import type { Patch } from "../core/types.ts";
@@ -8,14 +9,13 @@ import type {
   ShapeChanges,
   ShapeData,
   ShapeDraft,
-  ShapeImage,
 } from "../publicInterface.ts";
 import { shapeGeometry } from "./shape-d.ts";
 import { shapeFromData } from "./shape-data.ts";
 import type { ToolEnvBetweenPresses } from "./tool.ts";
 
-/** How the canvas draws a text, for the shapes path2draw/room draws while someone else moves them. */
-export { fillTextLines } from "../canvas/draw.ts";
+/** How the canvas draws, for the shapes path2draw/room draws while someone else moves them, and the texts of the layers. */
+export { drawShapes, fillTextLines } from "../canvas/draw.ts";
 export { sceneFromData, withPathsOnly } from "../core/data.ts";
 export { zBetween } from "../core/fractional.ts";
 export {
@@ -31,6 +31,7 @@ export { fromDOMMatrix2DInit, type Matrix, multiply } from "../core/matrix.ts";
 export { sameValues } from "../core/shape-changes.ts";
 export type { Patch } from "../core/types.ts";
 export { DEFAULT_SELECTION_COLOR } from "./frame.ts";
+export { shapeFromData } from "./shape-data.ts";
 export { textBox } from "./text-box.ts";
 export { type SizableField, textSizings } from "./text-sizing.ts";
 
@@ -54,7 +55,7 @@ export interface DrawingInternals {
   patchesOf?(items: readonly ShapeDraft[]): NewShapes;
   destroyed?(): boolean;
   onPaint(painter: Painter): () => void;
-  imageSource?(image: ShapeImage): CanvasImageSource | undefined;
+  readonly images?: Pick<ImageStore, "get">;
   insetStart?(inset: Inset): void;
 }
 
@@ -120,8 +121,8 @@ export function onFreeze(drawing: Drawing, listener: () => void): () => void {
   return internals.get(drawing)?.onFreeze(listener) ?? (() => {});
 }
 
-export function imageSource(drawing: Drawing, image: ShapeImage): CanvasImageSource | undefined {
-  return internals.get(drawing)?.imageSource?.(image);
+export function imagesOf(drawing: Drawing): Pick<ImageStore, "get"> | undefined {
+  return internals.get(drawing)?.images;
 }
 
 export function insetStart(drawing: Drawing, inset: Inset): void {

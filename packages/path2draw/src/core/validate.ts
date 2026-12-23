@@ -105,6 +105,8 @@ function checkNumArray(v: unknown, path: string, issues: Issue[], min?: number):
   return ok;
 }
 
+const AT_LEAST_0 = "a finite number of at least 0";
+
 const STYLE_KEYS = [
   "fillStyle",
   "fillRule",
@@ -116,6 +118,11 @@ const STYLE_KEYS = [
   "lineDash",
   "lineDashOffset",
   "globalAlpha",
+  "shadowColor",
+  "shadowBlur",
+  "shadowOffsetX",
+  "shadowOffsetY",
+  "blur",
 ] as const;
 
 function checkStyle(v: unknown, path: string, issues: Issue[]): void {
@@ -135,12 +142,16 @@ function checkStyle(v: unknown, path: string, issues: Issue[]): void {
   };
   checkColorStr(v.fillStyle, join(path, "fillStyle"), issues);
   checkColorStr(v.strokeStyle, join(path, "strokeStyle"), issues);
+  checkColorStr(v.shadowColor, join(path, "shadowColor"), issues);
   oneOf("fillRule", ["nonzero", "evenodd"]);
   oneOf("lineCap", ["butt", "round", "square"]);
   oneOf("lineJoin", ["bevel", "round", "miter"]);
   num("lineWidth", (n) => n > 0, "a finite number greater than 0");
   num("miterLimit", (n) => n > 0, "a finite number greater than 0");
-  num("lineDashOffset", () => true, "a finite number");
+  for (const k of ["lineDashOffset", "shadowOffsetX", "shadowOffsetY"]) {
+    num(k, () => true, "a finite number");
+  }
+  for (const k of ["shadowBlur", "blur"]) num(k, (n) => n >= 0, AT_LEAST_0);
   num("globalAlpha", (n) => n >= 0 && n <= 1, "a number from 0 to 1");
   if (v.lineDash !== undefined) checkNumArray(v.lineDash, join(path, "lineDash"), issues, 0);
 }
@@ -181,12 +192,15 @@ function checkText(v: unknown, path: string, issues: Issue[]): void {
   }
 }
 
+const SHARES = ["grayscale", "sepia"];
+const ADJUSTMENTS = [...SHARES, "brightness", "contrast"];
+
 function checkImage(v: unknown, path: string, issues: Issue[]): void {
   if (!isObj(v)) {
     pushIssue(issues, path, "invalid_type", "image must be an object: { src, width, height }");
     return;
   }
-  rejectUnknown(v, ["src", "width", "height"], path, issues);
+  rejectUnknown(v, ["src", "width", "height", ...ADJUSTMENTS], path, issues);
   if (!isImageSrc(v.src)) {
     pushIssue(
       issues,
@@ -197,6 +211,12 @@ function checkImage(v: unknown, path: string, issues: Issue[]): void {
   }
   for (const side of ["width", "height"]) {
     checkNumVal(v[side], join(path, side), (n) => n > 0, "a finite number greater than 0", issues);
+  }
+  for (const k of ADJUSTMENTS) {
+    if (v[k] === undefined) continue;
+    const share = SHARES.includes(k);
+    const ok = (n: number) => n >= 0 && (!share || n <= 1);
+    checkNumVal(v[k], join(path, k), ok, share ? "a number from 0 to 1" : AT_LEAST_0, issues);
   }
 }
 

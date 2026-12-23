@@ -1,5 +1,7 @@
+import { colorMatrices } from "../core/color-matrices.ts";
 import { imageOf } from "../core/image.ts";
 import type { Scene, ShapeImage } from "../core/types.ts";
+import { adjustedPicture } from "./picture.ts";
 
 export interface ImageStore {
   get(image: ShapeImage): CanvasImageSource | undefined;
@@ -9,12 +11,13 @@ export interface ImageStore {
 
 type Entry =
   | { state: "loading"; done: Promise<void> }
-  | { state: "ready"; element: CanvasImageSource }
+  | { state: "ready"; element: HTMLImageElement }
   | { state: "failed" };
 
 export function createImageStore(onLoad?: () => void): ImageStore {
   const entries = new Map<string, Entry>();
   let asked = new Set<string>();
+  const adjusted = new WeakMap<ShapeImage, CanvasImageSource>();
 
   const start = (src: string): Entry => {
     const known = entries.get(src);
@@ -47,7 +50,10 @@ export function createImageStore(onLoad?: () => void): ImageStore {
     get(image) {
       asked.add(image.src);
       const entry = start(image.src);
-      return entry.state === "ready" ? entry.element : undefined;
+      if (entry.state !== "ready") return undefined;
+      const picture = adjusted.get(image) ?? adjustedPicture(entry.element, colorMatrices(image));
+      adjusted.set(image, picture);
+      return picture;
     },
     async ready(scene) {
       const waits: Promise<void>[] = [];

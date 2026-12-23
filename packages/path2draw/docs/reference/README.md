@@ -50,10 +50,10 @@ Types: [`TraceImageOptions`](path2draw-trace.md#traceimageoptions)
 
 | Page                                                        | Minified | Gzip   |
 | ----------------------------------------------------------- | -------- | ------ |
-| `draw`, `penTool`, `eraserTool`                             | 73 kB    | 28 kB  |
-| All seven tools                                             | 98 kB    | 38 kB  |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 272 kB   | 94 kB  |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 278 kB   | 96 kB  |
+| `draw`, `penTool`, `eraserTool`                             | 76 kB    | 29 kB  |
+| All seven tools                                             | 101 kB   | 39 kB  |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 275 kB   | 95 kB  |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 281 kB   | 97 kB  |
 | **Convert to shapes** of the app, loaded when it is pressed | 57 kB    | +23 kB |
 
 <!-- /generated:size-pages -->
@@ -68,11 +68,11 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | `polylineTool`                              | the pen and the eraser                          | +0.7 kB |
 | `textTool`                                  | the pen and the eraser                          | +2.6 kB |
 | `imageShape`                                | the pen and the eraser                          | +1.2 kB |
-| `zoomGestures`                              | the pen and the eraser                          | +1.9 kB |
-| `createRoom` of `path2draw/room`            | the pen and the eraser                          | +3.0 kB |
+| `zoomGestures`                              | the pen and the eraser                          | +1.8 kB |
+| `createRoom` of `path2draw/room`            | the pen and the eraser                          | +2.7 kB |
 | `registerDrawingTools` of `path2draw/agent` | the pen and the eraser                          | +7.8 kB |
 | `traceImage` of `path2draw/trace`           | the pen and the eraser                          | +18 kB  |
-| `editTool`                                  | the pen, the eraser, `moveTool` and `shapeTool` | +5.2 kB |
+| `editTool`                                  | the pen, the eraser, `moveTool` and `shapeTool` | +5.1 kB |
 
 <!-- /generated:size-tools -->
 

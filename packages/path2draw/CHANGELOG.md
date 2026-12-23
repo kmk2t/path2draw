@@ -6,6 +6,21 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Drawings can contain more
+
+- The style of a shape can have `shadowColor`, `shadowBlur`, `shadowOffsetX`, `shadowOffsetY` and `blur`, and an image can have `grayscale`, `sepia`, `brightness` and `contrast`. All are optional, and only your code writes them so far: no control of the drawing app does. Version 0.0.18 and earlier refuse a drawing that has one, so update the pages and servers that share drawings together.
+- `drawing.toSVG` has new elements for them, only when a shape has an effect: `<filter>` with `<feColorMatrix>`, `<feGaussianBlur>`, `<feOffset>`, `<feFlood>` and `<feComposite>`, and a `<g>` with the attribute `filter` around the shape.
+- [Receiving drawings in your own code](docs/receiving-drawings.md) lists the fields, elements and attributes.
+
+### Added: shadows, blur and image colors
+
+- `drawing.update([{ id, style: { shadowColor: "rgba(0, 0, 0, 0.4)", shadowBlur: 12, shadowOffsetY: 6 } }])` gives a shape a shadow, and `blur` makes the shape itself soft. A shape has one shadow, of its fill, line, words or picture together. The lengths are in drawing units, whatever the `transform` of the shape.
+- `drawing.update([{ id, image: { ...shape.image, grayscale: 1 } }])` adjusts the colors of a picture, as the filter functions of CSS with the same names do. Its `src` stays as it is, so the colors can be put back at any time.
+- The canvas, `toBlob` and `toSVG` show them alike. A shape is still hit where it is without its shadow and blur, and the frame around the selected shapes does not include them. On an infinite canvas, the exports leave room for them.
+- A page with the pen and the eraser gets about 1.4 kB larger (gzipped), to 29.2 kB.
+- In the app of `path2draw/ui`, the small pictures of the layers do not show effects, and **Convert to shapes** starts from the picture as it is in the file.
+- Try it in the example [Shadows, blur and image colors](https://kmk2t.github.io/path2draw/examples/effects/).
+
 ## [0.0.18] - 2026-12-24
 
 ### Changed: the app converts images to shapes without an option

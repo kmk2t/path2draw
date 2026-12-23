@@ -20,6 +20,11 @@ const STYLE = {
   lineDash: [4, 2],
   lineDashOffset: 1,
   globalAlpha: 0.5,
+  shadowColor: "#000",
+  shadowBlur: 4,
+  shadowOffsetX: 1,
+  shadowOffsetY: 2,
+  blur: 3,
 } as const satisfies PathStyle;
 const TEXT = {
   value: "a\nb",
@@ -30,6 +35,10 @@ const IMAGE = {
   src: "data:image/png;base64,AAAA",
   width: 9,
   height: 9,
+  grayscale: 1,
+  sepia: 0.5,
+  brightness: 1.5,
+  contrast: 0.5,
 } as const satisfies ShapeImage;
 const SHAPE = {
   id: "a",
@@ -116,7 +125,13 @@ describe("what a drawing can contain", () => {
     ).toEqual({
       svg: ["height", "viewBox", "width", "xmlns"],
       rect: ["fill", "height", "width", "x", "y"],
-      g: [],
+      g: ["filter"],
+      filter: ["color-interpolation-filters", "filterUnits", "height", "id", "width", "x", "y"],
+      feColorMatrix: ["values"],
+      feComposite: ["in", "in2", "operator", "result"],
+      feFlood: ["flood-color"],
+      feGaussianBlur: ["stdDeviation"],
+      feOffset: ["dx", "dy", "result"],
       path: [
         "d",
         "fill",
