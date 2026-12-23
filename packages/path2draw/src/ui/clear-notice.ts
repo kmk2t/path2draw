@@ -16,9 +16,13 @@ export interface ClearNotice extends Part {
  * shapes back (Clear is one undo step). It goes away 6 seconds after it was shown, or after the
  * focus or the pointer left it, and at once when the drawing changes (a stroke, Undo from the
  * button or the keys, Redo). When it goes away with the focus in it, the focus goes to the app, and
- * after its own Undo to the Undo button of the app.
+ * after its own Undo to the Undo button of the app. `onShownOrHidden` is called at once, for what makes way for it.
  */
-export function mountClearNotice(container: HTMLElement, editor: Editor): ClearNotice {
+export function mountClearNotice(
+  container: HTMLElement,
+  editor: Editor,
+  onShownOrHidden: () => void,
+): ClearNotice {
   const { drawing, labels } = editor;
   const element = el("div", "p2d-notice");
   element.setAttribute("aria-live", "polite");
@@ -42,6 +46,13 @@ export function mountClearNotice(container: HTMLElement, editor: Editor): ClearN
     box?.remove();
     holds.clear();
     if (hadFocus) app()?.focus({ preventScroll: true });
+    if (box) onShownOrHidden();
+  };
+  const putUp = (box: HTMLElement) => {
+    element.append(box);
+    shown = box;
+    count();
+    onShownOrHidden();
   };
   const count = () => {
     clearTimeout(timer);
@@ -58,9 +69,7 @@ export function mountClearNotice(container: HTMLElement, editor: Editor): ClearN
     const text = el("span", undefined, message ?? labels.cleared);
     if (message !== undefined) {
       box.append(text);
-      element.append(box);
-      shown = box;
-      count();
+      putUp(box);
       return;
     }
     const undo = el("button", "p2d-button p2d-notice-undo", labels.undo);
@@ -78,9 +87,7 @@ export function mountClearNotice(container: HTMLElement, editor: Editor): ClearN
     box.addEventListener("pointerenter", () => hold("pointer", true));
     box.addEventListener("pointerleave", () => hold("pointer", false));
     box.append(text, undo);
-    element.append(box);
-    shown = box;
-    count();
+    putUp(box);
   };
   const sync = () => {
     const undo = shown?.querySelector("button");
