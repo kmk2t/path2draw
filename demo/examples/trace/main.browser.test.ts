@@ -12,6 +12,7 @@ import {
   inkOfPaperDrawing,
   logo,
   photoOfColoredPens,
+  photoOfCrayons,
   photoOfFruit,
   photoOfPaper,
 } from "./samples.ts";
@@ -314,6 +315,9 @@ describe("the page trace", () => {
     button("fruit").click();
     expect(method.value).toBe("photo");
     await eventually(() => expect(status.textContent).toMatch(/^\d+ shapes/));
+    button("crayons").click();
+    expect(method.value).toBe("cutout");
+    await eventually(() => expect(status.textContent).toMatch(/^2 images/));
   });
 });
 
@@ -366,6 +370,17 @@ describe.runIf(server.browser === "chromium")("speed, as on the development mach
     const ms = await bestMs(`traceImage, ${method}, ${colors} colors`, LIMIT_MS, async () => {
       const started = performance.now();
       await traceImage(photo, { method, colors });
+      return performance.now() - started;
+    });
+    expect(ms).toBeLessThan(LIMIT_MS);
+  });
+
+  it("cuts a drawing out of a photo of 2000 pixels within a second and a half", async () => {
+    const LIMIT_MS = 1500;
+    const photo = photoOfCrayons(2000);
+    const ms = await bestMs("traceImage, cutout", LIMIT_MS, async () => {
+      const started = performance.now();
+      expect(await traceImage(photo, { method: "cutout" })).toHaveLength(2);
       return performance.now() - started;
     });
     expect(ms).toBeLessThan(LIMIT_MS);

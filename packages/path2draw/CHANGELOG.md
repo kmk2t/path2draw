@@ -18,6 +18,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 - `path2draw/trace`: `traceImage(image, { method })` takes `"areas"` (as before, and the default), `"lines"` (thin lines become strokes, whose width and points you can change) and `"photo"` (all of the picture, in 8 colors unless `colors` says otherwise).
 
+### Added: cutting a drawing out of a photo of paper
+
+- `path2draw/trace`: `traceImage(image, { method: "cutout" })` gives images instead of outlines: the pixels of the photo, with the paper, its shadows and folds, and the desk beside the sheet made clear. It suits a drawing in crayons or colored pencils, whose texture the outlines lose, and light colors such as yellow are kept. Each drawing on the sheet (a character, a word) is one image, at most 8, the largest first, with no group.
+- The images are WebP, or PNG of at most 1024 pixels on the longer side in a browser that makes no WebP. Each has a `transform` that puts it where it is in the picture: to place the result elsewhere, add to it rather than replacing it. `colors` and `detail` are not used.
+- The app of `path2draw/ui` does not use it yet: **Convert to shapes** converts as before.
+
 ### Changed: one value for each color of a traced image
 
 - `path2draw/trace`: all areas of one color that `traceImage` gives have the same color value. Before, each had the average of its own pixels, so the areas of one pen differed a little.

@@ -2,6 +2,7 @@ import { newShapeId } from "../core/id.ts";
 import type { ShapeDraft, TraceImageOptions } from "../publicInterface.ts";
 import { findAreas } from "./areas.ts";
 import { colorsOfInks, meanColors, traceLayers } from "./colors.ts";
+import { traceCutouts } from "./cutout.ts";
 import { findInk, type Ink, type Pause, type Pixels } from "./ink.ts";
 import { type Traced, withinLimit } from "./limits.ts";
 import { findLines, type Stroke } from "./lines.ts";
@@ -14,7 +15,7 @@ import { readPixels } from "./pixels.ts";
 export const MOST_SHAPES_DRAGGED_AT_30_FPS = 500;
 
 const DEFAULT_DETAIL = 0.5;
-const DEFAULT_COLORS = { areas: 2, lines: 2, photo: 8 };
+const DEFAULT_COLORS = { areas: 2, lines: 2, photo: 8, cutout: 2 };
 const MOST_COLORS = 16;
 const LAYERS_OF_STROKES = MOST_COLORS;
 
@@ -225,7 +226,9 @@ function inOneGroup(shapes: ShapeDraft[]): ShapeDraft[] {
 function checked(options: TraceImageOptions) {
   const { method = "areas", detail = DEFAULT_DETAIL, signal } = options;
   if (!Object.hasOwn(DEFAULT_COLORS, method)) {
-    throw new RangeError(`traceImage: method must be "areas", "lines" or "photo", not ${method}`);
+    throw new RangeError(
+      `traceImage: method must be "areas", "lines", "photo" or "cutout", not ${method}`,
+    );
   }
   const { colors = DEFAULT_COLORS[method] } = options;
   if (!(Number.isInteger(colors) && colors >= 2 && colors <= MOST_COLORS)) {
@@ -245,8 +248,9 @@ export async function traceImage(
 ): Promise<ShapeDraft[]> {
   const { method, colors, detail, signal } = checked(options);
   signal?.throwIfAborted();
-  const { pixels, scale } = readPixels(image);
   const pause = pauses(signal);
+  if (method === "cutout") return traceCutouts(image, pause);
+  const { pixels, scale } = readPixels(image);
   const fineness = finenessOf(detail);
   const traced =
     colors === 2 && method !== "photo"

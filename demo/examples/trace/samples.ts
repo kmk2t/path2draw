@@ -235,3 +235,116 @@ export function coloredLogo(): HTMLCanvasElement {
   }
   return canvas;
 }
+
+const SHEET = 900;
+
+function hatched(
+  ctx: Ctx,
+  random: () => number,
+  color: string,
+  lineWidth: number,
+  step: number,
+  outline: Path2D,
+): void {
+  ctx.save();
+  ctx.clip(outline);
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = 0.9;
+  ctx.lineCap = "round";
+  for (let at = -SHEET; at < 2 * SHEET; at += step * (0.6 + random() * 0.6)) {
+    ctx.lineWidth = lineWidth * (0.7 + random() * 0.6);
+    ctx.stroke(new Path2D(`M${at} 0L${at + 500 + random() * 20} ${SHEET}`));
+  }
+  ctx.restore();
+}
+
+export function photoOfCrayons(size = SHEET): HTMLCanvasElement {
+  const random = seededRandom(76);
+  const [canvas, ctx] = newCanvas(size, size);
+  ctx.scale(size / SHEET, size / SHEET);
+  ctx.fillStyle = "#6b4a2f";
+  ctx.fillRect(0, 0, SHEET, SHEET);
+  for (let y = 0; y < SHEET; y += 7) {
+    ctx.fillStyle = `rgba(30,15,5,${0.1 + random() * 0.25})`;
+    ctx.fillRect(0, y, SHEET, 2 + random() * 3);
+  }
+
+  ctx.translate(SHEET / 2, SHEET / 2);
+  ctx.rotate(-0.03);
+  ctx.translate(-SHEET / 2, -SHEET / 2);
+  const sheet = new Path2D("M30 20H850V870H30Z");
+  ctx.fillStyle = "#e9e7e2";
+  ctx.fill(sheet);
+  ctx.clip(sheet);
+  for (const d of [
+    "M450 120L560 330H340Z",
+    "M150 600L360 470L380 640Z",
+    "M760 610L540 470L520 640Z",
+  ]) {
+    hatched(ctx, random, "#f2d21c", 9, 12, new Path2D(d));
+  }
+  hatched(ctx, random, "#1f63c4", 10, 13, new Path2D("M620 470A170 170 0 1 1 620 469.9Z"));
+  ctx.strokeStyle = "#2b2b2e";
+  ctx.fillStyle = "#2b2b2e";
+  ctx.lineWidth = 5;
+  ctx.stroke(new Path2D("M622 470A172 172 0 1 1 622 469.9Z"));
+  ctx.beginPath();
+  ctx.ellipse(395, 430, 9, 22, 0, 0, 7);
+  ctx.ellipse(505, 430, 9, 22, 0, 0, 7);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(450, 560, 45, Math.PI * 1.2, Math.PI * 1.8);
+  ctx.stroke();
+  ctx.font = "64px sans-serif";
+  ctx.fillText("ABC", 70, 130);
+  ctx.beginPath();
+  ctx.arc(860, 860, 60, 0, 7);
+  ctx.stroke();
+
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = "rgba(120,115,105,0.35)";
+  ctx.fillRect(30, 20, 820, 300);
+  const fold = ctx.createLinearGradient(0, 312, 0, 328);
+  fold.addColorStop(0, "rgba(90,90,85,0)");
+  fold.addColorStop(0.5, "rgba(90,90,85,0.45)");
+  fold.addColorStop(1, "rgba(90,90,85,0)");
+  ctx.fillStyle = fold;
+  ctx.fillRect(30, 312, 820, 16);
+  const light = ctx.createRadialGradient(650, 700, 50, 650, 700, 700);
+  light.addColorStop(0, "#ffffff");
+  light.addColorStop(1, "#cdcdc8");
+  ctx.fillStyle = light;
+  ctx.fill(sheet);
+
+  const image = ctx.getImageData(0, 0, size, size);
+  for (let i = 0; i < image.data.length; i += 4) {
+    const grain = (random() - 0.5) * 16;
+    for (let c = i; c < i + 3; c++) image.data[c]! += grain;
+  }
+  ctx.putImageData(image, 0, 0);
+  return canvas;
+}
+
+export function mascotLogo(): HTMLCanvasElement {
+  const [canvas, ctx] = newCanvas(640, 480);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, 640, 480);
+  ctx.fillStyle = "#f5c518";
+  ctx.fill(new Path2D("M320 40L560 420H80Z"));
+  const face = new Path2D("M430 290A110 110 0 1 1 430 289.9Z");
+  ctx.fillStyle = "#1565c0";
+  ctx.fill(face);
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = "#111";
+  ctx.stroke(face);
+  ctx.fillStyle = "#111";
+  ctx.fill(new Path2D("M280 250h16v40h-16ZM344 250h16v40h-16Z"));
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(320, 350, 40, Math.PI * 1.15, Math.PI * 1.85);
+  ctx.stroke();
+  ctx.strokeStyle = "#c62828";
+  ctx.lineWidth = 5;
+  ctx.stroke(new Path2D("M40 60C120 20 160 120 240 70"));
+  return canvas;
+}

@@ -29,12 +29,22 @@ function context(width: number, height: number) {
   return ctx;
 }
 
-export function readPixels(image: unknown): { pixels: Pixels; scale: number } {
+export function canvasOf(width: number, height: number) {
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("traceImage: the browser has no 2d canvas to make the image on");
+  return { canvas, ctx };
+}
+
+export function readPixels(
+  image: unknown,
+  mostPixelsAlong = MOST_PIXELS_ALONG,
+): { pixels: Pixels; scale: number } {
   if (typeof image !== "object" || image === null) {
     throw new TypeError("traceImage: pass an image that has loaded, or a canvas");
   }
   const [fullWidth, fullHeight] = sizeOf(image);
-  const scale = Math.max(1, Math.max(fullWidth, fullHeight) / MOST_PIXELS_ALONG);
+  const scale = Math.max(1, Math.max(fullWidth, fullHeight) / mostPixelsAlong);
   const width = Math.max(1, Math.round(fullWidth / scale));
   const height = Math.max(1, Math.round(fullHeight / scale));
   const ctx = context(width, height);
