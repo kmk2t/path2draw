@@ -406,6 +406,7 @@
                     "group": [
                       "../canvas/**",
                       "../pointer/**",
+                      "!../pointer/text-box.ts",
                       "../ui/**",
                       "../ui.ts",
                       "../room/**",
@@ -418,7 +419,7 @@
                       "path2draw/*",
                       "node:*"
                     ],
-                    "message": "path2draw/agent uses only the public interface (../publicInterface.ts) and the core (../core/), which has no DOM: no other layer, no entry and no Node module, so that a page with it carries no tool of the canvas, no app and no room"
+                    "message": "path2draw/agent uses only the public interface (../publicInterface.ts) and the core (../core/), which has no DOM, and the box of a text (../pointer/text-box.ts): nothing else of another layer, no entry and no Node module, so that a page with it carries no tool of the canvas, no app and no room"
                   }
                 ]
               }

@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Text from an agent
+
+- `path2draw/agent`: `add` of `path2draw_edit_shapes` takes `text` (`{ value, x, y, size, family }`, colored by `style.fillStyle`), so an agent can label what it draws. It is the same text shape as `textTool` makes: the person selects, moves and edits it, and undo takes it back.
+
 ### Faster pen and hit testing
 
 - Numbers are no longer turned into strings to be rounded, and plain decimals in path data are read without a regular expression. A long pen line, pressing on shapes and dragging a group of them take less time, with the same results.
