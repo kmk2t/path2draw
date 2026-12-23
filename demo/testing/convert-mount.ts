@@ -10,7 +10,7 @@ export const PIXELS = { width: 200, height: 100 };
 export const RED = "#e03131";
 export const STRIPES = ["#1c7ed6", "#2f9e44", "#f08c00", "#862e9c"];
 
-type Trace = NonNullable<DrawingAppOptions["trace"]>;
+type Trace = Exclude<DrawingAppOptions["trace"], boolean | undefined>;
 export interface TraceCall {
   readonly colors: number | undefined;
   readonly detail: number | undefined;
@@ -76,6 +76,14 @@ export async function convertApp(
   const bar = root.querySelector<HTMLElement>(".p2d-selection") as HTMLElement;
   const barButton = (name = NAMES.button) =>
     bar.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
+  const loadThePanelWithoutOpeningIt = async () => {
+    barButton(options.lang === "ja" ? "図形に変換" : NAMES.button)?.click();
+    drawing.select([]);
+    await until(() => root.querySelector(".p2d-convert") !== null);
+    drawing.select([image.id]);
+    await frames();
+  };
+  if (options.trace !== false) await loadThePanelWithoutOpeningIt();
   const panel = root.querySelector<HTMLElement>(".p2d-convert") as HTMLElement;
   const isOpen = () => panel?.checkVisibility() ?? false;
   const [colors, detail] = [...(panel?.querySelectorAll("input") ?? [])] as HTMLInputElement[];

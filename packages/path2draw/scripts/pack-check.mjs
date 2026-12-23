@@ -16,9 +16,11 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
+  checkAppLoadsTracingLater,
   checkPackageLicense,
   checkPublishedManifest,
   checkTarballBinaries,
+  checkTarballImports,
   checkTarballTests,
 } from "./pack-policy.mjs";
 import { packForPublish } from "./pack-publish.mjs";
@@ -85,6 +87,8 @@ const unpackedEntries = files.map((p) => ({ path: p, bytes: readFileSync(resolve
 for (const problem of [
   ...checkTarballBinaries(unpackedEntries),
   ...checkTarballTests(unpackedEntries),
+  ...checkTarballImports(unpackedEntries),
+  ...checkAppLoadsTracingLater(unpackedEntries),
 ]) {
   ok = false;
   console.error(`NG ${problem}`);
@@ -221,6 +225,7 @@ const options: DrawingAppOptions = {
   tools: ["pen", { id: "eraser", label: "Rubber" }],
   colors: false,
   export: ["png"],
+  trace: false,
   onExport: (file: ExportedFile) => console.log(file.format, file.fileName, file.blob.size),
 };
 const tool: AppTool | undefined = undefined;

@@ -65,6 +65,51 @@ export function checkTarballTests(entries) {
   return errors;
 }
 
+const STATIC_IMPORT_RE =
+  /\bfrom\s*["'`](\.\/[^"'`]+\.js)["'`]|\bimport\s*["'`](\.\/[^"'`]+\.js)["'`]/g;
+const DYNAMIC_IMPORT_RE = /\bimport\(\s*["'`](\.\/[^"'`]+\.js)["'`]\s*\)/g;
+
+function importsOfTarball(entries) {
+  const text = new TextDecoder();
+  return new Map(
+    entries
+      .filter(({ path }) => /^package\/dist\/[^/]+\.js$/.test(path))
+      .map(({ path, bytes }) => {
+        const code = text.decode(bytes);
+        const named = (re) =>
+          [...code.matchAll(re)].map((m) => `package/dist/${(m[1] ?? m[2]).slice("./".length)}`);
+        return [path, { atOnce: named(STATIC_IMPORT_RE), later: named(DYNAMIC_IMPORT_RE) }];
+      }),
+  );
+}
+
+export function checkTarballImports(entries) {
+  const errors = [];
+  const files = importsOfTarball(entries);
+  for (const [path, { atOnce, later }] of files) {
+    for (const imported of [...atOnce, ...later]) {
+      if (!files.has(imported)) errors.push(`${path} imports ${imported}, which is not in tarball`);
+    }
+  }
+  return errors;
+}
+
+export function checkAppLoadsTracingLater(entries) {
+  const errors = [];
+  const files = importsOfTarball(entries);
+  const app = "package/dist/ui.js";
+  const tracing = "package/dist/trace.js";
+  const loadedWithTheApp = new Set([app]);
+  for (const path of loadedWithTheApp) {
+    for (const imported of files.get(path)?.atOnce ?? []) loadedWithTheApp.add(imported);
+  }
+  if (loadedWithTheApp.has(tracing)) errors.push(`${app} loads ${tracing} at the start`);
+  if (![...loadedWithTheApp].some((path) => files.get(path)?.later.includes(tracing))) {
+    errors.push(`${app} does not load ${tracing} with import()`);
+  }
+  return errors;
+}
+
 /** The fields of package.json that only the repository uses: the published package.json has none. */
 export const REPOSITORY_ONLY_FIELDS = [
   "scripts",

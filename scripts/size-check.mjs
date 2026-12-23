@@ -35,6 +35,10 @@ const ROOM = { text: "createRoom:", of: "path2draw/room" };
 const ZOOM_GESTURES = { text: "gesturestart", of: "zoomGestures" };
 const AGENT = { text: "path2draw_read_drawing", of: "path2draw/agent" };
 const TRACE = { text: "traceImage: colors", of: "path2draw/trace" };
+const CONVERT_PANEL = {
+  text: "p2d-button p2d-convert-button",
+  of: "the panel of Convert to shapes",
+};
 
 const MAIN = "path2draw";
 const UI = "path2draw/ui";
@@ -237,7 +241,8 @@ import { mountDrawingApp } from ${JSON.stringify(distUi)};
 mountDrawingApp(document.body, { storageKey: "drawing" });
 `,
     mustContain: [EDIT_TOOL, APP_CSS, APP_CODE, ZOOM_GESTURES],
-    mustNotContain: [DIALOG, ROOM, AGENT, TRACE],
+    mustNotContain: [DIALOG, ROOM, AGENT, CONVERT_PANEL, TRACE],
+    mustContainLater: [CONVERT_PANEL, TRACE],
   },
   {
     name: "path2draw/ui openDrawingAppDialog (the whole app in a dialog, and the CSS of both)",
@@ -247,7 +252,8 @@ import { openDrawingAppDialog } from ${JSON.stringify(distUi)};
 document.querySelector("button").onclick = () => openDrawingAppDialog({ size: "small" });
 `,
     mustContain: [EDIT_TOOL, ...NOT_THE_APP],
-    mustNotContain: [ROOM, AGENT, TRACE],
+    mustNotContain: [ROOM, AGENT, CONVERT_PANEL, TRACE],
+    mustContainLater: [CONVERT_PANEL, TRACE],
   },
   {
     name: "quick start and zoomGestures",
@@ -353,9 +359,21 @@ async function measure(code) {
     },
   });
   const outputs = (Array.isArray(result) ? result : [result]).flatMap((r) => r.output);
-  const files = outputs
-    .filter((o) => o.type === "chunk" || o.fileName.endsWith(".css"))
-    .map((o) => (o.type === "chunk" ? o.code : String(o.source)));
+  const chunks = new Map(outputs.filter((o) => o.type === "chunk").map((o) => [o.fileName, o]));
+  const loadedFirst = new Set();
+  const loadWithItsImports = (fileName) => {
+    if (loadedFirst.has(fileName) || !chunks.has(fileName)) return;
+    loadedFirst.add(fileName);
+    for (const imported of chunks.get(fileName).imports) loadWithItsImports(imported);
+  };
+  for (const { fileName, isEntry } of chunks.values()) if (isEntry) loadWithItsImports(fileName);
+  const css = outputs.filter((o) => o.fileName.endsWith(".css")).map((o) => String(o.source));
+  const codeOf = (isFirst) =>
+    [...chunks.values()].filter((o) => loadedFirst.has(o.fileName) === isFirst).map((o) => o.code);
+  return { ...sizeOfFiles([...codeOf(true), ...css]), later: sizeOfFiles(codeOf(false)) };
+}
+
+function sizeOfFiles(files) {
   const min = files.map((text) => Buffer.from(text));
   return {
     minified: min.reduce((sum, b) => sum + b.length, 0),
@@ -383,6 +401,11 @@ for (const c of CASES) {
   console.log(
     `       minified ${kb(size.minified).padStart(8)} = ${String(size.minified).padStart(6)} bytes`,
   );
+  if (size.later.minified > 0) {
+    console.log(
+      `       and later, with import(): gzip ${kb(size.later.gzip)} = ${size.later.gzip} bytes, minified ${kb(size.later.minified)} = ${size.later.minified} bytes`,
+    );
+  }
   const text = `${c.name}: ${kb(size.gzip)} of gzip, over the ${level === "NG" ? "error" : "warning"} line of ${c.entry} (${kb(level === "NG" ? line.error : line.warning)})`;
   if (level === "NG") {
     failed = true;
@@ -391,15 +414,16 @@ for (const c of CASES) {
     warnings.push(text);
     annotate("warning", text);
   }
-  for (const [wanted, marks] of [
-    [true, c.mustContain ?? []],
-    [false, c.mustNotContain ?? []],
+  for (const [files, wanted, marks] of [
+    [size, true, c.mustContain ?? []],
+    [size, false, c.mustNotContain ?? []],
+    [size.later, true, c.mustContainLater ?? []],
   ]) {
     for (const mark of marks) {
-      const ok = size.text.includes(mark.text) === wanted;
+      const ok = files.text.includes(mark.text) === wanted;
       if (!ok) failed = true;
       console.log(
-        `  ${ok ? "ok" : "NG"}   ${wanted ? "has" : "has no"} ${JSON.stringify(mark.text)} (the mark of ${mark.of})`,
+        `  ${ok ? "ok" : "NG"}   ${files === size ? "" : "later "}${wanted ? "has" : "has no"} ${JSON.stringify(mark.text)} (the mark of ${mark.of})`,
       );
     }
   }
@@ -428,6 +452,11 @@ const DOCS = {
         roundedForDocs(sizeOf(start).minified),
         roundedForDocs(sizeOf(start).gzip),
       ]),
+      [
+        "**Convert to shapes** of the app, loaded when it is pressed",
+        roundedForDocs(sizeOf("path2draw/ui (mount").later.minified),
+        `+${roundedForDocs(sizeOf("path2draw/ui (mount").later.gzip)}`,
+      ],
     ]),
     "size-tools": markdownTable([
       ["Tool", "Added to", "Gzip"],

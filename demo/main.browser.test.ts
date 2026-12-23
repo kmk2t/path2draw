@@ -28,6 +28,7 @@ describe("the top page", () => {
 
     await until(() => inTheApp("Convert to shapes")?.checkVisibility() === true);
     inTheApp("Convert to shapes").click();
+    await until(() => document.querySelector(".p2d-convert") !== null);
     const convert = [...document.querySelectorAll<HTMLButtonElement>(".p2d-convert button")].at(-1);
     await until(() => convert?.getAttribute("aria-disabled") !== "true");
     expect($(".p2d-convert [role=status]").textContent).toMatch(/^Shapes: [1-9]\d*$/);

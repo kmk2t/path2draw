@@ -111,7 +111,7 @@ path2draw/ui:DrawingAppOptions.storageKey property?: string
 path2draw/ui:DrawingAppOptions.theme property?: "auto" | "light" | "dark"
 path2draw/ui:DrawingAppOptions.tool property?: ToolName | (string & {})
 path2draw/ui:DrawingAppOptions.tools property?: readonly (ToolName | AppTool)[]
-path2draw/ui:DrawingAppOptions.trace property?: (image: CanvasImageSource, options?: TraceImageOptions) => Promise<ShapeDraft[]>
+path2draw/ui:DrawingAppOptions.trace property?: boolean | ((image: CanvasImageSource, options?: TraceImageOptions) => Promise<ShapeDraft[]>)
 path2draw/ui:DrawingAppOptions.undo property?: boolean
 path2draw/ui:DrawingAppOptions.width property?: number
 path2draw/ui:DrawingAppOptions.zoom property?: boolean
@@ -140,6 +140,7 @@ path2draw/ui:Labels.colorDetails property readonly: string
 path2draw/ui:Labels.colorFormat property readonly: string
 path2draw/ui:Labels.colors property readonly: string
 path2draw/ui:Labels.convert property readonly: string
+path2draw/ui:Labels.convertNotLoaded property readonly: string
 path2draw/ui:Labels.convertToShapes property readonly: string
 path2draw/ui:Labels.convertToShapesCaption property readonly: string
 path2draw/ui:Labels.converting property readonly: string

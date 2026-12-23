@@ -26,7 +26,7 @@ import {
 import type { DrawingApp, DrawingAppOptions, ShapeData } from "../publicInterface.ts";
 import { mountClearNotice } from "./clear-notice.ts";
 import { wholeCanvas } from "./clear-room.ts";
-import { type ConvertPanel, mountConvert } from "./convert.ts";
+import { type ConvertOnPress, convertOnPress } from "./convert-on-press.ts";
 import { paintDots } from "./dots.ts";
 import { selectionDuplicator } from "./duplicate-selection.ts";
 import { createEditor, type Editor, onSettled } from "./editor.ts";
@@ -180,8 +180,8 @@ export function validateAppOptions(options: DrawingAppOptions, tools: readonly T
   if (options.insertImage !== undefined && typeof options.insertImage !== "boolean") {
     throw new TypeError("mountDrawingApp: insertImage must be a boolean");
   }
-  if (options.trace !== undefined && typeof options.trace !== "function") {
-    throw new TypeError("mountDrawingApp: trace must be a function");
+  if (!["undefined", "boolean", "function"].includes(typeof options.trace)) {
+    throw new TypeError("mountDrawingApp: trace must be a boolean or a function");
   }
   if (options.colors !== undefined && options.colors !== false && !Array.isArray(options.colors)) {
     throw new TypeError("mountDrawingApp: colors must be an array or false");
@@ -434,6 +434,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     onChange,
     fit = "contain",
     scrollBeyond,
+    trace = true,
   } = options;
   let currentTheme: "auto" | "light" | "dark" = options.theme ?? "auto";
   const formats = exported === true ? (["png", "svg"] as const) : exported || [];
@@ -590,7 +591,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     hint.textContent = labels.drawHere;
 
     let selectionBar: SelectionBar | undefined;
-    let convert: ConvertPanel | undefined;
+    let convert: ConvertOnPress | undefined;
     const isConverting = () => !!convert?.isOpen;
     const placeSelectionBar = () => selectionBar?.place();
     const followTheBars = () => {
@@ -671,7 +672,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       return paint.panel;
     };
     const notice =
-      clear || insertImage || on.export || storageKey !== undefined
+      clear || insertImage || on.export || storageKey !== undefined || trace
         ? mountClearNotice(stage, mountedEditor, placeSelectionBar)
         : undefined;
     if (notice) parts.push(notice);
@@ -696,9 +697,9 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     };
     if (tools.some((tool) => tool.selects)) {
       const controls = layout.frame.querySelector<HTMLElement>(".p2d-app-controls");
-      if (options.trace && controls) {
-        convert = mountConvert(controls, mountedEditor, {
-          trace: options.trace,
+      if (trace && controls) {
+        convert = convertOnPress(controls, mountedEditor, {
+          trace,
           id,
           root,
           canvas,
@@ -709,8 +710,9 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
             selectionBar?.sync();
             floating?.sync();
           },
+          onLoadFailed: () => notice?.show(labels.convertNotLoaded),
         });
-        parts.push(convert);
+        stops.push(convert.destroy);
       }
       selectionBar = mountSelectionBar(stage, mountedEditor, canvas, {
         duplicate,

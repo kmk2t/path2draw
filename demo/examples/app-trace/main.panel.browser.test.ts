@@ -238,8 +238,8 @@ describe("the keyboard and screen readers", () => {
     });
     await userEvent.click(dialog.querySelector(".p2d-app-canvas") as HTMLElement);
     dialog.querySelector<HTMLButtonElement>('button[aria-label="Convert to shapes"]')?.click();
+    await until(() => dialog.querySelector(".p2d-convert")?.checkVisibility() === true);
     const panel = dialog.querySelector(".p2d-convert") as HTMLElement;
-    expect(panel.checkVisibility()).toBe(true);
     await userEvent.keyboard("{Escape}");
     expect(panel.checkVisibility()).toBe(false);
     expect(dialog.open).toBe(true);

@@ -16,7 +16,7 @@ const TAKES_LONG_MS = 200;
 const FRAME_DASH_CSS_PX = 4;
 
 export interface ConvertOptions {
-  trace: NonNullable<DrawingAppOptions["trace"]>;
+  trace: Exclude<DrawingAppOptions["trace"], boolean | undefined>;
   id: string;
   root: HTMLElement;
   canvas: HTMLCanvasElement;

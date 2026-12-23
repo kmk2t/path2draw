@@ -27,6 +27,11 @@ const PLAIN_WORDS = [
   ["saveFileFailed", "Could not save the file", "ファイルを保存できませんでした"],
   ["convertToShapes", "Convert to shapes", "図形に変換"],
   ["convertToShapesCaption", "To shapes", "図形に変換"],
+  [
+    "convertNotLoaded",
+    "Could not load Convert to shapes. Press it again.",
+    "図形に変換する準備を読み込めませんでした。もう一度押してください",
+  ],
   ["convert", "Convert", "変換"],
   ["traceColors", "Colors", "色の数"],
   ["blackAndWhite", "Black and white", "白黒"],
