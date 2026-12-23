@@ -1,4 +1,5 @@
-import { mountDrawingApp, openDrawingAppDialog } from "path2draw/ui";
+import type { DrawingData } from "path2draw";
+import { type DrawingAppDialogOptions, mountDrawingApp, openDrawingAppDialog } from "path2draw/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { server, userEvent } from "vitest/browser";
 import { drawLine } from "../../testing/app-pages.ts";
@@ -288,6 +289,97 @@ describe("openDrawingAppDialog", () => {
     await expect(openDrawingAppDialog({ tools: [] })).rejects.toThrow(TypeError);
     expect(isClosed()).toBe(true);
     expect(document.documentElement.style.overflow).toBe("");
+  });
+
+  describe("with storageKey", () => {
+    const KEY = "p2d-test-dialog-cancel";
+    let before: string;
+
+    beforeEach(async () => {
+      stubEncoder();
+      localStorage.removeItem(KEY);
+      const first = await open({ storageKey: KEY });
+      drawLine(first.canvas);
+      first.done.click();
+      await first.result;
+      before = localStorage.getItem(KEY) as string;
+      expect(before).not.toBeNull();
+    });
+    afterEach(() => localStorage.removeItem(KEY));
+
+    async function drawAndWaitForSave(options: DrawingAppDialogOptions = {}) {
+      const opened = await open({ storageKey: KEY, ...options });
+      const saved = localStorage.getItem(KEY);
+      drawLine(opened.canvas);
+      await eventually(() => expect(localStorage.getItem(KEY)).not.toBe(saved));
+      return opened;
+    }
+
+    it("puts the saved drawing back on Cancel", async () => {
+      const { result, cancel } = await drawAndWaitForSave();
+      cancel.click();
+      expect(await result).toBeNull();
+      expect(localStorage.getItem(KEY)).toBe(before);
+    });
+
+    it("removes the key on Cancel when there was nothing saved", async () => {
+      localStorage.removeItem(KEY);
+      const { result, cancel } = await drawAndWaitForSave();
+      cancel.click();
+      await result;
+      expect(localStorage.getItem(KEY)).toBeNull();
+    });
+
+    it("puts the saved drawing back, not data, when both are given", async () => {
+      const data: DrawingData = { ...JSON.parse(before), shapes: {} };
+      const { result, cancel } = await drawAndWaitForSave({ data });
+      cancel.click();
+      await result;
+      expect(localStorage.getItem(KEY)).toBe(before);
+    });
+
+    it("puts the saved drawing back on Escape", async () => {
+      const { result } = await drawAndWaitForSave();
+      await userEvent.keyboard("{Escape}");
+      expect(await result).toBeNull();
+      expect(localStorage.getItem(KEY)).toBe(before);
+    });
+
+    it("puts the saved drawing back when the signal aborts", async () => {
+      const controller = new AbortController();
+      const { result } = await drawAndWaitForSave({ signal: controller.signal });
+      controller.abort();
+      expect(await result).toBeNull();
+      expect(localStorage.getItem(KEY)).toBe(before);
+    });
+
+    it("keeps the drawing of Done", async () => {
+      const { result, done } = await drawAndWaitForSave();
+      done.click();
+      const data = (await result)?.data;
+      expect(localStorage.getItem(KEY)).toBe(JSON.stringify(data));
+    });
+
+    it("saves the unfinished drawing when the page is hidden", async () => {
+      const { canvas } = await open({ storageKey: KEY });
+      drawLine(canvas);
+      window.dispatchEvent(new Event("pagehide"));
+      expect(Object.keys(JSON.parse(localStorage.getItem(KEY) as string).shapes)).toHaveLength(2);
+    });
+
+    it("resolves with null when the saved drawing cannot be put back", async () => {
+      const { result, cancel } = await drawAndWaitForSave();
+      const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      });
+      try {
+        cancel.click();
+        expect(await result).toBeNull();
+        expect(isClosed()).toBe(true);
+      } finally {
+        full.mockRestore();
+      }
+    });
   });
 
   describe("error handling and Shadow DOM", () => {

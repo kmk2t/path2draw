@@ -38,6 +38,20 @@ function activeFocusOf(doc: Document, anchor?: Element): Element | null {
   return active;
 }
 
+function restorerOf(key: string): () => void {
+  try {
+    const text = localStorage.getItem(key);
+    return () => {
+      try {
+        if (text === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, text);
+      } catch {}
+    };
+  } catch {
+    return () => {};
+  }
+}
+
 export function openDrawingAppDialog(
   options: DrawingAppDialogOptions = {},
 ): Promise<DrawingAppDialogResult | null> {
@@ -115,6 +129,7 @@ function show(
 
   let app: DrawingApp;
   let settled = false;
+  let restoreSaved: (() => void) | undefined;
   const tearDown = () => {
     settled = true;
     for (const stop of stops.splice(0).reverse()) stop();
@@ -126,6 +141,7 @@ function show(
   const finish = (result: DrawingAppDialogResult | null) => {
     if (settled) return;
     tearDown();
+    if (result === null) restoreSaved?.();
     resolve(result);
   };
   const fail = (error: unknown) => {
@@ -141,6 +157,7 @@ function show(
     throw error;
   }
   const { drawing } = app;
+  if (appOptions.storageKey !== undefined) restoreSaved = restorerOf(appOptions.storageKey);
   const first =
     body.querySelector<HTMLElement>(".p2d-toolbar .p2d-radio:checked") ??
     body.querySelector<HTMLElement>(".p2d-app");

@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: Cancel of the dialog puts the saved drawing back
+
+- `path2draw/ui`: when `openDrawingAppDialog` with `storageKey` resolves with `null` (Cancel, Escape, the back gesture, a click outside, or `signal`), what was saved under the key when the dialog opened is put back. Before, the cancelled changes stayed saved and came back the next time. While the dialog is open, the drawing is still saved, and "Done" keeps it.
+
 ### Fixed: a copy of a thick line past the end of the paper
 
 - `path2draw/ui`: Duplicate turns the other way at the right and bottom of the paper also for a thick line with sharp corners. Before, on a paper shown large, the copy could go on past the end.
