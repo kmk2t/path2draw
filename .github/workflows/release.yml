@@ -1,7 +1,7 @@
 name: Release
 
-# A push of a tag made with GITHUB_TOKEN starts no workflow,
-# so Publish is started with workflow_dispatch, which GITHUB_TOKEN may do.
+# A push of a tag made with GITHUB_TOKEN starts no workflow.
+# GITHUB_TOKEN can start Publish and Pages with workflow_dispatch.
 on:
   workflow_dispatch:
     inputs:
@@ -45,7 +45,7 @@ jobs:
       full: true
 
   tag:
-    name: next tag, and Publish on it
+    name: next tag, then Publish and Pages
     needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -103,7 +103,7 @@ jobs:
           echo "::error::this commit is ${EXISTING} already. To publish it again: gh workflow run publish.yml --ref ${EXISTING}"
           exit 1
 
-      - name: Make the tag, and start Publish on it
+      - name: Make the tag, and start Publish on it and Pages on main
         if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -113,3 +113,8 @@ jobs:
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" > /dev/null
           gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
           echo "made the tag ${TAG} and started Publish on it: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/publish.yml" >> "$GITHUB_STEP_SUMMARY"
+          if ! gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main; then
+            echo "::error title=Pages dispatch failed::The tag ${TAG} was created and Publish was started. Start Pages on main to update the demo."
+            exit 1
+          fi
+          echo "started Pages on main: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/pages.yml" >> "$GITHUB_STEP_SUMMARY"

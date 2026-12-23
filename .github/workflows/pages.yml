@@ -1,8 +1,7 @@
 name: Pages
 
-# Builds the site (demo/: the demo and the examples, on the built path2draw) and publishes it to GitHub Pages. It runs only when started by hand,
-# so the demo and the library (publish.yml, on a v* tag) are updated at different times:
-#   gh workflow run pages.yml --ref main
+# Publishes the demo and examples from main to GitHub Pages. Release starts it after dispatching Publish.
+# To update the demo separately, run gh workflow run pages.yml --ref main.
 # The repository's Pages setting must use "GitHub Actions" as its source.
 on:
   workflow_dispatch:
