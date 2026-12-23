@@ -113,6 +113,14 @@ async function inkOnFlat(pixels: Pixels, color: Color, pause: Pause): Promise<In
   return { level, threshold: Math.max(otsuThreshold(histogram), LEAST_CONTRAST / 2) };
 }
 
+export function isMostlyLight(data: Uint8ClampedArray): boolean {
+  let light = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if ((data[i] as number) + (data[i + 1] as number) + (data[i + 2] as number) > 3 * 128) light++;
+  }
+  return light * 8 > data.length;
+}
+
 async function brightness({ data, width, height }: Pixels, pause: Pause): Promise<Uint8Array> {
   const raw = new Uint8Array(width * height);
   for (let at = 0, i = 0; at < raw.length; at++, i += 4) {
@@ -169,6 +177,7 @@ async function measureTiles(
   height: number,
   size: number,
   pause: Pause,
+  mayBeLighter: boolean,
 ): Promise<Tiles & { inkIsLighter: boolean }> {
   const PAPER_SHARE = 0.9;
   const columns = Math.ceil(width / size);
@@ -195,7 +204,7 @@ async function measureTiles(
     }
     await pause();
   }
-  const inkIsLighter = lightInkEvidence > 0;
+  const inkIsLighter = mayBeLighter && lightInkEvidence > 0;
   return {
     columns,
     rows,
@@ -303,11 +312,12 @@ export async function inkOnPaper(
   pixels: Pixels,
   pause: Pause,
   papers?: Uint8Array,
+  mayBeLighter = true,
 ): Promise<(Ink & { inkIsLighter: boolean }) | null> {
   const { width, height } = pixels;
   const value = await brightness(pixels, pause);
   const size = Math.max(SMALLEST_TILE, Math.round(Math.max(width, height) / TILES_ALONG));
-  const tiles = await measureTiles(value, width, height, size, pause);
+  const tiles = await measureTiles(value, width, height, size, pause, mayBeLighter);
   if (tiles.inkIsLighter) {
     for (let at = 0; at < value.length; at++) value[at] = 255 - (value[at] as number);
   }
@@ -349,5 +359,7 @@ export async function findInk(pixels: Pixels, pause: Pause): Promise<Ink | null>
   layOnBackdrop(pixels);
   await pause();
   const color = flatBorder(pixels);
-  return color ? inkOnFlat(pixels, color, pause) : inkOnPaper(pixels, pause);
+  return color
+    ? inkOnFlat(pixels, color, pause)
+    : inkOnPaper(pixels, pause, undefined, !isMostlyLight(pixels.data));
 }

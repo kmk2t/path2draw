@@ -3363,7 +3363,7 @@ export interface TraceImageOptions {
  * background gives no shape: transparent pixels, and the color that covers most of the border of
  * the image. When the border is not one flat color, the image is taken for a photo of paper, and
  * a pixel is ink when it is darker than the paper around it, so that shadows and uneven light give
- * no shape (or lighter, for chalk on a board). A gray area that reaches the edge of a photo is
+ * no shape (or lighter, for chalk on a dark board). A gray area that reaches the edge of a photo is
  * taken for a shadow. Photos of anything else, and pictures with gradients, are not what it is
  * for. A photo taken at an angle is not straightened.
  *
