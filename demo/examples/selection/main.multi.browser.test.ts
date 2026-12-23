@@ -1,4 +1,4 @@
-import { moveTool, zoomGestures } from "path2draw";
+import { type MoveToolOptions, moveTool, zoomGestures } from "path2draw";
 import { describe, expect, it } from "vitest";
 import { type Board, board, type Xy } from "../../testing/eraser-board.ts";
 import { fire } from "../../testing/page.ts";
@@ -23,8 +23,8 @@ const transformOf = (b: Board, id: string): number[] => [
 ];
 const ids = (b: Board) => b.drawing.selection.ids;
 
-function setup(shownWidth = 800) {
-  const b = board(moveTool(), { shownWidth });
+function setup(shownWidth = 800, options: MoveToolOptions = {}) {
+  const b = board(moveTool(options), { shownWidth });
   const a = b.add(A, style);
   const bb = b.add(B, style);
   const c = b.add(C, style);
@@ -202,7 +202,7 @@ describe("moveTool: several shapes selected", () => {
   });
 
   it("one dashed frame goes around all of them, with a handle at each corner, and a box around each", () => {
-    const { b, a, bb } = setup(400);
+    const { b, a, bb } = setup(400, { rotate: false });
     b.drawing.select([a, bb]);
     const box: Box = { left: 100, top: 100, right: 400, bottom: 200 };
     expect(dashedFrameAround(b, frameOf(b, box, LINE_WIDTH))).toBe(true);

@@ -6,6 +6,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: a handle that rotates the selected shapes
+
+- The frame of `moveTool` has a round handle above it, by default. Drag it to rotate the selected shapes around the center of the frame, with Shift in steps of 15 degrees; Escape during the drag puts them back. It is one undo step, and only the `transform` of the shapes changes. The Select and Move tools of the app of `path2draw/ui` have it too.
+- `moveTool({ rotate: false })` leaves it out, as does `frame: false`.
+- `path2draw/ui`: the bar of the selected shapes stays clear of the handle, so above a shape it is 28 pixels higher than before.
+
 ### Changed: limits on what a room keeps of the others
 
 - `path2draw/room`: a room keeps at most 64 members, the first ones it hears of. It does not show one more, but still writes their `"edit"` and answers their `"join"`. Once a `"leave"` or `join()` has made room, a member is kept from their next message on.

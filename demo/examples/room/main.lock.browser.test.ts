@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { frame, press } from "../../testing/app-layers-mount.ts";
 import { isBlack, isBlue, isRed, isWhite, LINE_STYLE } from "../../testing/eraser-board.ts";
-import { BLUE, frames, peer, roomBoard } from "../../testing/room-board.ts";
+import { BLUE, frames, peer, roomBoard, selects } from "../../testing/room-board.ts";
 import { axeViolations, later, openLayers } from "../../testing/ui.ts";
 
 const shape = (id: string, d: string): ShapeData => ({ id, z: id, d, style: LINE_STYLE });
@@ -22,7 +22,6 @@ const A = shape("a", "M100 100L300 100");
 const B = shape("b", "M100 300L300 300");
 
 const move = (member: RoomMember): RoomMessage => ({ type: "move", member });
-const selects = (...selected: string[]) => move(peer("you", { selected }));
 
 function setup(tool: Tool = penTool()) {
   const r = roomBoard("me", { tool });

@@ -1,5 +1,5 @@
 import { groupsOf, levelAround, levelsOf } from "../core/groups.ts";
-import { IDENTITY } from "../core/matrix.ts";
+import { applyToPoint, IDENTITY, multiply } from "../core/matrix.ts";
 import { sortedShapes } from "../core/patch.ts";
 import type { Matrix, Patch, Shape, ShapeId } from "../core/types.ts";
 import type { MoveToolOptions } from "../publicInterface.ts";
@@ -7,7 +7,9 @@ import {
   cornersOf,
   DEFAULT_SELECTION_COLOR,
   frameContains,
+  type Point,
   resizesWithTwoFingers,
+  rotateHandleOf,
   type SelectionBox,
   scaledAround,
   selectedShapesIn,
@@ -28,6 +30,7 @@ import {
   defineTool,
   type Tool,
   type ToolEnv,
+  type ToolEnvBetweenPresses,
   type ToolFunction,
   type ToolParts,
 } from "./tool.ts";
@@ -41,33 +44,51 @@ const GRAB_RANGE_CSS_PX = 12;
 const GRAB_RANGE_TOUCH_CSS_PX = 22;
 const HANDLES_GO_OUTSIDE_A_SHAPE_SMALLER_THAN_CSS_PX = 24;
 
+const SHIFT_TURNS_BY = Math.PI / 12;
+const ARROW = "d='M19 12a7 7 0 1 1-2-5l2 2V4'";
+const ROTATE_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke-linecap='round'%3E%3Cpath ${ARROW} stroke='%23fff' stroke-width='5'/%3E%3Cpath ${ARROW} stroke='%23000' stroke-width='2'/%3E%3C/svg%3E") 12 12, grab`;
+
 interface CornerHandles {
-  box: SelectionBox;
-  centers: [number, number][];
+  centers: Point[];
   outside: boolean;
 }
 
 type Marquee = readonly [PointerSample, PointerSample];
 
+interface Shown {
+  marquee?: Marquee | undefined;
+  turnedBox?: SelectionBox | undefined;
+}
+
+interface Handles {
+  readonly resize: boolean;
+  readonly rotate: boolean;
+}
+
+interface Grabbed {
+  shapes: Shape[];
+  box: SelectionBox;
+  corner: number | "rotate";
+}
+
 export const dragged = (first: PointerSample, sample: PointerSample, env: ToolEnv): boolean =>
   Math.hypot(sample.x - first.x, sample.y - first.y) >
   movesAfter(first, env.unitsPerPixel?.() ?? 1);
 
-function cornerHandlesOf(box: SelectionBox | null, unitsPerCssPx: number): CornerHandles | null {
-  if (!box) return null;
+function cornerHandlesOf(box: SelectionBox, unitsPerCssPx: number): CornerHandles {
   const frame = cornersOf(box, box.gap);
   const shorterSideInCssPx =
     (Math.min(box.maxX - box.minX, box.maxY - box.minY) * box.scale) / unitsPerCssPx;
   const outside = shorterSideInCssPx < HANDLES_GO_OUTSIDE_A_SHAPE_SMALLER_THAN_CSS_PX;
-  const [[x0, y0], , [x2, y2]] = frame as [[number, number], unknown, [number, number]];
+  const [[x0, y0], , [x2, y2]] = frame as [Point, unknown, Point];
   const [cx, cy] = [(x0 + x2) / 2, (y0 + y2) / 2];
-  const centers = frame.map(([x, y]): [number, number] => {
+  const centers = frame.map(([x, y]): Point => {
     if (!outside) return [x, y];
     const length = Math.hypot(x - cx, y - cy) || 1;
     const away = (HANDLE_SIZE_CSS_PX * unitsPerCssPx) / length;
     return [x + (x - cx) * away, y + (y - cy) * away];
   });
-  return { box, centers, outside };
+  return { centers, outside };
 }
 
 const idsOf = (shapes: readonly Shape[]): ShapeId[] => shapes.map((shape) => shape.id);
@@ -105,79 +126,177 @@ export function moveTool(options: MoveToolOptions = {}): Tool {
   checkOptionalNumberOrFunction("moveTool", "tolerance", options.tolerance, false);
   if (options.frame !== false) checkOptionalColor("moveTool", "frame", options.frame);
   checkOptionalBoolean("moveTool", "resize", options.resize);
+  checkOptionalBoolean("moveTool", "rotate", options.rotate);
   const frame = options.frame ?? DEFAULT_SELECTION_COLOR;
   const resize = options.resize ?? true;
   const color = frame || DEFAULT_SELECTION_COLOR;
-  let marquee: Marquee | undefined;
+  const handles: Handles = { resize, rotate: !!frame && (options.rotate ?? true) };
+  const shown: Shown = {};
   const parts: ToolParts = {
     adding: false,
     overlay(ctx, scene, env) {
       const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
-      if (marquee) {
-        const [a, b] = marquee;
+      if (shown.marquee) {
+        const [a, b] = shown.marquee;
         strokeThinRect(ctx, unitsPerCssPx, color, a.x, a.y, b.x - a.x, b.y - a.y);
       }
       const shapes = selectedShapesIn(scene, env);
       if (frame) strokeBoxAroundEachPart(ctx, scene, shapes, unitsPerCssPx, frame);
-      const box = strokeFrameAroundSelection(ctx, scene, env, frame);
-      const handles = resize && cornerHandlesOf(box, unitsPerCssPx);
-      if (!handles) return;
+      const box = strokeFrameAroundSelection(ctx, scene, env, frame, shown.turnedBox);
+      if (!box) return;
       const size = HANDLE_SIZE_CSS_PX * unitsPerCssPx;
       ctx.save();
       ctx.setLineDash([]);
       ctx.strokeStyle = color;
       ctx.fillStyle = "#fff";
-      ctx.lineWidth = HANDLE_LINE_WIDTH_CSS_PX * unitsPerCssPx;
       ctx.beginPath();
-      for (const [x, y] of handles.centers) ctx.rect(x - size / 2, y - size / 2, size, size);
+      if (handles.rotate) {
+        const { stemStart, center } = rotateHandleOf(box, unitsPerCssPx);
+        ctx.lineWidth = unitsPerCssPx;
+        ctx.moveTo(...stemStart);
+        ctx.lineTo(...center);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(...center, size / 2, 0, Math.PI * 2);
+        ctx.closePath();
+      }
+      ctx.lineWidth = HANDLE_LINE_WIDTH_CSS_PX * unitsPerCssPx;
+      if (resize) {
+        for (const [x, y] of cornerHandlesOf(box, unitsPerCssPx).centers) {
+          ctx.rect(x - size / 2, y - size / 2, size, size);
+        }
+      }
       ctx.fill();
       ctx.stroke();
       ctx.restore();
     },
+    cursor: (sample, env) =>
+      grabbedBy(sample, env, handles)?.corner === "rotate" ? ROTATE_CURSOR : undefined,
   };
-  const tool: ToolFunction & ToolParts = moveFunction(
-    options,
-    resize,
-    (box) => {
-      marquee = box;
-    },
-    () => tool,
-  );
+  const tool: ToolFunction & ToolParts = moveFunction(options, handles, shown, () => tool);
   return defineTool(tool, resize ? resizesWithTwoFingers(parts) : parts);
 }
 
-function resizeDrag(first: PointerSample, env: ToolEnv): Drag | null {
-  const { store } = env;
-  const shapes = selectedShapesIn(store.getScene(), env);
+function grabbedBy(
+  sample: PointerSample,
+  env: ToolEnvBetweenPresses,
+  handles: Handles,
+): Grabbed | null {
+  const shapes = selectedShapesIn(env.store.getScene(), env);
   const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
-  const handles = cornerHandlesOf(selectionBoxOfShapes(shapes, unitsPerCssPx), unitsPerCssPx);
-  if (!handles) return null;
-  const { box, centers, outside } = handles;
-  if (outside && frameContains(box, first.x, first.y)) return null;
+  const box = selectionBoxOfShapes(shapes, unitsPerCssPx);
+  if (!box) return null;
+  const { centers, outside } = cornerHandlesOf(box, unitsPerCssPx);
+  if (outside && frameContains(box, sample.x, sample.y)) return null;
   let nearest =
-    (first.pointerType === "touch" ? GRAB_RANGE_TOUCH_CSS_PX : GRAB_RANGE_CSS_PX) * unitsPerCssPx;
-  let grabbed = -1;
-  centers.forEach(([x, y], i) => {
-    const distance = Math.hypot(x - first.x, y - first.y);
-    if (distance <= nearest) {
-      nearest = distance;
-      grabbed = i;
-    }
-  });
-  if (grabbed < 0) return null;
+    (sample.pointerType === "touch" ? GRAB_RANGE_TOUCH_CSS_PX : GRAB_RANGE_CSS_PX) * unitsPerCssPx;
+  let corner = -1;
+  const isNearest = ([x, y]: Point): boolean => {
+    const distance = Math.hypot(x - sample.x, y - sample.y);
+    if (distance > nearest) return false;
+    nearest = distance;
+    return true;
+  };
+  if (handles.resize) {
+    centers.forEach((center, i) => {
+      if (isNearest(center)) corner = i;
+    });
+  }
+  if (corner >= 0) return { shapes, box, corner };
+  return handles.rotate && isNearest(rotateHandleOf(box, unitsPerCssPx).center)
+    ? { shapes, box, corner: "rotate" }
+    : null;
+}
+
+function handleDrag(
+  first: PointerSample,
+  env: ToolEnv,
+  handles: Handles,
+  shown: Shown,
+): Drag | null {
+  const grabbed = grabbedBy(first, env, handles);
+  if (!grabbed) return null;
+  const { shapes, box, corner } = grabbed;
+  return corner === "rotate"
+    ? rotateDrag(first, env, shapes, box, shown)
+    : resizeDrag(first, env, shapes, box, corner);
+}
+
+function resizeDrag(
+  first: PointerSample,
+  env: ToolEnv,
+  shapes: readonly Shape[],
+  box: SelectionBox,
+  corner: number,
+): Drag | null {
   const corners = cornersOf(box, 0);
-  const [gx, gy] = corners[grabbed] as [number, number];
-  const [ax, ay] = corners[(grabbed + 2) % 4] as [number, number];
+  const [gx, gy] = corners[corner] as Point;
+  const [ax, ay] = corners[(corner + 2) % 4] as Point;
   const [dx, dy] = [gx - ax, gy - ay];
   const lengthSquared = dx * dx + dy * dy;
   if (!lengthSquared) return null;
   const [ox, oy] = [first.x - gx, first.y - gy];
-  const smallest = smallestFactor(box, unitsPerCssPx);
+  const smallest = smallestFactor(box, env.unitsPerPixel?.() ?? 1);
   return transformDrag(env, first, shapes, (matrix, p) => {
     const along = ((p.x - ox - ax) * dx + (p.y - oy - ay) * dy) / lengthSquared;
     const factor = Math.max(smallest, along);
     return factor === 1 ? null : scaledAround(matrix, factor, ax, ay);
   });
+}
+
+function rotateDrag(
+  first: PointerSample,
+  env: ToolEnv,
+  shapes: readonly Shape[],
+  box: SelectionBox,
+  shown: Shown,
+): Drag {
+  const { matrix, minX, minY, maxX, maxY } = box;
+  const [cx, cy] = applyToPoint(matrix, (minX + maxX) / 2, (minY + maxY) / 2);
+  const angleOf = (x: number, y: number): number => Math.atan2(y - cy, x - cx);
+  const handleAngle = angleOf(...rotateHandleOf(box, 1).center);
+  const pressAngle = angleOf(first.x, first.y);
+  const turned = (before: Matrix, p: PointerSample): Matrix | null => {
+    let angle = angleOf(p.x, p.y) - pressAngle;
+    if (p.event.shiftKey) {
+      angle = Math.round((handleAngle + angle) / SHIFT_TURNS_BY) * SHIFT_TURNS_BY - handleAngle;
+    }
+    if (!angle) return null;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const turn: Matrix = [cos, sin, -sin, cos, cx - cos * cx + sin * cy, cy - sin * cx - cos * cy];
+    return multiply(turn, before);
+  };
+  const drag = transformDrag(env, first, shapes, turned);
+  let canceled = false;
+  const stop = (): void => {
+    shown.turnedBox = undefined;
+    globalThis.removeEventListener?.("keydown", onKeyDown, true);
+  };
+  const cancel = (): void => {
+    stop();
+    canceled = true;
+    drag.cancel?.();
+  };
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    cancel();
+  };
+  return {
+    move(samples) {
+      if (canceled) return;
+      globalThis.addEventListener?.("keydown", onKeyDown, true);
+      if (shapes.length > 1) {
+        shown.turnedBox = { ...box, matrix: turned(matrix, samples.at(-1) ?? first) ?? matrix };
+      }
+      drag.move?.(samples);
+    },
+    end(sample) {
+      stop();
+      if (!canceled) drag.end?.(sample);
+    },
+    cancel,
+  };
 }
 
 /**
@@ -188,12 +307,12 @@ function transformDrag(
   env: ToolEnv,
   first: PointerSample,
   shapes: readonly Shape[],
-  at: (matrix: Matrix, p: { x: number; y: number }) => Matrix | null,
+  at: (matrix: Matrix, p: PointerSample) => Matrix | null,
   withoutDrag?: () => void,
 ): Drag {
   const along = thoseAlong(env.store.getScene(), shapes);
   const all = [...shapes, ...along];
-  const patches = (p: { x: number; y: number }): Patch[] =>
+  const patches = (p: PointerSample): Patch[] =>
     all.flatMap(({ id, transform }) => {
       const next = at(transform ?? IDENTITY, p);
       return next ? [{ op: "update", id, props: { transform: next } }] : [];
@@ -215,17 +334,12 @@ function transformDrag(
   };
 }
 
-function marqueeDrag(
-  first: PointerSample,
-  env: ToolEnv,
-  show: (marquee?: Marquee) => void,
-  staysAdding: boolean,
-): Drag {
+function marqueeDrag(first: PointerSample, env: ToolEnv, shown: Shown, staysAdding: boolean): Drag {
   const adding = staysAdding || first.event.shiftKey;
   const before = adding ? idsOf(selectedShapesIn(env.store.getScene(), env)) : [];
   if (!adding) env.select?.([]);
   const to = (last?: PointerSample): void => {
-    show(last && [first, last]);
+    shown.marquee = last && [first, last];
     env.redraw?.();
   };
   return {
@@ -250,8 +364,8 @@ function marqueeDrag(
 
 function moveFunction(
   options: MoveToolOptions,
-  resize: boolean,
-  show: (marquee?: Marquee) => void,
+  handles: Handles,
+  shown: Shown,
   parts: () => ToolParts,
 ): ToolFunction {
   const press: ToolFunction = (first, env) => {
@@ -260,8 +374,8 @@ function moveFunction(
     const adding = stays || first.event.shiftKey;
     const second = !adding && isSecondPress(tool.firstPress, first, env.unitsPerPixel?.() ?? 1);
     tool.firstPress = adding || second ? undefined : first;
-    const resizing = resize ? resizeDrag(first, env) : null;
-    if (resizing && !stays && !second) return resizing;
+    const byHandle = handleDrag(first, env, handles, shown);
+    if (byHandle && !stays && !second) return byHandle;
     const { store, hit } = env;
     const tolerance =
       typeof options.tolerance === "function"
@@ -277,24 +391,24 @@ function moveFunction(
       ? pressed.slice(whole ? 1 : 0).find((level) => free(env, level))
       : undefined;
     const picks = whole ?? further;
-    if (!picks) return resizing ?? marqueeDrag(first, env, show, stays);
+    if (!picks) return byHandle ?? marqueeDrag(first, env, shown, stays);
 
     const others = selected.filter((shape) => !picks.includes(shape));
     const wasSelected = others.length + picks.length === selected.length;
     const select = (shapes: readonly Shape[]) => env.select?.(idsOf(shapes));
     const toggle = () => select(wasSelected ? others : [...others, ...picks]);
     const inPlace = stays ? toggle : further && (() => select(further));
-    if (resizing) {
+    if (byHandle) {
       return inPlace
         ? {
-            ...resizing,
+            ...byHandle,
             end(sample) {
-              if (dragged(first, sample, env)) return resizing.end?.(sample);
-              resizing.cancel?.();
+              if (dragged(first, sample, env)) return byHandle.end?.(sample);
+              byHandle.cancel?.();
               inPlace();
             },
           }
-        : resizing;
+        : byHandle;
     }
     if (adding && wasSelected && !stays) {
       toggle();

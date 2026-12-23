@@ -90,6 +90,7 @@ export interface ToolParts {
    * Escape that closes a dialog).
    */
   finish?(): boolean | undefined;
+  cursor?(sample: PointerSample, env: ToolEnvBetweenPresses): string | undefined;
   adding?: boolean;
   /** The last press, for a tool that acts on the second of two in the same place */
   firstPress?: PointerSample | undefined;

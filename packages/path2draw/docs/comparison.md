@@ -4,7 +4,7 @@ path2draw is a part. It adds drawing by hand, with undo, to a canvas of your own
 
 | Library                                                                   | What it is                                                                           | min + gzip                                                               |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| **path2draw**                                                             | Drawing by hand and fixing what was drawn, with undo, hit testing, export and saving | <!-- generated:size-all-tools -->37 kB<!-- /generated:size-all-tools --> |
+| **path2draw**                                                             | Drawing by hand and fixing what was drawn, with undo, hit testing, export and saving | <!-- generated:size-all-tools -->38 kB<!-- /generated:size-all-tools --> |
 | [perfect-freehand](https://github.com/steveruizok/perfect-freehand) 1.2.3 | The outline of a pressure-sensitive stroke. Input, rendering and undo are yours      | 2.0 kB                                                                   |
 | [signature_pad](https://github.com/szimek/signature_pad) 5.1.8            | Smooth signatures on a canvas, with image and SVG export                             | 4.7 kB                                                                   |
 | [Konva](https://github.com/konvajs/konva) 10.13.0                         | A 2D canvas framework: a scene graph with events, dragging and animation             | 57.7 kB                                                                  |
@@ -17,7 +17,7 @@ The sizes of the other libraries are what [bundlephobia](https://bundlephobia.co
 How path2draw differs:
 
 - **It is a layer above perfect-freehand and signature_pad.** Besides the stroke, it has the input handling, undo and redo, the erasers, the editing of points, hit testing and export.
-- **It is smaller and narrower than Konva and Fabric.js.** It moves a shape, edits its points, resizes it and changes its color or width, and stops there. It is not the base of a general shape editor.
+- **It is smaller and narrower than Konva and Fabric.js.** It moves a shape, edits its points, resizes and rotates it and changes its color or width, and stops there. It is not the base of a general shape editor.
 - **It draws on a sheet or on an infinite canvas.** With `width` and `height`, the drawing is a sheet of that size; without them, it has no edges, scrolls in every direction, zooms out to 10%, and exports what is drawn ([`draw`](reference/path2draw.md#draw)).
 - **It is not a finished whiteboard** like Excalidraw or tldraw, and it does not need React. Its app (`/ui`) is a drawing pad you put in your page, not a whiteboard product: it places pictures (a file, a paste or a drop) but has no connectors or frames, and its room carries the shapes and the cursors but does not follow where someone else is looking.
 - **Its shapes are plain data**: each one is SVG path data, a style and a transform, under an id you choose. `drawing.shapes` and `onChange` give them as they are, ready to save or send.
@@ -26,14 +26,14 @@ How path2draw differs:
 
 - **The look of the stroke is the point**: ink whose width changes along the line with the pressure. The pen of path2draw gives a line one width, from its average pressure. Use perfect-freehand, alone or together with path2draw.
 - **You only collect signatures.** signature_pad is made for that, and it is smaller.
-- **You need handles to rotate shapes, or to crop and filter images.** path2draw moves and resizes shapes, one or several at once ([`moveTool`](reference/path2draw.md#movetool)), edits the points of a shape ([`editTool`](reference/path2draw.md#edittool)), writes text in one size and one font ([`textTool`](reference/path2draw.md#texttool)), and places a picture as a shape that is moved and resized, not cropped ([`imageShape`](reference/path2draw.md#imageshape)). Shape editors such as Konva and Fabric.js are made for the rest.
+- **You need to crop and filter images, or handles that stretch and skew shapes.** path2draw moves, resizes and rotates shapes, one or several at once ([`moveTool`](reference/path2draw.md#movetool)), edits the points of a shape ([`editTool`](reference/path2draw.md#edittool)), writes text in one size and one font ([`textTool`](reference/path2draw.md#texttool)), and places a picture as a shape that is moved and resized, not cropped ([`imageShape`](reference/path2draw.md#imageshape)). Shape editors such as Konva and Fabric.js are made for the rest.
 - **You want a whiteboard product**: connectors, frames, and following where the others look. Use Excalidraw or tldraw.
 - **You need an eraser that rubs out pixels**, also inside a filled shape. `eraserTool({ part: true })` cuts lines of straight segments, curves, arcs and pen lines, but leaves a fill whole, because every shape stays a path. For a pixel eraser, paint on a plain canvas.
 - **You draw on a server.** path2draw needs a browser (`Path2D`, `PointerEvent`, `canvas`), and has no entry for Node.
 
 ## What is not here
 
-- **Rotating a shape by hand.** A `transform` written with `drawing.update` can rotate a shape.
+- **Rotating a shape around another point by hand.** The handle rotates around the center of the selection; a `transform` written with `drawing.update` can use any point.
 - **Rich text.** A text has one size, one color and one family of the fonts of the device (sans-serif, serif or monospace): no bold, italic, alignment, automatic wrapping or web fonts.
 - **Loading into a drawing that is already attached.** `data` is an option of `draw`: call `destroy()` and attach again.
 - **A connection, or a merge, between pages or users.** `path2draw/room` passes each change on as a JSON message and shows the cursors and selections of the others, but it connects to nothing, does not merge two changes to one shape, and does not catch up someone who comes in later. Bring the connection, and a CRDT if you need one.

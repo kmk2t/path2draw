@@ -200,6 +200,29 @@ describe("the hidden and locked shapes of a group", () => {
     expect(hat?.transform?.[0]).toBe(m?.transform?.[0]);
   });
 
+  it("are rotated with the whole group, around the center of its frame", () => {
+    const ids = ["hat", "scarf", "a", "b"];
+    const t = open([
+      square("hat", 0, "body", { hidden: true }),
+      square("scarf", 40, "body", { locked: true }),
+      square("a", 80, "body"),
+      square("b", 120, "body"),
+    ]);
+    t.press(ON_R1);
+    t.drag([115, -28], [158, 15]);
+    const turned = t.drawing
+      .getByIds(ids)
+      .map(({ transform = [] }) => transform.map((n) => Math.round(n) + 0));
+    expect(turned).toEqual([
+      [0, 1, -1, 0, 130, -100],
+      [0, 1, -1, 0, 130, -60],
+      [0, 1, -1, 0, 130, -20],
+      [0, 1, -1, 0, 130, 20],
+    ]);
+    t.drawing.undo();
+    expect(ids.map(t.left)).toEqual([0, 40, 80, 120]);
+  });
+
   it("stay when only a part of the group moves", () => {
     const t = open(change("m", { hidden: true }));
     t.twice(ON_L1);
@@ -276,6 +299,10 @@ describe("the frames moveTool draws around groups", () => {
       },
       transform() {},
       beginPath() {},
+      closePath() {},
+      moveTo() {},
+      lineTo() {},
+      arc() {},
       rect() {},
       fill() {},
       stroke() {},

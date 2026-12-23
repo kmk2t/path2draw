@@ -386,6 +386,7 @@ path2draw:LineToolOptions.strokeStyle property?: string
 path2draw:MoveToolOptions interface
 path2draw:MoveToolOptions.frame property?: string | false
 path2draw:MoveToolOptions.resize property?: boolean
+path2draw:MoveToolOptions.rotate property?: boolean
 path2draw:MoveToolOptions.tolerance property?: number | ((event: PointerEvent) => number)
 path2draw:PathStyle interface
 path2draw:PathStyle.fillRule property?: "nonzero" | "evenodd"

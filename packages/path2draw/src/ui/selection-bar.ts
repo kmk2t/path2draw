@@ -1,9 +1,9 @@
 import type { ShapeData } from "../index.ts";
-import { placeBar } from "./bar-place.ts";
+import { type Place, placeBar } from "./bar-place.ts";
 import { mountButtons, shortcutHint } from "./buttons.ts";
 import { BESIDE_A_BAR_CSS_PX, type Edges } from "./clear-room.ts";
 import { el } from "./color-control.ts";
-import { type Box, boxWithoutSharpCorners } from "./drawn.ts";
+import { type Box, boxWithoutSharpCorners, rotateHandleAt } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
 import { focusOnce } from "./focus.ts";
 import { groupActionOf } from "./groups.ts";
@@ -161,7 +161,7 @@ export function mountSelectionBar(
     !!size?.isOpen || colorButton?.getAttribute("aria-expanded") === "true";
 
   let framed: { readonly shapes: readonly ShapeData[]; readonly box: Box | null } | undefined;
-  const shapesOnTheCanvas = (): Edges | undefined => {
+  const shapesOnTheCanvas = (): (Edges & { readonly handle?: Place }) | undefined => {
     const { shapes } = drawing.selection;
     if (framed?.shapes !== shapes) framed = { shapes, box: boxWithoutSharpCorners(shapes) };
     const { box } = framed;
@@ -171,11 +171,18 @@ export function mountSelectionBar(
     const start = drawing.pointOf({ clientX: view.left, clientY: view.top });
     const left = (box.x - start.x) / unitsPerPixel;
     const top = (box.y - start.y) / unitsPerPixel;
+    const handle = rotateHandleAt(shapes, box, unitsPerPixel);
     return {
       left,
       top,
       right: left + box.width / unitsPerPixel,
       bottom: top + box.height / unitsPerPixel,
+      ...(handle && {
+        handle: {
+          left: (handle.x - start.x) / unitsPerPixel,
+          top: (handle.y - start.y) / unitsPerPixel,
+        },
+      }),
     };
   };
   const roomForTheBar = (): Edges => {
@@ -209,7 +216,7 @@ export function mountSelectionBar(
     element.style.maxWidth = `${across}px`;
     const shapes = shapesOnTheCanvas();
     const bar = { width: element.offsetWidth, height: element.offsetHeight };
-    let { left, top } = placeBar(shapes, bar, room);
+    let { left, top } = placeBar(shapes, bar, room, shapes?.handle);
     const said = notice?.getBoundingClientRect();
     if (said && said.height > 0) {
       const from = stage.getBoundingClientRect();
@@ -220,7 +227,7 @@ export function mountSelectionBar(
         top < said.bottom - from.top;
       if (isOverTheNotice) {
         const bottom = said.top - from.top - BESIDE_A_BAR_CSS_PX;
-        ({ left, top } = placeBar(shapes, bar, { ...room, bottom }));
+        ({ left, top } = placeBar(shapes, bar, { ...room, bottom }, shapes?.handle));
       }
     }
     // Not `translate`: Firefox puts the panel of the colors where its button is without it.

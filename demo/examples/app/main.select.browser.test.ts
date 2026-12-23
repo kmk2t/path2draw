@@ -182,7 +182,7 @@ describe.each(["mouse", "touch"] as const)("the select tool with a %s", (who) =>
   ] as const)("resizes a %s in proportion by its corners after one press", (_, d, at, corner) => {
     const t = selectApp([{ id: "r", d, style: FILLED }], {}, who);
     t.press(at);
-    expect(t.marks()).toMatchObject({ dots: 0, corners: 4, framed: true });
+    expect(t.marks()).toMatchObject({ dots: 0, corners: 4, rotates: 1, framed: true });
     t.drag(corner, [corner[0] * 1.3, corner[1] * 1.3]);
     const [a, b, c, scaleY] = t.shape("r").transform ?? [];
     expect(a).toBeGreaterThan(1.15);
@@ -220,7 +220,7 @@ describe.each(["mouse", "touch"] as const)("the select tool with a %s", (who) =>
   it("moves only the end of a straight line after a double press", () => {
     const t = selectApp([{ id: "l", d: "M100 100L400 200", style: INK }], {}, who);
     t.pressTwice([250, 150]);
-    expect(t.marks()).toMatchObject({ dots: 2, corners: 0, framed: false });
+    expect(t.marks()).toMatchObject({ dots: 2, corners: 0, rotates: 0, framed: false });
     t.drag([400, 200], [400, 300]);
     const { x, y, width, height } = t.drawing.selection.bounds as DOMRectReadOnly;
     const lineWidth = INK.lineWidth as number;

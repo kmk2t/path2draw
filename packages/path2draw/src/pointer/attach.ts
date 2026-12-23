@@ -62,6 +62,7 @@ import {
   contentBox,
   contentSize,
   type Drag,
+  type PointerSample,
   toScenePoint,
   trackPointer,
   type View,
@@ -1327,9 +1328,27 @@ export function attachDrawingToStore(
     setDraft([patch]);
   };
 
+  let cursorBefore: string | undefined;
+  const showCursor = (ofTheTool?: string): void => {
+    if (ofTheTool) {
+      cursorBefore ??= canvas.style.cursor;
+      canvas.style.cursor = ofTheTool;
+    } else if (cursorBefore !== undefined) {
+      canvas.style.cursor = cursorBefore;
+      cursorBefore = undefined;
+    }
+  };
   const tracker = trackPointer(canvas, {
     size: () => store.getScene(),
     view: viewWithFit,
+    get hover() {
+      const cursor = tool && toolFunction(tool).cursor;
+      if (!cursor || tracker.active) return undefined;
+      return (sample: PointerSample | null) => {
+        if (sample && gestures?.ownsPress(sample.event)) return;
+        showCursor(sample ? cursor(sample, envSharedByEveryDragAndOverlay) : undefined);
+      };
+    },
     start(sample) {
       if (destroyed || !tool || gestures?.ownsPress(sample.event)) return null;
       let alive = true;
@@ -1394,7 +1413,10 @@ export function attachDrawingToStore(
     set tool(next: Tool | null) {
       if (destroyed) return;
       tracker.cancel();
-      if (next !== tool) endTool();
+      if (next !== tool) {
+        endTool();
+        showCursor();
+      }
       tool = next;
       schedule();
     }
@@ -1515,6 +1537,7 @@ export function attachDrawingToStore(
       freezeListeners.clear();
       painters.clear();
       attachedCanvases.delete(canvas);
+      showCursor();
       gestures?.destroy();
       tracker.destroy();
       unsubscribe();
