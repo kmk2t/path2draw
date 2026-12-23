@@ -8,6 +8,8 @@ const DEPTH_OF_ONE_PIXEL = 3;
 const DEPTH_ACROSS_CORNER = 4;
 const REACH = 8;
 const CUT_OFF = 3;
+const STEPS_AT_ONCE = 1024;
+const MOST_ENDS = 6;
 
 export interface Stroke {
   readonly d: string;
@@ -173,12 +175,18 @@ function branch(points: readonly number[], from: number, to: number): End {
   return start;
 }
 
-function branchesOf(mask: Uint8Array, line: readonly number[], width: number): End[] {
+async function branchesOf(
+  mask: Uint8Array,
+  line: readonly number[],
+  width: number,
+  pause: Pause,
+): Promise<End[]> {
   const steps = clockwiseFromTop(width);
   const around = (at: number) => steps.map((step) => at + step).filter((next) => mask[next]);
   const nodeAt = new Map<number, number>();
   let nodes = 0;
-  for (const at of line) {
+  for (const [i, at] of line.entries()) {
+    if (i % STEPS_AT_ONCE === 0) await pause();
     const count = around(at).length;
     if (count === 2 || nodeAt.has(at)) continue;
     nodeAt.set(at, nodes);
@@ -208,7 +216,9 @@ function branchesOf(mask: Uint8Array, line: readonly number[], width: number): E
     }
   };
   const branches: End[] = [];
+  let step = 0;
   for (const [at, node] of nodeAt) {
+    if (step++ % STEPS_AT_ONCE === 0) await pause();
     for (const next of around(at)) {
       const other = nodeAt.get(next);
       if (other !== undefined) {
@@ -259,18 +269,29 @@ function withoutSpurs(branches: readonly End[], depth: Uint16Array): readonly En
   return kept;
 }
 
-function withoutBridges(branches: readonly End[], depth: Uint16Array): readonly End[] {
-  const meeting = endsByNode(branches);
-  return branches.filter((start) => {
-    const { node, other } = start;
-    const [here, there] = [meeting.get(node) ?? [], meeting.get(other.node) ?? []];
-    if (here.length < 3 || there.length < 3) return true;
+function withBridgesAsCrossings(branches: readonly End[], depth: Uint16Array): readonly End[] {
+  const ends = new Map([...endsByNode(branches)].map(([node, { length }]) => [node, length]));
+  const joinedTo = new Map<number, number>();
+  const nodeOf = (node: number): number => {
+    let own = node;
+    for (let next = joinedTo.get(own); next !== undefined; next = joinedTo.get(own)) own = next;
+    return own;
+  };
+  const kept = branches.filter((start) => {
+    const [here, there] = [nodeOf(start.node), nodeOf(start.other.node)];
+    const [endsHere = 0, endsThere = 0] = [ends.get(here), ends.get(there)];
+    const together = endsHere + endsThere - 2;
+    if (here === there || endsHere < 3 || endsThere < 3 || together > MOST_ENDS) return true;
     if (start.points.length > thicknessAt(start, depth) * 2 + 1) return true;
-    const rest = [...new Set([...here, ...there])].filter((end) => end !== start && end !== other);
-    for (const end of rest) end.node = node;
-    meeting.set(node, rest);
+    joinedTo.set(there, here);
+    ends.set(here, together);
     return false;
   });
+  for (const start of kept) {
+    start.node = nodeOf(start.node);
+    start.other.node = nodeOf(start.other.node);
+  }
+  return kept;
 }
 
 const placeOf = (at: number, width: number): Point => ({
@@ -278,7 +299,11 @@ const placeOf = (at: number, width: number): Point => ({
   y: Math.floor(at / width) - 0.5,
 });
 
-function linkStraightOn(branches: readonly End[], width: number): void {
+async function linkStraightOn(
+  branches: readonly End[],
+  width: number,
+  pause: Pause,
+): Promise<void> {
   const COS_AT_CROSSING = 0.6;
   const COS_WHERE_TWO_MEET = -0.2;
   const NEAR = 2;
@@ -287,7 +312,10 @@ function linkStraightOn(branches: readonly End[], width: number): void {
       placeOf(points[Math.min(NEAR, points.length - 1)] as number, width),
       placeOf(points[Math.min(NEAR + REACH, points.length - 1)] as number, width),
     );
+  let node = 0;
   for (const ends of endsByNode(branches).values()) {
+    if (node++ % STEPS_AT_ONCE === 0) await pause();
+    if (ends.length > MOST_ENDS * 2) continue;
     const ways = ends.map((end) => ({ end, way: leaving(end) }));
     const pairs = ways.flatMap((a, i) =>
       ways
@@ -451,9 +479,11 @@ export async function findLines(
   for (const at of inked) if (!thick.has(areaAt[at] as number)) mask[at] = 1;
   await pause();
   const middle = await thinnedByZhangSuen(mask, inked, width, pause);
-  const branches = withoutBridges(withoutSpurs(branchesOf(mask, middle, width), depth), depth);
+  const found = await branchesOf(mask, middle, width, pause);
   await pause();
-  linkStraightOn(branches, width);
+  const branches = withBridgesAsCrossings(withoutSpurs(found, depth), depth);
+  await pause();
+  await linkStraightOn(branches, width, pause);
   const strokes: Stroke[] = [];
   const drawn = new Set(thick);
   for (const line of joinedLines(branches)) {

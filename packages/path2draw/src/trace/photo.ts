@@ -1,7 +1,5 @@
 import { type Color, layOnBackdrop, type Pause, type Pixels } from "./ink.ts";
-import type { Colored } from "./palette.ts";
-
-const COVERED = 255;
+import { COVERED, type Colored, HALF_COVERED } from "./palette.ts";
 
 interface Bin {
   readonly color: Color;
@@ -109,13 +107,13 @@ async function paletteOf(data: Uint8ClampedArray, most: number, pause: Pause): P
   while (palette.length < most) {
     const last = palette.at(-1) as Color;
     let best = 0;
-    let most = 0;
+    let mostWorth = 0;
     bins.forEach(({ color, count }, i) => {
       toNearest[i] = Math.min(toNearest[i] as number, squaredDistance(color, last));
       const worth = Math.sqrt(count) * (toNearest[i] as number);
-      if (worth > most) [best, most] = [i, worth];
+      if (worth > mostWorth) [best, mostWorth] = [i, worth];
     });
-    if (!most) break;
+    if (!mostWorth) break;
     palette.push((bins[best] as Bin).color);
     await pause();
   }
@@ -195,7 +193,7 @@ export async function findPhotoColors(
         squaredDistance(palette[(second[at] as number) - 1] as Color, color),
       );
       const share = toOther / (toOwn + toOther || 1);
-      shareOfFirst[at] = Math.min(COVERED - 1, Math.max(COVERED / 2 + 1, COVERED * share));
+      shareOfFirst[at] = Math.min(COVERED - 1, Math.max(HALF_COVERED, COVERED * share));
     }
     await pause();
   }

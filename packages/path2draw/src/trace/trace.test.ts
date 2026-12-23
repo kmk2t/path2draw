@@ -188,6 +188,27 @@ describe("the limits, with every method", () => {
   });
 });
 
+describe("one area with too many holes for one path", () => {
+  it.each(["areas", "photo"] as const)(
+    "keeps every hole (%s)",
+    { timeout: 30_000 },
+    async (method) => {
+      const [width, height, step] = [900, 600, 14];
+      const isOn = inBox(10, 10, width - 10, height - 10);
+      const squared = picture(width, height, (x, y) =>
+        isOn(x, y) && (x % step < 4 || y % step < 4) ? 0 : 255,
+      );
+      const shapes = await trace(squared, { method, colors: 2 });
+      const black = shapes.filter(({ style }) => style?.fillStyle === "#000000");
+      const outlines = black.flatMap(({ d }) => String(d).match(/M/g) ?? []);
+      const holes = Math.floor((width - 20) / step) * Math.floor((height - 20) / step);
+      expect(black.length).toBeGreaterThan(1);
+      expect(outlines.length).toBeGreaterThan(holes * 0.95);
+      for (const { d } of shapes) expect(String(d).length).toBeLessThanOrEqual(60_000);
+    },
+  );
+});
+
 describe("the options", () => {
   it("stops when the signal is aborted, before or on the way", async () => {
     await expect(trace(twoSquares(), { signal: AbortSignal.abort() })).rejects.toMatchObject({

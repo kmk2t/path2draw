@@ -1,12 +1,9 @@
 import { findAreas } from "./areas.ts";
-import { pathOfOutlines } from "./curves.ts";
 import type { Pause, Pixels } from "./ink.ts";
 import type { Traced } from "./limits.ts";
 import { findOutlines } from "./outline.ts";
-import type { Colored } from "./palette.ts";
-
-export const HALF_COVERED = 128;
-const COVERED = 255;
+import { COVERED, type Colored, HALF_COVERED } from "./palette.ts";
+import { pathsOfArea } from "./pieces.ts";
 
 function bottomFirst({ first, inks }: Colored): number[] {
   const pixels = new Array<number>(inks + 1).fill(0);
@@ -90,13 +87,13 @@ export async function traceLayers(
     const areas = await findAreas(ink, width, height, smallest, pause, own);
     if (areas.pixels.length < 2) continue;
     const outlines = await findOutlines(ink, areas, width, height, smallest, pause);
+    const tracing = { ink, areas, width, smallest, tolerance, scale, pause };
     for (let area = 1; area < outlines.length; area++) {
-      traced.push({
-        layer,
-        size: areas.pixels[area] as number,
-        d: await pathOfOutlines(outlines[area] ?? [], tolerance, scale, pause),
-        style: { fillStyle: colors[color] as string },
-      });
+      const size = areas.pixels[area] as number;
+      const style = { fillStyle: colors[color] as string };
+      for (const d of await pathsOfArea(tracing, area, outlines[area] ?? [])) {
+        traced.push({ layer, size, d, style });
+      }
     }
   }
   return traced;

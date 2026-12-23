@@ -47,5 +47,10 @@ export function withinLimit(traced: readonly Traced[], most: number): readonly T
       ...inFewPaths(shapes.filter((shape) => shared.has(shape))),
     ]);
   }
-  return out;
+  if (out.length <= most) return out;
+  const larger = new Set(smallestFirst.slice(traced.length >> 1));
+  return withinLimit(
+    traced.filter((shape) => larger.has(shape)),
+    most,
+  );
 }

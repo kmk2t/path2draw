@@ -152,4 +152,30 @@ describe('the method "lines"', () => {
     expect(area).toBe("#dc2828");
     expect(own.sort()).toEqual(["#1e46b4", "#dc2828"]);
   });
+
+  it("leaves no hole in the area below a line or a dot", async () => {
+    const box = inBox(30, 30, 370, 170);
+    const thin = inBox(60, 98, 200, 103);
+    const thicker = inBox(200, 94, 340, 107);
+    const dot = inBox(100, 60, 103, 62);
+    const isBlue = anyOf(thin, thicker, dot);
+    const shapes = await lines(
+      picture(400, 200, (x, y) => (isBlue(x, y) ? [30, 70, 180] : box(x, y) ? [220, 40, 40] : 255)),
+      { colors: 4 },
+    );
+    const red = shapes.filter(({ style }) => style?.fillStyle === "#dc2828");
+    expect(red).toHaveLength(1);
+    expect(String(red[0]?.d).match(/M/g)).toHaveLength(1);
+    expect(shapes.some(isLine)).toBe(true);
+  });
+
+  it("stops in the middle of a fine net when the signal is aborted", async () => {
+    const isOn = inBox(10, 10, 1190, 1190);
+    const net = ink(1200, 1200, (x, y) => isOn(x, y) && (x % 5 < 3 || y % 5 < 3));
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 200);
+    await expect(lines(net, { signal: controller.signal })).rejects.toMatchObject({
+      name: "AbortError",
+    });
+  });
 });

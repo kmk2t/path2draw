@@ -34,8 +34,8 @@ interface Bin {
   b: number;
 }
 
-const HALF_COVERED = 128;
-const COVERED = 255;
+export const HALF_COVERED = 128;
+export const COVERED = 255;
 const APART_COLORS = 48;
 const SAME_AREA = 24;
 const FEWEST_PIXELS = 8;

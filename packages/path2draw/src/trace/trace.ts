@@ -1,14 +1,14 @@
 import { newShapeId } from "../core/id.ts";
 import type { ShapeDraft, TraceImageOptions } from "../publicInterface.ts";
 import { findAreas } from "./areas.ts";
-import { colorsOfInks, HALF_COVERED, meanColors, traceLayers } from "./colors.ts";
-import { pathOfOutlines } from "./curves.ts";
+import { colorsOfInks, meanColors, traceLayers } from "./colors.ts";
 import { findInk, type Ink, type Pause, type Pixels } from "./ink.ts";
 import { type Traced, withinLimit } from "./limits.ts";
 import { findLines, type Stroke } from "./lines.ts";
 import { findOutlines } from "./outline.ts";
-import { type Colored, findColors } from "./palette.ts";
+import { COVERED, type Colored, findColors, HALF_COVERED } from "./palette.ts";
 import { findPhotoColors } from "./photo.ts";
+import { pathsOfArea } from "./pieces.ts";
 import { readPixels } from "./pixels.ts";
 
 export const MOST_SHAPES_DRAGGED_AT_30_FPS = 500;
@@ -102,14 +102,13 @@ async function traceOneInk(
   const traced: Traced[] = [];
   if (!lines || lines.thick.size) {
     const outlines = await findOutlines(ink, areas, width, height, smallest, pause);
+    const tracing = { ink, areas, width, smallest, tolerance, scale, pause };
     for (let area = 1; area < outlines.length; area++) {
       if (lines && !lines.thick.has(area)) continue;
-      traced.push({
-        layer: 0,
-        size: areas.pixels[area] as number,
-        d: await pathOfOutlines(outlines[area] ?? [], tolerance, scale, pause),
-        style: { fillStyle: color },
-      });
+      const size = areas.pixels[area] as number;
+      for (const d of await pathsOfArea(tracing, area, outlines[area] ?? [])) {
+        traced.push({ layer: 0, size, d, style: { fillStyle: color } });
+      }
     }
   }
   return [...traced, ...(lines?.strokes ?? []).map((stroke) => tracedLine(stroke, 0, color))];
@@ -128,6 +127,46 @@ function levelOf(
     else if (second[at] === own) level[at] = 255 - share;
   }
   return { level, threshold: HALF_COVERED };
+}
+
+async function fillFromAround(
+  { first, second, shareOfFirst }: Colored,
+  left: Uint8Array,
+  width: number,
+  pause: Pause,
+): Promise<void> {
+  const STEPS_AT_ONCE = 8192;
+  const around = (at: number) =>
+    [at - width, at % width ? at - 1 : -1, (at + 1) % width ? at + 1 : -1, at + width].filter(
+      (near) => near >= 0 && near < left.length,
+    );
+  const isTaken = first.map((own, at) => (own && !left[at] ? 1 : 0));
+  const taken: number[] = [];
+  for (let at = 0; at < isTaken.length; at++) if (isTaken[at]) taken.push(at);
+  await pause();
+  let next = taken.filter((at) => around(at).some((near) => !isTaken[near]));
+  while (next.length) {
+    const colors: number[] = [];
+    for (const [i, at] of next.entries()) {
+      if (i % STEPS_AT_ONCE === 0) await pause();
+      const nears = around(at).filter((near) => !isTaken[near]);
+      colors.push(left[nears.find((near) => left[near]) ?? (nears[0] as number)] as number);
+    }
+    next.forEach((at, i) => {
+      isTaken[at] = 0;
+      left[at] = colors[i] as number;
+    });
+    next = [...new Set(next.flatMap(around))].filter((at) => isTaken[at]);
+  }
+  first.set(left);
+  for (let at = 0; at < first.length; at++) {
+    if (at % STEPS_AT_ONCE === 0) await pause();
+    const own = first[at] as number;
+    if (!own || shareOfFirst[at] === COVERED) continue;
+    if (around(at).some((near) => first[near] !== own)) continue;
+    second[at] = own;
+    shareOfFirst[at] = COVERED;
+  }
 }
 
 async function takeLinesOut(
@@ -151,7 +190,7 @@ async function takeLinesOut(
     });
     await pause();
   }
-  colored.first.set(left);
+  await fillFromAround(colored, left, width, pause);
   return traced;
 }
 

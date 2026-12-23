@@ -122,34 +122,7 @@ export function outlineCommands(points: readonly Point[], farthest: number): Wri
   return commands;
 }
 
-async function pathOfAll(
-  outlines: readonly (readonly Point[])[],
-  tolerance: number,
-  scale: number,
-  pause: Pause,
-): Promise<string> {
-  const commands: Writable[] = [];
-  for (const outline of outlines) {
-    for (const [type, ...at] of outlineCommands(outline, tolerance)) {
-      commands.push([type, ...at.map((v) => v * scale)] as unknown as Writable);
-    }
-    await pause();
-  }
-  return relativePathData(commands);
-}
-
-function reachOf(outline: readonly Point[]): number {
-  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const { x, y } of outline) {
-    left = Math.min(left, x);
-    right = Math.max(right, x);
-    top = Math.min(top, y);
-    bottom = Math.max(bottom, y);
-  }
-  return Math.max(right - left, bottom - top);
-}
-
-function withFewerPoints(outline: readonly Point[], every: number): readonly Point[] {
+export function withFewerPoints(outline: readonly Point[], every: number): readonly Point[] {
   const FEWEST = 12;
   const step = Math.min(every, Math.floor(outline.length / FEWEST));
   if (step < 2) return outline;
@@ -168,18 +141,12 @@ export async function pathOfOutlines(
   scale: number,
   pause: Pause,
 ): Promise<string> {
-  const COARSER = 1.5;
-  const ROUNDS_WITH_EVERY_POINT = 4;
-  const SMALLEST_REACH = 4;
-  const [outer = [], ...holes] = outlines;
-  let d = await pathOfAll(outlines, tolerance, scale, pause);
-  for (let round = 1; d.length > LONGEST_PATH; round++) {
-    const coarser = COARSER ** round;
-    const every = Math.floor(COARSER ** (round - ROUNDS_WITH_EVERY_POINT));
-    const kept = [outer, ...holes.filter((hole) => reachOf(hole) >= SMALLEST_REACH * coarser)].map(
-      (outline) => withFewerPoints(outline, every),
-    );
-    d = await pathOfAll(kept, tolerance * coarser, scale, pause);
+  const commands: Writable[] = [];
+  for (const outline of outlines) {
+    for (const [type, ...at] of outlineCommands(outline, tolerance)) {
+      commands.push([type, ...at.map((v) => v * scale)] as unknown as Writable);
+    }
+    await pause();
   }
-  return d;
+  return relativePathData(commands);
 }

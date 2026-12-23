@@ -140,6 +140,41 @@ async function loaded(src: string): Promise<Picture> {
   return ctx.canvas;
 }
 
+describe("a net that is one area, with too many holes for one shape", () => {
+  it.each([
+    ["areas", 0.5],
+    ["photo", 1],
+  ] as const)("shows no line where it is cut (%s)", async (method, detail) => {
+    const [width, height, step] = [1500, 1000, 26];
+    const net = blank({ width, height });
+    net.strokeStyle = "#000";
+    net.lineWidth = 7;
+    for (let at = step; at < width; at += step) {
+      net.stroke(new Path2D(`M${at} 10q8 250 0 490t0 490M10 ${at}q370 8 740 0t740 0`));
+    }
+    const shapes = await traceImage(net.canvas, { method, detail, colors: 2 });
+    const black = shapes.filter(({ style }) => style!.fillStyle! < "#404040");
+    expect(black.length).toBeGreaterThan(1);
+    const [truth, traced] = [pixelsOf(net), drawnOn("#fff", net.canvas, shapes)];
+    let inside = 0;
+    let wrong = 0;
+    for (let y = 2; y < height - 2; y++) {
+      for (let x = 2; x < width - 2; x++) {
+        const own = truth[(y * width + x) * 4]!;
+        const isFlat = [-2, -1, 1, 2].every(
+          (by) =>
+            truth[(y * width + x + by) * 4] === own && truth[((y + by) * width + x) * 4] === own,
+        );
+        if (!isFlat || (own && own < 255)) continue;
+        inside++;
+        if (Math.abs(traced[(y * width + x) * 4]! - own) > 24) wrong++;
+      }
+    }
+    expect(inside).toBeGreaterThan(width * height * 0.2);
+    expect(wrong).toBe(0);
+  });
+});
+
 describe("the shapes of a few colors over the sample", () => {
   const DIFFERENT_SHARE_LIMIT = 0.0001;
 
