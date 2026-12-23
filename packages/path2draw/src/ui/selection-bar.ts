@@ -238,15 +238,12 @@ export function mountSelectionBar(
   }
   const stop = editor.watch(sync);
   colors?.paint.panel.addEventListener("toggle", place, { signal });
-  const notices = new ResizeObserver(place);
-  if (notice) notices.observe(notice);
   return {
     element,
     place,
     destroy() {
       events.abort();
       stop();
-      notices.disconnect();
       part.destroy();
     },
   };

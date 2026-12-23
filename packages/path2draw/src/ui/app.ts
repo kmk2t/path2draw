@@ -617,7 +617,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       paint ??= mountPaintButton(box, mountedEditor);
       return paint.panel;
     };
-    const notice = clear || insertImage ? mountClearNotice(stage, mountedEditor) : undefined;
+    const notice =
+      clear || insertImage ? mountClearNotice(stage, mountedEditor, placeSelectionBar) : undefined;
     if (notice) parts.push(notice);
     const imageFailed = () => notice?.show(labels.imageFailed);
     for (const slot of layout.slots) {
