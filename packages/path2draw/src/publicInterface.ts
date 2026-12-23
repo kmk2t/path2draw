@@ -3279,8 +3279,11 @@ export declare function registerDrawingTools(drawing: Drawing): DrawingTools;
 /** The options of {@link traceImage}. */
 export interface TraceImageOptions {
   /**
-   * How many colors to trace, the background included. Only `2` (black and white) for now, which
-   * is the default: one color on the background
+   * How many colors to trace, the background included, from 2 to 16. 2 (black and white) by
+   * default: one color on the background. With 3 or more, each color of the picture gives its own
+   * shapes. It is the most there can be: shades that are close to each other count as one, so a
+   * picture with fewer colors can be given 16. When it has more than asked for, those that are
+   * alike are traced as one
    */
   colors?: number;
   /**
@@ -3326,13 +3329,22 @@ export interface TraceImageOptions {
  * `shapes.map((shape) => ({ ...shape, transform: [0.5, 0, 0, 0.5, 40, 40] }))`.
  *
  * **What becomes a shape.** Each connected area of ink is one shape, with the holes in it (the
- * inside of an "O") left empty; its color is the mean color of the ink in the image. The
+ * inside of an "O") left empty; its color is the mean color of the ink in the image (with more
+ * than two `colors`, of that area). The
  * background gives no shape: transparent pixels, and the color that covers most of the border of
  * the image. When the border is not one flat color, the image is taken for a photo of paper, and
  * a pixel is ink when it is darker than the paper around it, so that shadows and uneven light give
  * no shape (or lighter, for chalk on a board). A gray area that reaches the edge of a photo is
  * taken for a shadow. Photos of anything else, and pictures with gradients, are not what it is
  * for. A photo taken at an angle is not straightened.
+ *
+ * **A few colors.** With `colors` of 3 or more, the shapes of a color that covers more come first,
+ * below the others, and they reach under the colors on top of them, so that no seam shows between
+ * two colors. Moving or removing one shape of the group therefore shows that the one below goes on
+ * under it. All colors are one group, with no group for each color. The transparent parts of an
+ * image give no shape, and its white does (in black and white, white on transparency is taken for
+ * background). A color that is only in lines a few pixels thin may come out a little paler than it
+ * is, and a hard shadow across a photo may give a thin shape along its edge.
  *
  * At most 500 shapes come back, so that the group can be dragged smoothly. When a picture has more
  * areas, such as a page full of writing, the smallest ones share one shape. It looks the same.
@@ -3348,7 +3360,7 @@ export interface TraceImageOptions {
  * @param options How fine to trace, and a signal to stop it.
  * @returns The shapes, bottom to top, without ids; an empty array when there is nothing but
  * background
- * @throws `RangeError` if `colors` is not 2 or `detail` is not from 0 to 1
+ * @throws `RangeError` if `colors` is not a whole number from 2 to 16, or `detail` is not from 0 to 1
  * @throws `TypeError` if `image` is not a picture
  * @throws `Error` if the picture has no size (it has not loaded), or it is from another site and
  * not allowed with CORS (`SecurityError`), or `signal` was aborted (`AbortError`)

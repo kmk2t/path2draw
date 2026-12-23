@@ -11,11 +11,11 @@ export interface Ink {
 
 export type Pause = () => Promise<void> | undefined;
 
-type Color = readonly [r: number, g: number, b: number];
+export type Color = readonly [r: number, g: number, b: number];
 
-const LEAST_CONTRAST = 24;
+export const LEAST_CONTRAST = 24;
 
-function layOnBackdrop({ data }: Pixels): void {
+export function layOnBackdrop({ data }: Pixels): void {
   const SHARE_OF_DARK = 0.05;
   const LIGHT = 170;
   let seen = 0;
@@ -46,7 +46,7 @@ const apartFrom = (data: Uint8ClampedArray, i: number, [r, g, b]: Color): number
     Math.abs((data[i + 2] as number) - b),
   );
 
-function flatBorder({ data, width, height }: Pixels): Color | null {
+export function flatBorder({ data, width, height }: Pixels): Color | null {
   const FLAT_SHARE = 0.6;
   const SAME_COLOR = 4;
   const border: number[] = [];
@@ -299,7 +299,11 @@ async function thresholdAtEdges(
   return weight ? sum / weight : 0;
 }
 
-async function inkOnPaper(pixels: Pixels, pause: Pause): Promise<Ink | null> {
+export async function inkOnPaper(
+  pixels: Pixels,
+  pause: Pause,
+  papers?: Uint8Array,
+): Promise<(Ink & { inkIsLighter: boolean }) | null> {
   const { width, height } = pixels;
   const value = await brightness(pixels, pause);
   const size = Math.max(SMALLEST_TILE, Math.round(Math.max(width, height) / TILES_ALONG));
@@ -331,11 +335,14 @@ async function inkOnPaper(pixels: Pixels, pause: Pause): Promise<Ink | null> {
       const paper = a + ((line[first + 1] as number) - a) * (across - first);
       const own = value[at] as number;
       value[at] = own >= paper ? 0 : 255 - (255 * own) / paper;
+      if (papers) papers[at] = paper;
     }
     await pause();
   }
   const threshold = await thresholdAtEdges(value, width, height, pause);
-  return threshold < LEAST_CONTRAST / 2 ? null : { level: value, threshold };
+  return threshold < LEAST_CONTRAST / 2
+    ? null
+    : { level: value, threshold, inkIsLighter: tiles.inkIsLighter };
 }
 
 export async function findInk(pixels: Pixels, pause: Pause): Promise<Ink | null> {

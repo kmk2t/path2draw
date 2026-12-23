@@ -1,4 +1,4 @@
-import { draw, moveTool } from "path2draw";
+import { draw, imageShape, moveTool, type ShapeDraft } from "path2draw";
 import { traceImage } from "path2draw/trace";
 import { describe, expect, it } from "vitest";
 import { server } from "vitest/browser";
@@ -6,7 +6,14 @@ import { $, button, fire, frames, openPage, uncaptured } from "../../testing/pag
 import { describeMachine, machineNow } from "../../testing/speed.ts";
 import { eventually } from "../../testing/wait.ts";
 import html from "./index.html?raw";
-import { inkOfPaperDrawing, logo, photoOfPaper } from "./samples.ts";
+import {
+  coloredLogo,
+  inkOfColoredPens,
+  inkOfPaperDrawing,
+  logo,
+  photoOfColoredPens,
+  photoOfPaper,
+} from "./samples.ts";
 
 type Picture = HTMLCanvasElement;
 
@@ -23,7 +30,9 @@ const isDarkAt = (ctx: CanvasRenderingContext2D) => {
   return Uint8Array.from({ length: data.length / 4 }, (_, i) => (data[i * 4]! < 128 ? 1 : 0));
 };
 
-function differentShareAwayFromEdges(truth: Uint8Array, traced: Uint8Array, width: number): number {
+type Labels = Uint8Array | Int32Array;
+
+function differentShareAwayFromEdges(truth: Labels, traced: Labels, width: number): number {
   const EDGE = 2;
   let different = 0;
   truth.forEach((own, i) => {
@@ -55,6 +64,115 @@ describe("the shapes over the sample", () => {
     for (const shape of await traceImage(picture)) traced.fill(new Path2D(shape.d as string));
     const share = differentShareAwayFromEdges(isDarkAt(truth), isDarkAt(traced), picture.width);
     expect(share).toBeLessThanOrEqual(DIFFERENT_SHARE_LIMIT);
+  });
+});
+
+const pixelsOf = (ctx: CanvasRenderingContext2D) =>
+  ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data;
+
+function drawnOn(color: string, size: Picture, shapes: readonly ShapeDraft[]) {
+  const ctx = blank(size, color);
+  for (const shape of shapes) {
+    ctx.fillStyle = shape.style!.fillStyle!;
+    ctx.fill(new Path2D(shape.d as string));
+  }
+  return pixelsOf(ctx);
+}
+
+type Look = (data: Uint8ClampedArray, i: number) => number;
+
+const LOGO_COLORS = [0xffffff, 0xe03131, 0x1971c2, 0xfab005, 0x212529];
+
+const logoColor: Look = (data, i) => {
+  const apart = LOGO_COLORS.map((color) =>
+    Math.hypot(
+      data[i]! - (color >> 16),
+      data[i + 1]! - ((color >> 8) & 255),
+      data[i + 2]! - (color & 255),
+    ),
+  );
+  return apart.indexOf(Math.min(...apart));
+};
+
+const penColor: Look = (data, i) => {
+  const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
+  const [low, high] = [Math.min(r, g, b), Math.max(r, g, b)];
+  if (low > 250) return 0;
+  if (high - low < high / 3) return 1;
+  return high === r ? 2 : high === g ? 3 : 4;
+};
+
+const looksOf = (data: Uint8ClampedArray, look: Look) =>
+  Int32Array.from({ length: data.length / 4 }, (_, i) => look(data, i * 4));
+
+function seamsBetweenColors(truth: Picture, shapes: readonly ShapeDraft[]) {
+  const EDGE = 2;
+  const { width } = truth;
+  const own = blank(truth);
+  own.drawImage(truth, 0, 0);
+  const color = looksOf(pixelsOf(own), logoColor);
+  const onWhite = drawnOn("#fff", truth, shapes);
+  const onBlack = drawnOn("#000", truth, shapes);
+  let boundary = 0;
+  let through = 0;
+  color.forEach((_, i) => {
+    const around = new Set<number>();
+    for (let y = -EDGE; y <= EDGE; y++) {
+      for (let x = -EDGE; x <= EDGE; x++) around.add(color[i + y * width + x] ?? 0);
+    }
+    if (around.has(0) || around.size < 2) return;
+    boundary++;
+    if ([0, 1, 2].some((c) => Math.abs(onWhite[i * 4 + c]! - onBlack[i * 4 + c]!) > 8)) through++;
+  });
+  return { boundary, through };
+}
+
+async function loaded(src: string): Promise<Picture> {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  const ctx = blank(image);
+  ctx.drawImage(image, 0, 0);
+  return ctx.canvas;
+}
+
+describe("the shapes of a few colors over the sample", () => {
+  const DIFFERENT_SHARE_LIMIT = 0.0001;
+
+  function differentShare(truth: Picture, shapes: readonly ShapeDraft[], look: Look) {
+    const own = blank(truth);
+    own.drawImage(truth, 0, 0);
+    return differentShareAwayFromEdges(
+      looksOf(pixelsOf(own), look),
+      looksOf(drawnOn("#fff", truth, shapes), look),
+      truth.width,
+    );
+  }
+
+  it.each([
+    ["colored pens", photoOfColoredPens, inkOfColoredPens, penColor],
+    ["colored logo", coloredLogo, coloredLogo, logoColor],
+  ])("%s: cover each color and nothing else", async (_, sample, ink, look) => {
+    const shapes = await traceImage(sample(), { colors: 8 });
+    expect(differentShare(ink(), shapes, look)).toBeLessThanOrEqual(DIFFERENT_SHARE_LIMIT);
+  });
+
+  it("leaves no seam where two colors of the logo meet", async () => {
+    const logoOfColors = coloredLogo();
+    const seams = seamsBetweenColors(logoOfColors, await traceImage(logoOfColors, { colors: 8 }));
+    expect(seams.boundary).toBeGreaterThan(1000);
+    expect(seams.through).toBe(0);
+  });
+
+  it.each([8, 16])("makes no thin shape along the edges of a JPEG (colors: %i)", async (colors) => {
+    const truth = coloredLogo();
+    const board = blank({ width: 800, height: 600 }).canvas;
+    const { image } = await imageShape(truth, draw(board, { width: 800, height: 600 }));
+    expect(image?.src.startsWith("data:image/jpeg")).toBe(true);
+    const fromJpeg = await traceImage(await loaded(image!.src), { colors });
+    expect(fromJpeg).toHaveLength((await traceImage(truth, { colors })).length);
+    expect(differentShare(truth, fromJpeg, logoColor)).toBeLessThanOrEqual(DIFFERENT_SHARE_LIMIT);
+    expect(seamsBetweenColors(truth, fromJpeg).through).toBe(0);
   });
 });
 
@@ -108,6 +226,18 @@ describe.runIf(server.browser === "chromium")("speed, as on the development mach
     const ms = await bestMs("traceImage", LIMIT_MS, async () => {
       const started = performance.now();
       await traceImage(photo);
+      return performance.now() - started;
+    });
+    expect(ms).toBeLessThan(LIMIT_MS);
+  });
+
+  it("traces colored pens of 2000 pixels within a second", async () => {
+    const LIMIT_MS = 1000;
+    const photo = photoOfColoredPens();
+    expect(Math.max(photo.width, photo.height)).toBe(2000);
+    const ms = await bestMs("traceImage, 8 colors", LIMIT_MS, async () => {
+      const started = performance.now();
+      await traceImage(photo, { colors: 8 });
       return performance.now() - started;
     });
     expect(ms).toBeLessThan(LIMIT_MS);

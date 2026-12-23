@@ -11,6 +11,7 @@ export async function findAreas(
   height: number,
   smallest: number,
   pause: Pause,
+  counted?: Uint8Array,
 ): Promise<Areas> {
   const CLEARLY_INK = 1.2;
   const label = new Int32Array(width * height);
@@ -31,8 +32,10 @@ export async function findAreas(
       if ((level[row + x] as number) < threshold) continue;
       const start = x;
       let highest = 0;
+      let counting = 0;
       for (; x < width && (level[row + x] as number) >= threshold; x++) {
         highest = Math.max(highest, level[row + x] as number);
+        if (counted) counting += counted[row + x] as number;
       }
       let own = 0;
       if (y) {
@@ -55,7 +58,7 @@ export async function findAreas(
         count.push(0);
         peak.push(0);
       }
-      (count[own] as number) += x - start;
+      (count[own] as number) += counted ? counting : x - start;
       peak[own] = Math.max(peak[own] as number, highest);
       label.fill(own, row + start, row + x);
     }

@@ -1,5 +1,6 @@
-import { fitCubics, type Writable } from "../core/bezier.ts";
+import { fitCubics, relativePathData, type Writable } from "../core/bezier.ts";
 import type { Point } from "../core/stroke.ts";
+import type { Pause } from "./ink.ts";
 
 const DIRECTION_SPAN_POINTS = 3;
 
@@ -114,4 +115,20 @@ export function outlineCommands(points: readonly Point[], farthest: number): Wri
   });
   commands.push(["Z"]);
   return commands;
+}
+
+export async function pathOfOutlines(
+  outlines: readonly (readonly Point[])[],
+  tolerance: number,
+  scale: number,
+  pause: Pause,
+): Promise<string> {
+  const commands: Writable[] = [];
+  for (const outline of outlines) {
+    for (const [type, ...at] of outlineCommands(outline, tolerance)) {
+      commands.push([type, ...at.map((v) => v * scale)] as unknown as Writable);
+    }
+    await pause();
+  }
+  return relativePathData(commands);
 }

@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-type Gray = number;
+type Color = number | readonly [r: number, g: number, b: number, alpha?: number];
 
 export interface Picture {
   readonly width: number;
@@ -11,13 +11,14 @@ export interface Picture {
 export function picture(
   width: number,
   height: number,
-  grayAt: (x: number, y: number) => Gray,
+  colorAt: (x: number, y: number) => Color,
 ): Picture {
   const data = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const gray = grayAt(x, y);
-      data.set([gray, gray, gray, 255], (y * width + x) * 4);
+      const color = colorAt(x, y);
+      const [r, g, b, alpha = 255] = typeof color === "number" ? [color, color, color] : color;
+      data.set([r, g, b, alpha], (y * width + x) * 4);
     }
   }
   return { width, height, data };

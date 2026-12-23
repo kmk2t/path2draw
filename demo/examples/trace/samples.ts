@@ -55,17 +55,34 @@ const PEN_LINES: readonly (readonly [width: number, d: string])[] = [
 const FILLED =
   "M1560 1010C1600 960 1690 960 1720 1010C1740 1060 1690 1100 1640 1098C1580 1098 1540 1060 1560 1010Z";
 
-export function inkOfPaperDrawing(): HTMLCanvasElement {
+const BLUE_PEN = "#1c5fd0";
+const GREEN_PEN = "#2b8a3e";
+const RED_PEN = "#d9342b";
+const BLACK_PEN = "#262626";
+
+const HOUSE_LINES = 9;
+const TREE_LINES = 3;
+const SUN_LINES = 2;
+
+function penOfLine(n: number): string {
+  if (n < HOUSE_LINES) return BLUE_PEN;
+  if (n < HOUSE_LINES + TREE_LINES) return GREEN_PEN;
+  return n < HOUSE_LINES + TREE_LINES + SUN_LINES ? RED_PEN : BLACK_PEN;
+}
+
+export function inkOfPaperDrawing(colorOfLine?: (n: number) => string): HTMLCanvasElement {
   const [canvas, ctx] = newCanvas(WIDTH, HEIGHT);
   ctx.translate(WIDTH / 2, HEIGHT / 2);
   ctx.rotate(-0.045);
   ctx.translate(-WIDTH / 2, -HEIGHT / 2);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  for (const [width, d] of PEN_LINES) {
+  PEN_LINES.forEach(([width, d], n) => {
     ctx.lineWidth = width;
+    ctx.strokeStyle = colorOfLine?.(n) ?? "#000";
     ctx.stroke(new Path2D(d));
-  }
+  });
+  ctx.fillStyle = colorOfLine ? RED_PEN : "#000";
   ctx.fill(new Path2D(FILLED));
   return canvas;
 }
@@ -81,7 +98,13 @@ function unevenness(random: () => number, columns: number, rows: number): HTMLCa
   return canvas;
 }
 
-export function photoOfPaper(): HTMLCanvasElement {
+export const inkOfColoredPens = (): HTMLCanvasElement => inkOfPaperDrawing(penOfLine);
+
+export const photoOfPaper = (): HTMLCanvasElement => photographed(inkOfPaperDrawing(), "#23262e");
+
+export const photoOfColoredPens = (): HTMLCanvasElement => photographed(inkOfColoredPens());
+
+function photographed(drawn: HTMLCanvasElement, onlyColor?: string): HTMLCanvasElement {
   const random = seededRandom(74);
   const [canvas, ctx] = newCanvas(WIDTH, HEIGHT);
   ctx.fillStyle = "#e9e4d8";
@@ -96,10 +119,12 @@ export function photoOfPaper(): HTMLCanvasElement {
   }
 
   const [ink, inkCtx] = newCanvas(WIDTH, HEIGHT);
-  inkCtx.drawImage(inkOfPaperDrawing(), 0, 0);
-  inkCtx.globalCompositeOperation = "source-in";
-  inkCtx.fillStyle = "#23262e";
-  inkCtx.fillRect(0, 0, WIDTH, HEIGHT);
+  inkCtx.drawImage(drawn, 0, 0);
+  if (onlyColor) {
+    inkCtx.globalCompositeOperation = "source-in";
+    inkCtx.fillStyle = onlyColor;
+    inkCtx.fillRect(0, 0, WIDTH, HEIGHT);
+  }
   ctx.globalAlpha = 0.93;
   ctx.drawImage(ink, 0, 0);
   ctx.globalAlpha = 1;
@@ -144,5 +169,21 @@ export function logo(): HTMLCanvasElement {
     "evenodd",
   );
   ctx.fill(new Path2D("M480 460H840L810 510H510Z"));
+  return canvas;
+}
+
+export function coloredLogo(): HTMLCanvasElement {
+  const [canvas, ctx] = newCanvas(900, 600);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, 900, 600);
+  for (const [color, d] of [
+    ["#e03131", "M70 80H520Q560 80 560 120V440Q560 480 520 480H70Q30 480 30 440V120Q30 80 70 80Z"],
+    ["#1971c2", "M560 130A160 160 0 1 1 559.9 130Z"],
+    ["#fab005", "M150 420L300 160L450 420Z"],
+    ["#212529", "M560 480H860V540H560Z"],
+  ] as const) {
+    ctx.fillStyle = color;
+    ctx.fill(new Path2D(d));
+  }
   return canvas;
 }
