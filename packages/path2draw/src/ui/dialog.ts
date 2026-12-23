@@ -12,6 +12,7 @@ import css from "./dialog.css?inline";
 import { drawingPng } from "./export.ts";
 import { injectStyle } from "./inject-style.ts";
 import { resolveLabels } from "./labels.ts";
+import { drawingSvg } from "./playback.ts";
 import { activeElementOf } from "./popup.ts";
 import { DEFAULT_TOOL_NAMES, resolveTools } from "./tools.ts";
 
@@ -228,7 +229,7 @@ function show(
     setBusy(true);
     try {
       const data = drawing.toJSON();
-      const svg = drawing.toSVG({ precision: 2 });
+      const svg = drawingSvg(drawing, options.animate);
       const empty = drawing.shapes.length === 0;
       const png = await drawingPng(drawing, options.backgroundImage);
       finish({ data, png, svg, empty });

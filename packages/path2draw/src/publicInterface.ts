@@ -2206,6 +2206,48 @@ export interface Labels {
   readonly contrast: string;
   /** The name of the button that takes every effect of the selected shapes away. */
   readonly resetEffects: string;
+  /** The name of the button that plays the motions of the drawing, and the word on it. The button is there with `animate`. */
+  readonly play: string;
+  /** The name of the button that plays the motions while they play: it stops them. */
+  readonly stop: string;
+  /** The title of the part of the details with the motion of the selected shape, and the name of the group of the Play button. */
+  readonly motion: string;
+  /** The name of the choice of how the shape moves. {@link Labels.none} is its first choice. */
+  readonly motionKind: string;
+  /** The choice of a motion that moves the shape (`"move"` of {@link ShapeMotion}). */
+  readonly motionMove: string;
+  /** The choice of a motion that turns the shape (`"rotate"`). */
+  readonly motionRotate: string;
+  /** The choice of a motion that makes the shape larger or smaller (`"scale"`). */
+  readonly motionScale: string;
+  /** The choice of a motion that fades the shape in or out (`"fade"`), and the name of the choice between the two. */
+  readonly motionFade: string;
+  /** The choice of a motion that hides the shape and shows it again (`"blink"`). */
+  readonly motionBlink: string;
+  /** The name of the field for how many times the shape turns. */
+  readonly motionTurns: string;
+  /** The name of the field for how many times as large the shape gets. */
+  readonly motionTimes: string;
+  /** The choice of a fade that makes the shape appear. */
+  readonly fadeIn: string;
+  /** The choice of a fade that makes the shape disappear. */
+  readonly fadeOut: string;
+  /** The name of the field for how long the motion takes, in seconds. */
+  readonly motionDuration: string;
+  /** The name of the field for how long the motion waits before it starts, in seconds. */
+  readonly motionDelay: string;
+  /** The name of the choice of how often the motion is played. */
+  readonly motionRepeat: string;
+  /** The choice of a motion that is played once (`"once"`). */
+  readonly repeatOnce: string;
+  /** The choice of a motion that starts again and again (`"loop"`). */
+  readonly repeatLoop: string;
+  /** The choice of a motion that goes there and back (`"alternate"`). */
+  readonly repeatAlternate: string;
+  /** The name of the button that plays the motion of the selected shape once. */
+  readonly previewMotion: string;
+  /** The name of the button that takes the motion of the selected shape away. */
+  readonly removeMotion: string;
   /** The title of the section with the position and the size of the selected shape. */
   readonly positionAndSize: string;
   /** The name of the button that keeps the width and the height in proportion. */
@@ -2399,7 +2441,8 @@ export interface ExportedFile {
   /** Which format was exported. */
   readonly format: "svg" | "png";
   /**
-   * The file: an SVG of the lines with the coordinates rounded to 2 digits, or a PNG of twice the
+   * The file: an SVG of the lines with the coordinates rounded to 2 digits (one that moves, with
+   * `animate` of {@link DrawingAppOptions} and a shape that has a motion), or a PNG of twice the
    * pixels of the drawing (fewer for a very large drawing: see {@link Drawing.toBlob}). With a
    * `backgroundImage`, the PNG is `background`, white, the picture and the lines as the canvas
    * stacks them, one pixel per drawing unit.
@@ -2446,8 +2489,8 @@ export interface ExportedFile {
  *   browser keeps both keys.
  * - Ctrl + A: select every shape that can be selected, with the select tool (with `move` in an app
  *   that has it, and nothing in an app without either).
- * - Escape: end the line being drawn; with none, go back from the points of a shape to the whole
- *   shape; from a part of a group, select the next group around it; then clear the selection, close
+ * - Escape: stop the motions that play; with none, end the line being drawn; with none, go back
+ *   from the points of a shape to the whole shape; from a part of a group, select the next group around it; then clear the selection, close
  *   the sheet of shapes or, in a dialog, cancel.
  * - Enter (on the canvas or the page): end the line being drawn; with the select tool, show the
  *   points of the one selected shape, or open the text field of a text.
@@ -2688,7 +2731,7 @@ export interface DrawingAppOptions {
    * selected shape, as one step of Undo. A **None** box is disabled while checking it would leave
    * one of the shapes with neither a line nor a fill, and is half checked while only some of the
    * shapes have the color. The other parts (Dashes and corners, Position & size, Shape data (SVG
-   * path)) show while one shape is selected.
+   * path), and Motion with `animate`) show while one shape is selected.
    *
    * - A color (line and fill alike) is a **None** box, a swatch and a text field. The field takes
    *   any CSS color (`#e03131`, `rgb()`, `rgba()`, `hsl()`, a name), also one with an alpha, which
@@ -2844,6 +2887,41 @@ export interface DrawingAppOptions {
   trace?:
     | boolean
     | ((image: CanvasImageSource, options?: TraceImageOptions) => Promise<ShapeDraft[]>);
+  /**
+   * Motions: pass {@link animate} of `path2draw/animate`, and the app gets a **Play** button and
+   * the part **Motion** in the details of the selected shape. Without it, the app shows and loads
+   * nothing of them.
+   *
+   * ```ts
+   * import { animate } from "path2draw/animate";
+   * import { mountDrawingApp } from "path2draw/ui";
+   *
+   * mountDrawingApp(element, { animate });
+   * ```
+   *
+   * @remarks
+   * **Play** (between Insert image and Save) plays the whole drawing again and again, and is
+   * **Stop** meanwhile. Escape stops too, and so does setting {@link DrawingApp.disabled} to true.
+   * While it plays, the tools, the details and the other buttons are disabled, as with `disabled`
+   * (which stays `false`); the wheel and two fingers still zoom and scroll. Play is disabled while
+   * no shape has a motion. Nothing plays until somebody presses it, or your code calls
+   * `animate(app.drawing).play()`, which the button follows.
+   *
+   * **Motion** is a closed part under **Effects** while one shape is selected. **Kind** is None,
+   * Move, Rotate, Scale, Fade or Blink, and the fields under it are those of the kind: **X** and
+   * **Y** in drawing units, **Turns**, **Scale**, or **In** and **Out**. **Duration** and
+   * **Delay** are in seconds, and **Repeat** is Once, Loop or Back & forth. Another kind starts
+   * with amounts of its own and keeps the duration, the delay and the repeat. Each change is one
+   * step of Undo, and writes the {@link ShapeData.motion} of the shape. **Preview** plays the
+   * motion of that shape once, there and back when it goes back and forth; Escape or a press ends
+   * it, and nothing is disabled meanwhile. On a narrow app the sheet of the list of shapes is out
+   * of sight while it plays. **Remove** takes the motion away. With `inspector: false` or
+   * `layers: false` there is no Motion part, and Play plays the motions that your code gives.
+   *
+   * With `animate`, **Save as SVG** and `svg` of {@link DrawingAppDialogResult} are the SVG that
+   * moves ({@link toAnimatedSVG}) when a shape has a motion. The PNG is the drawing at rest.
+   */
+  animate?: typeof animate;
   /**
    * The keys. True (the default) hears them while the focus is in the app; `"window"` hears them
    * on the whole page, for a page that is only the app, but PageUp, PageDown and Home still
@@ -3077,7 +3155,7 @@ export interface DrawingApp {
  * Layout. It follows the width of the container, not of the window (a container query), so the app
  * fits a column of your page too:
  *
- * - On top are Undo and Redo, then the zoom, and at the other end Insert image, Save and the
+ * - On top are Undo and Redo, then the zoom, and at the other end Insert image, Play (with `animate`), Save and the
  *   button of the list of shapes; at the bottom, in the middle, the tools with the button of the colors and the widths at the end of their row (they
  *   take a second row when large text makes them too wide to fit). The panel of the colors and the
  *   widths opens above its button. With `paintPopover: false`, the colors and the widths are a row
@@ -3088,8 +3166,8 @@ export interface DrawingApp {
  * - The list of shapes starts closed. At 640px or wider it opens on the right: beside a paper, which
  *   is fitted into what is left, and over an infinite canvas. Narrower than that it opens as a sheet
  *   from the bottom.
- * - Narrower than 390px, the bars go to the edges of the app. Narrower than 350px, Insert image and
- *   Save show their icons only; their names stay for screen readers and in their tooltips.
+ * - Narrower than 390px, the bars go to the edges of the app. Narrower than 350px, Insert image,
+ *   Play and Save show their icons only; their names stay for screen readers and in their tooltips.
  * - Low and wide (480px high or less, and at least 1.3 times as wide as high, such as a phone held
  *   sideways), at any width: the tools (by their icons; their names stay for screen readers and in
  *   their tooltips) and the button of the colors and the widths in a column on the left, the canvas
@@ -3141,7 +3219,8 @@ export interface DrawingApp {
  * - Every button that shows only an icon has an `aria-label`, and a `title` that names its key.
  *   Hide and Lock are `aria-pressed`; the rows of the selected shapes are `aria-current`; the button
  *   of the list of shapes has `aria-expanded` and `aria-controls`. The word on the button of the
- *   colors, of Insert image and of Save is part of its name, for voice control.
+ *   colors, of Insert image, of Play and of Save is part of its name, for voice control. Play has the
+ *   name "Stop" while the drawing plays, and keeps the focus.
  * - Tab goes through the bar on top, then the tools and the colors, also when they are in columns.
  * - The focus shows as a ring (`:focus-visible`). A button is 44px on a touch screen and 32px
  *   otherwise; the ▾ is drawn on the corner of the button of its slot and is pressed with it. The colors meet WCAG AA, light and dark. The list of shapes is `role="list"`.
@@ -3226,7 +3305,10 @@ export interface DrawingAppDialogResult {
    * white, the picture and the lines as the canvas stacks them, one pixel per drawing unit.
    */
   readonly png: Blob;
-  /** The SVG text, as the Download SVG option makes it (coordinates rounded to 2 digits). */
+  /**
+   * The SVG text, as the Download SVG option makes it: the coordinates rounded to 2 digits, and one
+   * that moves with `animate` and a shape that has a motion.
+   */
   readonly svg: string;
   /** True when there is no shape (a blank signature, for example). */
   readonly empty: boolean;

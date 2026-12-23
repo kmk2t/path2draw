@@ -22,7 +22,7 @@ Each change of these lists is in the [changelog](../CHANGELOG.md) under **Drawin
 | `text`      | 0.0.11            | `<text>` with a `<tspan>` for each line | `tools` without `"text"`        |
 | `image`     | 0.0.12            | `<image>`                               | `insertImage: false`            |
 | `groups`    | 0.0.13            | `<g>` around neighboring shapes         | none                            |
-| `motion`    | after 0.0.18      | nothing                                 | none                            |
+| `motion`    | after 0.0.18      | nothing                                 | no `animate`                    |
 
 [`ShapeText`](reference/path2draw.md#shapetext) is `value`, `size` and `family` (0.0.11), and [`ShapeImage`](reference/path2draw.md#shapeimage) is `src`, `width` and `height` (0.0.12) and `grayscale`, `sepia`, `brightness` and `contrast` (after 0.0.18; each a `<feColorMatrix>` in the `<filter>` of the shape).
 
@@ -73,7 +73,7 @@ A shape has a `<filter>`, right before its `<g>`, only when it has a shadow, a b
 
 ### SVG of `toAnimatedSVG`
 
-[`toAnimatedSVG`](reference/path2draw-animate.md#toanimatedsvg) of `path2draw/animate` (after 0.0.18) writes the SVG of `toSVG`, and for the shapes with a `motion` also:
+[`toAnimatedSVG`](reference/path2draw-animate.md#toanimatedsvg) of `path2draw/animate` (after 0.0.18), and **Save as SVG** of the drawing app with `animate` (after 0.0.19), write the SVG of `toSVG`, and for the shapes with a `motion` also:
 
 - one `<style>`, the first element in the `<svg>`, with an `@media (prefers-reduced-motion:no-preference)` that holds one `@keyframes` for each shape that moves. Its name is `p2d-motion-` and the id of the shape.
 - a `<g>` with the attribute `style="animation:…"` around each of these shapes.

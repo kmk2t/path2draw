@@ -40,6 +40,7 @@ import { mountLayers } from "./layers.ts";
 import { isLowAndWide, layOut, type Slot, watchRoom } from "./layout.ts";
 import { mountMoreStyles, mountPaintButton } from "./paint.ts";
 import { mountPalette, type Palette } from "./palette.ts";
+import { createPlayback, mountPlay } from "./playback.ts";
 import { activeElementOf, hidePopup, isPopupOpen, isShown } from "./popup.ts";
 import { mountScrollBar, type ScrollBar } from "./scroll-bar.ts";
 import { mountSelectionBar, type SelectionBar } from "./selection-bar.ts";
@@ -184,6 +185,9 @@ export function validateAppOptions(options: DrawingAppOptions, tools: readonly T
   }
   if (!["undefined", "boolean", "function"].includes(typeof options.trace)) {
     throw new TypeError("mountDrawingApp: trace must be a boolean or a function");
+  }
+  if (options.animate !== undefined && typeof options.animate !== "function") {
+    throw new TypeError("mountDrawingApp: animate must be the animate of path2draw/animate");
   }
   if (options.colors !== undefined && options.colors !== false && !Array.isArray(options.colors)) {
     throw new TypeError("mountDrawingApp: colors must be an array or false");
@@ -437,6 +441,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     fit = "contain",
     scrollBeyond,
     trace = true,
+    animate,
   } = options;
   let currentTheme: "auto" | "light" | "dark" = options.theme ?? "auto";
   const { fileName = "drawing" } = options;
@@ -447,6 +452,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     history: undo || clearBesideRedo,
     zoom,
     insert: insertImage,
+    play: !!animate,
     export: outputs.length > 0,
     layersButton: layers,
     toolbar: true,
@@ -614,6 +620,24 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       stops.push(() => target.removeEventListener(type, listener));
     };
 
+    let disabledByThePage = false;
+    const motions = animate && createPlayback(animate);
+    const playback = motions?.playback;
+    if (motions) stops.push(motions.destroy);
+    const followPlayback = () => {
+      const focused = activeElementOf(root);
+      mountedEditor.disabled = disabledByThePage || !!playback?.playing;
+      if (playback?.playing) root.dataset.p2dMotion = "play";
+      else if (playback?.previewing) root.dataset.p2dMotion = "preview";
+      else delete root.dataset.p2dMotion;
+      const lostTheFocus =
+        !!playback?.playing &&
+        focused instanceof HTMLElement &&
+        root.contains(focused) &&
+        focused.matches(":disabled");
+      if (lostTheFocus) root.focus({ preventScroll: true });
+    };
+
     const side = on.layers ? layout.box("layers") : undefined;
     if (side) {
       side.id = `${id}-layers`;
@@ -630,9 +654,13 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         }),
       zoom: (box) => mountZoomBar(box, mountedEditor, canvas, room),
       insert: (box) => mountInsertImage(box, mountedEditor, imageFailed),
+      ...(playback && {
+        play: (box) => mountPlay(box, mountedEditor, playback, () => disabledByThePage),
+      }),
       export: (box) =>
         mountExport(box, mountedEditor, {
           outputs,
+          animate,
           fileName,
           onExport: options.onExport,
           say: (message) => notice?.show(message),
@@ -663,6 +691,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
           onClose: () => closeSheet(),
           inspector: options.inspector,
           customColor: options.customColor,
+          playback,
         }),
     };
     const clearOptions = { confirmClear: options.confirmClear, onClear: () => notice?.show() };
@@ -858,6 +887,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     }
 
     const mountedDrawing = drawing as Drawing;
+    playback?.onChange(followPlayback);
+    motions?.connect(mountedDrawing);
     const percent = (share: number) => `${share * 100}%`;
     const followPaper = () => {
       const box = canvas.getBoundingClientRect();
@@ -955,6 +986,42 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
           onlyZooms: isConverting,
         }),
       );
+    }
+    if (playback) {
+      const stopOnEscape = (event: Event) => {
+        if (!(event instanceof KeyboardEvent) || event.key !== "Escape") return;
+        if (event.isComposing || !(playback.playing || playback.previewing)) return;
+        event.preventDefault();
+        playback.stop();
+      };
+      const CLICK_AFTER_PRESS_MS = 500;
+      const endThePreviewAndKeepThePressFromTheUnseenSheet = (event: Event) => {
+        if (!playback.previewing) return;
+        playback.stop();
+        if (!sheetIsOpen) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const swallow = (click: Event) => {
+          click.preventDefault();
+          click.stopPropagation();
+        };
+        root.addEventListener("click", swallow, { capture: true, once: true });
+        setTimeout(
+          () => root.removeEventListener("click", swallow, { capture: true }),
+          CLICK_AFTER_PRESS_MS,
+        );
+      };
+      const inside = keys ?? root;
+      inside.addEventListener("keydown", stopOnEscape, { capture: true });
+      root.addEventListener("pointerdown", endThePreviewAndKeepThePressFromTheUnseenSheet, {
+        capture: true,
+      });
+      stops.push(() => {
+        inside.removeEventListener("keydown", stopOnEscape, { capture: true });
+        root.removeEventListener("pointerdown", endThePreviewAndKeepThePressFromTheUnseenSheet, {
+          capture: true,
+        });
+      });
     }
     if (insertImage)
       stops.push(bindImageInput(mountedEditor, keys ?? root, root, imageFailed, isConverting));
@@ -1059,10 +1126,12 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     return {
       drawing: mountedDrawing,
       get disabled() {
-        return mountedEditor.disabled;
+        return disabledByThePage;
       },
       set disabled(value: boolean) {
-        mountedEditor.disabled = Boolean(value);
+        disabledByThePage = Boolean(value);
+        if (disabledByThePage) playback?.stop();
+        followPlayback();
       },
       get theme() {
         return currentTheme;

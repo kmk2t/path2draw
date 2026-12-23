@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { boundsOfMotion, easeInOut, lengthOf, movingOf, poseAt } from "./motion.ts";
+import {
+  boundsOfMotion,
+  easeInOut,
+  lengthOf,
+  movingOf,
+  poseAt,
+  secondsOfOneRound,
+} from "./motion.ts";
 
 type Shape = Parameters<typeof movingOf>[0];
 type Motion = Extract<Shape, { type: "path" }>["motion"];
@@ -166,5 +173,20 @@ describe("the box of a whole motion", () => {
     expect(boxOf(spin, { style })).toEqual(
       close({ x: 120 - reach, y: 53 - reach, width: 2 * reach + 5, height: 2 * reach + 7 }),
     );
+  });
+});
+
+describe("the seconds of one round, which a preview plays", () => {
+  it("are the delay and the duration, there and back when it alternates", () => {
+    const motion = { type: "blink", duration: 2, delay: 0.5 } as const;
+    expect(secondsOfOneRound(box(motion))).toBe(2.5);
+    expect(secondsOfOneRound(box({ ...motion, repeat: "loop" }))).toBe(2.5);
+    expect(secondsOfOneRound(box({ ...motion, repeat: "alternate" }))).toBe(4.5);
+  });
+
+  it("are 0 for a shape that is gone, hidden or without a motion", () => {
+    expect(secondsOfOneRound(undefined)).toBe(0);
+    expect(secondsOfOneRound(box(undefined))).toBe(0);
+    expect(secondsOfOneRound(box({ type: "blink", duration: 2 }, { hidden: true }))).toBe(0);
   });
 });

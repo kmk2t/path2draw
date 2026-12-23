@@ -2,6 +2,7 @@ export type Slot =
   | "history"
   | "zoom"
   | "insert"
+  | "play"
   | "export"
   | "layersButton"
   | "toolbar"
@@ -30,7 +31,7 @@ const LAYOUTS: Readonly<Record<LayoutName, Layout>> = {
         className: "p2d-app-top",
         boxes: [
           { className: "p2d-app-view", holds: ["history", "zoom"] },
-          { className: "p2d-app-files", holds: ["insert", "export", "layersButton"] },
+          { className: "p2d-app-files", holds: ["insert", "play", "export", "layersButton"] },
         ],
       },
       {

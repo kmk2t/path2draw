@@ -5,8 +5,8 @@ import type { PathShape, Scene, Shape } from "../core/types.ts";
 import { isInfinite } from "../core/validate.ts";
 import { toolEnvOf } from "../pointer/internals.ts";
 import type { Drawing } from "../publicInterface.ts";
+import { checkDrawing } from "./check-drawing.ts";
 import { boundsOfMotion, type Moving, movingOf } from "./motion.ts";
-import { checkDrawing } from "./player.ts";
 
 const n = (value: number): string => formatNumber(value, 6);
 
@@ -71,9 +71,16 @@ function motionsOf(scene: Scene): SVGMotions | undefined {
   };
 }
 
-export function toAnimatedSVG(drawing: Drawing): string {
-  checkDrawing("toAnimatedSVG", drawing);
+export function animatedSVGOf(
+  drawing: Drawing,
+  options: { readonly precision?: number } = {},
+): string {
   const scene = toolEnvOf(drawing)?.store.getScene();
   const motions = scene && motionsOf(scene);
-  return motions ? renderToSVG(scene, {}, motions) : drawing.toSVG();
+  return motions ? renderToSVG(scene, options, motions) : drawing.toSVG(options);
+}
+
+export function toAnimatedSVG(drawing: Drawing): string {
+  checkDrawing("toAnimatedSVG", drawing);
+  return animatedSVGOf(drawing);
 }

@@ -59,8 +59,8 @@ Types: [`DrawingPlayer`](path2draw-animate.md#drawingplayer)
 | ----------------------------------------------------------- | -------- | ------ |
 | `draw`, `penTool`, `eraserTool`                             | 77 kB    | 30 kB  |
 | All seven tools                                             | 102 kB   | 40 kB  |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 283 kB   | 98 kB  |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 289 kB   | 100 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 289 kB   | 100 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 295 kB   | 102 kB |
 | **Convert to shapes** of the app, loaded when it is pressed | 57 kB    | +23 kB |
 
 <!-- /generated:size-pages -->
@@ -79,9 +79,9 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | `createRoom` of `path2draw/room`                     | the pen and the eraser                          | +2.7 kB |
 | `registerDrawingTools` of `path2draw/agent`          | the pen and the eraser                          | +7.8 kB |
 | `traceImage` of `path2draw/trace`                    | the pen and the eraser                          | +18 kB  |
-| `animate` and `toAnimatedSVG` of `path2draw/animate` | the pen and the eraser                          | +2.0 kB |
+| `animate` and `toAnimatedSVG` of `path2draw/animate` | the pen and the eraser                          | +2.2 kB |
 | `editTool`                                           | the pen, the eraser, `moveTool` and `shapeTool` | +5.1 kB |
 
 <!-- /generated:size-tools -->
 
-The app of `path2draw/ui` adds <!-- generated:size-app-added -->59 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->61 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.

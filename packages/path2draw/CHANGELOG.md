@@ -6,6 +6,20 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: Play and Motion in the drawing app
+
+- `path2draw/ui`: `mountDrawingApp(element, { animate })`, with `animate` of `path2draw/animate`, lets the people who draw give their shapes a motion. The details of one selected shape have a part **Motion**: its **Kind** (Move, Rotate, Scale, Fade or Blink), its amount, **Duration**, **Delay** and **Repeat**, each change one step of Undo, **Preview** and **Remove**.
+- **Play** on top plays the whole drawing again and again and becomes **Stop**; Escape stops it too. The tools and the details are disabled while it plays.
+- **Save as SVG**, and `svg` of `openDrawingAppDialog`, are an SVG that moves when a shape has a motion. The PNG is the drawing at rest.
+- Without `animate`, the app shows and does nothing new.
+- `Labels` has 21 new texts: `play`, `stop`, `motion`, `motionKind`, `motionMove`, `motionRotate`, `motionScale`, `motionFade`, `motionBlink`, `motionTurns`, `motionTimes`, `fadeIn`, `fadeOut`, `motionDuration`, `motionDelay`, `motionRepeat`, `repeatOnce`, `repeatLoop`, `repeatAlternate`, `previewMotion` and `removeMotion`.
+- Try it in the example [Give shapes a motion](https://kmk2t.github.io/path2draw/examples/app-animate/).
+
+### Fixed: the drawing app keeps its place
+
+- The focus on a choice in the details that was scrolled out of sight (such as the line ends) scrolled the box around the app.
+- The list of shapes and the details go back to where they were scrolled to when `app.disabled` is false again.
+
 ## [0.0.19] - 2026-12-24
 
 ### Drawings can contain more

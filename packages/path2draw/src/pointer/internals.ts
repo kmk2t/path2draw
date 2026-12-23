@@ -6,6 +6,7 @@ import { validateShape } from "../core/validate.ts";
 import type {
   Drawing,
   DrawingChange,
+  DrawingPlayer,
   ShapeChanges,
   ShapeData,
   ShapeDraft,
@@ -70,6 +71,16 @@ export interface Inset {
   readonly x: number;
   readonly y: number;
 }
+
+export interface PlayerInternals {
+  moves(id?: string): boolean;
+  readonly previewing: boolean;
+  preview(id: string): void;
+  toSVG(options?: { readonly precision?: number }): string;
+  onChange(listener: () => void): () => void;
+}
+
+export const playerInternals = new WeakMap<DrawingPlayer, PlayerInternals>();
 
 /** The internals of each drawing `draw` made, and of the drawing `path2draw/ui` stands in with. */
 export const internals = new WeakMap<Drawing, DrawingInternals>();

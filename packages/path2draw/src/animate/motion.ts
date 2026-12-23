@@ -38,6 +38,12 @@ export function lengthOf(scene: Pick<Scene, "shapes">): { seconds: number; endle
   return { seconds, endless };
 }
 
+export function secondsOfOneRound(shape: Shape | undefined): number {
+  const motion = shape && movingOf(shape)?.motion;
+  if (!motion) return 0;
+  return (motion.delay ?? 0) + motion.duration * (motion.repeat === "alternate" ? 2 : 1);
+}
+
 /** `ease-in-out` of CSS: `cubic-bezier(0.42, 0, 0.58, 1)`. */
 export function easeInOut(x: number): number {
   let t = x;
