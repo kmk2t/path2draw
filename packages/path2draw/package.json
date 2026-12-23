@@ -58,6 +58,10 @@
     "./trace": {
       "types": "./dist/trace.d.ts",
       "default": "./dist/trace.js"
+    },
+    "./animate": {
+      "types": "./dist/animate.d.ts",
+      "default": "./dist/animate.js"
     }
   },
   "files": [

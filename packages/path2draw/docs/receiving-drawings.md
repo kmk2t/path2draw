@@ -22,8 +22,11 @@ Each change of these lists is in the [changelog](../CHANGELOG.md) under **Drawin
 | `text`      | 0.0.11            | `<text>` with a `<tspan>` for each line | `tools` without `"text"`        |
 | `image`     | 0.0.12            | `<image>`                               | `insertImage: false`            |
 | `groups`    | 0.0.13            | `<g>` around neighboring shapes         | none                            |
+| `motion`    | after 0.0.18      | nothing                                 | none                            |
 
 [`ShapeText`](reference/path2draw.md#shapetext) is `value`, `size` and `family` (0.0.11), and [`ShapeImage`](reference/path2draw.md#shapeimage) is `src`, `width` and `height` (0.0.12) and `grayscale`, `sepia`, `brightness` and `contrast` (after 0.0.18; each a `<feColorMatrix>` in the `<filter>` of the shape).
+
+[`ShapeMotion`](reference/path2draw.md#shapemotion) is `type`, `duration`, `delay` and `repeat`, and the amounts of its `type`: `x` and `y` of `"move"`, `turns` of `"rotate"`, `scale` of `"scale"`, `to` of `"fade"`, and none of `"blink"` (all after 0.0.18).
 
 The options are those of [`DrawingAppOptions`](reference/path2draw-ui.md#drawingappoptions). They stop what a person can do on the screen, not what code can write: `drawing.update`, `data` and a room take every field.
 
@@ -68,6 +71,15 @@ The options are those of [`DrawingAppOptions`](reference/path2draw-ui.md#drawing
 
 A shape has a `<filter>`, right before its `<g>`, only when it has a shadow, a blur or adjusted colors. Its `id` is `p2d-` and the id of the shape, and the `<g>` refers to it with `filter="url(#p2d-…)"`. Two drawings in one page can have shapes with the same id: show each SVG as an image (`<img>`) then.
 
+### SVG of `toAnimatedSVG`
+
+[`toAnimatedSVG`](reference/path2draw-animate.md#toanimatedsvg) of `path2draw/animate` (after 0.0.18) writes the SVG of `toSVG`, and for the shapes with a `motion` also:
+
+- one `<style>`, the first element in the `<svg>`, with an `@media (prefers-reduced-motion:no-preference)` that holds one `@keyframes` for each shape that moves. Its name is `p2d-motion-` and the id of the shape.
+- a `<g>` with the attribute `style="animation:…"` around each of these shapes.
+
+Code that cleans an SVG usually takes both out, and the drawing stands still then. A server that wants to make its own can keep the drawing (`drawing.toJSON()`) instead.
+
 ## Pin the version
 
 Depend on one exact version (`"path2draw": "X.Y.Z"`, with no `^`), and move to a new one with a change of your own, so that your type check and your tests run before the new version reaches anybody. Copies that share drawings (a page and a server, the members of a room) move together: an older version refuses a field it does not know.
@@ -92,6 +104,7 @@ export const HANDLED = {
   text: "kept",
   image: "refused", // the app is mounted with insertImage: false
   groups: "kept",
+  motion: "kept", // not in the SVG of toSVG
 } as const satisfies Record<keyof ShapeData, Handling>;
 
 export const HANDLED_STYLE = {
@@ -130,6 +143,8 @@ export const HANDLED_IMAGE = {
 ```
 
 When path2draw adds a field, `tsc` fails on the list that misses it. `HANDLED_STYLE` matters as much as the others: a new field of the style can be a new attribute in the SVG.
+
+`ShapeMotion` is a union, with other fields for each `type`: list the fields of one of them with `Extract<ShapeMotion, { type: "move" }>`, and the types with `ShapeMotion["type"]`.
 
 A list only says what you mean to do. Add a test that runs the code itself (it needs no browser):
 

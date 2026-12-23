@@ -69,6 +69,7 @@ import { … } from "path2draw";
 | [`ShapeData`](#shapedata) | One shape, as plain JSON. |
 | [`ShapeDraft`](#shapedraft) | A shape with no `id`. |
 | [`ShapeImage`](#shapeimage) | The picture of an image shape ([`ShapeData.image`](#shapedata)), kept in the shape as a `data:` URL, so that the saved drawing, `toSVG` and `toBlob` need no file or request of their own. |
+| [`ShapeMotion`](#shapemotion) | How a shape moves ([`ShapeData.motion`](#shapedata)). |
 | [`ShapeProps`](#shapeprops) | The properties of a [`ShapeData`](#shapedata) that [`Drawing.update`](#drawingupdate) writes. |
 | [`ShapeSelection`](#shapeselection) | What is selected, for the parts of a UI that show or act on the selection. |
 | [`ShapeText`](#shapetext) | The words of a text shape ([`ShapeData.text`](#shapedata)). |
@@ -91,7 +92,7 @@ import { … } from "path2draw";
 function draw(canvas: HTMLCanvasElement, options?: DrawOptions): Drawing;
 ```
 
-**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [custom-tool](https://kmk2t.github.io/path2draw/examples/custom-tool/) ([source](../../../../demo/examples/custom-tool/main.ts)), [edit](https://kmk2t.github.io/path2draw/examples/edit/) ([source](../../../../demo/examples/edit/main.ts)), [effects](https://kmk2t.github.io/path2draw/examples/effects/) ([source](../../../../demo/examples/effects/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [groups](https://kmk2t.github.io/path2draw/examples/groups/) ([source](../../../../demo/examples/groups/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [trace](https://kmk2t.github.io/path2draw/examples/trace/) ([source](../../../../demo/examples/trace/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [animate](https://kmk2t.github.io/path2draw/examples/animate/) ([source](../../../../demo/examples/animate/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [custom-tool](https://kmk2t.github.io/path2draw/examples/custom-tool/) ([source](../../../../demo/examples/custom-tool/main.ts)), [edit](https://kmk2t.github.io/path2draw/examples/edit/) ([source](../../../../demo/examples/edit/main.ts)), [effects](https://kmk2t.github.io/path2draw/examples/effects/) ([source](../../../../demo/examples/effects/main.ts)), [eraser](https://kmk2t.github.io/path2draw/examples/eraser/) ([source](../../../../demo/examples/eraser/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [groups](https://kmk2t.github.io/path2draw/examples/groups/) ([source](../../../../demo/examples/groups/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [trace](https://kmk2t.github.io/path2draw/examples/trace/) ([source](../../../../demo/examples/trace/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Makes `canvas` a drawing surface: it shows the drawing and runs `options.tool` on pointer input.
 It returns the [`Drawing`](#drawing), the object with everything else.
@@ -469,7 +470,7 @@ and its `keydown` event is then `defaultPrevented`. [`Drawing.cancel`](#drawingc
 function penTool(options?: PenToolOptions): Tool;
 ```
 
-**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [trace](https://kmk2t.github.io/path2draw/examples/trace/) ([source](../../../../demo/examples/trace/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
+**Examples:** [accessibility](https://kmk2t.github.io/path2draw/examples/accessibility/) ([source](../../../../demo/examples/accessibility/main.ts)), [agent](https://kmk2t.github.io/path2draw/examples/agent/) ([source](../../../../demo/examples/agent/main.ts)), [animate](https://kmk2t.github.io/path2draw/examples/animate/) ([source](../../../../demo/examples/animate/main.ts)), [app-own-tool](https://kmk2t.github.io/path2draw/examples/app-own-tool/) ([source](../../../../demo/examples/app-own-tool/main.ts)), [color-and-width](https://kmk2t.github.io/path2draw/examples/color-and-width/) ([source](../../../../demo/examples/color-and-width/main.ts)), [errors](https://kmk2t.github.io/path2draw/examples/errors/) ([source](../../../../demo/examples/errors/main.ts)), [export](https://kmk2t.github.io/path2draw/examples/export/) ([source](../../../../demo/examples/export/main.ts)), [history](https://kmk2t.github.io/path2draw/examples/history/) ([source](../../../../demo/examples/history/main.ts)), [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts)), [infinite-canvas](https://kmk2t.github.io/path2draw/examples/infinite-canvas/) ([source](../../../../demo/examples/infinite-canvas/main.ts)), [mobile](https://kmk2t.github.io/path2draw/examples/mobile/) ([source](../../../../demo/examples/mobile/main.ts)), [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/) ([source](../../../../demo/examples/own-toolbar/main.ts)), [paths](https://kmk2t.github.io/path2draw/examples/paths/) ([source](../../../../demo/examples/paths/main.ts)), [pen](https://kmk2t.github.io/path2draw/examples/pen/) ([source](../../../../demo/examples/pen/main.ts)), [react](../../../../demo/examples/react/Board.tsx), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [text](https://kmk2t.github.io/path2draw/examples/text/) ([source](../../../../demo/examples/text/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [trace](https://kmk2t.github.io/path2draw/examples/trace/) ([source](../../../../demo/examples/trace/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Draws a freehand line with round ends. Without options it draws in `drawing.color` and
 `drawing.lineWidth`, and fills with `drawing.fill` when set (the inside of the line and the
@@ -872,8 +873,8 @@ Adds a copy of each of the shapes, as one undo step, with one call of
 [`Drawing.onChange`](#drawingonchange). The copies get new ids and are put together just above the topmost
 of the shapes, in the same order as the shapes.
 
-A copy has everything the shape has (the path, the style, the text or the image, and whether
-it is hidden or locked) but its id and its place. The selection does not change.
+A copy has everything the shape has (the path, the style, the text or the image, the motion,
+and whether it is hidden or locked) but its id and its place. The selection does not change.
 
 The copy of a whole group ([`Drawing.group`](#drawinggroup)) is a new group, and so are the groups inside
 it; its hidden and locked shapes are copied too. The copy of a part of a group is in that group.
@@ -1828,6 +1829,7 @@ stays the same object until the shape changes, so `===` tells what changed.
 | `id` | `string` | The id of the shape: what [`Drawing.update`](#drawingupdate), [`Drawing.remove`](#drawingremove), [`Drawing.getByIds`](#drawinggetbyids) and [`Drawing.select`](#drawingselect) take. You choose it when you add a shape with [`Drawing.update`](#drawingupdate) (`crypto.randomUUID()` fits); a tool's shape gets one the drawing makes. It stays the same while the shape is in the drawing, whatever changes, also through `undo()` and `redo()`. 1 to 64 letters, digits, `_` or `-` |
 | `image?` | `ShapeImage` | The picture of an image shape; left out for every other shape. An image shape is drawn as the picture stretched to its box, and `d` is that box (`M0 0H<width>V<height>H0Z`), which is what is hit, selected and moved. See [`ShapeImage`](#shapeimage) |
 | `locked?` | `true` | `true` while the shape is locked: drawn and exported, but not hit or selected. Never `false` |
+| `motion?` | `ShapeMotion` | How the shape moves when the drawing is played with `animate` of `path2draw/animate`, and in the SVG of `toAnimatedSVG`; left out for a shape that does not move. Everywhere else the shape is drawn at rest, as if it had none. See [`ShapeMotion`](#shapemotion) |
 | `style` | `PathStyle` | How the shape is painted |
 | `text?` | `ShapeText` | The words of a text shape; left out for every other shape. A text shape is drawn as its words, in `style.fillStyle`, and `d` is its box (`M0 0H<width>V<height>H0Z`), which is what is hit, selected and moved. See [`ShapeText`](#shapetext) |
 | `transform?` | `readonly [number, number, number, number, number, number]` | Where the shape is drawn, as the `a, b, c, d, e, f` of a `DOMMatrix`; left out while it is drawn where its path data is. `ctx.transform(...transform)` applies it, and `new DOMMatrix(transform?.slice())` makes a `DOMMatrix` of it |
@@ -1883,6 +1885,58 @@ brings the colors back.
 | `src` | `string` | A base64 `data:` URL of a PNG, JPEG, WebP or GIF picture |
 | `width` | `number` | The width of the box the picture is stretched to, in the units of the shape; a finite number greater than 0 |
 
+### `ShapeMotion`
+
+```ts
+type ShapeMotion = {
+  readonly duration: number;
+  readonly delay?: number;
+  readonly repeat?: "once" | "loop" | "alternate";
+} & ({
+  readonly type: "move";
+  readonly x: number;
+  readonly y: number;
+} | {
+  readonly type: "rotate";
+  readonly turns: number;
+} | {
+  readonly type: "scale";
+  readonly scale: number;
+} | {
+  readonly type: "fade";
+  readonly to: "in" | "out";
+} | {
+  readonly type: "blink";
+});
+```
+
+How a shape moves ([`ShapeData.motion`](#shapedata)): one kind of motion, how much, and when.
+
+`path2draw` checks the motion and keeps it with the shape: it is saved, undone, and sent through
+`path2draw/room`. The code that plays it is in `path2draw/animate` (`animate` and
+`toAnimatedSVG`), so a page that does not import it carries none of it. A shape has one motion at
+most. A wrong value is a `ValidationError`.
+
+The motion starts slowly and ends slowly (`ease-in-out` of CSS). The kinds are:
+
+- `"move"`: from where the shape is, by `x` and `y` in drawing units.
+- `"rotate"`: `turns` times around the middle of the box of the shape, clockwise, or the other
+ way when it is negative. Half a turn is `0.5`.
+- `"scale"`: from its size to `scale` times its size (0 or more), around the middle of its box.
+- `"fade"`: `to: "in"` from invisible to how it is, `to: "out"` the other way. A shape that
+ fades in is invisible during its `delay`.
+- `"blink"`: away and back once in each `duration`.
+
+The shadow of a shape moves with it and does not turn. Only a shape has a motion, not a group.
+```ts
+drawing.update([
+  { id: "sun", motion: { type: "rotate", turns: 1, duration: 4, repeat: "loop" } },
+  { id: "title", motion: { type: "fade", to: "in", duration: 1, delay: 0.5 } },
+  { id: "car", motion: { type: "move", x: 300, y: 0, duration: 2, repeat: "alternate" } },
+]);
+drawing.update([{ id: "sun", motion: null }]); // takes it away
+```
+
 ### `ShapeProps`
 
 ```ts
@@ -1900,6 +1954,7 @@ write than the one a [`ShapeData`](#shapedata) has.
 | `hidden?` | `boolean` | Hide (`true`) or show (`false`) the shape |
 | `image?` | `ShapeImage` | The picture of an image shape, with all its properties: they replace the image the shape has, so `{ ...shape.image, grayscale: 1 }` changes one of them. Give its box as `d` with it, when its size changes ([`ShapeImage`](#shapeimage)) |
 | `locked?` | `boolean` | Lock (`true`) or unlock (`false`) the shape |
+| `motion?` | `ShapeMotion \| null` | How the shape moves when it is played ([`ShapeMotion`](#shapemotion)), with all its properties: it replaces the motion the shape has. `null` takes the motion away. [`Drawing.preview`](#drawingpreview) does not use it |
 | `style?` | `PathStyle` | Laid over the current style: the properties named are replaced, the others stay, and one set to `undefined` is removed |
 | `text?` | `ShapeText` | The words of a text shape, all three properties: they replace the text the shape has. Give its box as `d` with it, when the words or the size change ([`ShapeText`](#shapetext)) |
 | `transform?` | `readonly [number, number, number, number, number, number] \| DOMMatrix2DInit` | Where the shape is drawn: the 6 numbers of [`ShapeData`](#shapedata), or an object with `a` to `f` such as a `DOMMatrix`. Any finite numbers (move, resize, rotate, skew, flip; the line is transformed too). The identity is kept as no `transform` |

@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import type { PathStyle, ShapeData, ShapeImage, ShapeText } from "../publicInterface.ts";
+import type {
+  PathStyle,
+  ShapeData,
+  ShapeImage,
+  ShapeMotion,
+  ShapeText,
+} from "../publicInterface.ts";
 // colocation-ignore: one contract of what is accepted and what is written
 import { renderToSVG } from "./render-svg.ts";
 import { validateShape } from "./validate.ts";
@@ -40,6 +46,14 @@ const IMAGE = {
   brightness: 1.5,
   contrast: 0.5,
 } as const satisfies ShapeImage;
+const TIMES = { duration: 1, delay: 2, repeat: "loop" } as const;
+const MOTIONS = {
+  move: { type: "move", x: 1, y: 2, ...TIMES },
+  rotate: { type: "rotate", turns: 1, ...TIMES },
+  scale: { type: "scale", scale: 2, ...TIMES },
+  fade: { type: "fade", to: "in", ...TIMES },
+  blink: { type: "blink", ...TIMES },
+} as const satisfies { [Kind in ShapeMotion["type"]]: Extract<ShapeMotion, { type: Kind }> };
 const SHAPE = {
   id: "a",
   z: "G",
@@ -51,18 +65,26 @@ const SHAPE = {
   text: TEXT,
   image: IMAGE,
   groups: ["g"],
+  motion: MOTIONS.move,
 } as const satisfies ShapeData;
 
 type Listed<Public, Here> =
   Exclude<keyof Public, keyof Here> extends never
     ? true
     : "a new field: write it under ### Drawings can contain more in CHANGELOG.md";
+type MotionsListed = {
+  [Kind in ShapeMotion["type"]]: Listed<
+    Extract<ShapeMotion, { type: Kind }>,
+    (typeof MOTIONS)[Kind]
+  >;
+}[ShapeMotion["type"]];
 const EVERY_FIELD_IS_LISTED: [
   Listed<ShapeData, typeof SHAPE>,
   Listed<PathStyle, typeof STYLE>,
   Listed<ShapeText, typeof TEXT>,
   Listed<ShapeImage, typeof IMAGE>,
-] = [true, true, true, true];
+  MotionsListed,
+] = [true, true, true, true, true];
 
 const { text: _text, image: _image, ...PLAIN } = SHAPE;
 
@@ -91,6 +113,11 @@ describe("what a drawing can contain", () => {
     expect(listTheValidatorLooksUp("src", { ...PLAIN, image: IMAGE }), TELL).toEqual(
       sorted(Object.keys(IMAGE)),
     );
+    for (const motion of Object.values(MOTIONS)) {
+      expect(listTheValidatorLooksUp("duration", { ...PLAIN, motion }), TELL).toEqual(
+        sorted(Object.keys(motion)),
+      );
+    }
   });
 
   it("is written by toSVG with these elements and attributes", () => {

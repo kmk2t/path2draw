@@ -26,6 +26,7 @@
       "path2draw/room": ["./src/room.ts"],
       "path2draw/agent": ["./src/agent.ts"],
       "path2draw/trace": ["./src/trace.ts"],
+      "path2draw/animate": ["./src/animate.ts"],
       "vitest": ["./node_modules/vitest"]
     }
   },

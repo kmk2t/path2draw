@@ -16,6 +16,7 @@ import type { ToolEnvBetweenPresses } from "./tool.ts";
 
 /** How the canvas draws, for the shapes path2draw/room draws while someone else moves them, and the texts of the layers. */
 export { drawShapes, fillTextLines } from "../canvas/draw.ts";
+export { createSurface, type Surface } from "../canvas/surface.ts";
 export { sceneFromData, withPathsOnly } from "../core/data.ts";
 export { zBetween } from "../core/fractional.ts";
 export {
@@ -31,6 +32,7 @@ export { fromDOMMatrix2DInit, type Matrix, multiply } from "../core/matrix.ts";
 export { sameValues } from "../core/shape-changes.ts";
 export type { Patch } from "../core/types.ts";
 export { DEFAULT_SELECTION_COLOR } from "./frame.ts";
+export { shapeGeometry } from "./shape-d.ts";
 export { shapeFromData } from "./shape-data.ts";
 export { textBox } from "./text-box.ts";
 export { type SizableField, textSizings } from "./text-sizing.ts";

@@ -255,6 +255,7 @@ describe("the package", () => {
     );
     expect(removed).toEqual([
       { label: "breaking-change", text: "`path2draw/agent`: the import was removed" },
+      { label: "breaking-change", text: "`path2draw/animate`: the import was removed" },
       { label: "breaking-change", text: "`path2draw/room`: the import was removed" },
       { label: "breaking-change", text: "`path2draw/trace`: the import was removed" },
       { label: "breaking-change", text: "`path2draw/ui`: the import was removed" },

@@ -17,6 +17,7 @@
         "!src/room.ts",
         "!src/agent.ts",
         "!src/trace.ts",
+        "!src/animate.ts",
         "!src/publicInterface.ts",
         "!src/*.test.ts",
         "!src/*.test-d.ts"
@@ -24,7 +25,14 @@
     },
     {
       "path": "./lint/entry-exports.grit",
-      "includes": ["src/index.ts", "src/ui.ts", "src/room.ts", "src/agent.ts", "src/trace.ts"]
+      "includes": [
+        "src/index.ts",
+        "src/ui.ts",
+        "src/room.ts",
+        "src/agent.ts",
+        "src/trace.ts",
+        "src/animate.ts"
+      ]
     }
   ],
   "overrides": [
@@ -166,6 +174,8 @@
         "src/agent.ts",
         "src/trace/**",
         "src/trace.ts",
+        "src/animate/**",
+        "src/animate.ts",
         "!**/*.test.ts",
         "!**/*.test-d.ts"
       ],
@@ -211,9 +221,11 @@
                       "./agent.ts",
                       "./trace/**",
                       "./trace.ts",
+                      "./animate/**",
+                      "./animate.ts",
                       "node:*"
                     ],
-                    "message": "path2draw depends on no Node or Yjs, and only path2draw/ui has the app, path2draw/room the room, path2draw/agent the tools of an agent and path2draw/trace the tracing"
+                    "message": "path2draw depends on no Node or Yjs, and only path2draw/ui has the app, path2draw/room the room, path2draw/agent the tools of an agent, path2draw/trace the tracing and path2draw/animate the player of motions"
                   }
                 ]
               }
@@ -244,6 +256,8 @@
                       "../agent.ts",
                       "../trace/**",
                       "../trace.ts",
+                      "../animate/**",
+                      "../animate.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -276,6 +290,8 @@
                       "../agent/**",
                       "../agent.ts",
                       "../trace/**",
+                      "../animate/**",
+                      "../animate.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -310,6 +326,8 @@
                       "../agent.ts",
                       "../trace/**",
                       "../trace.ts",
+                      "../animate/**",
+                      "../animate.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -344,6 +362,8 @@
                       "./agent.ts",
                       "./trace/**",
                       "./trace.ts",
+                      "./animate/**",
+                      "./animate.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -378,6 +398,8 @@
                       "../agent.ts",
                       "../trace/**",
                       "../trace.ts",
+                      "../animate/**",
+                      "../animate.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -412,6 +434,8 @@
                       "./agent.ts",
                       "./trace/**",
                       "./trace.ts",
+                      "./animate/**",
+                      "./animate.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -447,6 +471,8 @@
                       "../agent.ts",
                       "../trace/**",
                       "../trace.ts",
+                      "../animate/**",
+                      "../animate.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -507,6 +533,8 @@
                       "./room.ts",
                       "./trace/**",
                       "./trace.ts",
+                      "./animate/**",
+                      "./animate.ts",
                       "./index.ts",
                       "path2draw",
                       "path2draw/*",
@@ -542,6 +570,8 @@
                       "../agent.ts",
                       "../index.ts",
                       "../trace.ts",
+                      "../animate/**",
+                      "../animate.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -576,12 +606,88 @@
                       "./room.ts",
                       "./agent/**",
                       "./agent.ts",
+                      "./animate/**",
+                      "./animate.ts",
                       "./index.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
                     ],
                     "message": "path2draw/trace uses only its code (./trace/) and the public interface (./publicInterface.ts), and no Node module"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/animate/**", "!**/*.test.ts", "!**/*.test-d.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../canvas/**",
+                      "../pointer/**",
+                      "!../pointer/internals.ts",
+                      "../ui/**",
+                      "../ui.ts",
+                      "../room/**",
+                      "../room.ts",
+                      "../agent/**",
+                      "../agent.ts",
+                      "../trace/**",
+                      "../trace.ts",
+                      "../index.ts",
+                      "../animate.ts",
+                      "path2draw",
+                      "path2draw/*",
+                      "node:*"
+                    ],
+                    "message": "path2draw/animate uses only the public interface (../publicInterface.ts), the core (../core/) and the internals of a drawing that no entry exports (../pointer/internals.ts): no other layer, no entry and no Node module, so that a page with it carries no tool of the canvas, no app and no room"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/animate.ts"],
+      "linter": {
+        "rules": {
+          "performance": { "noReExportAll": "error" },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "./core/**",
+                      "./canvas/**",
+                      "./pointer/**",
+                      "./ui/**",
+                      "./ui.ts",
+                      "./room/**",
+                      "./room.ts",
+                      "./agent/**",
+                      "./agent.ts",
+                      "./trace/**",
+                      "./trace.ts",
+                      "./index.ts",
+                      "path2draw",
+                      "path2draw/*",
+                      "node:*"
+                    ],
+                    "message": "path2draw/animate uses only its code (./animate/) and the public interface (./publicInterface.ts), and no Node module"
                   }
                 ]
               }

@@ -33,6 +33,7 @@ export type {
   ShapeBase,
   ShapeId,
   ShapeImage,
+  ShapeMotion,
   ShapeProps,
   ShapeText,
   StrokeShape,

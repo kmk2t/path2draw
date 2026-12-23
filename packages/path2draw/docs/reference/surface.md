@@ -25,6 +25,20 @@ path2draw/agent:DrawingToolsSurface type: "toolManager" | "document.modelContext
 path2draw/agent:registerDrawingTools function
 path2draw/agent:registerDrawingTools() returns: DrawingTools
 path2draw/agent:registerDrawingTools(1) param drawing: Drawing
+path2draw/animate:DrawingPlayer interface
+path2draw/animate:DrawingPlayer.duration property readonly: number
+path2draw/animate:DrawingPlayer.play method
+path2draw/animate:DrawingPlayer.play() returns: void
+path2draw/animate:DrawingPlayer.play(1) param options?: { readonly loop?: boolean; }
+path2draw/animate:DrawingPlayer.playing property readonly: boolean
+path2draw/animate:DrawingPlayer.stop method
+path2draw/animate:DrawingPlayer.stop() returns: void
+path2draw/animate:animate function
+path2draw/animate:animate() returns: DrawingPlayer
+path2draw/animate:animate(1) param drawing: Drawing
+path2draw/animate:toAnimatedSVG function
+path2draw/animate:toAnimatedSVG() returns: string
+path2draw/animate:toAnimatedSVG(1) param drawing: Drawing
 path2draw/room:Room interface
 path2draw/room:Room.destroy method
 path2draw/room:Room.destroy() returns: void
@@ -440,6 +454,7 @@ path2draw:ShapeData.hidden property readonly?: true
 path2draw:ShapeData.id property readonly: string
 path2draw:ShapeData.image property readonly?: ShapeImage
 path2draw:ShapeData.locked property readonly?: true
+path2draw:ShapeData.motion property readonly?: ShapeMotion
 path2draw:ShapeData.style property readonly: PathStyle
 path2draw:ShapeData.text property readonly?: ShapeText
 path2draw:ShapeData.transform property readonly?: readonly [number, number, number, number, number, number]
@@ -455,12 +470,14 @@ path2draw:ShapeImage.height property readonly: number
 path2draw:ShapeImage.sepia property readonly?: number
 path2draw:ShapeImage.src property readonly: string
 path2draw:ShapeImage.width property readonly: number
+path2draw:ShapeMotion type: { readonly duration: number; readonly delay?: number; readonly repeat?: "once" | "loop" | "alternate"; } & ({ readonly type: "move"; readonly x: number; readonly y: number; } | { readonly type: "rotate"; readonly turns: number; } | { readonly type: "scale"; readonly scale: number; } | { readonly type: "fade"; readonly to: "in" | "out"; } | { readonly type: "blink"; })
 path2draw:ShapeProps interface
 path2draw:ShapeProps.d property readonly?: string | ((path: CanvasPath) => void)
 path2draw:ShapeProps.groups property readonly?: readonly string[]
 path2draw:ShapeProps.hidden property readonly?: boolean
 path2draw:ShapeProps.image property readonly?: ShapeImage
 path2draw:ShapeProps.locked property readonly?: boolean
+path2draw:ShapeProps.motion property readonly?: ShapeMotion | null
 path2draw:ShapeProps.style property readonly?: PathStyle
 path2draw:ShapeProps.text property readonly?: ShapeText
 path2draw:ShapeProps.transform property readonly?: readonly [number, number, number, number, number, number] | DOMMatrix2DInit

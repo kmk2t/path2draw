@@ -1,0 +1,183 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeCanvas } from "../testing/canvas.ts";
+import * as entry from "./animate.ts";
+import { draw } from "./index.ts";
+
+const { animate } = entry;
+
+let now = 0;
+let frames = new Map<number, () => void>();
+let made = 0;
+
+beforeEach(() => {
+  now = 1000;
+  frames = new Map();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function passSeconds(seconds: number): void {
+  now += seconds * 1000;
+  const due = [...frames.values()];
+  frames.clear();
+  for (const frame of due) frame();
+}
+
+const MOVE = { type: "move", x: 100, y: 0, duration: 2 } as const;
+
+function moving(...motions: object[]) {
+  const canvas = fakeCanvas(200, 100);
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  vi.stubGlobal("requestAnimationFrame", (f: () => void) => {
+    frames.set(++made, f);
+    return made;
+  });
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
+  vi.stubGlobal("Path2D", class {});
+  let places: number[] = [];
+  const ctx = new Proxy({} as Record<string, unknown>, {
+    get(target, key) {
+      if (key === "canvas") return canvas;
+      if (key === "transform") return (...m: number[]) => places.push(m[4] as number);
+      if (key === "clearRect") {
+        return () => {
+          places = [];
+        };
+      }
+      return target[key as string] ?? (() => undefined);
+    },
+    set: (target, key, value) => Reflect.set(target, key, value),
+  });
+  canvas.getContext = (() => ctx) as never;
+  const drawing = draw(canvas, { width: 200, height: 100 });
+  drawing.update(
+    motions.map((motion, i) => ({
+      id: `s${i}`,
+      d: "M0 0H10V10H0Z",
+      style: { fillStyle: "#f00" },
+      motion: motion as typeof MOVE,
+    })),
+  );
+  passSeconds(0);
+  return { drawing, player: animate(drawing), places: () => places };
+}
+
+describe("path2draw/animate", () => {
+  it("exports animate and toAnimatedSVG, and no other value", () => {
+    expect(Object.keys(entry)).toEqual(["animate", "toAnimatedSVG"]);
+  });
+});
+
+describe("the player of a drawing", () => {
+  it("draws nothing else until play() is called", () => {
+    const { player, places } = moving(MOVE);
+    expect(player.playing).toBe(false);
+    passSeconds(1);
+    expect(places()).toEqual([0]);
+  });
+
+  it("draws the shapes where they are at the time, and stops by itself at the end", () => {
+    const { player, places } = moving(MOVE);
+    player.play();
+    expect(player.playing).toBe(true);
+    passSeconds(1);
+    expect(places()).toEqual([expect.closeTo(50, 6)]);
+    passSeconds(0.999);
+    expect(places()[0]).toBeGreaterThan(99);
+    passSeconds(0.001);
+    expect(player.playing).toBe(false);
+    expect(places()).toEqual([0]);
+    expect(frames.size).toBe(0);
+  });
+
+  it("starts the whole drawing again with loop, after the last motion that ends", () => {
+    const { player, places } = moving(MOVE, { ...MOVE, duration: 1, delay: 3 });
+    expect(player.duration).toBe(4);
+    player.play({ loop: true });
+    passSeconds(3.5);
+    expect(places()).toEqual([100, expect.closeTo(50, 6)]);
+    passSeconds(1.5);
+    expect(places()).toEqual([expect.closeTo(50, 6), 0]);
+    expect(player.playing).toBe(true);
+    player.stop();
+  });
+
+  it("plays a motion that goes on for ever until stop(), which puts the shapes back", () => {
+    const { player, places } = moving({ ...MOVE, repeat: "alternate" });
+    expect(player.duration).toBe(0);
+    player.play();
+    passSeconds(1003);
+    expect(places()).toEqual([expect.closeTo(50, 6)]);
+    player.stop();
+    expect(player.playing).toBe(false);
+    expect(places()).toEqual([0]);
+    expect(frames.size).toBe(0);
+  });
+
+  it("starts again when it plays already", () => {
+    const { player, places } = moving(MOVE);
+    player.play();
+    passSeconds(1.5);
+    player.play();
+    passSeconds(1);
+    expect(places()).toEqual([expect.closeTo(50, 6)]);
+    expect(frames.size).toBe(1);
+  });
+
+  it("changes no shape and no history, and calls no listener", () => {
+    const { drawing, player } = moving(MOVE);
+    const before = { shapes: drawing.shapes, saved: drawing.toJSON(), svg: drawing.toSVG() };
+    const changed = vi.fn();
+    drawing.onChange(changed);
+    player.play({ loop: true });
+    passSeconds(1);
+    expect(drawing.shapes).toBe(before.shapes);
+    expect(drawing.toSVG()).toBe(before.svg);
+    player.stop();
+    expect(drawing.toJSON()).toEqual(before.saved);
+    expect(changed).not.toHaveBeenCalled();
+    drawing.undo();
+    expect(drawing.shapes).toEqual([]);
+    expect(drawing.canUndo).toBe(false);
+  });
+
+  it("shows a change made while it plays, and ends when no motion is left", () => {
+    const { drawing, player, places } = moving(MOVE);
+    player.play({ loop: true });
+    drawing.update([{ id: "s0", motion: { ...MOVE, x: 60 } }]);
+    passSeconds(1);
+    expect(places()).toEqual([expect.closeTo(30, 6)]);
+    drawing.update([{ id: "s0", motion: null }]);
+    passSeconds(0.1);
+    expect(player.playing).toBe(false);
+  });
+
+  it("does nothing for a drawing without a motion, and for a destroyed one", () => {
+    const still = moving();
+    still.player.play({ loop: true });
+    expect(still.player.playing).toBe(false);
+
+    const { drawing, player } = moving(MOVE);
+    player.play();
+    drawing.destroy();
+    expect(player.playing).toBe(false);
+    passSeconds(1);
+    expect(frames.size).toBe(0);
+    player.play();
+    expect(player.playing).toBe(false);
+  });
+
+  it("is the same one each time for a drawing", () => {
+    const { drawing, player } = moving(MOVE);
+    expect(animate(drawing)).toBe(player);
+  });
+
+  it("refuses a loop that is not a boolean, and what is not a drawing", () => {
+    const { player } = moving(MOVE);
+    expect(() => player.play({ loop: 1 as never })).toThrow(TypeError);
+    expect(() => animate({} as never)).toThrow(TypeError);
+    expect(() => animate(null as never)).toThrow(TypeError);
+  });
+});

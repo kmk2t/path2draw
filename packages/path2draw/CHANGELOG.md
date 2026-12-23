@@ -10,6 +10,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 - The style of a shape can have `shadowColor`, `shadowBlur`, `shadowOffsetX`, `shadowOffsetY` and `blur`, and an image can have `grayscale`, `sepia`, `brightness` and `contrast`. All are optional. Your code can write them, and so can the drawing app (see below). Version 0.0.18 and earlier refuse a drawing that has one, so update the pages and servers that share drawings together.
 - `drawing.toSVG` has new elements for them, only when a shape has an effect: `<filter>` with `<feColorMatrix>`, `<feGaussianBlur>`, `<feOffset>`, `<feFlood>` and `<feComposite>`, and a `<g>` with the attribute `filter` around the shape.
+- A shape can have a `motion` (`type`, `duration`, `delay`, `repeat`, and `x` and `y`, `turns`, `scale` or `to`). It is optional, and only your code writes it so far. Version 0.0.18 and earlier refuse a drawing that has one. `drawing.toSVG` does not change with it; the new `toAnimatedSVG` adds a `<style>` and a `<g>` with the attribute `style`.
 - [Receiving drawings in your own code](docs/receiving-drawings.md) lists the fields, elements and attributes.
 
 ### Added: Effects in the drawing app
@@ -34,9 +35,14 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `export` takes `"copy"` and `"share"` too, in the order you like: `export: ["copy"]` is one button that copies. `onExport` still gets only the files of **Save as PNG image** and **Save as SVG**.
 - A notice says when the image is copied, and when it could not be copied or shared. `Labels` has five new texts: `copyImage`, `share`, `copied`, `copyFailed` and `shareFailed`.
 
-### Fixed
+### Added: shapes that move (`path2draw/animate`)
 
-- `path2draw/ui`: on an infinite canvas in Chrome, the details of a shape with several parts open went on past the end of their panel and did not scroll.
+- `drawing.update([{ id, motion: { type: "rotate", turns: 1, duration: 4, repeat: "loop" } }])` gives a shape a motion: `"move"`, `"rotate"`, `"scale"`, `"fade"` or `"blink"`, once, again and again, or there and back. It is saved, undone and sent through `path2draw/room` with the shape, and `motion: null` takes it away.
+- `animate(drawing)` of the new entry `path2draw/animate` plays the motions on the canvas: `play({ loop: true })`, `stop()`, `playing` and `duration`. It changes no shape and no undo history. The tools do nothing while it plays.
+- `toAnimatedSVG(drawing)` exports the drawing as one SVG that moves by itself, also as an `<img>`. It stands still for a person who asked for less motion.
+- Nothing plays until you call `play()`. `toSVG`, `toBlob` and the drawing app show the shapes at rest.
+- A page that does not import `path2draw/animate` gets only the check of the motion and the place where the player draws (about 0.5 kB, gzipped). `animate` and `toAnimatedSVG` add about 2 kB to a page with the pen and the eraser.
+- Try it in the example [Shapes that move](https://kmk2t.github.io/path2draw/examples/animate/).
 
 ### Added: shadows, blur and image colors
 
@@ -46,6 +52,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - A page with the pen and the eraser gets about 1.4 kB larger (gzipped), to 29.2 kB.
 - In the app of `path2draw/ui`, the small pictures of the layers do not show effects, and **Convert to shapes** starts from the picture as it is in the file.
 - Try it in the example [Shadows, blur and image colors](https://kmk2t.github.io/path2draw/examples/effects/).
+
+### Fixed
+
+- `path2draw/ui`: on an infinite canvas in Chrome, the details of a shape with several parts open went on past the end of their panel and did not scroll.
 
 ## [0.0.18] - 2026-12-24
 

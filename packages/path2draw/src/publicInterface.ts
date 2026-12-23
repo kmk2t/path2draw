@@ -321,7 +321,86 @@ export interface ShapeData {
    * ids of shapes. A group with one shape left counts as that shape
    */
   readonly groups?: readonly string[];
+  /**
+   * How the shape moves when the drawing is played with `animate` of `path2draw/animate`, and in
+   * the SVG of `toAnimatedSVG`; left out for a shape that does not move. Everywhere else the
+   * shape is drawn at rest, as if it had none. See {@link ShapeMotion}
+   */
+  readonly motion?: ShapeMotion;
 }
+/**
+ * How a shape moves ({@link ShapeData.motion}): one kind of motion, how much, and when.
+ *
+ * @remarks
+ * `path2draw` checks the motion and keeps it with the shape: it is saved, undone, and sent through
+ * `path2draw/room`. The code that plays it is in `path2draw/animate` (`animate` and
+ * `toAnimatedSVG`), so a page that does not import it carries none of it. A shape has one motion at
+ * most. A wrong value is a `ValidationError`.
+ *
+ * The motion starts slowly and ends slowly (`ease-in-out` of CSS). The kinds are:
+ *
+ * - `"move"`: from where the shape is, by `x` and `y` in drawing units.
+ * - `"rotate"`: `turns` times around the middle of the box of the shape, clockwise, or the other
+ *   way when it is negative. Half a turn is `0.5`.
+ * - `"scale"`: from its size to `scale` times its size (0 or more), around the middle of its box.
+ * - `"fade"`: `to: "in"` from invisible to how it is, `to: "out"` the other way. A shape that
+ *   fades in is invisible during its `delay`.
+ * - `"blink"`: away and back once in each `duration`.
+ *
+ * The shadow of a shape moves with it and does not turn. Only a shape has a motion, not a group.
+ *
+ * ```ts
+ * drawing.update([
+ *   { id: "sun", motion: { type: "rotate", turns: 1, duration: 4, repeat: "loop" } },
+ *   { id: "title", motion: { type: "fade", to: "in", duration: 1, delay: 0.5 } },
+ *   { id: "car", motion: { type: "move", x: 300, y: 0, duration: 2, repeat: "alternate" } },
+ * ]);
+ * drawing.update([{ id: "sun", motion: null }]); // takes it away
+ * ```
+ */
+export type ShapeMotion = {
+  /** How long the motion takes once, in seconds; a finite number greater than 0 */
+  readonly duration: number;
+  /** How long the shape waits before the motion starts, in seconds, 0 or more. Default 0 */
+  readonly delay?: number;
+  /**
+   * `"once"` (the default) plays it once and stays at its end while the drawing plays, `"loop"`
+   * starts it again and again, and `"alternate"` goes there and back again and again, each way in
+   * one `duration`
+   */
+  readonly repeat?: "once" | "loop" | "alternate";
+} & (
+  | {
+      /** Moves the shape */
+      readonly type: "move";
+      /** How far to the right, in drawing units; negative to the left */
+      readonly x: number;
+      /** How far down, in drawing units; negative up */
+      readonly y: number;
+    }
+  | {
+      /** Turns the shape */
+      readonly type: "rotate";
+      /** How many turns, clockwise; negative the other way */
+      readonly turns: number;
+    }
+  | {
+      /** Makes the shape larger or smaller */
+      readonly type: "scale";
+      /** How many times its size it gets, 0 or more */
+      readonly scale: number;
+    }
+  | {
+      /** Makes the shape appear or disappear */
+      readonly type: "fade";
+      /** `"in"` to appear, `"out"` to disappear */
+      readonly to: "in" | "out";
+    }
+  | {
+      /** Makes the shape disappear and come back */
+      readonly type: "blink";
+    }
+);
 /**
  * The picture of an image shape ({@link ShapeData.image}), kept in the shape as a `data:` URL, so
  * that the saved drawing, `toSVG` and `toBlob` need no file or request of their own.
@@ -447,6 +526,12 @@ export interface ShapeProps {
    * does not use it
    */
   readonly groups?: readonly string[];
+  /**
+   * How the shape moves when it is played ({@link ShapeMotion}), with all its properties: it
+   * replaces the motion the shape has. `null` takes the motion away. {@link Drawing.preview} does
+   * not use it
+   */
+  readonly motion?: ShapeMotion | null;
 }
 /**
  * An item of {@link Drawing.update}: the shape with this `id`, merged into the shape that has it,
@@ -1124,8 +1209,8 @@ export interface Drawing {
    * of the shapes, in the same order as the shapes.
    *
    * @remarks
-   * A copy has everything the shape has (the path, the style, the text or the image, and whether
-   * it is hidden or locked) but its id and its place. The selection does not change.
+   * A copy has everything the shape has (the path, the style, the text or the image, the motion,
+   * and whether it is hidden or locked) but its id and its place. The selection does not change.
    *
    * The copy of a whole group ({@link Drawing.group}) is a new group, and so are the groups inside
    * it; its hidden and locked shapes are copied too. The copy of a part of a group is in that group.
@@ -3756,3 +3841,97 @@ export declare function traceImage(
   image: CanvasImageSource,
   options?: TraceImageOptions,
 ): Promise<ShapeDraft[]>;
+/** Plays the motions of a drawing on its canvas. {@link animate} returns it. */
+export interface DrawingPlayer {
+  /**
+   * Plays every shape from its start, also when the drawing is playing already. When every motion
+   * has ended, it stops by itself and the shapes are back at rest; with a motion that goes on for
+   * ever (`"loop"`, `"alternate"`) it plays until {@link DrawingPlayer.stop}. It does nothing when
+   * no shape has a motion, and when the drawing is destroyed.
+   *
+   * @param options `loop` starts the whole drawing again after {@link DrawingPlayer.duration}
+   * seconds, the shapes that go on for ever too. Default `false`
+   * @throws `TypeError` if `loop` is not `true` or `false`
+   */
+  play(options?: { readonly loop?: boolean }): void;
+  /** Stops playing: the shapes are drawn where they are, and can be edited again. Nothing happens when it does not play */
+  stop(): void;
+  /** `true` while it plays */
+  readonly playing: boolean;
+  /**
+   * Seconds until the last motion that ends has ended, its `delay` included: the motions with a
+   * `repeat` of `"once"`. 0 when there is none. Hidden shapes do not count
+   */
+  readonly duration: number;
+}
+/**
+ * Plays the motions of the shapes ({@link ShapeData.motion}) on the canvas of the drawing.
+ *
+ * @remarks
+ * ```ts
+ * import { draw } from "path2draw";
+ * import { animate } from "path2draw/animate";
+ *
+ * const drawing = draw(canvas, { width: 800, height: 600 });
+ * drawing.update([
+ *   {
+ *     id: "car",
+ *     d: "M50 300H200V360H50Z",
+ *     style: { fillStyle: "#1c7ed6" },
+ *     motion: { type: "move", x: 300, y: 0, duration: 2 },
+ *   },
+ * ]);
+ * const player = animate(drawing);
+ * player.play({ loop: true });
+ * player.stop();
+ * ```
+ *
+ * It draws the frames and changes no shape: while it plays, `drawing.shapes`, `toJSON`, `toSVG`,
+ * `toBlob` and the undo history are as before, nothing is sent through `path2draw/room`, and
+ * `onChange` is not called. The tools do nothing meanwhile, and the selection is not shown: a drag in
+ * progress is cancelled, and an open text field is ended as when another tool is taken. The view can
+ * still be moved and zoomed. A change made by code or by someone in a room shows at once.
+ *
+ * Nothing plays until `play()` is called. A page that calls it on its own, such as when it loads,
+ * should leave it to the person who asked for less motion:
+ *
+ * ```ts
+ * if (!matchMedia("(prefers-reduced-motion: reduce)").matches) player.play({ loop: true });
+ * ```
+ *
+ * Give such a page a button that stops it, too: what moves for more than 5 seconds needs one
+ * (WCAG 2.2.2). Shapes that flash more than 3 times a second can cause seizures (WCAG 2.3.1), so
+ * keep the `duration` of a `"blink"` well above 0.33.
+ *
+ * @param drawing The drawing of `draw`, or `app.drawing` of `path2draw/ui`.
+ * @returns The player of the drawing: the same one each time
+ * @throws `TypeError` if `drawing` is not a drawing
+ */
+export declare function animate(drawing: Drawing): DrawingPlayer;
+/**
+ * The drawing as an SVG that moves: {@link Drawing.toSVG} with each {@link ShapeData.motion} as CSS
+ * `@keyframes` in it, so that it plays in a browser by itself, also as an `<img>`.
+ *
+ * @remarks
+ * ```ts
+ * import { toAnimatedSVG } from "path2draw/animate";
+ *
+ * img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(toAnimatedSVG(drawing))}`;
+ * ```
+ *
+ * It moves as the canvas does with `animate(drawing).play()`. A motion that is played once stays at
+ * its end, as the SVG does not know when the others have ended. The shapes stay at rest for a
+ * person who asked for less motion (`prefers-reduced-motion: reduce`), and in a program that does not
+ * play CSS.
+ *
+ * The SVG is as large as that of `toSVG`: a shape that moves off the sheet is cut off at its edge.
+ * On an infinite canvas it is as large as what the shapes need while they move. Without a motion
+ * the result is that of `toSVG()`.
+ *
+ * The motions are in a `<style>` and in `style` attributes, so a page whose Content Security Policy
+ * does not allow them shows the SVG as an `<img>`, and code that cleans SVGs has to leave them in.
+ *
+ * @param drawing The drawing of `draw`, or `app.drawing` of `path2draw/ui`.
+ * @throws `TypeError` if `drawing` is not a drawing
+ */
+export declare function toAnimatedSVG(drawing: Drawing): string;
