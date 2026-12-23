@@ -18,13 +18,11 @@ function open(shapes: ShapeData[], options?: MoveToolOptions, shownWidth?: numbe
   return b;
 }
 
-/** Where a point that is `distance` straight above `center` is after a turn by `degrees`. */
 const at = ([x, y]: Xy, distance: number, degrees: number): Xy => {
   const angle = (degrees * Math.PI) / 180;
   return [x + distance * Math.sin(angle), y - distance * Math.cos(angle)];
 };
 
-/** A turn around a point, as the transform of a shape that had none. */
 const turn = ([x, y]: Xy, degrees: number) => {
   const angle = (degrees * Math.PI) / 180;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];

@@ -55,11 +55,9 @@ interface CornerHandles {
 
 type Marquee = readonly [PointerSample, PointerSample];
 
-/** What the tool shows only while it is pressed. */
 interface Shown {
   marquee?: Marquee | undefined;
-  /** The box around several shapes as it was at the press, turned with them */
-  turned?: SelectionBox | undefined;
+  turnedBox?: SelectionBox | undefined;
 }
 
 interface Handles {
@@ -70,8 +68,7 @@ interface Handles {
 interface Grabbed {
   shapes: Shape[];
   box: SelectionBox;
-  /** The index of the corner, or `null` for the handle that rotates */
-  corner: number | null;
+  corner: number | "rotate";
 }
 
 export const dragged = (first: PointerSample, sample: PointerSample, env: ToolEnv): boolean =>
@@ -145,7 +142,7 @@ export function moveTool(options: MoveToolOptions = {}): Tool {
       }
       const shapes = selectedShapesIn(scene, env);
       if (frame) strokeBoxAroundEachPart(ctx, scene, shapes, unitsPerCssPx, frame);
-      const box = strokeFrameAroundSelection(ctx, scene, env, frame, shown.turned);
+      const box = strokeFrameAroundSelection(ctx, scene, env, frame, shown.turnedBox);
       if (!box) return;
       const size = HANDLE_SIZE_CSS_PX * unitsPerCssPx;
       ctx.save();
@@ -154,9 +151,9 @@ export function moveTool(options: MoveToolOptions = {}): Tool {
       ctx.fillStyle = "#fff";
       ctx.beginPath();
       if (handles.rotate) {
-        const { from, center } = rotateHandleOf(box, unitsPerCssPx);
+        const { stemStart, center } = rotateHandleOf(box, unitsPerCssPx);
         ctx.lineWidth = unitsPerCssPx;
-        ctx.moveTo(...from);
+        ctx.moveTo(...stemStart);
         ctx.lineTo(...center);
         ctx.stroke();
         ctx.beginPath();
@@ -174,13 +171,12 @@ export function moveTool(options: MoveToolOptions = {}): Tool {
       ctx.restore();
     },
     cursor: (sample, env) =>
-      grabbedBy(sample, env, handles)?.corner === null ? ROTATE_CURSOR : undefined,
+      grabbedBy(sample, env, handles)?.corner === "rotate" ? ROTATE_CURSOR : undefined,
   };
   const tool: ToolFunction & ToolParts = moveFunction(options, handles, shown, () => tool);
   return defineTool(tool, resize ? resizesWithTwoFingers(parts) : parts);
 }
 
-/** The handle of the selection in reach of the pointer. A corner goes before the one that rotates. */
 function grabbedBy(
   sample: PointerSample,
   env: ToolEnvBetweenPresses,
@@ -208,7 +204,7 @@ function grabbedBy(
   }
   if (corner >= 0) return { shapes, box, corner };
   return handles.rotate && isNearest(rotateHandleOf(box, unitsPerCssPx).center)
-    ? { shapes, box, corner: null }
+    ? { shapes, box, corner: "rotate" }
     : null;
 }
 
@@ -221,7 +217,7 @@ function handleDrag(
   const grabbed = grabbedBy(first, env, handles);
   if (!grabbed) return null;
   const { shapes, box, corner } = grabbed;
-  return corner === null
+  return corner === "rotate"
     ? rotateDrag(first, env, shapes, box, shown)
     : resizeDrag(first, env, shapes, box, corner);
 }
@@ -273,7 +269,7 @@ function rotateDrag(
   const drag = transformDrag(env, first, shapes, turned);
   let canceled = false;
   const stop = (): void => {
-    shown.turned = undefined;
+    shown.turnedBox = undefined;
     globalThis.removeEventListener?.("keydown", onKeyDown, true);
   };
   const cancel = (): void => {
@@ -291,7 +287,7 @@ function rotateDrag(
       if (canceled) return;
       globalThis.addEventListener?.("keydown", onKeyDown, true);
       if (shapes.length > 1) {
-        shown.turned = { ...box, matrix: turned(matrix, samples.at(-1) ?? first) ?? matrix };
+        shown.turnedBox = { ...box, matrix: turned(matrix, samples.at(-1) ?? first) ?? matrix };
       }
       drag.move?.(samples);
     },

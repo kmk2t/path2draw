@@ -109,7 +109,6 @@ export function uprightOf(shape: ShapeData): Upright | undefined {
 
 const ROTATE_HANDLE_FROM_THE_LINE_CSS_PX = 28;
 
-/** The center of the handle of `moveTool` that rotates the shapes. `box` is the box around their lines */
 export function rotateHandleAt(
   shapes: readonly ShapeData[],
   box: Box,

@@ -90,7 +90,6 @@ export interface ToolParts {
    * Escape that closes a dialog).
    */
   finish?(): boolean | undefined;
-  /** The CSS cursor for a part of the tool at the pointer (the handle that rotates), when it has its own */
   cursor?(sample: PointerSample, env: ToolEnvBetweenPresses): string | undefined;
   adding?: boolean;
   /** The last press, for a tool that acts on the second of two in the same place */
