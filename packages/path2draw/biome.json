@@ -16,6 +16,7 @@
         "!src/ui.ts",
         "!src/room.ts",
         "!src/agent.ts",
+        "!src/trace.ts",
         "!src/publicInterface.ts",
         "!src/*.test.ts",
         "!src/*.test-d.ts"
@@ -23,7 +24,7 @@
     },
     {
       "path": "./lint/entry-exports.grit",
-      "includes": ["src/index.ts", "src/ui.ts", "src/room.ts", "src/agent.ts"]
+      "includes": ["src/index.ts", "src/ui.ts", "src/room.ts", "src/agent.ts", "src/trace.ts"]
     }
   ],
   "overrides": [
@@ -163,6 +164,8 @@
         "src/index.ts",
         "src/agent/**",
         "src/agent.ts",
+        "src/trace/**",
+        "src/trace.ts",
         "!**/*.test.ts",
         "!**/*.test-d.ts"
       ],
@@ -206,9 +209,11 @@
                       "./room.ts",
                       "./agent/**",
                       "./agent.ts",
+                      "./trace/**",
+                      "./trace.ts",
                       "node:*"
                     ],
-                    "message": "path2draw depends on no Node or Yjs, and only path2draw/ui has the app, path2draw/room the room and path2draw/agent the tools of an agent"
+                    "message": "path2draw depends on no Node or Yjs, and only path2draw/ui has the app, path2draw/room the room, path2draw/agent the tools of an agent and path2draw/trace the tracing"
                   }
                 ]
               }
@@ -237,6 +242,8 @@
                       "../room.ts",
                       "../agent/**",
                       "../agent.ts",
+                      "../trace/**",
+                      "../trace.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -269,6 +276,8 @@
                       "!../core/drawn-bounds.ts",
                       "../agent/**",
                       "../agent.ts",
+                      "../trace/**",
+                      "../trace.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -301,6 +310,8 @@
                       "./room.ts",
                       "./agent/**",
                       "./agent.ts",
+                      "./trace/**",
+                      "./trace.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -333,6 +344,8 @@
                       "../ui.ts",
                       "../agent/**",
                       "../agent.ts",
+                      "../trace/**",
+                      "../trace.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -365,6 +378,8 @@
                       "./ui.ts",
                       "./agent/**",
                       "./agent.ts",
+                      "./trace/**",
+                      "./trace.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -397,6 +412,8 @@
                       "../room.ts",
                       "../index.ts",
                       "../agent.ts",
+                      "../trace/**",
+                      "../trace.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
@@ -455,12 +472,83 @@
                       "./ui.ts",
                       "./room/**",
                       "./room.ts",
+                      "./trace/**",
+                      "./trace.ts",
                       "./index.ts",
                       "path2draw",
                       "path2draw/*",
                       "node:*"
                     ],
                     "message": "path2draw/agent uses only its code (./agent/) and the public interface (./publicInterface.ts), and no Node module"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/trace/**", "!**/*.test.ts", "!**/*.test-d.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "../canvas/**",
+                      "../pointer/**",
+                      "../ui/**",
+                      "../ui.ts",
+                      "../room/**",
+                      "../room.ts",
+                      "../agent/**",
+                      "../agent.ts",
+                      "../index.ts",
+                      "../trace.ts",
+                      "path2draw",
+                      "path2draw/*",
+                      "node:*"
+                    ],
+                    "message": "path2draw/trace uses only the public interface (../publicInterface.ts) and the core (../core/): no other layer, no entry and no Node module, so that a page with it carries no tool of the canvas, no app and no room"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/trace.ts"],
+      "linter": {
+        "rules": {
+          "performance": { "noReExportAll": "error" },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "./core/**",
+                      "./canvas/**",
+                      "./pointer/**",
+                      "./ui/**",
+                      "./ui.ts",
+                      "./room/**",
+                      "./room.ts",
+                      "./agent/**",
+                      "./agent.ts",
+                      "./index.ts",
+                      "path2draw",
+                      "path2draw/*",
+                      "node:*"
+                    ],
+                    "message": "path2draw/trace uses only its code (./trace/) and the public interface (./publicInterface.ts), and no Node module"
                   }
                 ]
               }
