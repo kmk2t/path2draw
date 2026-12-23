@@ -94,12 +94,27 @@ export function selectApp(
 
   const marks = () => {
     const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
-    const seen = { dots: 0, chosen: 0, corners: 0, framed: false };
-    const { arc, rect, strokeRect } = ctx;
+    const seen = { dots: 0, chosen: 0, corners: 0, rotates: 0, framed: false };
+    let afterArc = false;
+    const { arc, beginPath, closePath, rect, strokeRect } = ctx;
     ctx.arc = function (...args) {
       seen.dots++;
+      afterArc = true;
       if (this.fillStyle !== "#ffffff") seen.chosen++;
       return arc.apply(this, args);
+    };
+    ctx.beginPath = function () {
+      afterArc = false;
+      return beginPath.call(this);
+    };
+    // Only the handle that rotates closes its circle; the points do not
+    ctx.closePath = function () {
+      if (afterArc) {
+        seen.dots--;
+        seen.rotates++;
+      }
+      afterArc = false;
+      return closePath.call(this);
     };
     ctx.rect = function (...args) {
       const isThePaper = args[2] !== args[3];
@@ -111,7 +126,7 @@ export function selectApp(
       return strokeRect.apply(this, args);
     };
     drawing.redraw();
-    Object.assign(ctx, { arc, rect, strokeRect });
+    Object.assign(ctx, { arc, beginPath, closePath, rect, strokeRect });
     return seen;
   };
 

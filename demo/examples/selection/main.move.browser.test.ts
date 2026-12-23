@@ -193,7 +193,7 @@ describe("moveTool: the dashed frame around the selected shape", () => {
 
   it("is 4 CSS pixels outside the outline, whatever the size the canvas is shown at", () => {
     for (const shown of [800, 360]) {
-      const { b } = rectBoard({}, shown);
+      const { b } = rectBoard({ rotate: false }, shown);
       b.tap([200, 100]);
       expect(frameShown(b), `${shown}`).toBe(true);
       const twiceAsFarOut = frame(b, RECT_BOX, LINE_WIDTH + 8 * b.unitsPerPixel);
