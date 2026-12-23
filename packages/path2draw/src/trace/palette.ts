@@ -84,8 +84,8 @@ async function photoOnEvenPaper(
 ): Promise<Picture | null> {
   const { data, width, height } = pixels;
   const papers = new Uint8Array(width * height);
-  const ink = await inkOnPaper(pixels, pause, papers);
-  if (!ink || (ink.inkIsLighter && isMostlyLight(data))) return null;
+  const ink = await inkOnPaper(pixels, pause, papers, !isMostlyLight(data));
+  if (!ink) return null;
   const { inkIsLighter } = ink;
   const { label } = await findAreas(ink, width, height, smallest, pause);
   const even = new Uint8ClampedArray(data.length);

@@ -36,6 +36,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/trace`: all areas of one color that `traceImage` gives have the same color value. Before, each had the average of its own pixels, so the areas of one pen differed a little.
 - No shape has a path longer than 60,000 characters: a very detailed one is traced more coarsely, or comes as a few shapes that look like one.
 
+### Fixed: no shapes from a photo of paper on a desk
+
+- `path2draw/trace`: `traceImage(image, { colors })` with 3 colors or more could give no shapes at all, without an error, for a photo with a dark desk around the paper. It now gives the areas of each color, as it does for paper that fills the picture. The desk and the shadows are traced too; `method: "lineart"` or `"cutout"` leaves them out.
+
 ## [0.0.17] - 2026-12-23
 
 ### Fixed: a tab with an old drawing removed the new shapes of another tab

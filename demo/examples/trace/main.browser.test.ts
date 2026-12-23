@@ -204,6 +204,31 @@ describe("the shapes of a few colors over the sample", () => {
     expect(seams.through).toBe(0);
   });
 
+  it.each([3, 6, 16])("covers the crayons on paper on a desk (colors: %i)", async (colors) => {
+    const photo = photoOfCrayons();
+    const drawn = drawnOn("#fff", photo, await traceImage(photo, { colors }));
+    const middleOf = (left: number, top: number) => {
+      const SIDE = 60;
+      const sum = [0, 0, 0];
+      let covered = 0;
+      for (let y = top; y < top + SIDE; y++) {
+        for (let x = left; x < left + SIDE; x++) {
+          const i = (y * photo.width + x) * 4;
+          if (drawn[i + 2]! > 250) continue;
+          covered++;
+          for (let c = 0; c < 3; c++) sum[c]! += drawn[i + c]!;
+        }
+      }
+      const [r, , b] = sum.map((v) => v / covered) as [number, number, number];
+      return { share: covered / SIDE ** 2, blueness: b - r };
+    };
+    const [blue, yellow] = [middleOf(421, 440), middleOf(414, 220)];
+    expect(blue.share).toBeGreaterThan(0.5);
+    expect(blue.blueness).toBeGreaterThan(30);
+    expect(yellow.share).toBeGreaterThan(0.5);
+    expect(yellow.blueness).toBeLessThan(-30);
+  });
+
   it.each([8, 16])("makes no thin shape along the edges of a JPEG (colors: %i)", async (colors) => {
     const truth = coloredLogo();
     const board = blank({ width: 800, height: 600 }).canvas;
