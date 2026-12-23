@@ -12,6 +12,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `moveTool({ rotate: false })` leaves it out, as does `frame: false`.
 - `path2draw/ui`: the bar of the selected shapes stays clear of the handle, so above a shape it is 28 pixels higher than before.
 
+### Changed: limits on what a room keeps of the others
+
+- `path2draw/room`: a room keeps at most 64 members, the first ones it hears of. It does not show one more, but still writes their `"edit"` and answers their `"join"`. Once a `"leave"` or `join()` has made room, a member is kept from their next message on.
+- `path2draw/room`: of each member, a room reads the first 1000 ids of `selected` and the first 100 shapes of `editing`.
+- The limits keep down the cost of showing the others. They do not protect against someone who poses as another or disturbs the room: do that on the server.
+
 ## [0.0.15] - 2026-12-23
 
 ### Fixed: a saved drawing that cannot be read was lost

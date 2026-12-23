@@ -16,7 +16,7 @@ import type {
   ShapeData,
 } from "../publicInterface.ts";
 import { paintPeers } from "./paint.ts";
-import { type Peer, peerOf } from "./peers.ts";
+import { PEER_LIMIT, type Peer, peerOf } from "./peers.ts";
 
 const inARoom = new WeakSet<Drawing>();
 
@@ -232,11 +232,13 @@ export function createRoom(drawing: Drawing, options: RoomOptions): Room {
         return true;
       }
       if (message.member) {
-        const peer = peerOf(message.member);
-        if (peers.get(peer.id)?.signature !== peer.signature) {
-          peers.set(peer.id, peer);
-          freezeSelectedByPeers();
-          show();
+        if (peers.has(message.member.id) || peers.size < PEER_LIMIT) {
+          const peer = peerOf(message.member);
+          if (peers.get(peer.id)?.signature !== peer.signature) {
+            peers.set(peer.id, peer);
+            freezeSelectedByPeers();
+            show();
+          }
         }
         if (message.type === "join") send({ type: "move", member: meNow() });
       }

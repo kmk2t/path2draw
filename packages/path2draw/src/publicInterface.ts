@@ -3058,14 +3058,15 @@ export interface RoomMember {
     /** The y of the pointer, in drawing units */
     readonly y: number;
   } | null;
-  /** The ids of the shapes the member has selected (the `ids` of {@link Drawing.selection}). Empty while there are none. A room sends the selection of its own drawing, outlines these shapes on its drawing in the color of the member, and leaves them alone (see {@link createRoom}) */
+  /** The ids of the shapes the member has selected (the `ids` of {@link Drawing.selection}). Empty while there are none. A room sends the selection of its own drawing, outlines these shapes on its drawing in the color of the member, and leaves them alone (see {@link createRoom}). It reads the first 1000 of them from each member */
   readonly selected: readonly string[];
   /**
    * What the tool of the member is changing while it is pressed, by id, as the member's canvas
    * shows it: a line being drawn or a shape being moved as a {@link ShapeData}, a shape being
    * erased as `null`. Left out once the press has ended, and by a room without
    * {@link RoomOptions.syncThrottle}. A room that receives it draws these shapes on its canvas only
-   * and keeps the shapes with these ids from changing there (see {@link createRoom})
+   * and keeps the shapes with these ids from changing there (see {@link createRoom}). It reads the
+   * first 100 of them from each member
    */
   readonly editing?: ShapeChanges;
 }
@@ -3180,6 +3181,11 @@ export interface Room {
    * what the room knows of that member, and a `"join"` is answered with one `"move"` of yours.
    * See {@link createRoom} for what is shown of the others.
    *
+   * A room keeps at most 64 members, the first ones it hears of. A message from one more is
+   * taken as any other (an `"edit"` is written, a `"join"` is answered), but nothing of that
+   * member is kept. Once a `"leave"` or {@link Room.join} has made room, a member is kept from
+   * their next message on. Of each member, the room reads the first 1000 ids of `selected` and the first 100 shapes of `editing`.
+   *
    * Parse JSON before passing it to `receive`: the room checks the decoded value
    * (`room.receive(JSON.parse(text) as RoomMessage)`). If your `send` callback throws while
    * answering a join, the error propagates to the caller. A message with your own id changes
@@ -3274,6 +3280,13 @@ export interface Room {
  *   when you call
  *   {@link Room.join} or {@link Room.destroy}. A member that was heard of is never dropped for
  *   being quiet: only a `"leave"`, or {@link Room.join}, forgets it.
+ * - It keeps at most 64 members, the first ones it hears of. It does not show one more (no
+ *   cursor, no outline, and their selection holds no shape), but writes their `"edit"` and
+ *   answers their `"join"`. Once a `"leave"` or {@link Room.join} has made room, a member is
+ *   kept from their next message on. Of each member, it reads
+ *   the first 1000 ids of `selected` and the first 100 shapes of `editing`. These limits keep
+ *   down the cost of showing the others. They do not protect against someone who poses as
+ *   another or disturbs the room: do that on the server (see below).
  *
  * What it leaves to you:
  *
@@ -3291,8 +3304,8 @@ export interface Room {
  *
  * - change or remove any shape of the drawing, with an `"edit"`.
  * - say that it has every shape selected, or in its `editing`, which keeps the tools of everyone
- *   else from changing them.
- * - show as many cursors as it likes, with a new `member.id` in each `"join"`.
+ *   else from changing them (as many shapes as the limits above let it hold).
+ * - show up to 64 cursors of its own, with a new `member.id` in each `"join"`.
  * - send a `"leave"` with the id of someone else, or a `"move"` or an `"edit"` in their name.
  *
  * If people you do not trust can come in, check the messages on the server that passes them on:
@@ -3302,7 +3315,7 @@ export interface Room {
  * - Limit the size of a message, and how many a connection sends in a second.
  * - Limit how many members a room takes.
  * - Let in, or let edit, only those who may: a member with an id of its own can still change every
- *   shape, and hold every shape by selecting it.
+ *   shape, and hold shapes by selecting them.
  *
  * A drawing is in one room at a time. After `drawing.destroy()` the room takes and sends nothing
  * more, but {@link Room.destroy} still tells the others that you left.
