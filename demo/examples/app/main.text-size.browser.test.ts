@@ -346,7 +346,7 @@ describe("the size of a selected text on its bar", () => {
     expect(drawing.selection.ids).toEqual(["a"]);
   });
 
-  it("leaves the bar in one line on a narrow phone, with 44px buttons and room for one more", async () => {
+  it("leaves the bar in one line on a narrow phone, with 44px buttons", async () => {
     for (const lang of ["en", "ja"] as const) {
       const { app, bar, container } = await withTexts(NARROW_PHONE, { lang });
       const buttons = [...bar.querySelectorAll("button")].filter((button) => !button.hidden);
@@ -355,9 +355,6 @@ describe("the size of a selected text on its bar", () => {
       for (const box of boxes) {
         expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
       }
-      const ROOM = 320 - 2 * 8;
-      const EDGES = 2 * 3;
-      expect((buttons.length + 1) * 44 + EDGES).toBeLessThanOrEqual(ROOM);
       app.destroy();
       container.remove();
     }

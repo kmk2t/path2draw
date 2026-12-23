@@ -2031,6 +2031,10 @@ export interface Labels {
   readonly width: string;
   /** The name of the opacity slider of the selected shape. */
   readonly opacity: string;
+  /** The name of the button beside the selected shape that shows its points on the canvas, and stays pressed while they show. */
+  readonly shapePoints: string;
+  /** The name of the button beside the selected text that opens the field where its words are typed. */
+  readonly editText: string;
   /** The name of the field for the size of the selected text, of the button for it on the bar of the selected shapes, and of the buttons beside the field where a text is typed. */
   readonly textSize: string;
   /** The name of the button that makes the text smaller, while it is typed or selected. */
@@ -2318,7 +2322,11 @@ export interface ExportedFile {
  * has buttons for it. Color, which is there unless only images are selected, opens the panel of the
  * colors and the widths next to the bar, at the fill of a shape that has one and at the line of
  * one that has none; the panel ends with a button that goes on to the details of the shape (with
- * `paintPopover: false` or `colors: false` there is no Color in the bar). Select more, which `edit` does not have, stays pressed: while it is on, a
+ * `paintPopover: false` or `colors: false` there is no Color in the bar). With `select` and one
+ * shape selected, Points shows the points of the shape, as a second press on it does, and stays
+ * pressed until another press or Escape goes back to the whole shape; for a text, Edit text opens
+ * the field where its words are typed. Neither is there for an image, a group or several shapes.
+ * Select more, which `edit` does not have, stays pressed: while it is on, a
  * press adds a shape to the selection or takes it out, as with Shift, a press on a blank place
  * keeps the selection, and a drag from there adds the shapes it touches. It goes off when nothing
  * is selected, with another tool, and when the points of a shape show. Group, with two or more

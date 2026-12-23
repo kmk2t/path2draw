@@ -17,6 +17,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/ui`: the details of the selected shapes have a part **Effects**, without an option. **Shadow** gives a shape a shadow with a color, a blur and an offset, and **Blur** makes the shape soft; with several shapes selected, they change all of them in one step of Undo. One selected image also has **Grayscale**, **Sepia**, **Brightness** and **Contrast**. **Reset effects** takes all of them away.
 - `Labels` has nine new texts: `effects`, `shadow`, `shadowOn`, `blur`, `grayscale`, `sepia`, `brightness`, `contrast` and `resetEffects`.
 
+### Added: Points and Edit text beside the selected shape
+
+- `path2draw/ui`: the bar of one selected shape has **Points**, which shows its points on the canvas and stays pressed until another press or Escape. The bar of one selected text has **Edit text**, which opens the field where its words are typed. The second press on a shape, Enter and A do the same as before.
+- They need the select tool: an app with `tools: ["move", "edit"]` does not get them.
+- `Labels` has two new texts: `shapePoints` and `editText`.
+
 ### Fixed
 
 - `path2draw/ui`: on an infinite canvas in Chrome, the details of a shape with several parts open went on past the end of their panel and did not scroll.

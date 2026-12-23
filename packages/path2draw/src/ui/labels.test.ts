@@ -53,6 +53,8 @@ const PLAIN_WORDS = [
   ["downloadPng", "Save as PNG image", "PNG 画像で保存"],
   ["downloadSvg", "Save as SVG (sharp at any size)", "SVG で保存（拡大してもきれい）"],
   ["addToSelection", "Select more", "追加で選ぶ"],
+  ["shapePoints", "Points", "点を編集"],
+  ["editText", "Edit text", "文字を直す"],
   ["customColor", "Another color", "ほかの色"],
   ["customLineWidth", "Width", "太さ"],
   ["colorDetails", "Opacity and values", "不透明度・数値で指定"],
