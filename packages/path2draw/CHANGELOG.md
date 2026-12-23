@@ -27,6 +27,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 ### Docs
 
 - `path2draw/room`: the page of `createRoom` says what a room trusts its members with, and what a server that passes the messages on has to check.
+- [Receiving drawings in your own code](docs/receiving-drawings.md) lists what a drawing can contain. From now on a change of it is listed here under **Drawings can contain more**.
 
 ## [0.0.14] - 2026-12-23
 

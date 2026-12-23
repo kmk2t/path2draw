@@ -64,6 +64,7 @@ The package exports only these five import paths. React, Vue, Svelte and SSR fra
 - [Reference](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/README.md): every function and type, with what it does and the example pages that use it, made from the source.
 - [Examples](https://kmk2t.github.io/path2draw/examples/) ([source](https://github.com/kmk2t/path2draw/tree/main/demo/examples)): one use, or one feature, on each page.
 - [Install](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/install.md): the release file, the registry, and when the install fails.
+- [Receiving drawings in your own code](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/receiving-drawings.md): what a drawing can contain, and how to notice when a new version adds to it.
 - [Compared with other libraries](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/comparison.md), and when to use something else.
 - [Changelog](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/CHANGELOG.md). The version is 0.x, so the API may change in any release.
 
