@@ -46,7 +46,7 @@ describe("each effect looks the same on the canvas, in toBlob and in toSVG (test
     });
   }
 
-  // Firefox takes another font for sans-serif in an SVG that is an image, also without a shadow
+  // Firefox uses a different sans-serif font in SVG images, even without a shadow.
   it.skipIf(server.browser === "firefox")("the words of a text", async () => {
     const svg = drawScene(shadowOfWords).drawing.toSVG();
     await expectSame("svg.words", await svgRaster(svg, 120, 120), await blobRaster(shadowOfWords));
