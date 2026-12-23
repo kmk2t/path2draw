@@ -68,7 +68,7 @@ const LAYERS_ICON = () => createSvgIcon("m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 
 
 let apps = 0;
 
-function savedText(key: string): string | null {
+export function savedText(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
@@ -982,14 +982,12 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     const unsaved = new Set<string>();
     const flushPendingSave = () => {
       if (saveTimer === undefined || storageKey === undefined) return;
+      const there = savedText(storageKey);
+      if (there !== null && there !== lastSeenSave && !keepsUnreadableSave) takeInSave(there);
       clearTimeout(saveTimer);
       saveTimer = undefined;
       const empty = mountedDrawing.shapes.length === 0;
       try {
-        const there = localStorage.getItem(storageKey);
-        if (there !== lastSeenSave && savedShapes(there) === "unreadable") {
-          keepsUnreadableSave = true;
-        }
         if (keepsUnreadableSave && there !== null) {
           if (!empty) tellNotSaved();
           return;
@@ -1027,6 +1025,10 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     if (storageKey !== undefined) {
       listen(window, "storage", (event) => {
         if (isAnotherTabsSave(event, storageKey)) takeInSave(localStorage.getItem(storageKey));
+      });
+      // Firefox drops the storage events of a page in the back/forward cache
+      listen(window, "pageshow", (event) => {
+        if ((event as PageTransitionEvent).persisted) takeInSave(savedText(storageKey));
       });
       listen(window, "pagehide", flushPendingSave);
       listen(document, "visibilitychange", () => {

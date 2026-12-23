@@ -4,6 +4,7 @@ import {
   element,
   isAnotherTabsSave,
   mountDrawingApp,
+  savedText,
   validateAppOptions,
   withImageSize,
 } from "./app.ts";
@@ -41,15 +42,25 @@ function activeFocusOf(doc: Document, anchor?: Element): Element | null {
 
 interface SaveToPutBack {
   follow(event: Event): void;
+  leave(): void;
+  comeBack(event: Event): void;
   putBack(): void;
 }
 
 function saveToPutBack(key: string): SaveToPutBack | undefined {
   try {
     let text = localStorage.getItem(key);
+    let left = text;
     return {
       follow(event) {
         if (isAnotherTabsSave(event, key)) text = event.newValue;
+      },
+      leave() {
+        left = savedText(key);
+      },
+      comeBack(event) {
+        const there = savedText(key);
+        if ((event as PageTransitionEvent).persisted && there !== left) text = there;
       },
       putBack() {
         try {
@@ -169,7 +180,11 @@ function show(
   }
   const { drawing } = app;
   if (appOptions.storageKey !== undefined) saved = saveToPutBack(appOptions.storageKey);
-  if (saved) listen(window, "storage", saved.follow);
+  if (saved) {
+    listen(window, "storage", saved.follow);
+    listen(window, "pagehide", saved.leave);
+    listen(window, "pageshow", saved.comeBack);
+  }
   const first =
     body.querySelector<HTMLElement>(".p2d-toolbar .p2d-radio:checked") ??
     body.querySelector<HTMLElement>(".p2d-app");
