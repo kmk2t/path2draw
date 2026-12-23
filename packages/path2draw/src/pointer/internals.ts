@@ -30,6 +30,7 @@ export { fromDOMMatrix2DInit, type Matrix, multiply } from "../core/matrix.ts";
 export type { Patch } from "../core/types.ts";
 export { DEFAULT_SELECTION_COLOR } from "./frame.ts";
 export { textBox } from "./text-box.ts";
+export { type SizableField, textSizings } from "./text-sizing.ts";
 
 /**
  * What the modules of this package reach in a drawing besides its public members. No entry of

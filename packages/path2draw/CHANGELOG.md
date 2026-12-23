@@ -6,6 +6,14 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### The size of a text
+
+- `path2draw/ui`: drag with the Text tool, and the text is as high as the drag. A frame with a sample of the text shows the size while you drag. A press still opens the text field at once, now in the size that was used last.
+- `path2draw/ui`: two buttons beside the text field make the text smaller and larger while you type, with the keyboard of a phone open. Hold one to go on.
+- `path2draw/ui`: the bar of the selected shapes has **Size** when all of them are texts, with the same two buttons. Each press, or each hold, is one step of Undo.
+- `path2draw`: `textTool({ sizeByDrag: true })` sets the size with a drag on your own page. It is `false` by default, so a drag there stays the same as a press.
+- `Labels` has two new texts for it (`smallerText` and `largerText`), and `textSize` also names the button on the bar.
+
 ### Convert an image to shapes in the app
 
 - `path2draw/ui`: with `trace: traceImage`, one selected image has a **Convert to shapes** button in the bar beside it. A panel in the place of the tools has a slider for the number of colors and one for the detail, and shows the result in the place of the image. **Convert** replaces the image with the shapes, as one group and one step of Undo; **Cancel** changes nothing. Without `trace`, nothing changes and the app does not load the tracing.

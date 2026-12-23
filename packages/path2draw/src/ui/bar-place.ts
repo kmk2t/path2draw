@@ -12,6 +12,17 @@ export interface Place {
   readonly top: number;
 }
 
+const ABOVE_A_FIELD_CSS_PX = 8;
+
+export function placeAboveFieldOrAtTheBottom(field: Place, bar: Size, room: Edges): Place {
+  const above = field.top - ABOVE_A_FIELD_CSS_PX - bar.height;
+  const lowest = Math.max(room.top, room.bottom - bar.height);
+  return {
+    left: Math.max(room.left, Math.min(room.right - bar.width, field.left)),
+    top: above >= room.top && above <= lowest ? above : lowest,
+  };
+}
+
 export function placeBar(shapes: Edges | undefined, bar: Size, room: Edges): Place {
   const lowest = Math.max(room.top, room.bottom - bar.height);
   const farthest = Math.max(room.left, room.right - bar.width);

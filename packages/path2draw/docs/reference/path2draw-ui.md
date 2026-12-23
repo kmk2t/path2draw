@@ -615,6 +615,7 @@ back to the base dictionary chosen by `lang`.
 | `joinBevel` | `string` | The corner that is cut flat. |
 | `joinMiter` | `string` | The corner that ends in a point. |
 | `joinRound` | `string` | The corner that is rounded. |
+| `largerText` | `string` | The name of the button that makes the text larger, while it is typed or selected. |
 | `layers` | `string` | The title of the list of shapes. |
 | `line` | `string` | The name of the line tool, and of a straight line in the list of shapes. |
 | `lineCap` | `string` | The name of the shape of the ends of a line. |
@@ -661,9 +662,10 @@ back to the base dictionary chosen by `lang`.
 | `shapesSelected` | `string` | The title of the details while several shapes are selected. `{count}` is how many there are. |
 | `show` | `string` | The tooltip of the button that shows a hidden shape. |
 | `showAllPoints` | `string` | The name of the button that lists all points of a long path. `{count}` is how many there are. |
+| `smallerText` | `string` | The name of the button that makes the text smaller, while it is typed or selected. |
 | `styleDetails` | `string` | The summary of the closed details that hold the dash, the line ends and corners, and the fill rule. |
 | `text` | `string` | The name of the text tool, of a text in the list of shapes, and of the field where a text is typed. |
-| `textSize` | `string` | The name of the field for the size of the selected text. |
+| `textSize` | `string` | The name of the field for the size of the selected text, of the button for it on the bar of the selected shapes, and of the buttons beside the field where a text is typed. |
 | `thick` | `string` | The name of the default width 12. |
 | `thin` | `string` | The name of the default width 2. |
 | `tools` | `string` | The name of the group of tool buttons (the legend of the toolbar). |
@@ -688,8 +690,10 @@ order; `"move"` and `"edit"` are the two halves of `"select"`, for an app that n
 
 - `"pen"`: a freehand line ([`penTool`](path2draw.md#pentool)).
 - `"line"`: a line of straight pieces ([`polylineTool`](path2draw.md#polylinetool)).
-- `"text"`: a text where the canvas is pressed ([`textTool`](path2draw.md#texttool)). While a text is selected, the
- details of the shape (under the list of shapes) set its size and its font.
+- `"text"`: a text where the canvas is pressed, or as high as a drag ([`textTool`](path2draw.md#texttool) with
+ `sizeByDrag`). A press takes the size that was used last. Two buttons beside the text field make
+ the text smaller and larger while it is typed, and so does Size beside the selected texts. The
+ details of the shape (under the list of shapes) set its size as a number, and its font.
 - `"rect"`, `"roundRect"` and `"ellipse"`: the three shapes of [`shapeTool`](path2draw.md#shapetool).
 - `"eraser"` and `"partEraser"`: [`eraserTool`](path2draw.md#erasertool) without and with `part: true`.
 - `"select"`: [`moveTool`](path2draw.md#movetool) and [`editTool`](path2draw.md#edittool) in one tool. A press selects a whole shape, a

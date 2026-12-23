@@ -11,6 +11,7 @@ import type { PaintButton } from "./paint.ts";
 import type { Palette } from "./palette.ts";
 import { activeElementOf } from "./popup.ts";
 import { coloredShape, setSwatch } from "./radios.ts";
+import { mountSelectionSize, textsIfOnlyTextsAreSelected } from "./selection-size.ts";
 import { unitsPerPixelOf } from "./shortcuts.ts";
 import { createSvgIcon, TRASH } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
@@ -92,6 +93,14 @@ export function mountSelectionBar(
           ]
         : []),
       {
+        name: labels.textSize,
+        icon: () => createSvgIcon("M2.5 19 8.5 4l6 15M4.7 14h7.6M15.5 19l3-8 3 8M16.6 16.5h3.8"),
+        text: labels.textSize,
+        disabled: () => false,
+        hidden: () => textsIfOnlyTextsAreSelected(editor).length === 0,
+        click: () => {},
+      },
+      {
         ...groupFaces.group,
         currentFace: () => {
           const action = groupActionOf(drawing);
@@ -143,7 +152,13 @@ export function mountSelectionBar(
     colors.paint.addTrigger(colorButton);
   }
 
-  const wouldMoveTheOpenPanel = () => colorButton?.getAttribute("aria-expanded") === "true";
+  const sizeButton = element.querySelector<HTMLButtonElement>(
+    `button:nth-of-type(${1 + Number(!!colors) + Number(!!convert)})`,
+  );
+  const size = sizeButton && mountSelectionSize(stage, sizeButton, editor, canvas, () => place());
+
+  const wouldMoveTheOpenPanel = () =>
+    !!size?.isOpen || colorButton?.getAttribute("aria-expanded") === "true";
 
   let framed: { readonly shapes: readonly ShapeData[]; readonly box: Box | null } | undefined;
   const shapesOnTheCanvas = (): Edges | undefined => {
@@ -211,6 +226,7 @@ export function mountSelectionBar(
     // Not `translate`: Firefox puts the panel of the colors where its button is without it.
     element.style.left = `${Math.round(left)}px`;
     element.style.top = `${Math.round(top)}px`;
+    size?.openTowards(shapes && top > shapes.top ? "below" : "above");
   };
 
   const pressing = new Set<number>();
@@ -257,6 +273,7 @@ export function mountSelectionBar(
     destroy() {
       events.abort();
       stop();
+      size?.destroy();
       part.destroy();
     },
   };
