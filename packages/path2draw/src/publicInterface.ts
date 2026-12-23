@@ -2775,8 +2775,16 @@ export interface DrawingAppOptions {
    * The version that can read the saved drawing opens it again. To give it up, remove the key (copy
    * the text somewhere else first if you want it): the next change is saved again.
    *
+   * When another tab saves a drawing under the same key, this one takes in its shapes: it adds,
+   * replaces and removes shapes until both are the same, and removes them all when the key is
+   * removed. Only the shapes changed here and not saved yet stay as they are here. This is no step
+   * of Undo, `onChange` is not called, and the paper keeps its size. A drawing that cannot be read
+   * changes nothing here, and is kept as above. This is for a page that is open twice, not for
+   * drawing in two tabs at the same time: when both change within the 300 ms, the last one to save
+   * wins. For that, use a room (`createRoom` of `path2draw/room`).
+   *
    * In {@link openDrawingAppDialog}, closing without "Done" puts back what was saved when the
-   * dialog opened.
+   * dialog opened, or what another tab has saved since.
    */
   storageKey?: string;
   /** The id of the first tool. The default is the first tool. `"move"` and `"edit"` mean `"select"` where only that is in `tools`. */
@@ -3030,7 +3038,8 @@ export interface DrawingAppDialogResult {
  * With `storageKey`, the drawing is saved while the dialog is open, as in the app, so a reload
  * keeps the unfinished drawing. When the dialog resolves with `null`, what was under the key when
  * it opened is put back (or the key is removed); if it cannot be written, the last saved drawing
- * stays.
+ * stays. If another tab saved under the key in the meantime, its last drawing is put back instead,
+ * with any unfinished shapes that tab had already taken in.
  *
  * @param options The options of the app and of the dialog (see {@link DrawingAppDialogOptions}).
  * All of them are optional.

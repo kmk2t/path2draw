@@ -2,6 +2,7 @@ import type { DrawingData } from "path2draw";
 import { type DrawingAppDialogOptions, mountDrawingApp, openDrawingAppDialog } from "path2draw/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { server, userEvent } from "vitest/browser";
+import { drawingWith, lineShape, saveInAnotherTab } from "../../testing/another-tab.ts";
 import { drawLine } from "../../testing/app-pages.ts";
 import { type Encoded, stubEncoder } from "../../testing/encoder.ts";
 import {
@@ -12,6 +13,7 @@ import {
   shapes,
   theDialog,
 } from "../../testing/open-in-dialog-helpers.ts";
+import { shapesIn } from "../../testing/page.ts";
 import { later, openLayers } from "../../testing/ui.ts";
 import { UNREADABLE_SAVES } from "../../testing/unreadable-saves.ts";
 import { eventually } from "../../testing/wait.ts";
@@ -380,6 +382,34 @@ describe("openDrawingAppDialog", () => {
         const result = await opened.result;
         expect(result?.empty).toBe(way === "done" ? false : undefined);
         expect([whileOpen, localStorage.getItem(KEY)]).toEqual([text, text]);
+      });
+    });
+
+    describe("while another tab saves", () => {
+      const THEIRS = drawingWith(lineShape("theirs"));
+
+      it.each([
+        ["a drawing", THEIRS],
+        ["a drawing that cannot be read", UNREADABLE_SAVES[0][1]],
+        ["nothing: it removes the key", null],
+      ])("keeps what it saved on Cancel: %s", async (_, text) => {
+        const { result, canvas, cancel } = await drawAndWaitForSave();
+        saveInAnotherTab(KEY, text);
+        drawLine(canvas);
+        window.dispatchEvent(new Event("pagehide"));
+        cancel.click();
+        expect(await result).toBeNull();
+        expect(localStorage.getItem(KEY)).toBe(text);
+      });
+
+      it("gives both on Done", async () => {
+        const { result, canvas, done } = await drawAndWaitForSave();
+        saveInAnotherTab(KEY, THEIRS);
+        drawLine(canvas);
+        done.click();
+        const data = (await result)?.data;
+        expect(shapesIn(JSON.stringify(data))).toBe(2);
+        expect(localStorage.getItem(KEY)).toBe(JSON.stringify(data));
       });
     });
 

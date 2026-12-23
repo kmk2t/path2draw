@@ -17,10 +17,13 @@ import {
   onPaint,
   onWrite,
   patchesOf,
+  sameValues,
+  sceneFromData,
   toolEnvOf,
+  withPathsOnly,
   writeShapes,
 } from "../pointer/internals.ts";
-import type { DrawingApp, DrawingAppOptions } from "../publicInterface.ts";
+import type { DrawingApp, DrawingAppOptions, ShapeData } from "../publicInterface.ts";
 import { mountClearNotice } from "./clear-notice.ts";
 import { wholeCanvas } from "./clear-room.ts";
 import { type ConvertPanel, mountConvert } from "./convert.ts";
@@ -65,13 +68,15 @@ const LAYERS_ICON = () => createSvgIcon("m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 
 
 let apps = 0;
 
-function readSaved(key: string): DrawingData | "unreadable" | undefined {
-  let text: string | null;
+function savedText(key: string): string | null {
   try {
-    text = localStorage.getItem(key);
+    return localStorage.getItem(key);
   } catch {
-    return undefined;
+    return null;
   }
+}
+
+function readSaved(text: string | null): DrawingData | "unreadable" | undefined {
   if (!text) return undefined;
   try {
     const parsed: unknown = JSON.parse(text);
@@ -80,6 +85,28 @@ function readSaved(key: string): DrawingData | "unreadable" | undefined {
   } catch {
     return "unreadable";
   }
+}
+
+function savedShapes(text: string | null): Map<string, ShapeData> | "unreadable" {
+  const saved = readSaved(text);
+  if (saved === undefined) return new Map();
+  if (saved === "unreadable") return saved;
+  try {
+    const { shapes } = withPathsOnly(sceneFromData(saved));
+    return new Map(Object.entries(shapes as Record<string, ShapeData>));
+  } catch (error) {
+    if (!isValidationError(error)) throw error;
+    return "unreadable";
+  }
+}
+
+export function isAnotherTabsSave(event: Event, key: string): event is StorageEvent {
+  return (
+    event instanceof StorageEvent &&
+    event.storageArea === localStorage &&
+    // null: the other tab called localStorage.clear()
+    (event.key === key || event.key === null)
+  );
 }
 
 export function element<K extends keyof HTMLElementTagNameMap>(
@@ -491,10 +518,11 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     };
 
     let keepsUnreadableSave = false;
+    let lastSeenSave = storageKey === undefined ? null : savedText(storageKey);
     if (options.data !== undefined) {
       drawing = opened(options.data);
     } else if (storageKey !== undefined) {
-      const saved = readSaved(storageKey);
+      const saved = readSaved(lastSeenSave);
       if (saved === "unreadable") {
         keepsUnreadableSave = true;
       } else if (saved !== undefined) {
@@ -951,18 +979,26 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       toldNotSaved = true;
       notice?.show(labels.saveFailed);
     };
+    const unsaved = new Set<string>();
     const flushPendingSave = () => {
       if (saveTimer === undefined || storageKey === undefined) return;
       clearTimeout(saveTimer);
       saveTimer = undefined;
       const empty = mountedDrawing.shapes.length === 0;
       try {
-        if (keepsUnreadableSave && localStorage.getItem(storageKey) !== null) {
+        const there = localStorage.getItem(storageKey);
+        if (there !== lastSeenSave && savedShapes(there) === "unreadable") {
+          keepsUnreadableSave = true;
+        }
+        if (keepsUnreadableSave && there !== null) {
           if (!empty) tellNotSaved();
           return;
         }
-        if (empty) localStorage.removeItem(storageKey);
-        else localStorage.setItem(storageKey, JSON.stringify(mountedDrawing));
+        const text = empty ? null : JSON.stringify(mountedDrawing);
+        if (text === null) localStorage.removeItem(storageKey);
+        else localStorage.setItem(storageKey, text);
+        lastSeenSave = text;
+        unsaved.clear();
         keepsUnreadableSave = false;
         toldNotSaved = false;
       } catch {
@@ -970,7 +1006,28 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         tellNotSaved();
       }
     };
+    const takeInSave = (text: string | null) => {
+      if (text === lastSeenSave && !keepsUnreadableSave) return;
+      const theirs = savedShapes(text);
+      if (theirs === "unreadable") {
+        keepsUnreadableSave = true;
+        return;
+      }
+      lastSeenSave = text;
+      const { shapes } = mountedDrawing.toJSON() as { shapes?: Record<string, ShapeData> };
+      const ours = new Map(Object.entries(shapes ?? {}));
+      const changes: [string, ShapeData | null][] = [];
+      for (const id of new Set([...ours.keys(), ...theirs.keys()])) {
+        const shape = theirs.get(id);
+        if (!unsaved.has(id) && !sameValues(ours.get(id), shape)) changes.push([id, shape ?? null]);
+      }
+      keepsUnreadableSave = !writeShapes(mountedDrawing, Object.fromEntries(changes));
+      if (unsaved.size > 0) saveTimer ??= setTimeout(flushPendingSave, SAVE_DELAY_MS);
+    };
     if (storageKey !== undefined) {
+      listen(window, "storage", (event) => {
+        if (isAnotherTabsSave(event, storageKey)) takeInSave(localStorage.getItem(storageKey));
+      });
       listen(window, "pagehide", flushPendingSave);
       listen(document, "visibilitychange", () => {
         if (document.visibilityState === "hidden") flushPendingSave();
@@ -982,6 +1039,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         onSettled(mountedDrawing, (change) => {
           if (Object.keys(change.shapes).length === 0) return;
           if (storageKey !== undefined) {
+            for (const id of Object.keys(change.shapes)) unsaved.add(id);
             clearTimeout(saveTimer);
             saveTimer = setTimeout(flushPendingSave, SAVE_DELAY_MS);
           }
