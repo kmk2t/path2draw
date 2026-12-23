@@ -245,31 +245,70 @@ function nextTagProblems(step) {
   return nextTagRuns.get(step);
 }
 
-function checkCiWorkflow({ ci }, problems) {
+function ciSection(contributing) {
+  return contributing.match(/^## CI\n([\s\S]*?)(?=^## |(?![\s\S]))/m)?.[1] ?? "";
+}
+
+function ciLabels(ci) {
+  const names = [...ci.matchAll(/labels\.\*\.name, '([^']+)'/g)].map((m) => m[1]);
+  return [...new Set(names)];
+}
+
+function checkCiLabelsDocumented({ ci, contributing }, problems) {
+  const labels = ciLabels(ci);
+  if (labels.length === 0) {
+    problems.push("ci.yml: no label that runs the full CI is found in the conditions of the jobs");
+    return;
+  }
+  const section = ciSection(contributing);
+  if (section === "") {
+    problems.push('CONTRIBUTING.md: has no section "CI" (## CI)');
+    return;
+  }
+  for (const label of labels) {
+    if (!section.includes(`\`${label}\``)) {
+      problems.push(
+        `CONTRIBUTING.md: the section "CI" does not name the label \`${label}\` of ci.yml`,
+      );
+    }
+  }
+}
+
+function checkCiWorkflow(input, problems) {
+  const { ci } = input;
+  checkCiLabelsDocumented(input, problems);
   const need = (ok, what) => {
     if (!ok) problems.push(`ci.yml: ${what}`);
   };
   const on = triggers(ci);
   need(
-    on.includes("types: [opened, synchronize, reopened]"),
-    "a pull request does not run it on open, synchronize and reopen only",
+    on.includes("types: [opened, synchronize, reopened, labeled]"),
+    "a pull request does not run it again when it gets a label (release:fix)",
   );
   need(!/^ {2}workflow_dispatch:/m.test(on), "can be run by hand");
+  const releaseFix = "contains(github.event.pull_request.labels.*.name, 'release:fix')";
+  const full = `inputs.full || ${releaseFix}`;
+  need(
+    job(ci, "browser-test-changes").includes(
+      `\n    if: \${{ github.event_name == 'pull_request' && !inputs.full && !${releaseFix} }}\n`,
+    ),
+    "the job browser-test-changes does not skip full CI",
+  );
   need(
     job(ci, "browser-demo").includes(
-      `\n    if: \${{ !cancelled() && (inputs.full || needs.browser-test-changes.outputs.has-tests == 'true') }}\n`,
+      `\n    if: \${{ !cancelled() && (${full} || needs.browser-test-changes.outputs.has-tests == 'true') }}\n`,
     ),
-    "the job browser-demo does not run only with full or changed browser tests",
+    "the job browser-demo does not run only with full, release:fix or changed browser tests",
   );
   for (const name of ["browser-examples", "demo-shots"]) {
     need(
-      job(ci, name).includes(`\n    if: \${{ inputs.full }}\n`),
-      `the job ${name} does not run only with full`,
+      job(ci, name).includes(`\n    if: \${{ ${full} }}\n`),
+      `the job ${name} does not run only with full or the label release:fix`,
     );
   }
   need(
-    job(ci, "browser").includes(`\n    if: \${{ !cancelled() && inputs.full }}\n`),
-    "the job browser does not run only with full",
+    job(ci, "browser").includes(`\n    if: \${{ !cancelled() && (${full}) }}\n`),
+    "the job browser does not run only with full or the label release:fix",
   );
 }
 
@@ -424,9 +463,10 @@ function checkVersions({ packageJsons, install, changelog }, problems) {
 
 /**
  * @param {{ release: string, publish: string, ci: string, labels: string, actions: string[],
- *   packageJsons: Record<string, string>, install: string, changelog: string }} input the texts of
+ *   packageJsons: Record<string, string>, install: string, changelog: string,
+ *   contributing: string }} input the texts of
  *   the workflows, of the local actions, of the package.json of each folder, of docs/install.md and
- *   of CHANGELOG.md
+ *   of CHANGELOG.md and of CONTRIBUTING.md
  * @returns {string[]} the problems
  */
 export function checkRelease(input) {
@@ -455,6 +495,7 @@ function readRepository() {
     ),
     install: read("packages/path2draw/docs/install.md"),
     changelog: read("packages/path2draw/CHANGELOG.md"),
+    contributing: read("CONTRIBUTING.md"),
   };
 }
 

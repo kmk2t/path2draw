@@ -90,9 +90,11 @@ Saved drawings (`drawing.toJSON()`) must stay readable in every later version. `
 The jobs are in `.github/workflows/ci.yml`. What runs, and when:
 
 - **An ordinary pull request** runs the static checks and the unit tests: `lint`, `build`, `typecheck`, `test`, `docs:check`, `pack:check` and `demo:build`. `bun run check` runs the same checks in the same order, so run it before you open a pull request.
-- **A pull request that adds or changes browser test files** runs just those files on Linux in Chromium, WebKit and Firefox. If it changes no browser test files or only deletes them, CI skips the browser jobs and installation.
+- **An ordinary pull request that adds or changes browser test files** runs just those files on Linux in Chromium, WebKit and Firefox. If it changes no browser test files or only deletes them, CI skips the browser jobs and installation.
 - **Release runs the full CI** (`ci.yml` with `full: true`) before it makes a tag: the checks, the browser tests of three browsers, and the pictures of the demo and the examples. What fails there is fixed before the release.
 - Nothing runs on a push to `main`, and CI is not run by hand.
+
+The label `release:fix` runs the full CI on the pull request that fixes a failure of Release CI. A maintainer adds it with `gh pr edit <number> --add-label release:fix` only for that purpose. Each later push runs the full CI as long as the label is present. The full run takes the place of the changed-file run. Remove the label when the fix is done with `gh pr edit <number> --remove-label release:fix`.
 
 ## Layout
 
@@ -193,7 +195,7 @@ It reads only git (no install, no build), so it takes seconds, and CI (`ci.yml`)
 
 Which way a type goes decides some of these. The check follows the types from the parameters of the functions (users pass them) and from their return types (path2draw gives them); the parameters of a method go the other way from its type, a property that users can set goes both ways, and a type taken as `Partial<…>` (`Labels`) takes a new member as optional. A change of a type that is not one more or one less value of a union counts as breaking.
 
-The check does not see behaviour, defaults, what the app of `path2draw/ui` shows, or the doc comments. A label that is wrong or missing is not fixed on the pull request: at release time, the summary also compares the latest tag with `main` directly, and the report of the release says what came in, these too. A pull request from a fork is compared, but its labels are not set (its token cannot write). GitHub's default labels (`enhancement`, `bug`, `documentation`) are for issues.
+The check does not see behaviour, defaults, what the app of `path2draw/ui` shows, or the doc comments. A label that is wrong or missing is not fixed on the pull request: at release time, the summary also compares the latest tag with `main` directly, and the report of the release says what came in, these too. A pull request from a fork is compared, but its labels are not set (its token cannot write). GitHub's default labels (`enhancement`, `bug`, `documentation`) are for issues. The `release:fix` label controls the [CI](#ci) of the fix.
 
 ## Releasing
 
@@ -207,7 +209,7 @@ Publish writes the version of the tag into `packages/path2draw/package.json` bef
 4. Merge that change, check that the summary of step 1 now says `[X.Y.Z] is ready for bump=<the bump>`, and run `bun run --filter path2draw-demo test:pages:ci` on the commit to release. See [The time of the browser tests](#the-time-of-the-browser-tests) for browser setup and budgets.
 5. Release `main` with that bump by running `gh workflow run release.yml --ref main -f bump=<patch|minor|major>`. A real release runs only on `main`.
 
-If Release fails before it creates a tag, fix the cause and run it again. If it creates a tag but fails to start Publish, start Publish on that tag as described below. When it fails a second time in a row, look for what the failures have in common and fix that everywhere in one pull request. For a failure that only shows up on CI, use a Release dry run on the fix branch before you try the real release again. When the cause is a dependency that Dependabot updated ([Dependencies](#dependencies)), find it in `git log` since the latest tag, and fix the code for it or pin the dependency back on `main` in a pull request, then run Release again. If it says that the commit has a tag already, that commit was released; run Publish on that tag instead (below).
+If Release fails before it creates a tag, fix the cause and run it again. If it creates a tag but fails to start Publish, start Publish on that tag as described below. When it fails a second time in a row, look for what the failures have in common and fix that everywhere in one pull request. Have a maintainer run the full CI on the fix with `release:fix` ([CI](#ci)) before you run Release again. When the cause is a dependency that Dependabot updated ([Dependencies](#dependencies)), find it in `git log` since the latest tag, and fix the code for it or pin the dependency back on `main` in a pull request, then run Release again. If it says that the commit has a tag already, that commit was released; run Publish on that tag instead (below).
 
 If Release cannot start Pages, the Release run reports the error, the tag stays in place, and Publish keeps running independently. Check the Publish and Pages runs separately. If Pages did not start or its deployment failed, fix the cause and run `gh workflow run pages.yml --ref main` to update the demo.
 
