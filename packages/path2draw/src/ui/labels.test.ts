@@ -14,6 +14,12 @@ const PLAIN_WORDS = [
   ["cleared", "Everything erased", "全部消しました"],
   ["insertImage", "Insert image", "画像を入れる"],
   ["imageFailed", "This image could not be read", "この画像は読み込めませんでした"],
+  [
+    "saveFailed",
+    "The drawing could not be kept here. Save it as a file",
+    "絵をここに残せませんでした。ファイルに保存してください",
+  ],
+  ["saveFileFailed", "Could not save the file", "ファイルを保存できませんでした"],
   ["convertToShapes", "Convert to shapes", "図形に変換"],
   ["convertToShapesCaption", "To shapes", "図形に変換"],
   ["convert", "Convert", "変換"],

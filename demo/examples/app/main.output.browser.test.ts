@@ -90,6 +90,24 @@ describe("what the app gives back", () => {
       expect(onExport).toHaveBeenCalledTimes(1);
     });
 
+    it("says so when the promise it returns is rejected, and the menu can be used again", async () => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      later(() => logged.mockRestore());
+      const offline = new Error("offline");
+      const { canvas, button, part } = setup({
+        clear: false,
+        insertImage: false,
+        onExport: () => Promise.reject(offline),
+      });
+      drawLine(canvas);
+      button("Save as SVG (sharp at any size)")!.click();
+      await eventually(() =>
+        expect(part(".p2d-notice-box")?.textContent).toBe("Could not save the file"),
+      );
+      expect(button("Save")!.disabled).toBe(false);
+      expect(logged).toHaveBeenCalledWith(offline);
+    });
+
     it("downloads when there is no onExport", async () => {
       const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
       later(() => click.mockRestore());
@@ -163,6 +181,62 @@ describe("what the app gives back", () => {
       const saved = JSON.stringify(app.drawing);
       leave(app);
       expect(localStorage.getItem(KEY)).toBe(saved);
+    });
+
+    const failToSave = () => {
+      const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      });
+      later(() => setItem.mockRestore());
+      return setItem;
+    };
+    const NOT_KEPT = "The drawing could not be kept here. Save it as a file";
+
+    it("says once that the drawing could not be saved, and again only after a save that worked", () => {
+      forget();
+      fakeTimers();
+      const { canvas, part } = setup({ storageKey: KEY });
+      const drawAndWait = () => {
+        drawLine(canvas);
+        vi.advanceTimersByTime(SAVE_DELAY_MS);
+        return part(".p2d-notice-box")?.textContent;
+      };
+      expect(drawAndWait()).toBeUndefined();
+      const full = failToSave();
+      expect(drawAndWait()).toBe(NOT_KEPT);
+      expect(drawAndWait()).toBeUndefined();
+      expect(full).toHaveBeenCalledTimes(2);
+      full.mockRestore();
+      expect(drawAndWait()).toBeUndefined();
+      failToSave();
+      expect(drawAndWait()).toBe(NOT_KEPT);
+    });
+
+    it.each([
+      ["in Japanese", { lang: "ja" }, "絵をここに残せませんでした。ファイルに保存してください"],
+      ["in your own words", { labels: { saveFailed: "Too big" } }, "Too big"],
+      ["without Clear and Insert image", { clear: false, insertImage: false }, NOT_KEPT],
+    ] as const)("says that the drawing could not be saved %s", (_, options, words) => {
+      forget();
+      fakeTimers();
+      const { canvas, part } = setup({ storageKey: KEY, ...options });
+      failToSave();
+      drawLine(canvas);
+      vi.advanceTimersByTime(SAVE_DELAY_MS);
+      expect(part(".p2d-notice-box")?.textContent).toBe(words);
+    });
+
+    it("keeps the notice of a failed save inside a narrow app", () => {
+      forget();
+      fakeTimers();
+      const { canvas, part, root } = setup({ storageKey: KEY }, 320);
+      failToSave();
+      drawLine(canvas);
+      vi.advanceTimersByTime(SAVE_DELAY_MS);
+      const box = part(".p2d-notice-box")!.getBoundingClientRect();
+      const app = root.getBoundingClientRect();
+      expect(box.left).toBeGreaterThanOrEqual(app.left);
+      expect(box.right).toBeLessThanOrEqual(app.right);
     });
 
     it("removes the key when the drawing has no shape", () => {

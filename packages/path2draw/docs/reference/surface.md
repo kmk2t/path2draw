@@ -227,6 +227,8 @@ path2draw/ui:Labels.redo property readonly: string
 path2draw/ui:Labels.resetZoom property readonly: string
 path2draw/ui:Labels.revert property readonly: string
 path2draw/ui:Labels.roundRect property readonly: string
+path2draw/ui:Labels.saveFailed property readonly: string
+path2draw/ui:Labels.saveFileFailed property readonly: string
 path2draw/ui:Labels.select property readonly: string
 path2draw/ui:Labels.selection property readonly: string
 path2draw/ui:Labels.selectionActions property readonly: string

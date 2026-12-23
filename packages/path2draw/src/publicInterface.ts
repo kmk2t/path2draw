@@ -1839,6 +1839,10 @@ export interface Labels {
   readonly insertImageCaption: string;
   /** What the notice under the canvas says when a picture could not be put in (a file that is not a picture, or one the browser cannot decode). */
   readonly imageFailed: string;
+  /** What the notice under the canvas says when the drawing could not be saved under `storageKey` (`localStorage` is full, or the browser blocks it). */
+  readonly saveFailed: string;
+  /** What the notice under the canvas says when the Save menu or button could not make the file, or `onExport` threw or rejected. */
+  readonly saveFileFailed: string;
   /** The name of the button beside a selected image that opens the panel to convert it into shapes, and the title of the panel. The button is there with `trace`. */
   readonly convertToShapes: string;
   /** The short word on that button. A word that is not in `convertToShapes` gives way to `convertToShapes`. */
@@ -2576,7 +2580,8 @@ export interface DrawingAppOptions {
    * switches to the first tool that does (Select), so that the picture can be moved and resized at
    * once. A picked or dropped file that is not a picture, or that the browser cannot decode, adds
    * nothing and shows a notice (a paste with no picture in it is left to the page). The picture stays in the drawing as a `data:` URL, so `storageKey`, `onChange` and
-   * {@link DrawingApp.drawing} `toJSON()` carry it; a drawing with pictures is a larger one.
+   * {@link DrawingApp.drawing} `toJSON()` carry it; a drawing with pictures is a larger one. One photo can take about 1 MB, so
+   * a few of them can be more than `storageKey` can keep (see there).
    */
   insertImage?: boolean;
   /**
@@ -2626,7 +2631,9 @@ export interface DrawingAppOptions {
   onChange?: (data: DrawingData) => void;
   /**
    * Gets the file from the Save menu or button instead of downloading it. While the promise it
-   * returns is pending, the Download control is disabled.
+   * returns is pending, the Download control is disabled. If it throws or the promise rejects, a
+   * notice under the canvas says that the file could not be saved, and the error goes to
+   * `console.error`.
    *
    * @remarks
    * Use it to show the exported file on the page, or to upload it.
@@ -2734,6 +2741,13 @@ export interface DrawingAppOptions {
    * once when the page is hidden or the app is destroyed), and loaded the next time. A saved
    * drawing that cannot be read is left out, and the drawing starts blank. A drawing without shapes
    * removes the key.
+   *
+   * @remarks
+   * A browser keeps about 5 MB of `localStorage` for all the pages of an origin, and one photo in
+   * the drawing can take about 1 MB. When the drawing cannot be saved (there is no room for it, or
+   * the browser blocks `localStorage`), the last one that was saved stays under the key, and a
+   * notice under the canvas says so: once, and again only after a save that worked. To keep larger
+   * drawings, save what `onChange` gives you somewhere else, and pass it as `data`.
    */
   storageKey?: string;
   /** The id of the first tool. The default is the first tool. `"move"` and `"edit"` mean `"select"` where only that is in `tools`. */
@@ -3237,6 +3251,24 @@ export interface Room {
  *   there), or as an `"edit"` with every shape of {@link Drawing.shapes} by its id.
  * - With a CRDT that merges the drawing for you, write your `"edit"` messages into it instead of
  *   passing them on, and give the room what the CRDT changed as an `"edit"` with no `member`.
+ *
+ * Trust: a room trusts everyone in it. It checks the form of a message, not who sent it, so
+ * whoever can send messages to the others can:
+ *
+ * - change or remove any shape of the drawing, with an `"edit"`.
+ * - say that it has every shape selected, or in its `editing`, which keeps the tools of everyone
+ *   else from changing them.
+ * - show as many cursors as it likes, with a new `member.id` in each `"join"`.
+ * - send a `"leave"` with the id of someone else, or a `"move"` or an `"edit"` in their name.
+ *
+ * If people you do not trust can come in, check the messages on the server that passes them on:
+ *
+ * - Tie one `member.id` to each connection, and drop a `"join"`, `"move"`, `"edit"` or `"leave"`
+ *   with another id. Drop an `"edit"` with no `member` too, unless your server makes it.
+ * - Limit the size of a message, and how many a connection sends in a second.
+ * - Limit how many members a room takes.
+ * - Let in, or let edit, only those who may: a member with an id of its own can still change every
+ *   shape, and hold every shape by selecting it.
  *
  * A drawing is in one room at a time. After `drawing.destroy()` the room takes and sends nothing
  * more, but {@link Room.destroy} still tells the others that you left.

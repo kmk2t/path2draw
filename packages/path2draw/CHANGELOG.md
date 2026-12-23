@@ -6,6 +6,16 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Fixed: a drawing or a file that could not be saved, without a word
+
+- `path2draw/ui`: when the drawing cannot be saved under `storageKey` (`localStorage` is full, which a few photos can do, or the browser blocks it), a notice under the canvas says so. Before, nothing did, and the next visit opened an older drawing. The notice comes once, and again only after a save that worked.
+- `path2draw/ui`: a notice also says when Save could not make the file, or when your `onExport` throws or rejects. Before, only the console did.
+- `Labels` has two new texts for it (`saveFailed` and `saveFileFailed`).
+
+### Docs
+
+- `path2draw/room`: the page of `createRoom` says what a room trusts its members with, and what a server that passes the messages on has to check.
+
 ## [0.0.14] - 2026-12-23
 
 ### The size of a text

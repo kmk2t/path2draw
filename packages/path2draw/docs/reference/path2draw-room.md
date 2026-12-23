@@ -113,6 +113,24 @@ What it leaves to you:
 - With a CRDT that merges the drawing for you, write your `"edit"` messages into it instead of
  passing them on, and give the room what the CRDT changed as an `"edit"` with no `member`.
 
+Trust: a room trusts everyone in it. It checks the form of a message, not who sent it, so
+whoever can send messages to the others can:
+
+- change or remove any shape of the drawing, with an `"edit"`.
+- say that it has every shape selected, or in its `editing`, which keeps the tools of everyone
+ else from changing them.
+- show as many cursors as it likes, with a new `member.id` in each `"join"`.
+- send a `"leave"` with the id of someone else, or a `"move"` or an `"edit"` in their name.
+
+If people you do not trust can come in, check the messages on the server that passes them on:
+
+- Tie one `member.id` to each connection, and drop a `"join"`, `"move"`, `"edit"` or `"leave"`
+ with another id. Drop an `"edit"` with no `member` too, unless your server makes it.
+- Limit the size of a message, and how many a connection sends in a second.
+- Limit how many members a room takes.
+- Let in, or let edit, only those who may: a member with an id of its own can still change every
+ shape, and hold every shape by selecting it.
+
 A drawing is in one room at a time. After `drawing.destroy()` the room takes and sends nothing
 more, but [`Room.destroy`](#roomdestroy) still tells the others that you left.
 
