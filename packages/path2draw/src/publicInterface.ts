@@ -2780,8 +2780,8 @@ export interface DrawingAppOptions {
    * removed. Only the shapes changed here and not saved yet stay as they are here. This is no step
    * of Undo, `onChange` is not called, and the paper keeps its size. A drawing that cannot be read
    * changes nothing here, and is kept as above. This is for a page that is open twice, not for
-   * drawing in two tabs at the same time: when both change within the 300 ms, the last one to save
-   * wins. For that, use a room (`createRoom` of `path2draw/room`).
+   * drawing in two tabs at the same time: when both change the same shape within the 300 ms, the
+   * last one to save wins. For that, use a room (`createRoom` of `path2draw/room`).
    *
    * In {@link openDrawingAppDialog}, closing without "Done" puts back what was saved when the
    * dialog opened, or what another tab has saved since.
