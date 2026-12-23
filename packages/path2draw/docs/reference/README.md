@@ -52,8 +52,8 @@ Types: [`TraceImageOptions`](path2draw-trace.md#traceimageoptions)
 | ------------------------------------------------------ | -------- | ----- |
 | `draw`, `penTool`, `eraserTool`                        | 73 kB    | 28 kB |
 | All seven tools                                        | 95 kB    | 37 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 262 kB   | 90 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 268 kB   | 92 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 263 kB   | 90 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 269 kB   | 92 kB |
 
 <!-- /generated:size-pages -->
 
@@ -75,4 +75,4 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 
 <!-- /generated:size-tools -->
 
-The app of `path2draw/ui` adds <!-- generated:size-app-added -->53 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->54 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.

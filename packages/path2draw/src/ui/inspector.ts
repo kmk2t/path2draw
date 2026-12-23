@@ -1,7 +1,7 @@
 import { isValidationError, type PathStyle, type ShapeData, type ShapeText } from "../index.ts";
 import { textBox } from "../pointer/internals.ts";
 import { createColorControl, el, errorLine } from "./color-control.ts";
-import { drawnPathData, reshaped } from "./drawn.ts";
+import { drawnPathData, reshaped, scaledByTransform, uprightOf } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
 import { groupActionOf } from "./groups.ts";
 import {
@@ -606,35 +606,45 @@ function geometrySection(env: Env): Section {
       },
     ]);
   };
+  const openUpright = () => {
+    const shape = env.shape();
+    if (!shape || editor.disabled) return null;
+    const upright = uprightOf(shape.data);
+    const commands = upright && parsePath(upright.d);
+    return upright?.bounds && commands
+      ? { data: shape.data, upright, bounds: upright.bounds, commands }
+      : null;
+  };
   const resize = (axis: "width" | "height") => (value: number) => {
-    const found = open();
+    const found = openUpright();
     if (!found) return;
-    const { bounds, commands, shape } = found;
+    const { bounds, commands, data, upright } = found;
     let [width, height] = [bounds.width, bounds.height];
     if (lock.getAttribute("aria-pressed") === "true" && width > 0 && height > 0) {
       const scale = Math.max(value / bounds[axis], 1 / width, 1 / height);
       [width, height] = [width * scale, height * scale];
     } else if (axis === "width") width = value;
     else height = value;
+    const sx = bounds.width > 0 ? width / bounds.width : 1;
+    const sy = bounds.height > 0 ? height / bounds.height : 1;
+    if (data.image) {
+      drawing.update([scaledByTransform(data, upright, bounds, sx, sy)]);
+      return;
+    }
     const box = detectBoxShape(commands);
     const next = box
       ? buildBoxPath(box.kind, bounds.x, bounds.y, width, height, box.radius)
-      : scalePath(
-          commands,
-          bounds.x,
-          bounds.y,
-          bounds.width > 0 ? width / bounds.width : 1,
-          bounds.height > 0 ? height / bounds.height : 1,
-        );
-    env.reshape(shape, serializePath(next));
+      : scalePath(commands, bounds.x, bounds.y, sx, sy);
+    drawing.update([reshaped(data, serializePath(next), upright.turn)]);
   };
   const round = (value: number) => {
-    const found = open();
+    const found = openUpright();
     const box = found && detectBoxShape(found.commands);
     if (!found || !box || box.kind === "ellipse") return;
     const { x, y, width, height } = box;
     const kind = value > 0 ? "roundRect" : "rect";
-    env.reshape(found.shape, serializePath(buildBoxPath(kind, x, y, width, height, value)));
+    const next = serializePath(buildBoxPath(kind, x, y, width, height, value));
+    drawing.update([reshaped(found.data, next, found.upright.turn)]);
   };
 
   const make = (
@@ -668,19 +678,22 @@ function geometrySection(env: Env): Section {
   return {
     element,
     fitsKindOf: ({ bounds }) => bounds !== null,
-    fill({ bounds, d, data }) {
+    fill({ bounds, data }) {
       if (!bounds) return;
+      const upright = uprightOf(data);
+      const { width, height } = upright?.bounds ?? bounds;
       sizes.hidden = !!data.text;
       show("x", bounds.x);
       show("y", bounds.y);
-      show("width", bounds.width);
-      show("height", bounds.height);
-      fields.width.disabled = bounds.width <= 0;
-      fields.height.disabled = bounds.height <= 0;
+      show("width", width);
+      show("height", height);
+      fields.width.disabled = width <= 0;
+      fields.height.disabled = height <= 0;
       lock.disabled = fields.width.disabled || fields.height.disabled;
-      const commands = d === undefined ? null : parsePath(d);
+      const commands = upright && parsePath(upright.d);
       const box = commands && detectBoxShape(commands);
-      const rounds = !data.text && (box?.kind === "rect" || box?.kind === "roundRect");
+      const rounds =
+        !data.text && !data.image && (box?.kind === "rect" || box?.kind === "roundRect");
       cells.radius.hidden = !rounds;
       if (box && rounds) show("radius", box.radius);
     },

@@ -1,8 +1,10 @@
+import type { ShapeData } from "path2draw";
 import { describe, expect, it } from "vitest";
 import { setup } from "../../testing/app-inspector-fields.ts";
 import { dragOn } from "../../testing/app-layers-mount.ts";
+import { imageData } from "../../testing/convert-mount.ts";
 import { readD } from "../../testing/path-d.ts";
-import { addShape, idsOf, shapeOf } from "../../testing/shapes.ts";
+import { addShape, idsOf, matrixOf, shapeOf } from "../../testing/shapes.ts";
 
 describe("position and size", () => {
   const opened = (lang?: "ja") => {
@@ -263,6 +265,133 @@ describe("position and size", () => {
     set("width", "400");
     expect(box()).toEqual([100, 100, 400, 200]);
     expect(letters()).toBe("MAAZ");
+  });
+
+  const [cos, sin] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+
+  const expectTransform = (shape: ShapeData | undefined, wanted: readonly number[]) => {
+    expect(shape?.transform).toHaveLength(6);
+    for (const [i, n] of wanted.entries()) expect(shape?.transform?.[i]).toBeCloseTo(n, 6);
+  };
+
+  describe("of an image", () => {
+    const withImage = (transform: ShapeData["transform"]) => {
+      const t = opened();
+      const image = imageData("picture", { transform });
+      t.drawing.update([image]);
+      t.drawing.select(["picture"]);
+      return { ...t, image };
+    };
+
+    it.each([
+      ["upright", [1.5, 0, 0, 1.5, 300, 150]],
+      ["turned by 30°", [1.5 * cos, 1.5 * sin, -1.5 * sin, 1.5 * cos, 300, 150]],
+    ] as const)("resizes the picture with W from its top left corner: %s", (_, transform) => {
+      const { drawing, set, info, values, image, steps } = withImage(transform);
+      const before = steps();
+      expect(values().slice(2)).toEqual(["300", "150"]);
+      set("width", "600");
+      const [a, b, c, d, e, f] = transform;
+      expectTransform(info(), [2 * a, 2 * b, 2 * c, 2 * d, e, f]);
+      expect(info()?.d).toBe(image.d);
+      expect(info()?.image).toEqual(image.image);
+      expect(info()?.style).toEqual(image.style);
+      expect(values().slice(2)).toEqual(["600", "300"]);
+      expect(steps()).toBe(before + 1);
+      drawing.undo();
+      expect(info()?.transform).toEqual(transform);
+    });
+
+    it("stretches along its own side when the ratio is not locked", () => {
+      const { set, lock, info, values } = withImage([cos, sin, -sin, cos, 300, 150]);
+      lock().click();
+      set("height", "50");
+      expectTransform(info(), [cos, sin, -sin / 2, cos / 2, 300, 150]);
+      expect(values().slice(2)).toEqual(["200", "50"]);
+    });
+
+    it("has no corner radius", () => {
+      const { field } = withImage([1, 0, 0, 1, 300, 150]);
+      expect(field("radius").closest("[hidden]")).not.toBeNull();
+    });
+  });
+
+  describe("of a turned shape", () => {
+    const turn = [cos, sin, -sin, cos, 300, 20] as const;
+    const turned = (d?: string) => {
+      const t = opened();
+      const id = d ? addShape(t.drawing, d, { strokeStyle: "#000", lineWidth: 2 }) : t.rect;
+      t.drawing.update([{ id, transform: turn }]);
+      t.drawing.select([id]);
+      const corners = () => {
+        const matrix = matrixOf(t.info());
+        return readD(t.info()?.d ?? "")
+          .filter(([letter]) => letter !== "Z")
+          .map((command) => {
+            const [x, y] = command.slice(-2) as number[];
+            return matrix.transformPoint({ x, y });
+          });
+      };
+      return { ...t, corners };
+    };
+
+    it("keeps the right angles and the width of a rectangle when H changes", () => {
+      const { set, lock, values, corners, info } = turned();
+      expect(values().slice(2)).toEqual(["100", "100"]);
+      const [first] = corners();
+      lock().click();
+      set("height", "200");
+      const points = corners();
+      expect(points).toHaveLength(4);
+      const sides = points.map((from, i) => {
+        const to = points[(i + 1) % 4] as DOMPoint;
+        return [to.x - from.x, to.y - from.y] as const;
+      });
+      for (const [i, [x, y]] of sides.entries()) {
+        const [nextX, nextY] = sides[(i + 1) % 4] as readonly [number, number];
+        expect(x * nextX + y * nextY).toBeCloseTo(0, 3);
+        expect(Math.hypot(x, y)).toBeCloseTo(i % 2 ? 200 : 100, 3);
+      }
+      expect(points[0]?.x).toBeCloseTo(first?.x as number, 3);
+      expect(points[0]?.y).toBeCloseTo(first?.y as number, 3);
+      expectTransform(info(), turn);
+      expect(info()?.style.lineWidth).toBe(2);
+      expect(values().slice(2)).toEqual(["100", "200"]);
+    });
+
+    it("rounds the corners of a rectangle", () => {
+      const { set, field, letters, info } = turned();
+      expect(field("radius").closest("[hidden]")).toBeNull();
+      expect(field("radius").value).toBe("0");
+      set("radius", "10");
+      expect(letters()).toBe("MLALALALAZ");
+      expect(field("radius").value).toBe("10");
+      expectTransform(info(), turn);
+      set("radius", "0");
+      expect(letters()).toBe("MLLLZ");
+      expectTransform(info(), turn);
+    });
+
+    it("makes a circle an ellipse that is turned", () => {
+      const circle = "M200 150A50 50 0 0 1 100 150A50 50 0 0 1 200 150Z";
+      const { set, lock, letters, info, values } = turned(circle);
+      lock().click();
+      set("width", "200");
+      expect(letters()).toBe("MAAZ");
+      expect(readD(info()?.d ?? "")[1]?.slice(0, 4)).toEqual(["A", 100, 50, 0]);
+      expect(values().slice(2)).toEqual(["200", "100"]);
+      expectTransform(info(), turn);
+    });
+
+    it("takes the scale into the path and the line width, and leaves the turn", () => {
+      const { drawing, rect, set, info, values } = turned();
+      drawing.update([{ id: rect, transform: [2 * cos, 2 * sin, -2 * sin, 2 * cos, 300, 20] }]);
+      expect(values().slice(2)).toEqual(["200", "200"]);
+      set("width", "100");
+      expect(info()?.d).toBe("M400 400L500 400L500 500L400 500Z");
+      expect(info()?.style.lineWidth).toBeCloseTo(4, 6);
+      expectTransform(info(), turn);
+    });
   });
 
   describe("with the edit tool", () => {

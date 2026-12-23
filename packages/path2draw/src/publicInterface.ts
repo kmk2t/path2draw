@@ -2518,10 +2518,13 @@ export interface DrawingAppOptions {
    *   any other path is scaled point by point (an arc becomes the scaled ellipse). **Corner
    *   radius** shows for a rectangle and a rounded rectangle written as {@link shapeTool} writes
    *   them: 0 is a rectangle, more is a rounded rectangle, up to half of the shorter side.
-   * - The path data, the points and the box are those of the shape as it is drawn: its `d` with
-   *   its `transform` applied. A change to any of them writes the shape again with that path data
-   *   and no `transform`, in one {@link Drawing.update}, with the line width and the dash scaled
-   *   so that the line looks as it did.
+   *   **W**, **H** and **Corner radius** of a shape whose `transform` turns it are those along its
+   *   own sides, and a change keeps the turn in the `transform`. **W** and **H** of an image change
+   *   its `transform` alone, and it has no corner radius.
+   * - The path data and the points are those of the shape as it is drawn: its `d` with its
+   *   `transform` applied. A change to any of them writes the shape again with that path data and
+   *   no `transform`, in one {@link Drawing.update}, with the line width and the dash scaled so
+   *   that the line looks as it did.
    * - **Shape data (SVG path)** has two buttons and a closed **Points** list above the path data.
    *   **Close the line** / **Open the line** adds or takes away the closing `Z` of one line of `M L
    *   Q C` (two sides or more, or one curve); it is not there for a rectangle, a rounded rectangle,

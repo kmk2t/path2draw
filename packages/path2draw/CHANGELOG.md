@@ -11,6 +11,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/ui`: with `trace: traceImage`, one selected image has a **Convert to shapes** button in the bar beside it. A panel in the place of the tools has a slider for the number of colors and one for the detail, and shows the result in the place of the image. **Convert** replaces the image with the shapes, as one group and one step of Undo; **Cancel** changes nothing. Without `trace`, nothing changes and the app does not load the tracing.
 - `Labels` has ten new texts for it (`convertToShapes`, `convertToShapesCaption`, `convert`, `traceColors`, `blackAndWhite`, `colorCount`, `detail`, `converting`, `shapeCount` and `onlyBackground`).
 
+### Fixed: the size of images and turned shapes in Position & size
+
+- `path2draw/ui`: **W** and **H** resize an image where it is. The picture jumped to the top left of the drawing at its first size, and only its box changed. An image has no **Corner radius** any more, which broke it the same way.
+- **W** and **H** of a shape turned by its `transform` are its size along its own sides, and a change keeps the turn, so the corners of a rectangle stay square instead of slanting. A turned rectangle has **Corner radius** too.
+
 ## [0.0.13] - 2026-12-23
 
 ### Text from an agent
