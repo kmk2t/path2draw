@@ -1,3 +1,4 @@
+import type { Edges } from "./clear-room.ts";
 import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import { fitAll, isInfinite } from "./infinite.ts";
@@ -26,6 +27,7 @@ export function mountZoomBar(
   container: HTMLElement,
   editor: Editor,
   canvas: HTMLCanvasElement,
+  room: () => Edges,
 ): Part {
   const { drawing, labels } = editor;
   const element = el("div", "p2d-zoom");
@@ -59,7 +61,7 @@ export function mountZoomBar(
   if (isInfinite(drawing)) {
     const icon = el("span", "p2d-icon");
     icon.append(FIT_ICON());
-    buttons.push(button(labels.fitAll, icon, () => fitAll(drawing, canvas)));
+    buttons.push(button(labels.fitAll, icon, () => fitAll(drawing, canvas, room())));
   }
 
   const status = el("span", "p2d-visually-hidden");

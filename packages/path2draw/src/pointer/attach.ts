@@ -53,7 +53,7 @@ import type {
 } from "../publicInterface.ts";
 import { bitmapSize } from "./bitmap-size.ts";
 import { createHitTester, touchable } from "./hit.ts";
-import { internals, type Painter } from "./internals.ts";
+import { type Inset, internals, type Painter } from "./internals.ts";
 import { shapeGeometry } from "./shape-d.ts";
 import { shapeDataOf, shapeFromData } from "./shape-data.ts";
 import { ShapePaths } from "./shape-paths.ts";
@@ -667,8 +667,9 @@ export function attachDrawingToStore(
   let frame = 0;
   let destroyed = false;
   // An infinite canvas starts with the top left of what is drawn (the origin when nothing is) at
-  // the top left of the canvas
+  // the top left of the canvas, or `startInset` CSS pixels from it
   const start = infinite ? exportBox(store.getScene()) : { x: 0, y: 0 };
+  let startInset: Inset = { x: 0, y: 0 };
   let zoomed: View = { zoom: 1, x: start.x, y: start.y };
   let viewNotMovedYet = true;
   const minZoom = infinite ? 0.1 : 1;
@@ -959,7 +960,12 @@ export function attachDrawingToStore(
   const rangesAt = (zoom: number): { x: ViewRange; y: ViewRange } => {
     if (infinite) {
       const anywhere = { lo: Number.NEGATIVE_INFINITY, hi: Number.POSITIVE_INFINITY };
-      return { x: { ...anywhere, home: start.x }, y: { ...anywhere, home: start.y } };
+      const cssWidth = startInset.x || startInset.y ? contentBox(canvas).width : 0;
+      const units = cssWidth > 0 ? shown(zoom).width / cssWidth : 0;
+      return {
+        x: { ...anywhere, home: start.x - startInset.x * units },
+        y: { ...anywhere, home: start.y - startInset.y * units },
+      };
     }
     const { width, height } = store.getScene();
     const area = shown(zoom);
@@ -1585,6 +1591,10 @@ export function attachDrawingToStore(
     env: envSharedByEveryDragAndOverlay,
     destroyed: () => destroyed,
     imageSource: (image) => images.get(image),
+    insetStart(inset) {
+      startInset = inset;
+      placeViewAfterCanvasOrFitChanged();
+    },
     onPaint(painter) {
       if (destroyed) return () => {};
       painters.add(painter);

@@ -9,6 +9,9 @@ import { drawLine, frame, setup } from "../../testing/app-main-mount.ts";
 import { measurePaperWith, paperBox } from "../../testing/paper.ts";
 import { later } from "../../testing/ui.ts";
 
+const BAND = 60;
+const PAPER = { width: 800, height: 600 };
+
 describe("the app", () => {
   describe("the CSS", () => {
     const sheetsIn = (root: Document | ShadowRoot) =>
@@ -132,8 +135,8 @@ describe("the app", () => {
 
   describe("layout", () => {
     for (const width of [640, 639]) {
-      it(`puts the tools under the canvas and starts with the layers closed at ${width}px`, () => {
-        const { part, toggle, side } = setup({}, width);
+      it(`puts the tools under the paper and starts with the layers closed at ${width}px`, () => {
+        const { part, toggle, side } = setup(PAPER, width);
         const stage = part(".p2d-app-stage")!.getBoundingClientRect();
         expect(part(".p2d-app-top")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(stage.top);
         expect(part(".p2d-app-controls")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
@@ -255,7 +258,6 @@ describe("the app", () => {
   });
 });
 
-const BAND = 60;
 const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
 const inside = (box: DOMRect, room: DOMRect) =>
@@ -416,8 +418,8 @@ describe("mountDrawingApp in a low and wide room", () => {
     [667, 375],
     [568, 320],
   ] as const) {
-    it(`puts every control beside the canvas, which keeps the whole height, at ${width}×${height}`, async () => {
-      const { root } = await open(width, height + BAND, undefined, true, {});
+    it(`puts every control beside the paper, which keeps the whole height, at ${width}×${height}`, async () => {
+      const { root } = await open(width, height + BAND, undefined, true, PAPER);
       expect(root.dataset.p2dLow).toBeDefined();
       const stage = box(root, ".p2d-app-stage");
       const frame = box(root, ".p2d-app-frame");
@@ -467,7 +469,7 @@ describe("mountDrawingApp in a low and wide room", () => {
     [1280, 560, false],
   ] as const) {
     it(`keeps the bar on top and the names of the tools at ${width}×${height}`, async () => {
-      const { root } = await open(width, height, undefined, phone, {});
+      const { root } = await open(width, height, undefined, phone, PAPER);
       expect(root.dataset.p2dLow).toBeUndefined();
       expect(box(root, ".p2d-app-top").bottom).toBeLessThanOrEqual(box(root, ".p2d-app-stage").top);
       const label = root.querySelector<HTMLElement>('.p2d-tool[data-tool="pen"] .p2d-tool-label')!;
@@ -476,7 +478,7 @@ describe("mountDrawingApp in a low and wide room", () => {
   }
 
   it("lays out low when the room gets low, and back when it grows", async () => {
-    const { root } = await open(1280, 800, undefined, false, {});
+    const { root } = await open(1280, 800, undefined, false, PAPER);
     const container = root.parentElement as HTMLElement;
     const toggle = root.querySelector<HTMLElement>(".p2d-app-toggle")!;
     toggle.click();
@@ -516,10 +518,10 @@ describe("mountDrawingApp on a narrow phone", () => {
         for (const more of root.querySelectorAll<HTMLButtonElement>(".p2d-tool-more")) {
           expect(cornerPressReaches(more), nameOf(more)).toBe(true);
         }
-        const groups = [...root.querySelectorAll(`${GROUPS}, .p2d-app-stage`)].map((group) =>
+        const groups = [...root.querySelectorAll(GROUPS)].map((group) =>
           group.getBoundingClientRect(),
         );
-        expect(groups).toHaveLength(5);
+        expect(groups).toHaveLength(4);
         for (const [i, a] of groups.entries()) {
           for (const b of groups.slice(i + 1)) expect(overlap(a, b)).toBe(false);
         }
@@ -607,14 +609,12 @@ describe("mountDrawingApp without some of its parts", () => {
       ] as const) {
         const { root } = await open(width, height, undefined, phone, options);
         const app = root.getBoundingClientRect();
-        const stage = root.querySelector(".p2d-app-stage")!.getBoundingClientRect();
         for (const group of root.querySelectorAll<HTMLElement>(`${GROUPS}, .p2d-app-top`)) {
           const shown = [...group.querySelectorAll("button, input")].filter((c) =>
             c.checkVisibility(),
           );
           expect(shown.length, group.className).toBeGreaterThan(0);
           expect(inside(group.getBoundingClientRect(), app), group.className).toBe(true);
-          expect(overlap(group.getBoundingClientRect(), stage), group.className).toBe(false);
         }
         for (const button of buttonsWithoutMore(root)) {
           expect(inside(button.getBoundingClientRect(), app), nameOf(button)).toBe(true);

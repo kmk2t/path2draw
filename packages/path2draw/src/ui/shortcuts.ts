@@ -77,12 +77,12 @@ export function unitsPerPixelOf(drawing: Drawing, canvas: HTMLCanvasElement): nu
 
 const PAGE_KEYS: ReadonlySet<string> = new Set(["pageup", "pagedown", "home"]);
 
-function pageKeyOnAnInfiniteCanvas(drawing: Drawing, canvas: HTMLCanvasElement, key: string): void {
+function pageKeyOnAnInfiniteCanvas(drawing: Drawing, viewHeight: number, key: string): void {
   if (key === "home") {
     drawing.changeCanvas({ reset: true });
     return;
   }
-  const page = PAGE_KEYS_SCROLL_THIS_SHARE_OF_THE_VIEW * canvas.getBoundingClientRect().height;
+  const page = PAGE_KEYS_SCROLL_THIS_SHARE_OF_THE_VIEW * viewHeight;
   drawing.changeCanvas({ scrollBy: { x: 0, y: key === "pageup" ? -page : page } });
 }
 
@@ -172,9 +172,13 @@ export function bindShortcuts(
   target: HTMLElement | Window,
   canvas: HTMLCanvasElement,
   duplicate: () => void,
-  options: { undo?: boolean; zoom?: boolean } = {},
+  options: { undo?: boolean; zoom?: boolean; viewHeight?: () => number } = {},
 ): () => void {
-  const { undo = true, zoom = true } = options;
+  const {
+    undo = true,
+    zoom = true,
+    viewHeight = () => canvas.getBoundingClientRect().height,
+  } = options;
   const selects = editor.tools.some((t) => t.selects);
   const onKeyDown = (event: Event) => {
     if (!(event instanceof KeyboardEvent)) return;
@@ -243,7 +247,7 @@ export function bindShortcuts(
       const step = event.shiftKey ? NUDGE_FAR * one : one;
       transformSelection(drawing, arrow[0] * step, arrow[1] * step);
     } else if (pageKey) {
-      pageKeyOnAnInfiniteCanvas(drawing, canvas, key);
+      pageKeyOnAnInfiniteCanvas(drawing, viewHeight(), key);
     } else if (arrow) {
       const step = event.shiftKey ? PAN_FAR : PAN;
       const moved = scrollOnPaper(drawing, canvas, arrow[0] * step, arrow[1] * step);

@@ -21,10 +21,12 @@ import {
 } from "../pointer/internals.ts";
 import type { DrawingApp, DrawingAppOptions } from "../publicInterface.ts";
 import { mountClearNotice } from "./clear-notice.ts";
+import { wholeCanvas } from "./clear-room.ts";
 import { paintDots } from "./dots.ts";
 import { selectionDuplicator } from "./duplicate-selection.ts";
 import { createEditor, type Editor, onSettled } from "./editor.ts";
 import { mountExport, paintPicture } from "./export.ts";
+import { floatOver } from "./floating.ts";
 import { mountHistory } from "./history.ts";
 import { isInfinite, isInfiniteData } from "./infinite.ts";
 import { injectStyle } from "./inject-style.ts";
@@ -540,6 +542,11 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     canvas.setAttribute("aria-label", labels.drawing);
     hint.textContent = labels.drawHere;
 
+    const floating =
+      infinite && paintPopover ? floatOver(root, stage, canvas, editorDrawing) : undefined;
+    if (floating) stops.push(floating.destroy);
+    const room = () => floating?.room() ?? wholeCanvas(canvas.getBoundingClientRect());
+
     const listen = (target: EventTarget, type: string, listener: (event: Event) => void) => {
       target.addEventListener(type, listener);
       stops.push(() => target.removeEventListener(type, listener));
@@ -560,7 +567,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
           confirmClear: options.confirmClear,
           onClear: () => notice?.show(),
         }),
-      zoom: (box) => mountZoomBar(box, mountedEditor, canvas),
+      zoom: (box) => mountZoomBar(box, mountedEditor, canvas, room),
       insert: (box) => mountInsertImage(box, mountedEditor, imageFailed),
       export: (box) =>
         mountExport(box, mountedEditor, {
@@ -637,6 +644,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
           else side.removeAttribute(name);
         }
         for (const part of behind) part.toggleAttribute("inert", sheet);
+        floating?.sync();
       };
       const closeButton = () => side.querySelector<HTMLElement>(".p2d-layers-close");
       closeSheet = () => {
@@ -800,8 +808,12 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     observer.observe(stage);
     stops.push(() => observer.disconnect());
     stops.push(watchRoom(root));
+    floating?.watch();
 
-    if (keys) stops.push(bindShortcuts(mountedEditor, keys, canvas, duplicate, { undo, zoom }));
+    if (keys) {
+      const viewHeight = () => room().bottom - room().top;
+      stops.push(bindShortcuts(mountedEditor, keys, canvas, duplicate, { undo, zoom, viewHeight }));
+    }
     if (insertImage) stops.push(bindImageInput(mountedEditor, keys ?? root, root, imageFailed));
 
     const update = () => {

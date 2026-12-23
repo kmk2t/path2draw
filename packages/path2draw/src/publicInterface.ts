@@ -2726,15 +2726,17 @@ export interface DrawingApp {
  * Layout. It follows the width of the container, not of the window (a container query), so the app
  * fits a column of your page too:
  *
- * - Everything is beside the canvas, never over it: on top, Undo, Redo and Clear, then the zoom, and
- *   at the other end Insert image, Save and the button of the list of shapes; under the canvas, in
- *   the middle, the tools with the button of the colors and the widths at the end of their row (they
+ * - On top are Undo, Redo and Clear, then the zoom, and at the other end Insert image, Save and the
+ *   button of the list of shapes; at the bottom, in the middle, the tools with the button of the colors and the widths at the end of their row (they
  *   take a second row when large text makes them too wide to fit). The panel of the colors and the
  *   widths opens above its button. With `paintPopover: false`, the colors and the widths are a row
  *   over the tools. A part that you leave out leaves no gap, and a bar with nothing in it is not
  *   there.
- * - The list of shapes starts closed. At 640px or wider it opens on the right of the canvas, and the
- *   paper is fitted into what is left; narrower than that it opens as a sheet from the bottom.
+ * - These bars are outside a paper, never over it. On an infinite canvas they float over the canvas,
+ *   which takes the whole app; with `paintPopover: false` they are outside it too.
+ * - The list of shapes starts closed. At 640px or wider it opens on the right: beside a paper, which
+ *   is fitted into what is left, and over an infinite canvas. Narrower than that it opens as a sheet
+ *   from the bottom.
  * - Narrower than 390px, the bars go to the edges of the app. Narrower than 350px, Insert image and
  *   Save show their icons only; their names stay for screen readers and in their tooltips.
  * - Low and wide (480px high or less, and at least 1.3 times as wide as high, such as a phone held
@@ -2749,12 +2751,15 @@ export interface DrawingApp {
  *
  * Paper or infinite canvas. With `width` or `height`, or with a `backgroundImage`, the drawing is
  * a sheet of paper, as above. Without them, it is an infinite canvas: the canvas is the whole
- * room, with no edges and no scroll bars, and it scrolls in every direction (the wheel, with Shift
+ * app, with no edges and no scroll bars, and the bars float over it. A line goes on under them, and
+ * the group of buttons at the pointer fades until the pointer is lifted. The view starts with
+ * `(0, 0)` clear of the bars, and goes back there with "Back to 100%"; once the view was moved, a
+ * new size of the app leaves it where it is. The canvas scrolls in every direction (the wheel, with Shift
  * sideways, two fingers, dragging with the middle button or with Space, and the keys), also left
  * of and above where it started. Faint dots every 24 CSS pixels (their spacing doubles or halves
  * with the zoom) show that the view moves; they are not in the exports. The zoom goes from 10% to
  * 800%, and a zoom button after **+**, named "Show everything", zooms and scrolls so that
- * everything drawn is in view. Downloads are the size of what is drawn, with a margin (see
+ * everything drawn is in view, clear of the bars. Downloads are the size of what is drawn, with a margin (see
  * {@link Drawing.toSVG}). A drawing saved under `storageKey`, or given as `data`, opens in the
  * kind it was saved in. `fit` and `scrollBeyond` need a paper: on an infinite canvas they are a
  * `RangeError`. The app keeps clear of the notch of a phone on its sides and at the bottom
