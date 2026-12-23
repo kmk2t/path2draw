@@ -40,6 +40,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 - `path2draw/trace`: `traceImage(image, { colors })` with 3 colors or more could give no shapes at all, without an error, for a photo with a dark desk around the paper. It now gives the areas of each color, as it does for paper that fills the picture. The desk and the shadows are traced too; `method: "lineart"` or `"cutout"` leaves them out.
 
+### Fixed: a thin streak across a traced picture or next to a drawn line
+
+- `path2draw/trace`: `traceImage` could draw a hair-thin streak across the paper, from one shape far into the picture, where a few points of an outline lie almost in one place. Trace the image again to get rid of it in shapes that you already have.
+- The pen fits its lines with the same curves, so a very short bend of a new line can be a little different, and no longer shoots out to one side. Saved drawings are not changed.
+
 ## [0.0.17] - 2026-12-23
 
 ### Fixed: a tab with an old drawing removed the new shapes of another tab

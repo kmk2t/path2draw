@@ -229,6 +229,25 @@ describe("the shapes of a few colors over the sample", () => {
     expect(yellow.blueness).toBeLessThan(-30);
   });
 
+  it.each([2, 3, 6])(
+    "draws no streak across the crayons: no control point flies off (colors: %i)",
+    async (colors) => {
+      const flungOff: string[] = [];
+      for (const { d } of await traceImage(photoOfCrayons(), { colors })) {
+        for (const [, curves] of (d as string).matchAll(/c([^a-z]+)/g)) {
+          const numbers = curves!.match(/-?(\d*\.)?\d+/g)!.map(Number);
+          for (let i = 0; i < numbers.length; i += 6) {
+            const [x1, y1, x2, y2, x, y] = numbers.slice(i, i + 6) as number[];
+            const reach = Math.max(Math.hypot(x1!, y1!), Math.hypot(x2! - x!, y2! - y!));
+            if (reach > 2 * Math.hypot(x!, y!) + 8)
+              flungOff.push(numbers.slice(i, i + 6).join(" "));
+          }
+        }
+      }
+      expect(flungOff).toEqual([]);
+    },
+  );
+
   it.each([8, 16])("makes no thin shape along the edges of a JPEG (colors: %i)", async (colors) => {
     const truth = coloredLogo();
     const board = blank({ width: 800, height: 600 }).canvas;
