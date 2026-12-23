@@ -1,11 +1,13 @@
 import type { Bounds } from "../core/bounds.ts";
 import { parsePathData } from "../core/parse.ts";
+import type { Patch } from "../core/types.ts";
 import { validateShape } from "../core/validate.ts";
 import type {
   Drawing,
   DrawingChange,
   ShapeChanges,
   ShapeData,
+  ShapeDraft,
   ShapeImage,
 } from "../publicInterface.ts";
 import { shapeGeometry } from "./shape-d.ts";
@@ -14,6 +16,7 @@ import type { ToolEnvBetweenPresses } from "./tool.ts";
 
 /** How the canvas draws a text, for the shapes path2draw/room draws while someone else moves them. */
 export { fillTextLines } from "../canvas/draw.ts";
+export { zBetween } from "../core/fractional.ts";
 export {
   type Groups,
   given,
@@ -23,6 +26,9 @@ export {
   partsOf,
   pathsOf,
 } from "../core/groups.ts";
+export { fromDOMMatrix2DInit, type Matrix, multiply } from "../core/matrix.ts";
+export type { Patch } from "../core/types.ts";
+export { DEFAULT_SELECTION_COLOR } from "./frame.ts";
 export { textBox } from "./text-box.ts";
 export { type SizableField, textSizings } from "./text-sizing.ts";
 
@@ -43,10 +49,16 @@ export interface DrawingInternals {
   onFreeze(listener: () => void): () => void;
   readonly canvas: HTMLCanvasElement;
   readonly env?: ToolEnvBetweenPresses | undefined;
+  patchesOf?(items: readonly ShapeDraft[]): NewShapes;
   destroyed?(): boolean;
   onPaint(painter: Painter): () => void;
   imageSource?(image: ShapeImage): CanvasImageSource | undefined;
   insetStart?(inset: Inset): void;
+}
+
+export interface NewShapes {
+  readonly ids: readonly string[];
+  readonly patches: readonly Patch[];
 }
 
 export interface Inset {
@@ -120,6 +132,10 @@ export function isDestroyed(drawing: Drawing): boolean {
 
 export function toolEnvOf(drawing: Drawing): ToolEnvBetweenPresses | undefined {
   return internals.get(drawing)?.env;
+}
+
+export function patchesOf(drawing: Drawing, items: readonly ShapeDraft[]): NewShapes | undefined {
+  return internals.get(drawing)?.patchesOf?.(items);
 }
 
 export function canvasOf(drawing: Drawing): HTMLCanvasElement | undefined {

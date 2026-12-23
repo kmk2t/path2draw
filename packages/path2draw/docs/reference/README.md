@@ -51,9 +51,9 @@ Types: [`TraceImageOptions`](path2draw-trace.md#traceimageoptions)
 | Page                                                   | Minified | Gzip  |
 | ------------------------------------------------------ | -------- | ----- |
 | `draw`, `penTool`, `eraserTool`                        | 73 kB    | 28 kB |
-| All seven tools                                        | 95 kB    | 36 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 253 kB   | 87 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 259 kB   | 89 kB |
+| All seven tools                                        | 95 kB    | 37 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS      | 262 kB   | 90 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS | 268 kB   | 92 kB |
 
 <!-- /generated:size-pages -->
 
@@ -69,10 +69,10 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | `imageShape`                                | the pen and the eraser                          | +1.2 kB |
 | `zoomGestures`                              | the pen and the eraser                          | +1.9 kB |
 | `createRoom` of `path2draw/room`            | the pen and the eraser                          | +2.9 kB |
-| `registerDrawingTools` of `path2draw/agent` | the pen and the eraser                          | +7.7 kB |
+| `registerDrawingTools` of `path2draw/agent` | the pen and the eraser                          | +7.8 kB |
 | `traceImage` of `path2draw/trace`           | the pen and the eraser                          | +7.4 kB |
 | `editTool`                                  | the pen, the eraser, `moveTool` and `shapeTool` | +4.9 kB |
 
 <!-- /generated:size-tools -->
 
-The app of `path2draw/ui` adds <!-- generated:size-app-added -->50 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->53 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.

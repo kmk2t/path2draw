@@ -4,7 +4,7 @@ path2draw is a part. It adds drawing by hand, with undo, to a canvas of your own
 
 | Library                                                                   | What it is                                                                           | min + gzip                                                               |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| **path2draw**                                                             | Drawing by hand and fixing what was drawn, with undo, hit testing, export and saving | <!-- generated:size-all-tools -->36 kB<!-- /generated:size-all-tools --> |
+| **path2draw**                                                             | Drawing by hand and fixing what was drawn, with undo, hit testing, export and saving | <!-- generated:size-all-tools -->37 kB<!-- /generated:size-all-tools --> |
 | [perfect-freehand](https://github.com/steveruizok/perfect-freehand) 1.2.3 | The outline of a pressure-sensitive stroke. Input, rendering and undo are yours      | 2.0 kB                                                                   |
 | [signature_pad](https://github.com/szimek/signature_pad) 5.1.8            | Smooth signatures on a canvas, with image and SVG export                             | 4.7 kB                                                                   |
 | [Konva](https://github.com/konvajs/konva) 10.13.0                         | A 2D canvas framework: a scene graph with events, dragging and animation             | 57.7 kB                                                                  |

@@ -112,7 +112,7 @@ export function mountToolbarOfTheApp(
         hidePopup(menu);
         const radio = radios.get(slot.shownId);
         (radio?.checked ? radio : more).focus();
-        void eraseAll?.click();
+        void eraseAll?.click(item);
         return;
       }
       editor.setTool(item.value);

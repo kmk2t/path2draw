@@ -75,6 +75,7 @@ export function unitsPerPixelOf(drawing: Drawing, canvas: HTMLCanvasElement): nu
   return (to.x - from.x) / box.width;
 }
 
+const ZOOM_KEYS: ReadonlySet<string> = new Set(["+", "=", "-", "0"]);
 const PAGE_KEYS: ReadonlySet<string> = new Set(["pageup", "pagedown", "home"]);
 
 function pageKeyOnAnInfiniteCanvas(drawing: Drawing, viewHeight: number, key: string): void {
@@ -172,12 +173,18 @@ export function bindShortcuts(
   target: HTMLElement | Window,
   canvas: HTMLCanvasElement,
   duplicate: () => void,
-  options: { undo?: boolean; zoom?: boolean; viewHeight?: () => number } = {},
+  options: {
+    undo?: boolean;
+    zoom?: boolean;
+    viewHeight?: () => number;
+    onlyZooms?: () => boolean;
+  } = {},
 ): () => void {
   const {
     undo = true,
     zoom = true,
     viewHeight = () => canvas.getBoundingClientRect().height,
+    onlyZooms = () => false,
   } = options;
   const selects = editor.tools.some((t) => t.selects);
   const onKeyDown = (event: Event) => {
@@ -189,6 +196,8 @@ export function bindShortcuts(
     const key = event.key.toLowerCase();
     const selected = selects ? drawing.selection.ids : [];
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
+    const zooms = zoom && plain && ZOOM_KEYS.has(key);
+    if (onlyZooms() && !zooms) return;
     const onView = onTheView(target, origin);
     const arrow = plain && onView ? ARROWS[key] : undefined;
     const onThePageAroundTheEditor =
@@ -252,7 +261,7 @@ export function bindShortcuts(
       const step = event.shiftKey ? PAN_FAR : PAN;
       const moved = scrollOnPaper(drawing, canvas, arrow[0] * step, arrow[1] * step);
       if (!moved && drawing.view.zoom <= 1) return;
-    } else if (zoom && plain && (key === "+" || key === "=" || key === "-" || key === "0")) {
+    } else if (zooms) {
       if (key === "0") drawing.changeCanvas({ reset: true });
       else {
         const factor = key === "-" ? 1 / ZOOM_STEP : ZOOM_STEP;
