@@ -16,9 +16,7 @@ describe("the page save-and-restore", () => {
     expect(shapesIn(localStorage.getItem(KEY))).toBe(2);
     document.querySelector<HTMLButtonElement>('.p2d-history button[aria-label="Undo"]')?.click();
     expect(shapesIn(localStorage.getItem(KEY))).toBe(1);
-    document
-      .querySelector<HTMLButtonElement>('.p2d-history button[aria-label="Erase everything"]')
-      ?.click();
+    document.querySelector<HTMLButtonElement>('.p2d-tool-menu [role="menuitem"]')?.click();
     expect(shapesIn(localStorage.getItem(KEY))).toBe(0);
   });
 });

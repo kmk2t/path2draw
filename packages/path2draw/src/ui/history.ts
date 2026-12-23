@@ -1,5 +1,5 @@
 import { frozenShapes } from "../pointer/internals.ts";
-import { mountButtons, shortcutHint } from "./buttons.ts";
+import { type ButtonSpec, mountButtons, shortcutHint } from "./buttons.ts";
 import { type Editor, stepHistory } from "./editor.ts";
 import { createSvgIcon, TRASH } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
@@ -22,6 +22,38 @@ export interface HistoryOptions {
 
 const svg = (d: string) => () => createSvgIcon(d);
 
+export interface ClearCommand extends ButtonSpec {
+  icon: () => SVGSVGElement;
+  destroy(): void;
+}
+
+export function clearCommand(
+  editor: Editor,
+  { confirmClear, onClear }: Pick<HistoryOptions, "confirmClear" | "onClear">,
+): ClearCommand {
+  const { drawing, labels } = editor;
+  let destroyed = false;
+  const someoneEditsAShape = (): boolean => {
+    const frozen = frozenShapes(drawing);
+    return frozen.size > 0 && drawing.shapes.some((shape) => frozen.has(shape.id));
+  };
+  return {
+    name: labels.clear,
+    icon: svg(TRASH),
+    disabled: () => drawing.shapes.length === 0 || someoneEditsAShape(),
+    async click() {
+      if (confirmClear && !(await confirmClear())) return;
+      if (destroyed || editor.disabled || someoneEditsAShape()) return;
+      drawing.cancel();
+      drawing.remove(drawing.shapes.map((shape) => shape.id));
+      onClear?.();
+    },
+    destroy() {
+      destroyed = true;
+    },
+  };
+}
+
 /**
  * Adds undo, redo and clear buttons to the container. A button is disabled when there is nothing
  * to undo or redo, when there is no shape to clear, and while the editor is disabled. Clearing is
@@ -32,13 +64,9 @@ export function mountHistory(
   editor: Editor,
   options: HistoryOptions = {},
 ): Part {
-  const { undo = true, clear = true, confirmClear, onClear } = options;
+  const { undo = true, clear = true } = options;
   const { drawing, labels } = editor;
-  let destroyed = false;
-  const someoneEditsAShape = (): boolean => {
-    const frozen = frozenShapes(drawing);
-    return frozen.size > 0 && drawing.shapes.some((shape) => frozen.has(shape.id));
-  };
+  const eraseAll = clear ? clearCommand(editor, options) : undefined;
   const part = mountButtons(container, editor, {
     kind: "history",
     legend: labels.history,
@@ -61,28 +89,13 @@ export function mountHistory(
             },
           ]
         : []),
-      ...(clear
-        ? [
-            {
-              name: labels.clear,
-              icon: svg(TRASH),
-              disabled: () => drawing.shapes.length === 0 || someoneEditsAShape(),
-              click: async () => {
-                if (confirmClear && !(await confirmClear())) return;
-                if (destroyed || editor.disabled || someoneEditsAShape()) return;
-                drawing.cancel();
-                drawing.remove(drawing.shapes.map((shape) => shape.id));
-                onClear?.();
-              },
-            },
-          ]
-        : []),
+      ...(eraseAll ? [eraseAll] : []),
     ],
   });
   return {
     element: part.element,
     destroy() {
-      destroyed = true;
+      eraseAll?.destroy();
       part.destroy();
     },
   };

@@ -310,7 +310,9 @@ describe("the slot of the shapes in the app", () => {
     press(canvas, "r");
     expect(shown()).toContain("rect");
 
-    await userEvent.click(container.querySelector<HTMLElement>(".p2d-tool-more")!);
+    await userEvent.click(
+      container.querySelector<HTMLElement>('[data-tool="rect"] .p2d-tool-face')!,
+    );
     await userEvent.click(
       container.querySelector<HTMLElement>('.p2d-tool-menu [value="ellipse"]')!,
     );
@@ -343,7 +345,9 @@ describe("the slot of the shapes in the app", () => {
   it("opens the menu on a phone, with the items as tall as a finger and inside the screen", async () => {
     const { container } = mount(390);
     const more = container.querySelector<HTMLElement>(".p2d-tool-more")!;
-    await userEvent.click(more);
+    await userEvent.click(
+      container.querySelector<HTMLElement>('[data-tool="rect"] .p2d-tool-face')!,
+    );
     const menu = container.querySelector<HTMLElement>(".p2d-tool-menu")!;
     expect(menu.matches(":popover-open")).toBe(true);
     const at = menu.getBoundingClientRect();

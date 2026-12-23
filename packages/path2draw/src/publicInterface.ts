@@ -2286,13 +2286,17 @@ export interface DrawingAppOptions {
    * share one slot: `"rect"`, `"roundRect"` and `"ellipse"` (the group `"shapes"`), `"eraser"` and
    * `"partEraser"` (`"erasers"`), and `"select"`, `"move"` and `"edit"` (`"selection"`) where
    * `tools` lists more than one of them. A slot shows the tool
-   * picked last (the first at the start; it is not saved). The ▾ button on its corner opens a menu of
-   * its tools, each with its icon and its name: ArrowDown opens it too, the arrow keys, Home and
-   * End move in it, Enter or a click picks one, and Escape closes it. The button of the shapes and
+   * picked last (the first at the start; it is not saved). A press of a mouse or a finger on it picks
+   * that tool and opens a menu of its tools, each with its icon and its name; another press closes
+   * it, and so does the start of a line. The arrow keys and the shortcuts pick a tool without
+   * opening the menu: for the keyboard and screen readers the ▾ on the corner of the slot is a
+   * button, which opens it (ArrowDown does too). In the menu the arrow keys, Home and End move,
+   * Enter or a click picks, and Escape closes it. The button of the shapes and
    * of the erasers is captioned with the name of the group ("Shapes", "Eraser"), its icon shows the
    * tool picked, and screen readers read both ("Shapes: Circle"); the eraser is captioned so also
    * when it is the only one. With only one tool of a group in `tools` it is an ordinary button,
-   * with no ▾, and `{ id: "partEraser", group: undefined }` gives a tool a button of its own again.
+   * with no ▾ (but the eraser of {@link mountDrawingApp} keeps its menu for Clear, see `clear`), and
+   * `{ id: "partEraser", group: undefined }` gives a tool a button of its own again.
    * A tool of your own joins a slot with the `group` field of its {@link AppTool}; the ▾ button is
    * named by the group, a key of {@link Labels} (`"shapes"`, `"erasers"`, `"selection"`) or the
    * text itself. When nothing is left in the bar on top, the bar goes too.
@@ -2379,7 +2383,14 @@ export interface DrawingAppOptions {
   paintPopover?: boolean;
   /** False leaves out Undo and Redo, and their keys. The default is true. */
   undo?: boolean;
-  /** False leaves out the button that removes every shape. The default is true. Clear is one step of Undo; see `confirmClear` */
+  /**
+   * False leaves out Clear, which removes every shape. The default is true. Clear is one step of
+   * Undo; see `confirmClear`.
+   *
+   * @remarks
+   * Clear is the last item of the menu of the erasers, below a line, also with one eraser only.
+   * With no tool in the group `"erasers"`, it is a button beside Redo.
+   */
   clear?: boolean;
   /**
    * False leaves out the list of shapes and its button. The default is true.
@@ -2553,7 +2564,7 @@ export interface DrawingAppOptions {
    */
   onExport?: (file: ExportedFile) => void | Promise<void>;
   /**
-   * Asked before Clear. Return false (or a promise of false) to keep the drawing. Without it,
+   * Asked before Clear (in the menu of the erasers). Return false (or a promise of false) to keep the drawing. Without it,
    * Clear removes every shape at once, and a notice under the canvas offers Undo for 6 seconds.
    *
    * @remarks
@@ -2734,7 +2745,7 @@ export interface DrawingApp {
  * Layout. It follows the width of the container, not of the window (a container query), so the app
  * fits a column of your page too:
  *
- * - On top are Undo, Redo and Clear, then the zoom, and at the other end Insert image, Save and the
+ * - On top are Undo and Redo, then the zoom, and at the other end Insert image, Save and the
  *   button of the list of shapes; at the bottom, in the middle, the tools with the button of the colors and the widths at the end of their row (they
  *   take a second row when large text makes them too wide to fit). The panel of the colors and the
  *   widths opens above its button. With `paintPopover: false`, the colors and the widths are a row
@@ -2782,7 +2793,9 @@ export interface DrawingApp {
  *   "More ways to select" (`aria-haspopup="menu"`, `aria-expanded`); the menu is a
  *   popover with `role="menu"`, its items are `menuitemradio` with `aria-checked`, and the focus
  *   goes to the tool that is showing when it opens and back to the slot when a tool is picked (to
- *   ▾ on Escape).
+ *   ▾ on Escape). A press of a mouse or a finger on a slot opens its menu too; moving to a slot
+ *   with the arrow keys does not. The menu of the erasers ends with Clear, a `menuitem` below a
+ *   separator, disabled while there is nothing to erase.
  * - The button of the colors and the widths is named "Color and width" (`aria-haspopup="dialog"`,
  *   `aria-expanded`); its panel is a popover with `role="dialog"` and the same name, and the focus
  *   goes to the color that is picked when it opens. Color beside the selected shapes opens the same
@@ -2799,7 +2812,7 @@ export interface DrawingApp {
  *   colors, of Insert image and of Save is part of its name, for voice control.
  * - Tab goes through the bar on top, then the tools and the colors, also when they are in columns.
  * - The focus shows as a ring (`:focus-visible`). A button is 44px on a touch screen and 32px
- *   otherwise; the ▾ is a corner of about 32px over the button of its slot. The colors meet WCAG AA, light and dark. The list of shapes is `role="list"`.
+ *   otherwise; the ▾ is drawn on the corner of the button of its slot and is pressed with it. The colors meet WCAG AA, light and dark. The list of shapes is `role="list"`.
  * - The sheet of the list of shapes (in an app that is narrow, or low and wide) is a dialog while it is open:
  *   `role="dialog"` and `aria-modal`, named by the title of the list. The focus moves to its close
  *   button and goes round inside it with Tab, the rest of the app is `inert` (a browser before

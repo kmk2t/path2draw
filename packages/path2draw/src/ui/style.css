@@ -211,19 +211,13 @@
     padding: 0;
     border: 0;
     background: none;
-    clip-path: polygon(90% 0, 100% 0, 100% 100%, 0 100%, 0 90%);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
+    pointer-events: none;
   }
 
   :where(.p2d-tool-slot:has(> .p2d-tool-more[aria-expanded="true"]))
     .p2d-radio:not(:checked)
     + .p2d-tool-face {
     background: color-mix(in srgb, var(--_p2d-accent) 22%, var(--_p2d-surface));
-  }
-
-  .p2d-tool-more:disabled {
-    cursor: default;
   }
 
   :is(.p2d-menu, .p2d-zoom-panel) {
@@ -277,6 +271,18 @@
     cursor: pointer;
   }
 
+  .p2d-menu button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .p2d-menu hr {
+    width: 100%;
+    margin: 2px 0;
+    border: 0;
+    border-top: 1px solid var(--_p2d-border);
+  }
+
   .p2d-menu button[aria-checked="true"] {
     border-color: var(--_p2d-accent);
     background: var(--_p2d-accent);
@@ -289,7 +295,7 @@
   }
 
   @media (hover: hover) {
-    .p2d-menu button:not([aria-checked="true"]):hover {
+    .p2d-menu button:not([aria-checked="true"], :disabled):hover {
       background: color-mix(in srgb, var(--_p2d-fg) 12%, var(--_p2d-surface));
     }
 
@@ -2376,7 +2382,7 @@
     }
 
     @media (hover: hover) {
-      .p2d-menu button:not([aria-checked="true"]):hover,
+      .p2d-menu button:not([aria-checked="true"], :disabled):hover,
       .p2d-button:not(
         :disabled,
         [aria-disabled="true"],

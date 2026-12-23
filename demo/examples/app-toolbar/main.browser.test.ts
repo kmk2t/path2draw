@@ -32,7 +32,10 @@ const menuOf = (more: HTMLButtonElement) => more.nextElementSibling as HTMLEleme
 const itemOf = (more: HTMLButtonElement, id: string) =>
   menuOf(more).querySelector<HTMLButtonElement>(`[value="${id}"]`)!;
 const itemsOf = (more: HTMLButtonElement) =>
-  [...menuOf(more).querySelectorAll("button")].map((b) => [b.value, b.textContent]);
+  [...menuOf(more).querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].map((b) => [
+    b.value,
+    b.textContent,
+  ]);
 const isOpen = (more: HTMLButtonElement) => menuOf(more).matches(":popover-open");
 
 describe("the page app-toolbar", () => {
@@ -258,14 +261,14 @@ describe("the slot of the shapes in the toolbar", () => {
     expect(visible(root)).toHaveLength(6);
   });
 
-  it("opens the menu with the ▾ button, focuses the one that is showing, and picks a shape", async () => {
+  it("opens the menu at a press on the slot, focuses the one that is showing, and picks a shape", async () => {
     const { app, root } = inApp();
     const more = mores(root)[0]!;
-    await userEvent.click(more);
+    await userEvent.click(face(root, "rect"));
     expect(isOpen(more)).toBe(true);
     expect(more.getAttribute("aria-expanded")).toBe("true");
     expect(document.activeElement).toBe(itemOf(more, "rect"));
-    expect(itemOf(more, "rect").getAttribute("aria-checked")).toBe("false");
+    expect(itemOf(more, "rect").getAttribute("aria-checked")).toBe("true");
 
     await userEvent.click(itemOf(more, "ellipse"));
 
@@ -275,7 +278,7 @@ describe("the slot of the shapes in the toolbar", () => {
     expect(visible(root)).toContain("ellipse");
     expect(radio(root, "ellipse").checked).toBe(true);
     expect(document.activeElement).toBe(radio(root, "ellipse"));
-    await userEvent.click(more);
+    await userEvent.click(face(root, "ellipse"));
     expect(itemOf(more, "ellipse").getAttribute("aria-checked")).toBe("true");
     expect(document.activeElement).toBe(itemOf(more, "ellipse"));
   });
@@ -359,7 +362,7 @@ describe("the slot of the shapes in the toolbar", () => {
       const { container, root } = inApp({ theme });
       const more = mores(root)[0]!;
       expect(await axeViolations(container)).toEqual([]);
-      await userEvent.click(more);
+      await userEvent.click(face(root, "rect"));
       expect(isOpen(more)).toBe(true);
       expect(await axeViolations(container)).toEqual([]);
       await userEvent.keyboard("{Escape}");
@@ -404,7 +407,7 @@ describe("the slots of the erasers and of the tools that select", () => {
       HTMLButtonElement,
     ];
     const pick = async (more: HTMLButtonElement, id: string) => {
-      await userEvent.click(more);
+      await userEvent.click(more.parentElement!.querySelector(".p2d-tool:not([hidden])")!);
       await userEvent.click(itemOf(more, id));
     };
 
@@ -444,7 +447,7 @@ describe("the name on the button of a slot", () => {
   it("stays Shapes when the circle is picked: the picture is the circle, and the screen reader hears both", async () => {
     const { root } = inApp();
     const more = mores(root)[0]!;
-    await userEvent.click(more);
+    await userEvent.click(face(root, "rect"));
     await userEvent.click(itemOf(more, "ellipse"));
 
     expect(face(root, "ellipse").checkVisibility()).toBe(true);

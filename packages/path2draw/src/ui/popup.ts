@@ -35,6 +35,7 @@ function positionPopup(trigger: HTMLButtonElement, panel: HTMLElement): void {
 
 export interface Popup {
   addTrigger(button: HTMLButtonElement): void;
+  addFallbackPressArea(area: HTMLElement): void;
   opener(): HTMLButtonElement;
 }
 
@@ -58,6 +59,7 @@ export function bindPopup(
   panel.setAttribute("popover", "auto");
   let opener = trigger;
   const triggers: HTMLButtonElement[] = [];
+  const pressAreas: HTMLElement[] = [];
   const showExpanded = (open: boolean) => {
     for (const button of triggers) {
       button.setAttribute("aria-expanded", String(open && button === opener));
@@ -78,7 +80,8 @@ export function bindPopup(
     const doc = panel.ownerDocument;
     const onPointerDown = (event: Event) => {
       const path = event.composedPath();
-      if (!path.includes(panel) && !path.includes(opener)) close();
+      const inside = [panel, opener, ...pressAreas].some((part) => path.includes(part));
+      if (!inside) close();
     };
     const close = () => {
       if (!panel.hasAttribute("data-p2d-open")) return;
@@ -122,7 +125,11 @@ export function bindPopup(
     hidePopup(panel);
     (isShown(opener) ? opener : trigger).focus();
   });
-  return { addTrigger: bind, opener: () => opener };
+  return {
+    addTrigger: bind,
+    addFallbackPressArea: (area) => pressAreas.push(area),
+    opener: () => opener,
+  };
 }
 
 /**
@@ -139,7 +146,7 @@ export function bindMenuKeys(trigger: HTMLButtonElement, menu: HTMLElement, ente
   });
   menu.addEventListener("keydown", (event) => {
     if (event.key === "Tab") hidePopup(menu);
-    const all = [...menu.querySelectorAll("button")];
+    const all = [...menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
     const at = all.indexOf(activeElementOf(menu) as HTMLButtonElement);
     const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[event.key];
     if (to === undefined) return;
