@@ -62,17 +62,62 @@ function styleAtScale(style: PathStyle, scale: number): PathStyle {
   };
 }
 
-const IDENTITY = [1, 0, 0, 1, 0, 0] as const;
+type Matrix = NonNullable<ShapeData["transform"]>;
+
+const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 
 /**
  * The item of `drawing.update` that gives a shape new path data in the form the canvas shows it
- * (as {@link drawnPathData} gives it): the transform goes, and the widths of the line take its
- * scale, so the line looks as wide as before.
+ * (as {@link drawnPathData} gives it): only `turn` stays of the transform, and the widths of the
+ * line take its scale, so the line looks as wide as before.
  */
-export function reshaped(shape: ShapeData, d: string): ShapeUpdate {
+export function reshaped(shape: ShapeData, d: string, turn: Matrix = IDENTITY): ShapeUpdate {
   const { id, transform } = shape;
   if (!transform) return { id, d };
   const [a, b, c, e] = transform;
   const scale = Math.sqrt(Math.abs(a * e - b * c));
-  return { id, d, transform: IDENTITY, style: styleAtScale(shape.style, scale) };
+  return { id, d, transform: turn, style: styleAtScale(shape.style, scale) };
+}
+
+/** A shape before its turn: its transform is `turn` × `rest`, and `d` and `bounds` have only `rest` applied */
+export interface Upright {
+  readonly d: string;
+  readonly bounds: Box | null;
+  readonly turn: Matrix;
+  readonly rest: Matrix;
+}
+
+const dropTrigError = (n: number) => +n.toFixed(12);
+
+export function uprightOf(shape: ShapeData): Upright | undefined {
+  const { transform = IDENTITY } = shape;
+  const [a, b, c, e, x, y] = transform;
+  const mirroredSideways = a < 0 && a * e - b * c < 0;
+  const scaleX = Math.hypot(a, b) * (mirroredSideways ? -1 : 1);
+  const [cos, sin] = scaleX === 0 ? [1, 0] : [a / scaleX, b / scaleX];
+  const drawnByItsPath = !shape.image;
+  if (cos === 1 && drawnByItsPath) {
+    const geometry = shapeGeometry(shapeFromData(shape));
+    return geometry && { ...geometry, turn: IDENTITY, rest: transform };
+  }
+  const skewX = dropTrigError(cos * c + sin * e);
+  const scaleY = dropTrigError(cos * e - sin * c);
+  const rest: Matrix = [dropTrigError(scaleX), 0, skewX, scaleY, 0, 0];
+  const geometry = shapeGeometry(shapeFromData({ ...shape, transform: rest }));
+  return geometry && { ...geometry, turn: [cos, sin, -sin, cos, x, y], rest };
+}
+
+export function scaledByTransform(
+  { id }: ShapeData,
+  { turn, rest }: Upright,
+  { x, y }: Box,
+  sx: number,
+  sy: number,
+): ShapeUpdate {
+  const transform = new DOMMatrix([...turn])
+    .translate(x, y)
+    .scale(sx, sy)
+    .translate(-x, -y)
+    .multiply(new DOMMatrix([...rest]));
+  return { id, transform };
 }
