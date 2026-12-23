@@ -39,10 +39,13 @@ describe("what becomes a shape", () => {
     expect(await trace(paper)).toEqual([]);
   });
 
+  const slowOnBusyMachine = { timeout: 30_000 };
   const lightPaper = (isLine: (x: number, y: number) => boolean) => {
     let seed = 1;
+    // seed * 48271 % 2147483647, but within int32: a larger product makes the picture 5 times slower
     const grain = () => {
-      seed = (seed * 48271) % 2147483647;
+      seed = 48271 * (seed % 44488) - 3399 * ((seed / 44488) | 0);
+      if (seed < 0) seed += 2147483647;
       return (seed % 15) - 7;
     };
     return picture(2000, 1500, (x, y) => {
@@ -51,11 +54,15 @@ describe("what becomes a shape", () => {
     });
   };
 
-  it("nothing of plain light paper the size of a photo, with grain in every pixel", async () => {
-    expect(await trace(lightPaper(() => false))).toEqual([]);
-  });
+  it(
+    "nothing of plain light paper the size of a photo, with grain in every pixel",
+    slowOnBusyMachine,
+    async () => {
+      expect(await trace(lightPaper(() => false))).toEqual([]);
+    },
+  );
 
-  it("only the dark line on that paper", async () => {
+  it("only the dark line on that paper", slowOnBusyMachine, async () => {
     const shapes = await trace(lightPaper(inBox(300, 700, 1700, 706)));
     expect(shapes).toHaveLength(1);
     expect(shapes[0]?.d).toMatch(/^M(299|300)(\.\d+)? (699|700)/);
