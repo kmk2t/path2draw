@@ -192,6 +192,22 @@ describe("what a room does with a member it hears of", () => {
     expect(isBlack(b.pixel(200, 100))).toBe(true);
   });
 
+  it("shows 64 members: no cursor and no outline of a 65th", async () => {
+    const { b, room } = roomBoard("me");
+    b.drawing.update([A]);
+    for (let i = 0; i < 64; i++) room.receive(move(peer(`peer${i}`)));
+    const late = peer("late", { cursor: { x: 500, y: 400 }, selected: ["a"] });
+    expect(room.receive(move(late))).toBe(true);
+    await frames();
+    expect(isBlack(b.pixel(200, 100))).toBe(true);
+    expect(isWhite(arrow(b, 500, 400))).toBe(true);
+    room.receive({ type: "leave", id: "peer0" });
+    room.receive(move(late));
+    await frames();
+    expect(isRed(b.pixel(200, 100))).toBe(true);
+    expect(isRed(arrow(b, 500, 400))).toBe(true);
+  });
+
   it("answers a join with one move of its own", async () => {
     const { room, hover, sent } = roomBoard("me");
     hover([100, 100]);
