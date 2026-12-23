@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.20] - 2026-12-24
+
 ### Added: Play and Motion in the drawing app
 
 - `path2draw/ui`: `mountDrawingApp(element, { animate })`, with `animate` of `path2draw/animate`, lets the people who draw give their shapes a motion. The details of one selected shape have a part **Motion**: its **Kind** (Move, Rotate, Scale, Fade or Blink), its amount, **Duration**, **Delay** and **Repeat**, each change one step of Undo, **Preview** and **Remove**.
