@@ -77,14 +77,6 @@ export function mountSelectionBar(
             },
           ]
         : []),
-      {
-        name: labels.textSize,
-        icon: () => createSvgIcon("M2.5 19 8.5 4l6 15M4.7 14h7.6M15.5 19l3-8 3 8M16.6 16.5h3.8"),
-        text: labels.textSize,
-        disabled: () => false,
-        hidden: () => textsIfOnlyTextsAreSelected(editor).length === 0,
-        click: () => {},
-      },
       ...(convert
         ? [
             {
@@ -100,6 +92,14 @@ export function mountSelectionBar(
             },
           ]
         : []),
+      {
+        name: labels.textSize,
+        icon: () => createSvgIcon("M2.5 19 8.5 4l6 15M4.7 14h7.6M15.5 19l3-8 3 8M16.6 16.5h3.8"),
+        text: labels.textSize,
+        disabled: () => false,
+        hidden: () => textsIfOnlyTextsAreSelected(editor).length === 0,
+        click: () => {},
+      },
       {
         ...groupFaces.group,
         currentFace: () => {
@@ -153,7 +153,7 @@ export function mountSelectionBar(
   }
 
   const sizeButton = element.querySelector<HTMLButtonElement>(
-    `button:nth-of-type(${colors ? 2 : 1})`,
+    `button:nth-of-type(${1 + Number(!!colors) + Number(!!convert)})`,
   );
   const size = sizeButton && mountSelectionSize(stage, sizeButton, editor, canvas, () => place());
 

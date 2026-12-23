@@ -85,6 +85,7 @@ export function mountSelectionSize(
   panel.addEventListener("toggle", toggled);
 
   const stop = editor.watch(() => {
+    for (const step of panel.querySelectorAll("button")) step.disabled = editor.disabled;
     if (
       isPopupOpen(panel) &&
       (editor.disabled || textsIfOnlyTextsAreSelected(editor).length === 0)
