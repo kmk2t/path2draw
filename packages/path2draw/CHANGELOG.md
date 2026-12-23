@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.13] - 2026-12-23
+
 ### Text from an agent
 
 - `path2draw/agent`: `add` of `path2draw_edit_shapes` takes `text` (`{ value, x, y, size, family }`, colored by `style.fillStyle`), so an agent can label what it draws. It is the same text shape as `textTool` makes: the person selects, moves and edits it, and undo takes it back.
