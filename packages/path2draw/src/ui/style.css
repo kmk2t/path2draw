@@ -1628,6 +1628,7 @@
     z-index: 1;
     left: calc((100% + var(--_p2d-left-gap, 0px) - var(--_p2d-right-gap, 0px)) / 2);
     bottom: var(--_p2d-bottom-gap, 8px);
+    width: max-content;
     max-width: calc(100cqw - 16px);
     transform: translateX(-50%);
   }
@@ -1642,7 +1643,6 @@
     background: var(--_p2d-bg);
     color: var(--_p2d-fg);
     font-size: 0.9rem;
-    white-space: nowrap;
     box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
   }
 

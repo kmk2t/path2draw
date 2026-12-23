@@ -593,6 +593,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
           formats: [...formats],
           fileName: options.fileName,
           onExport: options.onExport,
+          onFail: () => notice?.show(labels.saveFileFailed),
           backgroundImage: picture,
         }),
       layersButton: (box) => {
@@ -632,7 +633,9 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       return paint.panel;
     };
     const notice =
-      clear || insertImage ? mountClearNotice(stage, mountedEditor, placeSelectionBar) : undefined;
+      clear || insertImage || on.export || storageKey !== undefined
+        ? mountClearNotice(stage, mountedEditor, placeSelectionBar)
+        : undefined;
     if (notice) parts.push(notice);
     const imageFailed = () => notice?.show(labels.imageFailed);
     for (const slot of layout.slots) {
@@ -931,6 +934,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     });
 
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
+    let toldNotSaved = false;
+    const isSeen = () => !destroyed && !document.hidden;
     const flushPendingSave = () => {
       if (saveTimer === undefined || storageKey === undefined) return;
       clearTimeout(saveTimer);
@@ -938,8 +943,13 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       try {
         if (mountedDrawing.shapes.length === 0) localStorage.removeItem(storageKey);
         else localStorage.setItem(storageKey, JSON.stringify(mountedDrawing));
+        toldNotSaved = false;
       } catch {
         // localStorage throws where the browser blocks it or it is full: the drawing is not kept
+        if (!toldNotSaved && isSeen()) {
+          toldNotSaved = true;
+          notice?.show(labels.saveFailed);
+        }
       }
     };
     if (storageKey !== undefined) {

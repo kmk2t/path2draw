@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 // @ts-expect-error the script has no types
 import { checkLinks } from "./check-docs.mjs";
@@ -27,4 +28,23 @@ it("fails on a missing file and on a missing heading", () => {
 it("does not read links in code", () => {
   const a = "# A\n\n```md\n[c](c.md)\n```\n\n`[d](d.md)`\n";
   expect(checkLinks({ texts: texts(a), files })).toEqual([]);
+});
+
+it("the page of createRoom says that a room trusts its members, and what the relay has to check", () => {
+  const page = readFileSync(
+    new URL("../packages/path2draw/docs/reference/path2draw-room.md", import.meta.url),
+    "utf8",
+  );
+  expect(page).toContain("Trust: a room trusts everyone in it");
+  const trust = page.slice(page.indexOf("Trust: "));
+  for (const said of [
+    "change or remove any shape",
+    "say that it has every shape selected",
+    'send a `"leave"` with the id of someone else',
+    "Tie one `member.id` to each connection",
+    "Limit the size of a message",
+    "how many members a room takes",
+  ]) {
+    expect(trust).toContain(said);
+  }
 });

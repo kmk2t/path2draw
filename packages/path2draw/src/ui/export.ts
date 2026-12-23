@@ -17,6 +17,7 @@ export interface ExportOptions {
   /** The formats to offer in the Download menu (or as a single button when one is passed). The default is `["png", "svg"]`. */
   formats?: readonly ("svg" | "png")[];
   onExport?: (file: ExportedFile) => void | Promise<void>;
+  onFail?: () => void;
   /** The picture under the lines: the PNG is the background, white, the picture and the lines, one pixel per drawing unit. */
   backgroundImage?: CanvasImageSource | undefined;
 }
@@ -71,6 +72,7 @@ export function mountExport(
     fileName = "drawing",
     formats = ["png", "svg"],
     onExport = download,
+    onFail,
     backgroundImage,
   } = options;
   const { drawing, labels } = editor;
@@ -91,6 +93,7 @@ export function mountExport(
       await onExport({ format, blob, fileName: `${fileName}.${format}` });
     } catch (error) {
       console.error(error);
+      onFail?.();
     } finally {
       busy = false;
       sync();
