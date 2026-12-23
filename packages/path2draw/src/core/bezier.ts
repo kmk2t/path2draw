@@ -261,7 +261,6 @@ function fitRun(
   }
 }
 
-/** Where the run is split, its direction is that from `reach` points before to `reach` points after. */
 export function fitCubics(
   points: readonly Point[],
   firstTangent: Point,

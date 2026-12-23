@@ -1,6 +1,5 @@
 import type { Pixels } from "./ink.ts";
 
-/** An image is traced at no more than this many pixels on its longer side. */
 const MOST_PIXELS_ALONG = 2048;
 
 function sizeOf(image: object): [width: number, height: number] {
@@ -30,7 +29,6 @@ function context(width: number, height: number) {
   return ctx;
 }
 
-/** The pixels of the image, scaled down when it is large, and how many of its pixels one of them is. */
 export function readPixels(image: unknown): { pixels: Pixels; scale: number } {
   if (typeof image !== "object" || image === null) {
     throw new TypeError("traceImage: pass an image that has loaded, or a canvas");

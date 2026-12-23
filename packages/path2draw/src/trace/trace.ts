@@ -7,12 +7,10 @@ import { findInk, type Ink, type Pause, type Pixels } from "./ink.ts";
 import { findOutlines } from "./outline.ts";
 import { readPixels } from "./pixels.ts";
 
-/** More than this in one group does not follow the pointer at 30 frames a second. */
-export const MOST_SHAPES = 500;
+export const MOST_SHAPES_DRAGGED_AT_30_FPS = 500;
 
 const DEFAULT_DETAIL = 0.5;
 
-/** Lets the page paint and take input every few milliseconds, and stops when `signal` is aborted. */
 function pauses(signal: AbortSignal | undefined): Pause {
   const WORK_MS = 12;
   let since = performance.now();
@@ -33,7 +31,6 @@ function pauses(signal: AbortSignal | undefined): Pause {
   };
 }
 
-/** The mean color of the ink, without the pixels at its edges that are half background. */
 function inkColor({ data }: Pixels, { level, threshold }: Ink, { label }: Areas): string {
   const WELL_INSIDE = 1.5;
   const sums = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -57,15 +54,13 @@ function inkColor({ data }: Pixels, { level, threshold }: Ink, { label }: Areas)
   return `#${hex.join("")}`;
 }
 
-/** The numbers of the smallest areas, as many as have to share one shape. */
 function smallestOf(pixels: readonly number[]): ReadonlySet<number> {
   const numbers = pixels.map((_, n) => n).slice(1);
-  if (numbers.length <= MOST_SHAPES) return new Set();
+  if (numbers.length <= MOST_SHAPES_DRAGGED_AT_30_FPS) return new Set();
   numbers.sort((a, b) => (pixels[a] as number) - (pixels[b] as number));
-  return new Set(numbers.slice(0, numbers.length - MOST_SHAPES + 1));
+  return new Set(numbers.slice(0, numbers.length - MOST_SHAPES_DRAGGED_AT_30_FPS + 1));
 }
 
-/** Traces the pixels (written over on the way) into shapes that are `scale` times as large. */
 async function tracePixels(
   pixels: Pixels,
   scale: number,

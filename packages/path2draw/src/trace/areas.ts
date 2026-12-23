@@ -1,14 +1,10 @@
 import type { Ink, Pause } from "./ink.ts";
 
-/** The connected areas of ink, numbered from 1. Pixels that touch only at a corner are connected. */
 export interface Areas {
-  /** The number of the area of each pixel; 0 for the background */
   readonly label: Int32Array;
-  /** How many pixels each area has, by its number */
   readonly pixels: readonly number[];
 }
 
-/** Leaves out the areas smaller than `smallest` pixels, and those that are hardly darker than the paper. */
 export async function findAreas(
   { level, threshold }: Ink,
   width: number,

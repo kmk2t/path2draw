@@ -24,6 +24,12 @@ function show(picture: HTMLCanvasElement | ImageBitmap) {
   source.getContext("2d")!.drawImage(picture, 0, 0);
 }
 
+function fitInDrawing({ width, height }: { width: number; height: number }) {
+  const scale = Math.min(WIDTH / width, HEIGHT / height);
+  const [x, y] = [(WIDTH - width * scale) / 2, (HEIGHT - height * scale) / 2];
+  return [scale, 0, 0, scale, x, y] as const;
+}
+
 let tracing: AbortController | undefined;
 
 async function trace(picture: HTMLCanvasElement | ImageBitmap) {
@@ -37,11 +43,7 @@ async function trace(picture: HTMLCanvasElement | ImageBitmap) {
     const shapes = await traceImage(picture, { signal });
     const ms = Math.round(performance.now() - started);
 
-    // One unit is one pixel of the picture: fit it in the drawing, in the middle
-    const { width, height } = picture;
-    const scale = Math.min(WIDTH / width, HEIGHT / height);
-    const [x, y] = [(WIDTH - width * scale) / 2, (HEIGHT - height * scale) / 2];
-    const transform = [scale, 0, 0, scale, x, y] as const;
+    const transform = fitInDrawing(picture);
 
     drawing.remove(drawing.shapes.map((shape) => shape.id));
     const ids = drawing.update(shapes.map((shape) => ({ ...shape, transform })));

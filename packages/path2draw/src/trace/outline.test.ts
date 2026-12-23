@@ -5,7 +5,6 @@ import { findOutlines } from "./outline.ts";
 
 const noPause = () => undefined;
 
-/** `#` is ink; the threshold is halfway between ink and background */
 async function outlinesOf(rows: readonly string[], smallest = 1) {
   const width = rows[0]?.length ?? 0;
   const level = Uint8Array.from(rows.join(""), (pixel) => (pixel === "#" ? 200 : 0));

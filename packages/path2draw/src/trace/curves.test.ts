@@ -4,7 +4,6 @@ import { outlineCommands } from "./curves.ts";
 
 const TOLERANCE = 0.5;
 
-/** The points of a square as they are found between pixels: half a pixel from each corner */
 function square(size: number) {
   const along = Array.from({ length: size }, (_, i) => i + 0.5);
   return [
@@ -23,7 +22,6 @@ function circle(r: number) {
   });
 }
 
-/** Where a command ends */
 const endOf = (command: Writable) => {
   const [x = Number.NaN, y = Number.NaN] = command.slice(-2) as number[];
   return { x, y };

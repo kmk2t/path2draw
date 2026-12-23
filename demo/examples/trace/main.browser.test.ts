@@ -23,8 +23,7 @@ const isDarkAt = (ctx: CanvasRenderingContext2D) => {
   return Uint8Array.from({ length: data.length / 4 }, (_, i) => (data[i * 4]! < 128 ? 1 : 0));
 };
 
-/** The share of the pixels that are ink in one and not in the other, further than 2 pixels from an edge. */
-function differentShare(truth: Uint8Array, traced: Uint8Array, width: number): number {
+function differentShareAwayFromEdges(truth: Uint8Array, traced: Uint8Array, width: number): number {
   const EDGE = 2;
   let different = 0;
   truth.forEach((own, i) => {
@@ -41,8 +40,8 @@ function differentShare(truth: Uint8Array, traced: Uint8Array, width: number): n
 }
 
 describe("the shapes over the sample", () => {
-  // One short line of the photo, missing or made up, is about 2 in 10,000
-  const DIFFERENT_SHARE_LIMIT = 0.0001;
+  const SHARE_OF_ONE_SHORT_LINE = 0.0002;
+  const DIFFERENT_SHARE_LIMIT = SHARE_OF_ONE_SHORT_LINE / 2;
 
   it.each([
     ["photo", photoOfPaper, inkOfPaperDrawing],
@@ -54,7 +53,7 @@ describe("the shapes over the sample", () => {
     const traced = blank(picture);
     traced.fillStyle = "#000";
     for (const shape of await traceImage(picture)) traced.fill(new Path2D(shape.d as string));
-    const share = differentShare(isDarkAt(truth), isDarkAt(traced), picture.width);
+    const share = differentShareAwayFromEdges(isDarkAt(truth), isDarkAt(traced), picture.width);
     expect(share).toBeLessThanOrEqual(DIFFERENT_SHARE_LIMIT);
   });
 });
@@ -76,8 +75,11 @@ describe("the page trace", () => {
     fire(board, "pointerup", 790, 10);
     await frames();
     expect(pixels()).not.toBe(selected);
-    // The frame of the square of the logo: 900 × 600 pixels are fitted in 800 × 600
-    const onSquare = [(90 * 800) / 900, (300 * 800) / 900 + 33] as const;
+    const onBoard = (x: number, y: number) => {
+      const scale = 800 / 900;
+      return [x * scale, y * scale + (600 - 600 * scale) / 2] as const;
+    };
+    const onSquare = onBoard(90, 300);
     fire(board, "pointerdown", ...onSquare);
     fire(board, "pointerup", ...onSquare);
     await frames();

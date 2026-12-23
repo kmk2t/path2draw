@@ -8,8 +8,7 @@ function newCanvas(width: number, height: number): [HTMLCanvasElement, Ctx] {
   return [canvas, canvas.getContext("2d", { willReadFrequently: true })!];
 }
 
-/** The same numbers on every visit, so that the picture is the same too. */
-function randomFrom(seed: number): () => number {
+function seededRandom(seed: number): () => number {
   let state = seed;
   return () => {
     state = (state * 1664525 + 1013904223) >>> 0;
@@ -56,7 +55,6 @@ const PEN_LINES: readonly (readonly [width: number, d: string])[] = [
 const FILLED =
   "M1560 1010C1600 960 1690 960 1720 1010C1740 1060 1690 1100 1640 1098C1580 1098 1540 1060 1560 1010Z";
 
-/** The lines of the drawing alone, black on transparent, turned a little as the paper is. */
 export function inkOfPaperDrawing(): HTMLCanvasElement {
   const [canvas, ctx] = newCanvas(WIDTH, HEIGHT);
   ctx.translate(WIDTH / 2, HEIGHT / 2);
@@ -72,7 +70,6 @@ export function inkOfPaperDrawing(): HTMLCanvasElement {
   return canvas;
 }
 
-/** A small picture of random gray, enlarged: the uneven surface of the paper. */
 function unevenness(random: () => number, columns: number, rows: number): HTMLCanvasElement {
   const [canvas, ctx] = newCanvas(columns, rows);
   const image = ctx.createImageData(columns, rows);
@@ -84,9 +81,8 @@ function unevenness(random: () => number, columns: number, rows: number): HTMLCa
   return canvas;
 }
 
-/** A drawing on paper as a phone takes it: light from one side, the shadow of a hand, grain, blur. */
 export function photoOfPaper(): HTMLCanvasElement {
-  const random = randomFrom(74);
+  const random = seededRandom(74);
   const [canvas, ctx] = newCanvas(WIDTH, HEIGHT);
   ctx.fillStyle = "#e9e4d8";
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
@@ -136,7 +132,6 @@ export function photoOfPaper(): HTMLCanvasElement {
   return canvas;
 }
 
-/** A black and white logo: straight edges, corners, curves, holes and a large filled area. */
 export function logo(): HTMLCanvasElement {
   const [canvas, ctx] = newCanvas(900, 600);
   ctx.fillStyle = "#fff";

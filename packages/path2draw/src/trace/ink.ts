@@ -4,20 +4,17 @@ export interface Pixels {
   readonly height: number;
 }
 
-/** How much each pixel differs from the background (0 to 255). It is ink from `threshold` on. */
 export interface Ink {
   readonly level: Uint8Array;
   readonly threshold: number;
 }
 
-/** Called between rows: gives control back to the page when it is time to. */
 export type Pause = () => Promise<void> | undefined;
 
 type Color = readonly [r: number, g: number, b: number];
 
 const LEAST_CONTRAST = 24;
 
-/** Lays the pixels that are not opaque over white, or over black when what is drawn is all light. */
 function layOnBackdrop({ data }: Pixels): void {
   const SHARE_OF_DARK = 0.05;
   const LIGHT = 170;
@@ -49,7 +46,6 @@ const apartFrom = (data: Uint8ClampedArray, i: number, [r, g, b]: Color): number
     Math.abs((data[i + 2] as number) - b),
   );
 
-/** The color of most of the border, when that is one flat color (a logo, not a photo). */
 function flatBorder({ data, width, height }: Pixels): Color | null {
   const FLAT_SHARE = 0.6;
   const SAME_COLOR = 4;
@@ -74,8 +70,7 @@ function flatBorder({ data, width, height }: Pixels): Color | null {
   return same >= border.length * FLAT_SHARE ? color : null;
 }
 
-/** Otsu's method: the level that splits the histogram into the two halves that are most apart. */
-function splitLevel(histogram: Uint32Array): number {
+function otsuThreshold(histogram: Uint32Array): number {
   let total = 0;
   let sum = 0;
   histogram.forEach((count, v) => {
@@ -115,10 +110,9 @@ async function inkOnFlat(pixels: Pixels, color: Color, pause: Pause): Promise<In
     await pause();
   }
   if (histogram.findLastIndex((count) => count > 0) < LEAST_CONTRAST) return null;
-  return { level, threshold: Math.max(splitLevel(histogram), LEAST_CONTRAST / 2) };
+  return { level, threshold: Math.max(otsuThreshold(histogram), LEAST_CONTRAST / 2) };
 }
 
-/** Brightness, smoothed over 3 × 3 pixels. Mostly the darkest channel: ink of any color is dark there. */
 async function brightness({ data, width, height }: Pixels, pause: Pause): Promise<Uint8Array> {
   const raw = new Uint8Array(width * height);
   for (let at = 0, i = 0; at < raw.length; at++, i += 4) {
@@ -152,7 +146,6 @@ async function brightness({ data, width, height }: Pixels, pause: Pause): Promis
   return raw;
 }
 
-/** The image cut into square tiles, with the brightness of the paper in each. */
 export interface Tiles {
   readonly columns: number;
   readonly rows: number;
@@ -170,20 +163,19 @@ function quantile(histogram: Uint16Array, count: number, share: number): number 
   });
 }
 
-/** Turns `value` over when the ink is lighter than what it is on, so that ink is always dark. */
 async function measureTiles(
   value: Uint8Array,
   width: number,
   height: number,
   size: number,
   pause: Pause,
-): Promise<Tiles> {
+): Promise<Tiles & { inkIsLighter: boolean }> {
   const PAPER_SHARE = 0.9;
   const columns = Math.ceil(width / size);
   const rows = Math.ceil(height / size);
   const lightest = new Float32Array(columns * rows);
   const darkest = new Float32Array(columns * rows);
-  let lean = 0;
+  let lightInkEvidence = 0;
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
       const histogram = new Uint16Array(256);
@@ -198,15 +190,18 @@ async function measureTiles(
       const dark = quantile(histogram, count, 1 - PAPER_SHARE);
       lightest[row * columns + column] = light;
       darkest[row * columns + column] = dark;
-      // Where a tile has both, more of it is paper than ink
       const middle = quantile(histogram, count, 0.5) + quantile(histogram, count, 0.5 + 1 / count);
-      lean += light + dark - middle;
+      lightInkEvidence += light + dark - middle;
     }
     await pause();
   }
-  if (lean <= 0) return { columns, rows, paper: lightest };
-  for (let at = 0; at < value.length; at++) value[at] = 255 - (value[at] as number);
-  return { columns, rows, paper: darkest.map((v) => 255 - v) };
+  const inkIsLighter = lightInkEvidence > 0;
+  return {
+    columns,
+    rows,
+    paper: inkIsLighter ? darkest.map((v) => 255 - v) : lightest,
+    inkIsLighter,
+  };
 }
 
 function tilesAround({ columns, rows }: Tiles, at: number): number[] {
@@ -220,11 +215,6 @@ function tilesAround({ columns, rows }: Tiles, at: number): number[] {
   return out;
 }
 
-/**
- * Paper gets darker little by little, a filled area all at once. From the brightest tile outward,
- * brightest first: a tile that is not much darker than the paper before it is paper too, and any
- * other tile gets the brightness of the paper it was reached from.
- */
 export function spreadPaper(tiles: Tiles): Float32Array {
   const STILL_PAPER = 0.8;
   const { paper } = tiles;
@@ -235,9 +225,9 @@ export function spreadPaper(tiles: Tiles): Float32Array {
   let brightest = 0;
   const visit = (at: number, from: number, beforeFrom: number) => {
     const own = paper[at] as number;
-    const isDarker = own < Math.max(from, beforeFrom) * STILL_PAPER;
-    if (isDarker) darker.add(at);
-    const value = Math.max(1, isDarker ? from : own);
+    const isSuddenlyDarker = own < Math.max(from, beforeFrom) * STILL_PAPER;
+    if (isSuddenlyDarker) darker.add(at);
+    const value = Math.max(1, isSuddenlyDarker ? from : own);
     surface[at] = value;
     before[at] = from;
     waiting[Math.floor(value)]?.push(at);
@@ -255,15 +245,15 @@ export function spreadPaper(tiles: Tiles): Float32Array {
       if (!surface[next]) visit(next, surface[at] as number, before[at] as number);
     }
   }
-  keepShadows(tiles, surface, darker);
+  restoreShadowsFromBorder(tiles, surface, darker);
   return surface;
 }
 
-/**
- * A shadow with a clear edge gets dark all at once too. But it comes in from outside the image, and
- * paper in it is still far from black: such tiles are paper after all.
- */
-function keepShadows(tiles: Tiles, surface: Float32Array, darker: ReadonlySet<number>): void {
+function restoreShadowsFromBorder(
+  tiles: Tiles,
+  surface: Float32Array,
+  darker: ReadonlySet<number>,
+): void {
   const DARKEST_SHADOW = 0.4;
   const { paper } = tiles;
   const inShadow = (at: number) =>
@@ -276,8 +266,7 @@ function keepShadows(tiles: Tiles, surface: Float32Array, darker: ReadonlySet<nu
   for (const at of reached) surface[at] = paper[at] as number;
 }
 
-/** The mean level where the level changes most: halfway between the paper and the ink. */
-async function levelOfEdges(
+async function thresholdAtEdges(
   level: Uint8Array,
   width: number,
   height: number,
@@ -310,12 +299,14 @@ async function levelOfEdges(
   return weight ? sum / weight : 0;
 }
 
-/** A photo of paper: how dark each pixel is beside the paper around it, whatever light falls there. */
 async function inkOnPaper(pixels: Pixels, pause: Pause): Promise<Ink | null> {
   const { width, height } = pixels;
   const value = await brightness(pixels, pause);
   const size = Math.max(SMALLEST_TILE, Math.round(Math.max(width, height) / TILES_ALONG));
   const tiles = await measureTiles(value, width, height, size, pause);
+  if (tiles.inkIsLighter) {
+    for (let at = 0; at < value.length; at++) value[at] = 255 - (value[at] as number);
+  }
   const { columns, rows } = tiles;
   const spread = spreadPaper(tiles);
   const surface = spread.map((own, at) => {
@@ -343,11 +334,10 @@ async function inkOnPaper(pixels: Pixels, pause: Pause): Promise<Ink | null> {
     }
     await pause();
   }
-  const threshold = await levelOfEdges(value, width, height, pause);
+  const threshold = await thresholdAtEdges(value, width, height, pause);
   return threshold < LEAST_CONTRAST / 2 ? null : { level: value, threshold };
 }
 
-/** What is drawn on the background, or null when there is nothing but background. */
 export async function findInk(pixels: Pixels, pause: Pause): Promise<Ink | null> {
   layOnBackdrop(pixels);
   await pause();

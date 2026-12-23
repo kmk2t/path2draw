@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeCanvas } from "../testing/canvas.ts";
-import { asImage, canvasOfPictures, inBox, picture } from "../testing/picture.ts";
+import { asImage, inBox, picture, stubCanvasOfPictures } from "../testing/picture.ts";
 import { draw } from "./index.ts";
 import * as trace from "./trace.ts";
 
@@ -14,7 +14,7 @@ describe("path2draw/trace", () => {
 
 describe("the result in a drawing", () => {
   async function placed() {
-    canvasOfPictures();
+    stubCanvasOfPictures();
     const [a, b] = [inBox(10, 10, 30, 30), inBox(50, 10, 70, 30)];
     const shapes = await trace.traceImage(
       asImage(picture(80, 40, (x, y) => (a(x, y) || b(x, y) ? 0 : 255))),

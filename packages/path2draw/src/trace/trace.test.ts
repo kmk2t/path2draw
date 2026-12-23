@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { asImage, canvasOfPictures, inBox, type Picture, picture } from "../../testing/picture.ts";
+import {
+  asImage,
+  inBox,
+  type Picture,
+  picture,
+  stubCanvasOfPictures,
+} from "../../testing/picture.ts";
 import type { ShapeDraft } from "../publicInterface.ts";
-import { MOST_SHAPES, traceImage } from "./trace.ts";
+import { MOST_SHAPES_DRAGGED_AT_30_FPS, traceImage } from "./trace.ts";
 
-beforeEach(canvasOfPictures);
+beforeEach(stubCanvasOfPictures);
 afterEach(() => vi.unstubAllGlobals());
 
 const trace = (of: Picture, options?: Parameters<typeof traceImage>[1]) =>
@@ -91,7 +97,7 @@ it("puts the smallest areas in one shape over the limit, and leaves none out", a
   const shapes = await trace(
     picture(columns * 10 + 3, rows * 10 + 3, (x, y) => (isInk(x, y) ? 0 : 255)),
   );
-  expect(shapes).toHaveLength(MOST_SHAPES);
+  expect(shapes).toHaveLength(MOST_SHAPES_DRAGGED_AT_30_FPS);
   const starts = shapes.flatMap((shape) => (shape.d as string).match(/M[\d.]+ [\d.]+/g) ?? []);
   expect(new Set(starts).size).toBe(columns * rows);
   expect(shapes.every(isClosed)).toBe(true);

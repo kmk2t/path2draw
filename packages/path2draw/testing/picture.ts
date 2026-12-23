@@ -8,7 +8,6 @@ export interface Picture {
   readonly data: Uint8ClampedArray;
 }
 
-/** An opaque gray picture: `grayAt` says how light each pixel is, from 0 to 255. */
 export function picture(
   width: number,
   height: number,
@@ -24,8 +23,7 @@ export function picture(
   return { width, height, data };
 }
 
-/** Node has no canvas: this one gives back the pixels of the {@link Picture} drawn on it. */
-export function canvasOfPictures(): void {
+export function stubCanvasOfPictures(): void {
   vi.stubGlobal(
     "OffscreenCanvas",
     class {
@@ -42,7 +40,6 @@ export function canvasOfPictures(): void {
   );
 }
 
-/** What {@link traceImage} takes, in the types of the browser */
 export const asImage = (of: Picture): CanvasImageSource => of as unknown as CanvasImageSource;
 
 export const inBox =
