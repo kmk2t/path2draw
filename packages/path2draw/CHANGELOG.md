@@ -28,6 +28,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/ui`: **Position & size** in the details has the field **Angle**: how far the selected shape, text or image is turned, in degrees clockwise. A number turns it about the center of its frame to that angle, in one step of Undo, so a shape can be turned with the keyboard alone, and 0 puts it upright again.
 - `Labels` has a new text: `angle`.
 
+### Changed: the Save menu copies and shares
+
+- `path2draw/ui`: the Save menu starts with **Copy image**, which puts the drawing on the clipboard as a PNG, and **Share…**, which opens the share sheet of the device with the PNG. **Your app gets two new items without a change of code**, where the browser can do them; pass `export: ["png", "svg"]` to have the menu of before.
+- `export` takes `"copy"` and `"share"` too, in the order you like: `export: ["copy"]` is one button that copies. `onExport` still gets only the files of **Save as PNG image** and **Save as SVG**.
+- A notice says when the image is copied, and when it could not be copied or shared. `Labels` has five new texts: `copyImage`, `share`, `copied`, `copyFailed` and `shareFailed`.
+
 ### Fixed
 
 - `path2draw/ui`: on an infinite canvas in Chrome, the details of a shape with several parts open went on past the end of their panel and did not scroll.

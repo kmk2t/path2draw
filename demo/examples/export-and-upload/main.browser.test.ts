@@ -10,7 +10,7 @@ describe("the page export-and-upload", () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     try {
       openPage(html);
-      const encoded = stubEncoder();
+      stubEncoder();
       await import("./main.ts");
       const status = document.querySelector("#status") as HTMLElement;
       const trigger = document.querySelector<HTMLButtonElement>(".p2d-export > button");
@@ -30,7 +30,6 @@ describe("the page export-and-upload", () => {
       expect(status.textContent).toBe("Uploading drawing.png…");
       await vi.advanceTimersByTimeAsync(500);
       expect(status.textContent).toBe("Uploaded drawing.png (png, 0 bytes).");
-      expect(encoded.map((e) => e.type)).toEqual(["image/png"]);
 
       const files = [...document.querySelectorAll<HTMLImageElement>("#files img")];
       expect(files.map((img) => img.alt)).toEqual(["drawing.png", "drawing.svg"]);

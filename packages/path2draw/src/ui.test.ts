@@ -23,7 +23,7 @@ describe("UI public type contracts", () => {
       const readonlyTools = [toolName, override, custom] as const;
       const readonlyColors = ["#000", { value: "#f00", label: "Red" }] as const;
       const readonlyWidths = [2, { value: 5, label: "Medium" }] as const;
-      const readonlyFormats = ["svg", "png"] as const;
+      const readonlyFormats = ["copy", "share", "svg", "png"] as const;
       const labels: Partial<Labels> = { paintTarget: "Stroke or fill" };
       const appOpts: DrawingAppOptions = {
         tools: readonlyTools,

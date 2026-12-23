@@ -13,7 +13,8 @@ interface Download {
 }
 
 function setup(options: DrawingAppOptions = {}) {
-  const mounted = mountApp(options);
+  // What the default menu has depends on the browser
+  const mounted = mountApp({ export: ["png", "svg"], ...options });
   const part = mounted.container.querySelector<HTMLElement>(".p2d-export") as HTMLElement;
 
   const downloads: Download[] = [];

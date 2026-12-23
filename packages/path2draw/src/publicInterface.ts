@@ -1934,6 +1934,16 @@ export interface Labels {
   readonly download: string;
   /** The short word on the Save button. A word that is not in `download` gives way to `download`. */
   readonly downloadCaption: string;
+  /** The name of the button that copies the drawing to the clipboard as a PNG image. */
+  readonly copyImage: string;
+  /** The name of the button that opens the share sheet of the device with the drawing as a PNG file. */
+  readonly share: string;
+  /** What the notice under the canvas says when the image is on the clipboard. */
+  readonly copied: string;
+  /** What that notice says when the image could not be copied. */
+  readonly copyFailed: string;
+  /** What that notice says when the image could not be shared. */
+  readonly shareFailed: string;
   /** The name of the button that downloads the drawing as an SVG file. */
   readonly downloadSvg: string;
   /** The name of the button that downloads the drawing as a PNG file. */
@@ -2672,8 +2682,18 @@ export interface DrawingAppOptions {
    *   is never written.
    */
   inspector?: boolean;
-  /** The Download control: true (the default) shows a Save menu for PNG and SVG, false leaves it out, or pass the formats in their order, such as `["png"]` (one format becomes a button that downloads at once). */
-  export?: boolean | readonly ("svg" | "png")[];
+  /**
+   * The Save menu: true (the default) has **Copy image**, **Share…**, **Save as PNG image** and
+   * **Save as SVG**, false leaves it out, or pass what it has in its order, such as
+   * `["png", "svg"]`. One of them alone becomes a button that does it at once.
+   *
+   * @remarks
+   * `"copy"` puts the drawing on the clipboard, and `"share"` opens the share sheet of the device,
+   * both as the PNG that `"png"` saves. Where the browser cannot do it, it is left out: copying
+   * needs a page on `https:` (or `localhost`), and sharing a browser that shares files, as those of
+   * phones do. When nothing is left, there is no Save button.
+   */
+  export?: boolean | readonly ("svg" | "png" | "copy" | "share")[];
   /**
    * Putting a picture in the drawing: true (the default) shows an Insert image button (before
    * Save; its file picker offers the photos, or the camera, on a phone), and also takes a
@@ -2762,7 +2782,8 @@ export interface DrawingAppOptions {
    * `console.error`.
    *
    * @remarks
-   * Use it to show the exported file on the page, or to upload it.
+   * Use it to show the exported file on the page, or to upload it. **Copy image** and **Share…** do
+   * not call it: their picture goes to the clipboard and to the share sheet.
    */
   onExport?: (file: ExportedFile) => void | Promise<void>;
   /**
@@ -3029,7 +3050,7 @@ export interface DrawingApp {
  *   dashes and more", moves the focus to the details in the list of shapes, and Escape there goes
  *   back. Inside, a radio group ("Line or fill")
  *   switches between line color and fill color. The Save button (`aria-haspopup="menu"`) opens
- *   a popover with `role="menu"` of two `menuitem`s, and the zoom button (`aria-expanded`), named
+ *   a popover with `role="menu"` of a `menuitem` for each output, and the zoom button (`aria-expanded`), named
  *   "Zoom 125%" with the zoom it shows, a popover with the zoom buttons. Escape in a panel or a menu closes only that,
  *   gives the focus back to its button, and leaves a dialog around the app open.
  * - Every button that shows only an icon has an `aria-label`, and a `title` that names its key.
