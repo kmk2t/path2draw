@@ -127,6 +127,12 @@ const BEFORE_STROKE = {
     await until(page, "the starting picture", showsBlueCenter, "#board");
     await page.locator("#tool-pen").click();
   },
+  async trace(page) {
+    await until(page, "the traced photo", () =>
+      document.querySelector("#status").textContent.includes("selected as one group"),
+    );
+    await page.locator("#tool-pen").click();
+  },
 };
 
 const AFTER_STROKE = {

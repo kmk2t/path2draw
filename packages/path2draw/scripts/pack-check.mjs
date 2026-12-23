@@ -46,7 +46,7 @@ for (const must of [
   "package/README.md",
   "package/LICENSE",
   "package/package.json",
-  ...["index", "ui", "room", "agent"].flatMap((entry) => [
+  ...["index", "ui", "room", "agent", "trace"].flatMap((entry) => [
     `package/dist/${entry}.js`,
     `package/dist/${entry}.d.ts`,
   ]),
@@ -120,8 +120,9 @@ writeFileSync(
 import * as ui from "path2draw/ui";
 import * as room from "path2draw/room";
 import * as agent from "path2draw/agent";
+import * as trace from "path2draw/trace";
 
-for (const [name, mod] of Object.entries({ main, ui, room, agent })) {
+for (const [name, mod] of Object.entries({ main, ui, room, agent, trace })) {
   const count = Object.keys(mod).length;
   console.log(name + ":", count, "exports");
   if (count === 0) process.exit(1);
@@ -148,17 +149,21 @@ for (const gone of ["parts", "scene"]) {
     resolves = false;
   }
   if (resolves) {
-    console.error("path2draw/" + gone + " resolves; the package has four entries, the main one, /ui, /room and /agent");
+    console.error("path2draw/" + gone + " resolves; the package has five entries, the main one, /ui, /room, /agent and /trace");
     process.exit(1);
   }
 }
-console.log("four entries: path2draw, path2draw/ui, path2draw/room and path2draw/agent");
+console.log("five entries: path2draw, path2draw/ui, path2draw/room, path2draw/agent and path2draw/trace");
 if (Object.keys(room).join() !== "createRoom") {
   console.error("the exports of path2draw/room are not createRoom: " + Object.keys(room).join(", "));
   process.exit(1);
 }
 if (Object.keys(agent).join() !== "registerDrawingTools") {
   console.error("the exports of path2draw/agent are not registerDrawingTools: " + Object.keys(agent).join(", "));
+  process.exit(1);
+}
+if (Object.keys(trace).join() !== "traceImage") {
+  console.error("the exports of path2draw/trace are not traceImage: " + Object.keys(trace).join(", "));
   process.exit(1);
 }
 
@@ -248,6 +253,17 @@ tools.dispose();
 `,
 );
 writeFileSync(
+  resolve(byUrl, "trace.ts"),
+  `import { draw } from "path2draw";
+import { type TraceImageOptions, traceImage } from "path2draw/trace";
+
+const drawing = draw(document.querySelector("canvas")!, { width: 800, height: 600 });
+const options: TraceImageOptions = { detail: 0.7, signal: AbortSignal.timeout(5000) };
+const ids = drawing.update(await traceImage(document.querySelector("img")!, options));
+drawing.select(ids);
+`,
+);
+writeFileSync(
   resolve(byUrl, "tsconfig.json"),
   `${JSON.stringify(
     {
@@ -261,7 +277,7 @@ writeFileSync(
         skipLibCheck: false,
         types: [],
       },
-      include: ["main.ts", "app.ts", "room.ts", "agent.ts"],
+      include: ["main.ts", "app.ts", "room.ts", "agent.ts", "trace.ts"],
     },
     null,
     2,
@@ -273,7 +289,7 @@ const tsc = resolve(
 );
 run(process.execPath, [tsc, "-p", resolve(byUrl, "tsconfig.json")], root);
 console.log(
-  "a quick start, the example of the README and the types of path2draw/ui, path2draw/room and path2draw/agent type-check against the installed tarball",
+  "a quick start, the example of the README and the types of path2draw/ui, path2draw/room, path2draw/agent and path2draw/trace type-check against the installed tarball",
 );
 
 const selfFile = resolve(root, ".pack-check-self.mjs");
@@ -283,7 +299,8 @@ writeFileSync(
 const ui = await import("path2draw/ui");
 const room = await import("path2draw/room");
 const agent = await import("path2draw/agent");
-for (const [name, mod] of Object.entries({ main, ui, room, agent })) {
+const trace = await import("path2draw/trace");
+for (const [name, mod] of Object.entries({ main, ui, room, agent, trace })) {
   const count = Object.keys(mod).length;
   console.log("self " + name + ":", count, "exports");
   if (count === 0) process.exit(1);

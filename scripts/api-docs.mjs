@@ -258,7 +258,7 @@ export function renderEntry(entry, model, links, examples = new Map()) {
 export const SIZE_PARTS = ["size-pages", "size-tools", "size-app-added"];
 
 const SIZE_INTRO =
-  "`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 34 kB (37 kB for the pages with five and with all seven tools, 90 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent`).";
+  "`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB; it warns over 34 kB (37 kB for the pages with five and with all seven tools, 90 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent` or `path2draw/trace`).";
 const SIZE_TOOLS =
   "Each tool is a function of its own, so a page carries only the tools it imports. A tool with an option that picks what it does carries all of it: `eraserTool` has the part eraser whether `part` is used or not, and `shapeTool` has its three shapes.";
 
@@ -268,7 +268,7 @@ export function renderIndex(entries, links, sizes = {}) {
   const out = [
     "# Every name of path2draw",
     "<!-- Made by `bun run api` from the public interface (src/publicInterface.ts). Do not edit: change it and run it again. -->",
-    "The pages below list every function and type the package exports, with its signature and what its doc comment says, and the example pages that use it. They are made from the public interface of the package (`src/publicInterface.ts`, with `bun run api`), and the checks fail when they are out of date (`bun run api:check`), so they are what the code has. Start with `draw` of `path2draw`, which draws on your canvas with the tools you give it, or `mountDrawingApp` of `path2draw/ui`, the whole drawing app in one call. `createRoom` of `path2draw/room` joins copies of one drawing over a connection you bring, and `registerDrawingTools` of `path2draw/agent` gives an AI agent tools to read and change a drawing. Every example page is in [the list of examples](https://kmk2t.github.io/path2draw/examples/).",
+    "The pages below list every function and type the package exports, with its signature and what its doc comment says, and the example pages that use it. They are made from the public interface of the package (`src/publicInterface.ts`, with `bun run api`), and the checks fail when they are out of date (`bun run api:check`), so they are what the code has. Start with `draw` of `path2draw`, which draws on your canvas with the tools you give it, or `mountDrawingApp` of `path2draw/ui`, the whole drawing app in one call. `createRoom` of `path2draw/room` joins copies of one drawing over a connection you bring, `registerDrawingTools` of `path2draw/agent` gives an AI agent tools to read and change a drawing, and `traceImage` of `path2draw/trace` turns a picture into shapes. Every example page is in [the list of examples](https://kmk2t.github.io/path2draw/examples/).",
   ];
   out.push(
     ["| Import | Names | For |", "| --- | --- | --- |"]

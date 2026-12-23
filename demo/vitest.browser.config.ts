@@ -28,6 +28,7 @@ const webkitOnly = testsOf([
   "color-and-width",
   "selection",
   "groups",
+  "trace",
   "paths",
   "export",
   "history",
