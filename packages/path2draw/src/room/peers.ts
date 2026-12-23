@@ -6,7 +6,6 @@ export const NAME_LIMIT = 24;
 /** The longest color a room keeps: a longer one is no color it can use */
 export const COLOR_LIMIT = 100;
 
-/** How many members a room keeps, and how much of the selected and editing of each */
 export const PEER_LIMIT = 64;
 const SELECTED_LIMIT = 1000;
 const EDITING_LIMIT = 100;
