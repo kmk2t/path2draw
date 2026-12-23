@@ -1,0 +1,140 @@
+import { describe, expect, it, vi } from "vitest";
+import type { PathStyle, ShapeData, ShapeImage, ShapeText } from "../publicInterface.ts";
+// colocation-ignore: one contract of what is accepted and what is written
+import { renderToSVG } from "./render-svg.ts";
+import { validateShape } from "./validate.ts";
+
+const TELL =
+  "What a drawing can contain has changed: write it under `### Drawings can contain more` in CHANGELOG.md, update docs/receiving-drawings.md, then update this list";
+
+type Scene = Parameters<typeof renderToSVG>[0];
+
+const STYLE = {
+  fillStyle: "#f00",
+  fillRule: "evenodd",
+  strokeStyle: "#00f",
+  lineWidth: 3,
+  lineCap: "round",
+  lineJoin: "bevel",
+  miterLimit: 2,
+  lineDash: [4, 2],
+  lineDashOffset: 1,
+  globalAlpha: 0.5,
+} as const satisfies PathStyle;
+const TEXT = {
+  value: "a\nb",
+  size: 20,
+  family: "serif",
+} as const satisfies ShapeText;
+const IMAGE = {
+  src: "data:image/png;base64,AAAA",
+  width: 9,
+  height: 9,
+} as const satisfies ShapeImage;
+const SHAPE = {
+  id: "a",
+  z: "G",
+  d: "M0 0H9V9H0Z",
+  style: STYLE,
+  transform: [1, 0, 0, 1, 5, 6],
+  hidden: true,
+  locked: true,
+  text: TEXT,
+  image: IMAGE,
+  groups: ["g"],
+} as const satisfies ShapeData;
+
+type Listed<Public, Here> =
+  Exclude<keyof Public, keyof Here> extends never
+    ? true
+    : "a new field: write it under ### Drawings can contain more in CHANGELOG.md";
+const EVERY_FIELD_IS_LISTED: [
+  Listed<ShapeData, typeof SHAPE>,
+  Listed<PathStyle, typeof STYLE>,
+  Listed<ShapeText, typeof TEXT>,
+  Listed<ShapeImage, typeof IMAGE>,
+] = [true, true, true, true];
+
+const { text: _text, image: _image, ...PLAIN } = SHAPE;
+
+const sorted = (names: Iterable<string>) => [...names].sort();
+
+function listTheValidatorLooksUp(name: string, shape: object): string[] {
+  const includes = vi.spyOn(Array.prototype, "includes");
+  const { ok } = validateShape({ type: "path", ...shape });
+  const at = includes.mock.calls.findIndex(([value]) => value === name);
+  const list = includes.mock.contexts[at] as string[] | undefined;
+  includes.mockRestore();
+  expect(ok).toBe(true);
+  return sorted(list ?? []);
+}
+
+describe("what a drawing can contain", () => {
+  it("has these fields in a shape, the ones the validator takes", () => {
+    expect(EVERY_FIELD_IS_LISTED, TELL).not.toContain(false);
+    const textShape = { ...PLAIN, text: TEXT };
+    const fields = listTheValidatorLooksUp("id", textShape).filter((name) => name !== "type");
+    expect(fields, TELL).toEqual(sorted(Object.keys(SHAPE)));
+    expect(listTheValidatorLooksUp("fillStyle", textShape), TELL).toEqual(
+      sorted(Object.keys(STYLE)),
+    );
+    expect(listTheValidatorLooksUp("value", textShape), TELL).toEqual(sorted(Object.keys(TEXT)));
+    expect(listTheValidatorLooksUp("src", { ...PLAIN, image: IMAGE }), TELL).toEqual(
+      sorted(Object.keys(IMAGE)),
+    );
+  });
+
+  it("is written by toSVG with these elements and attributes", () => {
+    const { hidden: _hidden, ...visible } = PLAIN;
+    const shown = { ...visible, type: "path" } as const;
+    const shapes = [
+      { ...shown, id: "path", z: "1" },
+      { ...shown, id: "open", z: "2", style: { strokeStyle: "#000" } },
+      { ...shown, id: "text", z: "3", text: TEXT },
+      { ...shown, id: "image", z: "4", image: IMAGE },
+    ];
+    const offOriginScene: Scene = {
+      schema: 2,
+      width: Number.POSITIVE_INFINITY,
+      height: Number.POSITIVE_INFINITY,
+      background: "#fff",
+      shapes: Object.fromEntries(shapes.map((shape) => [shape.id, shape])) as Scene["shapes"],
+    };
+
+    const written: Record<string, Set<string>> = {};
+    for (const [, element = "", attributes = ""] of renderToSVG(offOriginScene).matchAll(
+      /<([\w:-]+)((?:\s+[\w:-]+="[^"]*")*)/g,
+    )) {
+      const names = written[element] ?? new Set<string>();
+      written[element] = names;
+      for (const [, name = ""] of attributes.matchAll(/([\w:-]+)="[^"]*"/g)) names.add(name);
+    }
+
+    expect(
+      Object.fromEntries(Object.entries(written).map(([name, set]) => [name, sorted(set)])),
+      TELL,
+    ).toEqual({
+      svg: ["height", "viewBox", "width", "xmlns"],
+      rect: ["fill", "height", "width", "x", "y"],
+      g: [],
+      path: [
+        "d",
+        "fill",
+        "fill-opacity",
+        "fill-rule",
+        "stroke",
+        "stroke-dasharray",
+        "stroke-dashoffset",
+        "stroke-linecap",
+        "stroke-linejoin",
+        "stroke-miterlimit",
+        "stroke-opacity",
+        "stroke-width",
+        "transform",
+      ],
+      text: ["fill", "fill-opacity", "font-family", "font-size", "transform", "xml:space"],
+      tspan: ["x", "y"],
+      image: ["height", "href", "opacity", "preserveAspectRatio", "transform", "width", "x", "y"],
+    });
+  });
+});

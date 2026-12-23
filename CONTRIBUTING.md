@@ -166,6 +166,16 @@ Three checks keep the public API of `path2draw` from changing by accident; CI ru
 
 When `api:check` fails, look at what changed. If you did not mean to change the public API, change your code back. If you did, run `bun run api`, commit the updated `packages/path2draw/docs/reference/`, say in the pull request what changed in the public API and whether it breaks code that uses it (the check of the release labels lists it too), and add it to `## [Unreleased]` of `packages/path2draw/CHANGELOG.md`.
 
+### What a drawing can contain
+
+Code that receives drawings lists by hand what it knows, and a new optional field breaks no type of it ([Receiving drawings in your own code](packages/path2draw/docs/receiving-drawings.md)). `packages/path2draw/src/core/validate.contract.test.ts` holds the lists: the fields of `ShapeData`, `PathStyle`, `ShapeText` and `ShapeImage`, and the elements and attributes `toSVG` writes.
+
+A pull request that changes these lists:
+
+- adds to `## [Unreleased]` of `packages/path2draw/CHANGELOG.md`, under `### Drawings can contain more`: (a) the new fields and the new elements and attributes of the SVG, (b) the option of the drawing app that stops the screen from making them;
+- updates the tables of `packages/path2draw/docs/receiving-drawings.md`, with the version they come in;
+- when it lets the screen make a new kind of thing, adds in the same version an option that stops only that (as `insertImage: false` does for images).
+
 ## Release labels
 
 The labels `new-feature` and `breaking-change` of a pull request are set by a check, Release labels (`.github/workflows/release-labels.yml`), so that at release time the maintainer sees what came in since the latest version. **Authors do not add or remove them**: on each push the check sets them to what it finds, and takes off one that was added by hand. They do not set the version, and only the summary of a release reads them: a release is a patch unless the maintainer asks for a minor or a major ([Releasing](#releasing)).
