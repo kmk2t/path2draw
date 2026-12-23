@@ -1,6 +1,6 @@
 import { eraserTool } from "path2draw";
 import { describe, expect, it } from "vitest";
-import { board, isBlack, isWhite } from "../../testing/eraser-board.ts";
+import { board, isBlack, isWhite, linesNearTheLimit } from "../../testing/eraser-board.ts";
 import {
   $,
   button,
@@ -202,11 +202,7 @@ describe("eraserTool", () => {
 describe("eraserTool speed", () => {
   it("even when tracing 2000 shapes (a drawing near the limit), a typical move fits in a 16ms frame", () => {
     const b = board(eraserTool({ radius: 4 }));
-    for (let i = 0; i < 2000; i++) {
-      const x = (i % 50) * 8;
-      const y = Math.floor(i / 50) * 8;
-      b.line(`M${x} ${y}L${x + 6} ${y + 3}L${x + 2} ${y + 7}`, { lineWidth: 2 });
-    }
+    b.lines(linesNearTheLimit(), { lineWidth: 2 });
     const WARM_UP = 10;
     const MOVES = 100;
     const { median, p95, report } = bestOfRounds("shapes", 3, MOVE_LIMITS, () => {

@@ -310,16 +310,24 @@ describe("openDrawingAppDialog", () => {
     });
     afterEach(() => localStorage.removeItem(KEY));
 
-    async function drawAndWaitForSave(options: DrawingAppDialogOptions = {}) {
+    function saveWithoutTheDelay() {
+      const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+      hidden.mockRestore();
+    }
+
+    async function drawAndSave(options: DrawingAppDialogOptions = {}, save = saveWithoutTheDelay) {
       const opened = await open({ storageKey: KEY, ...options });
       const saved = localStorage.getItem(KEY);
       drawLine(opened.canvas);
+      save();
       await eventually(() => expect(localStorage.getItem(KEY)).not.toBe(saved));
       return opened;
     }
 
     it("puts the saved drawing back on Cancel", async () => {
-      const { result, cancel } = await drawAndWaitForSave();
+      const saveAfterTheDelay = () => {};
+      const { result, cancel } = await drawAndSave({}, saveAfterTheDelay);
       cancel.click();
       expect(await result).toBeNull();
       expect(localStorage.getItem(KEY)).toBe(before);
@@ -327,7 +335,7 @@ describe("openDrawingAppDialog", () => {
 
     it("removes the key on Cancel when there was nothing saved", async () => {
       localStorage.removeItem(KEY);
-      const { result, cancel } = await drawAndWaitForSave();
+      const { result, cancel } = await drawAndSave();
       cancel.click();
       await result;
       expect(localStorage.getItem(KEY)).toBeNull();
@@ -335,14 +343,14 @@ describe("openDrawingAppDialog", () => {
 
     it("puts the saved drawing back, not data, when both are given", async () => {
       const data: DrawingData = { ...JSON.parse(before), shapes: {} };
-      const { result, cancel } = await drawAndWaitForSave({ data });
+      const { result, cancel } = await drawAndSave({ data });
       cancel.click();
       await result;
       expect(localStorage.getItem(KEY)).toBe(before);
     });
 
     it("puts the saved drawing back on Escape", async () => {
-      const { result } = await drawAndWaitForSave();
+      const { result } = await drawAndSave();
       await userEvent.keyboard("{Escape}");
       expect(await result).toBeNull();
       expect(localStorage.getItem(KEY)).toBe(before);
@@ -350,14 +358,14 @@ describe("openDrawingAppDialog", () => {
 
     it("puts the saved drawing back when the signal aborts", async () => {
       const controller = new AbortController();
-      const { result } = await drawAndWaitForSave({ signal: controller.signal });
+      const { result } = await drawAndSave({ signal: controller.signal });
       controller.abort();
       expect(await result).toBeNull();
       expect(localStorage.getItem(KEY)).toBe(before);
     });
 
     it("keeps the drawing of Done", async () => {
-      const { result, done } = await drawAndWaitForSave();
+      const { result, done } = await drawAndSave();
       done.click();
       const data = (await result)?.data;
       expect(localStorage.getItem(KEY)).toBe(JSON.stringify(data));
@@ -393,7 +401,7 @@ describe("openDrawingAppDialog", () => {
         ["a drawing that cannot be read", UNREADABLE_SAVES[0][1]],
         ["nothing: it removes the key", null],
       ])("keeps what it saved on Cancel: %s", async (_, text) => {
-        const { result, canvas, cancel } = await drawAndWaitForSave();
+        const { result, canvas, cancel } = await drawAndSave();
         saveInAnotherTab(KEY, text);
         drawLine(canvas);
         window.dispatchEvent(new Event("pagehide"));
@@ -406,7 +414,7 @@ describe("openDrawingAppDialog", () => {
         ["what it saved while the page was in the back/forward cache", THEIRS],
         ["the drawing from before when it saved nothing in that time", undefined],
       ])("puts back on Cancel %s", async (_, theirs) => {
-        const { result, canvas, cancel } = await drawAndWaitForSave();
+        const { result, canvas, cancel } = await drawAndSave();
         drawLine(canvas);
         window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
         if (theirs) localStorage.setItem(KEY, theirs);
@@ -417,7 +425,7 @@ describe("openDrawingAppDialog", () => {
       });
 
       it("gives both on Done", async () => {
-        const { result, canvas, done } = await drawAndWaitForSave();
+        const { result, canvas, done } = await drawAndSave();
         saveInAnotherTab(KEY, THEIRS);
         drawLine(canvas);
         done.click();
@@ -428,7 +436,7 @@ describe("openDrawingAppDialog", () => {
     });
 
     it("resolves with null when the saved drawing cannot be put back", async () => {
-      const { result, cancel } = await drawAndWaitForSave();
+      const { result, cancel } = await drawAndSave();
       const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
         throw new DOMException("full", "QuotaExceededError");
       });
