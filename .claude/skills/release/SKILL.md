@@ -1,6 +1,6 @@
 ---
 name: release
-description: Release path2draw for the maintainer. Lists what came in since the latest tag (the pull requests by the labels new-feature and breaking-change that CI set, and what changed for users between the tag and main), explains it, releases a patch unless the maintainer asked for a minor or a major, names that version in CHANGELOG.md, runs the Release workflow with that bump and checks the tag, npm and the GitHub Release. Use when asked to release, publish a new version, or "what would the next release ship?".
+description: Release path2draw for the maintainer. Lists what came in since the latest tag (the pull requests by the labels new-feature and breaking-change that CI set, and what changed for users between the tag and main), explains it, releases a patch unless the maintainer asked for a minor or a major, names that version in CHANGELOG.md, runs the Release workflow with that bump and checks the tag, npm, the GitHub Release and the demo deployment. Use when asked to release, publish a new version, or "what would the next release ship?".
 allowed-tools: Bash, Read, Edit, AskUserQuestion
 ---
 
@@ -70,10 +70,12 @@ Do not pass `dry_run` (a dry run runs the full CI only to show the tag; step 1 s
 
 1. Find the run (it may take a few seconds to show) and wait for it:
    `gh run list --workflow release.yml --limit 1 --json databaseId,url,status,createdAt`, then `gh run watch <id> --interval 60 --exit-status`. It runs the full CI before it makes the tag, so it takes a while.
-2. Release starts Publish on the new tag. Wait for that run the same way (`--workflow publish.yml`).
-3. Check what it made: `gh release view vX.Y.Z` (the tarball `path2draw-X.Y.Z.tgz` is attached, the description is the section of CHANGELOG.md), `npm view path2draw version --prefer-online` (`X.Y.Z`; right after the publish it may still say the version before, and `https://registry.npmjs.org/path2draw/X.Y.Z` shows the new one), and the install check at the end of [Releasing](../../../CONTRIBUTING.md#releasing).
+2. Release starts Publish on the new tag, then Pages on `main`. Wait for both runs the same way (`--workflow publish.yml --branch vX.Y.Z` and `--workflow pages.yml --branch main`). Pages can deploy while Publish is still running.
+3. Check what Publish made: `gh release view vX.Y.Z` (the tarball `path2draw-X.Y.Z.tgz` is attached, the description is the section of CHANGELOG.md), `npm view path2draw version --prefer-online` (`X.Y.Z`; right after the publish it may still say the version before, and `https://registry.npmjs.org/path2draw/X.Y.Z` shows the new one), and the install check at the end of [Releasing](../../../CONTRIBUTING.md#releasing).
 
-If a run fails, read the log first (`gh run view <id> --log-failed`). Release that fails makes nothing: fix the cause and run step 5 again with the same bump.
+If a run fails, read the log first (`gh run view <id> --log-failed`). If Release fails before it creates the tag, fix the cause and run step 5 again with the same bump. If it fails to start Publish after tagging, start Publish on that tag as described below.
+
+If Release reports a Pages dispatch failure, the tag and Publish run are already in place. Continue checking Publish and start Pages separately with `gh workflow run pages.yml --ref main`. The same command can retry a failed Pages deployment after the cause is fixed.
 
 **When Release fails a second time in a row, stop fixing one test at a time**, also when it is another test each time:
 
@@ -85,4 +87,4 @@ A failure from a dependency that Dependabot merged (its pull request runs no bro
 
 ## 7. Report
 
-In one message: the version and the Release (`https://github.com/kmk2t/path2draw/releases/tag/vX.Y.Z`), what it ships by label (counts and the main pull requests, with URLs), the URLs of the Release and Publish runs, and the version on npm.
+In one message: the version and the Release (`https://github.com/kmk2t/path2draw/releases/tag/vX.Y.Z`), what it ships by label (counts and the main pull requests, with URLs), the URLs of the Release, Publish and Pages runs, the demo deployment result, and the version on npm.
