@@ -148,12 +148,60 @@ function photographed(drawn: HTMLCanvasElement, onlyColor?: string): HTMLCanvasE
   ctx.drawImage(shadow, 0, 0, WIDTH, HEIGHT);
   ctx.globalCompositeOperation = "source-over";
 
+  addGrain(ctx, random);
+  return canvas;
+}
+
+function addGrain(ctx: Ctx, random: () => number): void {
   const image = ctx.getImageData(0, 0, WIDTH, HEIGHT);
   for (let i = 0; i < image.data.length; i += 4) {
     const grain = (random() + random() + random() - 1.5) * 12;
     for (let c = i; c < i + 3; c++) image.data[c]! += grain + (random() - 0.5) * 6;
   }
   ctx.putImageData(image, 0, 0);
+}
+
+export function photoOfFruit(): HTMLCanvasElement {
+  const [canvas, ctx] = newCanvas(WIDTH, HEIGHT);
+  const shade = (gradient: CanvasGradient, colors: readonly string[]) => {
+    colors.forEach((color, n) => {
+      gradient.addColorStop(n / (colors.length - 1), color);
+    });
+    return gradient;
+  };
+  ctx.fillStyle = shade(ctx.createLinearGradient(0, 0, WIDTH, 900), ["#8fb8c9", "#3f6f86"]);
+  ctx.fillRect(0, 0, WIDTH, 900);
+  ctx.fillStyle = shade(ctx.createLinearGradient(0, 900, 0, HEIGHT), ["#8a5a3a", "#d9a878"]);
+  ctx.fillRect(0, 900, WIDTH, HEIGHT - 900);
+  for (const [x, y, r, colors] of [
+    [560, 860, 330, ["#ffd9c2", "#e2402c", "#a81a1c", "#4d0d14"]],
+    [1420, 900, 280, ["#fff0b8", "#f5a623", "#cf6a12", "#6b2f0a"]],
+    [1010, 1060, 230, ["#eef7b0", "#93c13c", "#4f8425", "#1f3f12"]],
+  ] as const) {
+    ctx.fillStyle = shade(
+      ctx.createRadialGradient(x + r * 0.2, y + r, 0, x + r * 0.2, y + r, r * 1.2),
+      ["#2a1508d0", "#2a150800"],
+    );
+    ctx.save();
+    ctx.translate(0, (y + r) * 0.7);
+    ctx.scale(1, 0.3);
+    ctx.fillRect(x - r * 2, y - r, r * 4, r * 4);
+    ctx.restore();
+    ctx.fillStyle = shade(
+      ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r * 1.05),
+      colors,
+    );
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+  ctx.lineCap = "round";
+  ctx.lineWidth = 26;
+  ctx.strokeStyle = "#3b2414";
+  ctx.stroke(new Path2D("M560 560C560 480 590 420 640 380"));
+  ctx.fillStyle = shade(ctx.createLinearGradient(640, 380, 900, 480), ["#9ccc4a", "#2f6420"]);
+  ctx.fill(new Path2D("M590 480C660 360 800 340 920 420C840 520 700 540 590 480Z"));
+  addGrain(ctx, seededRandom(75));
   return canvas;
 }
 

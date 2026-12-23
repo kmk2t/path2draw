@@ -207,6 +207,24 @@ describe("a few colors", () => {
     expect(shapes).toHaveLength(1);
   });
 
+  it.each(["areas", "lines"] as const)(
+    "gives all that one pen drew the same color on paper with uneven light (%s)",
+    async (method) => {
+      const pens = [RED, BLUE, GREEN];
+      const paper = picture(600, 400, (x, y) => {
+        const light = 1 - (x + y) / 1800;
+        const row = Math.floor(y / 40);
+        const isInk = x % 100 >= 20 && y % 40 >= 15 && y % 40 < 24 && row < 9;
+        const own = isInk ? (pens[row % pens.length] as Rgb) : [235, 232, 225];
+        return own.map((v) => Math.round(v * light)) as unknown as Rgb;
+      });
+      const shapes = await traceImage(asImage(paper), { method, colors: 4 });
+      expect(shapes.length).toBeGreaterThan(40);
+      const colors = shapes.map(({ style }) => style?.fillStyle ?? style?.strokeStyle);
+      expect(new Set(colors).size).toBe(pens.length);
+    },
+  );
+
   it("makes one color of a pen under a light that changes", async () => {
     const [bright, dim] = [inBox(20, 40, 190, 60), inBox(210, 40, 380, 60)];
     const paper = picture(400, 100, (x, y) => {

@@ -1,11 +1,12 @@
 import { draw, moveTool, penTool } from "path2draw";
-import { traceImage } from "path2draw/trace";
-import { coloredLogo, logo, photoOfColoredPens, photoOfPaper } from "./samples.ts";
+import { type TraceImageOptions, traceImage } from "path2draw/trace";
+import { coloredLogo, logo, photoOfColoredPens, photoOfFruit, photoOfPaper } from "./samples.ts";
 
 const button = (id: string) => document.querySelector<HTMLButtonElement>(`#${id}`)!;
 const source = document.querySelector<HTMLCanvasElement>("#source")!;
 const file = document.querySelector<HTMLInputElement>("#file")!;
 const colors = document.querySelector<HTMLSelectElement>("#colors")!;
+const method = document.querySelector<HTMLSelectElement>("#method")!;
 const status = document.querySelector<HTMLElement>("#status")!;
 
 const WIDTH = 800;
@@ -43,7 +44,11 @@ async function trace(picture: HTMLCanvasElement | ImageBitmap) {
   status.textContent = "Tracing…";
   const started = performance.now();
   try {
-    const shapes = await traceImage(picture, { colors: Number(colors.value), signal });
+    const shapes = await traceImage(picture, {
+      method: method.value as TraceImageOptions["method"],
+      colors: Number(colors.value),
+      signal,
+    });
     const ms = Math.round(performance.now() - started);
 
     const transform = fitInDrawing(picture);
@@ -60,20 +65,24 @@ async function trace(picture: HTMLCanvasElement | ImageBitmap) {
   }
 }
 
-for (const [id, sample, itsColors] of [
-  ["photo", photoOfPaper, 2],
-  ["logo", logo, 2],
-  ["colored-logo", coloredLogo, 8],
-  ["pens", photoOfColoredPens, 8],
+for (const [id, sample, itsColors, itsMethod] of [
+  ["photo", photoOfPaper, 2, "areas"],
+  ["logo", logo, 2, "areas"],
+  ["colored-logo", coloredLogo, 8, "areas"],
+  ["pens", photoOfColoredPens, 8, "areas"],
+  ["fruit", photoOfFruit, 8, "photo"],
 ] as const) {
   button(id).addEventListener("click", () => {
     colors.value = String(itsColors);
+    method.value = itsMethod;
     void trace(sample());
   });
 }
-colors.addEventListener("change", () => {
-  if (shown) void trace(shown);
-});
+for (const select of [colors, method]) {
+  select.addEventListener("change", () => {
+    if (shown) void trace(shown);
+  });
+}
 file.addEventListener("change", async () => {
   const [chosen] = file.files ?? [];
   file.value = "";

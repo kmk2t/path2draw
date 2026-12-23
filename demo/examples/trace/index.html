@@ -7,7 +7,7 @@
     <title>Trace a picture · path2draw examples</title>
     <meta
       name="description"
-      content="Turn a photo of a drawing on paper, or a logo of a few colors, into shapes with traceImage of path2draw/trace."
+      content="Turn a photo of a drawing on paper, a logo of a few colors, or any photo into shapes with traceImage of path2draw/trace."
     />
     <link
       rel="icon"
@@ -79,8 +79,8 @@
         <a class="back" href="../">← Examples</a>
         <h1>Trace a picture</h1>
         <p class="lead">
-          <code>traceImage</code> turns a drawing on paper, taken with a phone, or a logo of a few colors into
-          shapes.
+          <code>traceImage</code> turns a drawing on paper, taken with a phone, a logo of a few colors, or any
+          photo into shapes: filled areas, or lines whose width you can change.
           They are one group: press it to move, resize or copy the whole picture.
         </p>
         <p class="meta">
@@ -94,6 +94,14 @@
           <button class="button" type="button" id="logo">Logo</button>
           <button class="button" type="button" id="pens">Colored pens</button>
           <button class="button" type="button" id="colored-logo">Colored logo</button>
+          <button class="button" type="button" id="fruit">Fruit</button>
+          <label class="pick">Method
+            <select id="method">
+              <option value="areas">Areas</option>
+              <option value="lines">Lines</option>
+              <option value="photo">Photo</option>
+            </select>
+          </label>
           <label class="pick">Colors
             <select id="colors">
               <option value="2">Black and white</option>

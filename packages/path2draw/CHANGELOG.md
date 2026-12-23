@@ -6,6 +6,15 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: tracing a drawing into lines, and a photo
+
+- `path2draw/trace`: `traceImage(image, { method })` takes `"areas"` (as before, and the default), `"lines"` (thin lines become strokes, whose width and points you can change) and `"photo"` (all of the picture, in 8 colors unless `colors` says otherwise).
+
+### Changed: one value for each color of a traced image
+
+- `path2draw/trace`: all areas of one color that `traceImage` gives have the same color value. Before, each had the average of its own pixels, so the areas of one pen differed a little.
+- No shape has a path longer than 60,000 characters: a very detailed one is traced more coarsely.
+
 ## [0.0.16] - 2026-12-23
 
 ### Added: a handle that rotates the selected shapes
