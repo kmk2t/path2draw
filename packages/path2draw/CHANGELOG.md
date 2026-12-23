@@ -8,9 +8,9 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ### Trace a picture into shapes
 
-- `path2draw/trace` is a new entry. `traceImage(image)` turns a drawing on paper, taken with a phone or scanned, or a black and white logo into filled shapes: `drawing.select(drawing.update(await traceImage(image)))`. Shadows, uneven light and specks give no shape.
+- `path2draw/trace` is a new entry. `traceImage(image)` turns a drawing on paper, taken with a phone or scanned, or a logo into filled shapes: `drawing.select(drawing.update(await traceImage(image)))`. Shadows, uneven light and specks give no shape.
 - The shapes of a picture are one group, so they move, resize and are removed as one. Copy the picture with `drawing.duplicate(ids)`, and take it apart with `drawing.ungroup(ids)`.
-- At most 500 shapes come back; the smallest areas share one when there are more. `detail` says how fine the result is, and `signal` stops it. More than one color of ink is not supported yet: `colors` can only be 2.
+- At most 500 shapes come back; the smallest areas share one when there are more. `detail` says how fine the result is, and `signal` stops it. It traces black and white by default; `colors` (3 to 16) traces drawings in colored pens, logos and flat illustrations, each shape in its own color, with no seams where two colors meet.
 
 ### A new look for the drawing app
 

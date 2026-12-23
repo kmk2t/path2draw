@@ -1,8 +1,8 @@
-import { relativePathData, type Writable } from "../core/bezier.ts";
 import { newShapeId } from "../core/id.ts";
 import type { ShapeDraft, TraceImageOptions } from "../publicInterface.ts";
 import { type Areas, findAreas } from "./areas.ts";
-import { outlineCommands } from "./curves.ts";
+import { hexOf, traceColors } from "./colors.ts";
+import { pathOfOutlines } from "./curves.ts";
 import { findInk, type Ink, type Pause, type Pixels } from "./ink.ts";
 import { findOutlines } from "./outline.ts";
 import { readPixels } from "./pixels.ts";
@@ -10,6 +10,7 @@ import { readPixels } from "./pixels.ts";
 export const MOST_SHAPES_DRAGGED_AT_30_FPS = 500;
 
 const DEFAULT_DETAIL = 0.5;
+const MOST_COLORS = 16;
 
 function pauses(signal: AbortSignal | undefined): Pause {
   const WORK_MS = 12;
@@ -40,18 +41,7 @@ function inkColor({ data }: Pixels, { level, threshold }: Ink, { label }: Areas)
     for (let c = 0; c < 3; c++) (sums[from + c] as number) += data[at * 4 + c] as number;
     (sums[from + 3] as number)++;
   }
-  const [r, g, b, count] = (sums[3] ? sums.slice(0, 4) : sums.slice(4)) as [
-    number,
-    number,
-    number,
-    number,
-  ];
-  const hex = [r, g, b].map((v) =>
-    Math.round(v / count)
-      .toString(16)
-      .padStart(2, "0"),
-  );
-  return `#${hex.join("")}`;
+  return hexOf((sums[3] ? sums.slice(0, 4) : sums.slice(4)) as [number, number, number, number]);
 }
 
 function smallestOf(pixels: readonly number[]): ReadonlySet<number> {
@@ -68,8 +58,7 @@ async function tracePixels(
   pause: Pause,
 ): Promise<ShapeDraft[]> {
   const { width, height } = pixels;
-  const smallest = 2 ** (4 * (1 - detail));
-  const tolerance = 1.5 * 0.1 ** detail;
+  const { smallest, tolerance } = finenessOf(detail);
   const ink = await findInk(pixels, pause);
   if (!ink) return [];
   const areas = await findAreas(ink, width, height, smallest, pause);
@@ -81,39 +70,56 @@ async function tracePixels(
   let shared = "";
   for (const [n, ofArea] of outlines.entries()) {
     if (!n) continue;
-    const commands: Writable[] = [];
-    for (const outline of ofArea) {
-      for (const [type, ...at] of outlineCommands(outline, tolerance)) {
-        commands.push([type, ...at.map((v) => v * scale)] as unknown as Writable);
-      }
-      await pause();
-    }
-    const d = relativePathData(commands);
+    const d = await pathOfOutlines(ofArea, tolerance, scale, pause);
     if (sharing.has(n)) shared += d;
     else paths.push(d);
   }
   if (shared) paths.push(shared);
-  const groups = paths.length > 1 ? { groups: [newShapeId()] } : {};
-  return paths.map((d) => ({ d, style: { fillStyle }, ...groups }));
+  return inOneGroup(paths.map((d) => ({ d, style: { fillStyle } })));
 }
 
-function checked(options: TraceImageOptions): { detail: number; signal: AbortSignal | undefined } {
+const finenessOf = (detail: number) => ({
+  smallest: 2 ** (4 * (1 - detail)),
+  tolerance: 1.5 * 0.1 ** detail,
+});
+
+function inOneGroup(shapes: ShapeDraft[]): ShapeDraft[] {
+  if (shapes.length < 2) return shapes;
+  const groups = [newShapeId()];
+  return shapes.map((shape) => ({ ...shape, groups }));
+}
+
+function checked(options: TraceImageOptions) {
   const { colors = 2, detail = DEFAULT_DETAIL, signal } = options;
-  if (colors !== 2) {
-    throw new RangeError(`traceImage: colors must be 2 (black and white), not ${colors}`);
+  if (!(Number.isInteger(colors) && colors >= 2 && colors <= MOST_COLORS)) {
+    throw new RangeError(
+      `traceImage: colors must be a whole number from 2 to ${MOST_COLORS}, not ${colors}`,
+    );
   }
   if (!(detail >= 0 && detail <= 1)) {
     throw new RangeError(`traceImage: detail must be from 0 to 1, not ${detail}`);
   }
-  return { detail, signal };
+  return { colors, detail, signal };
 }
 
 export async function traceImage(
   image: CanvasImageSource,
   options: TraceImageOptions = {},
 ): Promise<ShapeDraft[]> {
-  const { detail, signal } = checked(options);
+  const { colors, detail, signal } = checked(options);
   signal?.throwIfAborted();
   const { pixels, scale } = readPixels(image);
-  return tracePixels(pixels, scale, detail, pauses(signal));
+  const pause = pauses(signal);
+  if (colors === 2) return tracePixels(pixels, scale, detail, pause);
+  const { smallest, tolerance } = finenessOf(detail);
+  return inOneGroup(
+    await traceColors(pixels, {
+      scale,
+      colors,
+      smallest,
+      tolerance,
+      mostShapes: MOST_SHAPES_DRAGGED_AT_30_FPS,
+      pause,
+    }),
+  );
 }

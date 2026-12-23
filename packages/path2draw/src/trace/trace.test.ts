@@ -114,12 +114,16 @@ describe("the options", () => {
     await expect(tracing).rejects.toMatchObject({ name: "AbortError" });
   });
 
-  it.each([{ colors: 3 }, { detail: -0.1 }, { detail: 2 }, { detail: Number.NaN }])(
-    "refuses %o",
-    async (options) => {
-      await expect(trace(twoSquares(), options)).rejects.toThrow(RangeError);
-    },
-  );
+  it.each([
+    { colors: 1 },
+    { colors: 17 },
+    { colors: 2.5 },
+    { detail: -0.1 },
+    { detail: 2 },
+    { detail: Number.NaN },
+  ])("refuses %o", async (options) => {
+    await expect(trace(twoSquares(), options)).rejects.toThrow(RangeError);
+  });
 
   it("refuses what is not a picture that has loaded", async () => {
     await expect(traceImage(null as never)).rejects.toThrow(TypeError);

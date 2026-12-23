@@ -7,7 +7,7 @@
     <title>Trace a picture · path2draw examples</title>
     <meta
       name="description"
-      content="Turn a photo of a drawing on paper, or a black and white logo, into shapes with traceImage of path2draw/trace."
+      content="Turn a photo of a drawing on paper, or a logo of a few colors, into shapes with traceImage of path2draw/trace."
     />
     <link
       rel="icon"
@@ -34,6 +34,11 @@
       .pick:focus-within {
         outline: 2px solid var(--accent);
         outline-offset: 2px;
+      }
+      .pick select {
+        min-height: 32px;
+        margin-left: 8px;
+        font: inherit;
       }
       .pick input {
         position: absolute;
@@ -74,7 +79,8 @@
         <a class="back" href="../">← Examples</a>
         <h1>Trace a picture</h1>
         <p class="lead">
-          <code>traceImage</code> turns a drawing on paper, taken with a phone, or a black and white logo into shapes.
+          <code>traceImage</code> turns a drawing on paper, taken with a phone, or a logo of a few colors into
+          shapes.
           They are one group: press it to move, resize or copy the whole picture.
         </p>
         <p class="meta">
@@ -86,6 +92,16 @@
         <div class="toolbar">
           <button class="button" type="button" id="photo">Photo of paper</button>
           <button class="button" type="button" id="logo">Logo</button>
+          <button class="button" type="button" id="pens">Colored pens</button>
+          <button class="button" type="button" id="colored-logo">Colored logo</button>
+          <label class="pick">Colors
+            <select id="colors">
+              <option value="2">Black and white</option>
+              <option value="4">4</option>
+              <option value="8">8</option>
+              <option value="16">16</option>
+            </select>
+          </label>
           <label class="pick">Your picture…<input type="file" id="file" accept="image/*" /></label>
         </div>
         <div class="toolbar">

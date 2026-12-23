@@ -1,10 +1,11 @@
 import { draw, moveTool, penTool } from "path2draw";
 import { traceImage } from "path2draw/trace";
-import { logo, photoOfPaper } from "./samples.ts";
+import { coloredLogo, logo, photoOfColoredPens, photoOfPaper } from "./samples.ts";
 
 const button = (id: string) => document.querySelector<HTMLButtonElement>(`#${id}`)!;
 const source = document.querySelector<HTMLCanvasElement>("#source")!;
 const file = document.querySelector<HTMLInputElement>("#file")!;
+const colors = document.querySelector<HTMLSelectElement>("#colors")!;
 const status = document.querySelector<HTMLElement>("#status")!;
 
 const WIDTH = 800;
@@ -31,16 +32,18 @@ function fitInDrawing({ width, height }: { width: number; height: number }) {
 }
 
 let tracing: AbortController | undefined;
+let shown: HTMLCanvasElement | ImageBitmap | undefined;
 
 async function trace(picture: HTMLCanvasElement | ImageBitmap) {
   tracing?.abort();
   tracing = new AbortController();
   const { signal } = tracing;
+  shown = picture;
   show(picture);
   status.textContent = "Tracing…";
   const started = performance.now();
   try {
-    const shapes = await traceImage(picture, { signal });
+    const shapes = await traceImage(picture, { colors: Number(colors.value), signal });
     const ms = Math.round(performance.now() - started);
 
     const transform = fitInDrawing(picture);
@@ -57,8 +60,20 @@ async function trace(picture: HTMLCanvasElement | ImageBitmap) {
   }
 }
 
-button("photo").addEventListener("click", () => void trace(photoOfPaper()));
-button("logo").addEventListener("click", () => void trace(logo()));
+for (const [id, sample, itsColors] of [
+  ["photo", photoOfPaper, 2],
+  ["logo", logo, 2],
+  ["colored-logo", coloredLogo, 8],
+  ["pens", photoOfColoredPens, 8],
+] as const) {
+  button(id).addEventListener("click", () => {
+    colors.value = String(itsColors);
+    void trace(sample());
+  });
+}
+colors.addEventListener("change", () => {
+  if (shown) void trace(shown);
+});
 file.addEventListener("change", async () => {
   const [chosen] = file.files ?? [];
   file.value = "";
