@@ -45,6 +45,12 @@ export interface DrawingInternals {
   destroyed?(): boolean;
   onPaint(painter: Painter): () => void;
   imageSource?(image: ShapeImage): CanvasImageSource | undefined;
+  insetStart?(inset: Inset): void;
+}
+
+export interface Inset {
+  readonly x: number;
+  readonly y: number;
 }
 
 /** The internals of each drawing `draw` made, and of the drawing `path2draw/ui` stands in with. */
@@ -101,6 +107,10 @@ export function onFreeze(drawing: Drawing, listener: () => void): () => void {
 
 export function imageSource(drawing: Drawing, image: ShapeImage): CanvasImageSource | undefined {
   return internals.get(drawing)?.imageSource?.(image);
+}
+
+export function insetStart(drawing: Drawing, inset: Inset): void {
+  internals.get(drawing)?.insetStart?.(inset);
 }
 
 export function isDestroyed(drawing: Drawing): boolean {

@@ -133,7 +133,7 @@ describe("the tools of the app", () => {
   });
 
   it("is a row under a wide canvas, and keeps the names of the tools for screen readers", async () => {
-    const { root } = inApp({}, 1000, 640);
+    const { root } = inApp({ width: 800, height: 600 }, 1000, 640);
     await frames();
     const pen = face(root, "pen").getBoundingClientRect();
     const line = face(root, "line").getBoundingClientRect();

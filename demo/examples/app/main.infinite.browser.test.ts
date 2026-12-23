@@ -26,6 +26,12 @@ function rgbAt({ canvas }: Mounted, x: number, y: number): Rgb {
   return [data[0] ?? 0, data[1] ?? 0, data[2] ?? 0];
 }
 
+const rgbOf = (mounted: Mounted, x: number, y: number): Rgb => {
+  const { x: left, y: top } = topLeft(mounted);
+  const { zoom } = mounted.app.drawing.view;
+  return rgbAt(mounted, (x - left) * zoom, (y - top) * zoom);
+};
+
 const isWhite = ([r, g, b]: Rgb) => r > 250 && g > 250 && b > 250;
 
 const viewBoxOf = (svg: string): [number, number, number, number] => {
@@ -73,6 +79,14 @@ const bottomRight = ({ app, canvas }: Mounted) => {
   return app.drawing.pointOf({ clientX: box.right, clientY: box.bottom });
 };
 
+const boxOf = ({ part }: Mounted, selector: string) => part(selector)!.getBoundingClientRect();
+
+function clearOf(mounted: Mounted): DOMRect {
+  const { left, width } = boxOf(mounted, ".p2d-app-frame");
+  const top = boxOf(mounted, ".p2d-app-top").bottom;
+  return new DOMRect(left, top, width, boxOf(mounted, ".p2d-app-controls").top - 8 - top);
+}
+
 describe("an app without a size is an infinite canvas", () => {
   it("has no size, dots behind the drawing and no scroll bars", async () => {
     const mounted = setup({}, 1000, 600);
@@ -89,30 +103,29 @@ describe("an app without a size is an infinite canvas", () => {
       stage.getBoundingClientRect().width,
       1,
     );
-    expect(isWhite(rgbAt(mounted, 96, 96))).toBe(false);
-    expect(isWhite(rgbAt(mounted, 48, 48))).toBe(false);
-    expect(isWhite(rgbAt(mounted, 60, 60))).toBe(true);
-    expect(isWhite(rgbAt(mounted, 100, 100))).toBe(true);
+    expect(isWhite(rgbOf(mounted, 96, 96))).toBe(false);
+    expect(isWhite(rgbOf(mounted, 48, 48))).toBe(false);
+    expect(isWhite(rgbOf(mounted, 60, 60))).toBe(true);
+    expect(isWhite(rgbOf(mounted, 100, 100))).toBe(true);
   });
 
   it("moves the dots with the drawing and spaces them again as the zoom changes", async () => {
     const mounted = setup({}, 1000, 600);
     await frames();
     const { app } = mounted;
+    const top = -topLeft(mounted).y;
     app.drawing.changeCanvas({ scrollBy: { x: 12, y: 0 } });
     await frames();
-    expect(isWhite(rgbAt(mounted, 24 - 12, 24))).toBe(false);
-    expect(isWhite(rgbAt(mounted, 24, 24))).toBe(true);
+    expect(isWhite(rgbAt(mounted, 24 - 12, top + 24))).toBe(false);
+    expect(isWhite(rgbAt(mounted, 24, top + 24))).toBe(true);
     app.drawing.changeCanvas({ reset: true, zoom: 2 });
     await frames();
     const { x, y } = topLeft(mounted);
     const dotX = Math.ceil((x + 6) / 12) * 12;
     const dotY = Math.ceil((y + 6) / 12) * 12;
-    const onScreen = (unitX: number, unitY: number) =>
-      rgbAt(mounted, (unitX - x) * 2, (unitY - y) * 2);
-    expect(isWhite(onScreen(dotX, dotY))).toBe(false);
-    expect(isWhite(onScreen(dotX + 12, dotY + 12))).toBe(false);
-    expect(isWhite(onScreen(dotX + 6, dotY + 6))).toBe(true);
+    expect(isWhite(rgbOf(mounted, dotX, dotY))).toBe(false);
+    expect(isWhite(rgbOf(mounted, dotX + 12, dotY + 12))).toBe(false);
+    expect(isWhite(rgbOf(mounted, dotX + 6, dotY + 6))).toBe(true);
   });
 
   it("keeps the dots out of the SVG and the PNG", async () => {
@@ -198,13 +211,14 @@ describe("an app without a size is an infinite canvas", () => {
   it("goes back to the start when the fit button is pressed with nothing drawn", async () => {
     const mounted = setup({}, 1000, 600);
     await frames();
+    const start = topLeft(mounted);
     await goTo(mounted, 4000, 4000);
     mounted.app.drawing.changeCanvas({ zoom: 0.5 });
     mounted.button("Show everything")!.click();
     await frames();
     expect(mounted.app.drawing.view.zoom).toBe(1);
-    expect(topLeft(mounted).x).toBeCloseTo(0, 3);
-    expect(topLeft(mounted).y).toBeCloseTo(0, 3);
+    expect(topLeft(mounted).x).toBeCloseTo(start.x, 3);
+    expect(topLeft(mounted).y).toBeCloseTo(start.y, 3);
   });
 
   it("downloads the size of what is drawn: the SVG, and the PNG at twice the pixels", async () => {
@@ -231,9 +245,9 @@ describe("an app without a size is an infinite canvas", () => {
   it("scrolls up and down with PageUp and PageDown and goes back to the start with Home", async () => {
     const mounted = setup({}, 1000, 600);
     await frames();
-    const { root, canvas, app } = mounted;
+    const { root, app } = mounted;
     root.focus();
-    const height = canvas.getBoundingClientRect().height;
+    const { height } = clearOf(mounted);
     const start = topLeft(mounted);
     expect(key(root, { key: "PageDown" }).defaultPrevented).toBe(true);
     await frames();
@@ -252,8 +266,8 @@ describe("an app without a size is an infinite canvas", () => {
     expect(key(root, { key: "Home" }).defaultPrevented).toBe(true);
     await frames();
     expect(app.drawing.view.zoom).toBe(1);
-    expect(topLeft(mounted).x).toBeCloseTo(0, 3);
-    expect(topLeft(mounted).y).toBeCloseTo(0, 3);
+    expect(topLeft(mounted).x).toBeCloseTo(start.x, 3);
+    expect(topLeft(mounted).y).toBeCloseTo(start.y, 3);
   });
 
   it("uses the zoom buttons and the fit button with the keyboard only", async () => {

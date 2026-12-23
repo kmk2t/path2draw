@@ -288,9 +288,11 @@ describe("the options of mountDrawingApp", () => {
     });
 
     it("leaves out the top bar when nothing is in it, and the canvas takes the room", () => {
-      const all = setup({}, 390, 700);
+      const paper = { width: 800, height: 600 };
+      const all = setup(paper, 390, 700);
       const none = setup(
         {
+          ...paper,
           undo: false,
           clear: false,
           zoom: false,

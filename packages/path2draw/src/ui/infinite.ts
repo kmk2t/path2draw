@@ -1,4 +1,5 @@
 import type { Drawing, DrawingData } from "../index.ts";
+import type { Edges } from "./clear-room.ts";
 import { drawnBox } from "./drawn.ts";
 
 export const isInfiniteData = (data: DrawingData): boolean =>
@@ -7,32 +8,30 @@ export const isInfiniteData = (data: DrawingData): boolean =>
 export const isInfinite = (drawing: Pick<Drawing, "width">): boolean =>
   !Number.isFinite(drawing.width);
 
-export function fitAll(drawing: Drawing, canvas: HTMLCanvasElement): void {
-  const room = canvas.getBoundingClientRect();
+export function fitAll(drawing: Drawing, canvas: HTMLCanvasElement, room: Edges): void {
+  const width = room.right - room.left;
+  const height = room.bottom - room.top;
   const box = drawnBox(drawing.shapes);
   const nothingIsDrawn = box.x === 0 && box.y === 0 && box.width === 1 && box.height === 1;
-  if (nothingIsDrawn || !(room.width > 0 && room.height > 0)) {
+  if (nothingIsDrawn || !(width > 0 && height > 0)) {
     drawing.changeCanvas({ reset: true });
     return;
   }
-  const now = {
-    from: drawing.pointOf({ clientX: room.left, clientY: room.top }),
-    to: drawing.pointOf({ clientX: room.right, clientY: room.bottom }),
+  const shown = () => {
+    const view = canvas.getBoundingClientRect();
+    const from = drawing.pointOf({ clientX: view.left, clientY: view.top });
+    const to = drawing.pointOf({ clientX: view.right, clientY: view.bottom });
+    return { from, unitsPerPixel: (to.x - from.x) / view.width };
   };
-  const unitsAcrossAtZoomOne = (now.to.x - now.from.x) * drawing.view.zoom;
-  const unitsDownAtZoomOne = (now.to.y - now.from.y) * drawing.view.zoom;
+  const unitsPerPixelAtZoomOne = shown().unitsPerPixel * drawing.view.zoom;
   drawing.changeCanvas({
-    zoom: Math.min(unitsAcrossAtZoomOne / box.width, unitsDownAtZoomOne / box.height),
+    zoom: unitsPerPixelAtZoomOne * Math.min(width / box.width, height / box.height),
   });
-  const from = drawing.pointOf({ clientX: room.left, clientY: room.top });
-  const to = drawing.pointOf({ clientX: room.right, clientY: room.bottom });
-  const unitsPerPixelX = (to.x - from.x) / room.width;
-  const unitsPerPixelY = (to.y - from.y) / room.height;
-  const middleOfTheBox = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const { from, unitsPerPixel } = shown();
   drawing.changeCanvas({
     scrollBy: {
-      x: (middleOfTheBox.x - (from.x + to.x) / 2) / unitsPerPixelX,
-      y: (middleOfTheBox.y - (from.y + to.y) / 2) / unitsPerPixelY,
+      x: (box.x + box.width / 2 - from.x) / unitsPerPixel - (room.left + width / 2),
+      y: (box.y + box.height / 2 - from.y) / unitsPerPixel - (room.top + height / 2),
     },
   });
 }
