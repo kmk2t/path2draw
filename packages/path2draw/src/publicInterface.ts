@@ -3321,7 +3321,11 @@ export interface DrawingTools {
  *   is something to undo or redo, and the color, fill and line width of the next shape.
  * - `path2draw_edit_shapes` adds, changes and removes shapes in one call (up to 100 of each). A
  *   shape to add is SVG path data, a `rect`, an `ellipse`, a `line` or a `polyline`, drawn in the
- *   color, fill and line width of the next shape unless it has a `style`; a shape to change takes
+ *   color, fill and line width of the next shape unless it has a `style`, or a `text`
+ *   (`{ value, x, y, size, family }`, with `x` and `y` the top-left corner of its box): the same
+ *   text shape as {@link textTool} makes, in `style.fillStyle` or the color of the next shape. It
+ *   takes no `strokeStyle`; `value` is at most 1000 characters and not only spaces, `size`
+ *   (default 20) at most 10000, `x` and `y` from -1000000 to 1000000. A shape to change takes
  *   a new form or `style`, `moveBy` or `transform`, a place in the stack (`above`, `below`),
  *   `hidden` and `locked`. A shape to add and a shape to change both take `groups`
  *   ({@link ShapeData.groups}; `[]` takes a shape out of all): an agent that draws a picture with several shapes gives them one group, and the

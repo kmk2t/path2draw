@@ -95,6 +95,23 @@ describe("the page agent", () => {
     expect((await call<State>("path2draw_read_drawing")).shapes).toHaveLength(2);
   });
 
+  it("adds a text with the box of its words, measured with the fonts of the device", async () => {
+    openPage(html);
+    await import("./main.ts?text-visit");
+    await frames();
+
+    const out = await call<Edited>("path2draw_edit_shapes", {
+      add: [{ id: "label", text: { value: "a < b", x: 100, y: 100, size: 40 } }],
+    });
+    expect(out.added).toEqual(["label"]);
+    const bounds = out.shapes[0]?.bounds;
+    expect(bounds).toMatchObject({ x: 100, y: 100, height: 48 });
+    expect(bounds?.width).toBeGreaterThan(40);
+
+    const exported = await call<{ svg: string }>("path2draw_export", { format: "svg" });
+    expect(exported.svg).toContain("a &#60; b");
+  });
+
   it("calls the same tools from the buttons, and follows the person's pen", async () => {
     const canvas = openPage(html) as HTMLCanvasElement;
     await import("./main.ts?second-visit");

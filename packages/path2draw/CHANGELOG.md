@@ -6,6 +6,17 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Convert an image to shapes in the app
+
+- `path2draw/ui`: with `trace: traceImage`, one selected image has a **Convert to shapes** button in the bar beside it. A panel in the place of the tools has a slider for the number of colors and one for the detail, and shows the result in the place of the image. **Convert** replaces the image with the shapes, as one group and one step of Undo; **Cancel** changes nothing. Without `trace`, nothing changes and the app does not load the tracing.
+- `Labels` has ten new texts for it (`convertToShapes`, `convertToShapesCaption`, `convert`, `traceColors`, `blackAndWhite`, `colorCount`, `detail`, `converting`, `shapeCount` and `onlyBackground`).
+
+## [0.0.13] - 2026-12-23
+
+### Text from an agent
+
+- `path2draw/agent`: `add` of `path2draw_edit_shapes` takes `text` (`{ value, x, y, size, family }`, colored by `style.fillStyle`), so an agent can label what it draws. It is the same text shape as `textTool` makes: the person selects, moves and edits it, and undo takes it back.
+
 ### Faster pen and hit testing
 
 - Numbers are no longer turned into strings to be rounded, and plain decimals in path data are read without a regular expression. A long pen line, pressing on shapes and dragging a group of them take less time, with the same results.
@@ -15,8 +26,6 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/trace` is a new entry. `traceImage(image)` turns a drawing on paper, taken with a phone or scanned, or a logo into filled shapes: `drawing.select(drawing.update(await traceImage(image)))`. Shadows, uneven light and specks give no shape.
 - The shapes of a picture are one group, so they move, resize and are removed as one. Copy the picture with `drawing.duplicate(ids)`, and take it apart with `drawing.ungroup(ids)`.
 - At most 500 shapes come back; the smallest areas share one when there are more. `detail` says how fine the result is, and `signal` stops it. It traces black and white by default; `colors` (3 to 16) traces drawings in colored pens, logos and flat illustrations, each shape in its own color, with no seams where two colors meet.
-- `path2draw/ui`: with `trace: traceImage`, one selected image has a **Convert to shapes** button in the bar beside it. A panel in the place of the tools has a slider for the number of colors and one for the detail, and shows the result in the place of the image. **Convert** replaces the image with the shapes, as one group and one step of Undo; **Cancel** changes nothing. Without `trace`, nothing changes and the app does not load the tracing.
-- `Labels` has ten new texts for it (`convertToShapes`, `convertToShapesCaption`, `convert`, `traceColors`, `blackAndWhite`, `colorCount`, `detail`, `converting`, `shapeCount` and `onlyBackground`).
 
 ### The menus of the tools
 
