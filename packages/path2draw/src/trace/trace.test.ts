@@ -39,6 +39,28 @@ describe("what becomes a shape", () => {
     expect(await trace(paper)).toEqual([]);
   });
 
+  const lightPaper = (isLine: (x: number, y: number) => boolean) => {
+    let seed = 1;
+    const grain = () => {
+      seed = (seed * 48271) % 2147483647;
+      return (seed % 15) - 7;
+    };
+    return picture(2000, 1500, (x, y) => {
+      const v = isLine(x, y) ? 90 : Math.round(235 - x / 40);
+      return [v + 2 + grain(), v - 1 + grain(), v - 9 + grain()];
+    });
+  };
+
+  it("nothing of plain light paper the size of a photo, with grain in every pixel", async () => {
+    expect(await trace(lightPaper(() => false))).toEqual([]);
+  });
+
+  it("only the dark line on that paper", async () => {
+    const shapes = await trace(lightPaper(inBox(300, 700, 1700, 706)));
+    expect(shapes).toHaveLength(1);
+    expect(shapes[0]?.d).toMatch(/^M(299|300)(\.\d+)? (699|700)/);
+  });
+
   it("one closed shape of a square, in its place and color", async () => {
     const isInk = inBox(20, 10, 50, 40);
     const shapes = await trace(picture(80, 60, (x, y) => (isInk(x, y) ? 0x22 : 255)));
