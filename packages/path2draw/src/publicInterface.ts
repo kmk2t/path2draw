@@ -66,7 +66,8 @@ export declare function isValidationError(error: unknown): error is ValidationEr
  * - {@link textTool}: a text field where the canvas is pressed; what is typed becomes a text.
  * - {@link eraserTool}: removes every shape it touches; with `part: true` it erases the part of a
  *   line it touches and leaves the rest.
- * - {@link moveTool}: selects the pressed shape and moves it; its corner handles resize it.
+ * - {@link moveTool}: selects the pressed shape and moves it; its corner handles resize it, and the
+ *   round handle above it rotates it.
  * - {@link editTool}: selects the pressed shape and shows its points as handles to drag; a double
  *   click on a text edits its words.
  *
@@ -1540,10 +1541,16 @@ export interface MoveToolOptions {
    * two-finger resize of `zoomGestures`. Default `true`
    */
   resize?: boolean;
+  /**
+   * `false` leaves out the round handle above the selection that rotates it. It is also left out
+   * with `frame: false`. Default `true`
+   */
+  rotate?: boolean;
 }
 /**
  * Selects the topmost shape under the pointer, or the group it is in, and moves it; with several
- * shapes selected, it moves and resizes them together. A move is one undo step, written on release.
+ * shapes selected, it moves, resizes and rotates them together. A move is one undo step, written on
+ * release.
  *
  * @remarks
  * What a press selects ({@link Drawing.selection}):
@@ -1590,6 +1597,16 @@ export interface MoveToolOptions {
  * {@link Drawing.onChange} gets all of them in one call. The selection stays at least 4 CSS
  * pixels on screen. The handles are 8 CSS pixels and are grabbed within 12 (22 for touch); on a
  * selection smaller than 24 pixels they sit outside the frame, so that it can still be moved.
+ *
+ * A round handle, 24 CSS pixels out from the middle of the upper side of the frame, rotates the
+ * selected shapes around the center of the frame. With Shift held down they stop at every 15
+ * degrees, counted from upright. One shape keeps its frame, which turns with it, so the handle of a
+ * shape that is turned already is at its own upper side. Several shapes, and a group, turn
+ * together, and on release they get a new frame with its sides along the axes. A rotation is one
+ * undo step, written on release, and it changes only the `transform` of the shapes. The handle is
+ * as large as the others and is grabbed in the same range; where it meets a corner handle, the
+ * corner is taken. Escape during the drag puts the shapes back, wherever on the page the focus is,
+ * and its `keydown` event is then `defaultPrevented`. {@link Drawing.cancel} does the same.
  *
  * @param options The options of the tool (see {@link MoveToolOptions}). All of them are optional.
  * @returns A {@link Tool} to assign to {@link Drawing.tool}
@@ -2081,7 +2098,8 @@ export interface Labels {
  * - `"eraser"` and `"partEraser"`: {@link eraserTool} without and with `part: true`.
  * - `"select"`: {@link moveTool} and {@link editTool} in one tool. A press selects a whole shape, a
  *   drag from a blank place selects every shape it touches, and Shift adds a shape or takes it out;
- *   the shapes are moved together, and the four corners resize them in proportion. A double press
+ *   the shapes are moved together, and the four corners resize them in proportion, the round
+ *   handle above them rotates them (with Shift, in steps of 15 degrees). A double press
  *   on a shape shows its points (the two ends of a straight line, or the 8 handles and the radius of
  *   a rectangle, a rounded rectangle and an ellipse), or opens the text field of a text; an image
  *   has neither. While the points show, a double press on a point removes it and one on the line

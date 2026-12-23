@@ -43,7 +43,7 @@ import { … } from "path2draw";
 | [`imageShape`](#imageshape) | Makes an image shape ([`ShapeImage`](#shapeimage)) of a picture, to add to a drawing. |
 | [`isValidationError`](#isvalidationerror) | `true` if `error` is a [`ValidationError`](#validationerror) thrown by `drawing.update`, `drawing.preview` or `draw` for invalid path data, an invalid style, or `data` that is not a saved drawing. |
 | [`lineTool`](#linetool) | Adds a straight line from the press point to the release point. |
-| [`moveTool`](#movetool) | Selects the topmost shape under the pointer, or the group it is in, and moves it; with several shapes selected, it moves and resizes them together. |
+| [`moveTool`](#movetool) | Selects the topmost shape under the pointer, or the group it is in, and moves it; with several shapes selected, it moves, resizes and rotates them together. |
 | [`penTool`](#pentool) | Draws a freehand line with round ends. |
 | [`polylineTool`](#polylinetool) | Draws a line of straight pieces, one point at a time. |
 | [`shapeAt`](#shapeat) | The topmost shape of `shapes` at a point, hit as the built-in tools hit a shape. |
@@ -397,7 +397,8 @@ function moveTool(options?: MoveToolOptions): Tool;
 **Examples:** [groups](https://kmk2t.github.io/path2draw/examples/groups/) ([source](../../../../demo/examples/groups/main.ts)), [images](https://kmk2t.github.io/path2draw/examples/images/) ([source](../../../../demo/examples/images/main.ts)), [room](https://kmk2t.github.io/path2draw/examples/room/) ([source](../../../../demo/examples/room/main.ts)), [selection](https://kmk2t.github.io/path2draw/examples/selection/) ([source](../../../../demo/examples/selection/main.ts)), [tools](https://kmk2t.github.io/path2draw/examples/tools/) ([source](../../../../demo/examples/tools/main.ts)), [trace](https://kmk2t.github.io/path2draw/examples/trace/) ([source](../../../../demo/examples/trace/main.ts)), [zoom-and-resize](https://kmk2t.github.io/path2draw/examples/zoom-and-resize/) ([source](../../../../demo/examples/zoom-and-resize/main.ts))
 
 Selects the topmost shape under the pointer, or the group it is in, and moves it; with several
-shapes selected, it moves and resizes them together. A move is one undo step, written on release.
+shapes selected, it moves, resizes and rotates them together. A move is one undo step, written on
+release.
 
 What a press selects ([`Drawing.selection`](#drawingselection)):
 
@@ -443,6 +444,16 @@ with them. A move or a resize of several shapes is one undo step, written on rel
 [`Drawing.onChange`](#drawingonchange) gets all of them in one call. The selection stays at least 4 CSS
 pixels on screen. The handles are 8 CSS pixels and are grabbed within 12 (22 for touch); on a
 selection smaller than 24 pixels they sit outside the frame, so that it can still be moved.
+
+A round handle, 24 CSS pixels out from the middle of the upper side of the frame, rotates the
+selected shapes around the center of the frame. With Shift held down they stop at every 15
+degrees, counted from upright. One shape keeps its frame, which turns with it, so the handle of a
+shape that is turned already is at its own upper side. Several shapes, and a group, turn
+together, and on release they get a new frame with its sides along the axes. A rotation is one
+undo step, written on release, and it changes only the `transform` of the shapes. The handle is
+as large as the others and is grabbed in the same range; where it meets a corner handle, the
+corner is taken. Escape during the drag puts the shapes back, wherever on the page the focus is,
+and its `keydown` event is then `defaultPrevented`. [`Drawing.cancel`](#drawingcancel) does the same.
 
 | Parameter | |
 | --- | --- |
@@ -1719,6 +1730,7 @@ What `moveTool` takes.
 | --- | --- | --- |
 | `frame?` | `string \| false` | The color of the dashed frame the tool draws around the selection, and of the box around each shape while several are selected (a CSS color), or `false` for neither, when you show the selection yourself. Unlike `editTool`'s `color` (which also colors the point handles and cannot be turned off), `frame` controls only the selection outline. Default `"#2563eb"` |
 | `resize?` | `boolean` | `false` leaves out the handles at the corners of the selection that resize it, and the two-finger resize of `zoomGestures`. Default `true` |
+| `rotate?` | `boolean` | `false` leaves out the round handle above the selection that rotates it. It is also left out with `frame: false`. Default `true` |
 | `tolerance?` | `number \| ((event: PointerEvent) => number)` | How far from a shape still counts as a hit (drawing units). A function gets the pointer event of the press (`pointerType`, `pressure`), so it can make the range larger for touch. Default 4 |
 
 ### `PathStyle`
@@ -2050,7 +2062,8 @@ What the tools do:
 - [`textTool`](#texttool): a text field where the canvas is pressed; what is typed becomes a text.
 - [`eraserTool`](#erasertool): removes every shape it touches; with `part: true` it erases the part of a
  line it touches and leaves the rest.
-- [`moveTool`](#movetool): selects the pressed shape and moves it; its corner handles resize it.
+- [`moveTool`](#movetool): selects the pressed shape and moves it; its corner handles resize it, and the
+ round handle above it rotates it.
 - [`editTool`](#edittool): selects the pressed shape and shows its points as handles to drag; a double
  click on a text edits its words.
 

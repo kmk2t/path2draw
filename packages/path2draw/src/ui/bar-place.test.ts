@@ -47,6 +47,17 @@ describe("placeBar", () => {
     expect(placeBar(edges(20, 80, 370, 690), bar, room)).toEqual({ left: 95, top: 618 });
   });
 
+  it("is 22px from the handle that rotates the shapes, on whatever side of them it is", () => {
+    const shapes = edges(100, 300, 300, 400);
+    expect(placeBar(shapes, bar, room, { left: 200, top: 272 }).top).toBe(200);
+    expect(placeBar(edges(100, 140, 300, 240), bar, room, { left: 200, top: 112 }).top).toBe(262);
+    expect(placeBar(edges(100, 120, 300, 220), bar, room, { left: 200, top: 248 }).top).toBe(270);
+    const large = edges(20, 80, 370, 690);
+    expect(placeBar(large, bar, room, { left: 195, top: 52 }).top).toBe(618);
+    expect(placeBar(large, bar, room, { left: 300, top: 650 }).top).toBe(650);
+    expect(placeBar(large, bar, room, { left: 340, top: 650 }).top).toBe(618);
+  });
+
   it("is at the bottom of the room when the shapes go on beyond it", () => {
     expect(placeBar(edges(-500, -500, 900, 1500), bar, room)).toEqual({ left: 100, top: 650 });
   });

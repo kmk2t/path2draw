@@ -162,6 +162,24 @@ export function cornersOf(box: SelectionBox, gap: number): [number, number][] {
   ].map(([x, y]) => applyToPoint(matrix, x as number, y as number));
 }
 
+export type Point = [number, number];
+
+const ROTATE_HANDLE_FROM_FRAME_CSS_PX = 24;
+
+/** The handle that rotates, out from the middle of the upper side of the frame (`from`). */
+export function rotateHandleOf(
+  box: SelectionBox,
+  unitsPerCssPx: number,
+): { from: Point; center: Point } {
+  const corners = cornersOf(box, box.gap) as [Point, Point, Point, Point];
+  const middle = ([x0, y0]: Point, [x1, y1]: Point): Point => [(x0 + x1) / 2, (y0 + y1) / 2];
+  const from = middle(corners[0], corners[1]);
+  const below = middle(corners[2], corners[3]);
+  const [dx, dy] = [from[0] - below[0], from[1] - below[1]];
+  const out = (ROTATE_HANDLE_FROM_FRAME_CSS_PX * unitsPerCssPx) / (Math.hypot(dx, dy) || 1);
+  return { from, center: [from[0] + dx * out, from[1] + dy * out] };
+}
+
 export function frameContains(box: SelectionBox, x: number, y: number): boolean {
   const inverse = invert(box.matrix);
   if (!inverse) return false;
@@ -258,9 +276,10 @@ export function strokeFrameAroundSelection(
   scene: OverlayArguments[1],
   env: OverlayArguments[2],
   color: string | false,
+  turned?: SelectionBox,
 ): SelectionBox | null {
   const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
-  const box = selectionBoxOfShapes(selectedShapesIn(scene, env), unitsPerCssPx);
+  const box = turned ?? selectionBoxOfShapes(selectedShapesIn(scene, env), unitsPerCssPx);
   if (box && color !== false) strokeBox(ctx, unitsPerCssPx, color, box, box.gap);
   return box;
 }

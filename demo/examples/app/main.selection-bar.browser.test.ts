@@ -75,6 +75,7 @@ const overlap = (a: DOMRect, b: DOMRect) =>
   Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
 
 const HANDLE_REACH = 12;
+const ROTATE_HANDLE_ABOVE = 28;
 
 function expectClearBar({ root, bar, frameOnScreen }: Mounted) {
   expect(bar.checkVisibility()).toBe(true);
@@ -96,6 +97,13 @@ function expectClearBar({ root, bar, frameOnScreen }: Mounted) {
       expect(overlap(at, handle), `the corner at ${x}, ${y}`).toBe(false);
     }
   }
+  const rotates = new DOMRect(
+    (frame.left + frame.right) / 2 - HANDLE_REACH,
+    frame.top - ROTATE_HANDLE_ABOVE - HANDLE_REACH,
+    2 * HANDLE_REACH,
+    2 * HANDLE_REACH,
+  );
+  expect(overlap(at, rotates), "the handle that rotates").toBe(false);
   for (const cluster of root.querySelectorAll<HTMLElement>(CLUSTERS)) {
     if (!cluster.checkVisibility()) continue;
     expect(overlap(at, cluster.getBoundingClientRect()), cluster.className).toBe(false);
@@ -107,7 +115,7 @@ const gapToTheShape = ({ bar, frameOnScreen }: Mounted) => {
   const frame = frameOnScreen();
   return Math.max(frame.top - at.bottom, at.top - frame.bottom);
 };
-const NEAR = 26;
+const NEAR = 54;
 
 describe("the bar is beside the selected shapes", () => {
   for (const [name, width, height] of SIZES) {

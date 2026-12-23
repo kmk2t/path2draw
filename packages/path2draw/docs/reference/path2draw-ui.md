@@ -706,7 +706,8 @@ order; `"move"` and `"edit"` are the two halves of `"select"`, for an app that n
 - `"eraser"` and `"partEraser"`: [`eraserTool`](path2draw.md#erasertool) without and with `part: true`.
 - `"select"`: [`moveTool`](path2draw.md#movetool) and [`editTool`](path2draw.md#edittool) in one tool. A press selects a whole shape, a
  drag from a blank place selects every shape it touches, and Shift adds a shape or takes it out;
- the shapes are moved together, and the four corners resize them in proportion. A double press
+ the shapes are moved together, and the four corners resize them in proportion, the round
+ handle above them rotates them (with Shift, in steps of 15 degrees). A double press
  on a shape shows its points (the two ends of a straight line, or the 8 handles and the radius of
  a rectangle, a rounded rectangle and an ellipse), or opens the text field of a text; an image
  has neither. While the points show, a double press on a point removes it and one on the line

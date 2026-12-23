@@ -174,6 +174,7 @@ export function selectTool(options: {
     },
     {
       finish: () => field?.end() ?? false,
+      cursor: (sample, env) => (editing || field ? undefined : whole.cursor?.(sample, env)),
       overlay(ctx, scene, env) {
         field?.place();
         (editing ? points : whole).overlay?.(ctx, scene, env);

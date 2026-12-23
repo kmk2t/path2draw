@@ -107,6 +107,29 @@ export function uprightOf(shape: ShapeData): Upright | undefined {
   return geometry && { ...geometry, turn: [cos, sin, -sin, cos, x, y], rest };
 }
 
+const ROTATE_HANDLE_FROM_THE_LINE_CSS_PX = 28;
+
+/** The center of the handle of `moveTool` that rotates the shapes. `box` is the box around their lines */
+export function rotateHandleAt(
+  shapes: readonly ShapeData[],
+  box: Box,
+  unitsPerCssPx: number,
+): { x: number; y: number } | undefined {
+  const out = ROTATE_HANDLE_FROM_THE_LINE_CSS_PX * unitsPerCssPx;
+  const [only] = shapes;
+  if (!only || shapes.length > 1) return { x: box.x + box.width / 2, y: box.y - out };
+  const { bounds, turn, rest } = uprightOf(only) ?? {};
+  if (!bounds || !turn || !rest) return undefined;
+  const { strokeStyle, lineWidth = 1 } = only.style;
+  const scale = Math.sqrt(Math.abs(rest[0] * rest[3]));
+  const fromTheBounds = out + (strokeStyle ? (lineWidth * scale) / 2 : 0);
+  const isUpsideDown = rest[3] < 0;
+  const x = bounds.x + bounds.width / 2;
+  const y = isUpsideDown ? bounds.y + bounds.height + fromTheBounds : bounds.y - fromTheBounds;
+  const [cos, sin, minusSin, , left, top] = turn;
+  return { x: cos * x + minusSin * y + left, y: sin * x + cos * y + top };
+}
+
 export function scaledByTransform(
   { id }: ShapeData,
   { turn, rest }: Upright,

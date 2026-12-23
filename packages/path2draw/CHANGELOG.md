@@ -6,6 +6,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: a handle that rotates the selected shapes
+
+- The frame of `moveTool` has a round handle above it, by default. Drag it to rotate the selected shapes around the center of the frame, with Shift in steps of 15 degrees; Escape during the drag puts them back. It is one undo step, and only the `transform` of the shapes changes. The Select and Move tools of the app of `path2draw/ui` have it too.
+- `moveTool({ rotate: false })` leaves it out, as does `frame: false`.
+- `path2draw/ui`: the bar of the selected shapes stays clear of the handle, so above a shape it is 28 pixels higher than before.
+
 ## [0.0.15] - 2026-12-23
 
 ### Fixed: a saved drawing that cannot be read was lost

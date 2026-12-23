@@ -52,6 +52,12 @@ export const peer = (id: string, more: Partial<RoomMember> = {}): RoomMember => 
   ...more,
 });
 
+/** The message of the member `you`, who has these shapes selected. */
+export const selects = (...selected: string[]): RoomMessage => ({
+  type: "move",
+  member: peer("you", { selected }),
+});
+
 type Side = { tool?: Tool | null; name?: string; color?: string; syncThrottle?: number };
 
 export function pair(one: Side = {}, two: Side = {}) {
