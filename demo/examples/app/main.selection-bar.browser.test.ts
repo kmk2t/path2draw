@@ -199,8 +199,15 @@ describe("the bar is beside the selected shapes", () => {
     input.files = files.files;
     input.dispatchEvent(new Event("change", { bubbles: true }));
     const notice = () => root.querySelector<HTMLElement>(".p2d-notice-box");
+    let topWithTheNotice = top;
+    const appears = new MutationObserver(() => {
+      if (notice()) topWithTheNotice = bar.getBoundingClientRect().top;
+      appears.disconnect();
+    });
+    appears.observe(root.querySelector(".p2d-notice")!, { childList: true });
+    later(() => appears.disconnect());
     await eventually(() => expect(notice()).not.toBeNull());
-    await eventually(() => expect(bar.getBoundingClientRect().top).toBeLessThan(top));
+    expect(topWithTheNotice, "before the notice is painted").toBeLessThan(top);
     expect(overlap(bar.getBoundingClientRect(), notice()!.getBoundingClientRect())).toBe(false);
     drawing.update([{ id: "b", d: SQUARE, style: LINE }]);
     await eventually(() => expect(bar.getBoundingClientRect().top).toBe(top));

@@ -43,6 +43,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - **The zoom is one button** that shows the percentage, and opens **−**, **100%**, **+** and, on an infinite canvas, **Show everything**. It was a bar over the canvas. The keys and the gestures are the same.
 - **The bar of the selected shapes is beside them**: above, below where there is no room above, and in the shape when it is large. It follows them when the view or the size of the app changes, and keeps clear of the controls. It was at the bottom or the top of the canvas.
 - The bar has **Color**, which opens the colors and the widths next to it, at the fill of a shape that has one and else at the line. Select more is now the last button. There is no Color for an image, with `paintPopover: false` and with `colors: false`.
+- The bar stays in one line on a narrow phone, whatever the font: where the words do not fit beside or under the icons, it shows the icons alone. The buttons keep their names for screen readers and their tooltips.
 - While a shape is selected, the panel of the colors and the widths ends with **Opacity, dashes and more**, which opens the details of the shape in the list of shapes. Escape goes back.
 - The Save menu has PNG first; `export: ["svg", "png"]` gives the order it had.
 - The ▾ of a slot is a corner of its button. Its name, its menu and its keys are the same.

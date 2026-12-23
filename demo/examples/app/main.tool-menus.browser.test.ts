@@ -94,11 +94,18 @@ describe("a press of the mouse on a tool that has kinds", () => {
 });
 
 describe.runIf(server.browser === "chromium")("a finger on a tool that has kinds", () => {
+  // Chromium makes the click from the touches by itself, and may answer touchEnd before it sends the click
   async function tap(element: Element) {
+    let clicked = false;
+    const onClick = () => {
+      clicked = true;
+    };
+    element.addEventListener("click", onClick, { once: true });
     const box = element.getBoundingClientRect();
     const point = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
     await cdp().send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
     await cdp().send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await eventually(() => expect(clicked, "the tap became a click").toBe(true));
     await frames();
   }
 

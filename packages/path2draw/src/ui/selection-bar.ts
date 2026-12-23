@@ -17,6 +17,7 @@ import type { Part } from "./toolbar.ts";
 import { findTool } from "./tools.ts";
 
 const BESIDE_A_SCROLL_BAR_AND_A_FINGER_CSS_PX = 20;
+const LOST_BY_ROUNDING_CSS_PX = 0.5;
 
 export interface SelectionBarOptions {
   duplicate(): void;
@@ -185,8 +186,11 @@ export function mountSelectionBar(
     const room = roomForTheBar();
     const across = room.right - room.left;
     element.style.maxWidth = "";
-    element.removeAttribute("data-p2d-narrow");
-    element.toggleAttribute("data-p2d-narrow", element.offsetWidth > across);
+    delete element.dataset.p2dNarrow;
+    for (const narrower of ["captions-below", "icons"]) {
+      if (element.offsetWidth + LOST_BY_ROUNDING_CSS_PX <= across) break;
+      element.dataset.p2dNarrow = narrower;
+    }
     element.style.maxWidth = `${across}px`;
     const shapes = shapesOnTheCanvas();
     const bar = { width: element.offsetWidth, height: element.offsetHeight };
@@ -246,8 +250,6 @@ export function mountSelectionBar(
   }
   const stop = editor.watch(sync);
   colors?.paint.panel.addEventListener("toggle", place, { signal });
-  const notices = new ResizeObserver(place);
-  if (notice) notices.observe(notice);
   return {
     element,
     place,
@@ -255,7 +257,6 @@ export function mountSelectionBar(
     destroy() {
       events.abort();
       stop();
-      notices.disconnect();
       part.destroy();
     },
   };
