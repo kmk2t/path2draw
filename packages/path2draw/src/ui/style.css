@@ -1113,7 +1113,7 @@
   }
 
   .p2d-inspector-group > .p2d-inspector-row:has(.p2d-color-field) > :first-child {
-    width: 2.75rem;
+    width: auto;
   }
 
   .p2d-inspector-nested {

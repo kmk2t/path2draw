@@ -440,7 +440,6 @@ interface SliderOptions {
   readonly max: number;
   readonly unit: "%" | "";
   readonly mixed: string;
-  /** Called once, when the slider is let go at another value */
   readonly onCommit: (value: number) => void;
 }
 

@@ -14,10 +14,8 @@ export type { ExportedFile };
  */
 export interface ExportOptions {
   fileName: string;
-  /** What to offer in the Save menu (or as a single button when one is passed). */
   outputs: readonly Output[];
   onExport?: ((file: ExportedFile) => void | Promise<void>) | undefined;
-  /** Shows how it went in the app. */
   say?: (message: string) => void;
   /** The picture under the lines: the PNG is the background, white, the picture and the lines, one pixel per drawing unit. */
   backgroundImage?: CanvasImageSource | undefined;
@@ -60,7 +58,6 @@ export const OUTPUTS: readonly Output[] = ["copy", "share", "png", "svg"];
 const pngFile = (parts: BlobPart[], fileName: string): File =>
   new File(parts, `${fileName}.png`, { type: "image/png" });
 
-/** The outputs that this browser can do: the clipboard needs a secure page, and few desktop browsers share files. */
 export const possibleOutputs = (outputs: readonly Output[], fileName: string): Output[] =>
   outputs.filter((output) => {
     if (output === "copy") {
@@ -115,7 +112,7 @@ export function mountExport(container: HTMLElement, editor: Editor, options: Exp
     }, forget);
   };
 
-  // `copy` and `share` start in the press itself: Safari refuses them after an `await`
+  // `write` is called in the press itself: Safari refuses it after an `await`
   const copy = async () => {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": png() })]);
     say?.(labels.copied);

@@ -16,8 +16,7 @@ import { type Drag, isSecondPress, type PointerSample } from "./track.ts";
 
 export interface PointEditing {
   readonly on: boolean;
-  /** What `enter` shows for the shape that is selected now. */
-  readonly shows: "points" | "words" | undefined;
+  readonly enterShows: "points" | "words" | undefined;
   enter(words?: boolean): boolean;
   leave(): boolean;
   settle(): void;
@@ -198,7 +197,7 @@ export function selectTool(options: {
     get on() {
       return !!editing;
     },
-    get shows() {
+    get enterShows() {
       const env = envNow();
       const shape = env && selectedAlone(env);
       if (!shape) return undefined;

@@ -89,7 +89,7 @@ export function mountSelectionBar(
         text: labels.shapePoints,
         disabled: () => false,
         pressed: () => !!editor.points?.on,
-        hidden: () => editor.points?.shows !== "points",
+        hidden: () => editor.points?.enterShows !== "points",
         click: (button) => {
           focusAlsoInSafari(button);
           if (!editor.points?.leave()) editor.points?.enter();
@@ -100,10 +100,10 @@ export function mountSelectionBar(
         icon: () => createSvgIcon("M4 7V4h16v3M12 4v16M8.5 20h7"),
         text: labels.editText,
         disabled: () => false,
-        hidden: () => editor.points?.shows !== "words",
+        hidden: () => editor.points?.enterShows !== "words",
         click: (button) => {
-          // Ends the open field too, so what was typed is kept, and the focus comes back here
-          focusAlsoInSafari(button);
+          const keepWhatWasTyped = () => focusAlsoInSafari(button);
+          keepWhatWasTyped();
           if (!editor.points?.enter()) focusOnce(canvas);
         },
       },
