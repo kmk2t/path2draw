@@ -196,6 +196,23 @@ describe("fitCubics", () => {
   });
 });
 
+describe("fitCubics on a short run", () => {
+  it("keeps the handles no longer than the run, where the two end directions almost oppose", () => {
+    const points = [
+      { x: 166.64045647661155, y: 61.749416014473994 },
+      { x: 166.77303871853582, y: 62.03820320238435 },
+      { x: 167.0734341186424, y: 61.48792459938292 },
+    ];
+    const first = { x: 0.22909746027047073, y: -0.9734034896678869 };
+    const last = { x: 0.15545379691931868, y: 0.9878431641831444 };
+    const RUN_LENGTH = 0.95;
+    for (const [x0, y0, x1, y1, x2, y2, x3, y3] of fitCubics(points, first, last, 0.2)) {
+      expect(Math.hypot(x1 - x0, y1 - y0)).toBeLessThanOrEqual(RUN_LENGTH);
+      expect(Math.hypot(x2 - x3, y2 - y3)).toBeLessThanOrEqual(RUN_LENGTH);
+    }
+  });
+});
+
 describe("fittedPathData", () => {
   it("writes a tap as a dot and two points as one line", () => {
     expect(fittedPathData([12.5, 8, 12.5, 8], 1)).toBe("M12.5 8l0.01 0");

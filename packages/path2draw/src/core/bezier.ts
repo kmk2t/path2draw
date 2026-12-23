@@ -181,7 +181,9 @@ function fitHandles(pts: readonly Point[], at: readonly number[], t1: Point, t2:
   const chord = len(sub(b, a));
   let l = det ? (x0 * c11 - x1 * c01) / det : 0;
   let r = det ? (c00 * x1 - c01 * x0) / det : 0;
-  if (l < chord * 1e-6 || r < chord * 1e-6) l = r = chord / 3;
+  const run = pts.slice(1).reduce((sum, p, i) => sum + len(sub(p, pts[i] as Point)), 0);
+  const flungOff = l > run || r > run;
+  if (l < chord * 1e-6 || r < chord * 1e-6 || flungOff) l = r = chord / 3;
   return [a, add(a, mul(t1, l)), add(b, mul(t2, r)), b];
 }
 
