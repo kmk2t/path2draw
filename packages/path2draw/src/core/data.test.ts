@@ -636,3 +636,48 @@ describe("an image shape", () => {
     expect(issuePaths(withImage({ image: bad })).sort()).toEqual(paths);
   });
 });
+
+describe("a motion", () => {
+  const withMotion = (motion: unknown, schema = 2) => {
+    const data = JSON.parse(JSON.stringify(sceneToData(sampleScene())));
+    data.schema = schema;
+    data.shapes = { m: { type: "path", id: "m", z: "V", d: "M0 0H9V9Z", style: {}, motion } };
+    return data;
+  };
+
+  it.each([
+    { type: "move", x: -30, y: 0, duration: 2 },
+    { type: "rotate", turns: -1.5, duration: 0.1, delay: 0 },
+    { type: "scale", scale: 0, duration: 1, repeat: "once" },
+    { type: "fade", to: "in", duration: 1, delay: 2.5, repeat: "loop" },
+    { type: "fade", to: "out", duration: 1 },
+    { type: "blink", duration: 1, repeat: "alternate" },
+  ])("is read and written as it is: %j", (motion) => {
+    const data = withMotion(motion);
+    expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);
+  });
+
+  it.each([
+    ["that is not an object", "spin", [""]],
+    ["of null", null, [""]],
+    ["without a type", { duration: 1 }, [".type"]],
+    ["of a type it does not know", { type: "constructor", duration: 1 }, [".type"]],
+    ["without a duration", { type: "blink" }, [".duration"]],
+    ["with a duration of 0", { type: "blink", duration: 0 }, [".duration"]],
+    ["with a negative delay", { type: "blink", duration: 1, delay: -1 }, [".delay"]],
+    ["with a repeat it does not know", { type: "blink", duration: 1, repeat: 3 }, [".repeat"]],
+    ["without its amounts", { type: "move", duration: 1 }, [".x", ".y"]],
+    ["with endless turns", { type: "rotate", turns: 1 / 0, duration: 1 }, [".turns"]],
+    ["with a negative scale", { type: "scale", scale: -1, duration: 1 }, [".scale"]],
+    ["that fades nowhere", { type: "fade", to: "up", duration: 1 }, [".to"]],
+    ["with the amount of another", { type: "blink", x: 1, duration: 1 }, [".x"]],
+  ])("%s is a ValidationError, with its place", (_, motion, places) => {
+    expect(issuePaths(withMotion(motion)).sort()).toEqual(
+      places.map((place) => `shapes.m.motion${place}`),
+    );
+  });
+
+  it("is not in schema 1: there motion is an unknown property", () => {
+    expect(issuePaths(withMotion({ type: "blink", duration: 1 }, 1))).toEqual(["shapes.m.motion"]);
+  });
+});

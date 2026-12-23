@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Shapes that move · path2draw examples</title>
+    <meta
+      name="description"
+      content="Give shapes a motion, play the drawing on its canvas, and export it as an SVG that moves."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      #play {
+        min-width: 6em;
+      }
+      .views {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 16px;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        margin-top: 6px;
+        color: var(--muted);
+      }
+      #board,
+      #svg {
+        display: block;
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--line);
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Shapes that move</h1>
+        <p class="lead">
+          Each shape can have a motion: it moves, turns, grows, fades or blinks. Play the drawing on its canvas, and
+          export it as one SVG file that moves by itself.
+        </p>
+        <p class="meta">
+          <code>path2draw/animate</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/animate">Source</a>
+        </p>
+      </header>
+      <main>
+        <div class="controls">
+          <button type="button" class="button primary" id="play">Play</button>
+          <button type="button" class="button" id="save">Save the SVG</button>
+        </div>
+        <div class="views">
+          <figure>
+            <canvas id="board"></canvas>
+            <figcaption>The canvas. While it is stopped, draw on it with the pen: each new line blinks.</figcaption>
+          </figure>
+          <figure>
+            <img id="svg" alt="The same drawing as an SVG" />
+            <figcaption>
+              The SVG of <code>toAnimatedSVG(drawing)</code>. It stands still if your device asks for less motion.
+            </figcaption>
+          </figure>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
