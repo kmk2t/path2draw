@@ -15,6 +15,7 @@ export interface ButtonFace {
 export interface ButtonSpec extends ButtonFace {
   currentFace?(): ButtonFace | undefined;
   disabled(): boolean;
+  worksInADisabledEditor?: boolean;
   pressed?(): boolean;
   hidden?(): boolean;
   click(button: HTMLButtonElement): void | Promise<void>;
@@ -74,7 +75,7 @@ export function mountButtons(
     for (const [spec, button] of buttons) {
       const face = spec.currentFace?.();
       if (face && face.name !== button.getAttribute("aria-label")) show(button, face);
-      button.disabled = editor.disabled || spec.disabled();
+      button.disabled = (editor.disabled && !spec.worksInADisabledEditor) || spec.disabled();
       if (spec.pressed) button.setAttribute("aria-pressed", String(spec.pressed()));
       if (spec.hidden && !editor.disabled) {
         const hadFocus = activeElementOf(button) === button;

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Give shapes a motion · path2draw examples</title>
+    <meta
+      name="description"
+      content="Choose how a shape moves in the drawing app of path2draw/ui, play the drawing, and save it as an SVG that moves."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>Give shapes a motion</h1>
+        <p class="lead">
+          Press <b>Play</b> and the picture moves. Select a shape, open the list of shapes and its part <b>Motion</b>,
+          and choose how it moves: <b>Preview</b> plays that shape once. <b>Save as SVG</b> saves a picture that moves
+          by itself.
+        </p>
+        <p class="lead">The app has this when you give it <code>animate</code> of <code>path2draw/animate</code>.</p>
+        <p class="meta">
+          <code>path2draw/ui</code> <code>path2draw/animate</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/app-animate">Source</a>
+        </p>
+      </header>
+      <main>
+        <div id="app" class="app"></div>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

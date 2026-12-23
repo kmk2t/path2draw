@@ -3,15 +3,17 @@ import { IDENTITY, multiply } from "../core/matrix.ts";
 import { sortedShapes } from "../core/patch.ts";
 import type { Scene, Shape } from "../core/types.ts";
 import {
-  canvasOf,
   createSurface,
   drawShapes,
   isDestroyed,
+  playerInternals,
   type Surface,
   toolEnvOf,
 } from "../pointer/internals.ts";
 import type { Drawing, DrawingPlayer } from "../publicInterface.ts";
-import { lengthOf, movingOf, poseAt } from "./motion.ts";
+import { animatedSVGOf } from "./animated-svg.ts";
+import { checkDrawing } from "./check-drawing.ts";
+import { lengthOf, movingOf, poseAt, secondsOfOneRound } from "./motion.ts";
 
 type Context = Parameters<typeof drawShapes>[0];
 type Options = Parameters<typeof drawShapes>[2];
@@ -47,9 +49,10 @@ export function drawAt(
   ctx: Context,
   scene: Pick<Scene, "shapes">,
   options: Options,
+  only?: string,
 ) {
   for (const shape of sortedShapes(scene)) {
-    const moving = movingOf(shape);
+    const moving = only === undefined || only === shape.id ? movingOf(shape) : undefined;
     if (!moving) {
       drawShapes(ctx, alone(shape), options);
       continue;
@@ -64,37 +67,47 @@ export function drawAt(
   }
 }
 
-export function checkDrawing(owner: string, drawing: Drawing): void {
-  const isDrawing = typeof drawing === "object" && drawing !== null && canvasOf(drawing);
-  if (!isDrawing) throw new TypeError(`${owner}: pass a drawing of draw(), or app.drawing`);
-}
-
 const NOTHING: Pick<Scene, "shapes"> = { shapes: {} };
 
 function playerOf(drawing: Drawing): DrawingPlayer {
   let startedAt = 0;
   let loop = false;
+  let only: string | undefined;
   let frame = 0;
   let release: (() => void) | undefined;
+  const listeners = new Set<() => void>();
+  const tell = (): void => {
+    for (const listener of [...listeners]) listener();
+  };
 
-  const length = () => lengthOf(toolEnvOf(drawing)?.store.getScene() ?? NOTHING);
+  const sceneNow = () => toolEnvOf(drawing)?.store.getScene() ?? NOTHING;
+  const lengthNow = () =>
+    only === undefined
+      ? lengthOf(sceneNow())
+      : { seconds: secondsOfOneRound(sceneNow().shapes[only]), endless: false };
   const secondsPlayed = () => (performance.now() - startedAt) / 1000;
 
   const draw: typeof drawShapes = (ctx, scene, options) => {
     const seconds = secondsPlayed();
     const whole = loop ? lengthOf(scene).seconds : 0;
-    drawAt(whole ? seconds % whole : seconds, ctx, scene, options);
+    drawAt(whole ? seconds % whole : seconds, ctx, scene, options, only);
+  };
+
+  const halt = (): boolean => {
+    cancelAnimationFrame(frame);
+    const played = !!release;
+    release?.();
+    release = undefined;
+    return played;
   };
 
   const stop = (): void => {
-    cancelAnimationFrame(frame);
-    release?.();
-    release = undefined;
+    if (halt()) tell();
   };
 
   const next = (): void => {
     frame = requestAnimationFrame(() => {
-      const { seconds, endless } = length();
+      const { seconds, endless } = lengthNow();
       const goesOn = endless || (loop ? seconds > 0 : secondsPlayed() < seconds);
       if (!goesOn || isDestroyed(drawing)) return stop();
       drawing.redraw();
@@ -102,27 +115,51 @@ function playerOf(drawing: Drawing): DrawingPlayer {
     });
   };
 
-  return {
+  const start = (again: boolean, id?: string): void => {
+    const played = halt();
+    loop = again;
+    only = id;
+    const { seconds, endless } = lengthNow();
+    if (!isDestroyed(drawing) && (seconds || endless)) {
+      startedAt = performance.now();
+      release = toolEnvOf(drawing)?.playFrames?.(draw);
+      if (release) next();
+    }
+    if (played || release) tell();
+  };
+
+  const player: DrawingPlayer = {
     play(options = {}) {
       if (options.loop !== undefined && typeof options.loop !== "boolean") {
         throw new TypeError("play: loop: pass true or false");
       }
-      stop();
-      const { seconds, endless } = length();
-      if (isDestroyed(drawing) || !(seconds || endless)) return;
-      loop = options.loop ?? false;
-      startedAt = performance.now();
-      release = toolEnvOf(drawing)?.playFrames?.(draw);
-      if (release) next();
+      start(options.loop ?? false);
     },
     stop,
     get playing() {
       return !!release && !isDestroyed(drawing);
     },
     get duration() {
-      return length().seconds;
+      return lengthOf(sceneNow()).seconds;
     },
   };
+  playerInternals.set(player, {
+    moves(id) {
+      const { shapes } = sceneNow();
+      const asked = id === undefined ? Object.values(shapes) : [shapes[id]];
+      return asked.some((shape) => shape && movingOf(shape));
+    },
+    get previewing() {
+      return player.playing && only !== undefined;
+    },
+    preview: (id) => start(false, id),
+    toSVG: (options) => animatedSVGOf(drawing, options),
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  });
+  return player;
 }
 
 const players = new WeakMap<Drawing, DrawingPlayer>();

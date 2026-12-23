@@ -12,6 +12,7 @@ import type { Editor } from "./editor.ts";
 import { isInfinite } from "./infinite.ts";
 import { makeInspector } from "./inspector.ts";
 import type { Labels } from "./labels.ts";
+import type { Playback } from "./playback.ts";
 import { activeElementOf } from "./popup.ts";
 import { createSvgIcon, type SvgChild } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
@@ -31,6 +32,8 @@ export interface LayersOptions {
    */
   inspector?: boolean;
   customColor?: boolean;
+  /** With it, the details have the motion of the selected shape. */
+  playback?: Playback | undefined;
 }
 
 type Kind = "pen" | "line" | "text" | "image" | "shapeRect" | "ellipse" | "shape";
@@ -274,7 +277,13 @@ export function mountLayers(
   editor: Editor,
   options: LayersOptions = {},
 ): Part {
-  const { thumbnails = true, onClose, inspector: details = true, customColor = true } = options;
+  const {
+    thumbnails = true,
+    onClose,
+    inspector: details = true,
+    customColor = true,
+    playback,
+  } = options;
   const { drawing, labels } = editor;
   const id = `p2d-layers-${++lists}`;
 
@@ -320,7 +329,19 @@ export function mountLayers(
   const status = el("div", "p2d-visually-hidden");
   status.setAttribute("aria-live", "polite");
 
-  const inspector = details ? makeInspector(editor, customColor) : null;
+  const inspector = details ? makeInspector(editor, customColor, playback) : null;
+
+  let scrolledTo: (readonly [part: HTMLElement, top: number])[] = [];
+  /** A disabled list scrolls as a whole: the details stay where they were, and the parts go back after it. */
+  const scrollAsOnePart = () => {
+    const details = inspector?.element;
+    scrolledTo = [body, list, ...(details ? [details] : [])].map((e) => [e, e.scrollTop] as const);
+    const topOfDetails = () =>
+      details ? details.getBoundingClientRect().top - details.scrollTop : 0;
+    const before = topOfDetails();
+    element.toggleAttribute("data-disabled", true);
+    element.scrollTop += topOfDetails() - before;
+  };
   element.append(head, body, status, ...(inspector ? [inspector.element] : []));
 
   const rows = new Map<string, Row>();
@@ -590,12 +611,17 @@ export function mountLayers(
 
     list.hidden = order.length === 0;
     empty.hidden = order.length > 0;
-    element.toggleAttribute("data-disabled", editor.disabled);
+    const wasDisabled = element.hasAttribute("data-disabled");
+    if (editor.disabled && !wasDisabled) scrollAsOnePart();
     if (editor.disabled) element.tabIndex = 0;
     else element.removeAttribute("tabindex");
+    element.toggleAttribute("data-disabled", editor.disabled);
     const { ids } = drawing.selection;
     const only = ids.length === 1 ? ids[0] : undefined;
     inspector?.update((only && names.get(only)) || "");
+    if (wasDisabled && !editor.disabled) {
+      for (const [part, top] of scrolledTo) part.scrollTop = top;
+    }
 
     const onAButtonOfARowThatWasJustFrozen = !editor.disabled && !!active?.matches(":disabled");
     if (hadFocus && (activeElementOf(list) !== active || onAButtonOfARowThatWasJustFrozen)) {

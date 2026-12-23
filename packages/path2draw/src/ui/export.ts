@@ -1,8 +1,9 @@
 import type { Drawing } from "../index.ts";
-import type { ExportedFile } from "../publicInterface.ts";
+import type { DrawingAppOptions, ExportedFile } from "../publicInterface.ts";
 import { type ButtonSpec, mountButtons } from "./buttons.ts";
 import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
+import { drawingSvg } from "./playback.ts";
 import { bindMenuKeys, bindPopup, hidePopup } from "./popup.ts";
 import { createSvgIcon } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
@@ -16,6 +17,8 @@ export interface ExportOptions {
   fileName: string;
   outputs: readonly Output[];
   onExport?: ((file: ExportedFile) => void | Promise<void>) | undefined;
+  /** Makes the saved SVG one that moves. */
+  animate?: DrawingAppOptions["animate"];
   say?: (message: string) => void;
   /** The picture under the lines: the PNG is the background, white, the picture and the lines, one pixel per drawing unit. */
   backgroundImage?: CanvasImageSource | undefined;
@@ -84,7 +87,7 @@ let menus = 0;
  * while there is no shape, while a file is being made, and while the editor is disabled.
  */
 export function mountExport(container: HTMLElement, editor: Editor, options: ExportOptions): Part {
-  const { fileName, outputs, onExport = download, say, backgroundImage } = options;
+  const { fileName, outputs, onExport = download, say, backgroundImage, animate } = options;
   const { drawing, labels } = editor;
   const names: Readonly<Record<Output, string>> = {
     copy: labels.copyImage,
@@ -128,7 +131,7 @@ export function mountExport(container: HTMLElement, editor: Editor, options: Exp
   const save = async (format: "svg" | "png") => {
     const blob =
       format === "svg"
-        ? new Blob([drawing.toSVG({ precision: 2 })], { type: "image/svg+xml" })
+        ? new Blob([drawingSvg(drawing, animate)], { type: "image/svg+xml" })
         : await png();
     await onExport({ format, blob, fileName: `${fileName}.${format}` });
   };

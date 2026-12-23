@@ -3,6 +3,7 @@ import {
   type PathStyle,
   type ShapeData,
   type ShapeImage,
+  type ShapeMotion,
   type ShapeText,
 } from "../index.ts";
 import { textBox } from "../pointer/internals.ts";
@@ -22,6 +23,7 @@ import {
   serializePath,
   toggleClosedPath,
 } from "./path-geometry.ts";
+import type { Playback } from "./playback.ts";
 import { createSvgIcon, type SvgChild } from "./svg.ts";
 import { canEditPoints } from "./tools.ts";
 
@@ -329,42 +331,56 @@ const ruleIcon = (rule: string): SvgChild[] => [
 
 type SegKey = "lineCap" | "lineJoin" | "fillRule";
 
-function segmentSection(
-  env: Env,
-  key: SegKey,
+type SegChoice<V extends string> = readonly [value: V, name: string, icon?: SvgChild[]];
+
+function segments<V extends string>(
+  id: string,
   label: string,
-  choices: readonly (readonly [value: string, name: string, icon: SvgChild[]])[],
-  off: (style: PathStyle) => boolean,
-): Section {
+  choices: readonly SegChoice<V>[],
+  onPick: (value: V) => void,
+) {
   const name = el("span", "", label);
-  name.id = `${env.id}-${key}`;
+  name.id = id;
   const group = el("div", "p2d-seg");
-  const radios = choices.map(([value, text, icon], i) => {
+  const radios = choices.map(([value, text, icon]) => {
     const item = el("label", "p2d-seg-item");
     const radio = el("input", "p2d-radio");
     radio.type = "radio";
-    radio.name = name.id;
+    radio.name = id;
     radio.value = value;
-    radio.onchange = () => env.restyle({ [key]: i ? value : undefined } as PathStyle);
+    radio.onchange = () => onPick(value);
     const face = el("span", "p2d-seg-face");
-    face.append(createSvgIcon(...icon), text);
+    face.append(...(icon ? [createSvgIcon(...icon)] : []), text);
     item.append(radio, face);
     group.append(item);
     return radio;
   });
-  const line = row(name, group);
-  line.setAttribute("role", "radiogroup");
-  line.setAttribute("aria-labelledby", name.id);
+  const element = row(name, group);
+  element.setAttribute("role", "radiogroup");
+  element.setAttribute("aria-labelledby", id);
   return {
-    element: line,
-    fill({ style }) {
-      const value = style[key] ?? (choices[0] as (typeof choices)[number])[0];
+    element,
+    show(value: V, off = false) {
       for (const radio of radios) {
         radio.checked = radio.value === value;
-        radio.disabled = off(style);
+        radio.disabled = off;
       }
     },
   };
+}
+
+function segmentSection(
+  env: Env,
+  key: SegKey,
+  label: string,
+  choices: readonly SegChoice<string>[],
+  off: (style: PathStyle) => boolean,
+): Section {
+  const [[standard]] = choices as [SegChoice<string>];
+  const { element, show } = segments(`${env.id}-${key}`, label, choices, (value) =>
+    env.restyle({ [key]: value === standard ? undefined : value } as PathStyle),
+  );
+  return { element, fill: ({ style }) => show(style[key] ?? standard, off(style)) };
 }
 
 function styleDetailsSection(env: Env): Section {
@@ -781,6 +797,145 @@ function effectsSection(env: Env): Section {
   };
 }
 
+type MotionType = ShapeMotion["type"];
+
+const NEW_MOTIONS: { readonly [T in MotionType]: Extract<ShapeMotion, { readonly type: T }> } = {
+  move: { type: "move", x: 100, y: 0, duration: 1 },
+  rotate: { type: "rotate", turns: 1, duration: 1 },
+  scale: { type: "scale", scale: 1.5, duration: 1 },
+  fade: { type: "fade", to: "in", duration: 1 },
+  blink: { type: "blink", duration: 1 },
+};
+
+function motionSection(env: Env, playback: Playback): Section {
+  const { editor, id } = env;
+  const { drawing, labels } = editor;
+
+  const write = (shape: ShapeData, motion: ShapeMotion | null) => {
+    if (editor.disabled) return;
+    drawing.update([{ id: shape.id, motion }]);
+  };
+  const change = (values: object) => {
+    const data = env.shape()?.data;
+    if (data?.motion) write(data, { ...data.motion, ...values } as ShapeMotion);
+  };
+
+  const kind = el("select");
+  kind.id = `${id}-motion`;
+  for (const [value, name] of [
+    ["", labels.none],
+    ["move", labels.motionMove],
+    ["rotate", labels.motionRotate],
+    ["scale", labels.motionScale],
+    ["fade", labels.motionFade],
+    ["blink", labels.motionBlink],
+  ] as const) {
+    kind.append(new Option(name, value));
+  }
+  kind.onchange = () => {
+    const data = env.shape()?.data;
+    if (!data) return;
+    if (!kind.value) return write(data, null);
+    const { duration, delay, repeat } = data.motion ?? {};
+    write(data, {
+      ...NEW_MOTIONS[kind.value as MotionType],
+      ...(duration !== undefined && { duration }),
+      ...(delay !== undefined && { delay }),
+      ...(repeat !== undefined && { repeat }),
+    });
+  };
+
+  const number = (key: string, name: string, valid: (value: number) => boolean, min?: string) => ({
+    key,
+    ...numberCell(`${id}-motion-${key}`, name, valid, (value) => change({ [key]: value }), min),
+  });
+  const any = () => true;
+  const atLeast0 = (value: number) => value >= 0;
+  const amounts = [
+    number("x", "X", any),
+    number("y", "Y", any),
+    number("turns", labels.motionTurns, any),
+    number("scale", labels.motionTimes, atLeast0, "0"),
+  ];
+  const times = [
+    number("duration", labels.motionDuration, (value) => value > 0, "0"),
+    number("delay", labels.motionDelay, atLeast0, "0"),
+  ];
+  const pairOf = (cells: readonly { readonly cell: HTMLElement }[]) =>
+    rowOf(
+      "p2d-inspector-pair",
+      cells.map(({ cell }) => cell),
+    );
+  const amountsPair = pairOf(amounts);
+  const fade = segments(
+    `${id}-motion-to`,
+    labels.motionFade,
+    [
+      ["in", labels.fadeIn],
+      ["out", labels.fadeOut],
+    ],
+    (to) => change({ to }),
+  );
+  const repeats = segments<NonNullable<ShapeMotion["repeat"]>>(
+    `${id}-motion-repeat`,
+    labels.motionRepeat,
+    [
+      ["once", labels.repeatOnce],
+      ["loop", labels.repeatLoop],
+      ["alternate", labels.repeatAlternate],
+    ],
+    (repeat) => change({ repeat }),
+  );
+
+  const button = (name: string, click: (shape: ShapeData) => void) => {
+    const b = el("button", "p2d-button", name);
+    b.type = "button";
+    b.onclick = () => {
+      const data = env.shape()?.data;
+      if (data) click(data);
+    };
+    return b;
+  };
+  const preview = button(labels.previewMotion, (shape) => playback.preview(shape.id));
+  const remove = button(labels.removeMotion, (shape) => {
+    write(shape, null);
+    kind.focus();
+  });
+
+  const moving = rowOf("p2d-inspector-group", [
+    amountsPair,
+    fade.element,
+    pairOf(times),
+    repeats.element,
+    rowOf("p2d-inspector-actions", [preview, remove]),
+  ]);
+  const element = details("motion");
+  const body = el("div", "p2d-inspector-body");
+  body.append(row(labelFor(labels.motionKind, kind.id), kind), moving);
+  element.append(el("summary", "", labels.motion), body);
+
+  return {
+    element,
+    fill({ data }) {
+      const { motion } = data;
+      kind.value = motion?.type ?? "";
+      moving.hidden = !motion;
+      if (!motion) return;
+      const values: Readonly<Record<string, unknown>> = { delay: 0, ...motion };
+      for (const { key, cell, show } of [...amounts, ...times]) {
+        const value = values[key];
+        cell.hidden = typeof value !== "number";
+        if (typeof value === "number") show(value);
+      }
+      amountsPair.hidden = amounts.every(({ cell }) => cell.hidden);
+      fade.element.hidden = motion.type !== "fade";
+      if (motion.type === "fade") fade.show(motion.to);
+      repeats.show(motion.repeat ?? "once");
+      preview.disabled = !playback.moves(data.id);
+    },
+  };
+}
+
 function openShape(env: Env) {
   const shape = env.shape();
   const commands = shape?.d === undefined ? null : parsePath(shape.d);
@@ -1191,7 +1346,11 @@ function pathSection(env: Env): Section {
   };
 }
 
-export function makeInspector(editor: Editor, advancedColor = true): Inspector {
+export function makeInspector(
+  editor: Editor,
+  advancedColor = true,
+  playback?: Playback,
+): Inspector {
   const { drawing } = editor;
   const id = `p2d-inspector-${++inspectors}`;
   const element = el("fieldset", "p2d-inspector");
@@ -1244,6 +1403,7 @@ export function makeInspector(editor: Editor, advancedColor = true): Inspector {
     textSection(env),
     styleDetailsSection(env),
     effectsSection(env),
+    ...(playback ? [motionSection(env, playback)] : []),
     geometrySection(env),
     pathSection(env),
   ];
@@ -1285,6 +1445,7 @@ export function makeInspector(editor: Editor, advancedColor = true): Inspector {
           bounds,
           now.text,
           adjustmentsOf(now.image),
+          playback && [now.motion, now.hidden],
         ]);
         next = { data: now, style, d, transform, bounds };
       }

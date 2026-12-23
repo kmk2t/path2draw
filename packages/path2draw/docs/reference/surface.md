@@ -95,6 +95,7 @@ path2draw/ui:DrawingAppDialogResult.empty property readonly: boolean
 path2draw/ui:DrawingAppDialogResult.png property readonly: Blob
 path2draw/ui:DrawingAppDialogResult.svg property readonly: string
 path2draw/ui:DrawingAppOptions interface
+path2draw/ui:DrawingAppOptions.animate property?: typeof animate
 path2draw/ui:DrawingAppOptions.background property?: string
 path2draw/ui:DrawingAppOptions.backgroundImage property?: CanvasImageSource
 path2draw/ui:DrawingAppOptions.clear property?: boolean
@@ -193,6 +194,8 @@ path2draw/ui:Labels.ellipse property readonly: string
 path2draw/ui:Labels.eraser property readonly: string
 path2draw/ui:Labels.erasers property readonly: string
 path2draw/ui:Labels.expand property readonly: string
+path2draw/ui:Labels.fadeIn property readonly: string
+path2draw/ui:Labels.fadeOut property readonly: string
 path2draw/ui:Labels.fill property readonly: string
 path2draw/ui:Labels.fillEvenodd property readonly: string
 path2draw/ui:Labels.fillNonzero property readonly: string
@@ -229,6 +232,18 @@ path2draw/ui:Labels.medium property readonly: string
 path2draw/ui:Labels.miterLimit property readonly: string
 path2draw/ui:Labels.mixed property readonly: string
 path2draw/ui:Labels.moreStyles property readonly: string
+path2draw/ui:Labels.motion property readonly: string
+path2draw/ui:Labels.motionBlink property readonly: string
+path2draw/ui:Labels.motionDelay property readonly: string
+path2draw/ui:Labels.motionDuration property readonly: string
+path2draw/ui:Labels.motionFade property readonly: string
+path2draw/ui:Labels.motionKind property readonly: string
+path2draw/ui:Labels.motionMove property readonly: string
+path2draw/ui:Labels.motionRepeat property readonly: string
+path2draw/ui:Labels.motionRotate property readonly: string
+path2draw/ui:Labels.motionScale property readonly: string
+path2draw/ui:Labels.motionTimes property readonly: string
+path2draw/ui:Labels.motionTurns property readonly: string
 path2draw/ui:Labels.move property readonly: string
 path2draw/ui:Labels.moved property readonly: string
 path2draw/ui:Labels.needStrokeOrFill property readonly: string
@@ -246,12 +261,18 @@ path2draw/ui:Labels.paintTarget property readonly: string
 path2draw/ui:Labels.partEraser property readonly: string
 path2draw/ui:Labels.pathData property readonly: string
 path2draw/ui:Labels.pen property readonly: string
+path2draw/ui:Labels.play property readonly: string
 path2draw/ui:Labels.points property readonly: string
 path2draw/ui:Labels.positionAndSize property readonly: string
+path2draw/ui:Labels.previewMotion property readonly: string
 path2draw/ui:Labels.recentColors property readonly: string
 path2draw/ui:Labels.rect property readonly: string
 path2draw/ui:Labels.red property readonly: string
 path2draw/ui:Labels.redo property readonly: string
+path2draw/ui:Labels.removeMotion property readonly: string
+path2draw/ui:Labels.repeatAlternate property readonly: string
+path2draw/ui:Labels.repeatLoop property readonly: string
+path2draw/ui:Labels.repeatOnce property readonly: string
 path2draw/ui:Labels.resetEffects property readonly: string
 path2draw/ui:Labels.resetZoom property readonly: string
 path2draw/ui:Labels.revert property readonly: string
@@ -275,6 +296,7 @@ path2draw/ui:Labels.shareFailed property readonly: string
 path2draw/ui:Labels.show property readonly: string
 path2draw/ui:Labels.showAllPoints property readonly: string
 path2draw/ui:Labels.smallerText property readonly: string
+path2draw/ui:Labels.stop property readonly: string
 path2draw/ui:Labels.styleDetails property readonly: string
 path2draw/ui:Labels.text property readonly: string
 path2draw/ui:Labels.textSize property readonly: string

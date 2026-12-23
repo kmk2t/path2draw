@@ -250,6 +250,18 @@ mountDrawingApp(document.body, { storageKey: "drawing" });
     mustContainLater: [CONVERT_PANEL, TRACE],
   },
   {
+    name: "path2draw/ui with animate (mountDrawingApp and path2draw/animate)",
+    entry: UI,
+    code: `
+import { animate } from ${JSON.stringify(distAnimate)};
+import { mountDrawingApp } from ${JSON.stringify(distUi)};
+mountDrawingApp(document.body, { storageKey: "drawing", animate });
+`,
+    mustContain: [EDIT_TOOL, APP_CSS, APP_CODE, ZOOM_GESTURES, ANIMATE],
+    mustNotContain: [DIALOG, ROOM, AGENT, CONVERT_PANEL, TRACE],
+    mustContainLater: [CONVERT_PANEL, TRACE],
+  },
+  {
     name: "path2draw/ui openDrawingAppDialog (the whole app in a dialog, and the CSS of both)",
     entry: UI,
     code: `

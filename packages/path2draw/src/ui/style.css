@@ -358,6 +358,7 @@
 
   .p2d-history,
   .p2d-insert,
+  .p2d-play,
   .p2d-export {
     display: flex;
     flex-wrap: wrap;
@@ -1754,7 +1755,7 @@
     padding: var(--_p2d-cluster-pad);
   }
 
-  [data-p2d-layout="standard"] :is(.p2d-insert, .p2d-export) {
+  [data-p2d-layout="standard"] :is(.p2d-insert, .p2d-play, .p2d-export) {
     padding: 0;
   }
 
@@ -1930,6 +1931,15 @@
     background: rgb(0 0 0 / 40%);
   }
 
+  /* Nothing covers what moves; the sheet of the shapes is back when the preview ends */
+  [data-p2d-motion] .p2d-selection {
+    visibility: hidden;
+  }
+
+  [data-p2d-motion="preview"] :is(.p2d-app-side[aria-modal], .p2d-app-scrim) {
+    opacity: 0;
+  }
+
   @container p2d-app (width >= 640px) {
     [data-p2d-layout="standard"]:not([data-p2d-low]) :is(.p2d-app-scrim, .p2d-layers-close) {
       display: none;
@@ -2099,7 +2109,7 @@
   }
 
   [data-p2d-layout="standard"][data-p2d-low]
-    :is(.p2d-history, .p2d-zoom, .p2d-app-files, .p2d-insert, .p2d-export) {
+    :is(.p2d-history, .p2d-zoom, .p2d-app-files, .p2d-insert, .p2d-play, .p2d-export) {
     flex-flow: column nowrap;
   }
 

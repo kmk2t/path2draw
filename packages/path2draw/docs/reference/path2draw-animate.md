@@ -33,7 +33,7 @@ import { … } from "path2draw/animate";
 function animate(drawing: Drawing): DrawingPlayer;
 ```
 
-**Examples:** [animate](https://kmk2t.github.io/path2draw/examples/animate/) ([source](../../../../demo/examples/animate/main.ts))
+**Examples:** [animate](https://kmk2t.github.io/path2draw/examples/animate/) ([source](../../../../demo/examples/animate/main.ts)), [app-animate](https://kmk2t.github.io/path2draw/examples/app-animate/) ([source](../../../../demo/examples/app-animate/main.ts))
 
 Plays the motions of the shapes ([`ShapeData.motion`](path2draw.md#shapedata)) on the canvas of the drawing.
 
