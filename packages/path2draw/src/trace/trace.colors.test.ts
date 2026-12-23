@@ -236,6 +236,30 @@ describe("a few colors", () => {
     expect(shapes).toHaveLength(2);
   });
 
+  it.each([3, 6, 16])(
+    "finds the colors on paper that lies on a desk (colors: %i)",
+    async (most) => {
+      const [sheet, blue, yellow] = [
+        inBox(20, 20, 380, 280),
+        inBox(60, 60, 180, 220),
+        inBox(220, 60, 340, 220),
+      ];
+      const photo = picture(400, 300, (x, y) => {
+        if (!sheet(x, y)) return y % 7 < 2 ? [107, 74, 47] : [70, 48, 30];
+        const light = y < 110 ? 0.75 : 1;
+        const own: Rgb = blue(x, y) ? BLUE : yellow(x, y) ? YELLOW : [235, 232, 225];
+        return own.map((v) => Math.round(v * light)) as unknown as Rgb;
+      });
+      const shapes = await trace(photo, most);
+      const startsIn = (has: ReturnType<typeof inBox>, isColor: (color: Rgb) => boolean) =>
+        shapes.some(
+          (shape) => isColor(rgbOf(shape)) && startsOf(shape).some(([x, y]) => has(x, y + 1)),
+        );
+      expect(startsIn(inBox(55, 55, 185, 225), ([r, , b]) => b > r + 50)).toBe(true);
+      expect(startsIn(inBox(215, 55, 345, 225), ([r, , b]) => r > b + 50)).toBe(true);
+    },
+  );
+
   it("is nothing of light paper with lighter marks on it", async () => {
     const isMark = (x: number, y: number) => x % 20 < 4 && y % 20 < 10;
     const paper = picture(400, 300, (x, y) => (isMark(x, y) ? 250 : 220 - Math.floor(x / 10)));
