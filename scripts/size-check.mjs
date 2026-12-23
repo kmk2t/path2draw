@@ -11,6 +11,7 @@ const distUi = resolve(root, "dist/ui.js");
 const distRoom = resolve(root, "dist/room.js");
 const distAgent = resolve(root, "dist/agent.js");
 const distTrace = resolve(root, "dist/trace.js");
+const distAnimate = resolve(root, "dist/animate.js");
 
 const writeDocs = process.argv.includes("--docs");
 const checkDocs = process.argv.includes("--docs-check");
@@ -20,6 +21,7 @@ const GZIP_BYTES_LINES = {
   "path2draw/ui": { warning: 90_000, error: 100_000 },
   "path2draw/agent": { warning: 35_000, error: 100_000 },
   "path2draw/trace": { warning: 50_000, error: 100_000 },
+  "path2draw/animate": { warning: 35_000, error: 100_000 },
 };
 
 const FIVE_OR_MORE_TOOLS_WARNING = 37_000;
@@ -35,6 +37,7 @@ const ROOM = { text: "createRoom:", of: "path2draw/room" };
 const ZOOM_GESTURES = { text: "gesturestart", of: "zoomGestures" };
 const AGENT = { text: "path2draw_read_drawing", of: "path2draw/agent" };
 const TRACE = { text: "traceImage: colors", of: "path2draw/trace" };
+const ANIMATE = { text: "p2d-motion-", of: "path2draw/animate" };
 const CONVERT_PANEL = {
   text: "p2d-button p2d-convert-button",
   of: "the panel of Convert to shapes",
@@ -44,6 +47,7 @@ const MAIN = "path2draw";
 const UI = "path2draw/ui";
 const AGENT_ENTRY = "path2draw/agent";
 const TRACE_ENTRY = "path2draw/trace";
+const ANIMATE_ENTRY = "path2draw/animate";
 
 const CASES = [
   {
@@ -67,6 +71,7 @@ drawing.tool = eraserTool();
       ROOM,
       AGENT,
       TRACE,
+      ANIMATE,
     ],
   },
   {
@@ -99,7 +104,7 @@ drawing.tool = moveTool();
 drawing.tool = editTool();
 `,
     mustContain: [EDIT_TOOL],
-    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE],
+    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE, ANIMATE],
   },
   {
     name: "four tools, without editTool (penTool, eraserTool, moveTool, shapeTool)",
@@ -115,7 +120,7 @@ drawing.tool = eraserTool();
 drawing.tool = moveTool();
 drawing.tool = shapeTool();
 `,
-    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT, TRACE],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT, TRACE, ANIMATE],
   },
   {
     name: "four tools, with every shape of shapeTool (penTool, eraserTool, moveTool, shapeTool)",
@@ -133,7 +138,7 @@ drawing.tool = shapeTool();
 drawing.tool = shapeTool({ shape: "ellipse" });
 drawing.tool = shapeTool({ shape: "roundRect" });
 `,
-    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT, TRACE],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT, TRACE, ANIMATE],
   },
   {
     name: "five tools (penTool, eraserTool, moveTool, shapeTool, editTool)",
@@ -152,7 +157,7 @@ drawing.tool = shapeTool();
 drawing.tool = editTool();
 `,
     mustContain: [EDIT_TOOL],
-    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE],
+    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE, ANIMATE],
   },
   {
     name: "quick start and eraserTool({ part: true })",
@@ -167,7 +172,7 @@ const drawing = draw(document.querySelector("canvas"), {
 drawing.tool = eraserTool();
 drawing.tool = eraserTool({ part: true });
 `,
-    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE],
+    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE, ANIMATE],
   },
   {
     name: "quick start and lineTool",
@@ -182,7 +187,7 @@ const drawing = draw(document.querySelector("canvas"), {
 drawing.tool = eraserTool();
 drawing.tool = lineTool();
 `,
-    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE],
+    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE, ANIMATE],
   },
   {
     name: "quick start and polylineTool",
@@ -197,7 +202,7 @@ const drawing = draw(document.querySelector("canvas"), {
 drawing.tool = eraserTool();
 drawing.tool = polylineTool();
 `,
-    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE],
+    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE, ANIMATE],
   },
   {
     name: "quick start and textTool",
@@ -213,7 +218,7 @@ drawing.tool = eraserTool();
 drawing.tool = textTool();
 `,
     mustContain: [TEXT_FIELD],
-    mustNotContain: [EDIT_TOOL, ...NOT_THE_APP, ROOM, AGENT, TRACE],
+    mustNotContain: [EDIT_TOOL, ...NOT_THE_APP, ROOM, AGENT, TRACE, ANIMATE],
   },
   {
     name: "quick start and imageShape",
@@ -231,7 +236,7 @@ document.querySelector("input").addEventListener("change", async (event) => {
 });
 `,
     mustContain: [IMAGE_SHAPE],
-    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT, TRACE],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ...NOT_THE_APP, ROOM, AGENT, TRACE, ANIMATE],
   },
   {
     name: "path2draw/ui (mountDrawingApp: every tool, every part, and the CSS)",
@@ -241,7 +246,7 @@ import { mountDrawingApp } from ${JSON.stringify(distUi)};
 mountDrawingApp(document.body, { storageKey: "drawing" });
 `,
     mustContain: [EDIT_TOOL, APP_CSS, APP_CODE, ZOOM_GESTURES],
-    mustNotContain: [DIALOG, ROOM, AGENT, CONVERT_PANEL, TRACE],
+    mustNotContain: [DIALOG, ROOM, AGENT, CONVERT_PANEL, TRACE, ANIMATE],
     mustContainLater: [CONVERT_PANEL, TRACE],
   },
   {
@@ -252,7 +257,7 @@ import { openDrawingAppDialog } from ${JSON.stringify(distUi)};
 document.querySelector("button").onclick = () => openDrawingAppDialog({ size: "small" });
 `,
     mustContain: [EDIT_TOOL, ...NOT_THE_APP],
-    mustNotContain: [ROOM, AGENT, CONVERT_PANEL, TRACE],
+    mustNotContain: [ROOM, AGENT, CONVERT_PANEL, TRACE, ANIMATE],
     mustContainLater: [CONVERT_PANEL, TRACE],
   },
   {
@@ -269,7 +274,7 @@ const drawing = draw(document.querySelector("canvas"), {
 drawing.tool = eraserTool();
 `,
     mustContain: [ZOOM_GESTURES],
-    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE],
+    mustNotContain: [...NOT_THE_APP, ROOM, AGENT, TRACE, ANIMATE],
   },
   {
     name: "quick start and createRoom (path2draw/room)",
@@ -289,7 +294,7 @@ channel.onmessage = (event) => room.receive(event.data);
 room.join();
 `,
     mustContain: [ROOM],
-    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, AGENT, TRACE],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, AGENT, TRACE, ANIMATE],
   },
   {
     name: "quick start and registerDrawingTools (path2draw/agent)",
@@ -306,7 +311,7 @@ drawing.tool = eraserTool();
 registerDrawingTools(drawing);
 `,
     mustContain: [AGENT],
-    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, ROOM, TRACE],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, ROOM, TRACE, ANIMATE],
   },
   {
     name: "quick start and traceImage (path2draw/trace)",
@@ -323,11 +328,29 @@ drawing.tool = eraserTool();
 drawing.select(drawing.update(await traceImage(document.querySelector("img"))));
 `,
     mustContain: [TRACE],
-    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, ROOM, AGENT],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, ROOM, AGENT, ANIMATE],
+  },
+  {
+    name: "quick start, animate and toAnimatedSVG (path2draw/animate)",
+    entry: ANIMATE_ENTRY,
+    code: `
+import { draw, eraserTool, penTool } from ${JSON.stringify(dist)};
+import { animate, toAnimatedSVG } from ${JSON.stringify(distAnimate)};
+const drawing = draw(document.querySelector("canvas"), {
+  width: 800,
+  height: 600,
+  tool: penTool(),
+});
+drawing.tool = eraserTool();
+animate(drawing).play({ loop: true });
+document.querySelector("img").src = "data:image/svg+xml," + encodeURIComponent(toAnimatedSVG(drawing));
+`,
+    mustContain: [ANIMATE],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ZOOM_GESTURES, ...NOT_THE_APP, ROOM, AGENT, TRACE],
   },
 ];
 
-for (const file of [dist, distUi, distRoom, distAgent, distTrace]) {
+for (const file of [dist, distUi, distRoom, distAgent, distTrace, distAnimate]) {
   if (!existsSync(file)) {
     console.error(
       `${file} is missing. Run \`bun run build\` first (\`bun run size\` does it for you).`,
@@ -499,6 +522,11 @@ const DOCS = {
         "`traceImage` of `path2draw/trace`",
         "the pen and the eraser",
         `+${added("quick start and traceImage", "quick start")}`,
+      ],
+      [
+        "`animate` and `toAnimatedSVG` of `path2draw/animate`",
+        "the pen and the eraser",
+        `+${added("quick start, animate", "quick start")}`,
       ],
       [
         "`editTool`",

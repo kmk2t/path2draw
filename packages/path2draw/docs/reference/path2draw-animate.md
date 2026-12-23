@@ -1,0 +1,169 @@
+# `path2draw/animate`
+
+<!-- Made by `bun run api` from the public interface (src/publicInterface.ts). Do not edit: change it and run it again. -->
+
+Shapes that move: `animate` plays the motions of a drawing on its canvas, and `toAnimatedSVG`
+exports it as an SVG that moves.
+
+The `motion` of a shape says how it moves (`drawing.update([{ id, motion }])` of `path2draw`):
+it moves, turns, grows, fades or blinks, once or again and again. It is part of the shape, so it
+is saved, undone and sent with it. `animate(drawing).play()` plays it, and nothing plays before.
+
+It is an entry of the same package as `path2draw`, so there is nothing more to install, and a
+page that does not import it carries none of it.
+
+```ts
+import { … } from "path2draw/animate";
+```
+
+| Functions | |
+| --- | --- |
+| [`animate`](#animate) | Plays the motions of the shapes ([`ShapeData.motion`](path2draw.md#shapedata)) on the canvas of the drawing. |
+| [`toAnimatedSVG`](#toanimatedsvg) | The drawing as an SVG that moves. |
+
+| Types | |
+| --- | --- |
+| [`DrawingPlayer`](#drawingplayer) | Plays the motions of a drawing on its canvas. |
+
+## Functions
+
+### `animate`
+
+```ts
+function animate(drawing: Drawing): DrawingPlayer;
+```
+
+**Examples:** [animate](https://kmk2t.github.io/path2draw/examples/animate/) ([source](../../../../demo/examples/animate/main.ts))
+
+Plays the motions of the shapes ([`ShapeData.motion`](path2draw.md#shapedata)) on the canvas of the drawing.
+
+```ts
+import { draw } from "path2draw";
+import { animate } from "path2draw/animate";
+
+const drawing = draw(canvas, { width: 800, height: 600 });
+drawing.update([
+  {
+    id: "car",
+    d: "M50 300H200V360H50Z",
+    style: { fillStyle: "#1c7ed6" },
+    motion: { type: "move", x: 300, y: 0, duration: 2 },
+  },
+]);
+const player = animate(drawing);
+player.play({ loop: true });
+player.stop();
+```
+
+It draws the frames and changes no shape: while it plays, `drawing.shapes`, `toJSON`, `toSVG`,
+`toBlob` and the undo history are as before, nothing is sent through `path2draw/room`, and
+`onChange` is not called. The tools do nothing meanwhile, and the selection is not shown: a drag in
+progress is cancelled, and an open text field is ended as when another tool is taken. The view can
+still be moved and zoomed. A change made by code or by someone in a room shows at once.
+
+Nothing plays until `play()` is called. A page that calls it on its own, such as when it loads,
+should leave it to the person who asked for less motion:
+```ts
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) player.play({ loop: true });
+```
+
+Give such a page a button that stops it, too: what moves for more than 5 seconds needs one
+(WCAG 2.2.2). Shapes that flash more than 3 times a second can cause seizures (WCAG 2.3.1), so
+keep the `duration` of a `"blink"` well above 0.33.
+
+| Parameter | |
+| --- | --- |
+| `drawing` | The drawing of `draw`, or `app.drawing` of `path2draw/ui`. |
+
+**Returns:** The player of the drawing: the same one each time
+
+**Throws:** `TypeError` if `drawing` is not a drawing
+
+### `toAnimatedSVG`
+
+```ts
+function toAnimatedSVG(drawing: Drawing): string;
+```
+
+**Examples:** [animate](https://kmk2t.github.io/path2draw/examples/animate/) ([source](../../../../demo/examples/animate/main.ts))
+
+The drawing as an SVG that moves: [`Drawing.toSVG`](path2draw.md#drawingtosvg) with each [`ShapeData.motion`](path2draw.md#shapedata) as CSS
+`@keyframes` in it, so that it plays in a browser by itself, also as an `<img>`.
+
+```ts
+import { toAnimatedSVG } from "path2draw/animate";
+
+img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(toAnimatedSVG(drawing))}`;
+```
+
+It moves as the canvas does with `animate(drawing).play()`. A motion that is played once stays at
+its end, as the SVG does not know when the others have ended. The shapes stay at rest for a
+person who asked for less motion (`prefers-reduced-motion: reduce`), and in a program that does not
+play CSS.
+
+The SVG is as large as that of `toSVG`: a shape that moves off the sheet is cut off at its edge.
+On an infinite canvas it is as large as what the shapes need while they move. Without a motion
+the result is that of `toSVG()`.
+
+The motions are in a `<style>` and in `style` attributes, so a page whose Content Security Policy
+does not allow them shows the SVG as an `<img>`, and code that cleans SVGs has to leave them in.
+
+| Parameter | |
+| --- | --- |
+| `drawing` | The drawing of `draw`, or `app.drawing` of `path2draw/ui`. |
+
+**Throws:** `TypeError` if `drawing` is not a drawing
+
+## Types
+
+### `DrawingPlayer`
+
+```ts
+interface DrawingPlayer { … }
+```
+
+Plays the motions of a drawing on its canvas. [`animate`](#animate) returns it.
+
+#### `DrawingPlayer.duration`
+
+```ts
+readonly duration: number;
+```
+
+Seconds until the last motion that ends has ended, its `delay` included: the motions with a
+`repeat` of `"once"`. 0 when there is none. Hidden shapes do not count
+
+#### `DrawingPlayer.play`
+
+```ts
+play(options?: {
+    readonly loop?: boolean;
+  }): void;
+```
+
+Plays every shape from its start, also when the drawing is playing already. When every motion
+has ended, it stops by itself and the shapes are back at rest; with a motion that goes on for
+ever (`"loop"`, `"alternate"`) it plays until [`DrawingPlayer.stop`](#drawingplayerstop). It does nothing when
+no shape has a motion, and when the drawing is destroyed.
+
+| Parameter | |
+| --- | --- |
+| `options` | `loop` starts the whole drawing again after [`DrawingPlayer.duration`](#drawingplayerduration) seconds, the shapes that go on for ever too. Default `false` |
+
+**Throws:** `TypeError` if `loop` is not `true` or `false`
+
+#### `DrawingPlayer.playing`
+
+```ts
+readonly playing: boolean;
+```
+
+`true` while it plays
+
+#### `DrawingPlayer.stop`
+
+```ts
+stop(): void;
+```
+
+Stops playing: the shapes are drawn where they are, and can be edited again. Nothing happens when it does not play

@@ -1,0 +1,167 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fakeCanvas } from "../../testing/canvas.ts";
+// colocation-ignore: a drawing to export
+import { draw } from "../pointer/attach.ts";
+import { toAnimatedSVG } from "./animated-svg.ts";
+// colocation-ignore: the SVG has to move as the canvas does, which is drawn from these poses
+import { easeInOut, movingOf, poseAt } from "./motion.ts";
+
+type Drawing = ReturnType<typeof draw>;
+type Motion = NonNullable<Drawing["shapes"][number]["motion"]>;
+
+afterEach(() => vi.unstubAllGlobals());
+
+const BOX = {
+  id: "a",
+  d: "M0 0H40V20H0Z",
+  transform: [1, 0, 0, 1, 100, 50],
+  style: { fillStyle: "#f00" },
+} as const;
+
+function drawingWith(motion?: Motion, rest: object = {}, options: object = {}): Drawing {
+  const drawing = draw(fakeCanvas(), { width: 800, height: 600, ...options });
+  drawing.update([{ ...BOX, ...rest, ...(motion && { motion }) }]);
+  return drawing;
+}
+
+function shownByTheSVG(svg: string, seconds: number, point: readonly [number, number]) {
+  const [, name = "", duration, delay, repeat = ""] =
+    /style="animation:(\S+) (\S+)s ease-in-out (\S+)s(.*?) both"/.exec(svg) ?? [];
+  const frames = svg.split(`@keyframes ${name}{`)[1]?.split("}}")[0] ?? "";
+  const steps = [...`${frames}}`.matchAll(/([\w%,]+)\{(\w+):([^}]*)\}/g)];
+  const rounds = Math.max(0, seconds - Number(delay)) / Number(duration);
+  let progress = Math.min(rounds, 1);
+  if (repeat.includes("infinite")) progress = rounds % 1;
+  if (repeat.includes("alternate") && Math.floor(rounds) % 2) progress = 1 - progress;
+
+  const valueAt = (position: string) =>
+    steps.find(([, at = ""]) => at.split(",").includes(position))?.[3] ?? "";
+  const between = (from: string, to: string, share: number): string => {
+    const ends = [...to.matchAll(/-?[\d.]+/g)].map(Number);
+    let i = 0;
+    return from.replace(/-?[\d.]+/g, (start) => {
+      const end = ends[i++] as number;
+      return (Number(start) + (end - Number(start)) * share).toFixed(9);
+    });
+  };
+  const share = easeInOut;
+  const half = valueAt("50%");
+  let value: string;
+  if (!half) value = between(valueAt("from"), valueAt("to"), share(progress));
+  else if (progress < 0.5) value = between(valueAt("0%"), half, share(2 * progress));
+  else value = between(half, valueAt("100%"), share(2 * progress - 1));
+
+  if (steps[0]?.[2] === "opacity") return { point: [...point], opacity: Number(value) };
+  let [x, y] = point;
+  for (const [, change, first = "", second] of [
+    ...value.matchAll(/(\w+)\((-?[\d.]+)\w*(?:,(-?[\d.]+)px)?\)/g),
+  ].reverse()) {
+    const by = Number(first);
+    if (change === "translate") [x, y] = [x + by, y + Number(second)];
+    else if (change === "scale") [x, y] = [x * by, y * by];
+    else {
+      const angle = by * 2 * Math.PI;
+      const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+      [x, y] = [x * cos - y * sin, x * sin + y * cos];
+    }
+  }
+  return { point: [x, y], opacity: 1 };
+}
+
+describe("toAnimatedSVG", () => {
+  const kinds = [
+    { type: "move", x: 30, y: -12.5 },
+    { type: "rotate", turns: -0.75 },
+    { type: "scale", scale: 1.3 },
+    { type: "fade", to: "in" },
+    { type: "fade", to: "out" },
+    { type: "blink" },
+  ] as const;
+  const cases = kinds.flatMap((kind) =>
+    (["once", "loop", "alternate"] as const).map((repeat) => ({ ...kind, repeat })),
+  );
+
+  it.each(cases)("writes @keyframes that match the canvas: $type $to $repeat", (kind) => {
+    const motion: Motion = { ...kind, duration: 0.8, delay: 0.3 };
+    const drawing = drawingWith(motion);
+    const svg = toAnimatedSVG(drawing);
+    const moving = movingOf({
+      ...BOX,
+      type: "path",
+      z: "V",
+      transform: [...BOX.transform],
+      motion,
+    });
+    if (!moving) throw new Error("the shape does not move");
+    const corner = [140, 70] as const;
+    for (const seconds of [0, 0.3, 0.4, 0.7, 1, 1.3, 1.75, 2.2]) {
+      const { matrix, opacity } = poseAt(moving, seconds);
+      const [a, b, c, d, e, f] = matrix;
+      const [x, y] = [a * corner[0] + c * corner[1] + e, b * corner[0] + d * corner[1] + f];
+      const shown = shownByTheSVG(svg, seconds, corner);
+      expect(shown.opacity, `${seconds} s`).toBeCloseTo(opacity, 5);
+      expect(shown.point[0], `${seconds} s`).toBeCloseTo(x, 4);
+      expect(shown.point[1], `${seconds} s`).toBeCloseTo(y, 4);
+    }
+    drawing.destroy();
+  });
+
+  it("is toSVG when nothing moves", () => {
+    for (const drawing of [
+      drawingWith(),
+      drawingWith({ type: "blink", duration: 1 }, { hidden: true }),
+      drawingWith({ type: "blink", duration: 1 }, { style: { fillStyle: undefined } }),
+    ]) {
+      expect(toAnimatedSVG(drawing)).toBe(drawing.toSVG());
+      drawing.destroy();
+    }
+  });
+
+  it("is toSVG with a <style> and a <g> around what moves", () => {
+    const drawing = drawingWith({ type: "blink", duration: 1 });
+    drawing.update([{ id: "still", d: "M0 0H9V9Z", style: { fillStyle: "#00f" } }]);
+    const svg = toAnimatedSVG(drawing);
+    expect(svg.match(/<g /g)).toHaveLength(1);
+    expect(svg.replace(/<style>.*<\/style>/, "").replace(/<g style="[^"]*">(.*?)<\/g>/, "$1")).toBe(
+      drawing.toSVG(),
+    );
+    drawing.destroy();
+  });
+
+  it("stands still for a person who asked for less motion", () => {
+    const svg = toAnimatedSVG(drawingWith({ type: "blink", duration: 1 }));
+    expect(svg).toMatch(
+      /<style>@media \(prefers-reduced-motion:no-preference\)\{@keyframes .*\}<\/style>/,
+    );
+  });
+
+  it("moves a shape inside its shadow, which does not turn, and makes room for all of it", () => {
+    const style = { fillStyle: "#f00", shadowColor: "#000", shadowOffsetX: 5 };
+    const svg = toAnimatedSVG(drawingWith({ type: "move", x: 300, y: 0, duration: 1 }, { style }));
+    expect(svg).toMatch(/<filter id="p2d-a"[^>]* x="100" y="50" width="345" height="20"/);
+    expect(svg).toMatch(/<g filter="url\(#p2d-a\)"><g style="animation:[^"]*"><path [^>]*\/><\/g>/);
+  });
+
+  it("fades a shape together with its shadow", () => {
+    const style = { fillStyle: "#f00", shadowColor: "#000", shadowOffsetX: 5 };
+    const svg = toAnimatedSVG(drawingWith({ type: "fade", to: "in", duration: 1 }, { style }));
+    expect(svg).toMatch(/<g style="animation:[^"]*"><filter .*<g filter="url\(#p2d-a\)"><path /);
+  });
+
+  it("keeps the size of the sheet, and on an infinite canvas shows the whole way", () => {
+    const motion: Motion = { type: "move", x: 300, y: 0, duration: 1 };
+    const sizeOf = (svg: string) => /viewBox="([^"]*)"/.exec(svg)?.[1];
+    expect(sizeOf(toAnimatedSVG(drawingWith(motion)))).toBe("0 0 800 600");
+    const infinite = drawingWith(
+      motion,
+      {},
+      { width: undefined, height: undefined, infinite: true },
+    );
+    expect(sizeOf(infinite.toSVG())).toBe("84 34 72 52");
+    expect(sizeOf(toAnimatedSVG(infinite))).toBe("84 34 372 52");
+  });
+
+  it("throws a TypeError for a value that is not a drawing", () => {
+    expect(() => toAnimatedSVG({} as Drawing)).toThrow(TypeError);
+  });
+});

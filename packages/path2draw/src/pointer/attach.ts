@@ -14,6 +14,7 @@ import {
   type Shape,
   type ShapeId,
   type ShapeImage,
+  type ShapeMotion,
   type ShapeText,
   type Style,
   sortedShapes,
@@ -247,7 +248,7 @@ function checkFlag(member: string, value: unknown): boolean | undefined {
   return value;
 }
 
-function sameProps<T extends Style | ShapeText | ShapeImage>(a?: T, b?: T): boolean {
+function sameProps<T extends Style | ShapeText | ShapeImage | ShapeMotion>(a?: T, b?: T): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   const keys = Object.keys({ ...a, ...b }) as (keyof T)[];
@@ -266,12 +267,20 @@ function imageOf(value: unknown, member: string): ShapeImage {
   return { ...value } as unknown as ShapeImage;
 }
 
+function motionOf(value: unknown, member: string): ShapeMotion {
+  if (!isObj(value)) {
+    throw new TypeError(`${member}.motion: pass an object, such as { type, duration }, or null`);
+  }
+  return { ...value } as unknown as ShapeMotion;
+}
+
 function sameShape(a: PathShape, b: Shape): boolean {
   return (
     b.type === "path" &&
     a.d === b.d &&
     sameProps(a.text, b.text) &&
     sameProps(a.image, b.image) &&
+    sameProps(a.motion, b.motion) &&
     JSON.stringify(a.groups) === JSON.stringify(b.groups) &&
     a.z === b.z &&
     !a.hidden === !b.hidden &&
@@ -295,7 +304,7 @@ function idsNotIn(scene: () => Scene): () => string {
 }
 
 /** What `drawing.update` does not take for the id of a group. */
-const NOT_OF_A_GROUP = ["d", "transform", "z", "groups", "text", "image"] as const;
+const NOT_OF_A_GROUP = ["d", "transform", "z", "groups", "text", "image", "motion"] as const;
 
 /** `count` z values in order, all different, for when shapes share the z a shape has to go between. */
 function zInOrder(count: number): string[] {
@@ -612,6 +621,7 @@ export function attachDrawingToStore(
   };
   const writeListeners = new Set<(change: DrawingChange) => void>();
   const painters = new Set<Painter>();
+  let drawFrame: typeof drawShapes | null = null;
   const freezeListeners = new Set<(change: DrawingChange) => void>();
   const listenerOf =
     (to: Set<(change: DrawingChange) => void>) =>
@@ -801,7 +811,7 @@ export function attachDrawingToStore(
           }
         }
         // The view, and a pixel more on each side for the edge of a line
-        drawShapes(ctx, scene, {
+        (drawFrame ?? drawShapes)(ctx, scene, {
           cache,
           images,
           view: {
@@ -815,7 +825,8 @@ export function attachDrawingToStore(
       cache.prune((id) => !!shapeWithId(id, scene));
       images.use(scene);
       paintPart(frameAndHandlesCanBeGrabbedBeyondTheEdge, () => {
-        if (tool) toolFunction(tool).overlay?.(ctx, scene, envSharedByEveryDragAndOverlay);
+        if (tool && !drawFrame)
+          toolFunction(tool).overlay?.(ctx, scene, envSharedByEveryDragAndOverlay);
       });
       if (options.afterDraw) paintPart(shapesStopAtTheEdge, () => options.afterDraw?.(ctx));
       for (const painter of painters) {
@@ -877,6 +888,18 @@ export function attachDrawingToStore(
       toolEnders.add(own);
       return () => {
         toolEnders.delete(own);
+      };
+    },
+    playFrames(draw: typeof drawShapes): () => void {
+      if (destroyed) return () => {};
+      tracker.cancel();
+      endTool();
+      showCursor();
+      drawFrame = draw;
+      drawNow();
+      return () => {
+        drawFrame = null;
+        drawNow();
       };
     },
   } satisfies Omit<ToolEnv, "setDraft">;
@@ -1128,6 +1151,12 @@ export function attachDrawingToStore(
       const style = cloneStyle({ ...old?.style, ...item.style } as Style);
       const text = item.text === undefined ? old?.text : textOf(item.text, member);
       const image = item.image === undefined ? old?.image : imageOf(item.image, member);
+      const motion =
+        item.motion === undefined
+          ? old?.motion
+          : item.motion === null
+            ? undefined
+            : motionOf(item.motion, member);
       const groups =
         item.groups === undefined ? old?.groups : checkIds(`${member}.groups`, item.groups);
 
@@ -1188,6 +1217,7 @@ export function attachDrawingToStore(
         ...(text && { text }),
         ...(image && { image }),
         ...(groups?.length && { groups: [...groups] }),
+        ...(motion && { motion }),
       };
       const current = shapeWithId(id, work);
       if (!current || !sameShape(shape, current)) write({ op: "put", shape }, member);
@@ -1335,14 +1365,14 @@ export function attachDrawingToStore(
     view: viewWithFit,
     get hover() {
       const cursor = tool && toolFunction(tool).cursor;
-      if (!cursor || tracker.active) return undefined;
+      if (!cursor || tracker.active || drawFrame) return undefined;
       return (sample: PointerSample | null) => {
         if (sample && gestures?.ownsPress(sample.event)) return;
         showCursor(sample ? cursor(sample, envSharedByEveryDragAndOverlay) : undefined);
       };
     },
     start(sample) {
-      if (destroyed || !tool || gestures?.ownsPress(sample.event)) return null;
+      if (destroyed || !tool || drawFrame || gestures?.ownsPress(sample.event)) return null;
       let alive = true;
       const finish = (): void => {
         alive = false;
@@ -1646,7 +1676,11 @@ export function attachDrawingToStore(
       canvas,
       drawing,
       tracker.cancel,
-      { ...envSharedByEveryDragAndOverlay, setDraft },
+      {
+        ...envSharedByEveryDragAndOverlay,
+        selection: () => (drawFrame ? [] : selectedIds),
+        setDraft,
+      },
       wheelScrollsTheDrawing,
     );
   }

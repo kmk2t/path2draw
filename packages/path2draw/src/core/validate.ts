@@ -220,6 +220,44 @@ function checkImage(v: unknown, path: string, issues: Issue[]): void {
   }
 }
 
+const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
+  move: ["x", "y"],
+  rotate: ["turns"],
+  scale: ["scale"],
+  fade: ["to"],
+  blink: [],
+};
+
+function checkMotion(v: unknown, path: string, issues: Issue[]): void {
+  if (!isObj(v)) {
+    pushIssue(issues, path, "invalid_type", "motion must be an object: { type, duration, … }");
+    return;
+  }
+  const oneOf = (k: string, values: readonly string[]): boolean => {
+    const ok = values.includes(v[k] as string);
+    if (!ok) pushIssue(issues, join(path, k), "invalid_value", `one of ${values.join(" / ")}`);
+    return ok;
+  };
+  if (oneOf("type", Object.keys(MOTION_AMOUNTS))) {
+    const amounts = MOTION_AMOUNTS[v.type as string] as readonly string[];
+    rejectUnknown(v, ["type", "duration", "delay", "repeat", ...amounts], path, issues);
+    for (const k of amounts) {
+      const size = k === "scale";
+      if (k === "to") oneOf(k, ["in", "out"]);
+      else {
+        const message = size ? AT_LEAST_0 : "a finite number";
+        checkNumVal(v[k], join(path, k), (n) => !size || n >= 0, message, issues);
+      }
+    }
+  }
+  const above0 = "a finite number greater than 0";
+  checkNumVal(v.duration, join(path, "duration"), (n) => n > 0, above0, issues);
+  if (v.delay !== undefined) {
+    checkNumVal(v.delay, join(path, "delay"), (n) => n >= 0, AT_LEAST_0, issues);
+  }
+  if (v.repeat !== undefined) oneOf("repeat", ["once", "loop", "alternate"]);
+}
+
 const MAX_GROUPS = 32;
 
 function checkGroups(v: unknown, path: string, issues: Issue[]): void {
@@ -246,13 +284,14 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema: number): 
   checkStyle(v.style, join(path, "style"), issues);
   checkFlags(v, path, issues);
   if (v.type === "path") {
-    const keysSinceSchema2 = schema > 1 ? ["text", "image", "groups"] : [];
+    const keysSinceSchema2 = schema > 1 ? ["text", "image", "groups", "motion"] : [];
     rejectUnknown(v, [...BASE_KEYS, "d", ...keysSinceSchema2], path, issues);
     if (typeof v.d !== "string") {
       pushIssue(issues, join(path, "d"), "invalid_type", "d must be a string");
     }
     if (schema > 1 && v.text !== undefined) checkText(v.text, join(path, "text"), issues);
     if (schema > 1 && v.groups !== undefined) checkGroups(v.groups, join(path, "groups"), issues);
+    if (schema > 1 && v.motion !== undefined) checkMotion(v.motion, join(path, "motion"), issues);
     if (schema > 1 && v.image !== undefined) {
       checkImage(v.image, join(path, "image"), issues);
       if (v.text !== undefined) {

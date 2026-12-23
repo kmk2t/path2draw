@@ -1,3 +1,4 @@
+import type { drawShapes } from "../canvas/draw.ts";
 import type { Patch, Scene, Shape, ShapeId } from "../core/index.ts";
 import type { Matrix } from "../core/matrix.ts";
 import type { SceneStore } from "../core/store.ts";
@@ -60,6 +61,12 @@ export interface ToolEnv {
   holdDraft?(patches: readonly Patch[]): void;
   /** Calls `end` once, when `drawing.tool` is set again or the drawing is destroyed. Returns a function that forgets it */
   onToolEnd?(end: () => void): () => void;
+  /**
+   * Draws every redraw with `draw` in place of `drawShapes`, until the returned function is called.
+   * Meanwhile a press starts no tool, and nothing the tool shows is drawn. A drag in progress is
+   * cancelled, and what a tool holds open (a text field) is ended.
+   */
+  playFrames?(draw: typeof drawShapes): () => void;
 }
 
 export type ToolEnvBetweenPresses = Omit<ToolEnv, "setDraft">;

@@ -33,6 +33,7 @@ export function shapeDataOf(shape: Shape, straight = false): ShapeData {
     ...(path.text && { text: Object.freeze({ ...path.text }) }),
     ...(path.image && { image: Object.freeze({ ...path.image }) }),
     ...(path.groups && { groups: Object.freeze([...path.groups]) }),
+    ...(path.motion && { motion: Object.freeze({ ...path.motion }) }),
   });
   cache.set(shape, data);
   shapeOf.set(data, path);
@@ -55,6 +56,7 @@ export function shapeFromData(data: ShapeData): Shape {
     ...(data.text && { text: data.text }),
     ...(data.image && { image: data.image }),
     ...(data.groups && { groups: data.groups }),
+    ...(data.motion && { motion: data.motion }),
   };
   shapeOf.set(data, shape);
   return shape;

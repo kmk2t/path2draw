@@ -48,7 +48,7 @@ for (const must of [
   "package/README.md",
   "package/LICENSE",
   "package/package.json",
-  ...["index", "ui", "room", "agent", "trace"].flatMap((entry) => [
+  ...["index", "ui", "room", "agent", "trace", "animate"].flatMap((entry) => [
     `package/dist/${entry}.js`,
     `package/dist/${entry}.d.ts`,
   ]),
@@ -125,8 +125,9 @@ import * as ui from "path2draw/ui";
 import * as room from "path2draw/room";
 import * as agent from "path2draw/agent";
 import * as trace from "path2draw/trace";
+import * as animate from "path2draw/animate";
 
-for (const [name, mod] of Object.entries({ main, ui, room, agent, trace })) {
+for (const [name, mod] of Object.entries({ main, ui, room, agent, trace, animate })) {
   const count = Object.keys(mod).length;
   console.log(name + ":", count, "exports");
   if (count === 0) process.exit(1);
@@ -153,11 +154,11 @@ for (const gone of ["parts", "scene"]) {
     resolves = false;
   }
   if (resolves) {
-    console.error("path2draw/" + gone + " resolves; the package has five entries, the main one, /ui, /room, /agent and /trace");
+    console.error("path2draw/" + gone + " resolves; the package has six entries, the main one, /ui, /room, /agent, /trace and /animate");
     process.exit(1);
   }
 }
-console.log("five entries: path2draw, path2draw/ui, path2draw/room, path2draw/agent and path2draw/trace");
+console.log("six entries: path2draw, path2draw/ui, path2draw/room, path2draw/agent, path2draw/trace and path2draw/animate");
 if (Object.keys(room).join() !== "createRoom") {
   console.error("the exports of path2draw/room are not createRoom: " + Object.keys(room).join(", "));
   process.exit(1);
@@ -168,6 +169,10 @@ if (Object.keys(agent).join() !== "registerDrawingTools") {
 }
 if (Object.keys(trace).join() !== "traceImage") {
   console.error("the exports of path2draw/trace are not traceImage: " + Object.keys(trace).join(", "));
+  process.exit(1);
+}
+if (Object.keys(animate).sort().join() !== "animate,toAnimatedSVG") {
+  console.error("the exports of path2draw/animate are not animate and toAnimatedSVG: " + Object.keys(animate).join(", "));
   process.exit(1);
 }
 
@@ -269,6 +274,19 @@ drawing.select(ids);
 `,
 );
 writeFileSync(
+  resolve(byUrl, "animate.ts"),
+  `import { draw, type ShapeMotion } from "path2draw";
+import { animate, type DrawingPlayer, toAnimatedSVG } from "path2draw/animate";
+
+const drawing = draw(document.querySelector("canvas")!, { width: 800, height: 600 });
+const motion: ShapeMotion = { type: "rotate", turns: 1, duration: 4, repeat: "loop" };
+drawing.update([{ d: "M0 0H40V40H0Z", style: { fillStyle: "#f00" }, motion }]);
+const player: DrawingPlayer = animate(drawing);
+player.play({ loop: true });
+console.log(player.playing, player.duration, toAnimatedSVG(drawing));
+`,
+);
+writeFileSync(
   resolve(byUrl, "tsconfig.json"),
   `${JSON.stringify(
     {
@@ -282,7 +300,7 @@ writeFileSync(
         skipLibCheck: false,
         types: [],
       },
-      include: ["main.ts", "app.ts", "room.ts", "agent.ts", "trace.ts"],
+      include: ["main.ts", "app.ts", "room.ts", "agent.ts", "trace.ts", "animate.ts"],
     },
     null,
     2,
@@ -294,7 +312,7 @@ const tsc = resolve(
 );
 run(process.execPath, [tsc, "-p", resolve(byUrl, "tsconfig.json")], root);
 console.log(
-  "a quick start, the example of the README and the types of path2draw/ui, path2draw/room, path2draw/agent and path2draw/trace type-check against the installed tarball",
+  "a quick start, the example of the README and the types of path2draw/ui, path2draw/room, path2draw/agent, path2draw/trace and path2draw/animate type-check against the installed tarball",
 );
 
 const selfFile = resolve(root, ".pack-check-self.mjs");
@@ -305,7 +323,8 @@ const ui = await import("path2draw/ui");
 const room = await import("path2draw/room");
 const agent = await import("path2draw/agent");
 const trace = await import("path2draw/trace");
-for (const [name, mod] of Object.entries({ main, ui, room, agent, trace })) {
+const animate = await import("path2draw/animate");
+for (const [name, mod] of Object.entries({ main, ui, room, agent, trace, animate })) {
   const count = Object.keys(mod).length;
   console.log("self " + name + ":", count, "exports");
   if (count === 0) process.exit(1);

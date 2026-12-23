@@ -1,3 +1,4 @@
+import type { Bounds } from "./bounds.ts";
 import { colorMatrices } from "./color-matrices.ts";
 import { formatNumber } from "./commands.ts";
 import { boundsWithEffects, exportBox } from "./drawn-bounds.ts";
@@ -14,6 +15,18 @@ import type { Scene, Shape } from "./types.ts";
 export interface RenderToSVGOptions {
   /** Number of decimal places for numbers (width, transform, stroke width, etc.) (0 to 20, default 6). `d` is written as is, without rounding */
   precision?: number;
+}
+
+export interface SVGMotions {
+  readonly css: string;
+  readonly box: Bounds;
+  of(shape: Shape):
+    | {
+        readonly animation: string;
+        readonly aroundTheFilter: boolean;
+        readonly box: Bounds;
+      }
+    | undefined;
 }
 
 /**
@@ -37,9 +50,9 @@ function effectsOf(
   shape: Shape,
   { shadow, blur }: ResolvedStyle,
   n: (v: number) => string,
+  box = boundsWithEffects(shape),
 ): string {
   const image = imageOf(shape);
-  const box = boundsWithEffects(shape);
   const soften = (deviation: number) =>
     deviation ? `<feGaussianBlur stdDeviation="${n(deviation)}"/>` : "";
   let steps = "";
@@ -63,7 +76,11 @@ function effectsOf(
  * - The shadow, the blur and the image colors are one `<filter>` for the shape; its id is made of the id of the shape
  * - Stroke values are always written out (the default `miterLimit` is 10 in canvas and 4 in SVG)
  */
-export function renderToSVG(scene: Scene, options: RenderToSVGOptions = {}): string {
+export function renderToSVG(
+  scene: Scene,
+  options: RenderToSVGOptions = {},
+  motions?: SVGMotions,
+): string {
   const precision = options.precision ?? 6;
   if (!Number.isInteger(precision) || precision < 0 || precision > 20) {
     throw new RangeError("precision must be an integer from 0 to 20");
@@ -72,11 +89,11 @@ export function renderToSVG(scene: Scene, options: RenderToSVGOptions = {}): str
     if (!Number.isFinite(v)) throw new RangeError(`non-finite number: ${v}`);
     return formatNumber(v, precision);
   };
-  const box = exportBox(scene);
+  const box = motions?.box ?? exportBox(scene);
   const w = n(box.width);
   const h = n(box.height);
   const at = box.x || box.y ? ` x="${n(box.x)}" y="${n(box.y)}"` : "";
-  let body = "";
+  let body = motions ? `<style>${motions.css}</style>` : "";
   if (scene.background !== undefined) {
     body += `<rect${at} width="${w}" height="${h}" fill="${escapeXml(scene.background)}"/>`;
   }
@@ -133,11 +150,18 @@ export function renderToSVG(scene: Scene, options: RenderToSVGOptions = {}): str
     const text = shape.type === "path" && shape.text;
     if (shape.hidden || (!imageOf(shape) && !fill && (text || !stroke))) continue;
     goInto(pathsOf(shape).filter((path) => (groups.get(path)?.length ?? 0) > 1));
-    const effects = effectsOf(shape, style, n);
+    const motion = motions?.of(shape);
+    const moving = (content: string, aroundTheFilter: boolean): string =>
+      motion?.aroundTheFilter === aroundTheFilter
+        ? `<g style="animation:${motion.animation}">${content}</g>`
+        : content;
+    const effects = effectsOf(shape, style, n, motion?.box);
+    const element = moving(elementOf(shape, style), false);
     // Around the shape, so that the transform of the shape does not turn or stretch its effects
-    body += effects
-      ? `${effects}<g filter="url(#p2d-${shape.id})">${elementOf(shape, style)}</g>`
-      : elementOf(shape, style);
+    body += moving(
+      effects ? `${effects}<g filter="url(#p2d-${shape.id})">${element}</g>` : element,
+      true,
+    );
   }
   goInto([]);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${n(box.x)} ${n(box.y)} ${w} ${h}">${body}</svg>`;
