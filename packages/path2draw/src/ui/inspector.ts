@@ -36,6 +36,9 @@ interface Shape {
   readonly bounds: DOMRectReadOnly | null;
 }
 
+export const SETTINGS_TABS = ["style", "effects", "motion", "position"] as const;
+export type SettingsTab = (typeof SETTINGS_TABS)[number];
+
 interface Section {
   readonly element: HTMLElement;
   fitsKindOf?(shape: Shape): boolean;
@@ -64,6 +67,9 @@ interface Env {
 
 export interface Inspector {
   readonly element: HTMLElement;
+  readonly title: HTMLElement;
+  tabs(): readonly SettingsTab[];
+  showOnly(tab: SettingsTab | undefined): void;
   update(name: string): void;
   destroy(): void;
 }
@@ -1357,6 +1363,7 @@ export function makeInspector(
   const id = `p2d-inspector-${++inspectors}`;
   const element = el("fieldset", "p2d-inspector");
   const title = el("legend");
+  title.id = `${id}-title`;
   element.append(title);
   element.hidden = true;
 
@@ -1364,13 +1371,22 @@ export function makeInspector(
   let many: readonly ShapeData[] = [];
   let seen = "";
   let named = "";
+  let onlyTab: SettingsTab | undefined;
+  const fits = (section: Section): boolean =>
+    shape
+      ? (section.fitsKindOf?.(shape) ?? true)
+      : !!section.fillMany && (section.fitsMany?.(many) ?? true);
+  const hideWhatIsNotShown = () => {
+    for (const tab of SETTINGS_TABS) {
+      for (const section of sectionsOf[tab]) {
+        section.element.hidden = !fits(section) || (!!onlyTab && tab !== onlyTab);
+      }
+    }
+  };
   const showAll = () => {
+    hideWhatIsNotShown();
     for (const section of sections) {
-      const fits = shape
-        ? (section.fitsKindOf?.(shape) ?? true)
-        : !!section.fillMany && (section.fitsMany?.(many) ?? true);
-      section.element.hidden = !fits;
-      if (!fits) continue;
+      if (!fits(section)) continue;
       if (shape) section.fill(shape);
       else section.fillMany?.(many);
     }
@@ -1397,22 +1413,39 @@ export function makeInspector(
       drawing.update([reshaped(on.data, d)]);
     },
   };
-  const sections: Section[] = [
-    colorSection(env, "strokeStyle"),
-    colorSection(env, "fillStyle"),
-    numberSection(env, "lineWidth", env.editor.labels.width, strokeOff),
-    opacitySection(env),
-    textSection(env),
-    styleDetailsSection(env),
-    effectsSection(env),
-    ...(playback ? [motionSection(env, playback)] : []),
-    geometrySection(env),
-    pathSection(env),
-  ];
+  const effects = effectsSection(env);
+  const motion = playback && motionSection(env, playback);
+  const geometry = geometrySection(env);
+  const sectionsOf: Record<SettingsTab, readonly Section[]> = {
+    style: [
+      colorSection(env, "strokeStyle"),
+      colorSection(env, "fillStyle"),
+      numberSection(env, "lineWidth", env.editor.labels.width, strokeOff),
+      opacitySection(env),
+      textSection(env),
+      styleDetailsSection(env),
+    ],
+    effects: [effects],
+    motion: motion ? [motion] : [],
+    position: [geometry, pathSection(env)],
+  };
+  const sections = SETTINGS_TABS.flatMap((tab) => sectionsOf[tab]);
   for (const section of sections) element.append(section.element);
+  const namedByTheTab = { style: undefined, effects, motion, position: geometry };
 
   return {
     element,
+    title,
+    tabs: () => (many.length > 0 ? SETTINGS_TABS.filter((tab) => sectionsOf[tab].some(fits)) : []),
+    showOnly(tab) {
+      if (tab === onlyTab) return;
+      onlyTab = tab;
+      if (tab) {
+        element.dataset.p2dTab = tab;
+        namedByTheTab[tab]?.element.setAttribute("open", "");
+      } else delete element.dataset.p2dTab;
+      if (many.length > 0) hideWhatIsNotShown();
+    },
     update(name) {
       const { shapes } = drawing.selection;
       element.disabled = editor.disabled;

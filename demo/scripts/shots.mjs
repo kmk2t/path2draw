@@ -286,13 +286,16 @@ async function fillFrame(page, hand, { topLeft, bottomRight }) {
   await hand.pick("tool", "select");
   await hand.press(middleOfLeftEdge);
   await hand.tap(".p2d-app-toggle");
+  const settings = page.locator(".p2d-open-settings");
+  if (await settings.isVisible()) await hand.tap(".p2d-open-settings");
   const fillRow = '.p2d-inspector-row[aria-labelledby$="-fillStyle"]';
   await hand.tap(`${fillRow} .p2d-inspector-none`);
   const fillText = page.locator(`${fillRow} .p2d-color-field > input:not([type])`);
   await fillText.fill(PALE_BLUE);
   await fillText.press("Enter");
-  const sheetIsOpen = await page.locator(".p2d-layers-close").isVisible();
-  await hand.tap(sheetIsOpen ? ".p2d-layers-close" : ".p2d-app-toggle");
+  const closesTheSheet = ".p2d-layers-close:visible";
+  const sheetIsOpen = await page.locator(closesTheSheet).isVisible();
+  await hand.tap(sheetIsOpen ? closesTheSheet : ".p2d-app-toggle");
 }
 
 function houseOnPage(house) {

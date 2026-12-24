@@ -193,12 +193,16 @@ describe("the app", () => {
       expect(toggle().getAttribute("aria-expanded")).toBe("true");
     });
 
-    it("shows the details of the selected shape in the sheet, and Escape in its path data keeps the sheet open", async () => {
+    it("shows the path data of the selected shape in the settings sheet, and Escape in its path data keeps the sheet open", async () => {
       const { app, canvas, toggle, side } = setup({}, 390, 700);
       drawLine(canvas);
       toggle().click();
       app.drawing.select([app.drawing.shapes[0]!.id]);
       const inspector = side().querySelector<HTMLElement>(".p2d-inspector")!;
+      expect(inspector.checkVisibility()).toBe(false);
+      side().querySelector<HTMLButtonElement>(".p2d-open-settings")!.click();
+      const tabs = [...side().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+      tabs.find((tab) => tab.textContent === "Position")!.click();
       expect(inspector.checkVisibility()).toBe(true);
       const details = inspector.querySelector<HTMLDetailsElement>('details[data-section="path"]')!;
       details.open = true;
@@ -213,7 +217,7 @@ describe("the app", () => {
       expect(app.drawing.selection.ids).toEqual([app.drawing.shapes[0]!.id]);
     });
 
-    it("scrolls the whole sheet, so the details come after the list", () => {
+    it("scrolls the whole sheet, and keeps the button of the settings in sight under the list", () => {
       const { app, toggle, side } = setup({}, 390, 700);
       for (let i = 0; i < 8; i++) addShape(app.drawing, `M${i} 0L${i} 50`, { strokeStyle: "#000" });
       toggle().click();
@@ -222,9 +226,13 @@ describe("the app", () => {
       expect(layers.scrollHeight).toBeGreaterThan(layers.clientHeight);
       const list = side().querySelector<HTMLElement>(".p2d-layer-list")!;
       expect(list.scrollHeight).toBe(list.clientHeight);
-      const inspector = side().querySelector<HTMLElement>(".p2d-inspector")!;
-      expect(inspector.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        list.getBoundingClientRect().bottom - 0.5,
+      const settings = side().querySelector<HTMLElement>(".p2d-open-settings")!;
+      const bottom = () => settings.getBoundingClientRect().bottom;
+      expect(bottom()).toBeCloseTo(layers.getBoundingClientRect().bottom, 0);
+      layers.scrollTop = layers.scrollHeight;
+      expect(bottom()).toBeCloseTo(layers.getBoundingClientRect().bottom, 0);
+      expect(list.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        settings.getBoundingClientRect().top + 0.5,
       );
     });
 

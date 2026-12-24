@@ -264,6 +264,7 @@ path2draw/ui:Labels.pen property readonly: string
 path2draw/ui:Labels.play property readonly: string
 path2draw/ui:Labels.points property readonly: string
 path2draw/ui:Labels.positionAndSize property readonly: string
+path2draw/ui:Labels.positionTab property readonly: string
 path2draw/ui:Labels.previewMotion property readonly: string
 path2draw/ui:Labels.recentColors property readonly: string
 path2draw/ui:Labels.rect property readonly: string
@@ -282,6 +283,7 @@ path2draw/ui:Labels.saveFileFailed property readonly: string
 path2draw/ui:Labels.select property readonly: string
 path2draw/ui:Labels.selection property readonly: string
 path2draw/ui:Labels.selectionActions property readonly: string
+path2draw/ui:Labels.selectionSettings property readonly: string
 path2draw/ui:Labels.sepia property readonly: string
 path2draw/ui:Labels.shadow property readonly: string
 path2draw/ui:Labels.shadowOn property readonly: string
@@ -298,6 +300,7 @@ path2draw/ui:Labels.showAllPoints property readonly: string
 path2draw/ui:Labels.smallerText property readonly: string
 path2draw/ui:Labels.stop property readonly: string
 path2draw/ui:Labels.styleDetails property readonly: string
+path2draw/ui:Labels.styleTab property readonly: string
 path2draw/ui:Labels.text property readonly: string
 path2draw/ui:Labels.textSize property readonly: string
 path2draw/ui:Labels.thick property readonly: string
