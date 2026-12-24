@@ -46,6 +46,23 @@ if (word) {
 }
 ```
 
+Shapes can have filter effects: a shadow or a blur, and a picture can be made grayscale or sepia, or get another brightness or contrast. In the app, select a shape and open **Effects** in its details (under **Layers**); the color filters are there when one image is selected. In code, the shadow and `blur` are part of the style of a shape, and the colors are part of its image:
+
+```ts
+drawing.update([
+  { id: "card", style: { shadowColor: "rgba(0, 0, 0, 0.4)", shadowBlur: 12, shadowOffsetY: 6 } },
+]);
+
+const photo = drawing.shapes.find((shape) => shape.id === "photo");
+if (photo?.image) drawing.update([{ id: "photo", image: { ...photo.image, grayscale: 1 } }]);
+```
+
+The canvas and the exported PNG and SVG look the same. Try it in [the example of shadows, blur and image colors](https://kmk2t.github.io/path2draw/examples/effects/).
+
+<p align="center">
+  <a href="https://kmk2t.github.io/path2draw/examples/app-inspector/"><img src="media/effects.png" width="560" alt="The drawing app with Effects open for the selected picture: switches and sliders for Shadow, Blur, Grayscale, Sepia, Brightness and Contrast. On the paper, a line is blurred, a rectangle has a shadow, and the picture is sepia with a shadow"></a>
+</p>
+
 ESM-only, browser-only (needs a bundler, or try `https://kmk2t.github.io/path2draw/path2draw.js`). Setup for npm, pnpm, Yarn and Bun: [Install](packages/path2draw/docs/install.md).
 
 - `path2draw/ui`: [`mountDrawingApp`](packages/path2draw/docs/reference/path2draw-ui.md#mountdrawingapp) puts the app in an element, and [`openDrawingAppDialog`](packages/path2draw/docs/reference/path2draw-ui.md#opendrawingappdialog) opens it in a dialog. Their options and callbacks: [`DrawingAppOptions`](packages/path2draw/docs/reference/path2draw-ui.md#drawingappoptions).
