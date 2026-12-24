@@ -5,3 +5,6 @@ export function focusOnce(canvas: HTMLCanvasElement): void {
   }
   canvas.focus({ preventScroll: true });
 }
+
+export const focusAlsoInSafari = (button: HTMLButtonElement): void =>
+  button.focus({ preventScroll: true });

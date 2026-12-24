@@ -43,6 +43,27 @@ describe("the top page on a computer and on a phone", () => {
   it.each([
     ["computer", 1280, 800],
     ["phone", 390, 844],
+  ])("can play the first drawing as soon as it opens: %s", async (name, width, height) => {
+    localStorage.clear();
+    await page.viewport(width, height);
+    openPage(html);
+    const main = `./main.ts?first-${name}`;
+    await import(/* @vite-ignore */ main);
+    const root = $(".p2d-app");
+    const canvas = $<HTMLCanvasElement>(".p2d-app-canvas", root);
+    const play = $<HTMLButtonElement>(".p2d-play button", root);
+    await until(() => !play.disabled);
+    expect(root.dataset.p2dMotion).toBeUndefined();
+    const atRest = canvas.toDataURL();
+    await userEvent.click(play);
+    await until(() => canvas.toDataURL() !== atRest);
+    await userEvent.click(play);
+    localStorage.clear();
+  });
+
+  it.each([
+    ["computer", 1280, 800],
+    ["phone", 390, 844],
   ])("gives a shape a motion and plays the drawing: %s", async (name, width, height) => {
     await page.viewport(width, height);
     openPage(html);

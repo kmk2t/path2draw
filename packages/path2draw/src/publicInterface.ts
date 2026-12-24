@@ -2210,7 +2210,7 @@ export interface Labels {
   readonly play: string;
   /** The name of the button that plays the motions while they play: it stops them. */
   readonly stop: string;
-  /** The title of the part of the details with the motion of the selected shape, and the name of the group of the Play button. */
+  /** The title of the part of the details with the motion of the selected shape, the name of the button beside that shape that opens it, and the name of the group of the Play button. */
   readonly motion: string;
   /** The name of the choice of how the shape moves. {@link Labels.none} is its first choice. */
   readonly motionKind: string;
@@ -2468,7 +2468,8 @@ export interface ExportedFile {
  * the field where its words are typed. Neither is there for an image, a group or several shapes.
  * Effects, for any selection, opens the list of shapes and the details under it, unfolds their part
  * **Effects** and puts the focus on its first control; closing them brings the focus back to the
- * button. It is not there with `layers: false` or `inspector: false`.
+ * button. It is not there with `layers: false` or `inspector: false`. With `animate`, Motion, for
+ * one selected shape, text or image, does the same with the part **Motion**.
  * Select more, which `edit` does not have, stays pressed: while it is on, a
  * press adds a shape to the selection or takes it out, as with Shift, a press on a blank place
  * keeps the selection, and a drag from there adds the shapes it touches. It goes off when nothing
@@ -2910,7 +2911,8 @@ export interface DrawingAppOptions {
    * no shape has a motion. Nothing plays until somebody presses it, or your code calls
    * `animate(app.drawing).play()`, which the button follows.
    *
-   * **Motion** is a closed part under **Effects** while one shape is selected. **Kind** is None,
+   * **Motion** is a closed part under **Effects** while one shape is selected, which Motion beside
+   * the selected shape opens. **Kind** is None,
    * Move, Rotate, Scale, Fade or Blink, and the fields under it are those of the kind: **X** and
    * **Y** in drawing units, **Turns**, **Scale**, or **In** and **Out**. **Duration** and
    * **Delay** are in seconds, and **Repeat** is Once, Loop or Back & forth. Another kind starts

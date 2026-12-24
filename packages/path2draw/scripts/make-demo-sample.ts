@@ -59,6 +59,7 @@ function makeDoodle(width: number, height: number, helloWidth: number, lineWidth
     z: "1",
     style: { strokeStyle: INK, lineWidth, lineCap: "round", lineJoin: "round" },
     d: fittedPathData(points, penTolerance(lineWidth)),
+    motion: { type: "move", x: 0, y: -12, duration: 1.2, repeat: "alternate" },
   };
   return { schema: 1, width, height, background: "#fff", shapes: { hello } };
 }

@@ -5,7 +5,7 @@ import { BESIDE_A_BAR_CSS_PX, type Edges } from "./clear-room.ts";
 import { el } from "./color-control.ts";
 import { type Box, boxWithoutSharpCorners, rotateHandleAt } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
-import { focusOnce } from "./focus.ts";
+import { focusAlsoInSafari, focusOnce } from "./focus.ts";
 import { groupActionOf } from "./groups.ts";
 import type { PaintButton } from "./paint.ts";
 import type { Palette } from "./palette.ts";
@@ -20,9 +20,6 @@ import { findTool } from "./tools.ts";
 const BESIDE_A_SCROLL_BAR_AND_A_FINGER_CSS_PX = 20;
 const LOST_BY_ROUNDING_CSS_PX = 0.5;
 
-const focusAlsoInSafari = (button: HTMLButtonElement): void =>
-  button.focus({ preventScroll: true });
-
 export interface SelectionBarOptions {
   duplicate(): void;
   uncoveredCanvas(): Edges;
@@ -30,6 +27,7 @@ export interface SelectionBarOptions {
   colors?: { readonly paint: PaintButton; readonly palette: Palette } | undefined;
   convert?: { readonly isOpen: boolean; open(opener: HTMLElement): void } | undefined;
   openEffects?: ((opener: HTMLElement) => void) | undefined;
+  openMotion?: ((opener: HTMLElement) => void) | undefined;
 }
 
 export interface SelectionBar extends Part {
@@ -59,7 +57,7 @@ export function mountSelectionBar(
       text: labels.ungroup,
     },
   };
-  const { colors, convert, notice, openEffects } = options;
+  const { colors, convert, notice, openEffects, openMotion } = options;
   const shownColor = (): { target: "stroke" | "fill"; color: string | undefined } => {
     const { fillStyle, strokeStyle } = coloredShape(editor)?.style ?? {};
     return fillStyle === undefined
@@ -144,6 +142,22 @@ export function mountSelectionBar(
               click: (button: HTMLButtonElement) => {
                 focusAlsoInSafari(button);
                 openEffects(button);
+              },
+            },
+          ]
+        : []),
+      ...(openMotion
+        ? [
+            {
+              name: labels.motion,
+              icon: () =>
+                createSvgIcon("M21 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0zM3 7h6M2 12h5M3 17h6"),
+              text: labels.motion,
+              disabled: () => false,
+              hidden: () => drawing.selection.ids.length !== 1,
+              click: (button: HTMLButtonElement) => {
+                focusAlsoInSafari(button);
+                openMotion(button);
               },
             },
           ]
