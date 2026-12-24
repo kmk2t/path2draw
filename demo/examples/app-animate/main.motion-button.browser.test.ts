@@ -76,11 +76,12 @@ describe("Motion beside the selected shape", () => {
       expect(isInSight(kind())).toBe(true);
       await userEvent.selectOptions(kind(), "blink");
       expect(shapeOf(drawing, "box")?.motion?.type).toBe("blink");
+      drawing.update([{ id: "box", motion: { type: "blink", duration: 0.2 } }]);
       await userEvent.click(preview());
       expect(root.dataset.p2dMotion).toBe("preview");
       await eventually(() => expect(root.dataset.p2dMotion).toBeUndefined());
       if (size === "wide") await userEvent.keyboard("{Escape}");
-      else await userEvent.click(part<HTMLButtonElement>(".p2d-layers-close"));
+      else part<HTMLButtonElement>(".p2d-layers-close").click();
       await frames();
       expect(side().checkVisibility()).toBe(false);
       expect(document.activeElement).toBe(button());
