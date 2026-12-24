@@ -413,6 +413,21 @@ describe("Points and Edit text in the bar", () => {
     expect(drawing.shapes[0]?.text?.value).toBe("Hello");
   });
 
+  it("stay under the pointer while the press keeps what was typed", async () => {
+    const mounted = await mount(1280, 800);
+    const { drawing, inBar } = mounted;
+    drawing.update([{ ...WORDS, transform: [1, 0, 0, 1, 500, 300] }]);
+    drawing.select(["t"]);
+    const edit = inBar("Edit text");
+    await userEvent.click(edit);
+    // Much wider, so that the bar goes far from under the pointer when it is placed again
+    await userEvent.type(field(mounted)!, " and many more words");
+    const typedAt = edit.getBoundingClientRect().x;
+    await userEvent.click(edit);
+    expect(document.activeElement).toBe(field(mounted));
+    await eventually(() => expect(edit.getBoundingClientRect().x).not.toBe(typedAt));
+  });
+
   it("give the focus to the canvas when the text was emptied and is gone", async () => {
     const mounted = await mount(390, 780);
     const { drawing, canvas, inBar } = mounted;

@@ -10,6 +10,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 - `path2draw/ui`: **Effects** is a button beside the selected shapes, texts and images. It opens the list of shapes and the details with their part **Effects** unfolded and the focus on its first control, and closing them brings the focus back to the button. The button is not there with `layers: false` or `inspector: false`.
 
+### Fixed: a button beside the selected shapes stays under the pointer
+
+- Pressing **Edit text** again while typing could do nothing but close the field: the bar moved with the new width of the text before the click arrived. It now stays put until the press ends.
+
 ## [0.0.20] - 2026-12-24
 
 ### Added: Play and Motion in the drawing app

@@ -251,8 +251,11 @@ export function mountSelectionBar(
       bottom,
     };
   };
+  // A press keeps what was typed, which changes the box of the text: a bar that moved then
+  // would not be under the pointer any more, and the click would be lost.
+  let pressedOnTheBar: number | undefined;
   const place = () => {
-    if (element.hidden) return;
+    if (element.hidden || pressedOnTheBar !== undefined) return;
     const room = roomForTheBar();
     const across = room.right - room.left;
     element.style.maxWidth = "";
@@ -309,10 +312,24 @@ export function mountSelectionBar(
     },
     { signal },
   );
+  element.addEventListener(
+    "pointerdown",
+    (event) => {
+      pressedOnTheBar = event.pointerId;
+    },
+    { signal },
+  );
   for (const type of ["pointerup", "pointercancel"] as const) {
     window.addEventListener(
       type,
       (event) => {
+        if (event.pointerId === pressedOnTheBar) {
+          // The click comes after pointerup
+          setTimeout(() => {
+            pressedOnTheBar = undefined;
+            place();
+          });
+        }
         if (!pressing.delete(event.pointerId) || pressing.size > 0) return;
         sync();
       },
