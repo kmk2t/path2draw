@@ -10,7 +10,7 @@ import { draw } from "../pointer/attach.ts";
 import { sceneFromData } from "./data.ts";
 import { DRAWING_SCHEMA } from "./schema.ts";
 // colocation-ignore: the fields of the schema are compared with those the reader knows
-import { KEYS } from "./validate.ts";
+import { KEYS, VALUES } from "./validate.ts";
 
 type Json = Record<string, unknown>;
 
@@ -28,7 +28,6 @@ const throughJson = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 const PICTURE = "data:image/png;base64,iVBORw0KGgo=";
 
-/** A drawing with every field, written by the library. */
 function written(size: { width: number; height: number } | { infinite: true }): Json {
   const drawing = draw(fakeCanvas(), { ...size, background: "#fff" });
   drawing.update([
@@ -117,7 +116,6 @@ describe("DRAWING_SCHEMA accepts saved drawings", () => {
   }
 });
 
-/** `data` with the value at the dot-separated `path` replaced, or taken away when `value` is `undefined`. */
 function changed(data: unknown, path: string, value: unknown): unknown {
   const copy = structuredClone(data) as Json;
   const keys = path.split(".");
@@ -243,7 +241,6 @@ describe("a broken value is refused by the schema and by the reader", () => {
   });
 });
 
-// 101 characters for JSON Schema, and 202 UTF-16 code units for the reader
 const LONG_IN_UNITS = "\u{1F600}".repeat(101);
 
 describe("where the schema and the reader differ", () => {
@@ -274,7 +271,6 @@ describe("where the schema and the reader differ", () => {
   });
 });
 
-/** Every place in a value: the objects and arrays, with the keys they have. */
 function places(value: unknown, path: string[] = []): string[][] {
   if (typeof value !== "object" || value === null) return [];
   return Object.entries(value).flatMap(([key, child]) => [
@@ -385,6 +381,9 @@ const colorsFit = (data: unknown): boolean => {
   );
 };
 
+const coveredBySchema = (data: unknown): boolean =>
+  (data as Json).schema !== 1 && !shapesOf(data).some((shape) => shape?.type === "stroke");
+
 describe("random changes of a drawing get the same answer from the schema and the reader", () => {
   it("apart from the two rules and the count of the length of a color", () => {
     fc.assert(
@@ -393,8 +392,7 @@ describe("random changes of a drawing get the same answer from the schema and th
         fc.array(change, { minLength: 1, maxLength: 3 }),
         (base, changes) => {
           const data = apply(base, changes) as Json;
-          // Schema 1 and pen lines kept as points are read, and are not in the schema
-          fc.pre(data.schema !== 1 && !shapesOf(data).some((shape) => shape?.type === "stroke"));
+          fc.pre(coveredBySchema(data));
           expect(passesReader(data)).toBe(passesSchema(data) && rulesHold(data) && colorsFit(data));
         },
       ),
@@ -429,5 +427,17 @@ describe("the fields of the schema are those of the reader", () => {
     expect(kinds).toEqual(
       Object.fromEntries(Object.entries(KEYS.motion).map(([k, keys]) => [k, sorted(keys)])),
     );
+  });
+
+  it("allows the values of the reader", () => {
+    const { style, text, shape, repeat, motion, id } = $defs;
+    expect(style.properties.fillRule.enum).toEqual(VALUES.fillRule);
+    expect(style.properties.lineCap.enum).toEqual(VALUES.lineCap);
+    expect(style.properties.lineJoin.enum).toEqual(VALUES.lineJoin);
+    expect(text.properties.family.enum).toEqual(VALUES.family);
+    expect(repeat.enum).toEqual(VALUES.repeat);
+    expect(motion.oneOf[3].properties.to.enum).toEqual(VALUES.to);
+    expect(shape.properties.groups.maxItems).toBe(VALUES.maxGroups);
+    expect(id.not.enum).toEqual(["__proto__", "constructor", "prototype"]);
   });
 });

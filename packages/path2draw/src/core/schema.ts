@@ -1,13 +1,5 @@
-/**
- * The JSON Schema of a saved drawing, `schema: 2`. The build writes it to
- * `dist/drawing-2.schema.json`; no entry imports it, so no page gets larger.
- *
- * It has to give the same answers as the reader (validate.ts): see schema.test.ts.
- */
-
 const ref = <Name extends string>(name: Name) => ({ $ref: `#/$defs/${name}` }) as const;
 
-/** One kind of motion: its `type`, the amounts it has, and the fields every kind has. */
 const motionKind = <Type extends string, Amounts extends Record<string, object>>(
   type: Type,
   amounts: Amounts,

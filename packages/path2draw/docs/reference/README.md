@@ -71,7 +71,7 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 
 | Tool                                                 | Added to                                        | Gzip    |
 | ---------------------------------------------------- | ----------------------------------------------- | ------- |
-| `lineTool`                                           | the pen and the eraser                          | +0.2 kB |
+| `lineTool`                                           | the pen and the eraser                          | +0.3 kB |
 | `polylineTool`                                       | the pen and the eraser                          | +0.7 kB |
 | `textTool`                                           | the pen and the eraser                          | +2.6 kB |
 | `imageShape`                                         | the pen and the eraser                          | +1.2 kB |

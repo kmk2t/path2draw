@@ -31,7 +31,7 @@ const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 const name = pkg.name.replace(/^@[^/]+\//, "");
 const targets = [];
 for (const [subpath, entry] of Object.entries(pkg.exports)) {
-  if (subpath.endsWith(".json")) continue; // a file of data, which has no API
+  if (subpath.endsWith(".json")) continue;
   const types = typeof entry === "string" ? entry : entry.types;
   const label = subpath === "." ? name : `${name}-${subpath.slice(2)}`;
   targets.push({

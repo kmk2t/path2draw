@@ -107,6 +107,18 @@ function checkNumArray(v: unknown, path: string, issues: Issue[], min?: number):
 
 const AT_LEAST_0 = "a finite number of at least 0";
 
+const MAX_GROUPS = 32;
+
+export const VALUES = {
+  fillRule: ["nonzero", "evenodd"],
+  lineCap: ["butt", "round", "square"],
+  lineJoin: ["bevel", "round", "miter"],
+  family: TEXT_FAMILIES,
+  to: ["in", "out"],
+  repeat: ["once", "loop", "alternate"],
+  maxGroups: MAX_GROUPS,
+} as const;
+
 const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
   move: ["x", "y"],
   rotate: ["turns"],
@@ -115,17 +127,12 @@ const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
   blink: [],
 };
 
-/** The keys an old pen line, kept as points, has beside those of every shape */
-const STROKE_KEYS = ["points", "pressures"];
+const LEGACY_STROKE_KEYS = ["points", "pressures"];
 
 const SHAPE_V1 = ["id", "z", "transform", "style", "hidden", "locked", "type"];
 
 const DRAWING_V1 = ["schema", "width", "height", "background", "shapes"];
 
-/**
- * The fields this version reads, by the object that has them. The JSON Schema (schema.ts) has the
- * same ones, which schema.test.ts checks: add a field here and there.
- */
 export const KEYS = {
   drawing: [...DRAWING_V1, "infinite"],
   shape: [...SHAPE_V1, "d", "text", "image", "groups", "motion", "groupMotions"],
@@ -174,9 +181,9 @@ function checkStyle(v: unknown, path: string, issues: Issue[]): void {
   checkColorStr(v.fillStyle, join(path, "fillStyle"), issues);
   checkColorStr(v.strokeStyle, join(path, "strokeStyle"), issues);
   checkColorStr(v.shadowColor, join(path, "shadowColor"), issues);
-  oneOf("fillRule", ["nonzero", "evenodd"]);
-  oneOf("lineCap", ["butt", "round", "square"]);
-  oneOf("lineJoin", ["bevel", "round", "miter"]);
+  oneOf("fillRule", VALUES.fillRule);
+  oneOf("lineCap", VALUES.lineCap);
+  oneOf("lineJoin", VALUES.lineJoin);
   num("lineWidth", (n) => n > 0, "a finite number greater than 0");
   num("miterLimit", (n) => n > 0, "a finite number greater than 0");
   for (const k of ["lineDashOffset", "shadowOffsetX", "shadowOffsetY"]) {
@@ -264,7 +271,7 @@ function checkMotion(v: unknown, path: string, issues: Issue[]): void {
     rejectUnknown(v, KEYS.motion[v.type as string] as readonly string[], path, issues);
     for (const k of amounts) {
       const size = k === "scale";
-      if (k === "to") oneOf(k, ["in", "out"]);
+      if (k === "to") oneOf(k, VALUES.to);
       else {
         const message = size ? AT_LEAST_0 : "a finite number";
         checkNumVal(v[k], join(path, k), (n) => !size || n >= 0, message, issues);
@@ -276,7 +283,7 @@ function checkMotion(v: unknown, path: string, issues: Issue[]): void {
   if (v.delay !== undefined) {
     checkNumVal(v.delay, join(path, "delay"), (n) => n >= 0, AT_LEAST_0, issues);
   }
-  if (v.repeat !== undefined) oneOf("repeat", ["once", "loop", "alternate"]);
+  if (v.repeat !== undefined) oneOf("repeat", VALUES.repeat);
 }
 
 function checkGroupMotions(v: unknown, groups: unknown, path: string, issues: Issue[]): void {
@@ -292,8 +299,6 @@ function checkGroupMotions(v: unknown, groups: unknown, path: string, issues: Is
       pushIssue(issues, join(path, id), "invalid_value", "the shape is in no group with this id");
   }
 }
-
-const MAX_GROUPS = 32;
 
 function checkGroups(v: unknown, path: string, issues: Issue[]): void {
   if (!Array.isArray(v)) {
@@ -341,7 +346,7 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema: number): 
       }
     }
   } else if (v.type === "stroke") {
-    rejectUnknown(v, [...SHAPE_V1, ...STROKE_KEYS], path, issues);
+    rejectUnknown(v, [...SHAPE_V1, ...LEGACY_STROKE_KEYS], path, issues);
     const points = v.points;
     const ok = checkNumArray(points, join(path, "points"), issues);
     if (ok && points.length % 2 !== 0) {

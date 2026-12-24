@@ -241,7 +241,6 @@ describe("the example pages that use a name (exampleUses)", () => {
 describe("docs/reference/", () => {
   const library = join(import.meta.dirname, "../packages/path2draw");
   const dir = join(import.meta.dirname, "../packages/path2draw/docs/reference");
-  // A file of data (the JSON Schema) has no API, so no page
   const exportsOf = Object.keys(
     JSON.parse(readFileSync(join(library, "package.json"), "utf8")).exports,
   ).filter((path) => !path.endsWith(".json"));
