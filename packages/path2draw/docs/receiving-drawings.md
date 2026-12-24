@@ -81,9 +81,9 @@ A shape has a `<filter>`, right before its `<g>`, only when it has a shadow, a b
 
 Code that cleans an SVG usually takes both out, and the drawing stands still then. A server that wants to make its own can keep the drawing (`drawing.toJSON()`) instead.
 
-## Check saved data in any language
+## Check the data you receive
 
-`path2draw/drawing-2.schema.json` is a JSON Schema (draft 2020-12) of a saved drawing with `schema: 2`, also at <https://kmk2t.github.io/path2draw/schema/drawing-2.json>. Two rules are not in it: the key of a shape in `shapes` is its `id`, and the keys of `groupMotions` are in the `groups` of the same shape. It also counts the 200 characters of a color as code points, where path2draw counts UTF-16 code units, so it passes some strings of emoji that path2draw refuses.
+[`readDrawing`](reference/path2draw.md#readdrawing) checks saved data without a canvas, and a JSON Schema does it in any language: see [The format of a saved drawing](format.md).
 
 ## Pin the version
 

@@ -9,7 +9,7 @@ yarn add path2draw
 bun add path2draw
 ```
 
-**Requirements:** `path2draw` is an **ESM-only, browser-only** library (intended for bundlers or `<script type="module">` imports; it has no CommonJS build or server-side canvas entry). Contributing to this workspace requires **Node.js 24+** and Bun.
+**Requirements:** `path2draw` is an **ESM-only, browser-only** library (intended for bundlers or `<script type="module">` imports; it has no CommonJS build or server-side canvas entry; only `readDrawing`, which checks saved data, also runs in Node). Contributing to this workspace requires **Node.js 24+** and Bun.
 
 **0.x: the API may change between releases.** Pin the version. [CHANGELOG.md](../CHANGELOG.md) says what changed in each one.
 

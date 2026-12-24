@@ -16,6 +16,8 @@ the selection (`selection`, `select`), the view (`view`, `changeCanvas`), `onCha
 `shapeAt` finds the shape at a point. Errors for invalid path data, a style or saved data are a
 `ValidationError`.
 
+`readDrawing` checks saved data without a canvas, and gives it back in the current format.
+
 Browsers. The tests run in current Chromium, Firefox and WebKit (through Playwright) on every
 change: all of them in Chromium, and the tests of pointer input, the size of the canvas and the
 UI (focus, keyboard, CSS, accessibility) in Firefox and WebKit too. The oldest versions with
@@ -26,10 +28,13 @@ every point between two frames (Safari from 18.2), and `OffscreenCanvas` is used
 and hit testing. The tests send pen and touch events in desktop browsers, so try your page on
 the devices you support.
 
-The package needs a browser (`Path2D`, `PointerEvent`, `ResizeObserver`, `canvas`); it has no
-entry for a server. Importing `path2draw` or `path2draw/ui` at module top level does not touch
-browser globals, so SSR frameworks can import them safely as long as `draw`, `mountDrawingApp`
-and `openDrawingAppDialog` are only called on the client.
+Drawing needs a browser (`Path2D`, `PointerEvent`, `ResizeObserver`, `canvas`). `readDrawing`
+needs none, so it also runs in Node and in a worker. The types of the package name browser
+types: TypeScript code without the types of the DOM needs `skipLibCheck: true`.
+
+Importing `path2draw` or `path2draw/ui` at module top level does not touch browser globals, so
+SSR frameworks can import them safely as long as `draw`, `mountDrawingApp` and
+`openDrawingAppDialog` are only called on the client.
 
 ```ts
 import { … } from "path2draw";
@@ -46,6 +51,7 @@ import { … } from "path2draw";
 | [`moveTool`](#movetool) | Selects the topmost shape under the pointer, or the group it is in, and moves it; with several shapes selected, it moves, resizes and rotates them together. |
 | [`penTool`](#pentool) | Draws a freehand line with round ends. |
 | [`polylineTool`](#polylinetool) | Draws a line of straight pieces, one point at a time. |
+| [`readDrawing`](#readdrawing) | Checks saved data and gives it back in the current format. |
 | [`shapeAt`](#shapeat) | The topmost shape of `shapes` at a point, hit as the built-in tools hit a shape. |
 | [`shapeTool`](#shapetool) | Adds a shape that fits the box with the press point and the release point as opposite corners. |
 | [`textTool`](#texttool) | Adds a text where the canvas is pressed. |
@@ -535,6 +541,27 @@ data. [`editTool`](#edittool) moves, adds and removes the points of such a line 
 **Returns:** A [`Tool`](#tool) to assign to [`Drawing.tool`](#drawingtool)
 
 **Throws:** `TypeError` or `RangeError` if `strokeStyle`, `lineWidth`, `lineCap` or `minLength` is invalid
+
+### `readDrawing`
+
+```ts
+function readDrawing(data: unknown): DrawingData;
+```
+
+Checks saved data and gives it back in the current format. It needs no canvas and no browser, so
+a server can check the drawings it receives.
+
+It accepts exactly what `draw` accepts as `data`, and throws the same [`ValidationError`](#validationerror)
+with the same `issues`. It returns a new value of plain JSON and leaves `data` alone. What it
+returns passes the JSON Schema `path2draw/drawing-2.schema.json`: a drawing of `schema: 1` comes
+back as `schema: 2`, and a pen line kept as points comes back as a path.
+
+It takes a value, not text: parse the text with `JSON.parse` first. It does not limit the size,
+so limit the length of the text before that. A drawing that passes still holds text that a
+person chose (`text.value`, colors, `d`): escape it when you write it into HTML or SVG of your
+own.
+
+**Throws:** [`ValidationError`](#validationerror) if `data` is not a drawing this version reads
 
 ### `shapeAt`
 
@@ -1460,9 +1487,10 @@ to undo, and uses its own size and background, not the `width`, `height` and `ba
 options: data saved with a size opens as a sheet of that size, and data of an infinite canvas
 opens as an infinite canvas.
 
-Use it as an opaque value: get it from `toJSON()`, keep it, and pass it back as `data`. Do not
-build or edit one yourself; more may be added inside it. Only `schema` is part of this type, and
-`JSON.parse(text) as DrawingData` is a safe cast, because `draw` checks the value.
+What is in it is described by a JSON Schema, `path2draw/drawing-2.schema.json`, and
+[`readDrawing`](#readdrawing) checks it without a canvas, on a server too. Only `schema` is part of this
+type: to change a drawing, use [`Drawing.update`](#drawingupdate). `JSON.parse(text) as DrawingData` is a
+safe cast, because `draw` and `readDrawing` check the value.
 
 Data saved by one version of path2draw is read by every later version: when the format changes,
 `schema` goes up, and the older numbers are still read. An older version is not promised to read

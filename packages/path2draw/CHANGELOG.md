@@ -6,6 +6,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: read a drawing without a canvas
+
+- `readDrawing(data)` checks saved data and gives it back in the current format, in Node, in a worker or in a page. It accepts what `draw` accepts as `data`, and throws the same `ValidationError`.
+- [The format of a saved drawing](docs/format.md) is a new guide: the fields, the checks and what a new version changes.
+
 ### Added: a JSON Schema of saved drawings
 
 - `path2draw/drawing-2.schema.json` is a [JSON Schema](https://json-schema.org/) (draft 2020-12) of a drawing saved with `schema: 2`, so that a server or an app in any language can check one. The same file is at `https://kmk2t.github.io/path2draw/schema/drawing-2.json`. The package still has no dependencies.
