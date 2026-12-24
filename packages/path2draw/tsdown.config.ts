@@ -9,9 +9,9 @@ import { DRAWING_SCHEMA } from "./src/core/schema.ts";
 const INLINE = /\.css\?inline$/;
 const SCHEMA_FILE = "drawing-2.schema.json";
 const ENTRIES = Object.fromEntries(
-  Object.entries(manifest.exports)
-    .filter(([, target]) => typeof target === "object")
-    .map(([key]) => {
+  Object.keys(manifest.exports)
+    .filter((key) => !key.endsWith(".json"))
+    .map((key) => {
       const name = key === "." ? "index" : key.slice("./".length);
       return [name, `src/${name}.ts`];
     }),

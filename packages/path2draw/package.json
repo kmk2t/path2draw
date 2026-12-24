@@ -63,7 +63,7 @@
       "types": "./dist/animate.d.ts",
       "default": "./dist/animate.js"
     },
-    "./schema": "./dist/drawing-2.schema.json"
+    "./drawing-2.schema.json": "./dist/drawing-2.schema.json"
   },
   "files": [
     "dist"
