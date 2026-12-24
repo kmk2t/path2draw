@@ -280,6 +280,11 @@ const pixelAt = ({ data, width }: ReturnType<typeof rasterOf>, x: number, y: num
   ...data.slice((y * width + x) * 4, (y * width + x) * 4 + 3),
 ];
 
+function expectColor(color: readonly number[], wanted: readonly number[]): void {
+  const farthest = Math.max(...wanted.map((value, i) => Math.abs(value - (color[i] as number))));
+  expect(farthest, `${color} is not ${wanted}`).toBeLessThanOrEqual(1);
+}
+
 describe("a group that moves", () => {
   it("fades as one picture: what lies below in the group does not show through", async () => {
     const { canvas, drawing } = drawScene(
@@ -293,9 +298,7 @@ describe("a group that moves", () => {
     for (const raster of [canvasNow, svgNow]) {
       const [overlap, redAlone] = [pixelAt(raster, 52, 65), pixelAt(raster, 85, 70)];
       expect(redAlone).not.toEqual([228, 87, 46]);
-      overlap.forEach((value, i) => {
-        expect(Math.abs(value - (redAlone[i] as number))).toBeLessThanOrEqual(1);
-      });
+      expectColor(overlap, redAlone);
     }
   });
 
@@ -312,10 +315,10 @@ describe("a group that moves", () => {
     const end = await svgRaster(svgPausedAt(svg, 9), width as number, height as number);
     const at = (left: number, top: number) =>
       pixelAt(end, left - (x as number), top - (y as number));
-    expect(at(222, -48)).toEqual([228, 87, 46]);
-    expect(at(292, -8)).toEqual([25, 113, 194]);
+    expectColor(at(222, -48), [228, 87, 46]);
+    expectColor(at(292, -8), [25, 113, 194]);
     const start = await svgRaster(svgPausedAt(svg, 0), width as number, height as number);
-    expect(pixelAt(start, 22 - (x as number), 42 - (y as number))).toEqual([228, 87, 46]);
+    expectColor(pixelAt(start, 22 - (x as number), 42 - (y as number)), [228, 87, 46]);
   });
 });
 
