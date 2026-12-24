@@ -1,5 +1,6 @@
 import { draw } from "path2draw";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { server } from "vitest/browser";
 import { ARC_BAD_RATIO_LIMIT, compare, newCanvas, readRaster } from "../../pixels.ts";
 
 interface PathOps {
@@ -167,7 +168,8 @@ function drawViaAdd(fn: (p: PathOps) => void) {
 
 describe("a function given to add draws the same picture as the real ctx and Path2D", () => {
   for (const [name, fn] of Object.entries(cases)) {
-    it(name, async () => {
+    // Firefox draws a lineTo after roundRect unlike Chromium and WebKit
+    it.skipIf(server.browser === "firefox" && name === "roundRect then lineTo")(name, async () => {
       const mine = drawViaAdd(fn);
       const r = await compare(
         `path-data.${name}.vs-ctx`,
