@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import html from "./index.html?raw";
 import { $, openPage } from "./testing/page.ts";
 import { fileOf, paintedCanvas } from "./testing/pictures.ts";
+import { openLayers } from "./testing/ui.ts";
 import { until } from "./testing/wait.ts";
 
 const inTheApp = (name: string) => $<HTMLButtonElement>(`.p2d-app button[aria-label="${name}"]`);
@@ -34,5 +36,36 @@ describe("the top page", () => {
     expect($(".p2d-convert [role=status]").textContent).toMatch(/^Shapes: [1-9]\d*$/);
     convert?.click();
     expect(inTheApp("Duplicate").checkVisibility()).toBe(true);
+  });
+});
+
+describe("the top page on a computer and on a phone", () => {
+  it.each([
+    ["computer", 1280, 800],
+    ["phone", 390, 844],
+  ])("gives a shape a motion and plays the drawing: %s", async (name, width, height) => {
+    await page.viewport(width, height);
+    openPage(html);
+    // A query of its own: each size gets a page that has started afresh
+    const main = `./main.ts?${name}`;
+    await import(/* @vite-ignore */ main);
+    const root = $(".p2d-app");
+    openLayers(root);
+    $<HTMLButtonElement>(".p2d-layer-name", root).click();
+    const motion = $<HTMLDetailsElement>('details[data-section="motion"]', root);
+    motion.open = true;
+    const kind = $<HTMLSelectElement>("select", motion);
+    kind.value = "blink";
+    kind.dispatchEvent(new Event("change", { bubbles: true }));
+    $<HTMLButtonElement>(".p2d-layers-close", root).click();
+
+    const canvas = $<HTMLCanvasElement>(".p2d-app-canvas", root);
+    const atRest = canvas.toDataURL();
+    const play = $<HTMLButtonElement>(".p2d-play button", root);
+    await userEvent.click(play);
+    expect(root.dataset.p2dMotion).toBe("play");
+    await until(() => canvas.toDataURL() !== atRest);
+    await userEvent.click(play);
+    expect(root.dataset.p2dMotion).toBeUndefined();
   });
 });

@@ -725,7 +725,7 @@ async function shootTop(browser, url, { viewport, touch }) {
       const parts = [...header.querySelectorAll("h1, nav, .pitch > :not(.copied)")];
       return (
         header.querySelector(".pitch > span")?.textContent.trim().length > 0 &&
-        header.querySelector(".snippet code")?.textContent === "mountDrawingApp(el)" &&
+        header.querySelector(".snippet code")?.textContent === "mountDrawingApp(el, { animate })" &&
         links.join() === "Docs,Examples,GitHub" &&
         header.scrollWidth <= header.clientWidth &&
         parts.every((part) => part.getBoundingClientRect().right <= innerWidth)
@@ -734,7 +734,7 @@ async function shootTop(browser, url, { viewport, touch }) {
   );
   await withFixedFont(page, async () => {
     await expect(
-      `a header of a sentence, the code and three links, on at most ${touch ? 2 : 1} rows`,
+      `a header of a sentence, the code and three links, on at most ${touch ? 3 : 1} rows`,
       (maxRows) => {
         const header = document.querySelector("header");
         const parts = [...header.querySelectorAll("h1, nav, .pitch > :not(.copied)")];
@@ -747,7 +747,7 @@ async function shootTop(browser, url, { viewport, touch }) {
         const rows = middles.filter((y, i) => i === 0 || y - middles[i - 1] > 12).length;
         return rows <= maxRows;
       },
-      touch ? 2 : 1,
+      touch ? 3 : 1,
     );
   });
   shots.push(["-first", await page.screenshot()]);
@@ -758,7 +758,10 @@ async function shootTop(browser, url, { viewport, touch }) {
     () => document.querySelector(".copied")?.textContent === "Copied",
   );
   const copiedCode = await page.evaluate(() => navigator.clipboard.readText());
-  if (!copiedCode.includes('from "path2draw/ui"') || !copiedCode.includes("mountDrawingApp(el)")) {
+  if (
+    !copiedCode.includes('from "path2draw/ui"') ||
+    !copiedCode.includes("mountDrawingApp(el, { animate })")
+  ) {
     throw new Error(`The code button copied ${JSON.stringify(copiedCode)}`);
   }
   await pick("tool", "select");
