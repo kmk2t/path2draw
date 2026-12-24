@@ -90,7 +90,7 @@ describe("each effect looks the same on the canvas, in toBlob and in toSVG (test
 
 describe("where a shape with effects is hit", () => {
   it("is where it is hit without them", () => {
-    expect(Object.keys(effects).length).toBe(0);
+    expect(Object.keys(effects).length).toBeGreaterThan(0);
     for (const data of Object.values(effects)) {
       const { shapes } = drawScene(data).drawing;
       const plain = shapes.map(({ style, ...shape }) => {
