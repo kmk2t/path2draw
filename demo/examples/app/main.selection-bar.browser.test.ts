@@ -413,6 +413,21 @@ describe("Points and Edit text in the bar", () => {
     expect(drawing.shapes[0]?.text?.value).toBe("Hello");
   });
 
+  it("stay under the pointer while the press keeps what was typed", async () => {
+    const mounted = await mount(1280, 800);
+    const { drawing, inBar } = mounted;
+    drawing.update([{ ...WORDS, transform: [1, 0, 0, 1, 500, 300] }]);
+    drawing.select(["t"]);
+    const edit = inBar("Edit text");
+    await userEvent.click(edit);
+    // Much wider, so that the bar goes far from under the pointer when it is placed again
+    await userEvent.type(field(mounted)!, " and many more words");
+    const typedAt = edit.getBoundingClientRect().x;
+    await userEvent.click(edit);
+    expect(document.activeElement).toBe(field(mounted));
+    await eventually(() => expect(edit.getBoundingClientRect().x).not.toBe(typedAt));
+  });
+
   it("give the focus to the canvas when the text was emptied and is gone", async () => {
     const mounted = await mount(390, 780);
     const { drawing, canvas, inBar } = mounted;
@@ -456,17 +471,21 @@ describe("Points and Edit text in the bar", () => {
     }
   });
 
-  it.each(["en", "ja"] as const)("fit in one row of a phone 320px wide: %s", async (lang) => {
+  it.each(["en", "ja"] as const)("fit a phone 320px wide: %s", async (lang) => {
     const mounted = await mount(320, 640, { lang });
     const { root, drawing, bar } = mounted;
     root.style.setProperty("--p2d-target", "44px");
     drawing.update([WORDS, { id: "a", d: ELLIPSE, style: FILLED }]);
-    for (const id of ["a", "t"]) {
+    // A text has seven buttons: seven of 44px do not fit in one row
+    for (const [id, rows] of [
+      ["a", 1],
+      ["t", 2],
+    ] as const) {
       drawing.select([id]);
       const boxes = [...bar.querySelectorAll("button")]
         .filter((b) => !b.hidden)
         .map((b) => b.getBoundingClientRect());
-      expect(new Set(boxes.map(({ top }) => top)).size).toBe(1);
+      expect(new Set(boxes.map(({ top }) => top)).size).toBe(rows);
       expect(Math.min(...boxes.flatMap(({ width, height }) => [width, height]))).toBeGreaterThan(
         43.9,
       );

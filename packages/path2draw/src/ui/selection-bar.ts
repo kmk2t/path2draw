@@ -29,6 +29,7 @@ export interface SelectionBarOptions {
   notice?: HTMLElement | undefined;
   colors?: { readonly paint: PaintButton; readonly palette: Palette } | undefined;
   convert?: { readonly isOpen: boolean; open(opener: HTMLElement): void } | undefined;
+  openEffects?: ((opener: HTMLElement) => void) | undefined;
 }
 
 export interface SelectionBar extends Part {
@@ -58,7 +59,7 @@ export function mountSelectionBar(
       text: labels.ungroup,
     },
   };
-  const { colors, convert, notice } = options;
+  const { colors, convert, notice, openEffects } = options;
   const shownColor = (): { target: "stroke" | "fill"; color: string | undefined } => {
     const { fillStyle, strokeStyle } = coloredShape(editor)?.style ?? {};
     return fillStyle === undefined
@@ -130,6 +131,23 @@ export function mountSelectionBar(
         hidden: () => textsIfOnlyTextsAreSelected(editor).length === 0,
         click: () => {},
       },
+      ...(openEffects
+        ? [
+            {
+              name: labels.effects,
+              icon: () =>
+                createSvgIcon(
+                  "M10 4l1.8 5.2L17 11l-5.2 1.8L10 18l-1.8-5.2L3 11l5.2-1.8zM18 14v6M15 17h6M18 3v4M16 5h4",
+                ),
+              text: labels.effects,
+              disabled: () => false,
+              click: (button: HTMLButtonElement) => {
+                focusAlsoInSafari(button);
+                openEffects(button);
+              },
+            },
+          ]
+        : []),
       {
         ...groupFaces.group,
         currentFace: () => {
@@ -233,8 +251,11 @@ export function mountSelectionBar(
       bottom,
     };
   };
+  // A press keeps what was typed, which changes the box of the text: a bar that moved then
+  // would not be under the pointer any more, and the click would be lost.
+  let pressedOnTheBar: number | undefined;
   const place = () => {
-    if (element.hidden) return;
+    if (element.hidden || pressedOnTheBar !== undefined) return;
     const room = roomForTheBar();
     const across = room.right - room.left;
     element.style.maxWidth = "";
@@ -291,10 +312,24 @@ export function mountSelectionBar(
     },
     { signal },
   );
+  element.addEventListener(
+    "pointerdown",
+    (event) => {
+      pressedOnTheBar = event.pointerId;
+    },
+    { signal },
+  );
   for (const type of ["pointerup", "pointercancel"] as const) {
     window.addEventListener(
       type,
       (event) => {
+        if (event.pointerId === pressedOnTheBar) {
+          // The click comes after pointerup
+          setTimeout(() => {
+            pressedOnTheBar = undefined;
+            place();
+          });
+        }
         if (!pressing.delete(event.pointerId) || pressing.size > 0) return;
         sync();
       },
