@@ -28,9 +28,11 @@
  *
  * Drawing needs a browser (`Path2D`, `PointerEvent`, `ResizeObserver`, `canvas`). `readDrawing`
  * needs none, so it also runs in Node and in a worker. The types of the package name browser
- * types: TypeScript code without the types of the DOM needs `skipLibCheck: true`. Importing `path2draw` or `path2draw/ui` at module top level does not touch
- * browser globals, so SSR frameworks can import them safely as long as `draw`, `mountDrawingApp`
- * and `openDrawingAppDialog` are only called on the client.
+ * types: TypeScript code without the types of the DOM needs `skipLibCheck: true`.
+ *
+ * Importing `path2draw` or `path2draw/ui` at module top level does not touch browser globals, so
+ * SSR frameworks can import them safely as long as `draw`, `mountDrawingApp` and
+ * `openDrawingAppDialog` are only called on the client.
  *
  * @packageDocumentation
  */

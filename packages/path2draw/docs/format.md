@@ -30,7 +30,7 @@ A drawing saved by `JSON.stringify(drawing)` is one JSON value. The same value i
 | Fields that are not known | Refused. A drawing is not opened with a part missing                                         |
 | Limit of the size         | None. The code that receives drawings sets its own                                           |
 
-What each field of a shape means is in [`ShapeData`](reference/path2draw.md#shapedata).
+What each field of a shape means is in [`ShapeData`](reference/path2draw.md#shapedata). The saved data has one field more: `type`, which is always `"path"`.
 
 ## Check a drawing without a canvas
 
