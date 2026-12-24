@@ -11,6 +11,7 @@ import {
   type PathStyle,
   penTool,
   polylineTool,
+  readDrawing,
   type ShapeData,
   type ShapeUpdate,
   shapeTool,
@@ -151,5 +152,12 @@ describe("eager tool option validation", () => {
     }
     expect(() => zoomGestures({ pinchResizesSelection: 1 as never })).toThrow(TypeError);
     expect(() => zoomGestures({ max: 16, pinchResizesSelection: false })).not.toThrow();
+  });
+});
+
+describe("readDrawing", () => {
+  it("is exported, and reads what was saved as text", () => {
+    const text = '{"schema":2,"width":8,"height":6,"shapes":{}}';
+    expect(JSON.stringify(readDrawing(JSON.parse(text)))).toBe(text);
   });
 });

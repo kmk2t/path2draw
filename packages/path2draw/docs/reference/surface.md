@@ -589,6 +589,9 @@ path2draw:penTool(1) param options?: PenToolOptions
 path2draw:polylineTool function
 path2draw:polylineTool() returns: Tool
 path2draw:polylineTool(1) param options?: LineToolOptions
+path2draw:readDrawing function
+path2draw:readDrawing() returns: DrawingData
+path2draw:readDrawing(1) param data: unknown
 path2draw:shapeAt function
 path2draw:shapeAt() returns: ShapeData | undefined
 path2draw:shapeAt(1) param shapes: readonly ShapeData[]
