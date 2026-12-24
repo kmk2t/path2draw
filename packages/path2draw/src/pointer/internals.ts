@@ -24,8 +24,10 @@ export {
   type Groups,
   given,
   groupsOf,
+  idOf,
   levelAround,
   levelsOf,
+  motionOfGroup,
   partsOf,
   pathsOf,
 } from "../core/groups.ts";

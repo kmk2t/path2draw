@@ -3,7 +3,15 @@ import { clearScene, drawShapes } from "../canvas/draw.ts";
 import { createImageStore } from "../canvas/images.ts";
 import { sceneFromData, sceneToData, strokeAsPath, withPathsOnly } from "../core/data.ts";
 import { exportBox } from "../core/drawn-bounds.ts";
-import { given, grouped, groupsOfCopies, shapeIdsOf, ungrouped } from "../core/groups.ts";
+import {
+  type GroupMotions,
+  given,
+  grouped,
+  groupMotionsOnly,
+  groupsOfCopies,
+  shapeIdsOf,
+  ungrouped,
+} from "../core/groups.ts";
 import {
   newShapeId,
   type Patch,
@@ -274,6 +282,13 @@ function motionOf(value: unknown, member: string): ShapeMotion {
   return { ...value } as unknown as ShapeMotion;
 }
 
+function groupMotionsOf(value: unknown, member: string): GroupMotions {
+  if (!isObj(value)) {
+    throw new TypeError(`${member}.groupMotions: pass an object, such as { [group]: motion }`);
+  }
+  return { ...value } as GroupMotions;
+}
+
 function sameShape(a: PathShape, b: Shape): boolean {
   return (
     b.type === "path" &&
@@ -281,6 +296,7 @@ function sameShape(a: PathShape, b: Shape): boolean {
     sameProps(a.text, b.text) &&
     sameProps(a.image, b.image) &&
     sameProps(a.motion, b.motion) &&
+    sameValues(a.groupMotions, b.groupMotions) &&
     JSON.stringify(a.groups) === JSON.stringify(b.groups) &&
     a.z === b.z &&
     !a.hidden === !b.hidden &&
@@ -304,7 +320,7 @@ function idsNotIn(scene: () => Scene): () => string {
 }
 
 /** What `drawing.update` does not take for the id of a group. */
-const NOT_OF_A_GROUP = ["d", "transform", "z", "groups", "text", "image", "motion"] as const;
+const NOT_OF_A_GROUP = ["d", "transform", "z", "groups", "text", "image", "groupMotions"] as const;
 
 /** `count` z values in order, all different, for when shapes share the z a shape has to go between. */
 function zInOrder(count: number): string[] {
@@ -1109,13 +1125,27 @@ export function attachDrawingToStore(
       const wrong = shapes.length && NOT_OF_A_GROUP.find((name) => item[name] !== undefined);
       if (wrong) {
         throw new TypeError(
-          `${member}.${wrong}: "${id}" is a group, which takes transformBy, style, hidden and locked; transformBy moves and resizes it`,
+          `${member}.${wrong}: "${id}" is a group, which takes transformBy, style, hidden, locked and motion; transformBy moves and resizes it`,
         );
       }
-      for (const shape of shapes) writeItem({ ...item, id: shape.id }, member);
+      const { motion: given, ...rest } = item;
+      const motion = given === undefined || given === null ? given : motionOf(given, member);
+      for (const shape of shapes) {
+        const { groupMotions = {} } = shape as PathShape;
+        const others = groupMotionsOnly(groupMotions, (group) => group !== id);
+        writeItem(
+          { ...rest, id: shape.id },
+          member,
+          motion !== undefined && { groupMotions: motion ? { ...others, [id]: motion } : others },
+        );
+      }
       return shapes.length > 0;
     };
-    const writeItem = (item: ShapeUpdate | ShapeDraft, member: string): string => {
+    const writeItem = (
+      item: ShapeUpdate | ShapeDraft,
+      member: string,
+      inTheGroup: { groupMotions: GroupMotions | undefined } | false = false,
+    ): string => {
       if (typeof item !== "object" || item === null) {
         throw new TypeError(`${member}: pass an object`);
       }
@@ -1159,6 +1189,13 @@ export function attachDrawingToStore(
             : motionOf(item.motion, member);
       const groups =
         item.groups === undefined ? old?.groups : checkIds(`${member}.groups`, item.groups);
+      let groupMotions =
+        item.groupMotions === undefined
+          ? (inTheGroup || old)?.groupMotions
+          : groupMotionsOf(item.groupMotions, member);
+      if (item.groups && groupMotions && Object.keys(groupMotions).length > 0) {
+        groupMotions = groupMotionsOnly(groupMotions, (group) => !!groups?.includes(group));
+      }
 
       let z: string | undefined;
       const place = item.z;
@@ -1218,6 +1255,7 @@ export function attachDrawingToStore(
         ...(image && { image }),
         ...(groups?.length && { groups: [...groups] }),
         ...(motion && { motion }),
+        ...(groupMotions && { groupMotions }),
       };
       const current = shapeWithId(id, work);
       if (!current || !sameShape(shape, current)) write({ op: "put", shape }, member);
@@ -1293,7 +1331,7 @@ export function attachDrawingToStore(
       return {
         ...shape,
         id: newId(),
-        groups: groupsOf(shape),
+        ...groupsOf(shape),
         transform: [a, b, c, d, e + x, f + y] as const,
         z: { above: top.id },
       };

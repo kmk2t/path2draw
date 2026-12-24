@@ -69,7 +69,7 @@ import { … } from "path2draw";
 | [`ShapeData`](#shapedata) | One shape, as plain JSON. |
 | [`ShapeDraft`](#shapedraft) | A shape with no `id`. |
 | [`ShapeImage`](#shapeimage) | The picture of an image shape ([`ShapeData.image`](#shapedata)), kept in the shape as a `data:` URL, so that the saved drawing, `toSVG` and `toBlob` need no file or request of their own. |
-| [`ShapeMotion`](#shapemotion) | How a shape moves ([`ShapeData.motion`](#shapedata)). |
+| [`ShapeMotion`](#shapemotion) | How a shape ([`ShapeData.motion`](#shapedata)) or a group ([`ShapeData.groupMotions`](#shapedata)) moves. |
 | [`ShapeProps`](#shapeprops) | The properties of a [`ShapeData`](#shapedata) that [`Drawing.update`](#drawingupdate) writes. |
 | [`ShapeSelection`](#shapeselection) | What is selected, for the parts of a UI that show or act on the selection. |
 | [`ShapeText`](#shapetext) | The words of a text shape ([`ShapeData.text`](#shapedata)). |
@@ -877,7 +877,8 @@ A copy has everything the shape has (the path, the style, the text or the image,
 and whether it is hidden or locked) but its id and its place. The selection does not change.
 
 The copy of a whole group ([`Drawing.group`](#drawinggroup)) is a new group, and so are the groups inside
-it; its hidden and locked shapes are copied too. The copy of a part of a group is in that group.
+it, with the same motions; its hidden and locked shapes are copied too. The copy of a part of a
+group is in that group, and moves with it.
 ```ts
 // duplicate what is selected, and select the copies
 drawing.select(drawing.duplicate(drawing.selection.ids));
@@ -1318,7 +1319,8 @@ step, with one call of [`Drawing.onChange`](#drawingonchange); the selection doe
 It undoes one level of each group that is given whole, by its id or by the ids of all its
 shapes that are not hidden or locked. The groups inside it stay groups, and the groups around
 it keep its shapes. Groups inside each other that have exactly the same shapes are undone
-together. A group given only in part, or with one shape left, is left as it is.
+together. A group given only in part, or with one shape left, is left as it is. The motion of a
+group goes away with it; those of its shapes and of the groups inside it stay.
 
 | Parameter | |
 | --- | --- |
@@ -1354,7 +1356,8 @@ properties to change. To remove shapes, use [`Drawing.remove`](#drawingremove).
 - `transformBy` moves, resizes or turns a shape from where it is.
 - An item with the `id` of a group ([`Drawing.group`](#drawinggroup)) takes `transformBy`, `style`,
  `hidden` and `locked`, and writes them to every shape of the group, the hidden and locked
- ones too. An id that a shape has always means the shape.
+ ones too. Its `motion` moves the group as one ([`ShapeMotion`](#shapemotion)), and leaves the motions
+ of its shapes. An id that a shape has always means the shape.
 
 It needs nothing else to be called first, and changes nothing but the shapes it names: a shape
 changes whether or not it is selected, and the selection, the tool and a preview stay as they
@@ -1824,6 +1827,7 @@ stays the same object until the shape changes, so `===` tells what changed.
 | Member | Type | |
 | --- | --- | --- |
 | `d` | `string` | The SVG path data, before `transform` (a move or a resize is not in its numbers). `new Path2D(d)` draws or hit-tests it on a context of your own, after `transform` |
+| `groupMotions?` | `Readonly<Record<string, ShapeMotion>>` | How the groups of the shape move, by the id of the group: only groups that are in [`ShapeData.groups`](#shapedata); left out when none of them moves. Never empty. Every shape of the group has the same motion of it, and the group moves as one ([`ShapeMotion`](#shapemotion)). Write it with the id of the group: `drawing.update([{ id: group, motion }])` |
 | `groups?` | `readonly string[]` | The ids of the groups the shape is in, the outermost first; left out for a shape in no group. Never empty. Two shapes are in the same group when their lists start the same way down to it. [`Drawing.group`](#drawinggroup) makes a group, and its id stands for its shapes in the methods that take ids of shapes. A group with one shape left counts as that shape |
 | `hidden?` | `true` | `true` while the shape is hidden: not drawn, exported, hit or selected. Never `false` |
 | `id` | `string` | The id of the shape: what [`Drawing.update`](#drawingupdate), [`Drawing.remove`](#drawingremove), [`Drawing.getByIds`](#drawinggetbyids) and [`Drawing.select`](#drawingselect) take. You choose it when you add a shape with [`Drawing.update`](#drawingupdate) (`crypto.randomUUID()` fits); a tool's shape gets one the drawing makes. It stays the same while the shape is in the drawing, whatever changes, also through `undo()` and `redo()`. 1 to 64 letters, digits, `_` or `-` |
@@ -1910,12 +1914,13 @@ type ShapeMotion = {
 });
 ```
 
-How a shape moves ([`ShapeData.motion`](#shapedata)): one kind of motion, how much, and when.
+How a shape ([`ShapeData.motion`](#shapedata)) or a group ([`ShapeData.groupMotions`](#shapedata)) moves: one kind
+of motion, how much, and when.
 
 `path2draw` checks the motion and keeps it with the shape: it is saved, undone, and sent through
 `path2draw/room`. The code that plays it is in `path2draw/animate` (`animate` and
 `toAnimatedSVG`), so a page that does not import it carries none of it. A shape has one motion at
-most. A wrong value is a `ValidationError`.
+most, and so has a group. A wrong value is a `ValidationError`.
 
 The motion starts slowly and ends slowly (`ease-in-out` of CSS). The kinds are:
 
@@ -1927,7 +1932,14 @@ The motion starts slowly and ends slowly (`ease-in-out` of CSS). The kinds are:
  fades in is invisible during its `delay`.
 - `"blink"`: away and back once in each `duration`.
 
-The shadow of a shape moves with it and does not turn. Only a shape has a motion, not a group.
+The shadow of a shape moves with it and does not turn.
+
+A group ([`Drawing.group`](#drawinggroup)) moves as one: it turns and grows around the middle of the box of
+all its shapes that are drawn (a hidden shape does not count), and it fades as one picture, so
+what lies under a shape of the group does not show through it. Where another shape lies between
+the shapes of a group, each side of it fades on its own. The shapes and the groups in the group
+keep their own motions, and move with the group on top of them. A shape that comes into the group
+later moves with it too.
 ```ts
 drawing.update([
   { id: "sun", motion: { type: "rotate", turns: 1, duration: 4, repeat: "loop" } },
@@ -1935,6 +1947,9 @@ drawing.update([
   { id: "car", motion: { type: "move", x: 300, y: 0, duration: 2, repeat: "alternate" } },
 ]);
 drawing.update([{ id: "sun", motion: null }]); // takes it away
+
+const group = drawing.group(["body", "wheel"]);
+if (group) drawing.update([{ id: group, motion: { type: "move", x: 300, y: 0, duration: 2 } }]);
 ```
 
 ### `ShapeProps`
@@ -1950,6 +1965,7 @@ write than the one a [`ShapeData`](#shapedata) has.
 | Member | Type | |
 | --- | --- | --- |
 | `d?` | `string \| ((path: CanvasPath) => void)` | New path data, before `transform` (the shape keeps its transform unless the item gives one too). Or a function that draws on the `CanvasPath` it is given (`moveTo`, `arc`, `bezierCurveTo`, …), called once: the shape gets the path data of what it drew. Not a `Path2D` |
+| `groupMotions?` | `Readonly<Record<string, ShapeMotion>>` | The motions of the groups the shape is in, by the id of the group, in place of those it has: for a shape read elsewhere. To give a group a motion, or to take it away, write `motion` with the id of the group. A shape that leaves a group with `groups` loses the motion of that group, also one given here. [`Drawing.preview`](#drawingpreview) does not use it |
 | `groups?` | `readonly string[]` | The groups the shape is in, the outermost first, in place of those it has; `[]` takes it out of all. At most 32 ids, none twice, each 1 to 64 letters, digits, `_` or `-`. [`Drawing.group`](#drawinggroup) and [`Drawing.ungroup`](#drawingungroup) write it for you. [`Drawing.preview`](#drawingpreview) does not use it |
 | `hidden?` | `boolean` | Hide (`true`) or show (`false`) the shape |
 | `image?` | `ShapeImage` | The picture of an image shape, with all its properties: they replace the image the shape has, so `{ ...shape.image, grayscale: 1 }` changes one of them. Give its box as `d` with it, when its size changes ([`ShapeImage`](#shapeimage)) |
@@ -2046,7 +2062,7 @@ there too).
 
 | Member | Type | |
 | --- | --- | --- |
-| `id` | `string` | The id of the shape to write: the shape that has it changes, or a new shape gets it. For a new shape, choose one that no other shape has (`crypto.randomUUID()` fits). Or the id of a group ([`Drawing.group`](#drawinggroup)): then the item takes `transformBy`, `style`, `hidden` and `locked`, and writes them to every shape of the group |
+| `id` | `string` | The id of the shape to write: the shape that has it changes, or a new shape gets it. For a new shape, choose one that no other shape has (`crypto.randomUUID()` fits). Or the id of a group ([`Drawing.group`](#drawinggroup)): then the item takes `transformBy`, `style`, `hidden` and `locked`, and writes them to every shape of the group, and `motion`, which is the motion of the group |
 | `transformBy?` | `readonly [number, number, number, number, number, number] \| DOMMatrix2DInit` | Moves, resizes or turns the shape, or every shape of the group, from where it is now: laid over the `transform` it has, as `ctx.transform()` does, while `transform` replaces it, as `ctx.setTransform()` does. Not both in one item. It is not kept: the shape gets the `transform` that comes out |
 
 ### `TextToolOptions`

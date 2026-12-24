@@ -20,14 +20,21 @@ export interface RenderToSVGOptions {
 export interface SVGMotions {
   readonly css: string;
   readonly box: Bounds;
+  ofGroup(path: string): string | undefined;
   of(shape: Shape):
     | {
-        readonly animation: string;
-        readonly aroundTheFilter: boolean;
+        readonly around: readonly string[];
+        readonly insideTheFilter: readonly string[];
         readonly box: Bounds;
       }
     | undefined;
 }
+
+const animated = (animation: string | undefined): string =>
+  animation ? `<g style="animation:${animation}">` : "<g>";
+
+const moving = (content: string, animations: readonly string[] = []): string =>
+  animations.map(animated).join("") + content + "</g>".repeat(animations.length);
 
 /**
  * Escapes a string for use in an attribute value or text, and leaves out the characters XML 1.0
@@ -103,7 +110,8 @@ export function renderToSVG(
   const goInto = (paths: string[]): void => {
     const differs = open.findIndex((path, i) => path !== paths[i]);
     const kept = differs < 0 ? open.length : differs;
-    body += "</g>".repeat(open.length - kept) + "<g>".repeat(paths.length - kept);
+    body += "</g>".repeat(open.length - kept);
+    for (const path of paths.slice(kept)) body += animated(motions?.ofGroup(path));
     open = paths;
   };
   const elementOf = (shape: Shape, { fill, stroke, alpha }: ResolvedStyle): string => {
@@ -149,18 +157,18 @@ export function renderToSVG(
     const { fill, stroke } = style;
     const text = shape.type === "path" && shape.text;
     if (shape.hidden || (!imageOf(shape) && !fill && (text || !stroke))) continue;
-    goInto(pathsOf(shape).filter((path) => (groups.get(path)?.length ?? 0) > 1));
+    goInto(
+      pathsOf(shape).filter(
+        (path) => (groups.get(path)?.length ?? 0) > 1 || motions?.ofGroup(path) !== undefined,
+      ),
+    );
     const motion = motions?.of(shape);
-    const moving = (content: string, aroundTheFilter: boolean): string =>
-      motion?.aroundTheFilter === aroundTheFilter
-        ? `<g style="animation:${motion.animation}">${content}</g>`
-        : content;
     const effects = effectsOf(shape, style, n, motion?.box);
-    const element = moving(elementOf(shape, style), false);
+    const element = moving(elementOf(shape, style), motion?.insideTheFilter);
     // Around the shape, so that the transform of the shape does not turn or stretch its effects
     body += moving(
       effects ? `${effects}<g filter="url(#p2d-${shape.id})">${element}</g>` : element,
-      true,
+      motion?.around,
     );
   }
   goInto([]);

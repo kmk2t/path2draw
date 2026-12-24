@@ -258,6 +258,20 @@ function checkMotion(v: unknown, path: string, issues: Issue[]): void {
   if (v.repeat !== undefined) oneOf("repeat", ["once", "loop", "alternate"]);
 }
 
+function checkGroupMotions(v: unknown, groups: unknown, path: string, issues: Issue[]): void {
+  if (!isObj(v)) {
+    pushIssue(issues, path, "invalid_type", "groupMotions must be an object (group id to motion)");
+    return;
+  }
+  const ids = Object.keys(v);
+  if (!ids.length) pushIssue(issues, path, "out_of_range", "1 motion or more, or no groupMotions");
+  for (const id of ids) {
+    if (Array.isArray(groups) && groups.includes(id)) checkMotion(v[id], join(path, id), issues);
+    else
+      pushIssue(issues, join(path, id), "invalid_value", "the shape is in no group with this id");
+  }
+}
+
 const MAX_GROUPS = 32;
 
 function checkGroups(v: unknown, path: string, issues: Issue[]): void {
@@ -284,7 +298,8 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema: number): 
   checkStyle(v.style, join(path, "style"), issues);
   checkFlags(v, path, issues);
   if (v.type === "path") {
-    const keysSinceSchema2 = schema > 1 ? ["text", "image", "groups", "motion"] : [];
+    const keysSinceSchema2 =
+      schema > 1 ? ["text", "image", "groups", "motion", "groupMotions"] : [];
     rejectUnknown(v, [...BASE_KEYS, "d", ...keysSinceSchema2], path, issues);
     if (typeof v.d !== "string") {
       pushIssue(issues, join(path, "d"), "invalid_type", "d must be a string");
@@ -292,6 +307,9 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema: number): 
     if (schema > 1 && v.text !== undefined) checkText(v.text, join(path, "text"), issues);
     if (schema > 1 && v.groups !== undefined) checkGroups(v.groups, join(path, "groups"), issues);
     if (schema > 1 && v.motion !== undefined) checkMotion(v.motion, join(path, "motion"), issues);
+    if (schema > 1 && v.groupMotions !== undefined) {
+      checkGroupMotions(v.groupMotions, v.groups, join(path, "groupMotions"), issues);
+    }
     if (schema > 1 && v.image !== undefined) {
       checkImage(v.image, join(path, "image"), issues);
       if (v.text !== undefined) {

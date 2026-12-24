@@ -474,6 +474,7 @@ path2draw:PenToolOptions.strokeStyle property?: string
 path2draw:ShapeChanges type: Readonly<Record<string, ShapeData | null>>
 path2draw:ShapeData interface
 path2draw:ShapeData.d property readonly: string
+path2draw:ShapeData.groupMotions property readonly?: Readonly<Record<string, ShapeMotion>>
 path2draw:ShapeData.groups property readonly?: readonly string[]
 path2draw:ShapeData.hidden property readonly?: true
 path2draw:ShapeData.id property readonly: string
@@ -498,6 +499,7 @@ path2draw:ShapeImage.width property readonly: number
 path2draw:ShapeMotion type: { readonly duration: number; readonly delay?: number; readonly repeat?: "once" | "loop" | "alternate"; } & ({ readonly type: "move"; readonly x: number; readonly y: number; } | { readonly type: "rotate"; readonly turns: number; } | { readonly type: "scale"; readonly scale: number; } | { readonly type: "fade"; readonly to: "in" | "out"; } | { readonly type: "blink"; })
 path2draw:ShapeProps interface
 path2draw:ShapeProps.d property readonly?: string | ((path: CanvasPath) => void)
+path2draw:ShapeProps.groupMotions property readonly?: Readonly<Record<string, ShapeMotion>>
 path2draw:ShapeProps.groups property readonly?: readonly string[]
 path2draw:ShapeProps.hidden property readonly?: boolean
 path2draw:ShapeProps.image property readonly?: ShapeImage

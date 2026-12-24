@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import saved0012 from "../../testing/fixtures/drawing-0.0.12.json" with { type: "json" };
+import saved0022 from "../../testing/fixtures/drawing-0.0.22.json" with { type: "json" };
 import sample from "../../testing/fixtures/drawing-schema-1.json" with { type: "json" };
 import { sampleScene } from "../../testing/scene.ts";
 import { validationError } from "../../testing/validation-error.ts";
@@ -177,6 +178,56 @@ describe("a drawing saved by 0.0.12, before groups (drawing-0.0.12.json is a sav
     const scene = sceneFromData(saved0012);
     expect(scene).toEqual(saved0012);
     expect(JSON.stringify(sceneToData(scene))).toBe(JSON.stringify(saved0012));
+  });
+});
+
+describe("a drawing saved by 0.0.22, before the motions of groups (drawing-0.0.22.json is a saved file: never edit it to make this pass)", () => {
+  it("is read, with nothing dropped or changed, and written back as the same JSON", () => {
+    const scene = sceneFromData(saved0022);
+    expect(scene).toEqual(saved0022);
+    expect(JSON.stringify(sceneToData(scene))).toBe(JSON.stringify(saved0022));
+  });
+});
+
+describe("the motions of the groups of a shape", () => {
+  const spin = { type: "rotate", turns: 1, duration: 2 };
+  const withGroupMotions = (groupMotions: unknown, id = "a", schema = 2) => {
+    const data = JSON.parse(JSON.stringify(saved0022));
+    data.schema = schema;
+    data.shapes[id].groupMotions = groupMotions;
+    return data;
+  };
+
+  it.each([
+    ["one", { out: spin }],
+    ["one of each group", { in: { type: "blink", duration: 1, repeat: "loop" }, out: spin }],
+  ])("are saved and read again unchanged, through JSON text: %s", (_, groupMotions) => {
+    const data = withGroupMotions(groupMotions);
+    const saved = JSON.stringify(sceneToData(sceneFromData(data)));
+    expect(saved).toBe(JSON.stringify(data));
+    expect(JSON.parse(saved).schema).toBe(2);
+  });
+
+  it.each<[string, unknown, string[]]>([
+    ["that are not an object", [spin], [""]],
+    ["of null", null, [""]],
+    ["that are empty", {}, [""]],
+    ["of a group the shape is not in", { out: spin, other: spin }, [".other"]],
+    ["of a name every object has", { toString: spin }, [".toString"]],
+    ["that are broken", { out: { type: "rotate", duration: 0 } }, [".out.duration", ".out.turns"]],
+    ["of null for a group", { out: null }, [".out"]],
+  ])("%s are a ValidationError, with its place", (_, groupMotions, places) => {
+    expect(issuePaths(withGroupMotions(groupMotions)).sort()).toEqual(
+      places.map((place) => `shapes.a.groupMotions${place}`),
+    );
+  });
+
+  it("are not for a shape in no group", () => {
+    expect(issuePaths(withGroupMotions({ out: spin }, "d"))).toEqual(["shapes.d.groupMotions.out"]);
+  });
+
+  it("are not in schema 1", () => {
+    expect(issuePaths(withGroupMotions({ out: spin }, "a", 1))).toContain("shapes.a.groupMotions");
   });
 });
 

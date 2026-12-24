@@ -11,7 +11,7 @@ import { createColorControl, el, errorLine } from "./color-control.ts";
 import { drawnPathData, reshaped, scaledByTransform, type Upright, uprightOf } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
 import { focusAlsoInSafari } from "./focus.ts";
-import { groupActionOf } from "./groups.ts";
+import { groupActionOf, motionTargetOf } from "./groups.ts";
 import {
   buildBoxPath,
   type Cmd,
@@ -818,13 +818,14 @@ function motionSection(env: Env, playback: Playback): Section {
   const { editor, id } = env;
   const { drawing, labels } = editor;
 
-  const write = (shape: ShapeData, motion: ShapeMotion | null) => {
-    if (editor.disabled) return;
-    drawing.update([{ id: shape.id, motion }]);
+  const write = (motion: ShapeMotion | null) => {
+    const target = motionTargetOf(drawing);
+    if (!target || editor.disabled) return;
+    drawing.update([{ id: target.id, motion }]);
   };
   const change = (values: object) => {
-    const data = env.shape()?.data;
-    if (data?.motion) write(data, { ...data.motion, ...values } as ShapeMotion);
+    const motion = motionTargetOf(drawing)?.motion;
+    if (motion) write({ ...motion, ...values } as ShapeMotion);
   };
 
   const kind = el("select");
@@ -840,11 +841,9 @@ function motionSection(env: Env, playback: Playback): Section {
     kind.append(new Option(name, value));
   }
   kind.onchange = () => {
-    const data = env.shape()?.data;
-    if (!data) return;
-    if (!kind.value) return write(data, null);
-    const { duration, delay, repeat } = data.motion ?? {};
-    write(data, {
+    if (!kind.value) return write(null);
+    const { duration, delay, repeat } = motionTargetOf(drawing)?.motion ?? {};
+    write({
       ...NEW_MOTIONS[kind.value as MotionType],
       ...(duration !== undefined && { duration }),
       ...(delay !== undefined && { delay }),
@@ -894,19 +893,21 @@ function motionSection(env: Env, playback: Playback): Section {
     (repeat) => change({ repeat }),
   );
 
-  const button = (name: string, click: (shape: ShapeData) => void) => {
+  const button = (name: string, click: () => void) => {
     const b = el("button", "p2d-button", name);
     b.type = "button";
     b.onclick = () => {
       focusAlsoInSafari(b);
-      const data = env.shape()?.data;
-      if (data) click(data);
+      click();
     };
     return b;
   };
-  const preview = button(labels.previewMotion, (shape) => playback.preview(shape.id));
-  const remove = button(labels.removeMotion, (shape) => {
-    write(shape, null);
+  const preview = button(labels.previewMotion, () => {
+    const target = motionTargetOf(drawing);
+    if (target) playback.preview(target.id);
+  });
+  const remove = button(labels.removeMotion, () => {
+    write(null);
     kind.focus();
   });
 
@@ -922,26 +923,25 @@ function motionSection(env: Env, playback: Playback): Section {
   body.append(row(labelFor(labels.motionKind, kind.id), kind), moving);
   element.append(el("summary", "", labels.motion), body);
 
-  return {
-    element,
-    fill({ data }) {
-      const { motion } = data;
-      kind.value = motion?.type ?? "";
-      moving.hidden = !motion;
-      if (!motion) return;
-      const values: Readonly<Record<string, unknown>> = { delay: 0, ...motion };
-      for (const { key, cell, show } of [...amounts, ...times]) {
-        const value = values[key];
-        cell.hidden = typeof value !== "number";
-        if (typeof value === "number") show(value);
-      }
-      amountsPair.hidden = amounts.every(({ cell }) => cell.hidden);
-      fade.element.hidden = motion.type !== "fade";
-      if (motion.type === "fade") fade.show(motion.to);
-      repeats.show(motion.repeat ?? "once");
-      preview.disabled = !playback.moves(data.id);
-    },
+  const fill = () => {
+    const target = motionTargetOf(drawing);
+    const motion = target?.motion;
+    kind.value = motion?.type ?? "";
+    moving.hidden = !motion;
+    if (!motion) return;
+    const values: Readonly<Record<string, unknown>> = { delay: 0, ...motion };
+    for (const { key, cell, show } of [...amounts, ...times]) {
+      const value = values[key];
+      cell.hidden = typeof value !== "number";
+      if (typeof value === "number") show(value);
+    }
+    amountsPair.hidden = amounts.every(({ cell }) => cell.hidden);
+    fade.element.hidden = motion.type !== "fade";
+    if (motion.type === "fade") fade.show(motion.to);
+    repeats.show(motion.repeat ?? "once");
+    preview.disabled = !playback.moves(target.id);
   };
+  return { element, fill, fillMany: fill, fitsMany: () => !!motionTargetOf(drawing) };
 }
 
 function openShape(env: Env) {
@@ -1453,12 +1453,13 @@ export function makeInspector(
       let key: string;
       let next: Shape | null = null;
       let heading = name;
+      const motionTarget = playback && motionTargetOf(drawing);
       if (shapes.length > 1) {
         heading =
           groupActionOf(drawing) === "ungroup"
             ? editor.labels.group
             : editor.labels.shapesSelected.replace("{count}", String(shapes.length));
-        key = JSON.stringify(shapes.map((on) => [on.id, on.style]));
+        key = JSON.stringify([shapes.map((on) => [on.id, on.style]), motionTarget]);
       } else {
         const [now] = shapes;
         if (!now) {
@@ -1480,7 +1481,8 @@ export function makeInspector(
           bounds,
           now.text,
           adjustmentsOf(now.image),
-          playback && [now.motion, now.hidden],
+          playback && now.hidden,
+          motionTarget,
         ]);
         next = { data: now, style, d, transform, bounds };
       }

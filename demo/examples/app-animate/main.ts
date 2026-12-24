@@ -17,6 +17,19 @@ drawing.update([
     style: { fillStyle: "#ffd43b", strokeStyle: "#f59f00", lineWidth: 8, lineJoin: "round" },
     motion: { type: "rotate", turns: 1, duration: 6, repeat: "loop" },
   },
+  { id: "stick", d: "M600 330V446", style: { strokeStyle: "#868e96", lineWidth: 8 } },
+  {
+    id: "blades",
+    d: "M600 330V270L640 300ZM600 330V390L560 360Z",
+    style: { fillStyle: "#1c7ed6" },
+    groups: ["pinwheel"],
+  },
+  {
+    id: "other-blades",
+    d: "M600 330H660L630 370ZM600 330H540L570 290Z",
+    style: { fillStyle: "#f76707" },
+    groups: ["pinwheel"],
+  },
   {
     id: "car",
     d: "M60 460V400Q60 385 75 385H105L130 340H210L240 385H265Q280 385 280 400V460ZM90 460A25 25 0 1 0 140 460ZM200 460A25 25 0 1 0 250 460Z",
@@ -29,5 +42,5 @@ drawing.update([
     style: { fillStyle: "#e64980" },
   },
 ]);
-// The heart does not move yet: choose a kind under Motion in its details
+// The heart and the pinwheel, a group, do not move yet: choose a kind under Motion in their details
 drawing.select(["heart"]);

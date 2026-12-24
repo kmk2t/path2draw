@@ -10,23 +10,24 @@ Each change of these lists is in the [changelog](../CHANGELOG.md) under **Drawin
 
 [`ShapeData`](reference/path2draw.md#shapedata):
 
-| Field       | Since             | Written in the SVG as                   | Option of the app that stops it |
-| ----------- | ----------------- | --------------------------------------- | ------------------------------- |
-| `id`        | 0.0.10 or earlier | nothing                                 | none                            |
-| `z`         | 0.0.10 or earlier | the order of the elements               | none                            |
-| `d`         | 0.0.10 or earlier | `d` of a `<path>`                       | none                            |
-| `style`     | 0.0.10 or earlier | the attributes below                    | none                            |
-| `transform` | 0.0.10 or earlier | `transform`                             | none                            |
-| `hidden`    | 0.0.10 or earlier | the shape is left out                   | `layers: false`                 |
-| `locked`    | 0.0.10 or earlier | nothing                                 | `layers: false`                 |
-| `text`      | 0.0.11            | `<text>` with a `<tspan>` for each line | `tools` without `"text"`        |
-| `image`     | 0.0.12            | `<image>`                               | `insertImage: false`            |
-| `groups`    | 0.0.13            | `<g>` around neighboring shapes         | none                            |
-| `motion`    | after 0.0.18      | nothing                                 | no `animate`                    |
+| Field          | Since             | Written in the SVG as                   | Option of the app that stops it |
+| -------------- | ----------------- | --------------------------------------- | ------------------------------- |
+| `id`           | 0.0.10 or earlier | nothing                                 | none                            |
+| `z`            | 0.0.10 or earlier | the order of the elements               | none                            |
+| `d`            | 0.0.10 or earlier | `d` of a `<path>`                       | none                            |
+| `style`        | 0.0.10 or earlier | the attributes below                    | none                            |
+| `transform`    | 0.0.10 or earlier | `transform`                             | none                            |
+| `hidden`       | 0.0.10 or earlier | the shape is left out                   | `layers: false`                 |
+| `locked`       | 0.0.10 or earlier | nothing                                 | `layers: false`                 |
+| `text`         | 0.0.11            | `<text>` with a `<tspan>` for each line | `tools` without `"text"`        |
+| `image`        | 0.0.12            | `<image>`                               | `insertImage: false`            |
+| `groups`       | 0.0.13            | `<g>` around neighboring shapes         | none                            |
+| `motion`       | after 0.0.18      | nothing                                 | no `animate`                    |
+| `groupMotions` | after 0.0.22      | nothing                                 | no `animate`                    |
 
 [`ShapeText`](reference/path2draw.md#shapetext) is `value`, `size` and `family` (0.0.11), and [`ShapeImage`](reference/path2draw.md#shapeimage) is `src`, `width` and `height` (0.0.12) and `grayscale`, `sepia`, `brightness` and `contrast` (after 0.0.18; each a `<feColorMatrix>` in the `<filter>` of the shape).
 
-[`ShapeMotion`](reference/path2draw.md#shapemotion) is `type`, `duration`, `delay` and `repeat`, and the amounts of its `type`: `x` and `y` of `"move"`, `turns` of `"rotate"`, `scale` of `"scale"`, `to` of `"fade"`, and none of `"blink"` (all after 0.0.18).
+[`ShapeMotion`](reference/path2draw.md#shapemotion) is `type`, `duration`, `delay` and `repeat`, and the amounts of its `type`: `x` and `y` of `"move"`, `turns` of `"rotate"`, `scale` of `"scale"`, `to` of `"fade"`, and none of `"blink"` (all after 0.0.18). `groupMotions` is an object with a `ShapeMotion` for the id of each group that moves; every id is also in the `groups` of the shape. Code that takes a shape out of a group, or gives the group a new id, changes both fields.
 
 The options are those of [`DrawingAppOptions`](reference/path2draw-ui.md#drawingappoptions). They stop what a person can do on the screen, not what code can write: `drawing.update`, `data` and a room take every field.
 
@@ -73,10 +74,10 @@ A shape has a `<filter>`, right before its `<g>`, only when it has a shadow, a b
 
 ### SVG of `toAnimatedSVG`
 
-[`toAnimatedSVG`](reference/path2draw-animate.md#toanimatedsvg) of `path2draw/animate` (after 0.0.18), and **Save as SVG** of the drawing app with `animate` (after 0.0.19), write the SVG of `toSVG`, and for the shapes with a `motion` also:
+[`toAnimatedSVG`](reference/path2draw-animate.md#toanimatedsvg) of `path2draw/animate` (after 0.0.18), and **Save as SVG** of the drawing app with `animate` (after 0.0.19), write the SVG of `toSVG`, and for the shapes with a `motion` and the groups that move (after 0.0.22) also:
 
-- one `<style>`, the first element in the `<svg>`, with an `@media (prefers-reduced-motion:no-preference)` that holds one `@keyframes` for each shape that moves. Its name is `p2d-motion-` and the id of the shape.
-- a `<g>` with the attribute `style="animation:…"` around each of these shapes.
+- one `<style>`, the first element in the `<svg>`, with an `@media (prefers-reduced-motion:no-preference)` that holds one `@keyframes` for each shape and each group that moves. Its name is `p2d-motion-` and the id of the shape, or `p2d-group-motion-` and a number for a group.
+- a `<g>` with the attribute `style="animation:…"` around each of these shapes, and on the `<g>` of each of these groups. A group with a shadow or a blur in it that moves, turns or grows has such a `<g>` around each of its shapes instead, inside the `<g>` with the `filter`.
 
 Code that cleans an SVG usually takes both out, and the drawing stands still then. A server that wants to make its own can keep the drawing (`drawing.toJSON()`) instead.
 
@@ -105,6 +106,7 @@ export const HANDLED = {
   image: "refused", // the app is mounted with insertImage: false
   groups: "kept",
   motion: "kept", // not in the SVG of toSVG
+  groupMotions: "kept", // not in the SVG of toSVG
 } as const satisfies Record<keyof ShapeData, Handling>;
 
 export const HANDLED_STYLE = {

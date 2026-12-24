@@ -66,6 +66,7 @@ const SHAPE = {
   image: IMAGE,
   groups: ["g"],
   motion: MOTIONS.move,
+  groupMotions: { g: MOTIONS.rotate },
 } as const satisfies ShapeData;
 
 type Listed<Public, Here> =
@@ -113,10 +114,13 @@ describe("what a drawing can contain", () => {
     expect(listTheValidatorLooksUp("src", { ...PLAIN, image: IMAGE }), TELL).toEqual(
       sorted(Object.keys(IMAGE)),
     );
+    const { groupMotions: _groupMotions, motion: _motion, ...still } = PLAIN;
     for (const motion of Object.values(MOTIONS)) {
-      expect(listTheValidatorLooksUp("duration", { ...PLAIN, motion }), TELL).toEqual(
-        sorted(Object.keys(motion)),
-      );
+      for (const moving of [{ motion }, { groupMotions: { g: motion } }]) {
+        expect(listTheValidatorLooksUp("duration", { ...still, ...moving }), TELL).toEqual(
+          sorted(Object.keys(motion)),
+        );
+      }
     }
   });
 

@@ -6,6 +6,19 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Drawings can contain more
+
+- A shape can have `groupMotions`: the motions of the groups it is in, by the id of the group. It is optional, and only there when a group moves. Version 0.0.22 and earlier refuse a drawing that has one, so update the pages and servers that share drawings together.
+- `drawing.toSVG` does not change with it. In the SVG of `toAnimatedSVG`, the `<g>` of a group can have the attribute `style`, and the `<style>` has `@keyframes` with the name `p2d-group-motion-` and a number.
+- [Receiving drawings in your own code](docs/receiving-drawings.md) has the new field.
+
+### Added: groups move
+
+- `drawing.update([{ id: group, motion }])` gives a group a motion, and `motion: null` takes it away, each as one undo step. It was a `TypeError` before. The group moves as one: it turns and grows around its middle, and fades as one picture. The motions of the shapes and groups inside it go on.
+- `animate` and `toAnimatedSVG` of `path2draw/animate` play the motions of groups too.
+- The motion stays with the group when it is copied or put in another group, when one shape of it is left, when a line of it is erased in two, and when an image of it is made into shapes. Undoing the group takes it away.
+- `path2draw/ui`: with `animate`, **Motion** beside the selection and the part **Motion** of the details are there for one whole group too, and give the group its motion. **Preview** plays the motion of the group alone, and **Remove** leaves the motions of the shapes in it. A shape that is the only one left in a group that moves shows the motion of the group.
+
 ### Changed: on phones, the layers and the settings of a shape are two sheets
 
 - `path2draw/ui`: in an app narrower than 640px, or low and wide, the sheet of the list of shapes has only the list. The settings of the selected shapes are a sheet of their own with the tabs **Style**, **Effects**, **Motion** (with `animate`) and **Position**. **Effects** and **Motion** beside the selected shapes open their tab, **Opacity, dashes and more** opens **Style**, and so does **Settings of the selection**, a new button under the list.

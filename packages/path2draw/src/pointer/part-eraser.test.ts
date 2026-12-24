@@ -174,3 +174,16 @@ describe("the part eraser on a line of a group", () => {
     for (const shape of shapes) expect(shape).toMatchObject({ groups });
   });
 });
+
+it("the pieces of a line keep moving with its group", () => {
+  const groupMotions = { g: { type: "blink", duration: 1 } } as const;
+  const line = { type: "path", id: "a", z: "a", d: "M10 10L90 10", style: LINE } as const;
+  const store = fakeStore([{ ...line, groups: ["g"], groupMotions } as Shape]);
+  const hit = { test: () => true, pick: () => undefined };
+  toolOn(partEraserTool({ radius: 4 }), store, { hit })
+    .press(sample(50, 10))
+    ?.end?.(sample(50, 10));
+  const pieces = Object.values(store.getScene().shapes);
+  expect(pieces).toHaveLength(2);
+  for (const piece of pieces) expect(piece).toMatchObject({ groups: ["g"], groupMotions });
+});

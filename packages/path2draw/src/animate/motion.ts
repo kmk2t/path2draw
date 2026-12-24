@@ -1,7 +1,9 @@
 import type { Bounds } from "../core/bounds.ts";
 import { boundsWithEffects, drawnBounds } from "../core/drawn-bounds.ts";
+import { groupsOf, idOf, motionOfGroup, type Path, pathsOf } from "../core/groups.ts";
 import { imageOf } from "../core/image.ts";
-import { IDENTITY, type Matrix } from "../core/matrix.ts";
+import { applyToPoint, IDENTITY, isIdentity, type Matrix } from "../core/matrix.ts";
+import { sortedShapes } from "../core/patch.ts";
 import { resolveStyle } from "../core/style.ts";
 import type { Scene, Shape, ShapeMotion } from "../core/types.ts";
 import { shapeGeometry } from "../pointer/internals.ts";
@@ -16,21 +18,72 @@ export interface Moving {
   readonly middle: readonly [x: number, y: number];
 }
 
-export function movingOf(shape: Shape): Moving | undefined {
-  if (shape.type !== "path" || !shape.motion || shape.hidden) return undefined;
+export interface Motions {
+  readonly shapes: ReadonlyMap<string, Moving>;
+  readonly groups: ReadonlyMap<Path, Moving>;
+}
+
+export function isPainted(shape: Shape): boolean {
+  if (shape.hidden) return false;
   const { fill, stroke } = resolveStyle(shape.style);
-  if (!imageOf(shape) && !fill && (shape.text || !stroke)) return undefined;
+  return !!(imageOf(shape) || fill || (stroke && !(shape.type === "path" && shape.text)));
+}
+
+export function movingOf(shape: Shape): Moving | undefined {
+  if (shape.type !== "path" || !shape.motion || !isPainted(shape)) return undefined;
   const box = shapeGeometry(shape)?.bounds;
   if (!box) return undefined;
   return { motion: shape.motion, middle: [box.x + box.width / 2, box.y + box.height / 2] };
 }
 
+function movingGroupsOf(scene: Pick<Scene, "shapes">): Map<Path, Moving> {
+  const moving = new Map<Path, Moving>();
+  const shapes = sortedShapes(scene);
+  if (!shapes.some((shape) => shape.type === "path" && shape.groupMotions)) return moving;
+  for (const [path, members] of groupsOf(shapes)) {
+    const motion = motionOfGroup(members, idOf(path));
+    if (!motion) continue;
+    const sides = around(
+      members.flatMap((shape) => (isPainted(shape) && shapeGeometry(shape)?.bounds) || []),
+    );
+    if (!sides) continue;
+    const [left, top, right, bottom] = sides;
+    moving.set(path, { motion, middle: [(left + right) / 2, (top + bottom) / 2] });
+  }
+  return moving;
+}
+
+const known = new WeakMap<Scene["shapes"], Motions>();
+
+export function motionsOf(scene: Pick<Scene, "shapes">, only?: string): Motions {
+  let all = known.get(scene.shapes);
+  if (!all) {
+    const shapes = new Map<string, Moving>();
+    for (const [id, shape] of Object.entries(scene.shapes)) {
+      const moving = movingOf(shape);
+      if (moving) shapes.set(id, moving);
+    }
+    all = { shapes, groups: movingGroupsOf(scene) };
+    known.set(scene.shapes, all);
+  }
+  if (only === undefined) return all;
+  const isShape = Object.hasOwn(scene.shapes, only);
+  return {
+    shapes: new Map([...all.shapes].filter(([id]) => id === only)),
+    groups: new Map([...all.groups].filter(([path]) => !isShape && idOf(path) === only)),
+  };
+}
+
+export const movingAround = (shape: Shape, { groups }: Motions): Moving[] =>
+  pathsOf(shape).flatMap((path) => groups.get(path) ?? []);
+
+const each = ({ shapes, groups }: Motions): ShapeMotion[] =>
+  [...shapes.values(), ...groups.values()].map(({ motion }) => motion);
+
 export function lengthOf(scene: Pick<Scene, "shapes">): { seconds: number; endless: boolean } {
   let seconds = 0;
   let endless = false;
-  for (const shape of Object.values(scene.shapes)) {
-    const motion = movingOf(shape)?.motion;
-    if (!motion) continue;
+  for (const motion of each(motionsOf(scene))) {
     if ((motion.repeat ?? "once") === "once") {
       seconds = Math.max(seconds, (motion.delay ?? 0) + motion.duration);
     } else endless = true;
@@ -38,10 +91,13 @@ export function lengthOf(scene: Pick<Scene, "shapes">): { seconds: number; endle
   return { seconds, endless };
 }
 
-export function secondsOfOneRound(shape: Shape | undefined): number {
-  const motion = shape && movingOf(shape)?.motion;
-  if (!motion) return 0;
-  return (motion.delay ?? 0) + motion.duration * (motion.repeat === "alternate" ? 2 : 1);
+export function secondsOfOneRound(motions: Motions): number {
+  return Math.max(
+    0,
+    ...each(motions).map(
+      ({ delay = 0, duration, repeat }) => delay + duration * (repeat === "alternate" ? 2 : 1),
+    ),
+  );
 }
 
 /** `ease-in-out` of CSS: `cubic-bezier(0.42, 0, 0.58, 1)`. */
@@ -63,7 +119,7 @@ function progressAt({ duration, delay = 0, repeat }: ShapeMotion, seconds: numbe
   return Math.min(1, rounds);
 }
 
-const around = ([x, y]: Moving["middle"], [a, b, c, d]: Matrix): Matrix => [
+const aroundPoint = ([x, y]: Moving["middle"], [a, b, c, d]: Matrix): Matrix => [
   a,
   b,
   c,
@@ -81,11 +137,11 @@ export function poseAt({ motion, middle }: Moving, seconds: number): Pose {
     case "rotate": {
       const angle = motion.turns * eased * 2 * Math.PI;
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-      return { matrix: around(middle, [cos, sin, -sin, cos, 0, 0]), opacity: 1 };
+      return { matrix: aroundPoint(middle, [cos, sin, -sin, cos, 0, 0]), opacity: 1 };
     }
     case "scale": {
       const scale = 1 + (motion.scale - 1) * eased;
-      return { matrix: around(middle, [scale, 0, 0, scale, 0, 0]), opacity: 1 };
+      return { matrix: aroundPoint(middle, [scale, 0, 0, scale, 0, 0]), opacity: 1 };
     }
     case "fade":
       return { matrix: IDENTITY, opacity: motion.to === "in" ? eased : 1 - eased };
@@ -97,40 +153,93 @@ export function poseAt({ motion, middle }: Moving, seconds: number): Pose {
   }
 }
 
-export function boundsOfMotion(
-  shape: Shape,
+type Sides = readonly [left: number, top: number, right: number, bottom: number];
+
+const sidesOf = ({ x, y, width, height }: Bounds): Sides => [x, y, x + width, y + height];
+
+function around(boxes: readonly Bounds[]): Sides | undefined {
+  if (!boxes.length) return undefined;
+  const sides = boxes.map(sidesOf);
+  return [
+    Math.min(...sides.map(([left]) => left)),
+    Math.min(...sides.map(([, top]) => top)),
+    Math.max(...sides.map(([, , right]) => right)),
+    Math.max(...sides.map(([, , , bottom]) => bottom)),
+  ];
+}
+
+function sidesOfTheWholeWay(
+  [left, top, right, bottom]: Sides,
   { motion, middle: [middleX, middleY] }: Moving,
-): Bounds | null {
-  const drawn = drawnBounds(shape);
-  const withEffects = boundsWithEffects(shape);
-  if (!drawn || !withEffects) return null;
-  let left = drawn.x;
-  let top = drawn.y;
-  let right = drawn.x + drawn.width;
-  let bottom = drawn.y + drawn.height;
+): Sides {
   if (motion.type === "move") {
-    left += Math.min(0, motion.x);
-    right += Math.max(0, motion.x);
-    top += Math.min(0, motion.y);
-    bottom += Math.max(0, motion.y);
-  } else if (motion.type === "scale") {
-    const scale = Math.max(1, motion.scale);
-    left = middleX + (left - middleX) * scale;
-    right = middleX + (right - middleX) * scale;
-    top = middleY + (top - middleY) * scale;
-    bottom = middleY + (bottom - middleY) * scale;
-  } else if (motion.type === "rotate") {
+    return [
+      left + Math.min(0, motion.x),
+      top + Math.min(0, motion.y),
+      right + Math.max(0, motion.x),
+      bottom + Math.max(0, motion.y),
+    ];
+  }
+  if (motion.type === "scale") {
+    const scales = [Math.max(1, motion.scale), Math.min(1, motion.scale)];
+    const reached = (side: number, middle: number) =>
+      scales.map((scale) => middle + (side - middle) * scale);
+    return [
+      Math.min(...reached(left, middleX)),
+      Math.min(...reached(top, middleY)),
+      Math.max(...reached(right, middleX)),
+      Math.max(...reached(bottom, middleY)),
+    ];
+  }
+  if (motion.type === "rotate") {
     const reach = Math.hypot(
       Math.max(middleX - left, right - middleX),
       Math.max(middleY - top, bottom - middleY),
     );
-    [left, right] = [middleX - reach, middleX + reach];
-    [top, bottom] = [middleY - reach, middleY + reach];
+    return [middleX - reach, middleY - reach, middleX + reach, middleY + reach];
   }
+  return [left, top, right, bottom];
+}
+
+function withEffects(shape: Shape, drawn: Bounds, [left, top, right, bottom]: Sides): Bounds {
+  const effects = boundsWithEffects(shape) ?? drawn;
   return {
-    x: left + withEffects.x - drawn.x,
-    y: top + withEffects.y - drawn.y,
-    width: right - left + withEffects.width - drawn.width,
-    height: bottom - top + withEffects.height - drawn.height,
+    x: left + effects.x - drawn.x,
+    y: top + effects.y - drawn.y,
+    width: right - left + effects.width - drawn.width,
+    height: bottom - top + effects.height - drawn.height,
   };
+}
+
+export function boundsOfMotion(shape: Shape, ...outermostFirst: readonly Moving[]): Bounds | null {
+  const drawn = drawnBounds(shape);
+  return (
+    drawn &&
+    withEffects(shape, drawn, outermostFirst.reduceRight(sidesOfTheWholeWay, sidesOf(drawn)))
+  );
+}
+
+export function boundsAt(
+  placed: readonly { readonly shape: Shape; readonly matrix: Matrix }[],
+): Bounds | undefined {
+  const sides = around(
+    placed.flatMap(({ shape, matrix }) => {
+      const drawn = drawnBounds(shape);
+      if (!drawn || isIdentity(matrix)) return boundsWithEffects(shape) ?? [];
+      const [a, b, c, d] = matrix;
+      const { x, y, width, height } = drawn;
+      const [middleX, middleY] = applyToPoint(matrix, x + width / 2, y + height / 2);
+      const halfWidth = (Math.abs(a) * width + Math.abs(c) * height) / 2;
+      const halfHeight = (Math.abs(b) * width + Math.abs(d) * height) / 2;
+      return withEffects(shape, drawn, [
+        middleX - halfWidth,
+        middleY - halfHeight,
+        middleX + halfWidth,
+        middleY + halfHeight,
+      ]);
+    }),
+  );
+  if (!sides) return undefined;
+  const [left, top, right, bottom] = sides;
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
