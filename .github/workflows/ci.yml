@@ -175,19 +175,28 @@ jobs:
   # The required check of main keeps its name
   browser:
     name: browser tests (Chromium, WebKit, Firefox)
-    needs: [browser-demo, browser-examples]
-    if: ${{ !cancelled() && (inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix')) }}
+    needs: [browser-test-changes, browser-demo, browser-examples]
+    if: >-
+      ${{ !cancelled() && (inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix') ||
+        (github.event_name == 'pull_request' &&
+          (needs.browser-test-changes.result != 'success' || needs.browser-test-changes.outputs.has-tests != 'false'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Every browser job passed
+      - name: Check browser job results
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          FULL: ${{ inputs.full || contains(github.event.pull_request.labels.*.name, 'release:fix') }}
+          SELECTION: ${{ needs.browser-test-changes.result }}
+          DEMO: ${{ needs.browser-demo.result }}
+          EXAMPLES: ${{ needs.browser-examples.result }}
         run: |
-          echo "results: $RESULTS"
-          for result in $RESULTS; do
-            if [ "$result" != success ]; then exit 1; fi
-          done
+          echo "full=$FULL selection=$SELECTION demo=$DEMO examples=$EXAMPLES"
+          [ "$DEMO" = success ] || exit 1
+          if [ "$FULL" = true ]; then
+            [ "$EXAMPLES" = success ]
+          else
+            [ "$SELECTION" = success ]
+          fi
 
   demo-shots:
     name: demo pictures (Chromium)
