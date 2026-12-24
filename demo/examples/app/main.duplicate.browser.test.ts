@@ -59,7 +59,7 @@ describe("the bar of the selected shapes", () => {
     expect(t.bar?.getAttribute("aria-label")).toBe("Selected shapes");
     expect(
       [...(t.bar?.querySelectorAll("button:not([hidden])") ?? [])].map((b) => b.textContent),
-    ).toEqual(["Color", "Points", "Duplicate", "Delete", "Select more"]);
+    ).toEqual(["Color", "Points", "Effects", "Duplicate", "Delete", "Select more"]);
     t.press(NOWHERE);
     expect(t.shows()).toBe(false);
   });

@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: Effects beside the selected shapes
+
+- `path2draw/ui`: **Effects** is a button beside the selected shapes, texts and images. It opens the list of shapes and the details with their part **Effects** unfolded and the focus on its first control, and closing them brings the focus back to the button. The button is not there with `layers: false` or `inspector: false`.
+
 ## [0.0.20] - 2026-12-24
 
 ### Added: Play and Motion in the drawing app

@@ -258,14 +258,21 @@ describe("Group and Ungroup in the bar", () => {
   it("offers Group for two or more and Ungroup for one group, in one button", () => {
     const t = open([left, right]);
     t.press([150, 150]);
-    expect(t.shown()).toEqual(["Color", "Points", "Duplicate", "Delete", "Select more"]);
+    expect(t.shown()).toEqual(["Color", "Points", "Effects", "Duplicate", "Delete", "Select more"]);
     t.drawing.select(["a", "b"]);
-    expect(t.shown()).toEqual(["Color", "Group", "Duplicate", "Delete", "Select more"]);
+    expect(t.shown()).toEqual(["Color", "Effects", "Group", "Duplicate", "Delete", "Select more"]);
     const button = t.button("Group");
     expect(button.title).toMatch(/^Group \((⌘G|Ctrl\+G)\)$/);
     button.focus();
     button.click();
-    expect(t.shown()).toEqual(["Color", "Ungroup", "Duplicate", "Delete", "Select more"]);
+    expect(t.shown()).toEqual([
+      "Color",
+      "Effects",
+      "Ungroup",
+      "Duplicate",
+      "Delete",
+      "Select more",
+    ]);
     expect(t.button("Ungroup")).toBe(button);
     expect(button.title).toMatch(/^Ungroup \((⌘⇧G|Ctrl\+Shift\+G)\)$/);
     expect(document.activeElement).toBe(button);
@@ -281,7 +288,7 @@ describe("Group and Ungroup in the bar", () => {
     const t = open([left, right]);
     t.drawing.group(["a", "b"]);
     t.drawing.select(["a"]);
-    expect(t.shown()).toEqual(["Color", "Points", "Duplicate", "Delete", "Select more"]);
+    expect(t.shown()).toEqual(["Color", "Points", "Effects", "Duplicate", "Delete", "Select more"]);
   });
 
   it("takes a group with one of its two shapes hidden for that shape", () => {
@@ -289,7 +296,7 @@ describe("Group and Ungroup in the bar", () => {
     t.drawing.group(["a", "b"]);
     t.drawing.update([{ id: "b", hidden: true }]);
     t.press([150, 150]);
-    expect(t.shown()).toEqual(["Color", "Points", "Duplicate", "Delete", "Select more"]);
+    expect(t.shown()).toEqual(["Color", "Points", "Effects", "Duplicate", "Delete", "Select more"]);
     t.pressTwice([150, 150]);
     expect(t.stage()).toBe("points");
   });
@@ -319,7 +326,7 @@ describe("Group and Ungroup in the bar", () => {
       const boxes = [...bar.querySelectorAll("button")]
         .filter((b) => !b.hidden)
         .map((b) => b.getBoundingClientRect());
-      expect(boxes).toHaveLength(5);
+      expect(boxes).toHaveLength(6);
       expect(new Set(boxes.map((b) => b.top)).size).toBe(1);
       for (const box of boxes) expect(box.width).toBeGreaterThanOrEqual(44);
     }

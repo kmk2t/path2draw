@@ -456,17 +456,21 @@ describe("Points and Edit text in the bar", () => {
     }
   });
 
-  it.each(["en", "ja"] as const)("fit in one row of a phone 320px wide: %s", async (lang) => {
+  it.each(["en", "ja"] as const)("fit a phone 320px wide: %s", async (lang) => {
     const mounted = await mount(320, 640, { lang });
     const { root, drawing, bar } = mounted;
     root.style.setProperty("--p2d-target", "44px");
     drawing.update([WORDS, { id: "a", d: ELLIPSE, style: FILLED }]);
-    for (const id of ["a", "t"]) {
+    // A text has seven buttons: seven of 44px do not fit in one row
+    for (const [id, rows] of [
+      ["a", 1],
+      ["t", 2],
+    ] as const) {
       drawing.select([id]);
       const boxes = [...bar.querySelectorAll("button")]
         .filter((b) => !b.hidden)
         .map((b) => b.getBoundingClientRect());
-      expect(new Set(boxes.map(({ top }) => top)).size).toBe(1);
+      expect(new Set(boxes.map(({ top }) => top)).size).toBe(rows);
       expect(Math.min(...boxes.flatMap(({ width, height }) => [width, height]))).toBeGreaterThan(
         43.9,
       );
