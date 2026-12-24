@@ -163,7 +163,7 @@ describe("the place of the panel", () => {
       root.style.setProperty("--p2d-target", "44px");
       await laidOut();
       const buttons = [...bar.querySelectorAll("button")].filter((b) => b.checkVisibility());
-      expect(buttons).toHaveLength(4);
+      expect(buttons).toHaveLength(5);
       expect(new Set(buttons.map((b) => Math.round(b.getBoundingClientRect().top))).size).toBe(1);
       buttons[0]?.click();
       await until(mounted.isReady);

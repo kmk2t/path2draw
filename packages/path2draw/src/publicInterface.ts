@@ -2188,7 +2188,7 @@ export interface Labels {
   readonly fillNonzero: string;
   /** The fill rule that leaves a hole where the path crosses itself. */
   readonly fillEvenodd: string;
-  /** The title of the section with the shadow, the blur and the colors of an image. */
+  /** The title of the section with the shadow, the blur and the colors of an image, and the name of the button beside the selected shapes that opens it. */
   readonly effects: string;
   /** The name of the shadow of the selected shape, and of the field of its color. */
   readonly shadow: string;
@@ -2466,6 +2466,9 @@ export interface ExportedFile {
  * shape selected, Points shows the points of the shape, as a second press on it does, and stays
  * pressed until another press or Escape goes back to the whole shape; for a text, Edit text opens
  * the field where its words are typed. Neither is there for an image, a group or several shapes.
+ * Effects, for any selection, opens the list of shapes and the details under it, unfolds their part
+ * **Effects** and puts the focus on its first control; closing them brings the focus back to the
+ * button. It is not there with `layers: false` or `inspector: false`.
  * Select more, which `edit` does not have, stays pressed: while it is on, a
  * press adds a shape to the selection or takes it out, as with Shift, a press on a blank place
  * keeps the selection, and a drag from there adds the shapes it touches. It goes off when nothing
@@ -2762,7 +2765,7 @@ export interface DrawingAppOptions {
    *   picture each, so they do not rely on color. **Sharpness limit** is a number over 0 (10 when
    *   not set), and is disabled unless the corners are Sharp. **Overlaps** (Filled, Cut out) is
    *   disabled while there is no fill. A choice of the default is written as no value.
-   * - **Effects** is a closed part. **Shadow** has a box that turns it **On** (`#00000066`, with a
+   * - **Effects** is a closed part, which Effects beside the selected shapes opens. **Shadow** has a box that turns it **On** (`#00000066`, with a
    *   blur of 8 and 4 to the right and down, or as it was before it was turned off), its color,
    *   its **Blur** and its offset, **X** and **Y**; they are disabled while there is no shadow.
    *   **Blur** makes the shape itself soft. An image that is selected alone also has **Grayscale**

@@ -645,6 +645,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     }
     const toggle = element("button", "p2d-button p2d-app-toggle");
     let closeSheet = () => {};
+    let openEffects = (_opener: HTMLElement) => {};
     const mounters: Partial<Record<Slot, (box: HTMLElement) => Part>> = {
       history: (box) =>
         mountHistory(box, mountedEditor, {
@@ -752,6 +753,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         notice: notice?.element,
         colors: paint && palette && { paint, palette },
         convert,
+        openEffects:
+          side && options.inspector !== false ? (opener) => openEffects(opener) : undefined,
       });
       parts.push(selectionBar);
     }
@@ -793,12 +796,35 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         if (!wasOpen) setOpen(false);
         (isShown(button) ? button : toggle).focus();
       };
-      const openDetails = (button: HTMLElement) => {
+      const openFrom = (button: HTMLElement) => {
         cameFrom = { button, wasOpen: !side.hidden };
         if (side.hidden) setOpen(true);
+      };
+      const openDetails = (button: HTMLElement) => {
+        openFrom(button);
         const details = side.querySelector<HTMLElement>(".p2d-inspector");
         if (details) details.tabIndex = -1;
         details?.focus();
+      };
+      openEffects = (button) => {
+        openFrom(button);
+        const effects = side.querySelector<HTMLDetailsElement>('[data-section="effects"]');
+        if (!effects) return;
+        effects.open = true;
+        effects.querySelector("input")?.focus({ preventScroll: true });
+        // Not scrollIntoView(): it scrolls the page around the app too.
+        for (const [selector, pinned] of [
+          [".p2d-inspector", "legend"],
+          [".p2d-layers", ".p2d-layers-head"],
+        ] as const) {
+          const scroller = side.querySelector(selector);
+          const pinnedHeader = scroller?.querySelector<HTMLElement>(pinned);
+          if (!scroller || !pinnedHeader) continue;
+          scroller.scrollTop +=
+            effects.getBoundingClientRect().top -
+            scroller.getBoundingClientRect().top -
+            pinnedHeader.offsetHeight;
+        }
       };
       if (paint && options.inspector !== false) {
         parts.push(mountMoreStyles(paint, mountedEditor, openDetails));
