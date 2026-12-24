@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { Drawing, ShapeData } from "../index.ts";
 // colocation-ignore: frozen shapes are read through the internals of the drawing, which a fake has to have
 import { internals } from "../pointer/internals.ts";
-import { groupActionOf, selectionWithHiddenAndLocked, selectOuterGroup } from "./groups.ts";
+import {
+  groupActionOf,
+  motionTargetOf,
+  selectionWithHiddenAndLocked,
+  selectOuterGroup,
+} from "./groups.ts";
 
 const shape = (id: string, groups: string[], flags: Partial<ShapeData> = {}) =>
   ({ id, groups, ...flags }) as ShapeData;
@@ -34,6 +39,49 @@ describe("what can be done to the selection", () => {
     expect(groupActionOf(fakeDrawing(eyesInFace(), ["head", "left"]))).toBe("group");
     expect(groupActionOf(fakeDrawing(eyesInFace(), ["left", "right"]))).toBe("ungroup");
     expect(groupActionOf(fakeDrawing(eyesInFace(), ["left"]))).toBeUndefined();
+  });
+});
+
+describe("whose motion the details show", () => {
+  const spin = { type: "rotate", turns: 1, duration: 1 } as const;
+  const blink = { type: "blink", duration: 1 } as const;
+  const targetOf = (shapes: ShapeData[], ...selected: string[]) =>
+    motionTargetOf(fakeDrawing(shapes, selected));
+
+  it("is that of one shape, or of the group that is selected whole", () => {
+    const face = eyesInFace();
+    expect(targetOf(face, "left")).toEqual({ id: "left", motion: undefined });
+    expect(targetOf(face, "left", "right")).toEqual({ id: "eyes", motion: undefined });
+    expect(targetOf(face, "head", "left", "right")).toEqual({ id: "face", motion: undefined });
+  });
+
+  it("is of none while nothing, or more than one part, is selected", () => {
+    expect(targetOf(eyesInFace())).toBeUndefined();
+    expect(targetOf(eyesInFace(), "head", "left")).toBeUndefined();
+  });
+
+  it("is that of a group when its other shapes are hidden or locked", () => {
+    const shapes = [
+      shape("a", ["g"], { motion: blink }),
+      shape("b", ["g"], { hidden: true, groupMotions: { g: spin } }),
+      shape("c", ["g"], { locked: true }),
+    ];
+    expect(targetOf(shapes, "a")).toEqual({ id: "g", motion: spin });
+    expect(targetOf(shapes.with(1, shape("b", ["g"], { hidden: true })), "a")).toEqual({
+      id: "a",
+      motion: blink,
+    });
+  });
+
+  it("is that of the outermost group that moves, of groups with the same shapes", () => {
+    const inBoth = (groupMotions?: ShapeData["groupMotions"]) =>
+      ["a", "b"].map((id) => shape(id, ["out", "in"], groupMotions && { groupMotions }));
+    expect(targetOf(inBoth(), "a", "b")?.id).toBe("out");
+    expect(targetOf(inBoth({ in: spin }), "a", "b")).toEqual({ id: "in", motion: spin });
+    expect(targetOf(inBoth({ in: spin, out: blink }), "a", "b")).toEqual({
+      id: "out",
+      motion: blink,
+    });
   });
 });
 

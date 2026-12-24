@@ -2244,7 +2244,7 @@ export interface Labels {
   readonly play: string;
   /** The name of the button that plays the motions while they play: it stops them. */
   readonly stop: string;
-  /** The title of the part of the details with the motion of the selected shape, the name of the button beside that shape that opens it, and the name of the group of the Play button. */
+  /** The title of the part of the details with the motion of the selected shape or group, the name of the button beside it that opens it, and the name of the group of the Play button. */
   readonly motion: string;
   /** The name of the choice of how the shape moves. {@link Labels.none} is its first choice. */
   readonly motionKind: string;
@@ -2278,9 +2278,9 @@ export interface Labels {
   readonly repeatLoop: string;
   /** The choice of a motion that goes there and back (`"alternate"`). */
   readonly repeatAlternate: string;
-  /** The name of the button that plays the motion of the selected shape once. */
+  /** The name of the button that plays the motion of the selected shape or group once. */
   readonly previewMotion: string;
-  /** The name of the button that takes the motion of the selected shape away. */
+  /** The name of the button that takes the motion of the selected shape or group away. */
   readonly removeMotion: string;
   /** The title of the section with the position and the size of the selected shape. */
   readonly positionAndSize: string;
@@ -2503,7 +2503,7 @@ export interface ExportedFile {
  * Effects, for any selection, opens the list of shapes and the details under it, unfolds their part
  * **Effects** and puts the focus on its first control; closing them brings the focus back to the
  * button. It is not there with `layers: false` or `inspector: false`. With `animate`, Motion, for
- * one selected shape, text or image, does the same with the part **Motion**. In an app that is
+ * one selected shape, text, image or group, does the same with the part **Motion**. In an app that is
  * narrow, or low and wide, they open a sheet with only those settings, and tabs for the others (see
  * the layout below); the bar is out of sight while that sheet is open.
  * Select more, which `edit` does not have, stays pressed: while it is on, a
@@ -2772,7 +2772,8 @@ export interface DrawingAppOptions {
    * selected shape, as one step of Undo. A **None** box is disabled while checking it would leave
    * one of the shapes with neither a line nor a fill, and is half checked while only some of the
    * shapes have the color. The other parts (Dashes and corners, Position & size, Shape data (SVG
-   * path), and Motion with `animate`) show while one shape is selected.
+   * path)) show while one shape is selected, and Motion (with `animate`) while one shape or one whole
+   * group is.
    *
    * - A color (line and fill alike) is a **None** box, a swatch and a text field. The field takes
    *   any CSS color (`#e03131`, `rgb()`, `rgba()`, `hsl()`, a name), also one with an alpha, which
@@ -2930,7 +2931,7 @@ export interface DrawingAppOptions {
     | ((image: CanvasImageSource, options?: TraceImageOptions) => Promise<ShapeDraft[]>);
   /**
    * Motions: pass {@link animate} of `path2draw/animate`, and the app gets a **Play** button and
-   * the part **Motion** in the details of the selected shape. Without it, the app shows and loads
+   * the part **Motion** in the details of the selected shape or group. Without it, the app shows and loads
    * nothing of them.
    *
    * ```ts
@@ -2945,23 +2946,25 @@ export interface DrawingAppOptions {
    * **Stop** meanwhile. Escape stops too, and so does setting {@link DrawingApp.disabled} to true.
    * While it plays, the tools, the details and the other buttons are disabled, as with `disabled`
    * (which stays `false`); the wheel and two fingers still zoom and scroll. Play is disabled while
-   * no shape has a motion. Nothing plays until somebody presses it, or your code calls
+   * nothing has a motion. Nothing plays until somebody presses it, or your code calls
    * `animate(app.drawing).play()`, which the button follows.
    *
-   * **Motion** is a closed part under **Effects** while one shape is selected, which Motion beside
-   * the selected shape opens. **Kind** is None,
+   * **Motion** is a closed part under **Effects** while one shape or one whole group is
+   * selected, which Motion beside it opens. **Kind** is None,
    * Move, Rotate, Scale, Fade or Blink, and the fields under it are those of the kind: **X** and
    * **Y** in drawing units, **Turns**, **Scale**, or **In** and **Out**. **Duration** and
    * **Delay** are in seconds, and **Repeat** is Once, Loop or Back & forth. Another kind starts
    * with amounts of its own and keeps the duration, the delay and the repeat. Each change is one
-   * step of Undo, and writes the {@link ShapeData.motion} of the shape. **Preview** plays the
-   * motion of that shape once, there and back when it goes back and forth; Escape or a press ends
+   * step of Undo, and writes the {@link ShapeData.motion} of the shape, or the motion of the
+   * group ({@link ShapeData.groupMotions}); the motions of the shapes in it stay. While a shape is the
+   * only one left in a group that moves, they show the motion of the group, until it is taken away.
+   * **Preview** plays that motion alone once, there and back when it goes back and forth; Escape or a press ends
    * it, and nothing is disabled meanwhile. On a narrow app the sheet of the settings is out
    * of sight while it plays. **Remove** takes the motion away. With `inspector: false` or
    * `layers: false` there is no Motion part, and Play plays the motions that your code gives.
    *
    * With `animate`, **Save as SVG** and `svg` of {@link DrawingAppDialogResult} are the SVG that
-   * moves ({@link toAnimatedSVG}) when a shape has a motion. The PNG is the drawing at rest.
+   * moves ({@link toAnimatedSVG}) when a shape or a group has a motion. The PNG is the drawing at rest.
    */
   animate?: typeof animate;
   /**
@@ -3361,7 +3364,7 @@ export interface DrawingAppDialogResult {
   readonly png: Blob;
   /**
    * The SVG text, as the Download SVG option makes it: the coordinates rounded to 2 digits, and one
-   * that moves with `animate` and a shape that has a motion.
+   * that moves with `animate` and a shape or a group that has a motion.
    */
   readonly svg: string;
   /** True when there is no shape (a blank signature, for example). */

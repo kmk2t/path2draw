@@ -121,16 +121,16 @@ describe("Motion beside the selected shape", () => {
     }
   });
 
-  it("is not there for several shapes or a group", async () => {
+  it("is there for a group, but not for several shapes", async () => {
     const { drawing, button, part, select } = await setup("wide");
     await select("box", "line");
     expect(part(".p2d-selection").checkVisibility()).toBe(true);
     expect(button()?.checkVisibility()).toBe(false);
     drawing.group(["box", "line"]);
     await select("box", "line");
-    expect(button()?.checkVisibility()).toBe(false);
-    await select("photo");
     expect(button()?.checkVisibility()).toBe(true);
+    await select("box", "line", "photo");
+    expect(button()?.checkVisibility()).toBe(false);
   });
 
   for (const options of [

@@ -4,7 +4,7 @@ import { BESIDE_A_BAR_CSS_PX, type Edges } from "./clear-room.ts";
 import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import { focusAlsoInSafari, focusOnce } from "./focus.ts";
-import { groupActionOf } from "./groups.ts";
+import { groupActionOf, motionTargetOf } from "./groups.ts";
 import type { PaintButton } from "./paint.ts";
 import type { Palette } from "./palette.ts";
 import { activeElementOf } from "./popup.ts";
@@ -153,7 +153,7 @@ export function mountSelectionBar(
                 createSvgIcon("M21 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0zM3 7h6M2 12h5M3 17h6"),
               text: labels.motion,
               disabled: () => false,
-              hidden: () => drawing.selection.ids.length !== 1,
+              hidden: () => !motionTargetOf(drawing),
               click: (button: HTMLButtonElement) => {
                 focusAlsoInSafari(button);
                 openMotion(button);
