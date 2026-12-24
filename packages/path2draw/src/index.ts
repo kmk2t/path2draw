@@ -14,8 +14,6 @@
  * `shapeAt` finds the shape at a point. Errors for invalid path data, a style or saved data are a
  * `ValidationError`.
  *
- * `readDrawing` checks saved data without a canvas, and gives it back in the current format.
- *
  * Browsers. The tests run in current Chromium, Firefox and WebKit (through Playwright) on every
  * change: all of them in Chromium, and the tests of pointer input, the size of the canvas and the
  * UI (focus, keyboard, CSS, accessibility) in Firefox and WebKit too. The oldest versions with
@@ -26,19 +24,15 @@
  * and hit testing. The tests send pen and touch events in desktop browsers, so try your page on
  * the devices you support.
  *
- * Drawing needs a browser (`Path2D`, `PointerEvent`, `ResizeObserver`, `canvas`). `readDrawing`
- * needs none, so it also runs in Node and in a worker. The types of the package name browser
- * types: TypeScript code without the types of the DOM needs `skipLibCheck: true`.
- *
- * Importing `path2draw` or `path2draw/ui` at module top level does not touch browser globals, so
- * SSR frameworks can import them safely as long as `draw`, `mountDrawingApp` and
- * `openDrawingAppDialog` are only called on the client.
+ * The package needs a browser (`Path2D`, `PointerEvent`, `ResizeObserver`, `canvas`); it has no
+ * entry for a server. Importing `path2draw` or `path2draw/ui` at module top level does not touch
+ * browser globals, so SSR frameworks can import them safely as long as `draw`, `mountDrawingApp`
+ * and `openDrawingAppDialog` are only called on the client.
  *
  * @packageDocumentation
  */
 
 import { imageShape } from "./canvas/image-shape.ts";
-import { readDrawing } from "./core/data.ts";
 import { isValidationError, ValidationError } from "./core/result.ts";
 import { draw } from "./pointer/attach.ts";
 import { editTool } from "./pointer/edit.ts";
@@ -95,7 +89,6 @@ export {
   moveTool,
   penTool,
   polylineTool,
-  readDrawing,
   shapeAt,
   shapeTool,
   textTool,
@@ -112,7 +105,6 @@ lineTool satisfies typeof Public.lineTool;
 moveTool satisfies typeof Public.moveTool;
 penTool satisfies typeof Public.penTool;
 polylineTool satisfies typeof Public.polylineTool;
-readDrawing satisfies typeof Public.readDrawing;
 shapeAt satisfies typeof Public.shapeAt;
 shapeTool satisfies typeof Public.shapeTool;
 textTool satisfies typeof Public.textTool;

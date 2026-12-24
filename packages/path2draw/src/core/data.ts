@@ -68,7 +68,3 @@ export function sceneFromData(data: unknown): Scene {
   }
   return unwrap(validateScene(copy));
 }
-
-export function readDrawing(data: unknown): SceneData {
-  return JSON.parse(JSON.stringify(sceneToData(withPathsOnly(sceneFromData(data)))));
-}

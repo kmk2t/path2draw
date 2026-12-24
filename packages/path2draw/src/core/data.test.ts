@@ -1,14 +1,11 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { fakeCanvas } from "../../testing/canvas.ts";
 import saved0012 from "../../testing/fixtures/drawing-0.0.12.json" with { type: "json" };
 import saved0022 from "../../testing/fixtures/drawing-0.0.22.json" with { type: "json" };
 import sample from "../../testing/fixtures/drawing-schema-1.json" with { type: "json" };
 import { sampleScene } from "../../testing/scene.ts";
 import { validationError } from "../../testing/validation-error.ts";
-// colocation-ignore: readDrawing has to answer as `data` of draw does
-import { draw } from "../pointer/attach.ts";
-import { readDrawing, sceneFromData, sceneToData, strokeAsPath, withPathsOnly } from "./data.ts";
+import { sceneFromData, sceneToData, strokeAsPath, withPathsOnly } from "./data.ts";
 
 type Scene = ReturnType<typeof sceneFromData>;
 type Shape = Scene["shapes"][string];
@@ -733,80 +730,5 @@ describe("a motion", () => {
 
   it("is not in schema 1: there motion is an unknown property", () => {
     expect(issuePaths(withMotion({ type: "blink", duration: 1 }, 1))).toEqual(["shapes.m.motion"]);
-  });
-});
-
-describe("readDrawing", () => {
-  const stroke = { type: "stroke", id: "s", z: "1", points: [0, 0, 5, 5], style: {} };
-  const oldPen = { schema: 1, width: 10, height: 10, shapes: { s: stroke } };
-
-  it("runs with no DOM", () => {
-    expect(typeof document).toBe("undefined");
-    expect(readDrawing(sample).schema).toBe(2);
-  });
-
-  it("gives a drawing of schema 1 back as schema 2, with pen lines as paths", () => {
-    const read = readDrawing(oldPen) as unknown as { schema: number; shapes: { s: object } };
-    expect(read.schema).toBe(2);
-    expect(read.shapes.s).toEqual({
-      type: "path",
-      id: "s",
-      z: "1",
-      style: {},
-      d: strokeAsPath(stroke as never).d,
-    });
-  });
-
-  it("keeps an infinite canvas infinite", () => {
-    const data = { schema: 2, infinite: true, shapes: {} };
-    expect(readDrawing(data)).toEqual(data);
-  });
-
-  it("returns a new value and leaves its argument alone", () => {
-    const data = structuredClone(sample);
-    const read = readDrawing(data) as unknown as typeof sample;
-    expect(data).toEqual(sample);
-    expect(read.shapes).not.toBe(data.shapes);
-  });
-
-  it("gives back plain JSON, without the properties that are undefined", () => {
-    const read = readDrawing({
-      schema: 2,
-      width: 1,
-      height: 1,
-      background: undefined,
-      infinite: undefined,
-      shapes: {},
-    });
-    expect(read).toStrictEqual({ schema: 2, width: 1, height: 1, shapes: {} });
-  });
-
-  const outcome = (read: () => unknown): unknown => {
-    try {
-      return { drawing: JSON.parse(JSON.stringify(read())) };
-    } catch (error) {
-      expect(error).toEqual(validationError());
-      return { issues: (error as { issues: unknown }).issues };
-    }
-  };
-  const opened = (data: unknown): unknown => {
-    const drawing = draw(fakeCanvas(), { data: data as never });
-    const saved = drawing.toJSON();
-    drawing.destroy();
-    return saved;
-  };
-
-  it.each([
-    ["schema 1", sample],
-    ["0.0.12", saved0012],
-    ["0.0.22", saved0022],
-    ["a pen line kept as points", oldPen],
-    ["null", null],
-    ["a text", "{}"],
-    ["a newer schema", { ...sample, schema: 3 }],
-    ["several problems", { schema: 2, width: 0, height: 1, shapes: { a: { id: "b" } }, x: 1 }],
-    ["a value that cannot be copied", { ...sample, shapes: { a: () => {} } }],
-  ])("accepts and refuses what draw does: %s", (_name, data) => {
-    expect(outcome(() => readDrawing(data))).toEqual(outcome(() => opened(data)));
   });
 });

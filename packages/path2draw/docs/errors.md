@@ -51,8 +51,6 @@ export function open(text: string) {
 }
 ```
 
-Where there is no canvas, as on a server, [`readDrawing`](reference/path2draw.md#readdrawing) makes the same check and throws the same error: see [The format of a saved drawing](format.md#check-a-drawing-without-a-canvas).
-
 ## Keep in mind
 
 - Use [`isValidationError`](reference/path2draw.md#isvalidationerror), not `instanceof`: it also works when a page holds two copies of the package.

@@ -48,7 +48,6 @@ for (const must of [
   "package/README.md",
   "package/LICENSE",
   "package/package.json",
-  "package/dist/drawing-2.schema.json",
   ...["index", "ui", "room", "agent", "trace", "animate"].flatMap((entry) => [
     `package/dist/${entry}.js`,
     `package/dist/${entry}.d.ts`,
@@ -127,16 +126,6 @@ import * as room from "path2draw/room";
 import * as agent from "path2draw/agent";
 import * as trace from "path2draw/trace";
 import * as animate from "path2draw/animate";
-import schema from "path2draw/schema" with { type: "json" };
-
-if (schema.$id !== "https://kmk2t.github.io/path2draw/schema/drawing-2.json") {
-  console.error("path2draw/schema is not the schema of a drawing: " + schema.$id);
-  process.exit(1);
-}
-console.log("path2draw/schema: " + schema.title);
-const text = JSON.stringify({ schema: 2, width: 8, height: 6, shapes: {} });
-if (JSON.stringify(main.readDrawing(JSON.parse(text))) !== text) process.exit(1);
-console.log("readDrawing runs in Node with no DOM");
 
 for (const [name, mod] of Object.entries({ main, ui, room, agent, trace, animate })) {
   const count = Object.keys(mod).length;
@@ -298,13 +287,6 @@ console.log(player.playing, player.duration, toAnimatedSVG(drawing));
 `,
 );
 writeFileSync(
-  resolve(byUrl, "schema.ts"),
-  `import schema from "path2draw/schema" with { type: "json" };
-
-export const id: string = schema.$id;
-`,
-);
-writeFileSync(
   resolve(byUrl, "tsconfig.json"),
   `${JSON.stringify(
     {
@@ -318,7 +300,7 @@ writeFileSync(
         skipLibCheck: false,
         types: [],
       },
-      include: ["main.ts", "app.ts", "room.ts", "agent.ts", "trace.ts", "animate.ts", "schema.ts"],
+      include: ["main.ts", "app.ts", "room.ts", "agent.ts", "trace.ts", "animate.ts"],
     },
     null,
     2,
@@ -330,7 +312,7 @@ const tsc = resolve(
 );
 run(process.execPath, [tsc, "-p", resolve(byUrl, "tsconfig.json")], root);
 console.log(
-  "a quick start, the example of the README and the types of path2draw/ui, path2draw/room, path2draw/agent, path2draw/trace and path2draw/animate, and the import of path2draw/schema, type-check against the installed tarball",
+  "a quick start, the example of the README and the types of path2draw/ui, path2draw/room, path2draw/agent, path2draw/trace and path2draw/animate type-check against the installed tarball",
 );
 
 const selfFile = resolve(root, ".pack-check-self.mjs");

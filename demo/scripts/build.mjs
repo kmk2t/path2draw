@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "vite";
@@ -8,9 +8,6 @@ const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(demo, "dist");
 const mainEntry = fileURLToPath(import.meta.resolve("path2draw"));
 const singleFile = resolve(out, "path2draw.js");
-const schema = fileURLToPath(import.meta.resolve("path2draw/schema"));
-const sitePath = "schema/drawing-2.json";
-const siteSchema = resolve(out, sitePath);
 if (!existsSync(mainEntry)) {
   console.error(`NG ${mainEntry} is not there: run bun run build first`);
   process.exit(1);
@@ -32,9 +29,6 @@ await build({
     minify: true,
   },
 });
-
-mkdirSync(dirname(siteSchema), { recursive: true });
-copyFileSync(schema, siteSchema);
 
 const exportsOf = async (file) => Object.keys(await import(pathToFileURL(file).href)).sort();
 const importsAnotherFile = /^\s*(import|export)\b[^;]*\bfrom\b/m.test(
@@ -69,13 +63,6 @@ if (!existsSync(licenses) || !/^path2draw@\S+ \(MIT\)$/m.test(readFileSync(licen
   problems.push(
     "THIRD-PARTY-LICENSES of demo/dist does not list path2draw, which the site bundles",
   );
-}
-if (!existsSync(siteSchema) || !readFileSync(siteSchema).equals(readFileSync(schema))) {
-  problems.push(`${sitePath} is not path2draw/schema of the package`);
-}
-const { $id } = JSON.parse(readFileSync(schema, "utf8"));
-if ($id !== `https://kmk2t.github.io/path2draw/${sitePath}`) {
-  problems.push(`the $id of the schema, ${$id}, is not where the site serves it`);
 }
 if (importsAnotherFile) problems.push("path2draw.js imports another file");
 if (built.join() !== expected.join()) {

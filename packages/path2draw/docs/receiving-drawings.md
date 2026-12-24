@@ -81,10 +81,6 @@ A shape has a `<filter>`, right before its `<g>`, only when it has a shadow, a b
 
 Code that cleans an SVG usually takes both out, and the drawing stands still then. A server that wants to make its own can keep the drawing (`drawing.toJSON()`) instead.
 
-## Check the data you receive
-
-[`readDrawing`](reference/path2draw.md#readdrawing) checks saved data without a canvas, and a JSON Schema does it in any language: see [The format of a saved drawing](format.md).
-
 ## Pin the version
 
 Depend on one exact version (`"path2draw": "X.Y.Z"`, with no `^`), and move to a new one with a change of your own, so that your type check and your tests run before the new version reaches anybody. Copies that share drawings (a page and a server, the members of a room) move together: an older version refuses a field it does not know.
