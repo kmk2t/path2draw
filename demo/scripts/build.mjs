@@ -8,7 +8,7 @@ const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(demo, "dist");
 const mainEntry = fileURLToPath(import.meta.resolve("path2draw"));
 const singleFile = resolve(out, "path2draw.js");
-const schema = fileURLToPath(import.meta.resolve("path2draw/drawing-2.schema.json"));
+const schema = fileURLToPath(import.meta.resolve("path2draw/schema"));
 const sitePath = "schema/drawing-2.json";
 const siteSchema = resolve(out, sitePath);
 if (!existsSync(mainEntry)) {
@@ -71,7 +71,7 @@ if (!existsSync(licenses) || !/^path2draw@\S+ \(MIT\)$/m.test(readFileSync(licen
   );
 }
 if (!existsSync(siteSchema) || !readFileSync(siteSchema).equals(readFileSync(schema))) {
-  problems.push(`${sitePath} is not the drawing-2.schema.json of the package`);
+  problems.push(`${sitePath} is not path2draw/schema of the package`);
 }
 const { $id } = JSON.parse(readFileSync(schema, "utf8"));
 if ($id !== `https://kmk2t.github.io/path2draw/${sitePath}`) {

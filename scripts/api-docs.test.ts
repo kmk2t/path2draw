@@ -241,9 +241,11 @@ describe("the example pages that use a name (exampleUses)", () => {
 describe("docs/reference/", () => {
   const library = join(import.meta.dirname, "../packages/path2draw");
   const dir = join(import.meta.dirname, "../packages/path2draw/docs/reference");
-  const exportsOf = Object.keys(
+  const exportsOf = Object.entries(
     JSON.parse(readFileSync(join(library, "package.json"), "utf8")).exports,
-  ).filter((path) => !path.endsWith(".json"));
+  )
+    .filter(([, target]) => typeof target === "object")
+    .map(([path]) => path);
 
   it("has an index, one page for each entry of package.json and the surface, and nothing else", () => {
     const pages = exportsOf.map((path) =>

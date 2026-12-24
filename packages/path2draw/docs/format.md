@@ -58,11 +58,13 @@ It accepts exactly what `draw` accepts, and throws the same [`ValidationError`](
 
 A [JSON Schema](https://json-schema.org/) (draft 2020-12) describes a drawing of `schema: 2`:
 
-- in the package, as `path2draw/drawing-2.schema.json`: the one of that version
+- in the package, as `path2draw/schema`: the one of that version
 - at <https://kmk2t.github.io/path2draw/schema/drawing-2.json>, which is also its `$id`: the latest one
 
+`path2draw/schema` is the schema of the format that the installed version saves, so when the number goes up to `3`, it is the schema of `3`. The schema of each number stays at its own fixed URL.
+
 ```ts
-import schema from "path2draw/drawing-2.schema.json" with { type: "json" };
+import schema from "path2draw/schema" with { type: "json" };
 
 export const id: string = schema.$id;
 ```
