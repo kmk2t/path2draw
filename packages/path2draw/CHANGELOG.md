@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.23] - 2026-12-25
+
 ### Drawings can contain more
 
 - A shape can have `groupMotions`: the motions of the groups it is in, by the id of the group. It is optional, and only there when a group moves. Version 0.0.22 and earlier refuse a drawing that has one, so update the pages and servers that share drawings together.
