@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.22] - 2026-12-24
+
 ### Added: Motion beside the selected shape
 
 - `path2draw/ui`: with `animate`, **Motion** is a button beside one selected shape, text or image. It opens the list of shapes and the details with their part **Motion** unfolded and the focus on **Kind**, and closing them brings the focus back to the button. The button is not there without `animate`, with `layers: false` or `inspector: false`, or while several shapes are selected.
