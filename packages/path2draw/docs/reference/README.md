@@ -73,13 +73,13 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | ---------------------------------------------------- | ----------------------------------------------- | ------- |
 | `lineTool`                                           | the pen and the eraser                          | +0.3 kB |
 | `polylineTool`                                       | the pen and the eraser                          | +0.7 kB |
-| `textTool`                                           | the pen and the eraser                          | +2.6 kB |
+| `textTool`                                           | the pen and the eraser                          | +2.5 kB |
 | `imageShape`                                         | the pen and the eraser                          | +1.2 kB |
 | `zoomGestures`                                       | the pen and the eraser                          | +1.8 kB |
 | `createRoom` of `path2draw/room`                     | the pen and the eraser                          | +2.7 kB |
 | `registerDrawingTools` of `path2draw/agent`          | the pen and the eraser                          | +7.8 kB |
 | `traceImage` of `path2draw/trace`                    | the pen and the eraser                          | +18 kB  |
-| `animate` and `toAnimatedSVG` of `path2draw/animate` | the pen and the eraser                          | +3.2 kB |
+| `animate` and `toAnimatedSVG` of `path2draw/animate` | the pen and the eraser                          | +3.1 kB |
 | `editTool`                                           | the pen, the eraser, `moveTool` and `shapeTool` | +5.1 kB |
 
 <!-- /generated:size-tools -->
