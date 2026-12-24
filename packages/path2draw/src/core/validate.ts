@@ -107,30 +107,61 @@ function checkNumArray(v: unknown, path: string, issues: Issue[], min?: number):
 
 const AT_LEAST_0 = "a finite number of at least 0";
 
-const STYLE_KEYS = [
-  "fillStyle",
-  "fillRule",
-  "strokeStyle",
-  "lineWidth",
-  "lineCap",
-  "lineJoin",
-  "miterLimit",
-  "lineDash",
-  "lineDashOffset",
-  "globalAlpha",
-  "shadowColor",
-  "shadowBlur",
-  "shadowOffsetX",
-  "shadowOffsetY",
-  "blur",
-] as const;
+const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
+  move: ["x", "y"],
+  rotate: ["turns"],
+  scale: ["scale"],
+  fade: ["to"],
+  blink: [],
+};
+
+/** The keys an old pen line, kept as points, has beside those of every shape */
+const STROKE_KEYS = ["points", "pressures"];
+
+const SHAPE_V1 = ["id", "z", "transform", "style", "hidden", "locked", "type"];
+
+const DRAWING_V1 = ["schema", "width", "height", "background", "shapes"];
+
+/**
+ * The fields this version reads, by the object that has them. The JSON Schema (schema.ts) has the
+ * same ones, which schema.test.ts checks: add a field here and there.
+ */
+export const KEYS = {
+  drawing: [...DRAWING_V1, "infinite"],
+  shape: [...SHAPE_V1, "d", "text", "image", "groups", "motion", "groupMotions"],
+  style: [
+    "fillStyle",
+    "fillRule",
+    "strokeStyle",
+    "lineWidth",
+    "lineCap",
+    "lineJoin",
+    "miterLimit",
+    "lineDash",
+    "lineDashOffset",
+    "globalAlpha",
+    "shadowColor",
+    "shadowBlur",
+    "shadowOffsetX",
+    "shadowOffsetY",
+    "blur",
+  ],
+  text: ["value", "size", "family"],
+  image: ["src", "width", "height", "grayscale", "sepia", "brightness", "contrast"],
+  motion: Object.fromEntries(
+    Object.entries(MOTION_AMOUNTS).map(([type, amounts]) => [
+      type,
+      ["type", "duration", "delay", "repeat", ...amounts],
+    ]),
+  ),
+} as const;
 
 function checkStyle(v: unknown, path: string, issues: Issue[]): void {
   if (!isObj(v)) {
     pushIssue(issues, path, "invalid_type", "style must be an object");
     return;
   }
-  rejectUnknown(v, STYLE_KEYS, path, issues);
+  rejectUnknown(v, KEYS.style, path, issues);
   const oneOf = (k: string, values: readonly string[]) => {
     const val = v[k];
     if (val !== undefined && !(typeof val === "string" && values.includes(val))) {
@@ -162,8 +193,6 @@ export function validateStyle(input: unknown): Result<Style> {
   return result(issues, input as Style);
 }
 
-const BASE_KEYS = ["id", "z", "transform", "style", "hidden", "locked", "type"] as const;
-
 function checkFlags(v: Obj, path: string, issues: Issue[], removable?: true): void {
   for (const k of ["hidden", "locked"]) {
     if (v[k] !== undefined && v[k] !== true && !(removable && v[k] === null)) {
@@ -182,7 +211,7 @@ function checkText(v: unknown, path: string, issues: Issue[]): void {
     pushIssue(issues, path, "invalid_type", "text must be an object: { value, size, family }");
     return;
   }
-  rejectUnknown(v, ["value", "size", "family"], path, issues);
+  rejectUnknown(v, KEYS.text, path, issues);
   if (typeof v.value !== "string") {
     pushIssue(issues, join(path, "value"), "invalid_type", "value must be a string");
   }
@@ -200,7 +229,7 @@ function checkImage(v: unknown, path: string, issues: Issue[]): void {
     pushIssue(issues, path, "invalid_type", "image must be an object: { src, width, height }");
     return;
   }
-  rejectUnknown(v, ["src", "width", "height", ...ADJUSTMENTS], path, issues);
+  rejectUnknown(v, KEYS.image, path, issues);
   if (!isImageSrc(v.src)) {
     pushIssue(
       issues,
@@ -220,14 +249,6 @@ function checkImage(v: unknown, path: string, issues: Issue[]): void {
   }
 }
 
-const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
-  move: ["x", "y"],
-  rotate: ["turns"],
-  scale: ["scale"],
-  fade: ["to"],
-  blink: [],
-};
-
 function checkMotion(v: unknown, path: string, issues: Issue[]): void {
   if (!isObj(v)) {
     pushIssue(issues, path, "invalid_type", "motion must be an object: { type, duration, … }");
@@ -240,7 +261,7 @@ function checkMotion(v: unknown, path: string, issues: Issue[]): void {
   };
   if (oneOf("type", Object.keys(MOTION_AMOUNTS))) {
     const amounts = MOTION_AMOUNTS[v.type as string] as readonly string[];
-    rejectUnknown(v, ["type", "duration", "delay", "repeat", ...amounts], path, issues);
+    rejectUnknown(v, KEYS.motion[v.type as string] as readonly string[], path, issues);
     for (const k of amounts) {
       const size = k === "scale";
       if (k === "to") oneOf(k, ["in", "out"]);
@@ -298,9 +319,7 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema: number): 
   checkStyle(v.style, join(path, "style"), issues);
   checkFlags(v, path, issues);
   if (v.type === "path") {
-    const keysSinceSchema2 =
-      schema > 1 ? ["text", "image", "groups", "motion", "groupMotions"] : [];
-    rejectUnknown(v, [...BASE_KEYS, "d", ...keysSinceSchema2], path, issues);
+    rejectUnknown(v, schema > 1 ? KEYS.shape : [...SHAPE_V1, "d"], path, issues);
     if (typeof v.d !== "string") {
       pushIssue(issues, join(path, "d"), "invalid_type", "d must be a string");
     }
@@ -322,7 +341,7 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema: number): 
       }
     }
   } else if (v.type === "stroke") {
-    rejectUnknown(v, [...BASE_KEYS, "points", "pressures"], path, issues);
+    rejectUnknown(v, [...SHAPE_V1, ...STROKE_KEYS], path, issues);
     const points = v.points;
     const ok = checkNumArray(points, join(path, "points"), issues);
     if (ok && points.length % 2 !== 0) {
@@ -353,11 +372,9 @@ export function validateShape(input: unknown): Result<Shape> {
 
 export const SCHEMA = 2;
 
-const SCENE_V1 = ["schema", "width", "height", "background", "shapes"];
-
 const SCENE_KEYS: Record<Scene["schema"], readonly string[]> = {
-  1: SCENE_V1,
-  2: [...SCENE_V1, "infinite"],
+  1: DRAWING_V1,
+  2: KEYS.drawing,
 };
 
 /** Whether the scene is an infinite canvas (no size). */
