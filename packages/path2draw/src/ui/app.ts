@@ -24,6 +24,7 @@ import {
   writeShapes,
 } from "../pointer/internals.ts";
 import type { DrawingApp, DrawingAppOptions, ShapeData } from "../publicInterface.ts";
+import { canvasShift, shiftBesideSheet } from "./beside-sheet.ts";
 import { mountClearNotice } from "./clear-notice.ts";
 import { wholeCanvas } from "./clear-room.ts";
 import { type ConvertOnPress, convertOnPress } from "./convert-on-press.ts";
@@ -36,7 +37,8 @@ import { clearCommand, mountHistory } from "./history.ts";
 import { isInfinite, isInfiniteData } from "./infinite.ts";
 import { injectStyle } from "./inject-style.ts";
 import { bindImageInput, mountInsertImage } from "./insert-image.ts";
-import { mountLayers } from "./layers.ts";
+import type { SettingsTab } from "./inspector.ts";
+import { type Layers, mountLayers } from "./layers.ts";
 import { isLowAndWide, layOut, type Slot, watchRoom } from "./layout.ts";
 import { mountMoreStyles, mountPaintButton } from "./paint.ts";
 import { mountPalette, type Palette } from "./palette.ts";
@@ -44,6 +46,7 @@ import { createPlayback, mountPlay } from "./playback.ts";
 import { activeElementOf, hidePopup, isPopupOpen, isShown } from "./popup.ts";
 import { mountScrollBar, type ScrollBar } from "./scroll-bar.ts";
 import { mountSelectionBar, type SelectionBar } from "./selection-bar.ts";
+import { selectionOnCanvas } from "./selection-on-canvas.ts";
 import { bindShortcuts, takesText } from "./shortcuts.ts";
 import css from "./style.css?inline";
 import { createSvgIcon } from "./svg.ts";
@@ -636,6 +639,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         root.contains(focused) &&
         focused.matches(":disabled");
       if (lostTheFocus) root.focus({ preventScroll: true });
+      keepTheSelectionBesideTheSheet();
     };
 
     const side = on.layers ? layout.box("layers") : undefined;
@@ -646,6 +650,9 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     const toggle = element("button", "p2d-button p2d-app-toggle");
     let closeSheet = () => {};
     let openSection = (_section: "effects" | "motion", _opener: HTMLElement) => {};
+    let openSettingsFromTheList = () => {};
+    let keepTheSelectionBesideTheSheet = () => {};
+    let layersPart: Layers | undefined;
     const mounters: Partial<Record<Slot, (box: HTMLElement) => Part>> = {
       history: (box) =>
         mountHistory(box, mountedEditor, {
@@ -687,13 +694,16 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       },
       widths: (box) =>
         mountWidths(paintBox(box), mountedEditor, { custom: options.customLineWidth ?? true }),
-      layers: (box) =>
-        mountLayers(box, mountedEditor, {
+      layers: (box) => {
+        layersPart = mountLayers(box, mountedEditor, {
           onClose: () => closeSheet(),
+          onOpenSettings: () => openSettingsFromTheList(),
           inspector: options.inspector,
           customColor: options.customColor,
           playback,
-        }),
+        });
+        return layersPart;
+      },
     };
     const clearOptions = { confirmClear: options.confirmClear, onClear: () => notice?.show() };
     let palette: Palette | undefined;
@@ -717,12 +727,12 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     if (paint) parts.push(paint);
     const duplicate = selectionDuplicator(editorDrawing, canvas);
     const keys = shortcuts === false ? null : shortcuts === "window" ? window : root;
-    let sheetIsOpen = false;
+    let sheet: "layers" | "settings" | undefined;
     const setInert = () => {
       for (const [part, off] of [
-        [layout.frame.querySelector(".p2d-app-top"), sheetIsOpen || isConverting()],
-        [layout.frame.querySelector(".p2d-app-controls"), sheetIsOpen],
-        [stage, sheetIsOpen],
+        [layout.frame.querySelector(".p2d-app-top"), !!sheet || isConverting()],
+        [layout.frame.querySelector(".p2d-app-controls"), !!sheet],
+        [stage, !!sheet],
         [side, isConverting()],
       ] as const) {
         part?.toggleAttribute("inert", off);
@@ -757,6 +767,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         openEffects: detailsAreThere ? (opener) => openSection("effects", opener) : undefined,
         openMotion:
           detailsAreThere && playback ? (opener) => openSection("motion", opener) : undefined,
+        settingsAreOpen: () => sheet === "settings",
       });
       parts.push(selectionBar);
     }
@@ -772,43 +783,96 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         typeof CSS !== "undefined" && CSS.supports("container-type: inline-size");
       let wide: boolean | undefined;
       const scrim = element("div", "p2d-app-scrim", layout.frame);
-      const asDialog = {
-        role: "dialog",
-        "aria-modal": "true",
-        "aria-labelledby": side.querySelector(".p2d-layers-title")?.id ?? "",
-      };
-      const setOpen = (open: boolean) => {
+      const settings = layersPart?.settings;
+      const layersTitle = side.querySelector(".p2d-layers-title");
+      const setOpen = (open: boolean, tab?: SettingsTab) => {
         side.hidden = !open;
         scrim.hidden = !open;
-        toggle.setAttribute("aria-expanded", String(open));
-        const sheet = open && !wide;
+        sheet = !open || wide ? undefined : tab ? "settings" : "layers";
+        toggle.setAttribute("aria-expanded", String(open && sheet !== "settings"));
+        const asDialog = {
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-labelledby": (sheet === "settings" ? settings?.title : layersTitle)?.id ?? "",
+        };
         for (const [name, value] of Object.entries(asDialog)) {
           if (sheet) side.setAttribute(name, value);
           else side.removeAttribute(name);
         }
-        sheetIsOpen = sheet;
+        if (sheet) root.dataset.p2dSheet = sheet;
+        else delete root.dataset.p2dSheet;
+        settings?.show(sheet === "settings" ? tab : undefined);
         setInert();
         floating?.sync();
       };
+      const syncWhatTheSettingsHide = () => {
+        selectionBar?.sync();
+        keepTheSelectionBesideTheSheet();
+      };
+      const shapesOnTheCanvas = selectionOnCanvas(editorDrawing, canvas);
+      const shift = canvasShift(canvas);
+      keepTheSelectionBesideTheSheet = () => {
+        const shapes =
+          sheet === "settings" && !playback?.previewing ? shapesOnTheCanvas() : undefined;
+        if (!shapes) {
+          shift.to(undefined);
+          return;
+        }
+        const at = stage.getBoundingClientRect();
+        const covering = side.getBoundingClientRect();
+        shift.to(
+          shiftBesideSheet(
+            shapes,
+            room(),
+            at,
+            isLowAndWide(root)
+              ? { side: "right", edge: covering.left - at.left }
+              : { side: "bottom", edge: covering.top - at.top },
+          ),
+        );
+      };
+      stops.push(() => shift.to(undefined));
+      stops.push(editorDrawing.onChange(() => keepTheSelectionBesideTheSheet()));
       const closeButton = () => side.querySelector<HTMLElement>(".p2d-layers-close");
       let cameFrom: { readonly button: HTMLElement; readonly wasOpen: boolean } | undefined;
       closeSheet = () => {
         const { button, wasOpen } = cameFrom ?? { button: toggle, wasOpen: false };
         cameFrom = undefined;
         if (!wasOpen) setOpen(false);
+        syncWhatTheSettingsHide();
         (isShown(button) ? button : toggle).focus();
       };
       const openFrom = (button: HTMLElement) => {
         cameFrom = { button, wasOpen: !side.hidden };
         if (side.hidden) setOpen(true);
       };
+      const openSettings = (tab: SettingsTab, button: HTMLElement) => {
+        cameFrom = { button, wasOpen: false };
+        setOpen(true, tab);
+        settings?.focusFirstField();
+        syncWhatTheSettingsHide();
+      };
+      openSettingsFromTheList = () => {
+        cameFrom = undefined;
+        setOpen(true, "style");
+        settings?.focusTab();
+        syncWhatTheSettingsHide();
+      };
       const openDetails = (button: HTMLElement) => {
+        if (!wide) {
+          openSettings("style", button);
+          return;
+        }
         openFrom(button);
         const details = side.querySelector<HTMLElement>(".p2d-inspector");
         if (details) details.tabIndex = -1;
         details?.focus();
       };
       openSection = (name, button) => {
+        if (!wide) {
+          openSettings(name, button);
+          return;
+        }
         openFrom(button);
         const section = side.querySelector<HTMLDetailsElement>(`[data-section="${name}"]`);
         if (!section) return;
@@ -842,14 +906,20 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         if (now === wide) return;
         wide = now;
         setOpen(now && !side.hidden);
+        syncWhatTheSettingsHide();
       };
       followWidth();
-      const observer = new ResizeObserver(followWidth);
+      const observer = new ResizeObserver(() => {
+        followWidth();
+        keepTheSelectionBesideTheSheet();
+      });
       observer.observe(root);
+      observer.observe(side);
       stops.push(() => observer.disconnect());
       listen(toggle, "click", () => {
         cameFrom = undefined;
         setOpen(toggle.getAttribute("aria-expanded") !== "true");
+        syncWhatTheSettingsHide();
         if (!wide && !side.hidden) closeButton()?.focus();
       });
       listen(side, "keydown", (event) => {
@@ -1027,7 +1097,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       const endThePreviewAndKeepThePressFromTheUnseenSheet = (event: Event) => {
         if (!playback.previewing) return;
         playback.stop();
-        if (!sheetIsOpen) return;
+        if (!sheet) return;
         event.preventDefault();
         event.stopPropagation();
         const swallow = (click: Event) => {

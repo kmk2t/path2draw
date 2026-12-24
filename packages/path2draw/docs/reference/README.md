@@ -59,8 +59,8 @@ Types: [`DrawingPlayer`](path2draw-animate.md#drawingplayer)
 | ----------------------------------------------------------- | -------- | ------ |
 | `draw`, `penTool`, `eraserTool`                             | 79 kB    | 30 kB  |
 | All seven tools                                             | 104 kB   | 40 kB  |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 291 kB   | 101 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 298 kB   | 103 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 298 kB   | 103 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 304 kB   | 105 kB |
 | **Convert to shapes** of the app, loaded when it is pressed | 57 kB    | +23 kB |
 
 <!-- /generated:size-pages -->
@@ -84,4 +84,4 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 
 <!-- /generated:size-tools -->
 
-The app of `path2draw/ui` adds <!-- generated:size-app-added -->61 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->63 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.

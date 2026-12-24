@@ -508,23 +508,26 @@ describe("Opacity, dashes and more", () => {
   };
 
   it.each([
-    ["the sheet of a phone", 390, 780],
-    ["the list on a wide screen", 1280, 800],
-  ] as const)("opens %s at the details, and Escape goes back", async (_, width, height) => {
-    const mounted = await open(width, height);
-    const { root, side, inBar, panel } = mounted;
-    inBar("Color").click();
-    await eventually(() => expect(panel.matches(":popover-open")).toBe(true));
-    more(mounted)!.click();
-    expect(panel.matches(":popover-open")).toBe(false);
-    expect(side().checkVisibility()).toBe(true);
-    const details = root.querySelector<HTMLElement>(".p2d-inspector") as HTMLElement;
-    expect(document.activeElement).toBe(details);
-    pressKey(details, "Escape");
-    expect(side().checkVisibility()).toBe(false);
-    expect(mounted.drawing.selection.ids).toEqual(["a"]);
-    expect(document.activeElement).toBe(inBar("Color"));
-  });
+    ["the settings sheet of a phone", 390, 780, ".p2d-inspector input"],
+    ["the list on a wide screen", 1280, 800, ".p2d-inspector"],
+  ] as const)(
+    "opens %s at the details, and Escape goes back",
+    async (_, width, height, focused) => {
+      const mounted = await open(width, height);
+      const { root, side, inBar, panel } = mounted;
+      inBar("Color").click();
+      await eventually(() => expect(panel.matches(":popover-open")).toBe(true));
+      more(mounted)!.click();
+      expect(panel.matches(":popover-open")).toBe(false);
+      expect(side().checkVisibility()).toBe(true);
+      const details = root.querySelector<HTMLElement>(focused) as HTMLElement;
+      expect(document.activeElement).toBe(details);
+      pressKey(details, "Escape");
+      expect(side().checkVisibility()).toBe(false);
+      expect(mounted.drawing.selection.ids).toEqual(["a"]);
+      expect(document.activeElement).toBe(inBar("Color"));
+    },
+  );
 
   it.each([{ layers: false }, { inspector: false }] as const)(
     "is not there with %o",

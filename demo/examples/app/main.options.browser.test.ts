@@ -3,7 +3,7 @@ import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
 import { describe, expect, it, vi } from "vitest";
 import { drawLine, fire, frame, frames, key, setup } from "../../testing/app-main-mount.ts";
 import { addShape } from "../../testing/shapes.ts";
-import { axeViolations, later } from "../../testing/ui.ts";
+import { axeViolations, later, openSettings } from "../../testing/ui.ts";
 
 describe("the options of mountDrawingApp", () => {
   describe("tools", () => {
@@ -223,7 +223,7 @@ describe("the options of mountDrawingApp", () => {
 
       it("fits the side panel of the shape at 390px and at 1280px, unfolded, without a sideways scroll", async () => {
         for (const width of [390, 1280]) {
-          const { app, part, toggle } = setup({}, width, 700);
+          const { app, side, toggle } = setup({}, width, 700);
           const shape = addShape(app.drawing, "M20 20L100 20L100 100Z", {
             strokeStyle: "#e03131",
             fillStyle: "#ffd43b",
@@ -231,11 +231,14 @@ describe("the options of mountDrawingApp", () => {
           });
           app.drawing.select([shape]);
           toggle().click();
+          if (width < 640) openSettings(side());
           await frames();
-          const side = part(".p2d-app-side")!;
-          for (const more of side.querySelectorAll<HTMLDetailsElement>(MORE)) more.open = true;
+          for (const more of side().querySelectorAll<HTMLDetailsElement>(MORE)) {
+            more.open = true;
+          }
           await frames();
-          const inspector = side.querySelector<HTMLElement>(".p2d-inspector")!;
+          const inspector = side().querySelector<HTMLElement>(".p2d-inspector")!;
+          expect(inspector.checkVisibility()).toBe(true);
           expect(inspector.scrollWidth).toBeLessThanOrEqual(inspector.clientWidth);
           const box = inspector.getBoundingClientRect();
           for (const control of inspector.querySelectorAll(`${MORE} :is(input, select, button)`)) {

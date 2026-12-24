@@ -2079,6 +2079,12 @@ export interface Labels {
   readonly thick: string;
   /** The title of the list of shapes. */
   readonly layers: string;
+  /** The button under the list of shapes that opens the settings of the selected shapes, in an app that is narrow, or low and wide, and the name of the tabs of those settings. */
+  readonly selectionSettings: string;
+  /** The tab with the colors, the width, the opacity, the text, the dashes and the corners. The other tabs are {@link Labels.effects}, {@link Labels.motion} and {@link Labels.positionTab}. */
+  readonly styleTab: string;
+  /** The tab with the position, the size, the points and the path data. */
+  readonly positionTab: string;
   /**
    * The name of a shape in the list that is not a pen line, a line, a rectangle or an ellipse. When the list
    * has several shapes with the same name, they are numbered from the bottom: "Pen 1", "Pen 2".
@@ -2497,7 +2503,9 @@ export interface ExportedFile {
  * Effects, for any selection, opens the list of shapes and the details under it, unfolds their part
  * **Effects** and puts the focus on its first control; closing them brings the focus back to the
  * button. It is not there with `layers: false` or `inspector: false`. With `animate`, Motion, for
- * one selected shape, text or image, does the same with the part **Motion**.
+ * one selected shape, text or image, does the same with the part **Motion**. In an app that is
+ * narrow, or low and wide, they open a sheet with only those settings, and tabs for the others (see
+ * the layout below); the bar is out of sight while that sheet is open.
  * Select more, which `edit` does not have, stays pressed: while it is on, a
  * press adds a shape to the selection or takes it out, as with Shift, a press on a blank place
  * keeps the selection, and a drag from there adds the shapes it touches. It goes off when nothing
@@ -2716,7 +2724,8 @@ export interface DrawingAppOptions {
    * same group. Removing a row in a group follows {@link Drawing.remove}: when it was the last
    * shape of the group that could be selected, the hidden and locked ones go with it.
    * It starts closed, and the Layers button opens and closes it: beside the canvas, or as a sheet
-   * over it in an app that is narrow, or low and wide.
+   * over it in an app that is narrow, or low and wide. Under the list in that sheet, while something
+   * is selected, a button opens the sheet of its settings.
    */
   layers?: boolean;
   /**
@@ -2947,7 +2956,7 @@ export interface DrawingAppOptions {
    * with amounts of its own and keeps the duration, the delay and the repeat. Each change is one
    * step of Undo, and writes the {@link ShapeData.motion} of the shape. **Preview** plays the
    * motion of that shape once, there and back when it goes back and forth; Escape or a press ends
-   * it, and nothing is disabled meanwhile. On a narrow app the sheet of the list of shapes is out
+   * it, and nothing is disabled meanwhile. On a narrow app the sheet of the settings is out
    * of sight while it plays. **Remove** takes the motion away. With `inspector: false` or
    * `layers: false` there is no Motion part, and Play plays the motions that your code gives.
    *
@@ -3199,6 +3208,13 @@ export interface DrawingApp {
  * - The list of shapes starts closed. At 640px or wider it opens on the right: beside a paper, which
  *   is fitted into what is left, and over an infinite canvas. Narrower than that it opens as a sheet
  *   from the bottom.
+ * - Where the list opens as a sheet, the settings of the selected shapes are a sheet of their own,
+ *   with the tabs **Style** (colors, width, opacity, text, dashes and corners), **Effects**,
+ *   **Motion** (with `animate`) and **Position** (position, size, points and path data); a tab that
+ *   what is selected cannot use is not there. The drawing stays bright behind it, and moves up (or to
+ *   the left of a sheet at the right) while the sheet would cover the selected shapes. Only the view
+ *   on the screen moves: nothing is saved, and it is not a step of Undo. A press on the drawing closes
+ *   either sheet.
  * - Narrower than 390px, the bars go to the edges of the app. Narrower than 350px, Insert image,
  *   Play and Save show their icons only; their names stay for screen readers and in their tooltips.
  * - Low and wide (480px high or less, and at least 1.3 times as wide as high, such as a phone held
@@ -3243,8 +3259,8 @@ export interface DrawingApp {
  *   `aria-expanded`); its panel is a popover with `role="dialog"` and the same name, and the focus
  *   goes to the color that is picked when it opens. Color beside the selected shapes opens the same
  *   panel, and Escape gives the focus back to the button that opened it. Its last button, "Opacity,
- *   dashes and more", moves the focus to the details in the list of shapes, and Escape there goes
- *   back. Inside, a radio group ("Line or fill")
+ *   dashes and more", moves the focus to the details in the list of shapes (or opens the tab Style of
+ *   the sheet of settings), and Escape there goes back. Inside, a radio group ("Line or fill")
  *   switches between line color and fill color. The Save button (`aria-haspopup="menu"`) opens
  *   a popover with `role="menu"` of a `menuitem` for each output, and the zoom button (`aria-expanded`), named
  *   "Zoom 125%" with the zoom it shows, a popover with the zoom buttons. Escape in a panel or a menu closes only that,
@@ -3262,6 +3278,11 @@ export interface DrawingApp {
  *   button and goes round inside it with Tab, the rest of the app is `inert` (a browser before
  *   Chrome 102, Firefox 112 and Safari 15.5 ignores `inert`), and Escape or the close button gives
  *   the focus back to the button that opened it.
+ * - The sheet of settings is a dialog in the same way, named by what is selected ("Shape 3",
+ *   "Group"). Its tabs are a `tablist` with one `tabpanel`: the arrow keys, Home and End move between
+ *   them and show their settings. The focus starts at the first field, or at the tab when the button
+ *   under the list opened the sheet. The button of the list of shapes has `aria-expanded="true"` only
+ *   while the list itself shows. The sheet closes when nothing is selected any more.
  * - The panel of Convert to shapes (see `trace`) is a dialog named by its title (`role="dialog"`,
  *   `aria-modal`). The focus goes to the method that is picked and round inside the panel with Tab,
  *   and the bars and the list of shapes are `inert`. The methods are a radio group ("Method"), which

@@ -46,7 +46,7 @@ if (word) {
 }
 ```
 
-Shapes can have filter effects: a shadow or a blur, and a picture can be made grayscale or sepia, or get another brightness or contrast. In the app, select a shape and open **Effects** in its details (under **Layers**); the color filters are there when one image is selected. In code, the shadow and `blur` are part of the style of a shape, and the colors are part of its image:
+Shapes can have filter effects: a shadow or a blur, and a picture can be made grayscale or sepia, or get another brightness or contrast. In the app, select a shape and press **Effects** beside it; the color filters are there when one image is selected. In code, the shadow and `blur` are part of the style of a shape, and the colors are part of its image:
 
 ```ts
 const shadow = { shadowColor: "rgba(0, 0, 0, 0.4)", shadowBlur: 12, shadowOffsetY: 6 };

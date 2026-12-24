@@ -3,7 +3,7 @@ import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { fire, frames, key, setup } from "../../testing/app-main-mount.ts";
-import { axeViolations, openLayers } from "../../testing/ui.ts";
+import { axeViolations, openLayers, openSettings } from "../../testing/ui.ts";
 
 type Mounted = ReturnType<typeof setup>;
 
@@ -308,6 +308,7 @@ describe("the app with a text, and axe-core", () => {
           const mounted = withText({ theme, lang }, width);
           if (width < 640) mounted.toggle().click();
           mounted.app.drawing.select(["words"]);
+          if (width < 640) openSettings(mounted.root);
           for (const details of mounted.root.querySelectorAll(".p2d-inspector details")) {
             (details as HTMLDetailsElement).open = true;
           }

@@ -63,7 +63,10 @@ describe("Effects beside the selected shapes", () => {
         expect(side().checkVisibility()).toBe(true);
         expect(effects().open).toBe(true);
         expect(document.activeElement).toBe(shadow());
-        expect(isInSight(effects().querySelector("summary")!)).toBe(true);
+        const name = size === "wide" ? "summary" : ".p2d-settings-tab[aria-selected='true']";
+        const named = (size === "wide" ? effects() : side()).querySelector(name)!;
+        expect(named.textContent).toBe("Effects");
+        expect(isInSight(named)).toBe(true);
         expect(isInSight(shadow())).toBe(true);
         expect(side().getAttribute("role")).toBe(size === "phone" ? "dialog" : null);
         await userEvent.keyboard("{Escape}");
