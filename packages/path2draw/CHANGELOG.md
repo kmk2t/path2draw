@@ -6,6 +6,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: a JSON Schema of saved drawings
+
+- `path2draw/drawing-2.schema.json` is a [JSON Schema](https://json-schema.org/) (draft 2020-12) of a drawing saved with `schema: 2`, so that a server or an app in any language can check one. The same file is at `https://kmk2t.github.io/path2draw/schema/drawing-2.json`. The package still has no dependencies.
+- Two rules are not in it: the key of a shape in `shapes` is its `id`, and the keys of `groupMotions` are in the `groups` of the same shape. And the schema counts the 200 characters of a color as code points, where path2draw counts UTF-16 code units, so it passes some strings of emoji that path2draw refuses.
+
 ## [0.0.23] - 2026-12-25
 
 ### Drawings can contain more

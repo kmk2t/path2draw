@@ -60,7 +60,7 @@ Types: [`DrawingPlayer`](path2draw-animate.md#drawingplayer)
 | `draw`, `penTool`, `eraserTool`                             | 79 kB    | 30 kB  |
 | All seven tools                                             | 104 kB   | 40 kB  |
 | `mountDrawingApp` of `path2draw/ui`, with its CSS           | 298 kB   | 103 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 304 kB   | 105 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 305 kB   | 105 kB |
 | **Convert to shapes** of the app, loaded when it is pressed | 57 kB    | +23 kB |
 
 <!-- /generated:size-pages -->
