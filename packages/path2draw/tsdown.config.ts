@@ -4,17 +4,13 @@ import { defineConfig, type Rolldown, type UserConfig } from "tsdown";
 import { build } from "vite";
 import { bundleLicenses } from "../../scripts/bundle-licenses.mjs";
 import manifest from "./package.json" with { type: "json" };
-import { DRAWING_SCHEMA } from "./src/core/schema.ts";
 
 const INLINE = /\.css\?inline$/;
-const SCHEMA_FILE = "drawing-2.schema.json";
 const ENTRIES = Object.fromEntries(
-  Object.keys(manifest.exports)
-    .filter((key) => !key.endsWith(".json"))
-    .map((key) => {
-      const name = key === "." ? "index" : key.slice("./".length);
-      return [name, `src/${name}.ts`];
-    }),
+  Object.keys(manifest.exports).map((key) => {
+    const name = key === "." ? "index" : key.slice("./".length);
+    return [name, `src/${name}.ts`];
+  }),
 );
 const ENTRY_FILES = new Set(
   Object.values(ENTRIES).map((file) => resolve(import.meta.dirname, file)),
@@ -74,13 +70,6 @@ export default defineConfig([
     dts: false,
     minify: { mangle: { reserved: EXPORT_NAMES_KEPT_BY_MINIFY } },
     plugins: [
-      {
-        name: "drawing-schema",
-        generateBundle() {
-          const source = `${JSON.stringify(DRAWING_SCHEMA, null, 2)}\n`;
-          this.emitFile({ type: "asset", fileName: SCHEMA_FILE, source });
-        },
-      },
       bundleLicenses({
         allowlist: resolve(import.meta.dirname, "license-allowlist.json"),
         root: import.meta.dirname,

@@ -243,7 +243,7 @@ describe("docs/reference/", () => {
   const dir = join(import.meta.dirname, "../packages/path2draw/docs/reference");
   const exportsOf = Object.keys(
     JSON.parse(readFileSync(join(library, "package.json"), "utf8")).exports,
-  ).filter((path) => !path.endsWith(".json"));
+  );
 
   it("has an index, one page for each entry of package.json and the surface, and nothing else", () => {
     const pages = exportsOf.map((path) =>

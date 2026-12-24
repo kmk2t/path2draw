@@ -48,7 +48,6 @@ for (const must of [
   "package/README.md",
   "package/LICENSE",
   "package/package.json",
-  "package/dist/drawing-2.schema.json",
   ...["index", "ui", "room", "agent", "trace", "animate"].flatMap((entry) => [
     `package/dist/${entry}.js`,
     `package/dist/${entry}.d.ts`,
@@ -127,13 +126,6 @@ import * as room from "path2draw/room";
 import * as agent from "path2draw/agent";
 import * as trace from "path2draw/trace";
 import * as animate from "path2draw/animate";
-import schema from "path2draw/drawing-2.schema.json" with { type: "json" };
-
-if (schema.$id !== "https://kmk2t.github.io/path2draw/schema/drawing-2.json") {
-  console.error("path2draw/drawing-2.schema.json is not the schema of a drawing: " + schema.$id);
-  process.exit(1);
-}
-console.log("path2draw/drawing-2.schema.json: " + schema.title);
 
 for (const [name, mod] of Object.entries({ main, ui, room, agent, trace, animate })) {
   const count = Object.keys(mod).length;

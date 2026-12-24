@@ -107,68 +107,30 @@ function checkNumArray(v: unknown, path: string, issues: Issue[], min?: number):
 
 const AT_LEAST_0 = "a finite number of at least 0";
 
-const MAX_GROUPS = 32;
-
-export const VALUES = {
-  fillRule: ["nonzero", "evenodd"],
-  lineCap: ["butt", "round", "square"],
-  lineJoin: ["bevel", "round", "miter"],
-  family: TEXT_FAMILIES,
-  to: ["in", "out"],
-  repeat: ["once", "loop", "alternate"],
-  maxGroups: MAX_GROUPS,
-} as const;
-
-const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
-  move: ["x", "y"],
-  rotate: ["turns"],
-  scale: ["scale"],
-  fade: ["to"],
-  blink: [],
-};
-
-const LEGACY_STROKE_KEYS = ["points", "pressures"];
-
-const SHAPE_V1 = ["id", "z", "transform", "style", "hidden", "locked", "type"];
-
-const DRAWING_V1 = ["schema", "width", "height", "background", "shapes"];
-
-export const KEYS = {
-  drawing: [...DRAWING_V1, "infinite"],
-  shape: [...SHAPE_V1, "d", "text", "image", "groups", "motion", "groupMotions"],
-  style: [
-    "fillStyle",
-    "fillRule",
-    "strokeStyle",
-    "lineWidth",
-    "lineCap",
-    "lineJoin",
-    "miterLimit",
-    "lineDash",
-    "lineDashOffset",
-    "globalAlpha",
-    "shadowColor",
-    "shadowBlur",
-    "shadowOffsetX",
-    "shadowOffsetY",
-    "blur",
-  ],
-  text: ["value", "size", "family"],
-  image: ["src", "width", "height", "grayscale", "sepia", "brightness", "contrast"],
-  motion: Object.fromEntries(
-    Object.entries(MOTION_AMOUNTS).map(([type, amounts]) => [
-      type,
-      ["type", "duration", "delay", "repeat", ...amounts],
-    ]),
-  ),
-} as const;
+const STYLE_KEYS = [
+  "fillStyle",
+  "fillRule",
+  "strokeStyle",
+  "lineWidth",
+  "lineCap",
+  "lineJoin",
+  "miterLimit",
+  "lineDash",
+  "lineDashOffset",
+  "globalAlpha",
+  "shadowColor",
+  "shadowBlur",
+  "shadowOffsetX",
+  "shadowOffsetY",
+  "blur",
+] as const;
 
 function checkStyle(v: unknown, path: string, issues: Issue[]): void {
   if (!isObj(v)) {
     pushIssue(issues, path, "invalid_type", "style must be an object");
     return;
   }
-  rejectUnknown(v, KEYS.style, path, issues);
+  rejectUnknown(v, STYLE_KEYS, path, issues);
   const oneOf = (k: string, values: readonly string[]) => {
     const val = v[k];
     if (val !== undefined && !(typeof val === "string" && values.includes(val))) {
@@ -181,9 +143,9 @@ function checkStyle(v: unknown, path: string, issues: Issue[]): void {
   checkColorStr(v.fillStyle, join(path, "fillStyle"), issues);
   checkColorStr(v.strokeStyle, join(path, "strokeStyle"), issues);
   checkColorStr(v.shadowColor, join(path, "shadowColor"), issues);
-  oneOf("fillRule", VALUES.fillRule);
-  oneOf("lineCap", VALUES.lineCap);
-  oneOf("lineJoin", VALUES.lineJoin);
+  oneOf("fillRule", ["nonzero", "evenodd"]);
+  oneOf("lineCap", ["butt", "round", "square"]);
+  oneOf("lineJoin", ["bevel", "round", "miter"]);
   num("lineWidth", (n) => n > 0, "a finite number greater than 0");
   num("miterLimit", (n) => n > 0, "a finite number greater than 0");
   for (const k of ["lineDashOffset", "shadowOffsetX", "shadowOffsetY"]) {
@@ -199,6 +161,8 @@ export function validateStyle(input: unknown): Result<Style> {
   checkStyle(input, "style", issues);
   return result(issues, input as Style);
 }
+
+const BASE_KEYS = ["id", "z", "transform", "style", "hidden", "locked", "type"] as const;
 
 function checkFlags(v: Obj, path: string, issues: Issue[], removable?: true): void {
   for (const k of ["hidden", "locked"]) {
@@ -218,7 +182,7 @@ function checkText(v: unknown, path: string, issues: Issue[]): void {
     pushIssue(issues, path, "invalid_type", "text must be an object: { value, size, family }");
     return;
   }
-  rejectUnknown(v, KEYS.text, path, issues);
+  rejectUnknown(v, ["value", "size", "family"], path, issues);
   if (typeof v.value !== "string") {
     pushIssue(issues, join(path, "value"), "invalid_type", "value must be a string");
   }
@@ -236,7 +200,7 @@ function checkImage(v: unknown, path: string, issues: Issue[]): void {
     pushIssue(issues, path, "invalid_type", "image must be an object: { src, width, height }");
     return;
   }
-  rejectUnknown(v, KEYS.image, path, issues);
+  rejectUnknown(v, ["src", "width", "height", ...ADJUSTMENTS], path, issues);
   if (!isImageSrc(v.src)) {
     pushIssue(
       issues,
@@ -256,6 +220,14 @@ function checkImage(v: unknown, path: string, issues: Issue[]): void {
   }
 }
 
+const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
+  move: ["x", "y"],
+  rotate: ["turns"],
+  scale: ["scale"],
+  fade: ["to"],
+  blink: [],
+};
+
 function checkMotion(v: unknown, path: string, issues: Issue[]): void {
   if (!isObj(v)) {
     pushIssue(issues, path, "invalid_type", "motion must be an object: { type, duration, … }");
@@ -268,10 +240,10 @@ function checkMotion(v: unknown, path: string, issues: Issue[]): void {
   };
   if (oneOf("type", Object.keys(MOTION_AMOUNTS))) {
     const amounts = MOTION_AMOUNTS[v.type as string] as readonly string[];
-    rejectUnknown(v, KEYS.motion[v.type as string] as readonly string[], path, issues);
+    rejectUnknown(v, ["type", "duration", "delay", "repeat", ...amounts], path, issues);
     for (const k of amounts) {
       const size = k === "scale";
-      if (k === "to") oneOf(k, VALUES.to);
+      if (k === "to") oneOf(k, ["in", "out"]);
       else {
         const message = size ? AT_LEAST_0 : "a finite number";
         checkNumVal(v[k], join(path, k), (n) => !size || n >= 0, message, issues);
@@ -283,7 +255,7 @@ function checkMotion(v: unknown, path: string, issues: Issue[]): void {
   if (v.delay !== undefined) {
     checkNumVal(v.delay, join(path, "delay"), (n) => n >= 0, AT_LEAST_0, issues);
   }
-  if (v.repeat !== undefined) oneOf("repeat", VALUES.repeat);
+  if (v.repeat !== undefined) oneOf("repeat", ["once", "loop", "alternate"]);
 }
 
 function checkGroupMotions(v: unknown, groups: unknown, path: string, issues: Issue[]): void {
@@ -299,6 +271,8 @@ function checkGroupMotions(v: unknown, groups: unknown, path: string, issues: Is
       pushIssue(issues, join(path, id), "invalid_value", "the shape is in no group with this id");
   }
 }
+
+const MAX_GROUPS = 32;
 
 function checkGroups(v: unknown, path: string, issues: Issue[]): void {
   if (!Array.isArray(v)) {
@@ -324,7 +298,9 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema: number): 
   checkStyle(v.style, join(path, "style"), issues);
   checkFlags(v, path, issues);
   if (v.type === "path") {
-    rejectUnknown(v, schema > 1 ? KEYS.shape : [...SHAPE_V1, "d"], path, issues);
+    const keysSinceSchema2 =
+      schema > 1 ? ["text", "image", "groups", "motion", "groupMotions"] : [];
+    rejectUnknown(v, [...BASE_KEYS, "d", ...keysSinceSchema2], path, issues);
     if (typeof v.d !== "string") {
       pushIssue(issues, join(path, "d"), "invalid_type", "d must be a string");
     }
@@ -346,7 +322,7 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema: number): 
       }
     }
   } else if (v.type === "stroke") {
-    rejectUnknown(v, [...SHAPE_V1, ...LEGACY_STROKE_KEYS], path, issues);
+    rejectUnknown(v, [...BASE_KEYS, "points", "pressures"], path, issues);
     const points = v.points;
     const ok = checkNumArray(points, join(path, "points"), issues);
     if (ok && points.length % 2 !== 0) {
@@ -377,9 +353,11 @@ export function validateShape(input: unknown): Result<Shape> {
 
 export const SCHEMA = 2;
 
+const SCENE_V1 = ["schema", "width", "height", "background", "shapes"];
+
 const SCENE_KEYS: Record<Scene["schema"], readonly string[]> = {
-  1: DRAWING_V1,
-  2: KEYS.drawing,
+  1: SCENE_V1,
+  2: [...SCENE_V1, "infinite"],
 };
 
 /** Whether the scene is an infinite canvas (no size). */
