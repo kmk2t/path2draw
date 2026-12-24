@@ -449,10 +449,7 @@ async function checkLayout(page) {
   if (broken.length > 0) throw new Error(`pictures that did not load: ${broken.join(", ")}`);
 }
 
-// Every example is a card of the one list, with a picture of its own page
-async function checkList(page) {
-  await page.waitForLoadState("load");
-  // The pictures below the screen wait for a scroll: load them all, so that checkLayout sees them
+async function loadAllPictures(page) {
   await page.evaluate(() =>
     Promise.all(
       [...document.images].map((img) => {
@@ -461,6 +458,11 @@ async function checkList(page) {
       }),
     ),
   );
+}
+
+async function checkList(page) {
+  await page.waitForLoadState("load");
+  await loadAllPictures(page);
   const cards = await page.locator(".card").evaluateAll((cards) =>
     cards.map((card) => ({
       page: card.querySelector("h2 a")?.getAttribute("href"),
@@ -506,7 +508,7 @@ async function checkPage(browser, base, name, size) {
     if (shotsDir && browser.browserType().name() === "chromium") {
       await page.evaluate(() => scrollTo(0, 0));
       const file = resolve(shotsDir, `${name || "list"}-${size.name}.png`);
-      // At 2×, the whole list is taller than Chromium can capture
+      // At 2×, the whole list is taller than Chromium on a GPU can capture
       writeFileSync(
         file,
         await page.screenshot({ fullPage: true, scale: name ? "device" : "css" }),

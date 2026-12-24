@@ -1,13 +1,9 @@
-// The pictures of the cards of examples/index.html: `node scripts/examples-check.mjs --previews`.
-// Each page is brought into a state that shows what it is about, and the parts named in `frame`
-// are saved as examples/<name>/preview.webp.
-
 export const PREVIEW_FILE = "preview.webp";
 const SIZE = { width: 640, height: 400 };
 const RATIO = SIZE.width / SIZE.height;
 const MARGIN = 10;
-// Keeps the address of the picture as large as a phone needs it, and the list light
-const QUALITY = 0.82;
+const WEBP_QUALITY = 0.82;
+const DRAWING_SIZE = { width: 800, height: 600 };
 
 const frames = (page) =>
   page.evaluate(
@@ -16,16 +12,18 @@ const frames = (page) =>
 const wait = (page, ms) => page.waitForTimeout(ms);
 const click = (page, selector) => page.locator(selector).first().click();
 
-// Points are those of an 800 × 600 drawing, whatever the size of the canvas on the screen
-async function surface(page, selector) {
+async function onDrawing(page, selector) {
   const element = page.locator(selector).first();
   await element.scrollIntoViewIfNeeded();
   const box = await element.boundingBox();
-  return (x, y) => [box.x + (box.width * x) / 800, box.y + (box.height * y) / 600];
+  return (x, y) => [
+    box.x + (box.width * x) / DRAWING_SIZE.width,
+    box.y + (box.height * y) / DRAWING_SIZE.height,
+  ];
 }
 
 async function stroke(page, selector, points, { release = true } = {}) {
-  const at = await surface(page, selector);
+  const at = await onDrawing(page, selector);
   await page.mouse.move(...at(...points[0]));
   await page.mouse.down();
   for (const point of points.slice(1)) await page.mouse.move(...at(...point), { steps: 6 });
@@ -76,6 +74,12 @@ const slide = async (page, id, value) => page.locator(`#${id}`).fill(String(valu
 
 const APP_CANVAS = "#app .p2d-app-canvas";
 const APP_PAPER = "#app .p2d-app-paper";
+const pickByKey = (page, key) => page.keyboard.press(key);
+const hide = (page, selector) => page.addStyleTag({ content: `${selector} { display: none; }` });
+async function scrollToTopLeft(page, over) {
+  await page.mouse.move(...over);
+  await page.mouse.wheel(-800, -800);
+}
 const appTool = (page, id) => click(page, `#app .p2d-toolbar [data-tool="${id}"]`);
 const openList = async (page) => {
   const toggle = page.locator("#app .p2d-app-toggle");
@@ -86,7 +90,6 @@ const section = (page, name) =>
     details.open = true;
     details.scrollIntoView({ block: "nearest" });
   });
-// The box of the app as large as a card is wide, so that the whole app is in the picture
 const APP_STYLE =
   ".app { height: 450px !important; } #status { margin: 0 0 8px; } .page { max-width: 752px; }";
 const APP = { viewport: { width: 752, height: 900 }, style: APP_STYLE, frame: "#app" };
@@ -123,8 +126,6 @@ async function landscape(page) {
   await frames(page);
 }
 
-// viewport: of the page. style: added for the picture only. frame: what the picture is of.
-// fit: "contain" (all of frame), "cover" (its middle, filling the card) or "top" (its upper part)
 export const PREVIEWS = {
   accessibility: {
     viewport: { width: 520, height: 800 },
@@ -226,8 +227,7 @@ export const PREVIEWS = {
         [160, 180],
         [380, 420],
       ]);
-      // The ellipse shares a button with the rectangle: its key picks it
-      await page.keyboard.press("o");
+      await pickByKey(page, "o");
       await stroke(page, APP_CANVAS, [
         [440, 200],
         [660, 400],
@@ -326,7 +326,7 @@ export const PREVIEWS = {
         [520, 100],
         [520, 390],
       ]);
-      const at = await surface(page, "#board");
+      const at = await onDrawing(page, "#board");
       await page.mouse.move(...at(520, 390));
       await frames(page);
     },
@@ -533,7 +533,7 @@ export const PREVIEWS = {
     frame: "#board",
     fit: "cover",
     async prepare(page) {
-      const at = await surface(page, "#board");
+      const at = await onDrawing(page, "#board");
       await page.mouse.click(...at(440, 340));
       await page.locator("textarea").waitFor();
       await page.keyboard.type("Type here");
@@ -564,14 +564,13 @@ export const PREVIEWS = {
   },
   trace: {
     viewport: { width: 960, height: 900 },
-    // The toolbars are hidden after the sample is chosen
     frame: "#status, .pictures",
     async prepare(page) {
       await click(page, "#fruit");
       await page.waitForFunction(() =>
         document.querySelector("#status").textContent.includes("selected"),
       );
-      await page.addStyleTag({ content: ".toolbar { display: none; }" });
+      await hide(page, ".toolbar");
     },
   },
   "zoom-and-resize": {
@@ -579,16 +578,14 @@ export const PREVIEWS = {
     frame: ".toolbar, #board",
     async prepare(page) {
       await click(page, "#move");
-      const at = await surface(page, "#board");
+      const at = await onDrawing(page, "#board");
       await page.mouse.click(...at(130, 110));
       await stroke(page, "#board", [
         [200, 170],
         [330, 280],
       ]);
       await click(page, "#zoom-in");
-      // Back to the top left corner of the drawing, where the shape is
-      await page.mouse.move(...at(400, 300));
-      await page.mouse.wheel(-800, -800);
+      await scrollToTopLeft(page, at(400, 300));
     },
   },
 };
@@ -627,8 +624,7 @@ async function clipOf(page, { frame, fit = "contain" }) {
   return { x, y, width, height };
 }
 
-// Playwright takes PNG and JPEG only: the canvas of a blank page scales the picture and makes WebP
-async function toWebp(browser, png) {
+async function shrinkToWebp(browser, png) {
   const page = await browser.newPage();
   try {
     const url = await page.evaluate(
@@ -643,7 +639,7 @@ async function toWebp(browser, png) {
         canvas.getContext("2d").drawImage(bitmap, 0, 0);
         return canvas.toDataURL("image/webp", quality);
       },
-      { base64: png.toString("base64"), size: SIZE, quality: QUALITY },
+      { base64: png.toString("base64"), size: SIZE, quality: WEBP_QUALITY },
     );
     return Buffer.from(url.split(",")[1], "base64");
   } finally {
@@ -670,7 +666,7 @@ export async function takePreview(browser, url, name) {
     await frames(page);
     const clip = await clipOf(page, spec);
     const png = await page.screenshot({ clip, fullPage: true });
-    return await toWebp(browser, png);
+    return await shrinkToWebp(browser, png);
   } finally {
     await context.close();
   }
