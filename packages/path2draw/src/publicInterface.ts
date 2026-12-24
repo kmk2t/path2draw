@@ -327,15 +327,23 @@ export interface ShapeData {
    * shape is drawn at rest, as if it had none. See {@link ShapeMotion}
    */
   readonly motion?: ShapeMotion;
+  /**
+   * How the groups of the shape move, by the id of the group: only groups that are in
+   * {@link ShapeData.groups}; left out when none of them moves. Never empty. Every shape of the
+   * group has the same motion of it, and the group moves as one ({@link ShapeMotion}). Write it
+   * with the id of the group: `drawing.update([{ id: group, motion }])`
+   */
+  readonly groupMotions?: Readonly<Record<string, ShapeMotion>>;
 }
 /**
- * How a shape moves ({@link ShapeData.motion}): one kind of motion, how much, and when.
+ * How a shape ({@link ShapeData.motion}) or a group ({@link ShapeData.groupMotions}) moves: one kind
+ * of motion, how much, and when.
  *
  * @remarks
  * `path2draw` checks the motion and keeps it with the shape: it is saved, undone, and sent through
  * `path2draw/room`. The code that plays it is in `path2draw/animate` (`animate` and
  * `toAnimatedSVG`), so a page that does not import it carries none of it. A shape has one motion at
- * most. A wrong value is a `ValidationError`.
+ * most, and so has a group. A wrong value is a `ValidationError`.
  *
  * The motion starts slowly and ends slowly (`ease-in-out` of CSS). The kinds are:
  *
@@ -347,7 +355,14 @@ export interface ShapeData {
  *   fades in is invisible during its `delay`.
  * - `"blink"`: away and back once in each `duration`.
  *
- * The shadow of a shape moves with it and does not turn. Only a shape has a motion, not a group.
+ * The shadow of a shape moves with it and does not turn.
+ *
+ * A group ({@link Drawing.group}) moves as one: it turns and grows around the middle of the box of
+ * all its shapes that are drawn (a hidden shape does not count), and it fades as one picture, so
+ * what lies under a shape of the group does not show through it. Where another shape lies between
+ * the shapes of a group, each side of it fades on its own. The shapes and the groups in the group
+ * keep their own motions, and move with the group on top of them. A shape that comes into the group
+ * later moves with it too.
  *
  * ```ts
  * drawing.update([
@@ -356,6 +371,9 @@ export interface ShapeData {
  *   { id: "car", motion: { type: "move", x: 300, y: 0, duration: 2, repeat: "alternate" } },
  * ]);
  * drawing.update([{ id: "sun", motion: null }]); // takes it away
+ *
+ * const group = drawing.group(["body", "wheel"]);
+ * if (group) drawing.update([{ id: group, motion: { type: "move", x: 300, y: 0, duration: 2 } }]);
  * ```
  */
 export type ShapeMotion = {
@@ -532,6 +550,13 @@ export interface ShapeProps {
    * not use it
    */
   readonly motion?: ShapeMotion | null;
+  /**
+   * The motions of the groups the shape is in, by the id of the group, in place of those it has: for
+   * a shape read elsewhere. To give a group a motion, or to take it away, write `motion` with the id
+   * of the group. A shape that leaves a group with `groups` loses the motion of that group, also
+   * one given here. {@link Drawing.preview} does not use it
+   */
+  readonly groupMotions?: Readonly<Record<string, ShapeMotion>>;
 }
 /**
  * An item of {@link Drawing.update}: the shape with this `id`, merged into the shape that has it,
@@ -545,7 +570,7 @@ export interface ShapeUpdate extends ShapeProps {
    * The id of the shape to write: the shape that has it changes, or a new shape gets it. For a new
    * shape, choose one that no other shape has (`crypto.randomUUID()` fits). Or the id of a group
    * ({@link Drawing.group}): then the item takes `transformBy`, `style`, `hidden` and `locked`, and
-   * writes them to every shape of the group
+   * writes them to every shape of the group, and `motion`, which is the motion of the group
    */
   readonly id: string;
   /**
@@ -1084,7 +1109,8 @@ export interface Drawing {
    * - `transformBy` moves, resizes or turns a shape from where it is.
    * - An item with the `id` of a group ({@link Drawing.group}) takes `transformBy`, `style`,
    *   `hidden` and `locked`, and writes them to every shape of the group, the hidden and locked
-   *   ones too. An id that a shape has always means the shape.
+   *   ones too. Its `motion` moves the group as one ({@link ShapeMotion}), and leaves the motions
+   *   of its shapes. An id that a shape has always means the shape.
    *
    * It needs nothing else to be called first, and changes nothing but the shapes it names: a shape
    * changes whether or not it is selected, and the selection, the tool and a preview stay as they
@@ -1194,7 +1220,8 @@ export interface Drawing {
    * It undoes one level of each group that is given whole, by its id or by the ids of all its
    * shapes that are not hidden or locked. The groups inside it stay groups, and the groups around
    * it keep its shapes. Groups inside each other that have exactly the same shapes are undone
-   * together. A group given only in part, or with one shape left, is left as it is.
+   * together. A group given only in part, or with one shape left, is left as it is. The motion of a
+   * group goes away with it; those of its shapes and of the groups inside it stay.
    *
    * @param ids The ids of the shapes or groups, in any order. An id that is not in the drawing is
    * skipped.
@@ -1213,7 +1240,8 @@ export interface Drawing {
    * and whether it is hidden or locked) but its id and its place. The selection does not change.
    *
    * The copy of a whole group ({@link Drawing.group}) is a new group, and so are the groups inside
-   * it; its hidden and locked shapes are copied too. The copy of a part of a group is in that group.
+   * it, with the same motions; its hidden and locked shapes are copied too. The copy of a part of a
+   * group is in that group, and moves with it.
    *
    * ```ts
    * // duplicate what is selected, and select the copies
@@ -3602,6 +3630,9 @@ export interface Room {
  *
  * - It does not merge. An `"edit"` replaces each of its shapes whole, and the one received last
  *   stays: two people who change one shape at the same time each end up with the other's.
+ *   The motion of a group is in each of its shapes ({@link ShapeData.groupMotions}). Where they
+ *   differ, the group moves as the lowest of its shapes that has one says, for everyone who has
+ *   the same shapes.
  * - It does not catch anyone up. It passes on each change once, when it is made, so someone who
  *   comes in later, or whose connection was down, has missed the changes made until then. Give
  *   them the drawing: as {@link DrawOptions.data} (the {@link Drawing.toJSON} of someone who is
@@ -3934,7 +3965,7 @@ export interface DrawingPlayer {
    * Plays every shape from its start, also when the drawing is playing already. When every motion
    * has ended, it stops by itself and the shapes are back at rest; with a motion that goes on for
    * ever (`"loop"`, `"alternate"`) it plays until {@link DrawingPlayer.stop}. It does nothing when
-   * no shape has a motion, and when the drawing is destroyed.
+   * nothing has a motion, and when the drawing is destroyed.
    *
    * @param options `loop` starts the whole drawing again after {@link DrawingPlayer.duration}
    * seconds, the shapes that go on for ever too. Default `false`
@@ -3947,12 +3978,13 @@ export interface DrawingPlayer {
   readonly playing: boolean;
   /**
    * Seconds until the last motion that ends has ended, its `delay` included: the motions with a
-   * `repeat` of `"once"`. 0 when there is none. Hidden shapes do not count
+   * `repeat` of `"once"`, of shapes and of groups. 0 when there is none. Hidden shapes do not count
    */
   readonly duration: number;
 }
 /**
- * Plays the motions of the shapes ({@link ShapeData.motion}) on the canvas of the drawing.
+ * Plays the motions of the shapes ({@link ShapeData.motion}) and of the groups
+ * ({@link ShapeData.groupMotions}) on the canvas of the drawing.
  *
  * @remarks
  * ```ts
@@ -3996,8 +4028,9 @@ export interface DrawingPlayer {
  */
 export declare function animate(drawing: Drawing): DrawingPlayer;
 /**
- * The drawing as an SVG that moves: {@link Drawing.toSVG} with each {@link ShapeData.motion} as CSS
- * `@keyframes` in it, so that it plays in a browser by itself, also as an `<img>`.
+ * The drawing as an SVG that moves: {@link Drawing.toSVG} with the motion of each shape
+ * ({@link ShapeData.motion}) and group ({@link ShapeData.groupMotions}) as CSS `@keyframes` in it, so
+ * that it plays in a browser by itself, also as an `<img>`.
  *
  * @remarks
  * ```ts

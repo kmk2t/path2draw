@@ -113,6 +113,9 @@ What it leaves to you:
 
 - It does not merge. An `"edit"` replaces each of its shapes whole, and the one received last
  stays: two people who change one shape at the same time each end up with the other's.
+ The motion of a group is in each of its shapes ([`ShapeData.groupMotions`](path2draw.md#shapedata)). Where they
+ differ, the group moves as the lowest of its shapes that has one says, for everyone who has
+ the same shapes.
 - It does not catch anyone up. It passes on each change once, when it is made, so someone who
  comes in later, or whose connection was down, has missed the changes made until then. Give
  them the drawing: as [`DrawOptions.data`](path2draw.md#drawoptionsdata) (the [`Drawing.toJSON`](path2draw.md#drawingtojson) of someone who is

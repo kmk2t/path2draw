@@ -34,6 +34,16 @@ export function shapeDataOf(shape: Shape, straight = false): ShapeData {
     ...(path.image && { image: Object.freeze({ ...path.image }) }),
     ...(path.groups && { groups: Object.freeze([...path.groups]) }),
     ...(path.motion && { motion: Object.freeze({ ...path.motion }) }),
+    ...(path.groupMotions && {
+      groupMotions: Object.freeze(
+        Object.fromEntries(
+          Object.entries(path.groupMotions).map(([id, motion]) => [
+            id,
+            Object.freeze({ ...motion }),
+          ]),
+        ),
+      ),
+    }),
   });
   cache.set(shape, data);
   shapeOf.set(data, path);
@@ -57,6 +67,7 @@ export function shapeFromData(data: ShapeData): Shape {
     ...(data.image && { image: data.image }),
     ...(data.groups && { groups: data.groups }),
     ...(data.motion && { motion: data.motion }),
+    ...(data.groupMotions && { groupMotions: data.groupMotions }),
   };
   shapeOf.set(data, shape);
   return shape;

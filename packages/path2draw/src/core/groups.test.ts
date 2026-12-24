@@ -127,8 +127,8 @@ describe("groupsOfCopies", () => {
     const eye = given(BODY, ["l1", "l2"]);
     const copy = groupsOfCopies(eye.whole, newIds());
     expect(eye.shapes.map(copy)).toEqual([
-      ["body", "new1"],
-      ["body", "new1"],
+      { groups: ["body", "new1"] },
+      { groups: ["body", "new1"] },
     ]);
   });
 });

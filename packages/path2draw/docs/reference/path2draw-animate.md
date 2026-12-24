@@ -18,7 +18,7 @@ import { … } from "path2draw/animate";
 
 | Functions | |
 | --- | --- |
-| [`animate`](#animate) | Plays the motions of the shapes ([`ShapeData.motion`](path2draw.md#shapedata)) on the canvas of the drawing. |
+| [`animate`](#animate) | Plays the motions of the shapes ([`ShapeData.motion`](path2draw.md#shapedata)) and of the groups ([`ShapeData.groupMotions`](path2draw.md#shapedata)) on the canvas of the drawing. |
 | [`toAnimatedSVG`](#toanimatedsvg) | The drawing as an SVG that moves. |
 
 | Types | |
@@ -35,7 +35,8 @@ function animate(drawing: Drawing): DrawingPlayer;
 
 **Examples:** [animate](https://kmk2t.github.io/path2draw/examples/animate/) ([source](../../../../demo/examples/animate/main.ts)), [app-animate](https://kmk2t.github.io/path2draw/examples/app-animate/) ([source](../../../../demo/examples/app-animate/main.ts))
 
-Plays the motions of the shapes ([`ShapeData.motion`](path2draw.md#shapedata)) on the canvas of the drawing.
+Plays the motions of the shapes ([`ShapeData.motion`](path2draw.md#shapedata)) and of the groups
+([`ShapeData.groupMotions`](path2draw.md#shapedata)) on the canvas of the drawing.
 
 ```ts
 import { draw } from "path2draw";
@@ -87,8 +88,9 @@ function toAnimatedSVG(drawing: Drawing): string;
 
 **Examples:** [animate](https://kmk2t.github.io/path2draw/examples/animate/) ([source](../../../../demo/examples/animate/main.ts))
 
-The drawing as an SVG that moves: [`Drawing.toSVG`](path2draw.md#drawingtosvg) with each [`ShapeData.motion`](path2draw.md#shapedata) as CSS
-`@keyframes` in it, so that it plays in a browser by itself, also as an `<img>`.
+The drawing as an SVG that moves: [`Drawing.toSVG`](path2draw.md#drawingtosvg) with the motion of each shape
+([`ShapeData.motion`](path2draw.md#shapedata)) and group ([`ShapeData.groupMotions`](path2draw.md#shapedata)) as CSS `@keyframes` in it, so
+that it plays in a browser by itself, also as an `<img>`.
 
 ```ts
 import { toAnimatedSVG } from "path2draw/animate";
@@ -131,7 +133,7 @@ readonly duration: number;
 ```
 
 Seconds until the last motion that ends has ended, its `delay` included: the motions with a
-`repeat` of `"once"`. 0 when there is none. Hidden shapes do not count
+`repeat` of `"once"`, of shapes and of groups. 0 when there is none. Hidden shapes do not count
 
 #### `DrawingPlayer.play`
 
@@ -144,7 +146,7 @@ play(options?: {
 Plays every shape from its start, also when the drawing is playing already. When every motion
 has ended, it stops by itself and the shapes are back at rest; with a motion that goes on for
 ever (`"loop"`, `"alternate"`) it plays until [`DrawingPlayer.stop`](#drawingplayerstop). It does nothing when
-no shape has a motion, and when the drawing is destroyed.
+nothing has a motion, and when the drawing is destroyed.
 
 | Parameter | |
 | --- | --- |

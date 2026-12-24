@@ -3,6 +3,9 @@ import {
   boundsOfMotion,
   easeInOut,
   lengthOf,
+  type Moving,
+  motionsOf,
+  movingAround,
   movingOf,
   poseAt,
   secondsOfOneRound,
@@ -10,6 +13,7 @@ import {
 
 type Shape = Parameters<typeof movingOf>[0];
 type Motion = Extract<Shape, { type: "path" }>["motion"];
+type ShapeMotion = NonNullable<Motion>;
 
 const box = (motion: Motion, rest: Partial<Shape> = {}): Shape =>
   ({
@@ -177,16 +181,114 @@ describe("the box of a whole motion", () => {
 });
 
 describe("the seconds of one round, which a preview plays", () => {
+  const secondsOf = (motion: Motion, rest?: Partial<Shape>) =>
+    secondsOfOneRound(motionsOf({ shapes: { a: box(motion, rest) } }, "a"));
+
   it("are the delay and the duration, there and back when it alternates", () => {
     const motion = { type: "blink", duration: 2, delay: 0.5 } as const;
-    expect(secondsOfOneRound(box(motion))).toBe(2.5);
-    expect(secondsOfOneRound(box({ ...motion, repeat: "loop" }))).toBe(2.5);
-    expect(secondsOfOneRound(box({ ...motion, repeat: "alternate" }))).toBe(4.5);
+    expect(secondsOf(motion)).toBe(2.5);
+    expect(secondsOf({ ...motion, repeat: "loop" })).toBe(2.5);
+    expect(secondsOf({ ...motion, repeat: "alternate" })).toBe(4.5);
   });
 
   it("are 0 for a shape that is gone, hidden or without a motion", () => {
-    expect(secondsOfOneRound(undefined)).toBe(0);
-    expect(secondsOfOneRound(box(undefined))).toBe(0);
-    expect(secondsOfOneRound(box({ type: "blink", duration: 2 }, { hidden: true }))).toBe(0);
+    expect(secondsOfOneRound(motionsOf({ shapes: {} }, "a"))).toBe(0);
+    expect(secondsOf(undefined)).toBe(0);
+    expect(secondsOf({ type: "blink", duration: 2 }, { hidden: true })).toBe(0);
+  });
+});
+
+describe("the motion of a group", () => {
+  const spin = { type: "rotate", turns: 1, duration: 4 } as const;
+  const blink = { type: "blink", duration: 1 } as const;
+  const slide = { type: "move", x: 30, y: 0, duration: 2 } as const;
+  type GroupMotions = Extract<Shape, { type: "path" }>["groupMotions"];
+
+  const member = (
+    id: string,
+    x: number,
+    path: string,
+    groupMotions?: GroupMotions,
+    rest: Partial<Shape> = {},
+  ): Shape =>
+    ({
+      ...box(undefined),
+      id,
+      z: `${id}V`,
+      transform: [1, 0, 0, 1, x, 0],
+      groups: path.split("/"),
+      ...(groupMotions && { groupMotions }),
+      ...rest,
+    }) as Shape;
+  const scene = (...shapes: Shape[]) => ({
+    shapes: Object.fromEntries(shapes.map((s) => [s.id, s])),
+  });
+  const groupsIn = (...shapes: Shape[]) => Object.fromEntries(motionsOf(scene(...shapes)).groups);
+
+  it("goes around the middle of the boxes that are drawn: a locked shape counts, a hidden one does not", () => {
+    const g = { g: spin };
+    expect(
+      groupsIn(
+        member("a", 0, "g", g),
+        member("b", 60, "g", g, { locked: true }),
+        member("c", 500, "g", g, { hidden: true }),
+        member("d", 900, "g", g, { style: {} }),
+      ),
+    ).toEqual({ g: { motion: spin, middle: [50, 10] } });
+  });
+
+  it("is that of the lowest shape that has one, also when the copies differ or some have none", () => {
+    const moving = { g: { motion: spin, middle: [50, 10] } };
+    const [a, b] = [member("a", 0, "g", { g: spin }), member("b", 60, "g", { g: blink })];
+    expect(groupsIn(a, b)).toEqual(moving);
+    expect(groupsIn(b, a)).toEqual(moving);
+    expect(groupsIn(member("0", 0, "g"), { ...b, groupMotions: { g: spin } } as Shape)).toEqual(
+      moving,
+    );
+    expect(groupsIn({ ...a, hidden: true }, b)).toEqual({ g: { motion: spin, middle: [80, 10] } });
+  });
+
+  it("is not there when nothing of the group is drawn", () => {
+    const { groups } = motionsOf(scene(member("a", 0, "g", { g: spin }, { hidden: true })));
+    expect(groups.size).toBe(0);
+  });
+
+  it("is one for each place when groups in two groups have the same id", () => {
+    const h = { h: spin };
+    expect(groupsIn(member("a", 0, "x/h", h), member("b", 100, "y/h", h))).toEqual({
+      "x/h": { motion: spin, middle: [20, 10] },
+      "y/h": { motion: spin, middle: [120, 10] },
+    });
+  });
+
+  it("counts for how long the drawing plays", () => {
+    const of = (groupMotion: ShapeMotion) =>
+      lengthOf(scene(member("a", 0, "g", { g: groupMotion }, { motion: blink })));
+    expect(of({ ...spin, delay: 1 })).toEqual({ seconds: 5, endless: false });
+    expect(of({ ...spin, repeat: "loop" })).toEqual({ seconds: 1, endless: true });
+  });
+
+  it("is played alone with the id of the group, and a shape with that id goes first", () => {
+    const a = member("a", 0, "g/h", { g: spin, h: slide }, { motion: blink });
+    const only = (id: string, ...more: Shape[]) => {
+      const { shapes, groups } = motionsOf(scene(a, ...more), id);
+      return [...shapes.keys(), ...groups.keys()];
+    };
+    expect(only("g")).toEqual(["g"]);
+    expect(only("h")).toEqual(["g/h"]);
+    expect(only("a")).toEqual(["a"]);
+    expect(only("nobody")).toEqual([]);
+    expect(only("h", box(blink, { id: "h" }))).toEqual(["h"]);
+    expect(secondsOfOneRound(motionsOf(scene(a), "h"))).toBe(2);
+  });
+
+  it("makes the box of the way of a shape, with those of the groups around it, the innermost first", () => {
+    const a = member("a", 0, "g/h", { g: { type: "scale", scale: 2, duration: 1 }, h: slide });
+    const all = scene(a, member("b", 60, "g"));
+    const [grow, move] = movingAround(a, motionsOf(all)) as [Moving, Moving];
+    expect(grow.middle).toEqual([50, 10]);
+    expect(boundsOfMotion(a, grow, move)).toEqual({ x: -50, y: -10, width: 140, height: 40 });
+    const shrink = { ...grow, motion: { type: "scale", scale: 0.5, duration: 1 } } as const;
+    expect(boundsOfMotion(a, shrink)).toEqual({ x: 0, y: 0, width: 45, height: 20 });
   });
 });

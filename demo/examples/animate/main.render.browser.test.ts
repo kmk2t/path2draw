@@ -123,10 +123,120 @@ async function expectSame(
   assert(ratio, message).toBeLessThan(GOLDEN_RATIO_LIMIT);
 }
 
+type GroupMotions = Record<string, ShapeMotion>;
+
+function part(id: string, d: string, fillStyle: string, groups: string, rest: object = {}) {
+  const { style, ...others } = rest as { style?: PathStyle };
+  return { id, d, style: { fillStyle, ...style }, groups: groups.split("/"), ...others };
+}
+
+function groupScene(
+  parts: readonly { id: string; groups?: readonly string[] }[],
+  motions: GroupMotions,
+  sheet: object = { width: SIZE, height: SIZE },
+): DrawingData {
+  const shapes = parts.map((shape, i) => {
+    const own = Object.entries(motions).filter(([id]) => shape.groups?.includes(id));
+    const groupMotions = own.length ? { groupMotions: Object.fromEntries(own) } : {};
+    return [shape.id, { type: "path", z: `${i + 1}V`, ...shape, ...groupMotions }];
+  });
+  return {
+    schema: 2,
+    ...sheet,
+    background: "#fff",
+    shapes: Object.fromEntries(shapes),
+  } as unknown as DrawingData;
+}
+
+const LEFT = "M20 40H60V75H20Z";
+const RIGHT = "M45 55H95V85H45Z";
+const [RED, BLUE, GREEN] = ["#e4572e", "#1971c2", "#2f9e44"] as const;
+const turn = { type: "rotate", turns: 0.4, ...times } as const;
+const grow = { type: "scale", scale: 1.5, ...times } as const;
+const slide = { type: "move", x: 18, y: -22, ...times } as const;
+const fadeOut = { type: "fade", to: "out", ...times } as const;
+
+const groupScenes: Record<string, DrawingData> = {
+  "a group with one shadow that turns": groupScene(
+    [part("a", LEFT, RED, "g", { style: SHADOW }), part("b", RIGHT, BLUE, "g")],
+    { g: turn },
+  ),
+  "a group that turns": groupScene([part("a", LEFT, RED, "g"), part("b", RIGHT, BLUE, "g")], {
+    g: { ...turn, repeat: "alternate" },
+  }),
+  "a group with a blurred shape that grows": groupScene(
+    [part("a", LEFT, RED, "g", { style: { blur: 3 } }), part("b", RIGHT, BLUE, "g")],
+    { g: grow },
+  ),
+  "a group with a shadow that fades out": groupScene(
+    [part("a", LEFT, RED, "g", { style: SHADOW }), part("b", RIGHT, BLUE, "g")],
+    { g: fadeOut },
+  ),
+  "a group in a group, with a shape that moves by itself": groupScene(
+    [
+      part("a", LEFT, RED, "out/in", { transform: [0.9, 0.3, -0.3, 0.9, 10, 0] }),
+      part("b", RIGHT, BLUE, "out/in", { motion: slide }),
+      part("c", "M70 15H100V35H70Z", GREEN, "out"),
+    ],
+    { out: turn, in: { ...grow, scale: 0.4 } },
+  ),
+  "a group in a group, with a shadow only in the outer one": groupScene(
+    [
+      part("a", LEFT, RED, "out/in"),
+      part("b", RIGHT, BLUE, "out/in", { motion: { type: "blink", ...times } }),
+      part("c", "M70 15H100V35H70Z", GREEN, "out", { style: SHADOW, motion: grow }),
+    ],
+    { out: turn, in: slide },
+  ),
+  "a group that fades in one that fades, while both turn inside": groupScene(
+    [
+      part("a", LEFT, RED, "out/in/most"),
+      part("b", RIGHT, BLUE, "out/in/most"),
+      part("c", "M50 30H100V65H50Z", GREEN, "out"),
+    ],
+    { out: fadeOut, in: { type: "blink", ...times }, most: turn },
+  ),
+  "a group with another shape between, that fades out": groupScene(
+    [
+      part("a", LEFT, RED, "g"),
+      { ...part("between", "M50 30H75V95H50Z", GREEN, "x"), groups: ["x"] },
+      part("b", RIGHT, BLUE, "g"),
+      part("c", "M60 70H110V100H60Z", RED, "g"),
+    ],
+    { g: fadeOut },
+  ),
+  "a group with another shape between, that turns": groupScene(
+    [
+      part("a", LEFT, RED, "g"),
+      part("between", "M50 30H75V95H50Z", GREEN, "x"),
+      part("b", RIGHT, BLUE, "g", { style: SHADOW }),
+    ],
+    { g: turn },
+  ),
+  "a group with one shape left": groupScene([part("a", LEFT, RED, "g", { motion: slide })], {
+    g: turn,
+  }),
+  "a group with a picture in other colors that turns": groupScene(
+    [
+      part("a", "M0 0H60V40H0Z", RED, "g", {
+        image: { src, width: 60, height: 40, sepia: 0.5 },
+        transform: [1, 0, 0, 1, 20, 30],
+      }),
+      part("b", RIGHT, BLUE, "g"),
+    ],
+    { g: turn },
+  ),
+};
+
+const allScenes = {
+  ...Object.fromEntries(Object.entries(scenes).map(([name, shape]) => [name, sceneOf(shape)])),
+  ...groupScenes,
+};
+
 describe("at a time of the motion, the canvas looks as the <img> of toAnimatedSVG does", () => {
-  for (const [name, shape] of Object.entries(scenes)) {
+  for (const [name, scene] of Object.entries(allScenes)) {
     it(name, async () => {
-      const { canvas, drawing } = drawScene(sceneOf(shape));
+      const { canvas, drawing } = drawScene(scene);
       await eventually(async () => {
         vi.advanceTimersToNextFrame();
         await expectSame(
@@ -164,6 +274,49 @@ describe("at a time of the motion, the canvas looks as the <img> of toAnimatedSV
       expect(drawing.canUndo).toBe(false);
     });
   }
+});
+
+const pixelAt = ({ data, width }: ReturnType<typeof rasterOf>, x: number, y: number) => [
+  ...data.slice((y * width + x) * 4, (y * width + x) * 4 + 3),
+];
+
+describe("a group that moves", () => {
+  it("fades as one picture: what lies below in the group does not show through", async () => {
+    const { canvas, drawing } = drawScene(
+      groupScene([part("a", LEFT, BLUE, "g"), part("b", RIGHT, RED, "g")], { g: fadeOut }),
+    );
+    animate(drawing).play();
+    vi.advanceTimersByTime(1500);
+    drawing.redraw();
+    const canvasNow = rasterOf(canvas);
+    const svgNow = await svgRaster(svgPausedAt(toAnimatedSVG(drawing), 1.5), SIZE, SIZE);
+    for (const raster of [canvasNow, svgNow]) {
+      const [overlap, redAlone] = [pixelAt(raster, 52, 65), pixelAt(raster, 85, 70)];
+      expect(redAlone).not.toEqual([228, 87, 46]);
+      overlap.forEach((value, i) => {
+        expect(Math.abs(value - (redAlone[i] as number))).toBeLessThanOrEqual(1);
+      });
+    }
+  });
+
+  it("is not cut off where it goes, in the SVG of an infinite canvas", async () => {
+    const { drawing } = drawScene(
+      groupScene(
+        [part("a", LEFT, RED, "g", { style: SHADOW }), part("b", RIGHT, BLUE, "g")],
+        { g: { type: "move", x: 200, y: -90, ...times } },
+        { infinite: true },
+      ),
+    );
+    const svg = toAnimatedSVG(drawing);
+    const [x, y, width, height] = (/viewBox="([^"]*)"/.exec(svg)?.[1] ?? "").split(" ").map(Number);
+    const end = await svgRaster(svgPausedAt(svg, 9), width as number, height as number);
+    const at = (left: number, top: number) =>
+      pixelAt(end, left - (x as number), top - (y as number));
+    expect(at(222, -48)).toEqual([228, 87, 46]);
+    expect(at(292, -8)).toEqual([25, 113, 194]);
+    const start = await svgRaster(svgPausedAt(svg, 0), width as number, height as number);
+    expect(pixelAt(start, 22 - (x as number), 42 - (y as number))).toEqual([228, 87, 46]);
+  });
 });
 
 describe("the end of a drawing that plays", () => {

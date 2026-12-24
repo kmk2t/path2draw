@@ -146,6 +146,16 @@ describe("the write", () => {
     expect(order(drawing)).toEqual(["below", ...ids, "above"]);
   });
 
+  it("keeps moving with the groups of the image", () => {
+    const spin = { type: "rotate", turns: 1, duration: 2 } as const;
+    const drawing = open(picture({ groups: ["g"] }), { id: "b", d: LINE, groups: ["g"] });
+    drawing.update([{ id: "g", motion: spin }]);
+    for (const shape of drawing.getByIds(replace(drawing))) {
+      expect(shape.groups?.[0]).toBe("g");
+      expect(shape.groupMotions).toEqual({ g: spin });
+    }
+  });
+
   it("calls onChange once, with the image as null and every shape", () => {
     const drawing = open(picture());
     const changes: DrawingChange[] = [];

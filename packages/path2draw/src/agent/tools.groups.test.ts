@@ -102,6 +102,15 @@ describe("path2draw_edit_shapes: groups", () => {
     }
   });
 
+  it("keeps the motion of the group when a shape of it changes", () => {
+    edit(CAT);
+    const motion = { type: "rotate", turns: 1, duration: 2 } as const;
+    drawing.update([{ id: "cat", motion }]);
+    edit({ change: [{ id: "arm", style: { fillStyle: "#f00" }, moveBy: { dx: 5, dy: 0 } }] });
+    edit({ change: [{ id: "leg", rect: { x: 0, y: 0, width: 9, height: 9 } }] });
+    for (const shape of drawing.shapes) expect(shape.groupMotions).toEqual({ cat: motion });
+  });
+
   it("does not take the id of a group in change and remove", () => {
     edit(CAT);
     expect(edit({ change: [{ id: "cat", hidden: true }] }).issues?.[0]?.path).toBe("change[0].id");

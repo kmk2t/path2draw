@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeCanvas } from "../testing/canvas.ts";
 import * as entry from "./animate.ts";
 import { draw } from "./index.ts";
+// colocation-ignore: the drawing app previews one motion through these
+import { playerInternals } from "./pointer/internals.ts";
 
 const { animate } = entry;
 
@@ -37,10 +39,23 @@ function moving(...motions: object[]) {
   vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
   vi.stubGlobal("Path2D", class {});
   let places: number[] = [];
+  let x = 0;
+  const saved: number[] = [];
   const ctx = new Proxy({} as Record<string, unknown>, {
     get(target, key) {
       if (key === "canvas") return canvas;
-      if (key === "transform") return (...m: number[]) => places.push(m[4] as number);
+      if (key === "save") return () => saved.push(x);
+      if (key === "restore") {
+        return () => {
+          x = saved.pop() ?? 0;
+        };
+      }
+      if (key === "transform") {
+        return (...m: number[]) => {
+          x += m[4] as number;
+        };
+      }
+      if (key === "fill") return () => places.push(x);
       if (key === "clearRect") {
         return () => {
           places = [];
@@ -179,5 +194,32 @@ describe("the player of a drawing", () => {
     expect(() => player.play({ loop: 1 as never })).toThrow(TypeError);
     expect(() => animate({} as never)).toThrow(TypeError);
     expect(() => animate(null as never)).toThrow(TypeError);
+  });
+
+  it("plays the motion of a group with those of its shapes, and previews it alone", () => {
+    const { drawing, player, places } = moving(MOVE, MOVE);
+    drawing.update([{ id: "s1", motion: null }]);
+    const group = drawing.group(["s0", "s1"]) as string;
+    drawing.update([{ id: group, motion: { ...MOVE, x: 40, duration: 4 } }]);
+    expect(player.duration).toBe(4);
+
+    player.play();
+    passSeconds(2);
+    expect(places()).toEqual([expect.closeTo(120, 6), expect.closeTo(20, 6)]);
+    passSeconds(2.1);
+    expect(player.playing).toBe(false);
+    expect(places()).toEqual([0, 0]);
+
+    const inner = playerInternals.get(player);
+    expect(inner?.moves(group)).toBe(true);
+    inner?.preview(group);
+    passSeconds(2);
+    expect(places()).toEqual([expect.closeTo(20, 6), expect.closeTo(20, 6)]);
+    passSeconds(2.1);
+    expect(player.playing).toBe(false);
+
+    drawing.update([{ id: group, motion: null }]);
+    expect(inner?.moves(group)).toBe(false);
+    expect(inner?.moves()).toBe(true);
   });
 });

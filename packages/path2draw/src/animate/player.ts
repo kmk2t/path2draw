@@ -1,6 +1,6 @@
-import { boundsWithEffects } from "../core/drawn-bounds.ts";
-import { IDENTITY, multiply } from "../core/matrix.ts";
+import { IDENTITY, isIdentity, type Matrix, multiply } from "../core/matrix.ts";
 import { sortedShapes } from "../core/patch.ts";
+import { resolveStyle } from "../core/style.ts";
 import type { Scene, Shape } from "../core/types.ts";
 import {
   createSurface,
@@ -13,17 +13,72 @@ import {
 import type { Drawing, DrawingPlayer } from "../publicInterface.ts";
 import { animatedSVGOf } from "./animated-svg.ts";
 import { checkDrawing } from "./check-drawing.ts";
-import { lengthOf, movingOf, poseAt, secondsOfOneRound } from "./motion.ts";
+import {
+  boundsAt,
+  isPainted,
+  lengthOf,
+  type Moving,
+  motionsOf,
+  movingAround,
+  poseAt,
+  secondsOfOneRound,
+} from "./motion.ts";
 
 type Context = Parameters<typeof drawShapes>[0];
 type Options = Parameters<typeof drawShapes>[2];
 
 const alone = (shape: Shape): Pick<Scene, "shapes"> => ({ shapes: { [shape.id]: shape } });
 
-let layer: Surface | undefined;
+interface Placed {
+  readonly shape: Shape;
+  readonly matrix: Matrix;
+  readonly fades: readonly { readonly of: Moving; readonly opacity: number }[];
+}
 
-function drawFadedAsOne(ctx: Context, shape: Shape, opacity: number, options: Options): void {
-  const box = boundsWithEffects(shape);
+function drawPlaced(ctx: Context, { shape, matrix }: Placed, options: Options): void {
+  if (isIdentity(matrix)) {
+    drawShapes(ctx, alone(shape), options);
+    return;
+  }
+  const { shadow, blur } = resolveStyle(shape.style);
+  if (shadow || blur) {
+    const transform = multiply(matrix, shape.transform ?? IDENTITY);
+    drawShapes(ctx, alone({ ...shape, transform }), options);
+    return;
+  }
+  const { view: _view, ...anywhere } = options ?? {};
+  ctx.save();
+  ctx.transform(...matrix);
+  drawShapes(ctx, alone(shape), anywhere);
+  ctx.restore();
+}
+
+const layers: Surface[] = [];
+
+function drawAll(ctx: Context, all: readonly Placed[], options: Options, depth = 0): void {
+  for (let i = 0; i < all.length; ) {
+    const first = all[i] as Placed;
+    const fade = first.fades[depth];
+    let end = i + 1;
+    if (!fade) drawPlaced(ctx, first, options);
+    else {
+      while (all[end]?.fades[depth]?.of === fade.of) end++;
+      if (fade.opacity > 0) {
+        drawFadedAsOne(ctx, all.slice(i, end), fade.opacity, options, depth);
+      }
+    }
+    i = end;
+  }
+}
+
+function drawFadedAsOne(
+  ctx: Context,
+  placed: readonly Placed[],
+  opacity: number,
+  options: Options,
+  depth: number,
+): void {
+  const box = boundsAt(placed);
   if (!box) return;
   const { a, d, e, f } = ctx.getTransform();
   const edge = 1;
@@ -32,11 +87,12 @@ function drawFadedAsOne(ctx: Context, shape: Shape, opacity: number, options: Op
   const width = Math.min(ctx.canvas.width, Math.ceil((box.x + box.width) * a + e) + edge) - left;
   const height = Math.min(ctx.canvas.height, Math.ceil((box.y + box.height) * d + f) + edge) - top;
   if (width <= 0 || height <= 0) return;
-  layer ??= createSurface(1, 1);
+  layers[depth] ??= createSurface(1, 1);
+  const layer = layers[depth] as Surface;
   layer.canvas.width = width;
   layer.canvas.height = height;
   layer.ctx.setTransform(a, 0, 0, d, e - left, f - top);
-  drawShapes(layer.ctx, alone(shape), options);
+  drawAll(layer.ctx, placed, options, depth + 1);
   ctx.save();
   ctx.resetTransform();
   ctx.globalAlpha = opacity;
@@ -51,20 +107,22 @@ export function drawAt(
   options: Options,
   only?: string,
 ) {
-  for (const shape of sortedShapes(scene)) {
-    const moving = only === undefined || only === shape.id ? movingOf(shape) : undefined;
-    if (!moving) {
-      drawShapes(ctx, alone(shape), options);
-      continue;
-    }
-    const { matrix, opacity } = poseAt(moving, seconds);
-    if (opacity <= 0) continue;
-    if (opacity < 1) drawFadedAsOne(ctx, shape, opacity, options);
-    else {
-      const transform = multiply(matrix, shape.transform ?? IDENTITY);
-      drawShapes(ctx, alone({ ...shape, transform }), options);
-    }
-  }
+  const motions = motionsOf(scene, only);
+  const placed = sortedShapes(scene)
+    .filter(isPainted)
+    .map((shape): Placed => {
+      const own = motions.shapes.get(shape.id);
+      const poses = [...movingAround(shape, motions), ...(own ? [own] : [])].map((moving) => ({
+        of: moving,
+        ...poseAt(moving, seconds),
+      }));
+      return {
+        shape,
+        matrix: poses.reduce((matrix, pose) => multiply(matrix, pose.matrix), IDENTITY),
+        fades: poses.filter(({ opacity }) => opacity < 1),
+      };
+    });
+  drawAll(ctx, placed, options);
 }
 
 const NOTHING: Pick<Scene, "shapes"> = { shapes: {} };
@@ -84,7 +142,7 @@ function playerOf(drawing: Drawing): DrawingPlayer {
   const lengthNow = () =>
     only === undefined
       ? lengthOf(sceneNow())
-      : { seconds: secondsOfOneRound(sceneNow().shapes[only]), endless: false };
+      : { seconds: secondsOfOneRound(motionsOf(sceneNow(), only)), endless: false };
   const secondsPlayed = () => (performance.now() - startedAt) / 1000;
 
   const draw: typeof drawShapes = (ctx, scene, options) => {
@@ -145,9 +203,8 @@ function playerOf(drawing: Drawing): DrawingPlayer {
   };
   playerInternals.set(player, {
     moves(id) {
-      const { shapes } = sceneNow();
-      const asked = id === undefined ? Object.values(shapes) : [shapes[id]];
-      return asked.some((shape) => shape && movingOf(shape));
+      const { shapes, groups } = motionsOf(sceneNow(), id);
+      return shapes.size + groups.size > 0;
     },
     get previewing() {
       return player.playing && only !== undefined;

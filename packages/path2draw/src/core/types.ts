@@ -63,6 +63,7 @@ export interface PathShape extends ShapeBase {
   /** The ids of its groups, from the outermost in. Never empty */
   groups?: readonly string[];
   motion?: ShapeMotion;
+  groupMotions?: Readonly<Record<string, ShapeMotion>>;
 }
 
 /** Freehand. A flat array of x, y values. Converted to `d` with `strokeToPathData` when drawn. */

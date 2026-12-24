@@ -1,24 +1,34 @@
+import type { ShapeMotion } from "./types.ts";
+
+export type GroupMotions = Readonly<Record<string, ShapeMotion>>;
+
 /** What the groups are worked out from: a `Shape` of the scene and a `ShapeData` both fit. */
 export interface Member {
   readonly id: string;
   readonly groups?: readonly string[] | undefined;
+  readonly groupMotions?: GroupMotions | undefined;
   readonly hidden?: true;
   readonly locked?: true;
 }
 
 /** A group by its path: its id after those of the groups around it ("/" is in no id). */
-type Path = string;
+export type Path = string;
 
 /** The shapes of each group, in the order of the shapes. A group comes before those inside it. */
 export type Groups<S extends Member> = ReadonlyMap<Path, readonly S[]>;
 
-type Write = { id: string; groups: string[]; z?: { below: string } };
+type Write = {
+  id: string;
+  groups: string[];
+  groupMotions?: GroupMotions;
+  z?: { below: string };
+};
 
 const selectable = (shape: Member): boolean => !shape.hidden && !shape.locked;
 
 const join = (around: Path | undefined, id: string): Path => (around ? `${around}/${id}` : id);
 
-const idOf = (path: Path): string => path.slice(path.lastIndexOf("/") + 1);
+export const idOf = (path: Path): string => path.slice(path.lastIndexOf("/") + 1);
 
 /** The groups of a shape, from the outermost in. */
 export const pathsOf = ({ groups = [] }: Pick<Member, "groups">): Path[] =>
@@ -34,6 +44,34 @@ export function groupsOf<S extends Member>(shapes: readonly S[]): Groups<S> {
     }
   }
   return groups;
+}
+
+export function motionOfGroup(members: readonly Member[], id: string): ShapeMotion | undefined {
+  return members.map((shape) => ownMotion(shape, id)).find((motion) => motion);
+}
+
+const ownMotion = ({ groupMotions }: Member, id: string): ShapeMotion | undefined =>
+  groupMotions && Object.hasOwn(groupMotions, id) ? groupMotions[id] : undefined;
+
+export function groupMotionsOnly(
+  groupMotions: GroupMotions,
+  keep: (id: string) => boolean,
+): GroupMotions | undefined {
+  const kept = Object.entries(groupMotions).filter(([id]) => keep(id));
+  return kept.length ? Object.fromEntries(kept) : undefined;
+}
+
+function motionsIn(
+  shape: Member,
+  next: readonly string[],
+  kept: readonly Path[],
+): { groupMotions?: GroupMotions } {
+  const around = next.length - kept.length;
+  const motions = next.flatMap((id, i) => {
+    const motion = ownMotion(shape, i < around ? id : idOf(kept[i - around] as Path));
+    return motion ? [[id, motion] as const] : [];
+  });
+  return motions.length ? { groupMotions: Object.fromEntries(motions) } : {};
 }
 
 /**
@@ -127,9 +165,12 @@ export function grouped(
   const regroup = regrouping(groups, newId);
   const writes = shapes.map((shape, i): Write => {
     const above = shapes[i + 1];
+    const kept = pathsOf(shape).slice(shared.length).filter(whole);
+    const next = regroup(kept, join(around, id));
     return {
       id: shape.id,
-      groups: regroup(pathsOf(shape).slice(shared.length).filter(whole), join(around, id)),
+      groups: next,
+      ...motionsIn(shape, next, kept),
       ...(above && { z: { below: above.id } }),
     };
   });
@@ -150,7 +191,9 @@ export function ungrouped(
     if (size < 2) return [];
     const isUndone = (path: Path): boolean => whole(path) && sizeOf(path) === size;
     for (const path of paths.filter(isUndone)) undone.add(idOf(path));
-    return [{ id: shape.id, groups: regroup(paths.filter((path) => !isUndone(path))) }];
+    const kept = paths.filter((path) => !isUndone(path));
+    const next = regroup(kept);
+    return [{ id: shape.id, groups: next, ...motionsIn(shape, next, kept) }];
   });
   return { ids: [...undone], writes };
 }
@@ -158,13 +201,16 @@ export function ungrouped(
 /** Gives the groups of the copy of a shape: a group given whole, and those inside it, get a new id. */
 export function groupsOfCopies(whole: (path: Path) => boolean, newId: () => string) {
   const ids = new Map<Path, string>();
-  return (shape: Pick<Member, "groups">): string[] =>
-    pathsOf(shape).map((path) => {
+  return (shape: Member): Pick<Write, "groups" | "groupMotions"> => {
+    const paths = pathsOf(shape);
+    const groups = paths.map((path) => {
       if (!whole(path)) return idOf(path);
       const id = ids.get(path) ?? newId();
       ids.set(path, id);
       return id;
     });
+    return { groups, ...motionsIn(shape, groups, paths) };
+  };
 }
 
 /**

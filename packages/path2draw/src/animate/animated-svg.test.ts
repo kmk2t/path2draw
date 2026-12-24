@@ -161,6 +161,95 @@ describe("toAnimatedSVG", () => {
     expect(sizeOf(toAnimatedSVG(infinite))).toBe("84 34 372 52");
   });
 
+  describe("of a group that moves", () => {
+    const spin: Motion = { type: "rotate", turns: 1, duration: 1 };
+    const fade: Motion = { type: "fade", to: "in", duration: 1 };
+    const SHADOW = { fillStyle: "#f00", shadowColor: "#000", shadowOffsetX: 5 };
+
+    function groupsWith(
+      motions: Readonly<Record<string, Motion>>,
+      shapes: Readonly<Record<string, object>>,
+      options: object = {},
+    ): Drawing {
+      const drawing = draw(fakeCanvas(), { width: 800, height: 600, ...options });
+      drawing.update(Object.entries(shapes).map(([id, rest]) => ({ ...BOX, ...rest, id })));
+      drawing.update(Object.entries(motions).map(([id, motion]) => ({ id, motion })));
+      return drawing;
+    }
+    const outline = (svg: string) =>
+      svg
+        .replace(/<style>.*<\/style>|<filter .*?<\/filter>/g, "")
+        .replace(/ style="animation:(\S+)[^"]*"/g, " $1")
+        .replace(/ filter="[^"]*"/g, " filter")
+        .replace(/<path [^>]*>/g, "*")
+        .replace(/^<svg[^>]*>|<\/svg>$/g, "");
+
+    it("animates the <g> of the group, also when it has one shape", () => {
+      const g = { groups: ["g"] };
+      const drawing = groupsWith({ g: spin }, { a: g, b: g });
+      expect(outline(toAnimatedSVG(drawing))).toBe("<g p2d-group-motion-1>**</g>");
+      drawing.remove(["b"]);
+      expect(outline(toAnimatedSVG(drawing))).toBe("<g p2d-group-motion-1>*</g>");
+    });
+
+    it("has one @keyframes for every <g> of a group that another shape lies between", () => {
+      const g = { groups: ["g"] };
+      const svg = toAnimatedSVG(groupsWith({ g: fade }, { a: g, between: {}, b: g, c: g }));
+      expect(outline(svg)).toBe("<g p2d-group-motion-1>*</g>*<g p2d-group-motion-1>**</g>");
+      expect(svg.match(/@keyframes/g)).toHaveLength(1);
+    });
+
+    it("turns the shapes one by one inside their filters when one has a shadow", () => {
+      const g = { groups: ["g"] };
+      const drawing = groupsWith({ g: spin }, { a: { ...g, style: SHADOW }, b: g });
+      expect(outline(toAnimatedSVG(drawing))).toBe(
+        "<g><g filter><g p2d-group-motion-1>*</g></g><g p2d-group-motion-1>*</g></g>",
+      );
+    });
+
+    it("keeps the order of the motions when the shadow is only in the outer group", () => {
+      const inner = { groups: ["g", "h"] };
+      const drawing = groupsWith(
+        { g: spin, h: spin, b: spin },
+        { a: inner, b: inner, c: { groups: ["g"], style: SHADOW } },
+      );
+      expect(outline(toAnimatedSVG(drawing))).toBe(
+        "<g><g><g p2d-group-motion-1><g p2d-group-motion-2>*</g></g>" +
+          "<g p2d-group-motion-1><g p2d-group-motion-2><g p2d-motion-b>*</g></g></g></g>" +
+          "<g filter><g p2d-group-motion-1>*</g></g></g>",
+      );
+    });
+
+    it("fades on the <g>, around the shadows", () => {
+      const g = { groups: ["g"], style: SHADOW };
+      const drawing = groupsWith({ g: fade }, { a: g, b: g });
+      expect(outline(toAnimatedSVG(drawing))).toBe(
+        "<g p2d-group-motion-1><g filter>*</g><g filter>*</g></g>",
+      );
+    });
+
+    it("makes room for the whole way, in the filters and on an infinite canvas", () => {
+      const g = { groups: ["g"] };
+      const slide: Motion = { type: "move", x: 300, y: 0, duration: 1 };
+      const infinite = { width: undefined, height: undefined, infinite: true };
+      const viewBox = (svg: string) => /viewBox="([^"]*)"/.exec(svg)?.[1];
+      const plain = groupsWith({ g: slide }, { a: g, b: g }, infinite);
+      expect(viewBox(plain.toSVG())).toBe("84 34 72 52");
+      expect(viewBox(toAnimatedSVG(plain))).toBe("84 34 372 52");
+      const svg = toAnimatedSVG(groupsWith({ g: slide }, { a: { ...g, style: SHADOW }, b: g }));
+      expect(svg).toMatch(/<filter id="p2d-a"[^>]* x="100" y="50" width="345" height="20"/);
+    });
+
+    it("is not in toSVG", () => {
+      const g = { groups: ["g"] };
+      const drawing = groupsWith({ g: spin }, { a: g, b: g });
+      const moving = drawing.toSVG();
+      drawing.update([{ id: "g", motion: null }]);
+      expect(moving).toBe(drawing.toSVG());
+      expect(toAnimatedSVG(drawing)).toBe(moving);
+    });
+  });
+
   it("throws a TypeError for a value that is not a drawing", () => {
     expect(() => toAnimatedSVG({} as Drawing)).toThrow(TypeError);
   });

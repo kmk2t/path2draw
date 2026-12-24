@@ -6,6 +6,18 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Drawings can contain more
+
+- A shape can have `groupMotions`: the motions of the groups it is in, by the id of the group. It is optional, and only there when a group moves. Version 0.0.22 and earlier refuse a drawing that has one, so update the pages and servers that share drawings together.
+- `drawing.toSVG` does not change with it. In the SVG of `toAnimatedSVG`, the `<g>` of a group can have the attribute `style`, and the `<style>` has `@keyframes` with the name `p2d-group-motion-` and a number.
+- [Receiving drawings in your own code](docs/receiving-drawings.md) has the new field.
+
+### Added: groups move
+
+- `drawing.update([{ id: group, motion }])` gives a group a motion, and `motion: null` takes it away, each as one undo step. It was a `TypeError` before. The group moves as one: it turns and grows around its middle, and fades as one picture. The motions of the shapes and groups inside it go on.
+- `animate` and `toAnimatedSVG` of `path2draw/animate` play the motions of groups too.
+- The motion stays with the group when it is copied or put in another group, when one shape of it is left, when a line of it is erased in two, and when an image of it is made into shapes. Undoing the group takes it away.
+
 ## [0.0.22] - 2026-12-24
 
 ### Added: Motion beside the selected shape

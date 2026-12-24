@@ -1,12 +1,21 @@
 import { formatNumber } from "../core/commands.ts";
 import { exportBox } from "../core/drawn-bounds.ts";
+import { pathsOf } from "../core/groups.ts";
 import { renderToSVG, type SVGMotions } from "../core/render-svg.ts";
+import { resolveStyle } from "../core/style.ts";
 import type { PathShape, Scene, Shape } from "../core/types.ts";
 import { isInfinite } from "../core/validate.ts";
 import { toolEnvOf } from "../pointer/internals.ts";
 import type { Drawing } from "../publicInterface.ts";
 import { checkDrawing } from "./check-drawing.ts";
-import { boundsOfMotion, type Moving, movingOf } from "./motion.ts";
+import {
+  boundsOfMotion,
+  isPainted,
+  type Motions,
+  type Moving,
+  motionsOf,
+  movingAround,
+} from "./motion.ts";
 
 const n = (value: number): string => formatNumber(value, 6);
 
@@ -45,29 +54,70 @@ function boxAsShape({ id, z }: Shape, { x, y, width, height }: SVGMotion["box"])
   return { type: "path", id, z, d, style: { fillStyle: "#000" } };
 }
 
-function motionsOf(scene: Scene): SVGMotions | undefined {
-  const motions = new Map<string, SVGMotion>();
-  const needed: Record<string, Shape> = { ...scene.shapes };
-  let keyframes = "";
+const isFade = ({ motion: { type } }: Moving): boolean => type === "fade" || type === "blink";
+
+function groupsMovedShapeByShape(scene: Scene, groups: Motions["groups"]) {
+  const withEffects = new Set<string>();
   for (const shape of Object.values(scene.shapes)) {
-    const moving = movingOf(shape);
-    const box = moving && boundsOfMotion(shape, moving);
-    if (!box) continue;
-    const { type, duration, delay = 0, repeat = "once" } = moving.motion;
-    const name = `p2d-motion-${shape.id}`;
+    const { shadow, blur } = resolveStyle(shape.style);
+    if (!isPainted(shape) || !(shadow || blur)) continue;
+    for (const path of pathsOf(shape)) withEffects.add(path);
+  }
+  const turns = (path: string): boolean => {
+    const moving = groups.get(path);
+    return !!moving && !isFade(moving);
+  };
+  return (path: string): boolean => {
+    const outermost = turns(path) && pathsOf({ groups: path.split("/") }).find(turns);
+    return !!outermost && withEffects.has(outermost);
+  };
+}
+
+function svgMotionsOf(scene: Scene): SVGMotions | undefined {
+  const motions = motionsOf(scene);
+  const { groups } = motions;
+  let keyframes = "";
+  const animationOf = (moving: Moving, name: string): string => {
+    const { duration, delay = 0, repeat = "once" } = moving.motion;
     keyframes += `@keyframes ${name}{${keyframesOf(moving)}}`;
-    motions.set(shape.id, {
-      animation: `${name} ${n(duration)}s ease-in-out ${n(delay)}s${REPEATS[repeat]} both`,
-      aroundTheFilter: type === "fade" || type === "blink",
+    return `${name} ${n(duration)}s ease-in-out ${n(delay)}s${REPEATS[repeat]} both`;
+  };
+  const isMovedShapeByShape = groupsMovedShapeByShape(scene, groups);
+  const ofGroups = new Map<string, string>();
+  for (const [path, moving] of groups) {
+    ofGroups.set(path, animationOf(moving, `p2d-group-motion-${ofGroups.size + 1}`));
+  }
+  const ofShapes = new Map<string, SVGMotion>();
+  const needed: Record<string, Shape> = { ...scene.shapes };
+  for (const shape of Object.values(scene.shapes)) {
+    if (!isPainted(shape)) continue;
+    const own = motions.shapes.get(shape.id);
+    const innermost = own ? [own] : [];
+    const around = movingAround(shape, motions);
+    const paths = pathsOf(shape).filter((path) => groups.has(path) && isMovedShapeByShape(path));
+    const inside = paths.map((path) => groups.get(path) as Moving);
+    const wholeWay = boundsOfMotion(shape, ...around, ...innermost);
+    const box = boundsOfMotion(shape, ...inside, ...innermost);
+    if (!box || !wholeWay || !(own || around.length)) continue;
+    needed[shape.id] = boxAsShape(shape, wholeWay);
+    if (!own && !paths.length) continue;
+    const animation = own ? [animationOf(own, `p2d-motion-${shape.id}`)] : [];
+    const fades = own && isFade(own);
+    ofShapes.set(shape.id, {
+      around: fades ? animation : [],
+      insideTheFilter: [
+        ...paths.map((path) => ofGroups.get(path) as string),
+        ...(fades ? [] : animation),
+      ],
       box,
     });
-    needed[shape.id] = boxAsShape(shape, box);
   }
-  if (!motions.size) return undefined;
+  if (!keyframes) return undefined;
   return {
     css: `@media (prefers-reduced-motion:no-preference){${keyframes}}`,
     box: exportBox(isInfinite(scene) ? { ...scene, shapes: needed } : scene),
-    of: ({ id }) => motions.get(id),
+    ofGroup: (path) => (isMovedShapeByShape(path) ? undefined : ofGroups.get(path)),
+    of: ({ id }) => ofShapes.get(id),
   };
 }
 
@@ -76,7 +126,7 @@ export function animatedSVGOf(
   options: { readonly precision?: number } = {},
 ): string {
   const scene = toolEnvOf(drawing)?.store.getScene();
-  const motions = scene && motionsOf(scene);
+  const motions = scene && svgMotionsOf(scene);
   return motions ? renderToSVG(scene, options, motions) : drawing.toSVG(options);
 }
 
