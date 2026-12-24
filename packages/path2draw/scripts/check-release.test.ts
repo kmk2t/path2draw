@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error the script has no types
 import { checkRelease, nextTagStep } from "./check-release.mjs";
@@ -19,6 +21,7 @@ const RELEASE_FIX = "contains(github.event.pull_request.labels.*.name, 'release:
 const FULL = `inputs.full || ${RELEASE_FIX}`;
 const CHANGES_ONLY = `github.event_name == 'pull_request' && !inputs.full && !${RELEASE_FIX}`;
 const CHANGED_OR_FULL = `!cancelled() && (${FULL} || needs.browser-test-changes.outputs.has-tests == 'true')`;
+const REQUIRED_BROWSER_NEEDS = "needs: [browser-test-changes, browser-demo, browser-examples]";
 
 const NEXT_TAG = `set -euo pipefail
 gh api tags > "$RUNNER_TEMP/tags.txt"
@@ -110,7 +113,11 @@ jobs:
     if: \${{ ${FULL} }}
     runs-on: ubuntu-latest
   browser:
-    if: \${{ !cancelled() && (${FULL}) }}
+    ${REQUIRED_BROWSER_NEEDS}
+    if: >-
+      \${{ !cancelled() && (${FULL} ||
+        (github.event_name == 'pull_request' &&
+          (needs.browser-test-changes.result != 'success' || needs.browser-test-changes.outputs.has-tests != 'false'))) }}
     runs-on: ubuntu-latest
   demo-shots:
     if: \${{ ${FULL} }}
@@ -384,10 +391,47 @@ describe("the CI workflow (ci.yml)", () => {
     expect(
       problemsWith("ci", `  demo-shots:\n    if: \${{ ${FULL} }}\n`, "  demo-shots:\n"),
     ).toEqual(["ci.yml: the job demo-shots does not run only with full or the label release:fix"]);
-    expect(problemsWith("ci", `!cancelled() && (${FULL}) }}`, `${FULL} }}`)).toEqual([
-      "ci.yml: the job browser does not run only with full or the label release:fix",
+  });
+
+  it("runs the required browser check for changed tests and when selection fails", () => {
+    expect(
+      problemsWith("ci", REQUIRED_BROWSER_NEEDS, "needs: [browser-demo, browser-examples]"),
+    ).toEqual(["ci.yml: the job browser does not wait for the selection and both browser jobs"]);
+    expect(problemsWith("ci", "needs.browser-test-changes.result != 'success' || ", "")).toEqual([
+      "ci.yml: the job browser does not run for full CI, changed tests or a failed selection",
+    ]);
+    expect(
+      problemsWith("ci", `!cancelled() && (${FULL} ||\n`, "!cancelled() && (false ||\n"),
+    ).toEqual([
+      "ci.yml: the job browser does not run for full CI, changed tests or a failed selection",
     ]);
   });
+});
+
+describe("the required browser check", () => {
+  const workflow = readFileSync(
+    new URL("../../../.github/workflows/ci.yml", import.meta.url),
+    "utf8",
+  );
+  const job = workflow.split("\n  browser:\n")[1]?.split("\n  demo-shots:\n")[0];
+  const script = job?.match(/^ {8}run: \|\n((?: {10}.*\n)+)/m)?.[1];
+  if (!script) throw new Error("The required browser check has no run script");
+
+  it.each([
+    { FULL: "false", SELECTION: "success", DEMO: "success", EXAMPLES: "skipped", status: 0 },
+    { FULL: "false", SELECTION: "success", DEMO: "failure", EXAMPLES: "skipped", status: 1 },
+    { FULL: "false", SELECTION: "failure", DEMO: "skipped", EXAMPLES: "skipped", status: 1 },
+    { FULL: "false", SELECTION: "failure", DEMO: "success", EXAMPLES: "skipped", status: 1 },
+    { FULL: "true", SELECTION: "skipped", DEMO: "success", EXAMPLES: "success", status: 0 },
+    { FULL: "true", SELECTION: "skipped", DEMO: "success", EXAMPLES: "skipped", status: 1 },
+    { FULL: "true", SELECTION: "skipped", DEMO: "failure", EXAMPLES: "success", status: 1 },
+  ])(
+    "exits with $status for full=$FULL, selection=$SELECTION, demo=$DEMO, examples=$EXAMPLES",
+    ({ status, ...env }) => {
+      const run = spawnSync("bash", ["-e", "-c", script], { env });
+      expect(run.status).toBe(status);
+    },
+  );
 });
 
 describe("the label of the full CI in CONTRIBUTING.md", () => {
