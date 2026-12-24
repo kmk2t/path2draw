@@ -9,7 +9,7 @@
   "scripts": {
     "lint": "biome check --error-on-warnings . && knip --no-progress && node scripts/check-docs.mjs && bun run --filter './packages/*' --filter path2draw-demo lint",
     "format": "biome check --write .",
-    "typecheck": "tsc -p tsconfig.json && bun run --filter './packages/*' --filter path2draw-demo typecheck",
+    "typecheck": "tsc -p tsconfig.json && bun run --filter './packages/*' --filter path2draw-demo typecheck && node scripts/check-doc-code.mjs",
     "test": "vitest run && bun run --filter './packages/*' --filter path2draw-demo test",
     "test:browser": "bun run --filter path2draw-demo test:browser",
     "build": "bun run --filter path2draw build",

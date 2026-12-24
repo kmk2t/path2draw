@@ -6,6 +6,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Documentation
+
+- Guides for [shapes in code](docs/shapes-in-code.md), [keys, undo and redo](docs/keys-and-undo.md), [saving](docs/saving.md), [export](docs/export.md), [errors](docs/errors.md), [phones and tablets](docs/touch-screens.md), [accessibility](docs/accessibility.md) and [AI agent tools through WebMCP](docs/agent.md).
+- The example pages with nothing to look at moved into these guides; their old addresses lead there.
+
 ## [0.0.21] - 2026-12-24
 
 ### Added: Effects beside the selected shapes

@@ -21,7 +21,7 @@
   ],
   "overrides": [
     {
-      "includes": ["examples/**"],
+      "includes": ["examples/**", "testing/pages/**"],
       "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } }
     },
     {

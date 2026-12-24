@@ -127,27 +127,6 @@ async function landscape(page) {
 }
 
 export const PREVIEWS = {
-  accessibility: {
-    viewport: { width: 520, height: 800 },
-    frame: "main",
-    async prepare(page) {
-      await stroke(page, "#board", star(220, 300, 140));
-      await stroke(page, "#board", arc(520, 250, 110));
-      await stroke(page, "#board", wave(360, 450, 340, 40, 2));
-      await page.locator(".meta a").focus();
-      await page.keyboard.press("Tab");
-    },
-  },
-  agent: {
-    viewport: { width: 900, height: 800 },
-    style:
-      "main { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: start; } .toolbar { grid-column: 1 / -1; } #surface, .try { display: none; } #result { margin: 0; height: 320px; }",
-    frame: "main",
-    async prepare(page) {
-      await click(page, "#add");
-      await click(page, "#move");
-    },
-  },
   animate: {
     viewport: { width: 960, height: 900 },
     frame: "main",
@@ -195,11 +174,6 @@ export const PREVIEWS = {
       await section(page, "effects");
       await page.locator('#app details[data-section="effects"] input[type="checkbox"]').check();
     },
-  },
-  "app-keys": {
-    viewport: { width: 440, height: 900 },
-    frame: ".keys",
-    async prepare() {},
   },
   "app-layers": {
     ...APP,
@@ -331,53 +305,12 @@ export const PREVIEWS = {
       await frames(page);
     },
   },
-  errors: {
-    viewport: { width: 520, height: 900 },
-    frame: "#form, #status, #board",
-    fit: "top",
-    async prepare(page) {
-      await click(page, "#form button");
-      await page.locator("#d").fill("M 100 100 L oops");
-      await click(page, "#form button");
-    },
-  },
-  export: {
-    viewport: { width: 960, height: 900 },
-    style:
-      "main { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: start; } .toolbar { grid-column: 1 / -1; } #svg { margin: 0; max-height: 330px; overflow: hidden; white-space: pre-wrap; word-break: break-all; }",
-    frame: "main",
-    async prepare(page) {
-      await stroke(page, "#board", star(400, 200, 130));
-    },
-  },
-  "export-and-upload": {
-    ...APP,
-    style: `${APP_STYLE} .app { height: 340px !important; }`,
-    frame: "#app, #status, #files",
-    async prepare(page) {
-      await scribble(page);
-      await click(page, "#app .p2d-export > button");
-      await click(page, '#app .p2d-export-menu button[value="png"]');
-      await page.waitForFunction(() => document.querySelector("#files img")?.naturalWidth > 0);
-    },
-  },
   groups: {
     viewport: { width: 700, height: 900 },
     frame: ".toolbar, #board",
     async prepare(page) {
       await click(page, "#group");
       await click(page, "#duplicate");
-    },
-  },
-  history: {
-    viewport: { width: 700, height: 800 },
-    frame: ".toolbar, #board",
-    fit: "top",
-    async prepare(page) {
-      await stroke(page, "#board", wave(100, 130, 600, 50, 2));
-      await stroke(page, "#board", arc(280, 300, 90));
-      await stroke(page, "#board", star(540, 300, 100));
-      await click(page, "#undo");
     },
   },
   images: {
@@ -410,20 +343,6 @@ export const PREVIEWS = {
       await openList(page);
     },
   },
-  mobile: {
-    viewport: { width: 390, height: 844 },
-    frame: "#board, .tools",
-    async prepare(page) {
-      await stroke(page, "#board", [
-        [400, 480],
-        [180, 260],
-        ...arc(290, 220, 115, 110, Math.PI, 2 * Math.PI),
-        ...arc(510, 220, 115, 110, Math.PI, 2 * Math.PI),
-        [620, 260],
-        [400, 480],
-      ]);
-    },
-  },
   "open-in-dialog": {
     viewport: { width: 1024, height: 760 },
     frame: "dialog.p2d-dialog, #small",
@@ -448,15 +367,6 @@ export const PREVIEWS = {
       await stroke(page, "#board", wave(80, 510, 640, 18, 5));
     },
   },
-  paths: {
-    viewport: { width: 700, height: 900 },
-    frame: ".toolbar, #board, #status",
-    async prepare(page) {
-      for (const id of ["add-triangle", "add-circle", "add-triangle", "add-circle"]) {
-        await click(page, `#${id}`);
-      }
-    },
-  },
   pen: {
     viewport: { width: 700, height: 800 },
     frame: ".toolbar, #board",
@@ -475,20 +385,6 @@ export const PREVIEWS = {
     async prepare(page) {
       await wait(page, 3500);
       await stroke(page, "#ann-board", star(230, 220, 130));
-    },
-  },
-  "save-and-restore": {
-    ...APP,
-    style: `${APP_STYLE} .app { height: 380px !important; }`,
-    frame: "#app, .actions",
-    async prepare(page) {
-      await appTool(page, "pen");
-      await house(page, APP_PAPER);
-      await sun(page, APP_PAPER);
-      await click(page, "#reload");
-      await page.waitForFunction(() =>
-        document.querySelector("#status")?.textContent.startsWith("Restored"),
-      );
     },
   },
   selection: {

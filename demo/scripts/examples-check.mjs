@@ -2,12 +2,12 @@
 //   node scripts/examples-check.mjs --shots <folder> the check, and the pictures of Chromium: list-390x844.png, own-toolbar-1280x800.png…
 //   node scripts/examples-check.mjs --previews [names] writes examples/<name>/preview.webp, the pictures of the list
 // PATH2DRAW_BROWSERS=chromium narrows the browsers, as in packages/path2draw.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, webkit } from "playwright";
 import { createServer } from "vite";
-import { examplePages } from "../vite.config.ts";
+import { examplePages, movedPages } from "../vite.config.ts";
 import { withFixedFont } from "./fixed-font.ts";
 import { HELLO } from "./hello-path.mjs";
 import { PREVIEW_FILE, takePreview } from "./previews.mjs";
@@ -15,6 +15,8 @@ import { requestLog } from "./request-log.mjs";
 
 const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const examples = resolve(demo, "examples");
+const documents = resolve(demo, "../packages/path2draw/docs");
+const DOCS_URL = "https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/";
 const [mode, folder] = process.argv.slice(2);
 const shotsDir = mode === "--shots" ? resolve(folder ?? "") : undefined;
 if (mode === "--shots" && !folder) {
@@ -191,19 +193,6 @@ const AFTER_STROKE = {
         [...document.querySelectorAll("#signature button")].some((b) => !b.disabled),
     );
   },
-  async "save-and-restore"(page, { blank }) {
-    await until(page, "onChange", () =>
-      document.querySelector("#status").textContent.startsWith("Saved"),
-    );
-    await page.locator("#reload").click();
-    await page.waitForSelector(CANVAS);
-    await until(page, "the restored drawing", () =>
-      document.querySelector("#status").textContent.startsWith("Restored"),
-    );
-    await frames(page);
-    if ((await pixelsOf(page)) === blank)
-      throw new Error("The reloaded page did not restore the drawing");
-  },
   async "annotate-image"(page) {
     // The canvas as it is handed to the encoder (an OffscreenCanvas, or a document canvas where
     // there is none): the PNG itself is the browser's work
@@ -244,13 +233,6 @@ const AFTER_STROKE = {
     if (saved?.size !== PICTURE_SVG_SIZE || !png || !saved.cornerIsSkyNotWhite || !hasTheLines) {
       throw new Error(`PNG did not hand over the picture with the lines: ${JSON.stringify(saved)}`);
     }
-  },
-  async "export-and-upload"(page) {
-    await downloadPng(page);
-    await until(page, "onExport showing the PNG", () => {
-      const img = document.querySelector("#files img");
-      return img?.complete && img.naturalWidth > 0 && img.alt === "drawing.png";
-    });
   },
   async "zoom-and-resize"(page) {
     const level = () => page.locator("#reset").textContent();
@@ -482,6 +464,23 @@ async function checkList(page) {
     throw new Error("links to #features do not land anywhere");
 }
 
+async function checkDocuments(page) {
+  const kept = readdirSync(resolve(demo, "testing/pages")).sort();
+  const moved = Object.keys(movedPages).sort();
+  if (kept.join() !== moved.join())
+    throw new Error(`testing/pages has ${kept.join(", ")}; movedPages has ${moved.join(", ")}`);
+  const links = await page
+    .locator(".more a")
+    .evaluateAll((all) => all.map((link) => link.getAttribute("href")));
+  for (const [name, doc] of Object.entries(movedPages)) {
+    if (!existsSync(resolve(documents, doc))) throw new Error(`docs/${doc} is not there`);
+    if (!links.includes(DOCS_URL + doc)) throw new Error(`the list does not link to docs/${doc}`);
+    const old = await (await fetch(new URL(`${name}/`, page.url()))).text();
+    if (!old.includes(`url=${DOCS_URL}${doc}"`))
+      throw new Error(`examples/${name}/ does not send the old address to docs/${doc}`);
+  }
+}
+
 async function checkPage(browser, base, name, size) {
   const { page, logged } = await open(browser, new URL(name ? `${name}/` : "", base).href, size);
   try {
@@ -502,6 +501,7 @@ async function checkPage(browser, base, name, size) {
       await AFTER_STROKE[name]?.(page, { blank });
     } else {
       await checkList(page);
+      await checkDocuments(page);
     }
     await checkLayout(page);
     if (logged.length > 0) throw new Error(`the console has:\n  ${logged.join("\n  ")}`);

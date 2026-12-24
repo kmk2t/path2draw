@@ -9,6 +9,12 @@ describe("changed browser tests", () => {
     ).toEqual([path, "main.browser.test.ts"]);
   });
 
+  it("selects the tests of the pages that are documents now", () => {
+    expect(changedBrowserTests("A\0demo/testing/pages/agent/main.browser.test.ts\0")).toEqual([
+      "testing/pages/agent/main.browser.test.ts",
+    ]);
+  });
+
   it("selects nothing when only other files change", () => {
     expect(
       changedBrowserTests(
