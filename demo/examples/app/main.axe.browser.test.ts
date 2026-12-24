@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { drawLine, setup } from "../../testing/app-main-mount.ts";
-import { axeViolations, openLayers } from "../../testing/ui.ts";
+import { axeViolations, openLayers, openSettings } from "../../testing/ui.ts";
 import { eventually } from "../../testing/wait.ts";
 
 describe("the app", () => {
@@ -22,6 +22,7 @@ describe("the app", () => {
             drawLine(canvas);
             openLayers(root);
             app.drawing.select([app.drawing.shapes[0]!.id]);
+            if (width < 640) openSettings(root);
             for (const details of root.querySelectorAll(".p2d-inspector details")) {
               (details as HTMLDetailsElement).open = true;
             }

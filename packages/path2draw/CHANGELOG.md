@@ -6,6 +6,14 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: on phones, the layers and the settings of a shape are two sheets
+
+- `path2draw/ui`: in an app narrower than 640px, or low and wide, the sheet of the list of shapes has only the list. The settings of the selected shapes are a sheet of their own with the tabs **Style**, **Effects**, **Motion** (with `animate`) and **Position**. **Effects** and **Motion** beside the selected shapes open their tab, **Opacity, dashes and more** opens **Style**, and so does **Settings of the selection**, a new button under the list.
+- The drawing is not dimmed behind the settings, and moves out of the way while the sheet would cover the selected shapes. It goes back when the sheet closes, and nothing is saved or added to Undo.
+- Both sheets are as high as what is in them, up to the height they had.
+- The column beside the canvas of a wide app is as it was.
+- New words in `Labels`: `selectionSettings`, `styleTab` and `positionTab`.
+
 ## [0.0.22] - 2026-12-24
 
 ### Added: Motion beside the selected shape

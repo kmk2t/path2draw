@@ -777,6 +777,110 @@
     align-items: center;
   }
 
+  .p2d-open-settings {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    box-sizing: border-box;
+    min-height: max(44px, var(--_p2d-target));
+    margin: 0;
+    padding: 4px 8px;
+    border: 0;
+    border-top: 1px solid var(--_p2d-line);
+    background: var(--_p2d-surface);
+    color: var(--_p2d-accent);
+    font: 600 0.85rem / 1.2 var(--_p2d-font);
+    text-align: start;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .p2d-open-settings svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .p2d-settings {
+    display: contents;
+  }
+
+  .p2d-settings[role="tabpanel"] {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .p2d-settings-head {
+    display: flex;
+    align-items: center;
+    gap: var(--_p2d-gap);
+  }
+
+  .p2d-settings-tabs {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .p2d-settings-tab {
+    position: relative;
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 4px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--_p2d-muted);
+    font: 600 0.8rem / 1.1 var(--_p2d-font);
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :is(.p2d-settings-tab, .p2d-open-settings):disabled {
+    cursor: default;
+    opacity: 0.4;
+  }
+
+  .p2d-settings-tab[hidden] {
+    display: none;
+  }
+
+  .p2d-settings-tab[aria-selected="true"] {
+    color: var(--_p2d-accent);
+  }
+
+  .p2d-settings-tab[aria-selected="true"]::after {
+    position: absolute;
+    inset: auto 0 0;
+    border-block-end: 3px solid;
+    content: "";
+  }
+
+  :is(.p2d-settings-tab, .p2d-open-settings):focus-visible {
+    outline: 2px solid var(--_p2d-accent);
+    outline-offset: -2px;
+  }
+
+  [data-p2d-sheet="settings"] .p2d-layers-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .p2d-open-settings[hidden],
+  :not([data-p2d-sheet="layers"]) > .p2d-app-frame .p2d-open-settings,
+  [data-p2d-sheet="layers"] .p2d-settings,
+  [data-p2d-sheet="settings"] :is(.p2d-layers-head, .p2d-layers-body, .p2d-open-settings) {
+    display: none;
+  }
   .p2d-layers-title {
     flex: 1;
     padding: 0 4px;
@@ -984,6 +1088,21 @@
   .p2d-inspector legend {
     padding: 0 4px;
     font-weight: 700;
+  }
+
+  .p2d-inspector[data-p2d-tab] {
+    margin: 0;
+    border-top: 0;
+  }
+
+  .p2d-inspector[data-p2d-tab] legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .p2d-inspector-row {
@@ -1395,6 +1514,11 @@
     cursor: pointer;
   }
 
+  .p2d-inspector[data-p2d-tab]
+    > details:is([data-section="effects"], [data-section="motion"], [data-section="geometry"])
+    > summary {
+    display: none;
+  }
   .p2d-inspector-actions {
     display: flex;
     flex-wrap: wrap;
@@ -1933,6 +2057,10 @@
     background: rgb(0 0 0 / 40%);
   }
 
+  [data-p2d-sheet="settings"] .p2d-app-scrim {
+    background: none;
+  }
+
   [data-p2d-motion] .p2d-selection {
     visibility: hidden;
   }
@@ -1982,7 +2110,7 @@
       bottom: 0;
       left: 0;
       width: auto;
-      height: min(55%, 380px);
+      max-height: min(55%, 380px);
       margin: 0;
       padding: var(--_p2d-edge) max(var(--_p2d-edge), env(safe-area-inset-right))
         max(var(--_p2d-edge), env(safe-area-inset-bottom))
@@ -1994,6 +2122,13 @@
     [data-p2d-layout="standard"] .p2d-app-side > .p2d-layers {
       overflow-y: auto;
       overscroll-behavior: contain;
+      scroll-padding-block: 48px;
+    }
+
+    [data-p2d-layout="standard"] .p2d-app-side .p2d-open-settings {
+      position: sticky;
+      z-index: 2;
+      bottom: 0;
     }
 
     [data-p2d-layout="standard"] .p2d-app-side :is(.p2d-layers-body, .p2d-layer-list) {
@@ -2001,11 +2136,13 @@
       overflow: visible;
     }
 
-    [data-p2d-layout="standard"] .p2d-app-side :is(.p2d-layers-head, .p2d-inspector) {
+    [data-p2d-layout="standard"]
+      .p2d-app-side
+      :is(.p2d-layers-head, .p2d-settings-head, .p2d-settings, .p2d-inspector) {
       flex: none;
     }
 
-    [data-p2d-layout="standard"] .p2d-app-side .p2d-layers-head {
+    [data-p2d-layout="standard"] .p2d-app-side :is(.p2d-layers-head, .p2d-settings-head) {
       position: sticky;
       z-index: 2;
       top: 0;
@@ -2243,7 +2380,7 @@
     bottom: 0;
     left: auto;
     width: min(320px, 85%);
-    height: auto;
+    max-height: none;
     margin: 0;
     padding: max(var(--_p2d-edge), env(safe-area-inset-top))
       max(var(--_p2d-edge), env(safe-area-inset-right))

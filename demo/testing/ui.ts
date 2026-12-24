@@ -16,6 +16,17 @@ export function openLayers(root: ParentNode): void {
   if (toggle?.getAttribute("aria-expanded") === "false") toggle.click();
 }
 
+export function openSettings(root: ParentNode, tab?: string): void {
+  const open = root.querySelector<HTMLButtonElement>(".p2d-open-settings");
+  if (!open) throw new Error("the list has no button of the settings");
+  open.click();
+  if (!tab) return;
+  const tabs = [...root.querySelectorAll<HTMLButtonElement>(".p2d-settings-tab")];
+  const wanted = tabs.find((button) => button.textContent === tab);
+  if (!wanted) throw new Error(`the settings have no tab ${tab}`);
+  wanted.click();
+}
+
 const CANVAS = { left: 20, top: 30, cssWidth: 400, width: 800, height: 600 };
 const cssPixelsPerUnit = CANVAS.cssWidth / CANVAS.width;
 

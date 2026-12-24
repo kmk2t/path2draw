@@ -13,7 +13,7 @@ import { dragOn, LINE, mountApp, press, theme } from "../../testing/app-layers-m
 import { exportAs } from "../../testing/app-pages.ts";
 import { $, frames, openPage } from "../../testing/page.ts";
 import { shapeOf } from "../../testing/shapes.ts";
-import { axeViolations, openLayers } from "../../testing/ui.ts";
+import { axeViolations, openLayers, openSettings } from "../../testing/ui.ts";
 import { eventually, laidOut, until } from "../../testing/wait.ts";
 import html from "./index.html?raw";
 
@@ -319,11 +319,16 @@ describe("Motion", () => {
     ]);
     drawing.select(["a"]);
     openLayers(root);
+    openSettings(root);
     await laidOut();
     for (const part of root.querySelectorAll<HTMLDetailsElement>(".p2d-inspector details")) {
       part.open = true;
     }
-    for (const value of ["alternate", "round"]) {
+    for (const [tab, value] of [
+      ["Style", "round"],
+      ["Motion", "alternate"],
+    ] as const) {
+      openSettings(root, tab);
       $<HTMLInputElement>(`.p2d-inspector input[type="radio"][value="${value}"]`, root).focus();
       expect(container.scrollTop).toBe(0);
     }
@@ -336,10 +341,10 @@ describe("Motion", () => {
     ]);
     drawing.select(["a"]);
     openLayers(root);
+    openSettings(root, "Motion");
     await laidOut();
     const sheet = $(".p2d-app-side", root);
     const motion = $<HTMLDetailsElement>('details[data-section="motion"]', root);
-    motion.open = true;
     const preview = $<HTMLButtonElement>(".p2d-inspector-actions button", motion);
     preview.click();
     expect(getComputedStyle(sheet).opacity).toBe("0");

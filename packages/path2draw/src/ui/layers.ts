@@ -14,6 +14,7 @@ import { makeInspector } from "./inspector.ts";
 import type { Labels } from "./labels.ts";
 import type { Playback } from "./playback.ts";
 import { activeElementOf } from "./popup.ts";
+import { makeSettingsTabs, type SettingsTabs } from "./settings-tabs.ts";
 import { createSvgIcon, type SvgChild } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 
@@ -25,6 +26,7 @@ export interface LayersOptions {
   thumbnails?: boolean;
   /** Adds a close button to the title when the list opens as a sheet. It is called when the button is pressed. */
   onClose?: () => void;
+  onOpenSettings?: () => void;
   /**
    * False leaves out the details of the selected shape under the list (its colors, its width, its
    * opacity, its dash, line ends, corners and fill rule, and its path data; the size and the font
@@ -33,6 +35,10 @@ export interface LayersOptions {
   inspector?: boolean;
   customColor?: boolean;
   playback?: Playback | undefined;
+}
+
+export interface Layers extends Part {
+  readonly settings: SettingsTabs | undefined;
 }
 
 type Kind = "pen" | "line" | "text" | "image" | "shapeRect" | "ellipse" | "shape";
@@ -275,10 +281,11 @@ export function mountLayers(
   container: HTMLElement,
   editor: Editor,
   options: LayersOptions = {},
-): Part {
+): Layers {
   const {
     thumbnails = true,
     onClose,
+    onOpenSettings,
     inspector: details = true,
     customColor = true,
     playback,
@@ -307,13 +314,14 @@ export function mountLayers(
   title.id = id;
   title.textContent = labels.layers;
   head.append(title);
-  if (onClose) {
-    const { button: close } = button("close", CLOSE, labels.close);
-    close.className = "p2d-button p2d-layers-close";
-    close.tabIndex = 0;
-    close.addEventListener("click", onClose);
-    head.append(close);
-  }
+  const closeButton = (close: () => void) => {
+    const { button: b } = button("close", CLOSE, labels.close);
+    b.className = "p2d-button p2d-layers-close";
+    b.tabIndex = 0;
+    b.addEventListener("click", close);
+    return b;
+  };
+  if (onClose) head.append(closeButton(onClose));
 
   const body = el("div", "p2d-layers-body");
   const list = el("ul", "p2d-layer-list");
@@ -329,6 +337,14 @@ export function mountLayers(
   status.setAttribute("aria-live", "polite");
 
   const inspector = details ? makeInspector(editor, customColor, playback) : null;
+  const settings =
+    inspector && onClose
+      ? makeSettingsTabs(inspector, labels, closeButton(onClose), onClose)
+      : undefined;
+  const openSettings = el("button", "p2d-open-settings");
+  openSettings.type = "button";
+  openSettings.append(labels.selectionSettings, createSvgIcon(...CHEVRON));
+  openSettings.addEventListener("click", () => onOpenSettings?.());
 
   let scrollBeforeDisabled: (readonly [part: HTMLElement, top: number])[] = [];
   const keepTheDetailsInPlaceAsOneScroller = () => {
@@ -342,7 +358,9 @@ export function mountLayers(
     element.toggleAttribute("data-disabled", true);
     element.scrollTop += topOfDetails() - before;
   };
-  element.append(head, body, status, ...(inspector ? [inspector.element] : []));
+  element.append(head, body, status);
+  if (settings) element.append(openSettings, settings.panel);
+  else if (inspector) element.append(inspector.element);
 
   const rows = new Map<string, Row>();
   const decoded = new Map<string, HTMLImageElement>();
@@ -619,6 +637,9 @@ export function mountLayers(
     const { ids } = drawing.selection;
     const only = ids.length === 1 ? ids[0] : undefined;
     inspector?.update((only && names.get(only)) || "");
+    openSettings.hidden = ids.length === 0;
+    openSettings.disabled = editor.disabled;
+    settings?.sync(editor.disabled);
     if (wasDisabled && !editor.disabled) {
       for (const [part, top] of scrollBeforeDisabled) part.scrollTop = top;
     }
@@ -876,6 +897,7 @@ export function mountLayers(
   container.append(element);
   return {
     element,
+    settings,
     destroy() {
       gone = true;
       decoded.clear();

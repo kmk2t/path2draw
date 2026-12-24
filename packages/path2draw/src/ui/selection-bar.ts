@@ -1,9 +1,7 @@
-import type { ShapeData } from "../index.ts";
-import { type Place, placeBar } from "./bar-place.ts";
+import { placeBar } from "./bar-place.ts";
 import { mountButtons, shortcutHint } from "./buttons.ts";
 import { BESIDE_A_BAR_CSS_PX, type Edges } from "./clear-room.ts";
 import { el } from "./color-control.ts";
-import { type Box, boxWithoutSharpCorners, rotateHandleAt } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
 import { focusAlsoInSafari, focusOnce } from "./focus.ts";
 import { groupActionOf } from "./groups.ts";
@@ -11,8 +9,8 @@ import type { PaintButton } from "./paint.ts";
 import type { Palette } from "./palette.ts";
 import { activeElementOf } from "./popup.ts";
 import { coloredShape, setSwatch } from "./radios.ts";
+import { selectionOnCanvas } from "./selection-on-canvas.ts";
 import { mountSelectionSize, textsIfOnlyTextsAreSelected } from "./selection-size.ts";
-import { unitsPerPixelOf } from "./shortcuts.ts";
 import { createSvgIcon, TRASH } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 import { findTool } from "./tools.ts";
@@ -28,6 +26,7 @@ export interface SelectionBarOptions {
   convert?: { readonly isOpen: boolean; open(opener: HTMLElement): void } | undefined;
   openEffects?: ((opener: HTMLElement) => void) | undefined;
   openMotion?: ((opener: HTMLElement) => void) | undefined;
+  settingsAreOpen(): boolean;
 }
 
 export interface SelectionBar extends Part {
@@ -222,31 +221,7 @@ export function mountSelectionBar(
   const wouldMoveTheOpenPanel = () =>
     !!size?.isOpen || colorButton?.getAttribute("aria-expanded") === "true";
 
-  let framed: { readonly shapes: readonly ShapeData[]; readonly box: Box | null } | undefined;
-  const shapesOnTheCanvas = (): (Edges & { readonly handle?: Place }) | undefined => {
-    const { shapes } = drawing.selection;
-    if (framed?.shapes !== shapes) framed = { shapes, box: boxWithoutSharpCorners(shapes) };
-    const { box } = framed;
-    const unitsPerPixel = unitsPerPixelOf(drawing, canvas);
-    if (!box || !(unitsPerPixel > 0)) return undefined;
-    const view = canvas.getBoundingClientRect();
-    const start = drawing.pointOf({ clientX: view.left, clientY: view.top });
-    const left = (box.x - start.x) / unitsPerPixel;
-    const top = (box.y - start.y) / unitsPerPixel;
-    const handle = rotateHandleAt(shapes, box, unitsPerPixel);
-    return {
-      left,
-      top,
-      right: left + box.width / unitsPerPixel,
-      bottom: top + box.height / unitsPerPixel,
-      ...(handle && {
-        handle: {
-          left: (handle.x - start.x) / unitsPerPixel,
-          top: (handle.y - start.y) / unitsPerPixel,
-        },
-      }),
-    };
-  };
+  const shapesOnTheCanvas = selectionOnCanvas(drawing, canvas);
   const roomForTheBar = (): Edges => {
     const at = stage.getBoundingClientRect();
     const room = options.uncoveredCanvas();
@@ -306,7 +281,8 @@ export function mountSelectionBar(
     const shows =
       drawing.selection.ids.length > 0 &&
       !!findTool(editor.tools, editor.tool)?.selects &&
-      !convert?.isOpen;
+      !convert?.isOpen &&
+      !options.settingsAreOpen();
     const hadFocus = element.contains(activeElementOf(element));
     const wasHidden = element.hidden;
     element.hidden = !shows || pressing.size > 0;

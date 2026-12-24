@@ -72,7 +72,10 @@ describe("Motion beside the selected shape", () => {
       await frames();
       expect(motion().open).toBe(true);
       expect(document.activeElement).toBe(kind());
-      expect(isInSight(motion().querySelector("summary")!)).toBe(true);
+      const name = size === "wide" ? "summary" : ".p2d-settings-tab[aria-selected='true']";
+      const named = (size === "wide" ? motion() : side()).querySelector(name)!;
+      expect(named.textContent).toBe("Motion");
+      expect(isInSight(named)).toBe(true);
       expect(isInSight(kind())).toBe(true);
       await userEvent.selectOptions(kind(), "blink");
       expect(shapeOf(drawing, "box")?.motion?.type).toBe("blink");
@@ -144,12 +147,12 @@ describe("Motion beside the selected shape", () => {
   }
 
   it("is called 動き in Japanese", async () => {
-    const { button, motion, select } = await setup("phone", { lang: "ja" });
+    const { button, side, select } = await setup("phone", { lang: "ja" });
     await select("box");
     expect(button()?.textContent).toBe("動き");
     button()!.click();
     await frames();
-    expect(motion().querySelector("summary")?.textContent).toBe("動き");
+    expect(side().querySelector("[aria-selected='true']")?.textContent).toBe("動き");
   });
 
   it("is in the dialog too", async () => {
