@@ -553,7 +553,7 @@ a server can check the drawings it receives.
 
 It accepts exactly what `draw` accepts as `data`, and throws the same [`ValidationError`](#validationerror)
 with the same `issues`. It returns a new value of plain JSON and leaves `data` alone. What it
-returns passes the JSON Schema `path2draw/drawing-2.schema.json`: a drawing of `schema: 1` comes
+returns passes the JSON Schema `path2draw/schema`: a drawing of `schema: 1` comes
 back as `schema: 2`, and a pen line kept as points comes back as a path.
 
 It takes a value, not text: parse the text with `JSON.parse` first. It does not limit the size,
@@ -1487,7 +1487,7 @@ to undo, and uses its own size and background, not the `width`, `height` and `ba
 options: data saved with a size opens as a sheet of that size, and data of an infinite canvas
 opens as an infinite canvas.
 
-What is in it is described by a JSON Schema, `path2draw/drawing-2.schema.json`, and
+What is in it is described by a JSON Schema, `path2draw/schema`, and
 [`readDrawing`](#readdrawing) checks it without a canvas, on a server too. Only `schema` is part of this
 type: to change a drawing, use [`Drawing.update`](#drawingupdate). `JSON.parse(text) as DrawingData` is a
 safe cast, because `draw` and `readDrawing` check the value.
