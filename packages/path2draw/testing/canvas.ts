@@ -3,8 +3,7 @@ import { vi } from "vitest";
 const noop = (): undefined => undefined;
 
 function fakeContext(canvas: object): CanvasRenderingContext2D {
-  const identity = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
-  return new Proxy({ getTransform: () => identity } as unknown as CanvasRenderingContext2D, {
+  return new Proxy({} as CanvasRenderingContext2D, {
     get: (target, key) => (key === "canvas" ? canvas : key in target ? target[key as never] : noop),
     set: (target, key, value) => Reflect.set(target, key, value),
   });

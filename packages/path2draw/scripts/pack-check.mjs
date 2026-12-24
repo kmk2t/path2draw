@@ -134,9 +134,6 @@ if (schema.$id !== "https://kmk2t.github.io/path2draw/schema/drawing-2.json") {
   process.exit(1);
 }
 console.log("path2draw/drawing-2.schema.json: " + schema.title);
-const text = JSON.stringify({ schema: 2, width: 8, height: 6, shapes: {} });
-if (JSON.stringify(main.readDrawing(JSON.parse(text))) !== text) process.exit(1);
-console.log("readDrawing runs in Node with no DOM");
 
 for (const [name, mod] of Object.entries({ main, ui, room, agent, trace, animate })) {
   const count = Object.keys(mod).length;

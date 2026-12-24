@@ -235,10 +235,9 @@ export interface PathStyle {
  * options: data saved with a size opens as a sheet of that size, and data of an infinite canvas
  * opens as an infinite canvas.
  *
- * What is in it is described by a JSON Schema, `path2draw/drawing-2.schema.json`, and
- * {@link readDrawing} checks it without a canvas, on a server too. Only `schema` is part of this
- * type: to change a drawing, use {@link Drawing.update}. `JSON.parse(text) as DrawingData` is a
- * safe cast, because `draw` and `readDrawing` check the value.
+ * Use it as an opaque value: get it from `toJSON()`, keep it, and pass it back as `data`. Do not
+ * build or edit one yourself; more may be added inside it. Only `schema` is part of this type, and
+ * `JSON.parse(text) as DrawingData` is a safe cast, because `draw` checks the value.
  *
  * Data saved by one version of path2draw is read by every later version: when the format changes,
  * `schema` goes up, and the older numbers are still read. An older version is not promised to read
@@ -257,24 +256,6 @@ export interface DrawingData {
   /** The number of the format the data is in: `2` from `toJSON()`, and `1` or `2` read */
   readonly schema: number;
 }
-/**
- * Checks saved data and gives it back in the current format. It needs no canvas and no browser, so
- * a server can check the drawings it receives.
- *
- * @remarks
- * It accepts exactly what `draw` accepts as `data`, and throws the same {@link ValidationError}
- * with the same `issues`. It returns a new value of plain JSON and leaves `data` alone. What it
- * returns passes the JSON Schema `path2draw/drawing-2.schema.json`: a drawing of `schema: 1` comes
- * back as `schema: 2`, and a pen line kept as points comes back as a path.
- *
- * It takes a value, not text: parse the text with `JSON.parse` first. It does not limit the size,
- * so limit the length of the text before that. A drawing that passes still holds text that a
- * person chose (`text.value`, colors, `d`): escape it when you write it into HTML or SVG of your
- * own.
- *
- * @throws {@link ValidationError} if `data` is not a drawing this version reads
- */
-export declare function readDrawing(data: unknown): DrawingData;
 /**
  * One shape, as plain JSON: how you read a shape, and (with the same property names) how you
  * write one.

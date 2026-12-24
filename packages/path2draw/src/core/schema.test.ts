@@ -4,11 +4,10 @@ import { describe, expect, it } from "vitest";
 import { fakeCanvas } from "../../testing/canvas.ts";
 import saved0012 from "../../testing/fixtures/drawing-0.0.12.json" with { type: "json" };
 import saved0022 from "../../testing/fixtures/drawing-0.0.22.json" with { type: "json" };
-import schema1 from "../../testing/fixtures/drawing-schema-1.json" with { type: "json" };
 // colocation-ignore: the schema has to accept what the library writes
 import { draw } from "../pointer/attach.ts";
 // colocation-ignore: the schema has to give the same answers as the reader
-import { readDrawing, sceneFromData } from "./data.ts";
+import { sceneFromData } from "./data.ts";
 import { DRAWING_SCHEMA } from "./schema.ts";
 // colocation-ignore: the fields of the schema are compared with those the reader knows
 import { KEYS, VALUES } from "./validate.ts";
@@ -100,19 +99,6 @@ const shapesOf = (data: unknown): Json[] => {
   const shapes = (data as Json | null)?.shapes;
   return typeof shapes === "object" && shapes !== null ? (Object.values(shapes) as Json[]) : [];
 };
-
-describe("what readDrawing returns", () => {
-  const fixtures = { ...saved, "drawing-schema-1.json": schema1 };
-
-  it.each(Object.entries(fixtures))(
-    "passes the schema and is read unchanged: %s",
-    (_name, data) => {
-      const read = readDrawing(data);
-      expect(passesSchema(read), JSON.stringify(validate.errors)).toBe(true);
-      expect(readDrawing(read)).toStrictEqual(read);
-    },
-  );
-});
 
 describe("DRAWING_SCHEMA accepts saved drawings", () => {
   it("is written with every field in the drawings of this test", () => {

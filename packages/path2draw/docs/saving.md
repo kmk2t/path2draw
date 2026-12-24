@@ -38,7 +38,6 @@ With `draw`, save `JSON.stringify(drawing)` when a change ends, and pass the par
 - Data that is not a saved drawing makes the app and `draw` throw: see [Errors](errors.md#saved-drawings).
 - A browser keeps about 5 MB of `localStorage` for an origin, and one photo in a drawing can take about 1 MB. For larger drawings, save on a server.
 - The undo history is not in the data.
-- To check the data on your server, call [`readDrawing`](reference/path2draw.md#readdrawing), or use the JSON Schema: see [The format of a saved drawing](format.md).
 - What one version saves, every later version reads. If your own code reads the data, see [Receiving drawings](receiving-drawings.md).
 - The exact rules of [`storageKey`](reference/path2draw-ui.md#drawingappoptions) (when it saves, what an empty drawing does) are in the reference.
 
