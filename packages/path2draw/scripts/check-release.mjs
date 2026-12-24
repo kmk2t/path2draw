@@ -306,9 +306,19 @@ function checkCiWorkflow(input, problems) {
       `the job ${name} does not run only with full or the label release:fix`,
     );
   }
+  const browser = job(ci, "browser");
   need(
-    job(ci, "browser").includes(`\n    if: \${{ !cancelled() && (${full}) }}\n`),
-    "the job browser does not run only with full or the label release:fix",
+    browser.includes("\n    needs: [browser-test-changes, browser-demo, browser-examples]\n"),
+    "the job browser does not wait for the selection and both browser jobs",
+  );
+  need(
+    browser.includes(`
+    if: >-
+      \${{ !cancelled() && (${full} ||
+        (github.event_name == 'pull_request' &&
+          (needs.browser-test-changes.result != 'success' || needs.browser-test-changes.outputs.has-tests != 'false'))) }}
+`),
+    "the job browser does not run for full CI, changed tests or a failed selection",
   );
 }
 
