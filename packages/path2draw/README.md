@@ -51,12 +51,14 @@ if (word) {
 Shapes can have filter effects: a shadow or a blur, and a picture can be made grayscale or sepia, or get another brightness or contrast. In the app, select a shape and open **Effects** in its details (under **Layers**); the color filters are there when one image is selected. In code, the shadow and `blur` are part of the style of a shape, and the colors are part of its image:
 
 ```ts
-drawing.update([
-  { id: "card", style: { shadowColor: "rgba(0, 0, 0, 0.4)", shadowBlur: 12, shadowOffsetY: 6 } },
-]);
+const shadow = { shadowColor: "rgba(0, 0, 0, 0.4)", shadowBlur: 12, shadowOffsetY: 6 };
+drawing.update([{ id: "card", style: shadow }]);
 
 const photo = drawing.shapes.find((shape) => shape.id === "photo");
-if (photo?.image) drawing.update([{ id: "photo", image: { ...photo.image, grayscale: 1 } }]);
+if (photo?.image) {
+  const image = { ...photo.image, grayscale: 1 };
+  drawing.update([{ id: "photo", image }]);
+}
 ```
 
 The canvas and the exported PNG and SVG look the same. Try it in [the example of shadows, blur and image colors](https://kmk2t.github.io/path2draw/examples/effects/).
