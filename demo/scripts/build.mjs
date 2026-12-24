@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "vite";
-import { examplePages, licensePlugin } from "../vite.config.ts";
+import { examplePages, licensePlugin, movedPages } from "../vite.config.ts";
 
 const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(demo, "dist");
@@ -41,7 +41,7 @@ const PAGES = [
   "index.html",
   "examples.html",
   "examples/index.html",
-  ...examplePages.map((name) => `examples/${name}/index.html`),
+  ...[...examplePages, ...Object.keys(movedPages)].map((name) => `examples/${name}/index.html`),
 ];
 
 const problems = [];
@@ -50,6 +50,13 @@ for (const page of PAGES) {
 }
 if (!readFileSync(resolve(out, "examples.html"), "utf8").includes('url=./examples/"')) {
   problems.push("examples.html does not send the old address to examples/");
+}
+for (const [name, doc] of Object.entries(movedPages)) {
+  if (
+    !readFileSync(resolve(out, `examples/${name}/index.html`), "utf8").includes(`/docs/${doc}"`)
+  ) {
+    problems.push(`examples/${name}/ does not send the old address to docs/${doc}`);
+  }
 }
 const licenses = resolve(out, "THIRD-PARTY-LICENSES");
 if (!existsSync(licenses) || !/^path2draw@\S+ \(MIT\)$/m.test(readFileSync(licenses, "utf8"))) {

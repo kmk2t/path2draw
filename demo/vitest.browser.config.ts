@@ -4,7 +4,8 @@ import { defineConfig } from "vitest/config";
 import { tracingCommands } from "./testing/block-tracing.ts";
 import { pickBrowsers } from "./testing/browsers.ts";
 
-const testsOf = (pages: string[]) => pages.map((page) => `examples/${page}/*.browser.test.ts`);
+const testsOf = (pages: string[]) =>
+  pages.map((page) => `{examples,testing/pages}/${page}/*.browser.test.ts`);
 const top = "main.browser.test.ts";
 const changedFiles = process.env.PATH2DRAW_BROWSER_TEST_FILES;
 const changedInclude = changedFiles
@@ -71,7 +72,7 @@ const chromium = {
 
 export default defineConfig({
   test: {
-    include: changedInclude ?? [top, "examples/**/*.browser.test.ts"],
+    include: changedInclude ?? [top, "{examples,testing/pages}/**/*.browser.test.ts"],
     setupFiles: ["./testing/browser-setup.ts"],
     provide: { updateGolden: process.env.UPDATE_GOLDEN === "1" },
     fileParallelism: false,

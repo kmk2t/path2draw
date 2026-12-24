@@ -7,8 +7,26 @@ import { bundleLicenses } from "../scripts/bundle-licenses.mjs";
 const root = fileURLToPath(new URL(".", import.meta.url));
 const examples = join(root, "examples");
 
+export const movedPages: Record<string, string> = {
+  accessibility: "accessibility.md",
+  agent: "agent.md",
+  "app-keys": "keys-and-undo.md",
+  errors: "errors.md",
+  export: "export.md",
+  "export-and-upload": "export.md",
+  history: "keys-and-undo.md",
+  mobile: "touch-screens.md",
+  paths: "shapes-in-code.md",
+  "save-and-restore": "saving.md",
+};
+
 export const examplePages = readdirSync(examples, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory() && existsSync(join(examples, entry.name, "index.html")))
+  .filter(
+    (entry) =>
+      entry.isDirectory() &&
+      existsSync(join(examples, entry.name, "index.html")) &&
+      !Object.hasOwn(movedPages, entry.name),
+  )
   .map((entry) => entry.name)
   .sort();
 
@@ -28,7 +46,10 @@ export default defineConfig({
         examples: join(root, "examples.html"),
         "examples/index": join(examples, "index.html"),
         ...Object.fromEntries(
-          examplePages.map((name) => [`examples/${name}`, join(examples, name, "index.html")]),
+          [...examplePages, ...Object.keys(movedPages)].map((name) => [
+            `examples/${name}`,
+            join(examples, name, "index.html"),
+          ]),
         ),
       },
     },
