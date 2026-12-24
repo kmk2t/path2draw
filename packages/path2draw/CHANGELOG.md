@@ -6,13 +6,20 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.21] - 2026-12-24
+
 ### Added: Effects beside the selected shapes
 
 - `path2draw/ui`: **Effects** is a button beside the selected shapes, texts and images. It opens the list of shapes and the details with their part **Effects** unfolded and the focus on its first control, and closing them brings the focus back to the button. The button is not there with `layers: false` or `inspector: false`.
+- The bar beside the selection has one button more, so on narrow screens it can take a second row (at 320px when a text is selected).
 
 ### Fixed: a button beside the selected shapes stays under the pointer
 
 - Pressing **Edit text** again while typing could do nothing but close the field: the bar moved with the new width of the text before the click arrived. It now stays put until the press ends.
+
+### Documentation
+
+- The README shows how to give shapes a shadow or a blur and images color filters, in the drawing app and in code.
 
 ## [0.0.20] - 2026-12-24
 
