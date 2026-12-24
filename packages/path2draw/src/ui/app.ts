@@ -645,7 +645,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     }
     const toggle = element("button", "p2d-button p2d-app-toggle");
     let closeSheet = () => {};
-    let openEffects = (_opener: HTMLElement) => {};
+    let openSection = (_section: "effects" | "motion", _opener: HTMLElement) => {};
     const mounters: Partial<Record<Slot, (box: HTMLElement) => Part>> = {
       history: (box) =>
         mountHistory(box, mountedEditor, {
@@ -747,14 +747,16 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         });
         stops.push(convert.destroy);
       }
+      const detailsAreThere = side && options.inspector !== false;
       selectionBar = mountSelectionBar(stage, mountedEditor, canvas, {
         duplicate,
         uncoveredCanvas: room,
         notice: notice?.element,
         colors: paint && palette && { paint, palette },
         convert,
-        openEffects:
-          side && options.inspector !== false ? (opener) => openEffects(opener) : undefined,
+        openEffects: detailsAreThere ? (opener) => openSection("effects", opener) : undefined,
+        openMotion:
+          detailsAreThere && playback ? (opener) => openSection("motion", opener) : undefined,
       });
       parts.push(selectionBar);
     }
@@ -806,12 +808,12 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         if (details) details.tabIndex = -1;
         details?.focus();
       };
-      openEffects = (button) => {
+      openSection = (name, button) => {
         openFrom(button);
-        const effects = side.querySelector<HTMLDetailsElement>('[data-section="effects"]');
-        if (!effects) return;
-        effects.open = true;
-        effects.querySelector("input")?.focus({ preventScroll: true });
+        const section = side.querySelector<HTMLDetailsElement>(`[data-section="${name}"]`);
+        if (!section) return;
+        section.open = true;
+        section.querySelector<HTMLElement>("input, select")?.focus({ preventScroll: true });
         // Not scrollIntoView(): it scrolls the page around the app too.
         for (const [selector, pinned] of [
           [".p2d-inspector", "legend"],
@@ -821,7 +823,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
           const pinnedHeader = scroller?.querySelector<HTMLElement>(pinned);
           if (!scroller || !pinnedHeader) continue;
           scroller.scrollTop +=
-            effects.getBoundingClientRect().top -
+            section.getBoundingClientRect().top -
             scroller.getBoundingClientRect().top -
             pinnedHeader.offsetHeight;
         }
@@ -831,7 +833,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       }
       listen(side, "focusout", (event) => {
         const to = event instanceof FocusEvent && event.relatedTarget;
-        if (to instanceof Node && !side.contains(to)) cameFrom = undefined;
+        // Safari gives the focus of a pressed button to the app around the list
+        if (to instanceof Node && !side.contains(to) && !to.contains(side)) cameFrom = undefined;
       });
       const followWidth = () => {
         const now =

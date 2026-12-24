@@ -10,6 +10,7 @@ import { textBox } from "../pointer/internals.ts";
 import { createColorControl, el, errorLine } from "./color-control.ts";
 import { drawnPathData, reshaped, scaledByTransform, type Upright, uprightOf } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
+import { focusAlsoInSafari } from "./focus.ts";
 import { groupActionOf } from "./groups.ts";
 import {
   buildBoxPath,
@@ -891,6 +892,7 @@ function motionSection(env: Env, playback: Playback): Section {
     const b = el("button", "p2d-button", name);
     b.type = "button";
     b.onclick = () => {
+      focusAlsoInSafari(b);
       const data = env.shape()?.data;
       if (data) click(data);
     };

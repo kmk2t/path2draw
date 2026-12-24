@@ -6,6 +6,16 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: Motion beside the selected shape
+
+- `path2draw/ui`: with `animate`, **Motion** is a button beside one selected shape, text or image. It opens the list of shapes and the details with their part **Motion** unfolded and the focus on **Kind**, and closing them brings the focus back to the button. The button is not there without `animate`, with `layers: false` or `inspector: false`, or while several shapes are selected.
+- With `animate`, the bar beside the selection has one button more, so on narrow screens it can take a second row.
+
+### Fixed: in Safari, the focus goes back to the button that opened the list of shapes
+
+- After pressing a button in the list that a button beside the selected shapes opened, closing the list gave the focus to the button of the list instead.
+- After **Preview** or **Remove** of **Motion** was pressed, Escape did not close the list.
+
 ### Documentation
 
 - Guides for [shapes in code](docs/shapes-in-code.md), [keys, undo and redo](docs/keys-and-undo.md), [saving](docs/saving.md), [export](docs/export.md), [errors](docs/errors.md), [phones and tablets](docs/touch-screens.md), [accessibility](docs/accessibility.md) and [AI agent tools through WebMCP](docs/agent.md).
