@@ -1,8 +1,8 @@
 //   node scripts/examples-check.mjs                  the check (bun run test:browser)
 //   node scripts/examples-check.mjs --shots <folder> the check, and the pictures of Chromium: list-390x844.png, own-toolbar-1280x800.png…
-//   node scripts/examples-check.mjs --previews       writes examples/<name>/preview.png, the pictures of the first part of the list
+//   node scripts/examples-check.mjs --previews [names] writes examples/<name>/preview.webp, the pictures of the list
 // PATH2DRAW_BROWSERS=chromium narrows the browsers, as in packages/path2draw.
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, webkit } from "playwright";
@@ -10,6 +10,7 @@ import { createServer } from "vite";
 import { examplePages } from "../vite.config.ts";
 import { withFixedFont } from "./fixed-font.ts";
 import { HELLO } from "./hello-path.mjs";
+import { PREVIEW_FILE, takePreview } from "./previews.mjs";
 import { requestLog } from "./request-log.mjs";
 
 const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -31,16 +32,11 @@ const SIZES = [
     only: "chromium",
   },
 ];
-const PREVIEW = { viewport: { width: 1024, height: 760 }, deviceScaleFactor: 1 };
 const CANVAS = ".p2d-app-canvas, #board, #ann-board";
 const PAPER = ".p2d-app-paper, #board, #ann-board";
 const HELLO_SIZE = { width: 252, height: 104 };
 const PICTURE_SVG_SIZE = "960x640"; // examples/annotate-image/picture.svg
 const RED_PIXELS_OF_A_STROKE = 500;
-const CARD_RATIO = 8 / 5; // aspect-ratio of .card img in examples/index.html
-const usagePages = examplePages.filter((name) =>
-  existsSync(resolve(examples, name, "preview.png")),
-);
 
 const frames = (page) =>
   page.evaluate(
@@ -336,8 +332,6 @@ const AFTER_STROKE = {
 };
 
 const DIALOG = "dialog.p2d-dialog";
-const DIALOG_PREVIEW_TOP = 148;
-const DIALOG_PREVIEW_HEIGHT = 560;
 const dialogOpen = (page) =>
   until(
     page,
@@ -455,6 +449,39 @@ async function checkLayout(page) {
   if (broken.length > 0) throw new Error(`pictures that did not load: ${broken.join(", ")}`);
 }
 
+async function loadAllPictures(page) {
+  await page.evaluate(() =>
+    Promise.all(
+      [...document.images].map((img) => {
+        img.loading = "eager";
+        return img.decode().catch(() => {});
+      }),
+    ),
+  );
+}
+
+async function checkList(page) {
+  await page.waitForLoadState("load");
+  await loadAllPictures(page);
+  const cards = await page.locator(".card").evaluateAll((cards) =>
+    cards.map((card) => ({
+      page: card.querySelector("h2 a")?.getAttribute("href"),
+      picture: card.querySelector("img")?.getAttribute("src"),
+    })),
+  );
+  const links = cards.map((card) => card.page);
+  const expected = examplePages.map((name) => `./${name}/`).sort();
+  if (links.toSorted().join() !== expected.join())
+    throw new Error(`the list links to ${links.join(", ")}`);
+  const wrong = cards.filter(({ page, picture }) => picture !== `${page}${PREVIEW_FILE}`);
+  if (wrong.length > 0)
+    throw new Error(`cards without their picture: ${wrong.map((card) => card.page).join(", ")}`);
+  const lists = await page.locator("main ul").count();
+  if (lists !== 1) throw new Error(`the page has ${lists} lists, not one`);
+  if ((await page.locator("#features").count()) !== 1)
+    throw new Error("links to #features do not land anywhere");
+}
+
 async function checkPage(browser, base, name, size) {
   const { page, logged } = await open(browser, new URL(name ? `${name}/` : "", base).href, size);
   try {
@@ -474,86 +501,20 @@ async function checkPage(browser, base, name, size) {
         throw new Error("the stroke does not show on the canvas");
       await AFTER_STROKE[name]?.(page, { blank });
     } else {
-      await page.waitForLoadState("load");
-      const cards = await page
-        .locator(".card h2 a, .features a")
-        .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
-      const expected = examplePages.map((page) => `./${page}/`).sort();
-      if (cards.toSorted().join() !== expected.join())
-        throw new Error(`the list links to ${cards.join(", ")}`);
+      await checkList(page);
     }
     await checkLayout(page);
     if (logged.length > 0) throw new Error(`the console has:\n  ${logged.join("\n  ")}`);
     if (shotsDir && browser.browserType().name() === "chromium") {
       await page.evaluate(() => scrollTo(0, 0));
       const file = resolve(shotsDir, `${name || "list"}-${size.name}.png`);
-      writeFileSync(file, await page.screenshot({ fullPage: true }));
+      // At 2×, the whole list is taller than Chromium on a GPU can capture
+      writeFileSync(
+        file,
+        await page.screenshot({ fullPage: true, scale: name ? "device" : "css" }),
+      );
       console.log(file);
     }
-  } finally {
-    await page.context().close();
-  }
-}
-
-async function writePreview(browser, base, name) {
-  const { page } = await open(browser, new URL(`${name}/`, base).href, PREVIEW);
-  try {
-    if (name === "open-in-dialog") {
-      await page.locator("#small").click();
-      await dialogOpen(page);
-      await frames(page);
-      await drawHello(page, 0.5);
-      const file = resolve(examples, name, "preview.png");
-      const clip = {
-        x: 0,
-        y: DIALOG_PREVIEW_TOP,
-        width: DIALOG_PREVIEW_HEIGHT * CARD_RATIO,
-        height: DIALOG_PREVIEW_HEIGHT,
-      };
-      writeFileSync(file, await page.screenshot({ clip }));
-      console.log(file);
-      return;
-    }
-    await page.waitForSelector(CANVAS);
-    await frames(page);
-    await drawHello(page, 0.5);
-    if (name === "room") {
-      // Both copies whole, side by side (the narrowest page that keeps them in a row), and the
-      // status line under them, without the notes that a cut would leave half-read
-      await page.setViewportSize({ width: 760, height: 900 });
-      await page.addStyleTag({ content: ".notes { display: none; }" });
-      await frames(page);
-      const clip = await page.evaluate((ratio) => {
-        const boxes = [...document.querySelectorAll("main .copy")].map((e) =>
-          e.getBoundingClientRect(),
-        );
-        const x = Math.min(...boxes.map((b) => b.left));
-        const y = Math.min(...boxes.map((b) => b.top));
-        const width = Math.max(...boxes.map((b) => b.right)) - x;
-        return { x, y, width, height: width / ratio };
-      }, CARD_RATIO);
-      const file = resolve(examples, name, "preview.png");
-      writeFileSync(file, await page.screenshot({ clip }));
-      console.log(file);
-      return;
-    }
-    const clip = await page.evaluate((ratio) => {
-      const boxes = (selector) =>
-        [...document.querySelectorAll(selector)].map((e) => e.getBoundingClientRect());
-      const surfaces = boxes("main :is(canvas, .app, .picture)");
-      const all = [...surfaces, ...boxes("main .toolbar")];
-      const x = Math.min(...surfaces.map((b) => b.left));
-      const y = Math.min(...all.map((b) => b.top));
-      const room = {
-        width: Math.max(...surfaces.map((b) => b.right)) - x,
-        height: Math.max(...all.map((b) => b.bottom)) - y,
-      };
-      const height = Math.min(room.width / ratio, room.height);
-      return { x, y, width: height * ratio, height };
-    }, CARD_RATIO);
-    const file = resolve(examples, name, "preview.png");
-    writeFileSync(file, await page.screenshot({ clip }));
-    console.log(file);
   } finally {
     await page.context().close();
   }
@@ -600,7 +561,12 @@ try {
     );
     try {
       if (mode === "--previews") {
-        for (const name of usagePages) await writePreview(browser, base, name);
+        const wanted = folder?.split(",");
+        for (const name of examplePages.filter((name) => !wanted || wanted.includes(name))) {
+          const file = resolve(examples, name, PREVIEW_FILE);
+          writeFileSync(file, await takePreview(browser, new URL(`${name}/`, base).href, name));
+          console.log(file);
+        }
         continue;
       }
       for (const name of ["", ...examplePages]) {

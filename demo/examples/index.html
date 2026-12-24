@@ -7,7 +7,7 @@
     <title>path2draw examples</title>
     <meta
       name="description"
-      content="Pages that each show one use of path2draw, such as your own toolbar, sign and send or annotate an image, and one page for each feature: the pen, the tools, the eraser, the selection, export, the app and its parts."
+      content="Every example of path2draw as a card with a picture: annotate an image, sign and send, shapes that move, shadows and blur, trace a photo, your own toolbar and more."
     />
     <link
       rel="icon"
@@ -81,30 +81,6 @@
         position: relative;
         z-index: 1;
       }
-      .tier {
-        margin: 28px 0 0;
-        font-size: 1.15rem;
-      }
-      .tier:first-child {
-        margin-top: 8px;
-      }
-      .features {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-        gap: 8px 16px;
-        margin: 12px 0 0;
-        padding: 0;
-        list-style: none;
-      }
-      .features li {
-        font-weight: 600;
-      }
-      .features span {
-        display: block;
-        font-weight: 400;
-        color: var(--muted);
-        font-size: 0.9rem;
-      }
       .more {
         margin: 20px 0 0;
         color: var(--muted);
@@ -116,46 +92,23 @@
       <header>
         <a class="back" href="../">← The demo</a>
         <h1>path2draw examples</h1>
-        <p class="lead">One use of path2draw on each page, in one short script.</p>
+        <p class="lead">One use or one feature of path2draw on each page, with the code that does it.</p>
       </header>
       <main>
-        <h2 class="tier" id="uses">Uses</h2>
-        <ul class="cards">
+        <ul class="cards" id="features">
           <li class="card">
-            <img src="./own-toolbar/preview.png" alt="" width="640" height="400" />
+            <img src="./app/preview.webp" alt="" width="640" height="400" />
             <div>
-              <h2><a href="./own-toolbar/">Your own toolbar</a></h2>
-              <p>A plain canvas, with buttons of your own for the pen, the eraser, the color, Undo and Clear.</p>
-              <p class="meta">
-                <code>path2draw</code>
-                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/own-toolbar">Source</a>
-              </p>
-            </div>
-          </li>
-          <li class="card">
-            <img src="./sign-and-send/preview.png" alt="" width="640" height="400" />
-            <div>
-              <h2><a href="./sign-and-send/">Sign and send</a></h2>
-              <p>A signature field with a pen and an eraser, and a Send button that sends the PNG.</p>
+              <h2><a href="./app/">Drawing app</a></h2>
+              <p>The whole app in one call, with the options you want first: where it keeps the drawing and what it tells you after a change.</p>
               <p class="meta">
                 <code>path2draw/ui</code>
-                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/sign-and-send">Source</a>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/app">Source</a>
               </p>
             </div>
           </li>
           <li class="card">
-            <img src="./save-and-restore/preview.png" alt="" width="640" height="400" />
-            <div>
-              <h2><a href="./save-and-restore/">Save and restore</a></h2>
-              <p>Save the drawing after every change, and go on from it the next time.</p>
-              <p class="meta">
-                <code>path2draw/ui</code>
-                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/save-and-restore">Source</a>
-              </p>
-            </div>
-          </li>
-          <li class="card">
-            <img src="./annotate-image/preview.png" alt="" width="640" height="400" />
+            <img src="./annotate-image/preview.webp" alt="" width="640" height="400" />
             <div>
               <h2><a href="./annotate-image/">Annotate an image</a></h2>
               <p>Draw on a picture, zoom in on it, and save the picture with the lines as one PNG.</p>
@@ -166,18 +119,18 @@
             </div>
           </li>
           <li class="card">
-            <img src="./export-and-upload/preview.png" alt="" width="640" height="400" />
+            <img src="./sign-and-send/preview.webp" alt="" width="640" height="400" loading="lazy" />
             <div>
-              <h2><a href="./export-and-upload/">Export and upload</a></h2>
-              <p>Take the SVG or PNG file in <code>onExport</code> instead of the download.</p>
+              <h2><a href="./sign-and-send/">Sign and send</a></h2>
+              <p>A signature field with a pen and an eraser, and a Send button that sends the PNG.</p>
               <p class="meta">
                 <code>path2draw/ui</code>
-                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/export-and-upload">Source</a>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/sign-and-send">Source</a>
               </p>
             </div>
           </li>
           <li class="card">
-            <img src="./open-in-dialog/preview.png" alt="" width="640" height="400" />
+            <img src="./open-in-dialog/preview.webp" alt="" width="640" height="400" loading="lazy" />
             <div>
               <h2><a href="./open-in-dialog/">Open in a dialog</a></h2>
               <p>Two buttons open the app in a dialog, full screen or small next to the button, and give back the drawing.</p>
@@ -188,40 +141,7 @@
             </div>
           </li>
           <li class="card">
-            <img src="./zoom-and-resize/preview.png" alt="" width="640" height="400" />
-            <div>
-              <h2><a href="./zoom-and-resize/">Zoom and resize</a></h2>
-              <p>Zoom with buttons of your own and a pinch, and resize a shape by its corners.</p>
-              <p class="meta">
-                <code>path2draw</code>
-                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/zoom-and-resize">Source</a>
-              </p>
-            </div>
-          </li>
-          <li class="card">
-            <img src="./infinite-canvas/preview.png" alt="" width="640" height="400" />
-            <div>
-              <h2><a href="./infinite-canvas/">Infinite canvas</a></h2>
-              <p>A canvas without edges: scroll in every direction, zoom from 10% to 800%, and export what is drawn.</p>
-              <p class="meta">
-                <code>path2draw</code>
-                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/infinite-canvas">Source</a>
-              </p>
-            </div>
-          </li>
-          <li class="card">
-            <img src="./japanese-dark/preview.png" alt="" width="640" height="400" />
-            <div>
-              <h2><a href="./japanese-dark/">Japanese and dark</a></h2>
-              <p>The app in Japanese and in dark colors, and <code>app.disabled</code> while a page is busy.</p>
-              <p class="meta">
-                <code>path2draw/ui</code>
-                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/japanese-dark">Source</a>
-              </p>
-            </div>
-          </li>
-          <li class="card">
-            <img src="./room/preview.png" alt="" width="640" height="400" />
+            <img src="./room/preview.webp" alt="" width="640" height="400" loading="lazy" />
             <div>
               <h2><a href="./room/">Draw with someone else</a></h2>
               <p>Two copies of one drawing joined by <code>createRoom</code>: what you draw on one shows on the other while you draw it, and undo stays your own. Bo can be a robot that draws by itself.</p>
@@ -232,125 +152,381 @@
               </p>
             </div>
           </li>
-        </ul>
-        <h2 class="tier" id="features">Each feature</h2>
-        <p class="lead">One feature on each page, with the code that uses it.</p>
-        <ul class="features">
-          <li>
-            <a href="./pen/">Pen</a>
-            <span>The pen and the eraser, with Undo, Redo, Clear and a color of your own: the shortest use of path2draw.</span>
+          <li class="card">
+            <img src="./animate/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./animate/">Shapes that move</a></h2>
+              <p>Press Play: a car drives, the sun turns and a heart beats, on the canvas and in an SVG file that moves.</p>
+              <p class="meta">
+                <code>path2draw/animate</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/animate">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./tools/">Drawing tools</a>
-            <span>Every tool on one canvas: the pen, lines, shapes, the erasers, move and edit, or none.</span>
+          <li class="card">
+            <img src="./app-animate/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./app-animate/">Give shapes a motion</a></h2>
+              <p>Choose how the selected shape moves, press Play, and save an SVG that moves.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <code>path2draw/animate</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/app-animate">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./text/">Text</a>
-            <span>Label a sketch: press to type, Enter for a new line, and double-click a text to change its words.</span>
+          <li class="card">
+            <img src="./effects/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./effects/">Shadows, blur and image colors</a></h2>
+              <p>Move sliders to give shapes a shadow or a blur and a picture other colors, with the SVG beside the canvas.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/effects">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./images/">Images</a>
-            <span>Place a picture in the drawing: choose a file, move it, draw over it, erase it whole, undo it.</span>
+          <li class="card">
+            <img src="./app-inspector/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./app-inspector/">Details of a shape</a></h2>
+              <p>The colors, width, opacity, dash, line ends, position, size and path data of the selected shape, and its Effects: shadow, blur and the color filters of a picture.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/app-inspector">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./effects/">Shadows, blur and image colors</a>
-            <span>Move sliders to give shapes a shadow or a blur and a picture other colors, with the SVG beside the canvas.</span>
+          <li class="card">
+            <img src="./trace/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./trace/">Trace a picture</a></h2>
+              <p>Turn a photo of a drawing on paper, or a logo, into shapes that move and resize as one group.</p>
+              <p class="meta">
+                <code>path2draw/trace</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/trace">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./animate/">Shapes that move</a>
-            <span>Press Play: a car drives, the sun turns and a heart beats, on the canvas and in an SVG file that moves.</span>
+          <li class="card">
+            <img src="./app-trace/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./app-trace/">Convert an image to shapes</a></h2>
+              <p>Select a photo of a drawing, choose the colors and the detail while you see the result, and convert it.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/app-trace">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./trace/">Trace a picture</a>
-            <span>Turn a photo of a drawing on paper, or a logo, into shapes that move and resize as one group.</span>
+          <li class="card">
+            <img src="./images/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./images/">Images</a></h2>
+              <p>Place a picture in the drawing: choose a file, move it, draw over it, erase it whole, undo it.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/images">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./color-and-width/">Colors, widths and fill</a>
-            <span>The color, the width and the fill of the next line, and of the last shape, in one undo step.</span>
+          <li class="card">
+            <img src="./text/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./text/">Text</a></h2>
+              <p>Label a sketch: press to type, Enter for a new line, and double-click a text to change its words.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/text">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./eraser/">Eraser</a>
-            <span>Erase whole shapes, or only the part of a line under a round cursor that shows its reach.</span>
+          <li class="card">
+            <img src="./pen/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./pen/">Pen</a></h2>
+              <p>The pen and the eraser, with Undo, Redo, Clear and a color of your own: the shortest use of path2draw.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/pen">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./selection/">Selection</a>
-            <span>Press a shape to select it, drag it, outline it, recolor it and delete it with the keys.</span>
+          <li class="card">
+            <img src="./own-toolbar/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./own-toolbar/">Your own toolbar</a></h2>
+              <p>A plain canvas, with buttons of your own for the pen, the eraser, the color, Undo and Clear.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/own-toolbar">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./groups/">Groups</a>
-            <span>Group shapes in the app or with your own buttons, then copy and resize the group.</span>
+          <li class="card">
+            <img src="./tools/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./tools/">Drawing tools</a></h2>
+              <p>Every tool on one canvas: the pen, lines, shapes, the erasers, move and edit, or none.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/tools">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./edit/">Edit points</a>
-            <span>Move the points of a shape, double-click to add or remove one, and fix its path data in a text field.</span>
+          <li class="card">
+            <img src="./color-and-width/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./color-and-width/">Colors, widths and fill</a></h2>
+              <p>The color, the width and the fill of the next line, and of the last shape, in one undo step.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/color-and-width">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./paths/">Add, read and change shapes</a>
-            <span>Shapes from path data or a function: read their style, find, remove, clear and undo them.</span>
+          <li class="card">
+            <img src="./eraser/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./eraser/">Eraser</a></h2>
+              <p>Erase whole shapes, or only the part of a line under a round cursor that shows its reach.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/eraser">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./history/">History</a>
-            <span>Undo and redo with the keys, clear everything in one step, and a hint while the drawing is empty.</span>
+          <li class="card">
+            <img src="./selection/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./selection/">Selection</a></h2>
+              <p>Press a shape to select it, drag it, outline it, recolor it and delete it with the keys.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/selection">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./export/">Export as PNG or SVG</a>
-            <span>The drawing as SVG text or a PNG, downloaded or copied to the clipboard.</span>
+          <li class="card">
+            <img src="./edit/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./edit/">Edit points</a></h2>
+              <p>Move the points of a shape, double-click to add or remove one, and fix its path data in a text field.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/edit">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./errors/">Errors</a>
-            <span>What <code>update</code> throws for invalid path data, a style or saved data, and where the problem is.</span>
+          <li class="card">
+            <img src="./groups/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./groups/">Groups</a></h2>
+              <p>Group shapes in the app or with your own buttons, then copy and resize the group.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/groups">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./custom-tool/">Custom tool</a>
-            <span>Drag to draw a circle of your own, shown as a preview and added as one undo step.</span>
+          <li class="card">
+            <img src="./app-layers/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./app-layers/">List of shapes</a></h2>
+              <p>Select, hide, lock, delete and reorder the shapes from the list beside the canvas.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/app-layers">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./mobile/">Phones and tablets</a>
-            <span>The page settings a touch screen needs, drawing with a finger and a larger eraser for touch.</span>
+          <li class="card">
+            <img src="./app-toolbar/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./app-toolbar/">Tools, colors and widths</a></h2>
+              <p>The tools of the toolbar, the colors (with a name for screen readers) and the line widths.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/app-toolbar">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./accessibility/">Accessibility</a>
-            <span>A named canvas, real buttons and a status that says in text what the drawing holds.</span>
+          <li class="card">
+            <img src="./app-own-tool/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./app-own-tool/">Your own tool in the app</a></h2>
+              <p>A marker of your own between the pen and the eraser, and an eraser that reaches twice as far.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/app-own-tool">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./app/">Drawing app</a>
-            <span>The whole app in one call, with the options you want first: where it keeps the drawing and what it tells you after a change.</span>
+          <li class="card">
+            <img src="./custom-tool/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./custom-tool/">Custom tool</a></h2>
+              <p>Drag to draw a circle of your own, shown as a preview and added as one undo step.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/custom-tool">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./app-own-tool/">Your own tool in the app</a>
-            <span>A marker of your own between the pen and the eraser, and an eraser that reaches twice as far.</span>
+          <li class="card">
+            <img src="./infinite-canvas/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./infinite-canvas/">Infinite canvas</a></h2>
+              <p>A canvas without edges: scroll in every direction, zoom from 10% to 800%, and export what is drawn.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/infinite-canvas">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./app-toolbar/">Tools, colors and widths</a>
-            <span>The tools of the toolbar, the colors (with a name for screen readers) and the line widths.</span>
+          <li class="card">
+            <img src="./zoom-and-resize/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./zoom-and-resize/">Zoom and resize</a></h2>
+              <p>Zoom with buttons of your own and a pinch, and resize a shape by its corners.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/zoom-and-resize">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./app-layers/">List of shapes</a>
-            <span>Select, hide, lock, delete and reorder the shapes from the list beside the canvas.</span>
+          <li class="card">
+            <img src="./app-zoom/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./app-zoom/">Zoom</a></h2>
+              <p>The zoom button of the app, the keys + - 0 and Ctrl or ⌘ with the wheel, and the app without it.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/app-zoom">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./app-inspector/">Details of a shape</a>
-            <span>The colors, width, opacity, dash, line ends, position, size and path data of the selected shape, and its Effects: shadow, blur and the color filters of a picture.</span>
+          <li class="card">
+            <img src="./mobile/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./mobile/">Phones and tablets</a></h2>
+              <p>The page settings a touch screen needs, drawing with a finger and a larger eraser for touch.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/mobile">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./app-trace/">Convert an image to shapes</a>
-            <span>Select a photo of a drawing, choose the colors and the detail while you see the result, and convert it.</span>
+          <li class="card">
+            <img src="./save-and-restore/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./save-and-restore/">Save and restore</a></h2>
+              <p>Save the drawing after every change, and go on from it the next time.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/save-and-restore">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./app-animate/">Give shapes a motion</a>
-            <span>Choose how the selected shape moves, press Play, and save an SVG that moves.</span>
+          <li class="card">
+            <img src="./export/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./export/">Export as PNG or SVG</a></h2>
+              <p>The drawing as SVG text or a PNG, downloaded or copied to the clipboard.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/export">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./app-keys/">Keys, undo and redo</a>
-            <span>Undo and redo, delete, the tool keys, zoom, and moving and resizing the selected shape with keys.</span>
+          <li class="card">
+            <img src="./export-and-upload/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./export-and-upload/">Export and upload</a></h2>
+              <p>Take the SVG or PNG file in <code>onExport</code> instead of the download.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/export-and-upload">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./app-zoom/">Zoom</a>
-            <span>The zoom button of the app, the keys + - 0 and Ctrl or ⌘ with the wheel, and the app without it.</span>
+          <li class="card">
+            <img src="./agent/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./agent/">AI agent tools</a></h2>
+              <p>Tools for the agent of the browser, through WebMCP: read the drawing, add, change, remove, undo and export shapes.</p>
+              <p class="meta">
+                <code>path2draw/agent</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/agent">Source</a>
+              </p>
+            </div>
           </li>
-          <li>
-            <a href="./agent/">AI agent tools</a>
-            <span>Tools for the agent of the browser, through WebMCP: read the drawing, add, change, remove, undo and export shapes.</span>
+          <li class="card">
+            <img src="./history/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./history/">History</a></h2>
+              <p>Undo and redo with the keys, clear everything in one step, and a hint while the drawing is empty.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/history">Source</a>
+              </p>
+            </div>
+          </li>
+          <li class="card">
+            <img src="./paths/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./paths/">Add, read and change shapes</a></h2>
+              <p>Shapes from path data or a function: read their style, find, remove, clear and undo them.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/paths">Source</a>
+              </p>
+            </div>
+          </li>
+          <li class="card">
+            <img src="./app-keys/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./app-keys/">Keys, undo and redo</a></h2>
+              <p>Undo and redo, delete, the tool keys, zoom, and moving and resizing the selected shape with keys.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/app-keys">Source</a>
+              </p>
+            </div>
+          </li>
+          <li class="card">
+            <img src="./japanese-dark/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./japanese-dark/">Japanese and dark</a></h2>
+              <p>The app in Japanese and in dark colors, and <code>app.disabled</code> while a page is busy.</p>
+              <p class="meta">
+                <code>path2draw/ui</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/japanese-dark">Source</a>
+              </p>
+            </div>
+          </li>
+          <li class="card">
+            <img src="./accessibility/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./accessibility/">Accessibility</a></h2>
+              <p>A named canvas, real buttons and a status that says in text what the drawing holds.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/accessibility">Source</a>
+              </p>
+            </div>
+          </li>
+          <li class="card">
+            <img src="./errors/preview.webp" alt="" width="640" height="400" loading="lazy" />
+            <div>
+              <h2><a href="./errors/">Errors</a></h2>
+              <p>What <code>update</code> throws for invalid path data, a style or saved data, and where the problem is.</p>
+              <p class="meta">
+                <code>path2draw</code>
+                <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/errors">Source</a>
+              </p>
+            </div>
           </li>
         </ul>
         <p class="more">

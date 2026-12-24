@@ -1,4 +1,5 @@
 import type { Drawing, DrawingData } from "path2draw";
+import { animate } from "path2draw/animate";
 import { mountDrawingApp } from "path2draw/ui";
 import area from "./sample/doodle-area.json";
 import tall from "./sample/doodle-tall.json";
@@ -17,7 +18,11 @@ function hasSavedDrawing(): boolean {
   }
 }
 
-const SNIPPET = 'import { mountDrawingApp } from "path2draw/ui";\n\nmountDrawingApp(el);\n';
+const SNIPPET = `import { animate } from "path2draw/animate";
+import { mountDrawingApp } from "path2draw/ui";
+
+mountDrawingApp(el, { animate });
+`;
 const snippet = document.querySelector<HTMLButtonElement>(".snippet");
 const copied = document.querySelector<HTMLElement>(".copied");
 if (!snippet || !copied) throw new Error("demo: missing snippet or copied element");
@@ -68,6 +73,7 @@ const first = hasSavedDrawing()
 const { drawing } = mountDrawingApp(app, {
   storageKey: KEY_OF_THE_DEMO_BEFORE_PATH2DRAW_UI,
   shortcuts: "window",
+  animate,
   data: first?.data as DrawingData | undefined,
 });
 const canvas = app.querySelector<HTMLCanvasElement>(".p2d-app-canvas");
