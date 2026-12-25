@@ -565,7 +565,7 @@ describe("mountDrawingApp on a narrow phone", () => {
   it("keeps New page and Play in one row at 360px where the words under the buttons are wider", async () => {
     const { root } = await open(360, 700 + BAND, undefined, true, { lang: "en", animate });
     for (const caption of root.querySelectorAll<HTMLElement>(".p2d-app-top .p2d-caption")) {
-      caption.style.letterSpacing = "1.6px";
+      Object.assign(caption.style, { display: "block", width: "40px" });
     }
     const top = buttonsWithoutMore(root).filter((button) => button.closest(".p2d-app-top"));
     expect(new Set(top.map((b) => Math.round(b.getBoundingClientRect().top))).size).toBe(1);
