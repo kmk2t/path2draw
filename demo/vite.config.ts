@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { bundleLicenses } from "../scripts/bundle-licenses.mjs";
+import { docsPlugin } from "./scripts/docs.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const examples = join(root, "examples");
@@ -37,7 +38,7 @@ export default defineConfig({
   root,
   // Relative URLs, so the built page works under any path (GitHub Pages serves it under /path2draw/)
   base: "./",
-  plugins: [licensePlugin()],
+  plugins: [licensePlugin(), docsPlugin()],
   build: {
     target: "es2023",
     rollupOptions: {

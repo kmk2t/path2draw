@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "vite";
 import { examplePages, licensePlugin, movedPages } from "../vite.config.ts";
+import { brokenLinks, renderDocs } from "./docs.ts";
 
 const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(demo, "dist");
@@ -42,6 +43,7 @@ const PAGES = [
   "examples.html",
   "examples/index.html",
   ...[...examplePages, ...Object.keys(movedPages)].map((name) => `examples/${name}/index.html`),
+  ...[...renderDocs().keys()].filter((path) => path.endsWith(".html")),
 ];
 
 const problems = [];
@@ -52,12 +54,23 @@ if (!readFileSync(resolve(out, "examples.html"), "utf8").includes('url=./example
   problems.push("examples.html does not send the old address to examples/");
 }
 for (const [name, doc] of Object.entries(movedPages)) {
-  if (
-    !readFileSync(resolve(out, `examples/${name}/index.html`), "utf8").includes(`/docs/${doc}"`)
-  ) {
-    problems.push(`examples/${name}/ does not send the old address to docs/${doc}`);
+  const page = `docs/${doc.replace(/\.md$/, ".html")}`;
+  const old = readFileSync(resolve(out, `examples/${name}/index.html`), "utf8");
+  if (!old.includes(`url=../../${page}"`)) {
+    problems.push(`examples/${name}/ does not send the old address to ${page}`);
   }
 }
+const readSite = (path) => {
+  const file = resolve(out, path);
+  if (!existsSync(file) || !statSync(file).isFile()) return undefined;
+  return path.endsWith(".html") ? readFileSync(file, "utf8") : "";
+};
+problems.push(
+  ...brokenLinks(
+    PAGES.filter((page) => readSite(page) !== undefined),
+    readSite,
+  ),
+);
 const licenses = resolve(out, "THIRD-PARTY-LICENSES");
 if (!existsSync(licenses) || !/^path2draw@\S+ \(MIT\)$/m.test(readFileSync(licenses, "utf8"))) {
   problems.push(

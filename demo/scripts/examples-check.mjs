@@ -16,7 +16,6 @@ import { requestLog } from "./request-log.mjs";
 const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const examples = resolve(demo, "examples");
 const documents = resolve(demo, "../packages/path2draw/docs");
-const DOCS_URL = "https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/";
 const [mode, folder] = process.argv.slice(2);
 const shotsDir = mode === "--shots" ? resolve(folder ?? "") : undefined;
 if (mode === "--shots" && !folder) {
@@ -474,10 +473,12 @@ async function checkDocuments(page) {
     .evaluateAll((all) => all.map((link) => link.getAttribute("href")));
   for (const [name, doc] of Object.entries(movedPages)) {
     if (!existsSync(resolve(documents, doc))) throw new Error(`docs/${doc} is not there`);
-    if (!links.includes(DOCS_URL + doc)) throw new Error(`the list does not link to docs/${doc}`);
+    const to = `docs/${doc.replace(/\.md$/, ".html")}`;
+    if (!links.includes(`../${to}`)) throw new Error(`the list does not link to ${to}`);
     const old = await (await fetch(new URL(`${name}/`, page.url()))).text();
-    if (!old.includes(`url=${DOCS_URL}${doc}"`))
-      throw new Error(`examples/${name}/ does not send the old address to docs/${doc}`);
+    if (!old.includes(`url=../../${to}"`))
+      throw new Error(`examples/${name}/ does not send the old address to ${to}`);
+    if (!(await fetch(new URL(`../${to}`, page.url()))).ok) throw new Error(`${to} is not served`);
   }
 }
 
