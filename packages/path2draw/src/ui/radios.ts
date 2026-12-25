@@ -1,5 +1,6 @@
+import type { ShapeData } from "../index.ts";
+import { el } from "./color-control.ts";
 import type { Choice, Editor } from "./editor.ts";
-import { el } from "./el.ts";
 import type { Part } from "./toolbar.ts";
 
 export interface RadioGroup<T> {
@@ -14,6 +15,29 @@ export interface RadioGroup<T> {
 }
 
 let groups = 0;
+
+export function setSwatch(el: HTMLElement, prop: string, value: string | undefined): void {
+  el.style.setProperty(prop, value ?? "transparent");
+  if (value === undefined) el.dataset.empty = "true";
+  else delete el.dataset.empty;
+}
+
+export const coloredShape = ({ drawing }: Editor): ShapeData | undefined =>
+  drawing.selection.shapes.find((shape) => !shape.image);
+
+export function shownStyle(editor: Editor): {
+  color?: string;
+  fill?: string;
+  width?: number;
+} {
+  const { drawing, color, fill, width } = editor;
+  const selected = coloredShape(editor) ?? drawing.selection.shapes[0];
+  if (selected?.text) return { color: selected.style.fillStyle, fill: selected.style.fillStyle };
+  const style = selected
+    ? selected.style
+    : { strokeStyle: color, fillStyle: fill ?? undefined, lineWidth: width };
+  return { color: style?.strokeStyle, fill: style?.fillStyle, width: style?.lineWidth };
+}
 
 export function mountRadios<T>(container: HTMLElement, editor: Editor, group: RadioGroup<T>): Part {
   const name = `p2d-${group.kind}-${++groups}`;

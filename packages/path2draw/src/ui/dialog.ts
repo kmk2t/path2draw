@@ -1,5 +1,4 @@
 import type { DrawingAppDialogOptions, DrawingAppDialogResult } from "../publicInterface.ts";
-import { activeElementOf } from "./active-element.ts";
 import {
   type DrawingApp,
   element,
@@ -10,11 +9,11 @@ import {
   withImageSize,
 } from "./app.ts";
 import css from "./dialog.css?inline";
-import { el } from "./el.ts";
-import { resolveFirstLabels } from "./first-labels.ts";
+import { drawingPng } from "./export.ts";
 import { injectStyle } from "./inject-style.ts";
-import { drawingPng } from "./picture.ts";
+import { resolveLabels } from "./labels.ts";
 import { drawingSvg } from "./playback.ts";
+import { activeElementOf } from "./popup.ts";
 import { DEFAULT_TOOL_NAMES, resolveTools } from "./tools.ts";
 
 export type { DrawingAppDialogOptions, DrawingAppDialogResult };
@@ -100,7 +99,7 @@ function show(
   }
   const sized = withImageSize(appOptions);
   validateAppOptions(sized, resolveTools(sized.tools ?? DEFAULT_TOOL_NAMES));
-  const labels = resolveFirstLabels(options.lang, options.labels);
+  const labels = resolveLabels(options.lang, options.labels);
   const doc = document;
   const html = doc.documentElement;
   const anchorRoot = anchor?.getRootNode();
@@ -113,13 +112,19 @@ function show(
   if (options.theme && options.theme !== "auto") dialog.dataset.p2dTheme = options.theme;
   dialog.setAttribute("aria-labelledby", `${id}-title`);
   const bar = element("div", "p2d-dialog-bar", dialog);
-  const cancel = el("button", "p2d-button p2d-dialog-cancel", labels.cancel);
-  const heading = el("h1", "p2d-dialog-title", title ?? labels.drawing);
-  const done = el("button", "p2d-button p2d-dialog-done", labels.done);
-  cancel.type = done.type = "button";
-  bar.append(cancel, heading, done);
+  const cancel = element("button", "p2d-button p2d-dialog-cancel", bar);
+  const heading = element("h1", "p2d-dialog-title", bar);
+  const done = element("button", "p2d-button p2d-dialog-done", bar);
   const body = element("div", "p2d-dialog-body", dialog);
+  for (const [button, text] of [
+    [cancel, labels.cancel],
+    [done, labels.done],
+  ] as const) {
+    button.type = "button";
+    button.textContent = text;
+  }
   heading.id = `${id}-title`;
+  heading.textContent = title ?? labels.drawing;
 
   const before = activeFocusOf(doc, anchor);
   const stops: (() => void)[] = [];

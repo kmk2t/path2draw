@@ -60,21 +60,15 @@ Constants: [`drawingSchema`](path2draw-schema-drawing-v2.md#drawingschema)
 
 <!-- generated:size-pages -->
 
-| Page                                                                   | Minified | Gzip   |
-| ---------------------------------------------------------------------- | -------- | ------ |
-| `draw`, `penTool`, `eraserTool`                                        | 79 kB    | 30 kB  |
-| All seven tools                                                        | 104 kB   | 40 kB  |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS                      | 142 kB   | 51 kB  |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS                 | 148 kB   | 53 kB  |
-| The rest of the app, which it loads by itself once it is on the screen | +161 kB  | +57 kB |
-| **Convert to shapes** of the app, loaded when it is pressed            | +59 kB   | +24 kB |
-| `mountDrawingApp` with all that it loads later                         | 361 kB   | 132 kB |
+| Page                                                        | Minified | Gzip   |
+| ----------------------------------------------------------- | -------- | ------ |
+| `draw`, `penTool`, `eraserTool`                             | 79 kB    | 30 kB  |
+| All seven tools                                             | 104 kB   | 40 kB  |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 300 kB   | 103 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 306 kB   | 105 kB |
+| **Convert to shapes** of the app, loaded when it is pressed | 57 kB    | +23 kB |
 
 <!-- /generated:size-pages -->
-
-The app of `path2draw/ui` shows itself and draws with the pen from what it loads at the start. The rest (the other tools, the colors, the list of shapes, Style, the bar beside a selection) is a file of its own, which the app loads with `import()` when the page has nothing else to do. What is pressed before that happens when the file is there: a shape drawn with a tool that is still loading is kept. When the file cannot be loaded, a notice under the canvas says so, what is there goes on working, and the next press tries again.
-
-A bundler that splits code keeps these files apart. When your build puts everything into one file, turn code splitting off (`build.rolldownOptions.output.codeSplitting: false` in Vite 8), so that they are in it.
 
 Each tool is a function of its own, so a page carries only the tools it imports. A tool with an option that picks what it does carries all of it: `eraserTool` has the part eraser whether `part` is used or not, and `shapeTool` has its three shapes.
 
@@ -85,14 +79,14 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | `lineTool`                                           | the pen and the eraser                          | +0.3 kB |
 | `polylineTool`                                       | the pen and the eraser                          | +0.7 kB |
 | `textTool`                                           | the pen and the eraser                          | +2.6 kB |
-| `imageShape`                                         | the pen and the eraser                          | +1.3 kB |
-| `zoomGestures`                                       | the pen and the eraser                          | +1.8 kB |
+| `imageShape`                                         | the pen and the eraser                          | +1.2 kB |
+| `zoomGestures`                                       | the pen and the eraser                          | +1.9 kB |
 | `createRoom` of `path2draw/room`                     | the pen and the eraser                          | +2.7 kB |
 | `registerDrawingTools` of `path2draw/agent`          | the pen and the eraser                          | +7.8 kB |
 | `traceImage` of `path2draw/trace`                    | the pen and the eraser                          | +18 kB  |
 | `animate` and `toAnimatedSVG` of `path2draw/animate` | the pen and the eraser                          | +3.2 kB |
-| `editTool`                                           | the pen, the eraser, `moveTool` and `shapeTool` | +5.0 kB |
+| `editTool`                                           | the pen, the eraser, `moveTool` and `shapeTool` | +5.1 kB |
 
 <!-- /generated:size-tools -->
 
-The app of `path2draw/ui` adds <!-- generated:size-app-added -->11 kB<!-- /generated:size-app-added --> of gzip at the start, CSS included, to a page with all seven tools, and <!-- generated:size-app-added-in-all -->92 kB<!-- /generated:size-app-added-in-all --> with all that it loads later. It picks its tools by name, so every tool is always in it.
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->63 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.

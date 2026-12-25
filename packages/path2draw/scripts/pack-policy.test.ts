@@ -54,12 +54,8 @@ describe("checkTarballImports and checkAppLoadsTracingLater", () => {
       path: `package/dist/${name}`,
       bytes: encode(code),
     }));
-  const UI = 'import{a as t}from"./src-1.js";let l=()=>import(`./rest-1.js`);';
-  const REST = {
-    "src-1.js": "export{t as a};",
-    "rest-1.js": 'import"./src-1.js";let l=()=>import(`./trace.js`);',
-    "trace.js": 'import"./src-1.js";',
-  };
+  const UI = 'import{a as t}from"./src-1.js";let l=()=>import(`./trace.js`);';
+  const REST = { "src-1.js": "export{t as a};", "trace.js": 'import"./src-1.js";' };
 
   it("passes an app that loads the tracing later", () => {
     expect(checkTarballImports(tarball({ "ui.js": UI, ...REST }))).toEqual([]);
@@ -67,11 +63,7 @@ describe("checkTarballImports and checkAppLoadsTracingLater", () => {
   });
 
   it("rejects an import of a file that is not there, also with import()", () => {
-    const files = tarball({
-      "ui.js": `${UI}import("./convert-1.js")`,
-      "rest-1.js": "",
-      "trace.js": "",
-    });
+    const files = tarball({ "ui.js": `${UI}import("./convert-1.js")`, "trace.js": "" });
     expect(checkTarballImports(files)).toEqual([
       "package/dist/ui.js imports package/dist/src-1.js, which is not in tarball",
       "package/dist/ui.js imports package/dist/convert-1.js, which is not in tarball",
@@ -82,13 +74,6 @@ describe("checkTarballImports and checkAppLoadsTracingLater", () => {
     const files = { "ui.js": UI, ...REST, "src-1.js": 'import{t}from"./trace.js";' };
     expect(checkAppLoadsTracingLater(tarball(files))).toEqual([
       "package/dist/ui.js loads package/dist/trace.js at the start",
-    ]);
-  });
-
-  it("rejects an app that loads the tracing with the rest of the app", () => {
-    const files = { "ui.js": UI, ...REST, "rest-1.js": 'import"./trace.js";import("./trace.js")' };
-    expect(checkAppLoadsTracingLater(tarball(files))).toEqual([
-      "package/dist/ui.js loads package/dist/trace.js with the rest of the app",
     ]);
   });
 

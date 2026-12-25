@@ -1,7 +1,11 @@
+import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
-import { el } from "./el.ts";
-import { PAGE_KEYS_SCROLL_THIS_SHARE_OF_THE_VIEW, scrollOnPaper } from "./scroll-by-keys.ts";
-import { onTheView, takesText } from "./shortcuts.ts";
+import {
+  onTheView,
+  PAGE_KEYS_SCROLL_THIS_SHARE_OF_THE_VIEW,
+  scrollOnPaper,
+  takesText,
+} from "./shortcuts.ts";
 import type { Part } from "./toolbar.ts";
 
 const SMALLEST_THUMB = 24;

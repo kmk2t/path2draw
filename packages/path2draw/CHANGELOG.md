@@ -6,13 +6,6 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
-### Changed: the drawing app loads half as much at the start
-
-- `path2draw/ui`: a page with `mountDrawingApp` loads 51 kB of gzip at the start instead of 103 kB, and one with `openDrawingAppDialog` 53 kB instead of 105 kB. The rest of the app (57 kB) is a file of its own, which the app loads by itself when it is on the screen and the page has nothing else to do; **Convert to shapes** still loads when it is pressed. Everything together is 132 kB, 5 kB more than before. The options, the types, the look and the keys are the same.
-- What is pressed before the rest is there happens when it is. When it cannot be loaded, a notice under the canvas says so, drawing with the pen, Undo and saving go on, and the next press tries again.
-- **If your build puts everything into one file, turn code splitting off** (`build.rolldownOptions.output.codeSplitting: false` in Vite 8). `trace: false` alone was enough for that before.
-- A page with only `path2draw` stays as it was: 30 kB with the pen and the eraser, 40 kB with all seven tools.
-
 ## [0.0.26] - 2026-12-25
 
 ### Changed: the colors and widths of selected shapes are in Style only
