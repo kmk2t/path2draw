@@ -89,6 +89,8 @@ Two rules that `draw` checks cannot be said in JSON Schema, so add them yourself
 
 It also counts the 200 characters of a color as code points, where path2draw counts UTF-16 code units, so it passes some strings of emoji that `draw` refuses. Neither the schema nor `draw` checks that `d` is valid SVG path data.
 
+A pen line that an old version saved as points (`type: "stroke"`) is not in the schema, although `draw` still reads it and writes it back as a path.
+
 ## Data you do not trust
 
 - Limit the length of the text before `JSON.parse`.

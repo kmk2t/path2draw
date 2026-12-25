@@ -117,6 +117,8 @@ export const VALUES = {
   to: ["in", "out"],
   repeat: ["once", "loop", "alternate"],
   maxGroups: MAX_GROUPS,
+  id: ID_PATTERN,
+  forbiddenIds: [...FORBIDDEN_IDS],
 } as const;
 
 const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {

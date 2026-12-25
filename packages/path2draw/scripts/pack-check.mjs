@@ -337,8 +337,9 @@ writeFileSync(
   `${JSON.stringify({ name: "consumer-server", private: true, type: "module" }, null, 2)}\n`,
 );
 run("npm", ["install", "--no-audit", "--no-fund", tgz], forServer);
-// The validator of the example, as installed for the tests of the package
-symlinkSync(resolve(root, "node_modules/ajv"), resolve(forServer, "node_modules/ajv"), "dir");
+const linkValidatorOfPackageTests = (folder) =>
+  symlinkSync(resolve(root, "node_modules/ajv"), resolve(folder, "node_modules/ajv"), "dir");
+linkValidatorOfPackageTests(forServer);
 const guide = readFileSync(resolve(root, "docs/format.md"), "utf8");
 const check = [...guide.matchAll(/```ts\n([\s\S]*?)```/g)]
   .map((block) => block[1])

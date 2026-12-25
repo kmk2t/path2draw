@@ -5,6 +5,10 @@ import manifest from "../../../package.json" with { type: "json" };
 import { fakeCanvas } from "../../../testing/canvas.ts";
 // colocation-ignore: the schema has to give the same answers as the reader
 import { sceneFromData } from "../../core/data.ts";
+// colocation-ignore: the patterns of the schema are compared with those the reader tests with
+import { Z_PATTERN } from "../../core/fractional.ts";
+// colocation-ignore: the patterns of the schema are compared with those the reader tests with
+import { INLINE_RASTER_DATA_URL } from "../../core/image.ts";
 // colocation-ignore: the fields of the schema are compared with those the reader knows
 import { KEYS, VALUES } from "../../core/validate.ts";
 // colocation-ignore: the schema has to accept what the library writes
@@ -19,12 +23,12 @@ const DRAWING_SCHEMA = drawingSchema as unknown as Fields & {
   description: string;
   properties: { schema: { const: number } };
   $defs: {
-    shape: Fields & { properties: { groups: { maxItems: number } } };
+    shape: Fields & { properties: { groups: { maxItems: number }; z: { pattern: string } } };
     style: { properties: Record<"fillRule" | "lineCap" | "lineJoin", { enum: string[] }> };
     text: Fields & { properties: { family: { enum: string[] } } };
-    image: Fields;
+    image: { properties: Record<string, unknown> & { src: { pattern: string } } };
     repeat: { enum: string[] };
-    id: { not: { enum: string[] } };
+    id: { pattern: string; not: { enum: string[] } };
     motion: {
       oneOf: (Fields & { properties: { type: { const: string }; to?: { enum: string[] } } })[];
     };
@@ -477,8 +481,15 @@ describe("the fields of the schema are those of the reader", () => {
     expect(style.properties.lineJoin.enum).toEqual(VALUES.lineJoin);
     expect(text.properties.family.enum).toEqual(VALUES.family);
     expect(repeat.enum).toEqual(VALUES.repeat);
-    expect(motion.oneOf[3]?.properties.to?.enum).toEqual(VALUES.to);
+    expect(
+      motion.oneOf.find((kind) => kind.properties.type.const === "fade")?.properties.to?.enum,
+    ).toEqual(VALUES.to);
     expect(shape.properties.groups.maxItems).toBe(VALUES.maxGroups);
-    expect(id.not.enum).toEqual(["__proto__", "constructor", "prototype"]);
+    expect(id.not.enum).toEqual(VALUES.forbiddenIds);
+    // `source` writes "/" as "\\/", which the pattern of a JSON Schema does not need
+    const sourceOf = (pattern: RegExp) => pattern.source.replaceAll("\\/", "/");
+    expect(id.pattern).toBe(sourceOf(VALUES.id));
+    expect(shape.properties.z.pattern).toBe(sourceOf(Z_PATTERN));
+    expect($defs.image.properties.src.pattern).toBe(sourceOf(INLINE_RASTER_DATA_URL));
   });
 });

@@ -12,11 +12,10 @@ const ENTRIES = Object.fromEntries(
     return [name, `src/${name}.ts`];
   }),
 );
-// A schema declares its own type: the public interface names types of the DOM, and a schema is
-// imported where there is none.
+const declaresItsOwnTypes = (name: string): boolean => name.startsWith("schema/");
 const PUBLIC_INTERFACE_ENTRY_FILES = new Set(
   Object.entries(ENTRIES)
-    .filter(([name]) => !name.startsWith("schema/"))
+    .filter(([name]) => !declaresItsOwnTypes(name))
     .map(([, file]) => resolve(import.meta.dirname, file)),
 );
 
@@ -42,7 +41,7 @@ const topComment = (code: string): string => /^\/\*\*[\s\S]*?\*\//.exec(code)?.[
 const schemaEntryComment: Rolldown.Plugin = {
   name: "schema-entry-comment",
   renderChunk(code, chunk) {
-    if (!chunk.fileName.startsWith("schema/")) return null;
+    if (!declaresItsOwnTypes(chunk.fileName)) return null;
     const source = resolve(import.meta.dirname, "src", chunk.fileName.replace(/\.d\.ts$/, ".ts"));
     return `${topComment(readFileSync(source, "utf8"))}\n${code}`;
   },
