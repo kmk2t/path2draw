@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { cdp, server, userEvent } from "vitest/browser";
 import { drawLine, frames, key, setup } from "../../testing/app-main-mount.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
-import { eventually } from "../../testing/wait.ts";
+import { eventually, laidOut } from "../../testing/wait.ts";
 
 type Mounted = ReturnType<typeof setup>;
 
@@ -44,11 +44,15 @@ async function tap(element: Element) {
     clicked = true;
   };
   element.addEventListener("click", onClick, { once: true });
+  await laidOut();
+  await frames();
   const box = element.getBoundingClientRect();
   const point = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   await cdp().send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
   await cdp().send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await eventually(() => expect(clicked, "the tap became a click").toBe(true));
+  await eventually(() =>
+    expect(clicked, `the tap on ${element.outerHTML.slice(0, 120)} became a click`).toBe(true),
+  );
   await frames();
 }
 
