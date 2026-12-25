@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Marked, Renderer, type Tokens } from "marked";
+import { Marked, Renderer, type Token, type Tokens } from "marked";
 import type { Plugin } from "vite";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
@@ -29,14 +29,15 @@ const escapeHtml = (text: string) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
-const plainText = (html: string) =>
-  html
-    .replace(/<[^>]*>/g, "")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#39;", "'")
-    .replaceAll("&amp;", "&");
+function textOf(tokens: Token[]): string {
+  return tokens
+    .map((token) => {
+      if (token.type === "html") return "";
+      if ("tokens" in token && token.tokens) return textOf(token.tokens);
+      return "text" in token ? String(token.text) : "";
+    })
+    .join("");
+}
 
 /** The ids GitHub gives headings, so that a link to a heading works in both places. */
 export function headingIds() {
@@ -87,7 +88,7 @@ function toHtml(doc: Doc, sources: ReadonlySet<string>): string {
     renderer: {
       heading({ tokens, depth }: Tokens.Heading) {
         const html = this.parser.parseInline(tokens);
-        const id = escapeHtml(idOf(plainText(html)));
+        const id = escapeHtml(idOf(textOf(tokens)));
         return `<h${depth} id="${id}"><a class="anchor" href="#${id}">${html.replace(/<\/?a\b[^>]*>/g, "")}</a></h${depth}>\n`;
       },
       table(token: Tokens.Table) {
@@ -112,17 +113,15 @@ function markdownFiles(folder = ""): string[] {
 function readDoc(source: string): Doc {
   const markdown = readFileSync(join(repo, DOCS, source), "utf8");
   const tokens = new Marked().lexer(markdown);
-  const inline = new Marked();
-  const textOf = (text: string) => plainText(inline.parseInline(text, { async: false }));
   const title = tokens.find((t) => t.type === "heading" && t.depth === 1) as
     | Tokens.Heading
     | undefined;
   const first = tokens.find((t) => t.type === "paragraph") as Tokens.Paragraph | undefined;
-  const summary = textOf(first?.text ?? "");
+  const summary = textOf(first?.tokens ?? []);
   return {
     source,
     page: pageOf(source),
-    title: title ? textOf(title.text) : source.slice(0, -3),
+    title: title ? textOf(title.tokens) : source.slice(0, -3),
     summary: /^.*?\.(?=\s|$)/s.exec(summary)?.[0] ?? summary.replace(/:$/, "."),
     markdown,
   };
