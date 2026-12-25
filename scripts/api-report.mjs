@@ -32,12 +32,13 @@ const name = pkg.name.replace(/^@[^/]+\//, "");
 const targets = [];
 for (const [subpath, entry] of Object.entries(pkg.exports)) {
   const types = typeof entry === "string" ? entry : entry.types;
-  const label = subpath === "." ? name : `${name}-${subpath.slice(2)}`;
+  const label = subpath === "." ? name : `${name}-${subpath.slice(2).replaceAll("/", "-")}`;
   targets.push({
     label,
     types,
     importName: subpath === "." ? pkg.name : `${pkg.name}/${subpath.slice(2)}`,
     page: `${label}.md`,
+    ...(subpath.startsWith("./schema/") && { source: `src/${subpath.slice(2)}.ts` }),
     modelPath: resolve(cacheDir, `${label}.api.json`),
   });
 }

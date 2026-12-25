@@ -1,6 +1,7 @@
 import type { Shape, ShapeImage } from "./types.ts";
 
-const INLINE_RASTER_DATA_URL = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+export const INLINE_RASTER_DATA_URL =
+  /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 export const isImageSrc = (src: unknown): src is string =>
   typeof src === "string" && INLINE_RASTER_DATA_URL.test(src);

@@ -5,6 +5,9 @@ import { join, resolve } from "node:path";
 const root = resolve(import.meta.dirname, "..");
 const docs = join(root, "packages/path2draw/docs");
 const out = join(root, "demo/.doc-code");
+const VALIDATOR_OF_PACKAGE_TESTS = {
+  "ajv/dist/2020.js": [join(root, "packages/path2draw/node_modules/ajv/dist/2020.d.ts")],
+};
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -42,6 +45,7 @@ writeFileSync(
       skipLibCheck: true,
       noEmit: true,
       types: [],
+      paths: VALIDATOR_OF_PACKAGE_TESTS,
     },
     include: ["*.ts"],
   }),

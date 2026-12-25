@@ -12,6 +12,7 @@ The pages below list every function and type the package exports, with its signa
 | [`path2draw/agent`](path2draw-agent.md) | 4 | Tools for an AI agent to read and change a drawing, with `registerDrawingTools`. |
 | [`path2draw/trace`](path2draw-trace.md) | 2 | Turning a picture into shapes, with `traceImage`. |
 | [`path2draw/animate`](path2draw-animate.md) | 3 | Shapes that move. |
+| [`path2draw/schema/drawing/v2`](path2draw-schema-drawing-v2.md) | 1 | The JSON Schema of a saved drawing, to check a drawing without a canvas. |
 
 ## `path2draw`
 
@@ -48,6 +49,10 @@ Types: [`TraceImageOptions`](path2draw-trace.md#traceimageoptions)
 Functions: [`animate`](path2draw-animate.md#animate), [`toAnimatedSVG`](path2draw-animate.md#toanimatedsvg)
 
 Types: [`DrawingPlayer`](path2draw-animate.md#drawingplayer)
+
+## `path2draw/schema/drawing/v2`
+
+Constants: [`drawingSchema`](path2draw-schema-drawing-v2.md#drawingschema)
 
 ## Size
 

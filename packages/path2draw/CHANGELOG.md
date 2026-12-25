@@ -6,6 +6,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: a JSON Schema of saved drawings
+
+- `import { drawingSchema } from "path2draw/schema/drawing/v2"` is a JSON Schema (draft 2020-12) of the drawings with `schema: 2`, to check them without a canvas, on a server too. Saved data and `draw` do not change.
+- [The format of a saved drawing](docs/format.md) says what is in a drawing, which two rules the schema cannot say, and how the number in the path goes up.
+
 ### Changed: Erase everything is now New page, on top of the drawing app
 
 - `path2draw/ui`: the button is beside Redo again, always in view, so it takes one press. It is no longer the last item of the menu of the erasers, and an app with one eraser has no menu for it.
