@@ -697,6 +697,26 @@
       }
     },
     {
+      "includes": ["src/schema/**", "!**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./**", "../**", "path2draw", "path2draw/*", "node:*"],
+                    "message": "a schema is data that stands by itself: it imports nothing, so that a server without a DOM can import it and no other entry carries it"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["src/publicInterface.ts"],
       "linter": {
         "rules": {

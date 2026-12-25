@@ -62,6 +62,10 @@
     "./animate": {
       "types": "./dist/animate.d.ts",
       "default": "./dist/animate.js"
+    },
+    "./schema/drawing/v2": {
+      "types": "./dist/schema/drawing/v2.d.ts",
+      "default": "./dist/schema/drawing/v2.js"
     }
   },
   "files": [
@@ -79,6 +83,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@types/node": "26.6.12",
+    "ajv": "8.20.0",
     "fast-check": "4.11.0",
     "tsdown": "0.23.10",
     "typescript": "7.1.2",

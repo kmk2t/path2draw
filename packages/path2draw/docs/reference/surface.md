@@ -65,6 +65,7 @@ path2draw/room:createRoom function
 path2draw/room:createRoom() returns: Room
 path2draw/room:createRoom(1) param drawing: Drawing
 path2draw/room:createRoom(2) param options: RoomOptions
+path2draw/schema/drawing/v2:drawingSchema variable readonly: Readonly<Record<string, unknown>>
 path2draw/trace:TraceImageOptions interface
 path2draw/trace:TraceImageOptions.colors property?: number
 path2draw/trace:TraceImageOptions.detail property?: number

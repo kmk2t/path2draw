@@ -24,8 +24,9 @@
  * and hit testing. The tests send pen and touch events in desktop browsers, so try your page on
  * the devices you support.
  *
- * The package needs a browser (`Path2D`, `PointerEvent`, `ResizeObserver`, `canvas`); it has no
- * entry for a server. Importing `path2draw` or `path2draw/ui` at module top level does not touch
+ * Drawing needs a browser (`Path2D`, `PointerEvent`, `ResizeObserver`, `canvas`). A server checks
+ * the drawings it receives with the JSON Schema of `path2draw/schema/drawing/v2`, which needs no
+ * DOM. Importing `path2draw` or `path2draw/ui` at module top level does not touch
  * browser globals, so SSR frameworks can import them safely as long as `draw`, `mountDrawingApp`
  * and `openDrawingAppDialog` are only called on the client.
  *
