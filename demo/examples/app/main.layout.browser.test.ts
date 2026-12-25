@@ -536,7 +536,8 @@ describe("mountDrawingApp on a narrow phone", () => {
     for (const [width, rows, animated] of [
       [320, 1, false],
       [390, 1, false],
-      [320, 2, true],
+      [320, 1, true],
+      [344, 1, true],
       [360, 1, true],
       [375, 1, true],
       [390, 1, true],
@@ -553,7 +554,9 @@ describe("mountDrawingApp on a narrow phone", () => {
         expect(new Set(top.map((b) => Math.round(b.getBoundingClientRect().top))).size).toBe(rows);
         for (const button of top) {
           const at = button.getBoundingClientRect();
-          expect(at.width, nameOf(button)).toBeGreaterThanOrEqual(44);
+          expect(at.width, nameOf(button)).toBeGreaterThanOrEqual(
+            animated && width < 354 ? Math.floor((width - 8) / 8) : 44,
+          );
           expect(at.height, nameOf(button)).toBeGreaterThanOrEqual(44);
           expect(inside(at, bounds), nameOf(button)).toBe(true);
           expect(pressable(button), nameOf(button)).toBe(true);

@@ -19,7 +19,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - It is named **New page** ("新しいページ" in Japanese) and has a page with a plus as its icon. The notice after it says "Started a new page" ("新しいページにしました"). The paper keeps its size and background, and the tool and the color stay as they are.
 - The names of the options and labels are the same: `clear`, `confirmClear`, `Labels.clear` and `Labels.cleared`. If you give your own words for them, they are used as before.
 - After a press of it with the keyboard, the focus goes to the app, so that Ctrl or ⌘ + Z brings the drawing back.
-- With `animate`, the bar on top of an app narrower than 440px has less space between its buttons, so that it stays in one row from 360px. In a narrower app the buttons on the right take a second row. Every button keeps its size.
+- With `animate`, the bar on top of an app narrower than 440px has less space between its buttons, so that it stays in one row. In an app narrower than 354px the buttons are also narrower than 44px, only as much as the row needs and never under 24px.
 
 ## [0.0.23] - 2026-12-25
 
