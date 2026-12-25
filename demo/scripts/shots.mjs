@@ -93,8 +93,7 @@ const until = (page, what, test, arg) =>
     throw new Error(`${what} did not happen`, { cause });
   });
 
-/** While a shape is selected, the button of the colors opens Style and not its own panel */
-async function openStyle(page, tap) {
+async function openStyleOfSelectedShape(page, tap) {
   await tap(page.locator(PAINT_BUTTON).first());
   await until(
     page,
@@ -117,7 +116,7 @@ async function openStyle(page, tap) {
   );
 }
 
-async function closeStyle(page, tap) {
+async function closeStyleOfSelectedShape(page, tap) {
   const closesTheSheet = page.locator(".p2d-layers-close:visible");
   await tap((await closesTheSheet.count()) > 0 ? closesTheSheet : page.locator(".p2d-app-toggle"));
   await until(
@@ -129,7 +128,7 @@ async function closeStyle(page, tap) {
 }
 
 async function pickLineColorInStyle(page, tap, color) {
-  await openStyle(page, tap);
+  await openStyleOfSelectedShape(page, tap);
   await tap(page.locator(styleTarget("stroke")));
   await tap(page.locator(`${STYLE_COLOR}:has(input[value="${color}"])`));
   await until(
@@ -138,7 +137,7 @@ async function pickLineColorInStyle(page, tap, color) {
     ([chip, want]) => document.querySelector(`${chip} input:checked`)?.value === want,
     [STYLE_COLOR, color],
   );
-  await closeStyle(page, tap);
+  await closeStyleOfSelectedShape(page, tap);
 }
 
 const WEBP_MAX_BYTES = 1_000_000;
@@ -280,8 +279,8 @@ function handOn(page, input, shot) {
   return {
     pick: (name, value) => pickControl(page, input.tap, name, value),
     pickLineColorInStyle: (color) => pickLineColorInStyle(page, input.tap, color),
-    openStyle: () => openStyle(page, input.tap),
-    closeStyle: () => closeStyle(page, input.tap),
+    openStyleOfSelectedShape: () => openStyleOfSelectedShape(page, input.tap),
+    closeStyleOfSelectedShape: () => closeStyleOfSelectedShape(page, input.tap),
     tap: (selector) => input.tap(page.locator(selector)),
     async press(point) {
       await input.press(point);
@@ -347,13 +346,13 @@ async function fillFrame(page, hand, { topLeft, bottomRight }) {
   const middleOfLeftEdge = [topLeft[0], (topLeft[1] + bottomRight[1]) / 2];
   await hand.pick("tool", "select");
   await hand.press(middleOfLeftEdge);
-  await hand.openStyle();
+  await hand.openStyleOfSelectedShape();
   await hand.tap(styleTarget("fill"));
   await hand.tap(`${STYLE_COLOR_DETAILS} > summary`);
   const hex = page.locator(`${STYLE_COLOR_DETAILS} input[type="text"]`);
   await hex.fill(PALE_BLUE);
   await hex.press("Enter");
-  await hand.closeStyle();
+  await hand.closeStyleOfSelectedShape();
 }
 
 function houseOnPage(house) {
