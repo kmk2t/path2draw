@@ -93,12 +93,14 @@ describe("the app", () => {
         (el) => `${style(el).backgroundColor}|${style(el).color}`,
       );
       expect(tools[0]).not.toBe(tools[1]);
-      const chips = [...root.querySelectorAll(".p2d-palette .p2d-chip-face")];
+      const chips = [...root.querySelectorAll(".p2d-palette .p2d-chip-face:not(.p2d-inspector *)")];
       const swatches = chips.map((el) => style(el, "::before").backgroundImage);
       expect(new Set(swatches).size).toBe(swatches.length);
       expect(style(chips[0] as Element).outlineStyle).toBe("solid");
       expect(style(chips[1] as Element).outlineStyle).toBe("none");
-      const width = root.querySelector(".p2d-widths .p2d-chip-face") as Element;
+      const width = root.querySelector(
+        ".p2d-widths .p2d-chip-face:not(.p2d-inspector *)",
+      ) as Element;
       expect(style(width, "::before").backgroundColor).not.toBe(style(width).backgroundColor);
     });
 
@@ -199,8 +201,8 @@ describe("the app", () => {
           [...root.querySelectorAll<HTMLElement>(selector)].map((e) => e.getBoundingClientRect());
         const tools = part(".p2d-app-tools")!.getBoundingClientRect();
         const app = root.getBoundingClientRect();
-        const colors = boxes(".p2d-palette .p2d-chip-face");
-        const widths = boxes(".p2d-widths .p2d-chip-face");
+        const colors = boxes(".p2d-palette .p2d-chip-face:not(.p2d-inspector *)");
+        const widths = boxes(".p2d-widths .p2d-chip-face:not(.p2d-inspector *)");
         expect(widths).toHaveLength(3);
         for (const box of [...colors, ...widths]) {
           expect(box.bottom).toBeLessThanOrEqual(tools.top);

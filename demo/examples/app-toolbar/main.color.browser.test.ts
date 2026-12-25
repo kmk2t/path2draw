@@ -403,7 +403,7 @@ describe("the details of a color", () => {
     const { more, alpha, format, hex, channels, palette } = details();
     expect(more.tagName).toBe("DETAILS");
     expect(more.open).toBe(false);
-    expect(more.querySelector("summary")?.textContent).toBe("Opacity and values");
+    expect(more.querySelector("summary")?.textContent).toBe("Color details");
     expect(palette.querySelectorAll(MORE)).toHaveLength(1);
     expect(alpha().getAttribute("aria-label")).toBe("Color opacity");
     expect([alpha().min, alpha().max, alpha().step]).toEqual(["0", "100", "1"]);
@@ -639,7 +639,7 @@ describe("the details of a color", () => {
 
   it("names its parts in Japanese", () => {
     const { more, alpha, format, palette } = details({ lang: "ja" });
-    expect(more.querySelector("summary")?.textContent).toBe("不透明度・数値で指定");
+    expect(more.querySelector("summary")?.textContent).toBe("色の詳細");
     expect(alpha().getAttribute("aria-label")).toBe("色の不透明度");
     expect(format().getAttribute("aria-label")).toBe("色の書き方");
     expect(palette.querySelector(".p2d-color-recent")?.getAttribute("aria-label")).toBe(

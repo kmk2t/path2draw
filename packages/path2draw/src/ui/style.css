@@ -544,6 +544,10 @@
     background: color-mix(in srgb, var(--_p2d-accent) 16%, var(--_p2d-surface));
   }
 
+  .p2d-target[hidden] {
+    display: none;
+  }
+
   .p2d-target-swatch {
     position: relative;
     flex: none;
@@ -626,12 +630,6 @@
     font: 600 0.8125rem / 1 var(--_p2d-font);
     font-variant-numeric: tabular-nums;
     text-align: end;
-  }
-
-  .p2d-more-styles {
-    justify-content: start;
-    min-height: var(--_p2d-target);
-    text-align: start;
   }
 
   .p2d-paint-panel > .p2d-palette {

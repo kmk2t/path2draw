@@ -1,7 +1,7 @@
 import { createCaption } from "./buttons.ts";
 import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
-import { bindPopup, hidePopup, type Popup } from "./popup.ts";
+import { bindPopup, hidePopup, isPopupOpen, type Popup } from "./popup.ts";
 import { setSwatch, shownStyle } from "./radios.ts";
 import type { Part } from "./toolbar.ts";
 
@@ -9,6 +9,7 @@ let paints = 0;
 
 export interface PaintButton extends Part, Popup {
   readonly panel: HTMLElement;
+  replacePanelWhileSelected(open: (from: HTMLElement) => void): void;
 }
 
 /**
@@ -52,39 +53,35 @@ export function mountPaintButton(container: HTMLElement, editor: Editor): PaintB
     bar.style.setProperty("--p2d-line", String(width ?? 0));
   });
 
+  let stopOpening = () => {};
+  const replacePanelWhileSelected = (open: (from: HTMLElement) => void) => {
+    const hasSelection = () => editor.drawing.selection.ids.length > 0;
+    button.addEventListener(
+      "click",
+      (event) => {
+        if (!hasSelection()) return;
+        // Also keeps `commandfor` of the button from opening the panel
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        open(button);
+      },
+      { capture: true },
+    );
+    stopOpening = editor.watch(() => {
+      if (hasSelection() && isPopupOpen(panel)) hidePopup(panel);
+    });
+  };
+
   return {
     element: button,
     panel,
     ...popup,
+    replacePanelWhileSelected,
     destroy() {
+      stopOpening();
       stop();
       button.remove();
       panel.remove();
-    },
-  };
-}
-
-export function mountMoreStyles(
-  { panel, opener }: PaintButton,
-  editor: Editor,
-  open: (from: HTMLElement) => void,
-): Part {
-  const element = el("button", "p2d-button p2d-more-styles", editor.labels.moreStyles);
-  element.type = "button";
-  element.addEventListener("click", () => {
-    hidePopup(panel);
-    open(opener());
-  });
-  const stop = editor.watch(() => {
-    element.disabled = editor.disabled;
-    if (editor.drawing.selection.ids.length === 0) element.remove();
-    else if (!element.isConnected) panel.append(element);
-  });
-  return {
-    element,
-    destroy() {
-      stop();
-      element.remove();
     },
   };
 }

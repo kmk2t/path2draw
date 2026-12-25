@@ -224,11 +224,11 @@ describe("the bar is beside the selected shapes", () => {
 
 describe("Color in the bar", () => {
   const ELLIPSE = "M150 300a60 60 0 1 0 120 0a60 60 0 1 0 -120 0Z";
-  const pick = async ({ panel, inBar }: Mounted, who: Who) => {
+  const pick = async ({ root, side, inBar }: Mounted, who: Who) => {
     if (who === "mouse") await userEvent.click(inBar("Color"));
     else inBar("Color").click();
-    await eventually(() => expect(panel.matches(":popover-open")).toBe(true));
-    panel.querySelector<HTMLInputElement>(`input[value="${ORANGE}"]`)!.click();
+    await eventually(() => expect(side().checkVisibility()).toBe(true));
+    root.querySelector<HTMLInputElement>(`.p2d-inspector input[value="${ORANGE}"]`)!.click();
   };
 
   it.each([
@@ -238,7 +238,7 @@ describe("Color in the bar", () => {
     ["touch", "line", LINE],
   ] as const)("with a %s, changes the %s in four presses", async (who, part, style) => {
     const mounted = await mount(390, 780);
-    const { app, drawing, tap, panel } = mounted;
+    const { app, drawing, tap, root, panel } = mounted;
     drawing.update([{ id: "a", d: ELLIPSE, style }]);
     app.tool = "pen";
     mounted.root.querySelector<HTMLInputElement>('.p2d-toolbar input[value="select"]')!.click();
@@ -250,8 +250,11 @@ describe("Color in the bar", () => {
     expect(part === "fill" ? now?.strokeStyle : now?.fillStyle).toBe(
       part === "fill" ? LINE.strokeStyle : undefined,
     );
+    expect(panel.matches(":popover-open")).toBe(false);
     expect(
-      panel.querySelector('.p2d-target[aria-checked="true"]')?.getAttribute("data-target"),
+      root
+        .querySelector('.p2d-inspector .p2d-target[aria-checked="true"]')
+        ?.getAttribute("data-target"),
     ).toBe(part === "fill" ? "fill" : "stroke");
     drawing.undo();
     expect(drawing.shapes[0]?.style).toEqual(style);
@@ -271,45 +274,8 @@ describe("Color in the bar", () => {
       expect(fills()).toEqual([ORANGE, ORANGE]);
       drawing.undo();
       expect(fills()).toEqual([FILLED.fillStyle, FILLED.fillStyle]);
-      pressKey(mounted.panel, "Escape");
+      pressKey(mounted.side(), "Escape");
       expect(document.activeElement).toBe(mounted.inBar("Color"));
-    }
-  });
-
-  it("stays where it is while the width changes, and is beside the shape after that", async () => {
-    const mounted = await mount(1280, 800);
-    const { drawing, bar, inBar, panel } = mounted;
-    drawing.update([{ id: "a", d: "M300 300H360V360H300Z", style: LINE }]);
-    drawing.select(["a"]);
-    inBar("Color").click();
-    await eventually(() => expect(inBar("Color").getAttribute("aria-expanded")).toBe("true"));
-    const { top } = bar.getBoundingClientRect();
-    const width = panel.querySelector<HTMLInputElement>(".p2d-width-range") as HTMLInputElement;
-    width.value = "40";
-    width.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(drawing.shapes[0]?.style?.lineWidth).toBe(40);
-    await frames();
-    expect(bar.getBoundingClientRect().top).toBe(top);
-    panel.hidePopover();
-    await eventually(() => expect(bar.getBoundingClientRect().top).toBeCloseTo(top - 18, 0));
-  });
-
-  it("opens one panel from both buttons, each next to its own", async () => {
-    const { root, drawing, inBar, panel } = await mount(1280, 800);
-    drawing.update([{ id: "a", d: "M300 300H360V360H300Z", style: LINE }]);
-    drawing.select(["a"]);
-    const other = root.querySelector<HTMLButtonElement>(".p2d-paint-button") as HTMLButtonElement;
-    for (const button of [other, inBar("Color"), other]) {
-      button.click();
-      await eventually(() => expect(button.getAttribute("aria-expanded")).toBe("true"));
-      const [at, from] = [panel.getBoundingClientRect(), button.getBoundingClientRect()];
-      expect(Math.min(Math.abs(from.top - at.bottom), Math.abs(at.top - from.bottom))).toBeLessThan(
-        8,
-      );
-      expect(root.querySelectorAll('[aria-haspopup="dialog"][aria-expanded="true"]')).toHaveLength(
-        1,
-      );
-      expect(overlap(at, from)).toBe(false);
     }
   });
 
@@ -497,51 +463,31 @@ describe("Points and Edit text in the bar", () => {
   });
 });
 
-describe("Opacity, dashes and more", () => {
-  const more = ({ panel }: Mounted) => panel.querySelector<HTMLButtonElement>(".p2d-more-styles");
-  const open = async (width: number, height: number, options?: DrawingAppOptions) => {
-    const mounted = await mount(width, height, options);
-    mounted.drawing.update([{ id: "a", d: "M100 200H160V260H100Z", style: FILLED }]);
-    expect(more(mounted)).toBeNull();
-    mounted.drawing.select(["a"]);
-    return mounted;
-  };
-
+describe("Style from the bar", () => {
   it.each([
-    ["the settings sheet of a phone", 390, 780, ".p2d-inspector input"],
-    ["the list on a wide screen", 1280, 800, ".p2d-inspector"],
-  ] as const)(
-    "opens %s at the details, and Escape goes back",
-    async (_, width, height, focused) => {
-      const mounted = await open(width, height);
-      const { root, side, inBar, panel } = mounted;
-      inBar("Color").click();
-      await eventually(() => expect(panel.matches(":popover-open")).toBe(true));
-      more(mounted)!.click();
-      expect(panel.matches(":popover-open")).toBe(false);
-      expect(side().checkVisibility()).toBe(true);
-      const details = root.querySelector<HTMLElement>(focused) as HTMLElement;
-      expect(document.activeElement).toBe(details);
-      pressKey(details, "Escape");
-      expect(side().checkVisibility()).toBe(false);
-      expect(mounted.drawing.selection.ids).toEqual(["a"]);
-      expect(document.activeElement).toBe(inBar("Color"));
-    },
-  );
-
-  it.each([{ layers: false }, { inspector: false }] as const)(
-    "is not there with %o",
-    async (options) => {
-      expect(more(await open(1280, 800, options))).toBeNull();
-    },
-  );
+    ["the settings sheet of a phone", 390, 780],
+    ["the list on a wide screen", 1280, 800],
+  ] as const)("opens %s, and Escape goes back", async (_, width, height) => {
+    const mounted = await mount(width, height);
+    const { drawing, side, inBar } = mounted;
+    drawing.update([{ id: "a", d: "M100 200H160V260H100Z", style: FILLED }]);
+    drawing.select(["a"]);
+    inBar("Color").click();
+    expect(side().checkVisibility()).toBe(true);
+    const focused = document.activeElement as HTMLElement;
+    expect(focused.closest(".p2d-inspector")).not.toBeNull();
+    pressKey(focused, "Escape");
+    expect(side().checkVisibility()).toBe(false);
+    expect(drawing.selection.ids).toEqual(["a"]);
+    expect(document.activeElement).toBe(inBar("Color"));
+  });
 });
 
-it("axe-core finds no violation in the panel of the bar", async () => {
-  const { root, drawing, inBar, panel } = await mount(390, 780);
+it("axe-core finds no violation in Style opened from the bar", async () => {
+  const { root, drawing, inBar, side } = await mount(390, 780);
   drawing.update([{ id: "a", d: "M100 200H160V260H100Z", style: FILLED }]);
   drawing.select(["a"]);
   inBar("Color").click();
-  await eventually(() => expect(panel.matches(":popover-open")).toBe(true));
+  await eventually(() => expect(side().checkVisibility()).toBe(true));
   expect(await axeViolations(root)).toEqual([]);
 });

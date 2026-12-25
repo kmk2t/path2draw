@@ -9,6 +9,7 @@ export interface SettingsTabs {
   show(tab: SettingsTab | undefined): void;
   focusTab(): void;
   focusFirstField(): void;
+  focusColor(): boolean;
   sync(disabled: boolean): void;
 }
 
@@ -99,6 +100,7 @@ export function makeSettingsTabs(
     title: inspector.title,
     show,
     focusTab,
+    focusColor: inspector.focusColor,
     focusFirstField() {
       const fields = panel.querySelectorAll<HTMLElement>("input:enabled, select:enabled");
       const first = [...fields].find(isShown);

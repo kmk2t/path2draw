@@ -50,7 +50,11 @@ describe("the options of mountDrawingApp", () => {
         color: "#e03131",
         lineWidth: 9,
       });
-      for (const selector of [".p2d-palette", ".p2d-widths", ".p2d-app-paint"]) {
+      for (const selector of [
+        ".p2d-palette:not(.p2d-inspector *)",
+        ".p2d-widths:not(.p2d-inspector *)",
+        ".p2d-app-paint",
+      ]) {
         expect(part(selector), selector).toBeNull();
       }
       drawLine(canvas);
@@ -60,20 +64,22 @@ describe("the options of mountDrawingApp", () => {
 
     it("colors: false keeps the widths, and lineWidths: false keeps the colors", () => {
       const noColors = setup({ colors: false });
-      expect(noColors.part(".p2d-palette")).toBeNull();
+      expect(noColors.part(".p2d-palette:not(.p2d-inspector *)")).toBeNull();
       expect(noColors.part(".p2d-app-paint .p2d-widths")).not.toBeNull();
       const noWidths = setup({ lineWidths: false });
-      expect(noWidths.part(".p2d-widths")).toBeNull();
+      expect(noWidths.part(".p2d-widths:not(.p2d-inspector *)")).toBeNull();
       expect(noWidths.part(".p2d-app-paint .p2d-palette")).not.toBeNull();
     });
 
     it("customColor: false leaves out the color input, which is after the colors by default", () => {
       const byDefault = setup();
-      const last = byDefault.part(".p2d-palette")?.lastElementChild;
+      const last = byDefault.part(".p2d-palette:not(.p2d-inspector *)")?.lastElementChild;
       expect(last?.querySelector("input[type=color]")?.getAttribute("aria-label")).toBe(
         "Another color",
       );
-      expect(setup({ customColor: false }).part(".p2d-palette input[type=color]")).toBeNull();
+      expect(
+        setup({ customColor: false }).part(".p2d-palette:not(.p2d-inspector *) input[type=color]"),
+      ).toBeNull();
       expect(setup({ colors: false }).part(".p2d-app-paint input[type=color]")).toBeNull();
     });
 
@@ -95,8 +101,8 @@ describe("the options of mountDrawingApp", () => {
           lineWidth: 3,
         });
         app.drawing.select([shape]);
-        expect(root.querySelectorAll(`.p2d-palette ${MORE}`)).toHaveLength(1);
-        expect(root.querySelectorAll(`.p2d-inspector ${MORE}`)).toHaveLength(3);
+        expect(root.querySelectorAll(`.p2d-app-paint ${MORE}`)).toHaveLength(1);
+        expect(root.querySelectorAll(`.p2d-inspector ${MORE}`)).toHaveLength(2);
       });
 
       it("customColor: false leaves out the details and the recent colors, in the palette and in the details of the shape", () => {
@@ -109,7 +115,7 @@ describe("the options of mountDrawingApp", () => {
         app.drawing.select([shape]);
         expect(root.querySelector(MORE)).toBeNull();
         expect(root.querySelector(".p2d-color-recent")).toBeNull();
-        expect(root.querySelectorAll(".p2d-inspector .p2d-color-field")).toHaveLength(3);
+        expect(root.querySelectorAll(".p2d-inspector .p2d-color-field")).toHaveLength(1);
       });
 
       it("share the recent colors: one picked in the palette is there in the details of the shape, and the other way round", () => {
@@ -126,15 +132,15 @@ describe("the options of mountDrawingApp", () => {
           );
         expect(chips(".p2d-inspector")).toEqual([]);
 
-        change(inside(root, `.p2d-palette ${MORE} input[type="text"]`), "#0ca678");
+        change(inside(root, `.p2d-app-paint ${MORE} input[type="text"]`), "#0ca678");
         expect(app.drawing.getByIds([shape])[0]?.style.strokeStyle).toBe("#0ca678");
-        expect(chips(".p2d-palette")).toEqual(["#0ca678"]);
-        expect(chips(".p2d-inspector")).toEqual(["#0ca678", "#0ca678", "#0ca678"]);
+        expect(chips(".p2d-app-paint")).toEqual(["#0ca678"]);
+        expect(chips(".p2d-inspector")).toEqual(["#0ca678", "#0ca678"]);
 
-        const fillMore = root.querySelectorAll<HTMLElement>(`.p2d-inspector ${MORE}`)[1]!;
+        const fillMore = root.querySelectorAll<HTMLElement>(`.p2d-inspector ${MORE}`)[0]!;
         change(fillMore.querySelector<HTMLInputElement>('input[type="text"]')!, "#f783ac");
         expect(app.drawing.getByIds([shape])[0]?.style.fillStyle).toBe("#f783ac");
-        expect(chips(".p2d-palette")).toEqual(["#f783ac", "#0ca678"]);
+        expect(chips(".p2d-app-paint")).toEqual(["#f783ac", "#0ca678"]);
         fillMore.querySelectorAll<HTMLButtonElement>(".p2d-color-chip")[1]!.click();
         expect(app.drawing.getByIds([shape])[0]?.style.fillStyle).toBe("#0ca678");
         app.drawing.undo();
@@ -149,17 +155,17 @@ describe("the options of mountDrawingApp", () => {
           lineWidth: 3,
         });
         app.drawing.select([shape]);
-        const [line, fill] = [...root.querySelectorAll<HTMLElement>(`.p2d-inspector ${MORE}`)];
-        const alpha = (more: HTMLElement) =>
-          more.querySelector<HTMLInputElement>('input[type="range"]')!;
+        const more = inside(root, `.p2d-inspector ${MORE}`);
+        const alpha = inside(more, 'input[type="range"]');
         for (const value of ["10", "20", "30"]) {
-          alpha(fill!).value = value;
-          alpha(fill!).dispatchEvent(new Event("input", { bubbles: true }));
+          alpha.value = value;
+          alpha.dispatchEvent(new Event("input", { bubbles: true }));
         }
         expect(app.drawing.getByIds([shape])[0]?.style.fillStyle).toBe("#ffd43b");
-        alpha(fill!).dispatchEvent(new Event("change", { bubbles: true }));
+        alpha.dispatchEvent(new Event("change", { bubbles: true }));
         expect(app.drawing.getByIds([shape])[0]?.style.fillStyle).toBe("rgba(255, 212, 59, 0.3)");
-        change(alpha(line!), "50");
+        inside(root, '.p2d-inspector .p2d-target[data-target="stroke"]').click();
+        change(alpha, "50");
         expect(app.drawing.getByIds([shape])[0]?.style.strokeStyle).toBe("rgba(224, 49, 49, 0.5)");
         const svg = app.drawing.toSVG();
         expect(svg).toContain("rgba(255, 212, 59, 0.3)");
@@ -186,7 +192,7 @@ describe("the options of mountDrawingApp", () => {
           for (const more of root.querySelectorAll<HTMLDetailsElement>(MORE)) more.open = true;
           const button = root.querySelector<HTMLButtonElement>(".p2d-paint-button")!;
           button.click();
-          change(inside(root, `.p2d-palette ${MORE} input[type="text"]`), "#0ca678");
+          change(inside(root, `.p2d-app-paint ${MORE} input[type="text"]`), "#0ca678");
           expect(await axeViolations(container)).toEqual([]);
         }
       });
@@ -203,7 +209,7 @@ describe("the options of mountDrawingApp", () => {
         await frames();
         const panel = part(".p2d-paint-panel")!;
         for (const more of panel.querySelectorAll<HTMLDetailsElement>(MORE)) more.open = true;
-        change(inside(root, `.p2d-palette ${MORE} input[type="text"]`), "#0ca678");
+        change(inside(root, `.p2d-app-paint ${MORE} input[type="text"]`), "#0ca678");
         const select = panel.querySelector<HTMLSelectElement>(`${MORE} select`)!;
         select.value = "rgb";
         select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -253,7 +259,9 @@ describe("the options of mountDrawingApp", () => {
 
     it("the color input gives the next line any color", () => {
       const { app, canvas, part } = setup();
-      const input = part(".p2d-palette input[type=color]") as HTMLInputElement;
+      const input = part(
+        ".p2d-palette:not(.p2d-inspector *) input[type=color]",
+      ) as HTMLInputElement;
       input.value = "#0ca678";
       input.dispatchEvent(new Event("input", { bubbles: true }));
       drawLine(canvas);

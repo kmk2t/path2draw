@@ -23,6 +23,7 @@ export interface SelectionBarOptions {
   uncoveredCanvas(): Edges;
   notice?: HTMLElement | undefined;
   colors?: { readonly paint: PaintButton; readonly palette: Palette } | undefined;
+  openStyle?: ((opener: HTMLElement) => void) | undefined;
   convert?: { readonly isOpen: boolean; open(opener: HTMLElement): void } | undefined;
   openEffects?: ((opener: HTMLElement) => void) | undefined;
   openMotion?: ((opener: HTMLElement) => void) | undefined;
@@ -56,7 +57,7 @@ export function mountSelectionBar(
       text: labels.ungroup,
     },
   };
-  const { colors, convert, notice, openEffects, openMotion } = options;
+  const { colors, openStyle, convert, notice, openEffects, openMotion } = options;
   const shownColor = (): { target: "stroke" | "fill"; color: string | undefined } => {
     const { fillStyle, strokeStyle } = coloredShape(editor)?.style ?? {};
     return fillStyle === undefined
@@ -74,7 +75,12 @@ export function mountSelectionBar(
               name: labels.colors,
               disabled: () => false,
               hidden: () => !coloredShape(editor),
-              click: () => colors.palette.setTarget(shownColor().target),
+              click: (button: HTMLButtonElement) => {
+                if (openStyle) {
+                  focusAlsoInSafari(button);
+                  openStyle(button);
+                } else colors.palette.setTarget(shownColor().target);
+              },
             },
           ]
         : []),
@@ -209,8 +215,10 @@ export function mountSelectionBar(
   const colorButton = colors && element.querySelector("button");
   if (colorButton) {
     colorButton.prepend(dot);
-    colorButton.setAttribute("aria-haspopup", "dialog");
-    colors.paint.addTrigger(colorButton);
+    if (!openStyle) {
+      colorButton.setAttribute("aria-haspopup", "dialog");
+      colors.paint.addTrigger(colorButton);
+    }
   }
 
   const sizeButton = element.querySelector<HTMLButtonElement>(
