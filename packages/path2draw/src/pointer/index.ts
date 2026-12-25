@@ -39,4 +39,4 @@ export {
   trackPointer,
   type View,
 } from "./track.ts";
-export { type ZoomGestures, type ZoomGesturesOptions, zoomGestures } from "./zoom.ts";
+export { type ZoomGestures, type ZoomGesturesOptions, zoomGestures } from "./zoom-gestures.ts";

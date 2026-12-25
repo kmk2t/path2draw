@@ -250,6 +250,12 @@
                       "../pointer/**",
                       "!../pointer/internals.ts",
                       "!../pointer/select.ts",
+                      "!../pointer/late-tool.ts",
+                      "!../pointer/part-eraser.ts",
+                      "!../pointer/point-editing.ts",
+                      "!../pointer/two-finger-resize.ts",
+                      "!../pointer/whole-eraser.ts",
+                      "!../pointer/zoom.ts",
                       "../room/**",
                       "../room.ts",
                       "../agent/**",
@@ -262,7 +268,7 @@
                       "path2draw/*",
                       "node:*"
                     ],
-                    "message": "path2draw/ui uses only the main entry of path2draw (../index.ts), the public interface (../publicInterface.ts), the internals of a drawing that no entry exports (../pointer/internals.ts) and the select tool of the app (../pointer/select.ts, apart from the internals so that the other entries do not carry it), and no Node module"
+                    "message": "path2draw/ui uses only the main entry of path2draw (../index.ts), the public interface (../publicInterface.ts), the internals of a drawing that no entry exports (../pointer/internals.ts) and what only the app uses of the tools (../pointer/select.ts, late-tool.ts, point-editing.ts, the two erasers one by one, and zoom.ts and two-finger-resize.ts, apart from the internals so that the other entries do not carry them), and no Node module"
                   }
                 ]
               }

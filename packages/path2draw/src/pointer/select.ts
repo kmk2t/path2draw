@@ -2,6 +2,7 @@ import type { Shape, ShapeId } from "../core/types.ts";
 import { editTool, handlesOf } from "./edit.ts";
 import { RESIZES_WITH_TWO_FINGERS, selectedIn } from "./frame.ts";
 import { dragged, moveTool } from "./move.ts";
+import { pointEditingOf } from "./point-editing.ts";
 import { openWordsOf, type TextField } from "./text-field.ts";
 import {
   defineTool,
@@ -13,21 +14,6 @@ import {
   toolFunction,
 } from "./tool.ts";
 import { type Drag, isSecondPress, type PointerSample } from "./track.ts";
-
-export interface PointEditing {
-  readonly on: boolean;
-  readonly enterShows: "points" | "words" | undefined;
-  enter(words?: boolean): boolean;
-  leave(): boolean;
-  settle(): void;
-  connect(env: () => ToolEnvBetweenPresses | undefined, changed: () => void): void;
-}
-
-const editingOf = new WeakMap<Tool, PointEditing>();
-
-export const addingPartOf = (tool: Tool): Pick<ToolParts, "adding"> => toolFunction(tool);
-
-export const pointEditingOf = (tool: Tool): PointEditing | undefined => editingOf.get(tool);
 
 const unitsOf = (env: ToolEnvBetweenPresses): number => env.unitsPerPixel?.() ?? 1;
 
@@ -193,7 +179,7 @@ export function selectTool(options: {
     },
   });
   let asked: { readonly shape: Shape; readonly hasPoints: boolean } | undefined;
-  editingOf.set(tool, {
+  pointEditingOf.set(tool, {
     get on() {
       return !!editing;
     },

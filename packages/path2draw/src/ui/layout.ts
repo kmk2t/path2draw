@@ -1,3 +1,5 @@
+import { el } from "./el.ts";
+
 export type Slot =
   | "history"
   | "zoom"
@@ -62,15 +64,13 @@ const slotsOf = (box: Box): Slot[] => [...(box.holds ?? []), ...(box.boxes ?? []
 export function layOut(root: HTMLElement, name: LayoutName, on: (slot: Slot) => boolean): LaidOut {
   const layout: Layout = LAYOUTS[name];
   root.dataset.p2dLayout = name;
-  const frame = document.createElement("div");
-  frame.className = "p2d-app-frame";
+  const frame = el("div", "p2d-app-frame");
   root.append(frame);
   const boxOf = new Map<Slot, HTMLElement>();
   const add = (boxes: readonly Box[], parent: HTMLElement) => {
     for (const box of boxes) {
       if (!slotsOf(box).some(on)) continue;
-      const element = document.createElement("div");
-      element.className = box.className;
+      const element = el("div", box.className);
       parent.append(element);
       for (const slot of box.holds ?? []) if (on(slot)) boxOf.set(slot, element);
       add(box.boxes ?? [], element);

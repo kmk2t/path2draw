@@ -2,9 +2,7 @@ import type { Drawing } from "../index.ts";
 import { insetStart } from "../pointer/internals.ts";
 import { BESIDE_A_BAR_CSS_PX, clearRoom, type Edges } from "./clear-room.ts";
 
-const FADES_THIS_NEAR_CSS_PX = 16;
-const LAYERS_BESIDE = ".p2d-app-side:not([aria-modal])";
-const CLUSTERS = `.p2d-history, .p2d-zoom, .p2d-app-files, .p2d-app-controls, ${LAYERS_BESIDE}`;
+export const LAYERS_BESIDE = ".p2d-app-side:not([aria-modal])";
 
 export interface Floating {
   room(): Edges;
@@ -16,7 +14,6 @@ export interface Floating {
 export function floatOver(
   root: HTMLElement,
   stage: HTMLElement,
-  canvas: HTMLCanvasElement,
   drawing: Drawing,
   onRoom: () => void,
 ): Floating {
@@ -45,41 +42,6 @@ export function floatOver(
     onRoom();
   };
 
-  const pressing = new Map<number, PointerEvent>();
-  const fade = () => {
-    const points = [...pressing.values()];
-    for (const cluster of root.querySelectorAll(CLUSTERS)) {
-      const { left, top, right, bottom } = cluster.getBoundingClientRect();
-      const near = points.some(
-        ({ clientX: x, clientY: y }) =>
-          x > left - FADES_THIS_NEAR_CSS_PX &&
-          x < right + FADES_THIS_NEAR_CSS_PX &&
-          y > top - FADES_THIS_NEAR_CSS_PX &&
-          y < bottom + FADES_THIS_NEAR_CSS_PX,
-      );
-      cluster.toggleAttribute("data-p2d-under", near);
-    }
-  };
-  const press = (event: PointerEvent) => {
-    pressing.set(event.pointerId, event);
-    fade();
-  };
-  const release = (event: PointerEvent) => {
-    if (pressing.delete(event.pointerId)) fade();
-  };
-  const move = (event: PointerEvent) => {
-    if (!pressing.has(event.pointerId)) return;
-    const releasedOutOfSight = event.buttons === 0;
-    if (releasedOutOfSight) release(event);
-    else press(event);
-  };
-  const events = new AbortController();
-  const { signal } = events;
-  canvas.addEventListener("pointerdown", press, { signal });
-  window.addEventListener("pointermove", move, { signal });
-  window.addEventListener("pointerup", release, { signal });
-  window.addEventListener("pointercancel", release, { signal });
-
   let observer: ResizeObserver | undefined;
   return {
     room,
@@ -94,7 +56,6 @@ export function floatOver(
     },
     destroy() {
       observer?.disconnect();
-      events.abort();
     },
   };
 }

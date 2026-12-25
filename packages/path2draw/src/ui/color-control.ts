@@ -1,3 +1,4 @@
+import { activeElementOf } from "./active-element.ts";
 import {
   type ColorFormat,
   formatColor,
@@ -9,8 +10,8 @@ import {
   toHex,
 } from "./color.ts";
 import type { Editor } from "./editor.ts";
+import { el } from "./el.ts";
 import type { Labels } from "./labels.ts";
-import { activeElementOf } from "./popup.ts";
 
 export interface ColorControlOptions {
   readonly id: string;
@@ -36,17 +37,6 @@ export interface ColorControl {
   setError(message: string | null): void;
   destroy(): void;
 }
-
-export const el = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string,
-): HTMLElementTagNameMap[K] => {
-  const e = document.createElement(tag);
-  if (className) e.className = className;
-  if (text !== undefined) e.textContent = text;
-  return e;
-};
 
 export function errorLine(input: HTMLElement, id: string) {
   const line = el("p", "p2d-inspector-error");

@@ -1,7 +1,7 @@
 import { frozenShapes } from "../pointer/internals.ts";
+import { activeElementOf } from "./active-element.ts";
 import { type ButtonSpec, mountButtons, shortcutHint } from "./buttons.ts";
-import { type Editor, stepHistory } from "./editor.ts";
-import { activeElementOf } from "./popup.ts";
+import { type StartedEditor, stepHistory } from "./started-editor.ts";
 import { createSvgIcon } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 
@@ -31,7 +31,7 @@ function keepTheKeysOfTheApp(disabledButton: HTMLElement): void {
 }
 
 function clearCommand(
-  editor: Editor,
+  editor: StartedEditor,
   { confirmClear, onClear }: Pick<HistoryOptions, "confirmClear" | "onClear">,
 ): ButtonSpec & { destroy(): void } {
   const { drawing, labels } = editor;
@@ -66,7 +66,7 @@ function clearCommand(
  */
 export function mountHistory(
   container: HTMLElement,
-  editor: Editor,
+  editor: StartedEditor,
   options: HistoryOptions = {},
 ): Part {
   const { undo = true, clear = true } = options;

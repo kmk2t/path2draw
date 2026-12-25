@@ -1,7 +1,7 @@
 import type { ShapeData, ShapeText } from "../index.ts";
 import { textBox, textSizings, toolEnvOf } from "../pointer/internals.ts";
-import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
+import { el } from "./el.ts";
 import { bindPopup, hidePopup, isPopupOpen } from "./popup.ts";
 import { createSizeStepper, nextSize } from "./text-size.ts";
 import type { Part } from "./toolbar.ts";

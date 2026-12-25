@@ -1,3 +1,5 @@
+import { activeElementOf } from "./active-element.ts";
+
 const canPopover = () =>
   typeof HTMLElement !== "undefined" &&
   "popover" in HTMLElement.prototype &&
@@ -7,11 +9,6 @@ const canAnchor = () => typeof CSS !== "undefined" && CSS.supports("position-are
 
 const fallbackClosers = new WeakMap<HTMLElement, () => void>();
 let activeFallbackClose: (() => void) | undefined;
-
-export function activeElementOf(node: Node): Element | null {
-  const root = node.getRootNode();
-  return "activeElement" in root ? (root as Document | ShadowRoot).activeElement : null;
-}
 
 export function hidePopup(panel: HTMLElement): void {
   if (canPopover()) {

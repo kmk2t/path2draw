@@ -255,10 +255,14 @@ export function renderEntry(entry, model, links, examples = new Map()) {
   return `${out.filter(Boolean).join("\n\n")}\n`;
 }
 
-export const SIZE_PARTS = ["size-pages", "size-tools", "size-app-added"];
+export const SIZE_PARTS = ["size-pages", "size-tools", "size-app-added", "size-app-added-in-all"];
 
 const SIZE_INTRO =
   "`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB (150 kB for a page of `path2draw/ui`); it warns over 34 kB (37 kB for the pages with five and with all seven tools, 90 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent` or `path2draw/animate`, 50 kB for a page of `path2draw/trace`).";
+const SIZE_LATER =
+  "The app of `path2draw/ui` shows itself and draws with the pen from what it loads at the start. The rest (the other tools, the colors, the list of shapes, Style, the bar beside a selection) is a file of its own, which the app loads with `import()` when the page has nothing else to do. What is pressed before that happens when the file is there: a shape drawn with a tool that is still loading is kept. When the file cannot be loaded, a notice under the canvas says so, what is there goes on working, and the next press tries again.";
+const SIZE_ONE_FILE =
+  "A bundler that splits code keeps these files apart. When your build puts everything into one file, turn code splitting off (`build.rolldownOptions.output.codeSplitting: false` in Vite 8), so that they are in it.";
 const SIZE_TOOLS =
   "Each tool is a function of its own, so a page carries only the tools it imports. A tool with an option that picks what it does carries all of it: `eraserTool` has the part eraser whether `part` is used or not, and `shapeTool` has its three shapes.";
 
@@ -298,9 +302,11 @@ export function renderIndex(entries, links, sizes = {}) {
     "## Size",
     SIZE_INTRO,
     mark("size-pages", sizes["size-pages"] ?? ""),
+    SIZE_LATER,
+    SIZE_ONE_FILE,
     SIZE_TOOLS,
     mark("size-tools", sizes["size-tools"] ?? ""),
-    `The app of \`path2draw/ui\` adds ${mark("size-app-added", sizes["size-app-added"] ?? "")} of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.`,
+    `The app of \`path2draw/ui\` adds ${mark("size-app-added", sizes["size-app-added"] ?? "")} of gzip at the start, CSS included, to a page with all seven tools, and ${mark("size-app-added-in-all", sizes["size-app-added-in-all"] ?? "")} with all that it loads later. It picks its tools by name, so every tool is always in it.`,
   );
   return `${out.join("\n\n")}\n`;
 }
