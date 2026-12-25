@@ -1,7 +1,15 @@
-import { penTool, type Tool } from "../index.ts";
-import { lateTool } from "../pointer/late-tool.ts";
+import {
+  editTool,
+  eraserTool,
+  moveTool,
+  penTool,
+  polylineTool,
+  shapeTool,
+  type Tool,
+  textTool,
+} from "../index.ts";
+import { selectTool } from "../pointer/select.ts";
 import type { AppTool, Labels, ToolName } from "../publicInterface.ts";
-import { type Rest, rest } from "./later.ts";
 import { createSvgIcon, type IconSpec } from "./svg.ts";
 
 export type { AppTool, ToolName };
@@ -15,7 +23,7 @@ export interface ToolContext {
   /** How far from the pointer a shape is hit: 16 for a finger, 8 for a mouse or a pen. */
   readonly reach: (event: PointerEvent) => number;
   /** The words of the app, for the names a tool gives its own fields. Left out, a tool uses its English default. */
-  readonly labels?: Pick<Labels, "text">;
+  readonly labels?: Labels;
 }
 
 /**
@@ -47,117 +55,222 @@ export interface ToolDef {
   make(context: ToolContext): Tool;
 }
 
-const late =
-  (make: (code: Rest, context: ToolContext) => Tool): ToolDef["make"] =>
-  (context) =>
-    lateTool(rest, (code) => make(code, context));
+const svg =
+  (d: string): (() => SVGSVGElement) =>
+  () =>
+    createSvgIcon(d);
 
-const define = (
-  id: ToolName,
-  icon: string,
-  key: string,
-  make: ToolDef["make"],
-  group?: string,
-): ToolDef => ({
-  id,
-  paints: group === undefined || group === "shapes",
-  selects: group === "selection",
-  icon: () => createSvgIcon(icon),
-  label: id,
-  key,
-  ...(group && { group }),
-  make,
-});
+/**
+ * The pen: a freehand line of the editor's color and width.
+ */
+export function pen(options: Partial<ToolDef> = {}): ToolDef {
+  return {
+    id: "pen",
+    paints: true,
+    selects: false,
+    icon: svg("m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"),
+    label: "pen",
+    key: "p",
+    make: () => penTool(),
+    ...options,
+  };
+}
 
-const makeSelectTool = late((code, context) => code.selectToolOfTheApp(context));
+/**
+ * The line: a line of straight pieces. The first release draws a line from the press, and each
+ * release after it adds a point to the end of the same line. A double press, Enter, Escape or a
+ * release at the first point ends it.
+ */
+export function line(options: Partial<ToolDef> = {}): ToolDef {
+  return {
+    id: "line",
+    paints: true,
+    selects: false,
+    icon: svg("M5 19 19 5"),
+    label: "line",
+    key: "l",
+    make: () => polylineTool(),
+    ...options,
+  };
+}
 
-const DEFAULT_TOOLS: Readonly<Record<ToolName, ToolDef>> = {
-  /** A freehand line of the editor's color and width */
-  pen: define("pen", "m4 20 1-4L16 5l3 3L8 19zM14 7l3 3", "p", () => penTool()),
-  /**
-   * A line of straight pieces. The first release draws a line from the press, and each release
-   * after it adds a point to the end of the same line. A double press, Enter, Escape or a release
-   * at the first point ends it
-   */
-  line: define(
-    "line",
-    "M5 19 19 5",
-    "l",
-    late((code) => code.polylineTool()),
-  ),
-  /** A text field where the canvas is pressed, in the color of the editor */
-  text: define(
-    "text",
-    "M5 6V4h14v2M12 4v16M9 20h6",
-    "t",
-    late((code, { labels }) => code.textTool({ label: labels?.text, sizeByDrag: true })),
-  ),
-  rect: define(
-    "rect",
-    "M4 6h16v12H4z",
-    "r",
-    late((code) => code.shapeTool()),
-    "shapes",
-  ),
-  /** With rounded corners (20% of the shorter side). Shift makes a square */
-  roundRect: define(
-    "roundRect",
-    "M8 5h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z",
-    "shift+r",
-    late((code) => code.shapeTool({ shape: "roundRect" })),
-    "shapes",
-  ),
-  /**
-   * Fits the box from where the pointer goes down to where it goes up. Shift, or a box that is
-   * almost square, makes a circle
-   */
-  ellipse: define(
-    "ellipse",
-    "M21 12a9 6 0 1 1-18 0 9 6 0 0 1 18 0z",
-    "o",
-    late((code) => code.shapeTool({ shape: "ellipse" })),
-    "shapes",
-  ),
-  /** Removes every shape it touches */
-  eraser: define(
-    "eraser",
-    "M8 19 3.5 14.5l9-9 6 6L11 19zM8 10l6 6M11 19h9",
-    "e",
-    late((code, { reach }) => code.wholeEraserTool({ radius: reach })),
-    "erasers",
-  ),
-  /** Erases only the part of a line it touches */
-  partEraser: define(
-    "partEraser",
-    "m7 11.5 6.5-6.5 4.5 4.5-6.5 6.5zM3 20h5.5M15.5 20H21",
-    "shift+e",
-    late((code, { reach }) => code.partEraserTool({ radius: reach })),
-    "erasers",
-  ),
-  select: define("select", "m6 3 13 9-6 1.5L10 20z", "v", makeSelectTool, "selection"),
-  /** Selects a shape and drags it */
-  move: define(
-    "move",
-    "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3",
-    "v",
-    late((code, { reach }) => code.moveTool({ tolerance: reach })),
-    "selection",
-  ),
-  /** Selects a shape and drags its points */
-  edit: define(
-    "edit",
-    "M6.4 16.2 9.9 9M13.2 8.6l4.3 5.8M7 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM13 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM21 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
-    "a",
-    late((code, context) => code.editToolOfTheApp(context)),
-    "selection",
-  ),
+/**
+ * The text: a text field where the canvas is pressed, in the color of the editor.
+ */
+export function text(options: Partial<ToolDef> = {}): ToolDef {
+  return {
+    id: "text",
+    paints: true,
+    selects: false,
+    icon: svg("M5 6V4h14v2M12 4v16M9 20h6"),
+    label: "text",
+    key: "t",
+    make: ({ labels }) => textTool({ label: labels?.text, sizeByDrag: true }),
+    ...options,
+  };
+}
+
+/**
+ * The rectangle.
+ */
+export function rect(options: Partial<ToolDef> = {}): ToolDef {
+  return {
+    id: "rect",
+    paints: true,
+    selects: false,
+    icon: svg("M4 6h16v12H4z"),
+    label: "rect",
+    key: "r",
+    group: "shapes",
+    make: () => shapeTool(),
+    ...options,
+  };
+}
+
+/**
+ * The rectangle with rounded corners (20% of the shorter side). Shift makes a square.
+ */
+export function roundRect(options: Partial<ToolDef> = {}): ToolDef {
+  return {
+    id: "roundRect",
+    paints: true,
+    selects: false,
+    icon: svg("M8 5h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z"),
+    label: "roundRect",
+    key: "shift+r",
+    group: "shapes",
+    make: () => shapeTool({ shape: "roundRect" }),
+    ...options,
+  };
+}
+
+/**
+ * The ellipse: fits the box from where the pointer goes down to where it goes up. Shift, or a
+ * box that is almost square, makes a circle.
+ */
+export function ellipse(options: Partial<ToolDef> = {}): ToolDef {
+  return {
+    id: "ellipse",
+    paints: true,
+    selects: false,
+    icon: svg("M21 12a9 6 0 1 1-18 0 9 6 0 0 1 18 0z"),
+    label: "ellipse",
+    key: "o",
+    group: "shapes",
+    make: () => shapeTool({ shape: "ellipse" }),
+    ...options,
+  };
+}
+
+/**
+ * The eraser: removes every shape it touches.
+ */
+export function eraser(options: Partial<ToolDef> = {}): ToolDef {
+  return {
+    id: "eraser",
+    paints: false,
+    selects: false,
+    icon: svg("M8 19 3.5 14.5l9-9 6 6L11 19zM8 10l6 6M11 19h9"),
+    label: "eraser",
+    key: "e",
+    group: "erasers",
+    make: ({ reach }) => eraserTool({ radius: reach }),
+    ...options,
+  };
+}
+
+/**
+ * The part eraser: erases only the part of a line it touches.
+ */
+export function partEraser(options: Partial<ToolDef> = {}): ToolDef {
+  return {
+    id: "partEraser",
+    paints: false,
+    selects: false,
+    icon: svg("m7 11.5 6.5-6.5 4.5 4.5-6.5 6.5zM3 20h5.5M15.5 20H21"),
+    label: "partEraser",
+    key: "shift+e",
+    group: "erasers",
+    make: ({ reach }) => eraserTool({ part: true, radius: reach }),
+    ...options,
+  };
+}
+
+const makeEditToolKeepTheCaretInSight = (): void => {
+  textTool();
 };
 
-/** The pen, with the fields of `options` in place of its own. */
-export const pen = (options: Partial<ToolDef> = {}): ToolDef => ({
-  ...DEFAULT_TOOLS.pen,
-  ...options,
-});
+const makeSelectTool: ToolDef["make"] = ({ reach, labels }) => {
+  makeEditToolKeepTheCaretInSight();
+  return selectTool({ tolerance: reach, textLabel: labels?.text ?? "Text" });
+};
+
+export function select(options: Partial<ToolDef> = {}): ToolDef {
+  return {
+    id: "select",
+    paints: false,
+    selects: true,
+    icon: svg("m6 3 13 9-6 1.5L10 20z"),
+    label: "select",
+    key: "v",
+    group: "selection",
+    make: makeSelectTool,
+    ...options,
+  };
+}
+
+/**
+ * The move tool: selects a shape and drags it.
+ */
+export function move(options: Partial<ToolDef> = {}): ToolDef {
+  return {
+    id: "move",
+    paints: false,
+    selects: true,
+    icon: svg("M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"),
+    label: "move",
+    key: "v",
+    group: "selection",
+    make: ({ reach }) => moveTool({ tolerance: reach }),
+    ...options,
+  };
+}
+
+/**
+ * The edit tool: selects a shape and drags its points.
+ */
+export function edit(options: Partial<ToolDef> = {}): ToolDef {
+  return {
+    id: "edit",
+    paints: false,
+    selects: true,
+    icon: svg(
+      "M6.4 16.2 9.9 9M13.2 8.6l4.3 5.8M7 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM13 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM21 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
+    ),
+    label: "edit",
+    key: "a",
+    group: "selection",
+    make: ({ reach, labels }) => {
+      makeEditToolKeepTheCaretInSight();
+      return editTool({ tolerance: reach, textLabel: labels?.text });
+    },
+    ...options,
+  };
+}
+
+const DEFAULT_TOOLS: Record<ToolName, () => ToolDef> = {
+  pen,
+  line,
+  text,
+  rect,
+  roundRect,
+  ellipse,
+  eraser,
+  partEraser,
+  select,
+  move,
+  edit,
+};
 
 type ToolPatch = Partial<Omit<ToolDef, "id">> & { readonly id: ToolName };
 
@@ -177,7 +290,7 @@ export const canEditPoints = (tools: readonly ToolDef[]): boolean => {
 };
 
 export function allTools(): ToolDef[] {
-  return TOOL_NAMES.map((name) => DEFAULT_TOOLS[name]);
+  return TOOL_NAMES.map((name) => DEFAULT_TOOLS[name]());
 }
 
 const isToolName = (id: unknown): id is ToolName =>
@@ -195,42 +308,48 @@ function fail(message: string): never {
   );
 }
 
-const FIELD_TYPES = {
-  paints: "boolean",
-  selects: "boolean",
-  label: "string",
-  key: "string",
-  group: "string",
-  make: "function",
-};
-
-const isValidField = (fields: Record<string, unknown>, name: string): boolean =>
-  name === "icon"
-    ? isValidIcon(fields.icon)
-    : typeof fields[name] === FIELD_TYPES[name as keyof typeof FIELD_TYPES];
-
 function checkPatchFields(fields: Record<string, unknown>, id: string): void {
-  const wrong = ["paints", "selects", "icon", "label", "key", "group", "make"].find(
-    (name) => fields[name] !== undefined && !isValidField(fields, name),
-  );
-  if (wrong) fail(`the tool "${id}" has an invalid ${wrong}`);
+  if (fields.paints !== undefined && typeof fields.paints !== "boolean") {
+    fail(`the tool "${id}" has an invalid paints`);
+  }
+  if (fields.selects !== undefined && typeof fields.selects !== "boolean") {
+    fail(`the tool "${id}" has an invalid selects`);
+  }
+  if (fields.icon !== undefined && !isValidIcon(fields.icon)) {
+    fail(`the tool "${id}" has an invalid icon`);
+  }
+  if (fields.label !== undefined && typeof fields.label !== "string") {
+    fail(`the tool "${id}" has an invalid label`);
+  }
+  if (fields.key !== undefined && typeof fields.key !== "string") {
+    fail(`the tool "${id}" has an invalid key`);
+  }
+  if (fields.group !== undefined && typeof fields.group !== "string") {
+    fail(`the tool "${id}" has an invalid group`);
+  }
+  if (fields.make !== undefined && typeof fields.make !== "function") {
+    fail(`the tool "${id}" has an invalid make`);
+  }
 }
 
 export function resolveTools(list: readonly (string | AppTool)[]): ToolDef[] {
   const items: readonly unknown[] = Array.isArray(list) ? list : [];
   if (items.length === 0) fail("`tools` has no tool");
   const tools = items.map((item): ToolDef => {
-    if (isToolName(item)) return DEFAULT_TOOLS[item];
+    if (isToolName(item)) return DEFAULT_TOOLS[item]();
     if (typeof item === "string") fail(`there is no tool "${item}"`);
     if (!isRecord(item)) fail(`${String(item)} is not a tool`);
     if (isToolName(item.id)) {
       checkPatchFields(item, item.id);
-      return { ...DEFAULT_TOOLS[item.id], ...(item as ToolPatch) };
+      return { ...DEFAULT_TOOLS[item.id](), ...(item as ToolPatch) };
     }
-    const missing = ["paints", "selects", "icon", "label", "make"].filter(
-      (name) => !isValidField(item, name),
-    );
-    if (typeof item.id !== "string" || item.id === "") missing.unshift("id");
+    const missing: string[] = [];
+    if (typeof item.id !== "string" || item.id === "") missing.push("id");
+    if (typeof item.paints !== "boolean") missing.push("paints");
+    if (typeof item.selects !== "boolean") missing.push("selects");
+    if (!isValidIcon(item.icon)) missing.push("icon");
+    if (typeof item.label !== "string") missing.push("label");
+    if (typeof item.make !== "function") missing.push("make");
     if (missing.length > 0) {
       fail(`the tool "${String(item.id)}" is new and has no ${missing.join(", ")}`);
     }

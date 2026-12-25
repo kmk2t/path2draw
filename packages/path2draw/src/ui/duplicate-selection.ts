@@ -1,6 +1,6 @@
 import type { Drawing } from "../index.ts";
 import { boxWithoutSharpCorners } from "./drawn.ts";
-import { unitsPerPixelOf } from "./units-per-pixel.ts";
+import { unitsPerPixelOf } from "./shortcuts.ts";
 
 const STEP_CSS_PX = 16;
 

@@ -2,7 +2,7 @@ import { type SizableField, textSizings } from "../pointer/internals.ts";
 import type { Labels } from "../publicInterface.ts";
 import { placeAboveFieldOrAtTheBottom } from "./bar-place.ts";
 import { BESIDE_A_BAR_CSS_PX, type Edges } from "./clear-room.ts";
-import { el } from "./el.ts";
+import { el } from "./color-control.ts";
 import { createSvgIcon } from "./svg.ts";
 
 const SMALLEST = 1;

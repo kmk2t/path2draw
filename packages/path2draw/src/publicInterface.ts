@@ -2897,8 +2897,8 @@ export interface DrawingAppOptions {
    * `import()` when the button is pressed for the first time (with a function of your own, only the
    * panel). When they cannot be loaded, a notice under the canvas says so, and the next press tries
    * again. A bundler that splits code keeps them apart. When your build puts everything into one
-   * file, turn code splitting off so that they are in it, as the rest of the app needs too:
-   * otherwise the button shows and its files are missing. A page that imports `traceImage` itself, for
+   * HTML file, turn code splitting off so that they are in it, or pass `trace: false`: otherwise the
+   * button shows and its files are missing. A page that imports `traceImage` itself, for
    * `trace: traceImage` for example, loads the tracing at the start.
    *
    * While one image alone is selected, however it came into the drawing, the bar beside it has a

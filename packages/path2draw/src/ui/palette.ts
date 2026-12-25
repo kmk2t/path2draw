@@ -1,9 +1,7 @@
 import { sameColor } from "./color.ts";
-import { createColorControl } from "./color-control.ts";
+import { createColorControl, el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
-import { el } from "./el.ts";
-import { mountRadios } from "./radios.ts";
-import { coloredShape, setSwatch, shownStyle } from "./shown-style.ts";
+import { coloredShape, mountRadios, setSwatch, shownStyle } from "./radios.ts";
 import type { Part } from "./toolbar.ts";
 
 /**

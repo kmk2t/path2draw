@@ -1,6 +1,6 @@
-import { activeElementOf } from "./active-element.ts";
 import type { ConvertOptions, ConvertPanel } from "./convert.ts";
 import type { Editor } from "./editor.ts";
+import { activeElementOf } from "./popup.ts";
 
 export interface ConvertOnPressOptions extends Omit<ConvertOptions, "trace"> {
   trace: true | ConvertOptions["trace"];

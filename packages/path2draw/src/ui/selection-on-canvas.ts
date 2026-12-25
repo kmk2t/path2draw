@@ -2,7 +2,7 @@ import type { Drawing, ShapeData } from "../index.ts";
 import type { Place } from "./bar-place.ts";
 import type { Edges } from "./clear-room.ts";
 import { type Box, boxWithoutSharpCorners, rotateHandleAt } from "./drawn.ts";
-import { unitsPerPixelOf } from "./units-per-pixel.ts";
+import { unitsPerPixelOf } from "./shortcuts.ts";
 
 export type SelectionOnCanvas = Edges & { readonly handle?: Place };
 

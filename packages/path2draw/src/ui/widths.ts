@@ -1,7 +1,6 @@
+import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
-import { el } from "./el.ts";
-import { mountRadios } from "./radios.ts";
-import { shownStyle } from "./shown-style.ts";
+import { mountRadios, shownStyle } from "./radios.ts";
 import type { Part } from "./toolbar.ts";
 
 export interface WidthsOptions {

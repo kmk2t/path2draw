@@ -45,7 +45,7 @@ import { polylineTool } from "./pointer/polyline.ts";
 import { shapeAt } from "./pointer/shape-at.ts";
 import { shapeTool } from "./pointer/shape-tool.ts";
 import { textTool } from "./pointer/text.ts";
-import { zoomGestures } from "./pointer/zoom-gestures.ts";
+import { zoomGestures } from "./pointer/zoom.ts";
 import type * as Public from "./publicInterface.ts";
 
 export type {

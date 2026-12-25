@@ -1,16 +1,16 @@
-import { activeElementOf } from "./active-element.ts";
 import { placeBar } from "./bar-place.ts";
 import { mountButtons, shortcutHint } from "./buttons.ts";
 import { BESIDE_A_BAR_CSS_PX, type Edges } from "./clear-room.ts";
+import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
-import { el } from "./el.ts";
 import { focusAlsoInSafari, focusOnce } from "./focus.ts";
 import { groupActionOf, motionTargetOf } from "./groups.ts";
-import type { PaintPanel } from "./paint-panel.ts";
+import type { PaintButton } from "./paint.ts";
 import type { Palette } from "./palette.ts";
+import { activeElementOf } from "./popup.ts";
+import { coloredShape, setSwatch } from "./radios.ts";
 import { selectionOnCanvas } from "./selection-on-canvas.ts";
 import { mountSelectionSize, textsIfOnlyTextsAreSelected } from "./selection-size.ts";
-import { coloredShape, setSwatch } from "./shown-style.ts";
 import { createSvgIcon, TRASH } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 import { findTool } from "./tools.ts";
@@ -22,7 +22,7 @@ export interface SelectionBarOptions {
   duplicate(): void;
   uncoveredCanvas(): Edges;
   notice?: HTMLElement | undefined;
-  colors?: { readonly paint: PaintPanel; readonly palette: Palette } | undefined;
+  colors?: { readonly paint: PaintButton; readonly palette: Palette } | undefined;
   openStyle?: ((opener: HTMLElement) => void) | undefined;
   convert?: { readonly isOpen: boolean; open(opener: HTMLElement): void } | undefined;
   openEffects?: ((opener: HTMLElement) => void) | undefined;
@@ -335,7 +335,7 @@ export function mountSelectionBar(
     );
   }
   const stop = editor.watch(sync);
-  colors?.paint.element.addEventListener("toggle", place, { signal });
+  colors?.paint.panel.addEventListener("toggle", place, { signal });
   return {
     element,
     place,

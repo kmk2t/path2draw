@@ -1,8 +1,7 @@
-import { activeElementOf } from "./active-element.ts";
-import { el } from "./el.ts";
+import { el } from "./color-control.ts";
 import { type Inspector, SETTINGS_TABS, type SettingsTab } from "./inspector.ts";
 import type { Labels } from "./labels.ts";
-import { isShown } from "./popup.ts";
+import { activeElementOf, isShown } from "./popup.ts";
 
 export interface SettingsTabs {
   readonly panel: HTMLElement;

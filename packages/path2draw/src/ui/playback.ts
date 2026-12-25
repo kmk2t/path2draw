@@ -2,7 +2,7 @@ import type { Drawing } from "../index.ts";
 import { type PlayerInternals, playerInternals } from "../pointer/internals.ts";
 import type { DrawingAppOptions, DrawingPlayer } from "../publicInterface.ts";
 import { mountButtons } from "./buttons.ts";
-import type { StartedEditor } from "./started-editor.ts";
+import type { Editor } from "./editor.ts";
 import { createSvgIcon } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 
@@ -74,7 +74,7 @@ export function createPlayback(animate: Animate) {
 
 export function mountPlay(
   container: HTMLElement,
-  editor: StartedEditor,
+  editor: Editor,
   playback: Playback,
   isDisabledByThePage: () => boolean,
 ): Part {
