@@ -57,11 +57,14 @@ To try path2draw, a page can import the one-file build of the [demo](https://kmk
 
 That file follows the `main` branch; for real use, install the package.
 
-If you bundle your page into one file with Rollup, see [One file with Rollup](rollup.md).
+## Build
+
+Vite, webpack, esbuild and Bun need no setting with their defaults. Put all the files of the output on your server, not only the entry one. If your build fails or a part of the app does not work, see [Build](faq.md#build).
 
 ## Next
 
 - [Saving and restoring](saving.md) and [export and upload](export.md)
 - [Shapes in code](shapes-in-code.md)
 - [React, Vue, Svelte and SSR frameworks](../../../demo/examples/react)
+- [Questions and help](faq.md)
 - [Reference](reference/README.md) and [examples](https://kmk2t.github.io/path2draw/examples/)

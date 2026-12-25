@@ -78,7 +78,7 @@ export function isDrawing(text: string): boolean {
 }
 ```
 
-The check changes nothing in the data, and its error messages are those of the validator, not the `issues` of a [`ValidationError`](errors.md). Ajv builds its check with `new Function`. Where that is not allowed (Cloudflare Workers, a page with a strict Content Security Policy), compile it ahead of time, or use a validator that generates no code.
+The check changes nothing in the data, and its error messages are those of the validator, not the `issues` of a [`ValidationError`](errors.md). Under a Content Security Policy, see [Ajv fails](faq.md#ajv-fails-under-a-content-security-policy).
 
 ## What the schema does not check
 

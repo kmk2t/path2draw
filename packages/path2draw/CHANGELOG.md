@@ -8,7 +8,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ### Documentation
 
-- [One file with Rollup](docs/rollup.md) shows the Rollup setting that puts the drawing app into one file.
+- [Questions and help](docs/faq.md#build) shows the Rollup setting that puts the drawing app into one file.
 
 ## [0.0.26] - 2026-12-25
 
