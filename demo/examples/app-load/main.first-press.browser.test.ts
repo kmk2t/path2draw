@@ -67,7 +67,6 @@ it("what is pressed before the rest of the app is there happens when it is", asy
   expect(opened.toggle().getAttribute("aria-expanded")).toBe("true");
   expect(changedMind.side().hidden).toBe(true);
   expect(gone.container.childElementCount).toBe(0);
-  // An app that nobody pressed gets its rest when the page is idle
   await until(() => named.part('[data-tool="mine"]')?.title === "Duplicate");
   expect(keys.app.drawing.shapes).toHaveLength(0);
   expect(left.app.drawing.shapes).toHaveLength(0);

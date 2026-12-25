@@ -412,7 +412,6 @@ async function measure(code) {
   for (const { fileName, isEntry } of chunks.values()) {
     if (isEntry) loadWithItsImports(fileName, "first");
   }
-  // The app loads its rest by itself once it is on the screen; that rest loads the others on a press
   for (const fileName of importedLaterBy("first")) loadWithItsImports(fileName, "afterTheStart");
   for (const fileName of chunks.keys()) loadWithItsImports(fileName, "onPress");
   const css = outputs.filter((o) => o.fileName.endsWith(".css")).map((o) => String(o.source));

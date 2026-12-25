@@ -37,7 +37,6 @@ import { mountWidths } from "./widths.ts";
 import type { ZoomButton } from "./zoom-bar.ts";
 import { mountZoomPanel } from "./zoom-panel.ts";
 
-/** What {@link mountRest} gets of the app that is on the screen. */
 export interface AppOnTheScreen {
   readonly id: string;
   readonly root: HTMLElement;
@@ -59,7 +58,6 @@ export interface AppOnTheScreen {
   readonly picture: CanvasImageSource | undefined;
   readonly zoomButton: ZoomButton | undefined;
   readonly paintButton: PaintButton | undefined;
-  /** The box of the slot, or `undefined` when the app has no such part */
   boxOf(slot: "palette" | "widths"): HTMLElement | undefined;
   readonly playback: Playback | undefined;
   room(): Edges;
@@ -80,7 +78,6 @@ export interface RestOfTheApp {
   destroy(): void;
 }
 
-/** Adds the parts that were not needed to show the app: the colors, the list of shapes with the settings, and the bar of the selection. */
 export function mountRest(app: AppOnTheScreen): RestOfTheApp {
   const {
     id,

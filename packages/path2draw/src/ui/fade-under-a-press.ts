@@ -3,7 +3,6 @@ import { LAYERS_BESIDE } from "./floating.ts";
 const FADES_THIS_NEAR_CSS_PX = 16;
 const CLUSTERS = `.p2d-history, .p2d-zoom, .p2d-app-files, .p2d-app-controls, ${LAYERS_BESIDE}`;
 
-/** Fades the bars that float over the canvas while it is pressed near them. Returns a function that ends it. */
 export function fadeUnderAPress(root: HTMLElement, canvas: HTMLCanvasElement): () => void {
   const pressing = new Map<number, PointerEvent>();
   const fade = () => {

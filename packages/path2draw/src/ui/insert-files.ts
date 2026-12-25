@@ -31,7 +31,6 @@ async function insert(
   }
 }
 
-/** Puts the pictures into the drawing, one after the other. No picture is a failure too. */
 export async function insertImages(
   editor: Editor,
   pictures: readonly File[],

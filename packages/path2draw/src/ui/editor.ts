@@ -131,6 +131,5 @@ export function completeEditor(
   return complete;
 }
 
-/** Makes an editor for a drawing with everything at once. */
 export const createEditor = (drawing: Drawing, options: EditorOptions): Editor =>
   completeEditor(startEditor(drawing, options), options);

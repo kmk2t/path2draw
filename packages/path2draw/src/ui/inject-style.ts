@@ -27,7 +27,6 @@ function newSheet(root: Document | ShadowRoot, doc: Document): Sheet {
   };
 }
 
-/** Puts the CSS into the document or the shadow root of the container, once, all of it in one style sheet. */
 export function injectStyle(container: Element, css: string): void {
   const doc = container.ownerDocument;
   const found = container.getRootNode();

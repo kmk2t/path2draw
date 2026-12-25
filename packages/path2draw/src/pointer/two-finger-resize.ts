@@ -20,7 +20,6 @@ interface Point {
 export interface ResizeByTwoFingers {
   /** Shows the shapes at the size for this many CSS pixels between the fingers */
   to(distance: number): void;
-  /** Ends it, and writes the size when `write` is true */
   end(write: boolean): void;
 }
 

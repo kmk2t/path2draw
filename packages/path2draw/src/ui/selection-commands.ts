@@ -23,7 +23,6 @@ function transformSelection(drawing: Drawing, dx: number, dy: number, factor = 1
   );
 }
 
-/** What the keys do to the selected shapes. */
 export interface SelectionCommands {
   duplicate(): void;
   /** Selects the next group around the selection, or nothing when there is none and with the tool `edit` */

@@ -2,9 +2,7 @@ import { pointEditingOf } from "./point-editing.ts";
 import { type Tool, type ToolFunction, type ToolParts, toolFunction } from "./tool.ts";
 import type { Drag, PointerSample } from "./track.ts";
 
-/** Code that loads with `import()`. */
 export interface Late<Code> {
-  /** The code, once it has loaded */
   now(): Code | undefined;
   /** Loads it, once however often it is called. A call after a failure tries again */
   load(): Promise<Code>;
@@ -28,7 +26,6 @@ interface KeptPress {
 
 const arrivals = new WeakMap<Tool, (arrival: Arrival) => void>();
 
-/** Says what to do when a tool of {@link lateTool} gets its code. Does nothing for another tool. */
 export const onArrival = (tool: Tool, arrival: Arrival): void => arrivals.get(tool)?.(arrival);
 
 /**

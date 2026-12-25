@@ -107,7 +107,6 @@ export function checkAppLoadsTracingLater(entries) {
   const importedLaterBy = (paths) => [...paths].flatMap((path) => files.get(path)?.later ?? []);
   const atTheStart = withItsImports([app]);
   if (atTheStart.has(tracing)) errors.push(`${app} loads ${tracing} at the start`);
-  // The rest of the app, which the app loads by itself once it is on the screen
   const rest = importedLaterBy(atTheStart).filter((path) => path !== tracing);
   const byItself = withItsImports(rest);
   if (!atTheStart.has(tracing) && byItself.has(tracing)) {

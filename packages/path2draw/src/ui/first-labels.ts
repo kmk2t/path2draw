@@ -46,10 +46,8 @@ export const firstEn = {
   cancel: "Cancel",
 };
 
-/** The words an app has from the start */
 export type FirstLabels = Pick<Labels, keyof typeof firstEn>;
 
-/** The Japanese words of {@link firstEn}. */
 export const firstJa: FirstLabels = {
   tools: "道具",
   pen: "ペン",

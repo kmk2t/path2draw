@@ -7,7 +7,6 @@ type MadeTool = ReturnType<Make>;
 
 const env = { store: {} as never, hit: noHit, setDraft: () => {} };
 
-/** A tool that writes every call into the list it was made of, as the code that loads. */
 const recorder = (log: string[]) =>
   Object.assign(
     (): Drag => {

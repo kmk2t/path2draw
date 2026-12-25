@@ -27,7 +27,6 @@ const SHARE_ICON = () => createSvgIcon("M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"
 
 export interface ExportButton extends Part {
   readonly trigger: HTMLButtonElement;
-  /** True while a file is being made */
   busy: boolean;
   isDisabled(): boolean;
   sync(): void;
