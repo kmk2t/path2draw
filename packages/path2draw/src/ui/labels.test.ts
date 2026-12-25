@@ -63,7 +63,7 @@ const PLAIN_WORDS = [
   ["editText", "Edit text", "文字を直す"],
   ["customColor", "Another color", "ほかの色"],
   ["customLineWidth", "Width", "太さ"],
-  ["colorDetails", "Opacity and values", "不透明度・数値で指定"],
+  ["colorDetails", "Color details", "色の詳細"],
   ["moreStyles", "Opacity, dashes and more", "不透明度・線の種類など"],
   ["colorFormat", "Color format", "色の書き方"],
   ["resetZoom", "Back to 100%", "100% に戻す"],
