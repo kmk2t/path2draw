@@ -15,9 +15,10 @@ type Doc = {
   source: string;
   page: string;
   title: string;
-  summary: string;
   markdown: string;
 };
+
+type Heading = { depth: number; id: string; html: string };
 
 const pageOf = (source: string) =>
   `${source.replace(/(^|\/)README\.md$/, "$1index.md").slice(0, -3)}.html`;
@@ -77,8 +78,9 @@ export function pageLink(href: string, source: string, sources: ReadonlySet<stri
   return `${GITHUB}/${kind}/main/${target.replace(/\/$/, "")}${anchor}`;
 }
 
-function toHtml(doc: Doc, sources: ReadonlySet<string>): string {
+function toHtml(doc: Doc, sources: ReadonlySet<string>): { html: string; headings: Heading[] } {
   const idOf = headingIds();
+  const headings: Heading[] = [];
   const marked = new Marked({
     walkTokens(token) {
       if (token.type === "link" || token.type === "image") {
@@ -87,9 +89,10 @@ function toHtml(doc: Doc, sources: ReadonlySet<string>): string {
     },
     renderer: {
       heading({ tokens, depth }: Tokens.Heading) {
-        const html = this.parser.parseInline(tokens);
+        const html = this.parser.parseInline(tokens).replace(/<\/?a\b[^>]*>/g, "");
         const id = escapeHtml(idOf(textOf(tokens)));
-        return `<h${depth} id="${id}"><a class="anchor" href="#${id}">${html.replace(/<\/?a\b[^>]*>/g, "")}</a></h${depth}>\n`;
+        headings.push({ depth, id, html });
+        return `<h${depth} id="${id}"><a class="anchor" href="#${id}">${html}</a></h${depth}>\n`;
       },
       table(token: Tokens.Table) {
         return `<div class="scroll" tabindex="0">${Renderer.prototype.table.call(this, token)}</div>\n`;
@@ -99,7 +102,7 @@ function toHtml(doc: Doc, sources: ReadonlySet<string>): string {
       },
     },
   });
-  return marked.parse(doc.markdown, { async: false });
+  return { html: marked.parse(doc.markdown, { async: false }), headings };
 }
 
 function markdownFiles(folder = ""): string[] {
@@ -116,13 +119,10 @@ function readDoc(source: string): Doc {
   const title = tokens.find((t) => t.type === "heading" && t.depth === 1) as
     | Tokens.Heading
     | undefined;
-  const first = tokens.find((t) => t.type === "paragraph") as Tokens.Paragraph | undefined;
-  const summary = textOf(first?.tokens ?? []);
   return {
     source,
     page: pageOf(source),
     title: title ? textOf(title.tokens) : source.slice(0, -3),
-    summary: /^.*?\.(?=\s|$)/s.exec(summary)?.[0] ?? summary.replace(/:$/, "."),
     markdown,
   };
 }
@@ -138,39 +138,78 @@ function sections(docs: Doc[]) {
   ];
 }
 
-function layout(options: {
-  page: string;
-  title: string;
-  description: string;
-  nav: string;
-  main: string;
-}): string {
-  const toDocs = "../".repeat(options.page.split("/").length - 1) || "./";
-  const toSite = `${"../".repeat(options.page.split("/").length)}`;
+type Group = ReturnType<typeof sections>[number];
+
+const linkList = (links: string[]) =>
+  `<ul>${links.map((link) => `<li>${link}</li>`).join("")}</ul>`;
+
+const headingLink = ({ id, html }: Heading) => `<a href="#${id}">${html}</a>`;
+
+function namesOf(headings: Heading[]): string {
+  const groups: { name: Heading; members: Heading[] }[] = [];
+  let section: Heading | undefined;
+  for (const heading of headings) {
+    if (heading.depth === 2) section = heading;
+    if (heading.depth !== 3 || !section) continue;
+    if (groups.at(-1)?.name !== section) groups.push({ name: section, members: [] });
+    groups.at(-1)?.members.push(heading);
+  }
+  return groups
+    .map(
+      ({ name, members }) =>
+        `<p class="group">${name.html}</p>${linkList(members.map(headingLink))}`,
+    )
+    .join("");
+}
+
+function onThisPage(headings: Heading[]): string {
+  const listed = headings.filter((h) => h.depth === 2 || h.depth === 3);
+  if (listed.length === 0) return "";
+  const links = listed.map((h) => `<li class="depth-${h.depth}">${headingLink(h)}</li>`).join("");
+  return `      <nav class="onpage" aria-labelledby="docs-onpage"><h2 id="docs-onpage">On this page</h2><ul>${links}</ul></nav>\n`;
+}
+
+function layout(doc: Doc, page: string, groups: Group[], sources: ReadonlySet<string>): string {
+  const toDocs = "../".repeat(page.split("/").length - 1) || "./";
+  const toSite = "../".repeat(page.split("/").length);
+  const { html, headings } = toHtml(doc, sources);
+  const entry = (d: Doc) => {
+    const current = d === doc ? ' aria-current="page"' : "";
+    const link = `<a href="${posix.relative(posix.dirname(page), d.page)}"${current}>${escapeHtml(d.title)}</a>`;
+    return d === doc && d.source.startsWith("reference/") ? link + namesOf(headings) : link;
+  };
+  const toc = groups
+    .map((group) => `<h2>${group.name}</h2>${linkList(group.docs.map(entry))}`)
+    .join("");
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <title>${escapeHtml(options.title)}</title>
-    <meta name="description" content="${escapeHtml(options.description)}" />
+    <title>${escapeHtml(doc.title)} · path2draw docs</title>
+    <meta name="description" content="${escapeHtml(doc.title)}: the documentation of path2draw." />
     <link rel="icon" href="${ICON.replaceAll("'", "&#39;")}" />
     <link rel="stylesheet" href="${toDocs}style.css" />
+    <script type="module" src="${toDocs}toc.js"></script>
   </head>
   <body>
-    <div class="page">
-      <header>
-        <p class="crumbs">
-          <a href="${toSite}">path2draw</a>
-          <a href="${toDocs}">Docs</a>
-          <a href="${toSite}examples/">Examples</a>
-          <a href="${GITHUB}">GitHub</a>
-        </p>
-${options.nav}      </header>
-      <main>
-${options.main}      </main>
-    </div>
+    <a class="skip" href="#docs-main">Skip to content</a>
+    <header class="bar">
+      <a href="${toSite}">path2draw</a>
+      <a class="home" href="${toDocs}">Docs</a>
+      <a href="${toSite}examples/">Examples</a>
+      <a href="${GITHUB}">GitHub</a>
+      <button type="button" popovertarget="docs-toc">Contents</button>
+    </header>
+    <div class="layout">
+      <nav class="toc" id="docs-toc" popover aria-label="Documents">${toc}</nav>
+      <main id="docs-main" tabindex="-1">
+<article class="doc">
+${html}</article>
+<p class="source"><a href="${GITHUB}/blob/main/${DOCS}/${doc.source}">View this page on GitHub</a></p>
+      </main>
+${onThisPage(headings)}    </div>
   </body>
 </html>
 `;
@@ -181,54 +220,10 @@ export function renderDocs(): Map<string, string | Uint8Array> {
   const sources = new Set(docs.map((d) => d.source));
   const groups = sections(docs);
   const files = new Map<string, string | Uint8Array>();
-  const linkFrom = (page: string, to: Doc) => posix.relative(posix.dirname(page), to.page);
 
-  for (const doc of docs) {
-    const list = groups
-      .map(
-        (group) =>
-          `<h2>${group.name}</h2><ul>${group.docs
-            .map(
-              (d) =>
-                `<li><a href="${linkFrom(doc.page, d)}"${d === doc ? ' aria-current="page"' : ""}>${escapeHtml(d.title)}</a></li>`,
-            )
-            .join("")}</ul>`,
-      )
-      .join("");
-    const source = `${GITHUB}/blob/main/${DOCS}/${doc.source}`;
-    files.set(
-      `docs/${doc.page}`,
-      layout({
-        page: doc.page,
-        title: `${doc.title} · path2draw docs`,
-        description: doc.summary,
-        nav: `        <details class="all"><summary>All documents</summary><nav aria-label="Documents">${list}</nav></details>\n`,
-        main: `<article class="doc">\n${toHtml(doc, sources)}</article>\n<p class="source"><a href="${source}">View this page on GitHub</a></p>\n`,
-      }),
-    );
-  }
-
-  const cards = groups
-    .map(
-      (group) =>
-        `<h2>${group.name}</h2>\n<ul class="cards">\n${group.docs
-          .map(
-            (d) =>
-              `<li class="card"><h3><a href="${d.page}">${escapeHtml(d.title)}</a></h3><p>${escapeHtml(d.summary)}</p></li>\n`,
-          )
-          .join("")}</ul>\n`,
-    )
-    .join("");
-  files.set(
-    "docs/index.html",
-    layout({
-      page: "index.html",
-      title: "path2draw docs",
-      description: "The guides and the API reference of path2draw.",
-      nav: "",
-      main: `<h1>path2draw docs</h1>\n<p class="lead">The guides and the API reference.</p>\n${cards}`,
-    }),
-  );
+  for (const doc of docs) files.set(`docs/${doc.page}`, layout(doc, doc.page, groups, sources));
+  const first = groups[0]?.docs[0];
+  if (first) files.set("docs/index.html", layout(first, "index.html", groups, sources));
 
   files.set(
     "docs/style.css",
@@ -236,6 +231,7 @@ export function renderDocs(): Map<string, string | Uint8Array> {
       .map((path) => readFileSync(new URL(path, import.meta.url), "utf8"))
       .join("\n"),
   );
+  files.set("docs/toc.js", readFileSync(new URL("./docs-toc.js", import.meta.url), "utf8"));
   const images = resolve(repo, DOCS, "images");
   for (const name of existsSync(images) ? readdirSync(images) : []) {
     files.set(`docs/images/${name}`, readFileSync(join(images, name)));
@@ -273,6 +269,7 @@ export function brokenLinks(
 const TYPES: Record<string, string> = {
   html: "text/html; charset=utf-8",
   css: "text/css; charset=utf-8",
+  js: "text/javascript; charset=utf-8",
   png: "image/png",
 };
 

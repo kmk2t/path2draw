@@ -18,6 +18,19 @@ describe("the pages of the docs", () => {
     expect(pages.sort()).toEqual([...expected, "docs/index.html"].sort());
   });
 
+  it("open on the guide to install, with the list of every document beside it", () => {
+    const index = String(files.get("docs/index.html"));
+    expect(index).toContain('<a href="install.html" aria-current="page">');
+    expect(index).toContain('<a href="reference/path2draw-ui.html">');
+  });
+
+  it("list the names of the open page of the reference, and only of it", () => {
+    const page = String(files.get("docs/reference/path2draw-ui.html"));
+    const toc = page.slice(page.indexOf('<nav class="toc"'), page.indexOf("<main"));
+    expect(toc).toContain('<a href="#mountdrawingapp">');
+    expect(toc).not.toContain('<a href="#createroom">');
+  });
+
   it("let the keyboard reach a code block and a table that scroll", () => {
     const page = String(files.get("docs/reference/path2draw-ui.html"));
     expect(page).toContain('<pre tabindex="0">');
