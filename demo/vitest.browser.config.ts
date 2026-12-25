@@ -28,6 +28,7 @@ const webkitAndFirefox = testsOf([
   "app-toolbar",
   "app-layers",
   "app-inspector",
+  "app-load",
   "app-keys",
   "app-zoom",
   "app-trace",

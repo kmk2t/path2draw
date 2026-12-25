@@ -1,16 +1,19 @@
 import type { ShapeDraft } from "../index.ts";
 import { DEFAULT_SELECTION_COLOR, onPaint, toolEnvOf } from "../pointer/internals.ts";
 import type { DrawingAppOptions, TraceImageOptions } from "../publicInterface.ts";
+import { activeElementOf } from "./active-element.ts";
 import { BESIDE_A_BAR_CSS_PX, type Edges } from "./clear-room.ts";
-import { el } from "./color-control.ts";
+import css from "./convert.css?inline";
 import { inkBox } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
+import { el } from "./el.ts";
 import { focusOnce } from "./focus.ts";
 import { carryOverToNearest, colorsToShowByArea, recolor } from "./found-colors.ts";
-import { activeElementOf, isShown } from "./popup.ts";
+import { injectStyle } from "./inject-style.ts";
+import { isShown } from "./popup.ts";
 import { planReplacement, type Replacement } from "./replace-image.ts";
-import { unitsPerPixelOf } from "./shortcuts.ts";
 import type { Part } from "./toolbar.ts";
+import { unitsPerPixelOf } from "./units-per-pixel.ts";
 
 const SETTLED_MS = 150;
 const TAKES_LONG_MS = 200;
@@ -57,6 +60,7 @@ export function mountConvert(
 ): ConvertPanel {
   const { drawing, labels } = editor;
   const { root, canvas } = options;
+  injectStyle(root, css);
   const element = el("div", "p2d-convert");
   element.hidden = true;
   element.setAttribute("role", "dialog");

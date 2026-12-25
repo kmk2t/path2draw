@@ -1,57 +1,35 @@
 import {
   type CanvasView,
   type Drawing,
-  type DrawingChange,
   type DrawingData,
   draw,
   isValidationError,
-  type Tool,
-  zoomGestures,
 } from "../index.ts";
-import {
-  freezeShapes,
-  frozenShapes,
-  internals,
-  isDestroyed,
-  onFreeze,
-  onPaint,
-  onWrite,
-  patchesOf,
-  sameValues,
-  sceneFromData,
-  toolEnvOf,
-  withPathsOnly,
-  writeShapes,
-} from "../pointer/internals.ts";
+import { sameValues, sceneFromData, withPathsOnly, writeShapes } from "../pointer/internals.ts";
+import { zoomGesturesWith } from "../pointer/zoom.ts";
 import type { DrawingApp, DrawingAppOptions, ShapeData } from "../publicInterface.ts";
-import { canvasShift, shiftBesideSheet } from "./beside-sheet.ts";
-import { mountClearNotice } from "./clear-notice.ts";
+import { activeElementOf } from "./active-element.ts";
+import { type ClearNotice, mountClearNotice } from "./clear-notice.ts";
 import { wholeCanvas } from "./clear-room.ts";
-import { type ConvertOnPress, convertOnPress } from "./convert-on-press.ts";
 import { paintDots } from "./dots.ts";
-import { selectionDuplicator } from "./duplicate-selection.ts";
-import { createEditor, type Editor, onSettled } from "./editor.ts";
-import { mountExport, OUTPUTS, paintPicture, possibleOutputs } from "./export.ts";
+import { el } from "./el.ts";
+import { type ExportButton, mountExportButton, OUTPUTS, possibleOutputs } from "./export.ts";
 import { floatOver } from "./floating.ts";
 import { mountHistory } from "./history.ts";
 import { isInfinite, isInfiniteData } from "./infinite.ts";
 import { injectStyle } from "./inject-style.ts";
-import { bindImageInput, mountInsertImage } from "./insert-image.ts";
-import type { SettingsTab } from "./inspector.ts";
-import { type Layers, mountLayers } from "./layers.ts";
-import { isLowAndWide, layOut, type Slot, watchRoom } from "./layout.ts";
-import { mountPaintButton } from "./paint.ts";
-import { mountPalette, type Palette } from "./palette.ts";
+import { bindImageInput, type InsertImages, mountInsertImage } from "./insert-image.ts";
+import { pressWhenReady, type Rest, rest, whenIdle } from "./later.ts";
+import { layOut, type Slot, watchRoom } from "./layout.ts";
+import type { RestOfTheApp } from "./mount-rest.ts";
+import { mountPaintButton, type PaintButton } from "./paint.ts";
+import { paintPicture } from "./picture.ts";
 import { createPlayback, mountPlay } from "./playback.ts";
-import { activeElementOf, hidePopup, isPopupOpen, isShown } from "./popup.ts";
-import { mountScrollBar, type ScrollBar } from "./scroll-bar.ts";
-import { mountSelectionBar, type SelectionBar } from "./selection-bar.ts";
-import { selectionOnCanvas } from "./selection-on-canvas.ts";
 import { bindShortcuts, takesText } from "./shortcuts.ts";
+import { NOT_LOADED, onSettled, type StartedEditor, startEditor } from "./started-editor.ts";
 import css from "./style.css?inline";
 import { createSvgIcon } from "./svg.ts";
-import { sizeTextsWhileTyping } from "./text-size.ts";
-import { mountToolbar, type Part } from "./toolbar.ts";
+import { mountToolbar, type Part, type Toolbar } from "./toolbar.ts";
 import {
   DEFAULT_TOOL_NAMES,
   findTool,
@@ -59,8 +37,7 @@ import {
   type ToolDef,
   type ToolName,
 } from "./tools.ts";
-import { mountWidths } from "./widths.ts";
-import { mountZoomBar } from "./zoom-bar.ts";
+import { mountZoomButton, type ZoomButton } from "./zoom-bar.ts";
 
 export type { DrawingApp, DrawingAppOptions };
 
@@ -69,6 +46,11 @@ const FALLBACK = { width: 800, height: 600 };
 export const SAVE_DELAY_MS = 300;
 
 const LAYERS_ICON = () => createSvgIcon("m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5");
+
+const NOT_LOADED_WORDS = {
+  en: "Could not load this part. Try again.",
+  ja: "この部分を読み込めませんでした。もう一度試してください",
+};
 
 let apps = 0;
 
@@ -118,33 +100,36 @@ export function element<K extends keyof HTMLElementTagNameMap>(
   className: string,
   parent?: HTMLElement,
 ): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  e.className = className;
+  const e = el(tag, className);
   parent?.append(e);
   return e;
 }
 
-function checkTheme(value: unknown): "auto" | "light" | "dark" {
-  if (value !== "auto" && value !== "light" && value !== "dark") {
-    throw new TypeError('mountDrawingApp: theme must be "auto", "light" or "dark"');
-  }
-  return value;
+function check(ok: boolean, message: string, Kind: ErrorConstructor = TypeError): void {
+  if (!ok) throw new Kind(`mountDrawingApp: ${message}`);
+}
+
+function checkTheme(value: unknown): void {
+  check(
+    value === "auto" || value === "light" || value === "dark",
+    'theme must be "auto", "light" or "dark"',
+  );
 }
 
 function checkPositiveOpt(field: string, value: unknown): void {
   if (value === undefined) return;
-  if (typeof value !== "number") throw new TypeError(`mountDrawingApp: ${field} must be a number`);
-  if (!Number.isFinite(value) || value <= 0) {
-    throw new RangeError(`mountDrawingApp: ${field} must be a finite number greater than 0`);
-  }
+  check(typeof value === "number", `${field} must be a number`);
+  check(
+    Number.isFinite(value) && (value as number) > 0,
+    `${field} must be a finite number greater than 0`,
+    RangeError,
+  );
 }
 
 function checkColorOpt(field: string, value: unknown): void {
   if (value === undefined) return;
-  if (typeof value !== "string") throw new TypeError(`mountDrawingApp: ${field} must be a string`);
-  if (value.length > 200) {
-    throw new RangeError(`mountDrawingApp: ${field} must be at most 200 characters`);
-  }
+  check(typeof value === "string", `${field} must be a string`);
+  check((value as string).length <= 200, `${field} must be at most 200 characters`, RangeError);
 }
 
 export function validateAppOptions(options: DrawingAppOptions, tools: readonly ToolDef[]): void {
@@ -152,56 +137,53 @@ export function validateAppOptions(options: DrawingAppOptions, tools: readonly T
     fit = "contain",
     scrollBeyond,
     theme = "auto",
-    lang,
-    shortcuts,
-    export: exported,
+    lang = "en",
+    shortcuts = true,
+    export: exported = true,
+    insertImage = true,
+    trace = true,
+    animate,
+    colors = false,
+    lineWidths = false,
+    tool,
   } = options;
-  if (fit !== "contain" && fit !== "width" && fit !== "auto") {
-    throw new TypeError('mountDrawingApp: fit must be "contain", "width" or "auto"');
-  }
+  check(
+    fit === "contain" || fit === "width" || fit === "auto",
+    'fit must be "contain", "width" or "auto"',
+  );
   if (scrollBeyond !== undefined) {
-    if (fit !== "contain") {
-      throw new TypeError('mountDrawingApp: scrollBeyond requires fit: "contain"');
-    }
-    if (typeof scrollBeyond !== "object" || scrollBeyond === null) {
-      throw new TypeError("mountDrawingApp: scrollBeyond must be an object with width and height");
-    }
+    check(fit === "contain", 'scrollBeyond requires fit: "contain"');
+    check(
+      typeof scrollBeyond === "object" && scrollBeyond !== null,
+      "scrollBeyond must be an object with width and height",
+    );
     checkPositiveOpt("scrollBeyond.width", scrollBeyond.width ?? null);
     checkPositiveOpt("scrollBeyond.height", scrollBeyond.height ?? null);
   }
   checkTheme(theme);
-  if (lang !== undefined && lang !== "en" && lang !== "ja") {
-    throw new TypeError('mountDrawingApp: lang must be "en" or "ja"');
-  }
-  if (shortcuts !== undefined && typeof shortcuts !== "boolean" && shortcuts !== "window") {
-    throw new TypeError('mountDrawingApp: shortcuts must be a boolean or "window"');
-  }
-  if (exported !== undefined && typeof exported !== "boolean") {
-    if (!Array.isArray(exported) || exported.some((output) => !OUTPUTS.includes(output))) {
-      throw new TypeError(
-        'mountDrawingApp: export must be a boolean or an array of "copy" / "share" / "png" / "svg"',
-      );
-    }
-  }
-  if (options.insertImage !== undefined && typeof options.insertImage !== "boolean") {
-    throw new TypeError("mountDrawingApp: insertImage must be a boolean");
-  }
-  if (!["undefined", "boolean", "function"].includes(typeof options.trace)) {
-    throw new TypeError("mountDrawingApp: trace must be a boolean or a function");
-  }
-  if (options.animate !== undefined && typeof options.animate !== "function") {
-    throw new TypeError("mountDrawingApp: animate must be the animate of path2draw/animate");
-  }
-  if (options.colors !== undefined && options.colors !== false && !Array.isArray(options.colors)) {
-    throw new TypeError("mountDrawingApp: colors must be an array or false");
-  }
-  if (options.lineWidths !== undefined && options.lineWidths !== false) {
-    if (!Array.isArray(options.lineWidths)) {
-      throw new TypeError("mountDrawingApp: lineWidths must be an array or false");
-    }
-    for (const item of options.lineWidths) {
-      checkPositiveOpt("lineWidths", typeof item === "object" && item !== null ? item.value : item);
-    }
+  check(lang === "en" || lang === "ja", 'lang must be "en" or "ja"');
+  check(
+    typeof shortcuts === "boolean" || shortcuts === "window",
+    'shortcuts must be a boolean or "window"',
+  );
+  check(
+    typeof exported === "boolean" ||
+      (Array.isArray(exported) && exported.every((output) => OUTPUTS.includes(output))),
+    'export must be a boolean or an array of "copy" / "share" / "png" / "svg"',
+  );
+  check(typeof insertImage === "boolean", "insertImage must be a boolean");
+  check(
+    typeof trace === "boolean" || typeof trace === "function",
+    "trace must be a boolean or a function",
+  );
+  check(
+    animate === undefined || typeof animate === "function",
+    "animate must be the animate of path2draw/animate",
+  );
+  check(colors === false || Array.isArray(colors), "colors must be an array or false");
+  check(lineWidths === false || Array.isArray(lineWidths), "lineWidths must be an array or false");
+  for (const item of lineWidths || []) {
+    checkPositiveOpt("lineWidths", typeof item === "object" && item !== null ? item.value : item);
   }
   checkPositiveOpt("width", options.width);
   checkPositiveOpt("height", options.height);
@@ -209,11 +191,10 @@ export function validateAppOptions(options: DrawingAppOptions, tools: readonly T
   checkColorOpt("color", options.color);
   if (options.fill !== null) checkColorOpt("fill", options.fill);
   checkColorOpt("background", options.background);
-  if (options.tool !== undefined) {
-    if (typeof options.tool !== "string" || !findTool(tools, options.tool)) {
-      throw new TypeError(`mountDrawingApp: no tool has the id "${String(options.tool)}"`);
-    }
-  }
+  check(
+    tool === undefined || (typeof tool === "string" && !!findTool(tools, tool)),
+    `no tool has the id "${String(tool)}"`,
+  );
 }
 
 export function mountDrawingApp(container: Element, options: DrawingAppOptions = {}): DrawingApp {
@@ -309,119 +290,25 @@ function fitOf(
     : showing("contain", theWholePaper);
 }
 
-const NOTHING: readonly never[] = Object.freeze([]);
-const NOTHING_SELECTED = Object.freeze({ ids: NOTHING, shapes: NOTHING, bounds: null });
-const VIEW_BEFORE_THE_DRAWING = Object.freeze({ fit: "contain", zoom: 1, maxZoom: 8 });
-
-function createDeferredDrawing(
-  canvas: HTMLCanvasElement,
-  width: number,
-  height: number,
-  initialColor: string,
-  initialFill: string | null,
-  initialLineWidth: number,
-) {
-  let real: Drawing | undefined;
-  let pendingTool: Tool | null = null;
-  let pendingColor = initialColor;
-  let pendingFill = initialFill;
-  let pendingLineWidth = initialLineWidth;
-  type Listener = (...args: never[]) => void;
-  type Subscribe<L extends Listener = Listener> = (drawing: Drawing, listener: L) => () => void;
-  const waiting = new Map<Listener, Subscribe>();
-  const stops = new Map<Listener, () => void>();
-  const later =
-    <L extends Listener>(subscribe: Subscribe<L>) =>
-    (listener: L): (() => void) => {
-      if (real) return subscribe(real, listener);
-      const own = ((...args: Parameters<L>) => listener(...args)) as L;
-      waiting.set(own, subscribe as unknown as Subscribe);
-      return () => {
-        waiting.delete(own);
-        stops.get(own)?.();
-        stops.delete(own);
-      };
-    };
-  const proxy = new Proxy({} as Drawing, {
-    get(_target, prop) {
-      if (real) {
-        const value = Reflect.get(real, prop, real);
-        return typeof value === "function" && prop !== "tool" ? value.bind(real) : value;
-      }
-      switch (prop) {
-        case "tool":
-          return pendingTool;
-        case "color":
-          return pendingColor;
-        case "fill":
-          return pendingFill;
-        case "lineWidth":
-          return pendingLineWidth;
-        case "view":
-          return VIEW_BEFORE_THE_DRAWING;
-        case "width":
-          return width;
-        case "height":
-          return height;
-        case "active":
-        case "canUndo":
-        case "canRedo":
-          return false;
-        case "shapes":
-          return NOTHING;
-        case "selection":
-          return NOTHING_SELECTED;
-        case "getByIds":
-          return () => [];
-        case "redraw":
-          return () => {};
-        case "onChange":
-          return later((drawing, listener: (change: DrawingChange) => void) =>
-            drawing.onChange(listener),
-          );
-        case "toJSON":
-          return () => ({ schema: 2, width, height, shapes: {} });
-        default:
-          return undefined;
-      }
-    },
-    set(_target, prop, value) {
-      if (real) return Reflect.set(real, prop, value, real);
-      if (prop === "tool") pendingTool = value as Tool | null;
-      else if (prop === "color") pendingColor = value as string;
-      else if (prop === "fill") pendingFill = value as string | null;
-      else if (prop === "lineWidth") pendingLineWidth = value as number;
-      return true;
-    },
-  });
-  internals.set(proxy, {
-    writeShapes: (changes) => !!real && writeShapes(real, changes),
-    onWrite: later(onWrite),
-    freezeShapes: (ids) => real && freezeShapes(real, ids),
-    frozenShapes: () => frozenShapes(real),
-    onFreeze: later(onFreeze),
-    canvas,
-    get env() {
-      return real && toolEnvOf(real);
-    },
-    patchesOf: (items) => (real && patchesOf(real, items)) ?? { ids: [], patches: [] },
-    destroyed: () => !!real && isDestroyed(real),
-    onPaint: later(onPaint),
-  });
-
+/**
+ * The size of the paper when one of `width` and `height` is left out: that one is as long as the
+ * room the app leaves for it, which an app that is there only for a moment tells.
+ */
+function sizeFromTheRoom(
+  container: Element,
+  options: DrawingAppOptions,
+  tools: ToolDef[],
+): { width: number; height: number } {
+  const { data: _data, storageKey: _storageKey, onChange: _onChange, ...rest } = options;
+  const { width = FALLBACK.width, height = FALLBACK.height } = options;
+  const app = mount(container, { ...rest, width, height }, tools);
+  const stage = container.lastElementChild?.querySelector(".p2d-app-stage") as HTMLElement;
+  (stage.querySelector("canvas") as HTMLCanvasElement).hidden = true;
+  const room = stage.getBoundingClientRect();
+  app.destroy();
   return {
-    proxy,
-    pending: () => ({
-      tool: pendingTool,
-      color: pendingColor,
-      fill: pendingFill,
-      lineWidth: pendingLineWidth,
-    }),
-    attach(drawing: Drawing) {
-      real = drawing;
-      for (const [own, subscribe] of waiting) stops.set(own, subscribe(drawing, own));
-      waiting.clear();
-    },
+    width: options.width ?? (Math.round(room.width) || width),
+    height: options.height ?? (Math.round(room.height) || height),
   };
 }
 
@@ -443,7 +330,6 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     onChange,
     fit = "contain",
     scrollBeyond,
-    trace = true,
     animate,
   } = options;
   let currentTheme: "auto" | "light" | "dark" = options.theme ?? "auto";
@@ -482,7 +368,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
   container.append(root);
 
   let drawing: Drawing | undefined;
-  let editor: Editor | undefined;
+  let editor: StartedEditor | undefined;
   const stops: (() => void)[] = [];
   const parts: Part[] = [];
   let destroyed = false;
@@ -500,7 +386,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     let shown: Drawing | undefined;
     const drawOptionsOf = (infinite: boolean) => ({
       background: infinite ? (options.background ?? "#fff") : background,
-      zoom: zoom || infinite ? zoomGestures() : null,
+      zoom: zoom || infinite ? zoomGesturesWith({}, () => rest.now()?.startResize) : null,
       ...(infinite
         ? {
             beforeDraw(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
@@ -549,15 +435,18 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     if (!drawing && options.width === undefined && options.height === undefined) {
       canvas.hidden = false;
       drawing = draw(canvas, drawOptionsOf(true));
-    } else if (!drawing && options.width !== undefined && options.height !== undefined) {
-      drawing = draw(canvas, {
-        ...drawOptionsOf(false),
-        width: options.width,
-        height: options.height,
-      });
+    } else if (!drawing) {
+      let { width, height } = options;
+      if (width === undefined || height === undefined) {
+        root.remove();
+        ({ width, height } = sizeFromTheRoom(container, options, tools));
+        container.append(root);
+      }
+      drawing = draw(canvas, { ...drawOptionsOf(false), width, height });
     }
 
-    const infinite = drawing !== undefined && isInfinite(drawing);
+    const mountedDrawing = drawing;
+    const infinite = isInfinite(mountedDrawing);
     const givenNoSize = options.width === undefined && options.height === undefined && !image;
     if (givenNoSize && infinite && (options.fit !== undefined || scrollBeyond !== undefined)) {
       throw new RangeError(
@@ -567,23 +456,12 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     if (infinite) shown = drawing;
     const picture = infinite ? undefined : image;
 
-    const deferred = drawing
-      ? undefined
-      : createDeferredDrawing(
-          canvas,
-          options.width ?? FALLBACK.width,
-          options.height ?? FALLBACK.height,
-          options.color ?? "#1f2328",
-          options.fill ?? null,
-          options.lineWidth ?? 5,
-        );
-    if (drawing && picture) {
-      shown = drawing;
-      drawing.redraw();
+    if (picture) {
+      shown = mountedDrawing;
+      mountedDrawing.redraw();
     }
 
-    const editorDrawing = drawing ?? (deferred?.proxy as Drawing);
-    const mountedEditor = createEditor(editorDrawing, {
+    const mountedEditor = startEditor(mountedDrawing, {
       tools,
       colors: colors === false ? [] : colors,
       widths: lineWidths === false ? [] : lineWidths,
@@ -600,21 +478,14 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     canvas.setAttribute("aria-label", labels.drawing);
     hint.textContent = labels.drawHere;
 
-    let selectionBar: SelectionBar | undefined;
-    let convert: ConvertOnPress | undefined;
-    const isConverting = () => !!convert?.isOpen;
-    const placeSelectionBar = () => selectionBar?.place();
-    const followTheBars = () => {
-      placeSelectionBar();
-      convert?.bringImageIntoView();
-    };
+    let mounted: RestOfTheApp | undefined;
+    const isConverting = () => !!mounted?.isConverting;
     const floating =
       infinite && paintPopover
-        ? floatOver(root, stage, canvas, editorDrawing, followTheBars)
+        ? floatOver(root, stage, mountedDrawing, () => mounted?.followTheBars())
         : undefined;
     if (floating) stops.push(floating.destroy);
     const room = () => floating?.room() ?? wholeCanvas(canvas.getBoundingClientRect());
-    stops.push(sizeTextsWhileTyping(stage, canvas, labels, room));
 
     const listen = (target: EventTarget, type: string, listener: (event: Event) => void) => {
       target.addEventListener(type, listener);
@@ -637,308 +508,156 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         root.contains(focused) &&
         focused.matches(":disabled");
       if (lostTheFocus) root.focus({ preventScroll: true });
-      keepTheSelectionBesideTheSheet();
+      mounted?.keepTheSelectionBesideTheSheet();
     };
 
     const side = on.layers ? layout.box("layers") : undefined;
+    const toggle = element("button", "p2d-button p2d-app-toggle");
     if (side) {
       side.id = `${id}-layers`;
       side.hidden = true;
+      toggle.type = "button";
+      toggle.setAttribute("aria-label", labels.layers);
+      toggle.setAttribute("aria-controls", side.id);
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.title = labels.layers;
+      element("span", "p2d-icon", toggle).append(LAYERS_ICON());
     }
-    const toggle = element("button", "p2d-button p2d-app-toggle");
-    let closeSheet = () => {};
-    let openSection = (_section: "effects" | "motion", _opener: HTMLElement) => {};
-    let openSettingsFromTheList = () => {};
-    let openStyle = (_opener: HTMLElement) => {};
-    let keepTheSelectionBesideTheSheet = () => {};
-    let layersPart: Layers | undefined;
+    let exportButton: ExportButton | undefined;
+    let zoomButton: ZoomButton | undefined;
+    let toolbar: Toolbar | undefined;
+    let toolbarBox: HTMLElement | undefined;
     const mounters: Partial<Record<Slot, (box: HTMLElement) => Part>> = {
       history: (box) =>
         mountHistory(box, mountedEditor, {
           undo,
           clear,
-          ...clearOptions,
+          confirmClear: options.confirmClear,
+          onClear: () => notice?.show(),
         }),
-      zoom: (box) => mountZoomBar(box, mountedEditor, canvas, room),
-      insert: (box) => mountInsertImage(box, mountedEditor, imageFailed),
+      zoom: (box) => {
+        zoomButton = mountZoomButton(box, mountedEditor);
+        return zoomButton;
+      },
+      insert: (box) =>
+        mountInsertImage(box, mountedEditor, (pictures, signal) => insertImages(pictures, signal)),
       ...(playback && {
         play: (box) => mountPlay(box, mountedEditor, playback, () => disabledByThePage),
       }),
-      export: (box) =>
-        mountExport(box, mountedEditor, {
-          outputs,
-          animate,
-          fileName,
-          onExport: options.onExport,
-          say: (message) => notice?.show(message),
-          backgroundImage: picture,
-        }),
+      export: (box) => {
+        exportButton = mountExportButton(box, mountedEditor, outputs);
+        return exportButton;
+      },
       layersButton: (box) => {
         box.append(toggle);
         return { element: toggle, destroy: () => toggle.remove() };
       },
-      toolbar: (box) => mountToolbar(box, mountedEditor),
-      palette: (box) => {
-        palette = mountPalette(paintBox(box), mountedEditor, {
-          custom: options.customColor ?? true,
-          fill: true,
-        });
-        return palette;
-      },
-      widths: (box) =>
-        mountWidths(paintBox(box), mountedEditor, { custom: options.customLineWidth ?? true }),
-      layers: (box) => {
-        layersPart = mountLayers(box, mountedEditor, {
-          onClose: () => closeSheet(),
-          onOpenSettings: () => openSettingsFromTheList(),
-          inspector: options.inspector,
-          customColor: options.customColor,
-          playback,
-        });
-        return layersPart;
+      toolbar: (box) => {
+        toolbarBox = box;
+        toolbar = mountToolbar(box, mountedEditor);
+        return { element: box, destroy: () => toolbar?.destroy() };
       },
     };
-    const clearOptions = { confirmClear: options.confirmClear, onClear: () => notice?.show() };
-    let palette: Palette | undefined;
-    let paint: ReturnType<typeof mountPaintButton> | undefined;
-    const paintBox = (box: HTMLElement) => {
-      if (!paintPopover) return box;
-      root.dataset.p2dPaint = "popover";
-      paint ??= mountPaintButton(box, mountedEditor);
-      return paint.panel;
+    let notice: ClearNotice | undefined;
+    const addNotice = () => {
+      const added = mountClearNotice(stage, mountedEditor, () => mounted?.placeSelectionBar());
+      parts.push(added);
+      notice = added;
+      return added;
     };
-    const notice =
-      clear || insertImage || on.export || storageKey !== undefined || trace
-        ? mountClearNotice(stage, mountedEditor, placeSelectionBar)
-        : undefined;
-    if (notice) parts.push(notice);
-    const imageFailed = () => notice?.show(labels.imageFailed);
+    if (clear || insertImage || on.export || storageKey !== undefined || options.trace !== false) {
+      addNotice();
+    }
     for (const slot of layout.slots) {
       const part = mounters[slot]?.(layout.box(slot));
       if (part) parts.push(part);
     }
-    if (paint) parts.push(paint);
-    const detailsAreThere = !!side && options.inspector !== false;
-    if (detailsAreThere) paint?.replacePanelWhileSelected((opener) => openStyle(opener));
-    const duplicate = selectionDuplicator(editorDrawing, canvas);
-    const keys = shortcuts === false ? null : shortcuts === "window" ? window : root;
-    let sheet: "layers" | "settings" | undefined;
-    const setInert = () => {
-      for (const [part, off] of [
-        [layout.frame.querySelector(".p2d-app-top"), !!sheet || isConverting()],
-        [layout.frame.querySelector(".p2d-app-controls"), !!sheet],
-        [stage, !!sheet],
-        [side, isConverting()],
-      ] as const) {
-        part?.toggleAttribute("inert", off);
-      }
-    };
-    if (tools.some((tool) => tool.selects)) {
-      const controls = layout.frame.querySelector<HTMLElement>(".p2d-app-controls");
-      if (trace && controls) {
-        convert = convertOnPress(controls, mountedEditor, {
-          trace,
-          id,
-          root,
-          canvas,
-          keys: keys ?? root,
-          uncoveredCanvas: floating?.room,
-          onToggle() {
-            setInert();
-            selectionBar?.sync();
-            floating?.sync();
-          },
-          onLoadFailed: () => notice?.show(labels.convertNotLoaded),
-        });
-        stops.push(convert.destroy);
-      }
-      selectionBar = mountSelectionBar(stage, mountedEditor, canvas, {
-        duplicate,
-        uncoveredCanvas: room,
-        notice: notice?.element,
-        colors: paint && palette && { paint, palette },
-        openStyle: detailsAreThere ? (opener) => openStyle(opener) : undefined,
-        convert,
-        openEffects: detailsAreThere ? (opener) => openSection("effects", opener) : undefined,
-        openMotion:
-          detailsAreThere && playback ? (opener) => openSection("motion", opener) : undefined,
-        settingsAreOpen: () => sheet === "settings",
-      });
-      parts.push(selectionBar);
+    let paint: PaintButton | undefined;
+    if (paintPopover && (on.palette || on.widths)) {
+      root.dataset.p2dPaint = "popover";
+      paint = mountPaintButton(layout.box(on.palette ? "palette" : "widths"), mountedEditor);
+      parts.push(paint);
     }
+    const keys = shortcuts === false ? null : shortcuts === "window" ? window : root;
 
-    if (side) {
-      toggle.type = "button";
-      toggle.setAttribute("aria-label", labels.layers);
-      toggle.setAttribute("aria-controls", side.id);
-      toggle.title = labels.layers;
-      element("span", "p2d-icon", toggle).append(LAYERS_ICON());
-
-      const canLayOutWide =
-        typeof CSS !== "undefined" && CSS.supports("container-type: inline-size");
-      let wide: boolean | undefined;
-      const scrim = element("div", "p2d-app-scrim", layout.frame);
-      const settings = layersPart?.settings;
-      const layersTitle = side.querySelector(".p2d-layers-title");
-      const setOpen = (open: boolean, tab?: SettingsTab) => {
-        side.hidden = !open;
-        scrim.hidden = !open;
-        sheet = !open || wide ? undefined : tab ? "settings" : "layers";
-        toggle.setAttribute("aria-expanded", String(open && sheet !== "settings"));
-        const asDialog = {
-          role: "dialog",
-          "aria-modal": "true",
-          "aria-labelledby": (sheet === "settings" ? settings?.title : layersTitle)?.id ?? "",
-        };
-        for (const [name, value] of Object.entries(asDialog)) {
-          if (sheet) side.setAttribute(name, value);
-          else side.removeAttribute(name);
-        }
-        if (sheet) root.dataset.p2dSheet = sheet;
-        else delete root.dataset.p2dSheet;
-        settings?.show(sheet === "settings" ? tab : undefined);
-        setInert();
-        floating?.sync();
-      };
-      const syncWhatTheSettingsHide = () => {
-        selectionBar?.sync();
-        keepTheSelectionBesideTheSheet();
-      };
-      const shapesOnTheCanvas = selectionOnCanvas(editorDrawing, canvas);
-      const shift = canvasShift(canvas);
-      keepTheSelectionBesideTheSheet = () => {
-        const shapes =
-          sheet === "settings" && !playback?.previewing ? shapesOnTheCanvas() : undefined;
-        if (!shapes) {
-          shift.to(undefined);
-          return;
-        }
-        const at = stage.getBoundingClientRect();
-        const covering = side.getBoundingClientRect();
-        shift.to(
-          shiftBesideSheet(
-            shapes,
-            room(),
-            at,
-            isLowAndWide(root)
-              ? { side: "right", edge: covering.left - at.left }
-              : { side: "bottom", edge: covering.top - at.top },
-          ),
-        );
-      };
-      stops.push(() => shift.to(undefined));
-      stops.push(editorDrawing.onChange(() => keepTheSelectionBesideTheSheet()));
-      const closeButton = () => side.querySelector<HTMLElement>(".p2d-layers-close");
-      let cameFrom: { readonly button: HTMLElement; readonly wasOpen: boolean } | undefined;
-      closeSheet = () => {
-        const { button, wasOpen } = cameFrom ?? { button: toggle, wasOpen: false };
-        cameFrom = undefined;
-        if (!wasOpen) setOpen(false);
-        syncWhatTheSettingsHide();
-        (isShown(button) ? button : toggle).focus();
-      };
-      const openFrom = (button: HTMLElement) => {
-        cameFrom = { button, wasOpen: !side.hidden };
-        if (side.hidden) setOpen(true);
-      };
-      const openSettings = (tab: SettingsTab, button: HTMLElement) => {
-        cameFrom = { button, wasOpen: false };
-        setOpen(true, tab);
-        settings?.focusFirstField();
-        syncWhatTheSettingsHide();
-      };
-      openSettingsFromTheList = () => {
-        cameFrom = undefined;
-        setOpen(true, "style");
-        settings?.focusTab();
-        syncWhatTheSettingsHide();
-      };
-      openStyle = (button) => {
-        if (wide) openFrom(button);
-        else {
-          cameFrom = { button, wasOpen: false };
-          setOpen(true, "style");
-        }
-        if (!settings?.focusColor()) settings?.focusFirstField();
-        syncWhatTheSettingsHide();
-      };
-      openSection = (name, button) => {
-        if (!wide) {
-          openSettings(name, button);
-          return;
-        }
-        openFrom(button);
-        const section = side.querySelector<HTMLDetailsElement>(`[data-section="${name}"]`);
-        if (!section) return;
-        section.open = true;
-        section.querySelector<HTMLElement>("input, select")?.focus({ preventScroll: true });
-        // Not scrollIntoView(): it scrolls the page around the app too.
-        for (const [selector, pinned] of [
-          [".p2d-inspector", "legend"],
-          [".p2d-layers", ".p2d-layers-head"],
-        ] as const) {
-          const scroller = side.querySelector(selector);
-          const pinnedHeader = scroller?.querySelector<HTMLElement>(pinned);
-          if (!scroller || !pinnedHeader) continue;
-          scroller.scrollTop +=
-            section.getBoundingClientRect().top -
-            scroller.getBoundingClientRect().top -
-            pinnedHeader.offsetHeight;
-        }
-      };
-      listen(side, "focusout", (event) => {
-        const to = event instanceof FocusEvent && event.relatedTarget;
-        // Safari gives the focus of a pressed button to the app around the list
-        if (to instanceof Node && !side.contains(to) && !to.contains(side)) cameFrom = undefined;
+    let isOnTheScreen = false;
+    const addScrollBars = () => {
+      if (infinite || !isOnTheScreen) return;
+      if (scrollBeyond) mounted?.addScrollBars(["y", "x"]);
+      else if (fit !== "contain") mounted?.addScrollBars(["y"]);
+    };
+    const mountRest = (code: Rest) => {
+      if (mounted || destroyed) return;
+      mounted = code.mountRest({
+        id,
+        root,
+        layout,
+        stage,
+        canvas,
+        side,
+        toggle,
+        editor: mountedEditor,
+        options,
+        keys,
+        floating,
+        notice,
+        zoomButton,
+        paintButton: paint,
+        boxOf: (slot) => (on[slot] ? layout.box(slot) : undefined),
+        playback,
+        room,
+        exportButton,
+        outputs,
+        fileName,
+        picture,
+        toolbar(renew) {
+          if (renew) {
+            toolbar?.destroy();
+            toolbar = mountToolbar(toolbarBox as HTMLElement, mountedEditor);
+          }
+          return toolbar as Toolbar;
+        },
       });
-      const followWidth = () => {
-        const now =
-          canLayOutWide && root.clientWidth >= layout.layersBesideFrom && !isLowAndWide(root);
-        if (now === wide) return;
-        wide = now;
-        setOpen(now && !side.hidden);
-        syncWhatTheSettingsHide();
-      };
-      followWidth();
-      const observer = new ResizeObserver(() => {
-        followWidth();
-        keepTheSelectionBesideTheSheet();
-      });
-      observer.observe(root);
-      observer.observe(side);
-      stops.push(() => observer.disconnect());
-      listen(toggle, "click", () => {
-        cameFrom = undefined;
-        setOpen(toggle.getAttribute("aria-expanded") !== "true");
-        syncWhatTheSettingsHide();
-        if (!wide && !side.hidden) closeButton()?.focus();
-      });
-      listen(side, "keydown", (event) => {
-        if (!(event instanceof KeyboardEvent)) return;
-        if (event.key !== "Tab" || wide || side.hidden) return;
-        const stops = [
-          ...side.querySelectorAll<HTMLElement>(
-            "button, input, textarea, select, summary, [tabindex]",
-          ),
-        ].filter(
-          (el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.checkVisibility?.() !== false,
-        );
-        const [first, last] = [stops[0], stops.at(-1)];
-        if (event.target !== (event.shiftKey ? first : last)) return;
-        event.preventDefault();
-        (event.shiftKey ? last : first)?.focus();
-      });
-      scrim.onclick = closeSheet;
-      listen(root, "keydown", (event) => {
-        if (!(event instanceof KeyboardEvent)) return;
-        if (event.key !== "Escape" || event.defaultPrevented || side.hidden) return;
-        if (wide && !cameFrom) return;
-        const inside =
-          event.target instanceof Node && (side.contains(event.target) || event.target === toggle);
-        if (!inside) return;
-        event.preventDefault();
-        closeSheet();
-      });
+      parts.push({ element: root, destroy: mounted.destroy });
+      addScrollBars();
+    };
+    const loadRest = () =>
+      rest.load().then(
+        (code) => {
+          mountRest(code);
+          return true;
+        },
+        () => false,
+      );
+    const tellNotLoaded = () =>
+      (notice ?? addNotice()).show(NOT_LOADED_WORDS[options.lang ?? "en"]);
+    const load = async () => {
+      const isThere = await loadRest();
+      if (!isThere && !destroyed) tellNotLoaded();
+      return isThere;
+    };
+    const whenMounted = (run: (app: RestOfTheApp) => void): void => {
+      if (mounted) run(mounted);
+      else void load().then(() => mounted && !destroyed && run(mounted));
+    };
+    const insertImages: InsertImages = (pictures, signal) =>
+      whenMounted((app) => app.insertImages(pictures, signal));
+    const restIsThere = rest.now();
+    if (restIsThere) mountRest(restIsThere);
+    else {
+      const waiting = [
+        side && toggle,
+        paint?.element,
+        exportButton?.trigger,
+        zoomButton?.trigger,
+        ...root.querySelectorAll<HTMLButtonElement>(".p2d-tool-more"),
+      ];
+      for (const button of waiting) {
+        if (button) pressWhenReady(button, () => !!mounted, load);
+      }
+      listen(mountedEditor, NOT_LOADED, tellNotLoaded);
+      if (paintPopover) stops.push(whenIdle(loadRest));
+      else void loadRest();
     }
 
     const fitTheRoom = (width: number, height: number): CanvasView["fit"] => {
@@ -951,32 +670,6 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       return { width: units };
     };
 
-    if (deferred) {
-      const room = stage.getBoundingClientRect();
-      const width = options.width ?? (Math.round(room.width) || FALLBACK.width);
-      const height = options.height ?? (Math.round(room.height) || FALLBACK.height);
-      const nextFit = fitTheRoom(width, height);
-      canvas.hidden = false;
-      const pending = deferred.pending();
-      const real = draw(canvas, {
-        ...drawOptionsOf(false),
-        width,
-        height,
-        fit: nextFit,
-        tool: pending.tool,
-        color: pending.color,
-        fill: pending.fill,
-        lineWidth: pending.lineWidth,
-      });
-      drawing = real;
-      if (picture) {
-        shown = real;
-        real.redraw();
-      }
-      deferred.attach(real);
-    }
-
-    const mountedDrawing = drawing as Drawing;
     playback?.onChange(followPlayback);
     motions?.connect(mountedDrawing);
     const percent = (share: number) => `${share * 100}%`;
@@ -1023,7 +716,6 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         `inset(${percent(-y / height)} ${percent(right / width)} ${percent(bottom / height)} ${percent(-x / width)} round var(--_p2d-radius))`,
       );
     };
-    const scrollBars: ScrollBar[] = [];
     const followRoom = () => {
       if (!infinite) {
         mountedDrawing.changeCanvas({
@@ -1031,8 +723,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         });
         followPaper();
       }
-      for (const bar of scrollBars) bar.sync();
-      placeSelectionBar();
+      mounted?.syncScrollBars();
+      mounted?.placeSelectionBar();
       mountedDrawing.redraw();
     };
     stops.push(
@@ -1049,15 +741,11 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     canvas.hidden = false;
     followRoom();
 
-    if (!infinite && (fit !== "contain" || scrollBeyond)) {
-      scrollBars.push(mountScrollBar(stage, canvas, mountedEditor, "y", keys));
-    }
-    if (!infinite && scrollBeyond)
-      scrollBars.push(mountScrollBar(stage, canvas, mountedEditor, "x", null));
-    parts.push(...scrollBars);
+    isOnTheScreen = true;
+    addScrollBars();
     stops.push(
       mountedDrawing.onChange((change) => {
-        if (change.view) placeSelectionBar();
+        if (change.view) mounted?.placeSelectionBar();
       }),
     );
     const observer = new ResizeObserver(followRoom);
@@ -1067,14 +755,22 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     floating?.watch();
 
     if (keys) {
-      const viewHeight = () => room().bottom - room().top;
       stops.push(
-        bindShortcuts(mountedEditor, keys, canvas, duplicate, {
-          undo,
-          zoom,
-          viewHeight,
-          onlyZooms: isConverting,
-        }),
+        bindShortcuts(
+          mountedEditor,
+          keys,
+          (run) => whenMounted((app) => run(app.commands)),
+          (...key) => {
+            if (mounted) return mounted.scrollByKey(...key);
+            void loadRest().then(() => mounted?.scrollByKey(...key));
+            return false;
+          },
+          {
+            undo,
+            zoom,
+            onlyZooms: isConverting,
+          },
+        ),
       );
     }
     if (playback) {
@@ -1084,37 +780,11 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         event.preventDefault();
         playback.stop();
       };
-      const CLICK_AFTER_PRESS_MS = 500;
-      const endThePreviewAndKeepThePressFromTheUnseenSheet = (event: Event) => {
-        if (!playback.previewing) return;
-        playback.stop();
-        if (!sheet) return;
-        event.preventDefault();
-        event.stopPropagation();
-        const swallow = (click: Event) => {
-          click.preventDefault();
-          click.stopPropagation();
-        };
-        root.addEventListener("click", swallow, { capture: true, once: true });
-        setTimeout(
-          () => root.removeEventListener("click", swallow, { capture: true }),
-          CLICK_AFTER_PRESS_MS,
-        );
-      };
       const inside = keys ?? root;
       inside.addEventListener("keydown", stopOnEscape, { capture: true });
-      root.addEventListener("pointerdown", endThePreviewAndKeepThePressFromTheUnseenSheet, {
-        capture: true,
-      });
-      stops.push(() => {
-        inside.removeEventListener("keydown", stopOnEscape, { capture: true });
-        root.removeEventListener("pointerdown", endThePreviewAndKeepThePressFromTheUnseenSheet, {
-          capture: true,
-        });
-      });
+      stops.push(() => inside.removeEventListener("keydown", stopOnEscape, { capture: true }));
     }
-    if (insertImage)
-      stops.push(bindImageInput(mountedEditor, keys ?? root, root, imageFailed, isConverting));
+    if (insertImage) stops.push(bindImageInput(keys ?? root, root, insertImages, isConverting));
 
     const update = () => {
       hint.hidden =
@@ -1124,10 +794,6 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     stops.push(mountedEditor.watch(update));
     for (const type of ["pointerdown", "pointerup", "pointercancel"]) listen(canvas, type, update);
     listen(canvas, "pointerdown", () => {
-      // The browser closes a popover only when the pointer is lifted, over what is being drawn
-      for (const menu of root.querySelectorAll<HTMLElement>(".p2d-tool-menu")) {
-        if (isPopupOpen(menu)) hidePopup(menu);
-      }
       const active = activeElementOf(root);
       const typing = root.contains(active) && takesText(active ?? undefined);
       if (active !== canvas && !typing) root.focus({ preventScroll: true });
@@ -1227,7 +893,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         return currentTheme;
       },
       set theme(value: "auto" | "light" | "dark") {
-        applyTheme(checkTheme(value));
+        checkTheme(value);
+        applyTheme(value);
       },
       get tool(): string {
         return mountedEditor.tool;

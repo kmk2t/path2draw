@@ -7,9 +7,10 @@ import {
   type ShapeText,
 } from "../index.ts";
 import { textBox } from "../pointer/internals.ts";
-import { createColorControl, el, errorLine } from "./color-control.ts";
+import { createColorControl, errorLine } from "./color-control.ts";
 import { drawnPathData, reshaped, scaledByTransform, type Upright, uprightOf } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
+import { el } from "./el.ts";
 import { focusAlsoInSafari } from "./focus.ts";
 import { groupActionOf, motionTargetOf } from "./groups.ts";
 import { createPalette } from "./palette.ts";

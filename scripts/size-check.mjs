@@ -245,9 +245,11 @@ document.querySelector("input").addEventListener("change", async (event) => {
 import { mountDrawingApp } from ${JSON.stringify(distUi)};
 mountDrawingApp(document.body, { storageKey: "drawing" });
 `,
-    mustContain: [EDIT_TOOL, APP_CSS, APP_CODE, ZOOM_GESTURES],
-    mustNotContain: [DIALOG, ROOM, AGENT, CONVERT_PANEL, TRACE, ANIMATE],
-    mustContainLater: [CONVERT_PANEL, TRACE],
+    mustContain: [APP_CSS, APP_CODE, ZOOM_GESTURES],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, DIALOG, ROOM, AGENT, CONVERT_PANEL, TRACE, ANIMATE],
+    mustContainAfterTheStart: [EDIT_TOOL, TEXT_FIELD],
+    mustNotContainAfterTheStart: [CONVERT_PANEL, TRACE],
+    mustContainOnPress: [CONVERT_PANEL, TRACE],
   },
   {
     name: "path2draw/ui with animate (mountDrawingApp and path2draw/animate)",
@@ -257,9 +259,11 @@ import { animate } from ${JSON.stringify(distAnimate)};
 import { mountDrawingApp } from ${JSON.stringify(distUi)};
 mountDrawingApp(document.body, { storageKey: "drawing", animate });
 `,
-    mustContain: [EDIT_TOOL, APP_CSS, APP_CODE, ZOOM_GESTURES, ANIMATE],
-    mustNotContain: [DIALOG, ROOM, AGENT, CONVERT_PANEL, TRACE],
-    mustContainLater: [CONVERT_PANEL, TRACE],
+    mustContain: [APP_CSS, APP_CODE, ZOOM_GESTURES, ANIMATE],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, DIALOG, ROOM, AGENT, CONVERT_PANEL, TRACE],
+    mustContainAfterTheStart: [EDIT_TOOL, TEXT_FIELD],
+    mustNotContainAfterTheStart: [CONVERT_PANEL, TRACE],
+    mustContainOnPress: [CONVERT_PANEL, TRACE],
   },
   {
     name: "path2draw/ui openDrawingAppDialog (the whole app in a dialog, and the CSS of both)",
@@ -268,9 +272,11 @@ mountDrawingApp(document.body, { storageKey: "drawing", animate });
 import { openDrawingAppDialog } from ${JSON.stringify(distUi)};
 document.querySelector("button").onclick = () => openDrawingAppDialog({ size: "small" });
 `,
-    mustContain: [EDIT_TOOL, ...NOT_THE_APP],
-    mustNotContain: [ROOM, AGENT, CONVERT_PANEL, TRACE, ANIMATE],
-    mustContainLater: [CONVERT_PANEL, TRACE],
+    mustContain: [...NOT_THE_APP],
+    mustNotContain: [EDIT_TOOL, TEXT_FIELD, ROOM, AGENT, CONVERT_PANEL, TRACE, ANIMATE],
+    mustContainAfterTheStart: [EDIT_TOOL, TEXT_FIELD],
+    mustNotContainAfterTheStart: [CONVERT_PANEL, TRACE],
+    mustContainOnPress: [CONVERT_PANEL, TRACE],
   },
   {
     name: "quick start and zoomGestures",
@@ -395,17 +401,32 @@ async function measure(code) {
   });
   const outputs = (Array.isArray(result) ? result : [result]).flatMap((r) => r.output);
   const chunks = new Map(outputs.filter((o) => o.type === "chunk").map((o) => [o.fileName, o]));
-  const loadedFirst = new Set();
-  const loadWithItsImports = (fileName) => {
-    if (loadedFirst.has(fileName) || !chunks.has(fileName)) return;
-    loadedFirst.add(fileName);
-    for (const imported of chunks.get(fileName).imports) loadWithItsImports(imported);
+  const partOf = new Map();
+  const loadWithItsImports = (fileName, part) => {
+    if (partOf.has(fileName) || !chunks.has(fileName)) return;
+    partOf.set(fileName, part);
+    for (const imported of chunks.get(fileName).imports) loadWithItsImports(imported, part);
   };
-  for (const { fileName, isEntry } of chunks.values()) if (isEntry) loadWithItsImports(fileName);
+  const importedLaterBy = (part) =>
+    [...partOf].filter(([, p]) => p === part).flatMap(([name]) => chunks.get(name).dynamicImports);
+  for (const { fileName, isEntry } of chunks.values()) {
+    if (isEntry) loadWithItsImports(fileName, "first");
+  }
+  // The app loads its rest by itself once it is on the screen; that rest loads the others on a press
+  for (const fileName of importedLaterBy("first")) loadWithItsImports(fileName, "afterTheStart");
+  for (const fileName of chunks.keys()) loadWithItsImports(fileName, "onPress");
   const css = outputs.filter((o) => o.fileName.endsWith(".css")).map((o) => String(o.source));
-  const codeOf = (isFirst) =>
-    [...chunks.values()].filter((o) => loadedFirst.has(o.fileName) === isFirst).map((o) => o.code);
-  return { ...sizeOfFiles([...codeOf(true), ...css]), later: sizeOfFiles(codeOf(false)) };
+  const codeOf = (part) =>
+    [...chunks.values()].filter((o) => partOf.get(o.fileName) === part).map((o) => o.code);
+  const first = [...codeOf("first"), ...css];
+  const afterTheStart = codeOf("afterTheStart");
+  const onPress = codeOf("onPress");
+  return {
+    ...sizeOfFiles(first),
+    afterTheStart: sizeOfFiles(afterTheStart),
+    onPress: sizeOfFiles(onPress),
+    total: sizeOfFiles([...first, ...afterTheStart, ...onPress]),
+  };
 }
 
 function sizeOfFiles(files) {
@@ -436,10 +457,16 @@ for (const c of CASES) {
   console.log(
     `       minified ${kb(size.minified).padStart(8)} = ${String(size.minified).padStart(6)} bytes`,
   );
-  if (size.later.minified > 0) {
-    console.log(
-      `       and later, with import(): gzip ${kb(size.later.gzip)} = ${size.later.gzip} bytes, minified ${kb(size.later.minified)} = ${size.later.minified} bytes`,
-    );
+  for (const [what, part] of [
+    ["later, by itself once it is on the screen", size.afterTheStart],
+    ["later, when Convert to shapes is pressed", size.onPress],
+    ["all of it together", size.total],
+  ]) {
+    if (part.minified > 0 && part.minified !== size.minified) {
+      console.log(
+        `       ${what}: gzip ${kb(part.gzip)} = ${part.gzip} bytes, minified ${kb(part.minified)} = ${part.minified} bytes`,
+      );
+    }
   }
   const text = `${c.name}: ${kb(size.gzip)} of gzip, over the ${level === "NG" ? "error" : "warning"} line of ${c.entry} (${kb(level === "NG" ? line.error : line.warning)})`;
   if (level === "NG") {
@@ -449,16 +476,18 @@ for (const c of CASES) {
     warnings.push(text);
     annotate("warning", text);
   }
-  for (const [files, wanted, marks] of [
-    [size, true, c.mustContain ?? []],
-    [size, false, c.mustNotContain ?? []],
-    [size.later, true, c.mustContainLater ?? []],
+  for (const [when, files, wanted, marks] of [
+    ["", size, true, c.mustContain ?? []],
+    ["", size, false, c.mustNotContain ?? []],
+    ["after the start ", size.afterTheStart, true, c.mustContainAfterTheStart ?? []],
+    ["after the start ", size.afterTheStart, false, c.mustNotContainAfterTheStart ?? []],
+    ["on the press ", size.onPress, true, c.mustContainOnPress ?? []],
   ]) {
     for (const mark of marks) {
       const ok = files.text.includes(mark.text) === wanted;
       if (!ok) failed = true;
       console.log(
-        `  ${ok ? "ok" : "NG"}   ${files === size ? "" : "later "}${wanted ? "has" : "has no"} ${JSON.stringify(mark.text)} (the mark of ${mark.of})`,
+        `  ${ok ? "ok" : "NG"}   ${when}${wanted ? "has" : "has no"} ${JSON.stringify(mark.text)} (the mark of ${mark.of})`,
       );
     }
   }
@@ -471,6 +500,11 @@ const sizeOf = (start) => {
   if (found === undefined) throw new Error(`No case starts with "${start}"`);
   return sizes.get(found.name);
 };
+const laterRow = (what, part) => [
+  what,
+  `+${roundedForDocs(part.minified)}`,
+  `+${roundedForDocs(part.gzip)}`,
+];
 const added = (start, base) => roundedForDocs(sizeOf(start).gzip - sizeOf(base).gzip);
 
 const DOCS = {
@@ -487,10 +521,18 @@ const DOCS = {
         roundedForDocs(sizeOf(start).minified),
         roundedForDocs(sizeOf(start).gzip),
       ]),
-      [
+      laterRow(
+        "The rest of the app, which it loads by itself once it is on the screen",
+        sizeOf("path2draw/ui (mount").afterTheStart,
+      ),
+      laterRow(
         "**Convert to shapes** of the app, loaded when it is pressed",
-        roundedForDocs(sizeOf("path2draw/ui (mount").later.minified),
-        `+${roundedForDocs(sizeOf("path2draw/ui (mount").later.gzip)}`,
+        sizeOf("path2draw/ui (mount").onPress,
+      ),
+      [
+        "`mountDrawingApp` with all that it loads later",
+        roundedForDocs(sizeOf("path2draw/ui (mount").total.minified),
+        roundedForDocs(sizeOf("path2draw/ui (mount").total.gzip),
       ],
     ]),
     "size-tools": markdownTable([
@@ -547,6 +589,9 @@ const DOCS = {
       ],
     ]),
     "size-app-added": added("path2draw/ui (mount", "all tools"),
+    "size-app-added-in-all": roundedForDocs(
+      sizeOf("path2draw/ui (mount").total.gzip - sizeOf("all tools").gzip,
+    ),
   },
   "docs/comparison.md": {
     "size-all-tools": roundedForDocs(sizeOf("all tools").gzip),

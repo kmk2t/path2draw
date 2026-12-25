@@ -1,6 +1,6 @@
-import { el } from "./color-control.ts";
-import { type Editor, onSettled, stepHistory } from "./editor.ts";
-import { activeElementOf } from "./popup.ts";
+import { activeElementOf } from "./active-element.ts";
+import { el } from "./el.ts";
+import { onSettled, type StartedEditor, stepHistory } from "./started-editor.ts";
 import type { Part } from "./toolbar.ts";
 
 /** How long the notice after New page stays, in milliseconds. */
@@ -20,7 +20,7 @@ export interface ClearNotice extends Part {
  */
 export function mountClearNotice(
   container: HTMLElement,
-  editor: Editor,
+  editor: StartedEditor,
   onShownOrHidden: () => void,
 ): ClearNotice {
   const { drawing, labels } = editor;

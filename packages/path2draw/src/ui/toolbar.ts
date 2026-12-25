@@ -1,7 +1,6 @@
-import { el } from "./color-control.ts";
-import type { Editor } from "./editor.ts";
-import { labelText } from "./labels.ts";
-import { bindMenuKeys, bindPopup, hidePopup, isPopupOpen, type Popup } from "./popup.ts";
+import { el } from "./el.ts";
+import { labelText } from "./first-labels.ts";
+import type { StartedEditor } from "./started-editor.ts";
 import { setIcon } from "./svg.ts";
 import type { ToolDef } from "./tools.ts";
 
@@ -25,11 +24,19 @@ export interface ToolbarOptions {
   showLabels?: boolean;
 }
 
-interface Slot {
+/** The place of the tools of one group: one button for all, and the ▾ that opens their menu */
+export interface Slot {
   shownId: string;
-  readonly more: HTMLElement;
-  readonly menu: HTMLElement;
-  readonly popup: Popup;
+  readonly more: HTMLButtonElement;
+  readonly tools: ToolDef[];
+  /** What a press on the button of a tool does, once the menus are there */
+  readonly presses: Map<HTMLElement, () => void>;
+}
+
+export interface Toolbar extends Part {
+  readonly radios: ReadonlyMap<string, HTMLInputElement>;
+  readonly buttons: ReadonlyMap<string, HTMLElement>;
+  readonly slots: ReadonlyMap<string, Slot>;
 }
 
 let toolbars = 0;
@@ -43,83 +50,58 @@ const shortcutText = (key: string) =>
 /**
  * Adds the tool buttons of the editor to the container: radio buttons that look like buttons, one
  * for each tool, with its icon and its name. Tools with the same `group` (the shapes, the erasers,
- * and the tools that select) share one button, which shows the one picked last. A press of a mouse or
- * a finger on it picks the tool and opens a menu of them, and another press closes it. The ▾ on its
- * corner is the button that opens the menu for the keyboard and screen readers: a press there is a
- * press on the tool. The ▾ button and the menu are named by the group: a key of the labels
- * (`"shapes"`), or the text itself.
+ * and the tools that select) share one button, which shows the one picked last. `mountToolMenus`
+ * gives it the menu of them, which the ▾ on its corner opens too. The ▾ button is named by the
+ * group: a key of the labels (`"shapes"`), or the text itself.
  */
 export function mountToolbar(
   container: HTMLElement,
-  editor: Editor,
+  editor: StartedEditor,
   options: ToolbarOptions = {},
-): Part {
+): Toolbar {
   const { orientation = "horizontal", showLabels = true } = options;
   const name = `p2d-tool-${++toolbars}`;
   const fieldset = el("fieldset", "p2d-root p2d-toolbar");
   fieldset.dataset.orientation = orientation;
   if (!showLabels) fieldset.dataset.labels = "hidden";
 
-  const legend = el("legend", "p2d-visually-hidden");
-  legend.textContent = editor.labels.tools;
-  fieldset.append(legend);
+  fieldset.append(el("legend", "p2d-visually-hidden", editor.labels.tools));
 
   const radios = new Map<string, HTMLInputElement>();
   const buttons = new Map<string, HTMLElement>();
-  const items = new Map<string, HTMLButtonElement>();
   const slots = new Map<string, Slot>();
   const sizes = new Map<string, number>();
   for (const { group } of editor.tools) {
     if (group) sizes.set(group, (sizes.get(group) ?? 0) + 1);
   }
 
-  const makeSlot = (group: string, first: ToolDef) => {
+  const makeSlot = (group: string, first: ToolDef): Slot => {
     const text = labelText(editor.labels, group);
     const box = el("div", "p2d-tool-slot");
 
-    const more = document.createElement("button");
+    const more = el("button", "p2d-tool-more");
     more.type = "button";
-    more.className = "p2d-tool-more";
     more.title = text;
     more.setAttribute("aria-label", text);
     more.setAttribute("aria-haspopup", "menu");
 
-    const menu = el("div", "p2d-menu p2d-tool-menu");
-    menu.setAttribute("role", "menu");
-    menu.setAttribute("aria-label", text);
-    box.append(more, menu);
+    box.append(more);
     fieldset.append(box);
-
-    const enter = () => items.get(slot.shownId)?.focus();
-    const popup = bindPopup(more, menu, `${name}-${group}`, enter);
-    const slot: Slot = { shownId: first.id, more, menu, popup };
-    bindMenuKeys(more, menu, enter);
-    menu.addEventListener("click", (event) => {
-      const item = event.target instanceof Element ? event.target.closest("button") : null;
-      if (!item) return;
-      editor.setTool(item.value);
-      hidePopup(menu);
-      radios.get(item.value)?.focus();
-    });
+    const slot: Slot = { shownId: first.id, more, tools: [], presses: new Map() };
     slots.set(group, slot);
     return slot;
   };
 
   // The arrow keys and Space click the radio itself, a mouse or a finger what is drawn over it
   const openMenuOnPress = (label: HTMLElement, radio: HTMLInputElement, slot: Slot) => {
-    slot.popup.addFallbackPressArea(label);
-    let wasOpen = false;
-    label.addEventListener("pointerdown", () => {
-      wasOpen = isPopupOpen(slot.menu);
-    });
     label.addEventListener("click", (event) => {
       if (event.target === radio || editor.disabled) return;
-      if (wasOpen) hidePopup(slot.menu);
+      const press = slot.presses.get(label);
+      if (press) press();
       else {
         editor.setTool(radio.value);
         slot.more.click();
       }
-      wasOpen = false;
     });
   };
 
@@ -129,11 +111,10 @@ export function mountToolbar(
     label.dataset.tool = tool.id;
     label.title = tool.key ? `${text} (${shortcutText(tool.key)})` : text;
 
-    const radio = document.createElement("input");
+    const radio = el("input", "p2d-radio");
     radio.type = "radio";
     radio.name = name;
     radio.value = tool.id;
-    radio.className = "p2d-radio";
     radios.set(tool.id, radio);
     buttons.set(tool.id, label);
 
@@ -151,14 +132,7 @@ export function mountToolbar(
     label.append(radio, face);
     if (group && size > 1) {
       const slot = slots.get(group) ?? makeSlot(group, tool);
-      const item = document.createElement("button");
-      item.type = "button";
-      item.value = tool.id;
-      item.tabIndex = -1;
-      item.setAttribute("role", "menuitemradio");
-      item.append(icon.cloneNode(true), text);
-      slot.menu.append(item);
-      items.set(tool.id, item);
+      slot.tools.push(tool);
       slot.more.before(label);
       openMenuOnPress(label, radio, slot);
     } else fieldset.append(label);
@@ -172,12 +146,11 @@ export function mountToolbar(
   const stop = editor.watch(() => {
     fieldset.disabled = editor.disabled;
     for (const [id, radio] of radios) radio.checked = id === editor.tool;
-    for (const [id, item] of items) item.setAttribute("aria-checked", String(id === editor.tool));
     for (const slot of slots.values()) {
-      if (slot.menu.contains(items.get(editor.tool) ?? null)) slot.shownId = editor.tool;
-      for (const [id, item] of items) {
+      if (slot.tools.some(({ id }) => id === editor.tool)) slot.shownId = editor.tool;
+      for (const { id } of slot.tools) {
         const button = buttons.get(id);
-        if (button && slot.menu.contains(item)) button.hidden = id !== slot.shownId;
+        if (button) button.hidden = id !== slot.shownId;
       }
     }
   });
@@ -185,6 +158,9 @@ export function mountToolbar(
   container.append(fieldset);
   return {
     element: fieldset,
+    radios,
+    buttons,
+    slots,
     destroy() {
       stop();
       fieldset.remove();

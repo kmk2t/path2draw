@@ -1,6 +1,6 @@
-import { el } from "./color-control.ts";
-import type { Editor } from "./editor.ts";
-import { activeElementOf } from "./popup.ts";
+import { activeElementOf } from "./active-element.ts";
+import { el } from "./el.ts";
+import type { StartedEditor } from "./started-editor.ts";
 import { type IconSpec, setIcon } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 
@@ -55,7 +55,7 @@ function show(button: HTMLButtonElement, { name, title, icon, text, caption }: B
 
 export function mountButtons(
   container: HTMLElement,
-  editor: Editor,
+  editor: StartedEditor,
   group: ButtonGroup,
 ): Part & { sync(): void } {
   const element = el("div", `p2d-root p2d-${group.kind}`);

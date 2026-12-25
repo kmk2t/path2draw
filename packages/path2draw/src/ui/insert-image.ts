@@ -1,8 +1,7 @@
-import { imageShape } from "../index.ts";
 import { mountButtons } from "./buttons.ts";
-import { el } from "./color-control.ts";
-import type { Editor } from "./editor.ts";
+import { el } from "./el.ts";
 import { takesText } from "./shortcuts.ts";
+import type { StartedEditor } from "./started-editor.ts";
 import { createSvgIcon } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 
@@ -22,37 +21,14 @@ function picturesOf(transfer: DataTransfer | null): File[] {
   return files.filter(isPicture);
 }
 
-async function insert(
-  editor: Editor,
-  file: Blob,
-  failed: () => void,
-  signal: AbortSignal,
-): Promise<void> {
-  const { drawing } = editor;
-  if (editor.disabled || signal.aborted) return;
-  try {
-    const draft = await imageShape(file, drawing);
-    while (drawing.active && !editor.disabled && !signal.aborted) {
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    }
-    if (signal.aborted) return;
-    if (editor.disabled) {
-      failed();
-      return;
-    }
-    const selecting = editor.tools.find((tool) => tool.id === editor.tool)?.selects;
-    if (!selecting) {
-      const first = editor.tools.find((tool) => tool.selects);
-      if (first) editor.setTool(first.id);
-    }
-    const [id] = drawing.update([draft]);
-    if (id) drawing.select([id]);
-  } catch {
-    if (!signal.aborted) failed();
-  }
-}
+/** Puts pictures into the drawing until the signal, and says so when there is none or one cannot be read */
+export type InsertImages = (pictures: readonly File[], signal: AbortSignal) => void;
 
-export function mountInsertImage(container: HTMLElement, editor: Editor, failed: () => void): Part {
+export function mountInsertImage(
+  container: HTMLElement,
+  editor: StartedEditor,
+  insert: InsertImages,
+): Part {
   const { labels } = editor;
   const inputEvents = new AbortController();
   const input = el("input");
@@ -74,10 +50,10 @@ export function mountInsertImage(container: HTMLElement, editor: Editor, failed:
   });
   input.addEventListener(
     "change",
-    async () => {
+    () => {
       const files = [...(input.files ?? [])];
       input.value = "";
-      for (const file of files) await insert(editor, file, failed, inputEvents.signal);
+      if (files.length > 0) insert(files, inputEvents.signal);
     },
     { signal: inputEvents.signal },
   );
@@ -98,23 +74,19 @@ export function mountInsertImage(container: HTMLElement, editor: Editor, failed:
 }
 
 export function bindImageInput(
-  editor: Editor,
   pasteTarget: EventTarget,
   dropTarget: HTMLElement,
-  failed: () => void,
+  insert: InsertImages,
   takesNone: () => boolean = () => false,
 ): () => void {
   const imageEvents = new AbortController();
-  const take = async (files: readonly File[]) => {
-    for (const file of files) await insert(editor, file, failed, imageEvents.signal);
-  };
   const onPaste = (event: Event) => {
     if (!(event instanceof ClipboardEvent) || takesText(event.composedPath()[0])) return;
     if (takesNone()) return;
     const files = picturesOf(event.clipboardData);
     if (files.length === 0) return;
     event.preventDefault();
-    void take(files);
+    insert(files, imageEvents.signal);
   };
   const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
   const onDragOver = (event: Event) => {
@@ -126,9 +98,7 @@ export function bindImageInput(
     if (!(event instanceof DragEvent) || !hasFiles(event)) return;
     event.preventDefault();
     if (takesNone()) return;
-    const pictures = picturesOf(event.dataTransfer);
-    if (pictures.length === 0) failed();
-    else void take(pictures);
+    insert(picturesOf(event.dataTransfer), imageEvents.signal);
   };
   const options = { signal: imageEvents.signal };
   pasteTarget.addEventListener("paste", onPaste, options);

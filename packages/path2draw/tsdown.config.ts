@@ -71,6 +71,25 @@ const entryAsPublicInterfaceReexport: Rolldown.Plugin = {
   },
 };
 
+const MAIN_ENTRY = resolve(import.meta.dirname, "src/index.ts");
+const INSIDE = "?inside";
+
+// An entry keeps all it exports, so a module that imports one name of the main entry would load
+// every tool. This copy is no entry: the import goes to the module of the name, and the app starts
+// without the tools that `src/ui/rest.ts` loads later.
+const mainEntryNameByName: Rolldown.Plugin = {
+  name: "main-entry-name-by-name",
+  resolveId(source, importer) {
+    if (!importer || !source.endsWith("/index.ts")) return null;
+    if (resolve(dirname(importer), source) !== MAIN_ENTRY) return null;
+    return { id: `${MAIN_ENTRY}${INSIDE}`, moduleSideEffects: false };
+  },
+  load(id) {
+    if (id !== `${MAIN_ENTRY}${INSIDE}`) return null;
+    return { code: readFileSync(MAIN_ENTRY, "utf8"), moduleType: "ts" };
+  },
+};
+
 export default defineConfig([
   {
     ...shared,
@@ -89,6 +108,7 @@ export default defineConfig([
         allowlist: resolve(import.meta.dirname, "license-allowlist.json"),
         root: import.meta.dirname,
       }),
+      mainEntryNameByName,
       {
         name: "minified-css-string",
         resolveId(source, importer) {

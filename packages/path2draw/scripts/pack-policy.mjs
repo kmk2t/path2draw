@@ -99,12 +99,21 @@ export function checkAppLoadsTracingLater(entries) {
   const files = importsOfTarball(entries);
   const app = "package/dist/ui.js";
   const tracing = "package/dist/trace.js";
-  const loadedWithTheApp = new Set([app]);
-  for (const path of loadedWithTheApp) {
-    for (const imported of files.get(path)?.atOnce ?? []) loadedWithTheApp.add(imported);
+  const withItsImports = (paths) => {
+    const loaded = new Set(paths);
+    for (const path of loaded) for (const next of files.get(path)?.atOnce ?? []) loaded.add(next);
+    return loaded;
+  };
+  const importedLaterBy = (paths) => [...paths].flatMap((path) => files.get(path)?.later ?? []);
+  const atTheStart = withItsImports([app]);
+  if (atTheStart.has(tracing)) errors.push(`${app} loads ${tracing} at the start`);
+  // The rest of the app, which the app loads by itself once it is on the screen
+  const rest = importedLaterBy(atTheStart).filter((path) => path !== tracing);
+  const byItself = withItsImports(rest);
+  if (!atTheStart.has(tracing) && byItself.has(tracing)) {
+    errors.push(`${app} loads ${tracing} with the rest of the app`);
   }
-  if (loadedWithTheApp.has(tracing)) errors.push(`${app} loads ${tracing} at the start`);
-  if (![...loadedWithTheApp].some((path) => files.get(path)?.later.includes(tracing))) {
+  if (!importedLaterBy([...atTheStart, ...byItself]).includes(tracing)) {
     errors.push(`${app} does not load ${tracing} with import()`);
   }
   return errors;

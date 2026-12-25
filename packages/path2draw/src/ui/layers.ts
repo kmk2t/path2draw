@@ -6,14 +6,14 @@ import {
   groupsOf,
   pathsOf,
 } from "../pointer/internals.ts";
-import { el } from "./color-control.ts";
+import { activeElementOf } from "./active-element.ts";
 import { type Box, drawnBox } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
+import { el } from "./el.ts";
 import { isInfinite } from "./infinite.ts";
 import { makeInspector } from "./inspector.ts";
 import type { Labels } from "./labels.ts";
 import type { Playback } from "./playback.ts";
-import { activeElementOf } from "./popup.ts";
 import { makeSettingsTabs, type SettingsTabs } from "./settings-tabs.ts";
 import { createSvgIcon, type SvgChild } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
