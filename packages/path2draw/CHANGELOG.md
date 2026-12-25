@@ -6,6 +6,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Fixed: Rollup builds the drawing app into one file without a setting
+
+- `path2draw/ui`: Rollup with `@rollup/plugin-node-resolve` builds an app into one file (`iife`, `umd`, or `es` with `output.file`), and **Convert to shapes** is in it. Before, the build stopped with an error until you set `inlineDynamicImports`, also with `trace: false`.
+- **If you use Rollup and let it write several files, the page now loads Convert to shapes at the start** (131 kB of gzip instead of 108 kB), instead of when it is pressed. Set `browser: true` in `@rollup/plugin-node-resolve` to load it later as before.
+- Nothing changes with Vite, webpack, esbuild, Bun and Rolldown.
+
 ## [0.0.26] - 2026-12-25
 
 ### Changed: the colors and widths of selected shapes are in Style only
