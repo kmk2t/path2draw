@@ -6,6 +6,17 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.26] - 2026-12-25
+
+### Changed: the colors and widths of selected shapes are in Style only
+
+- `path2draw/ui`: while shapes are selected, **Color** beside them and the color button of the tools open **Style** instead of a small panel. Style has, from the top, the colors (**Line** or **Fill**, None, the colors and your own), the width, the opacity and the dashes. A color still takes the same number of presses.
+- The two rows of colors in Style are replaced by the round color buttons. **The field to type a CSS color name, such as `rebeccapurple`, is gone**: the color picker and the HEX, RGB and HSL fields stay. None no longer gives the old color back when you turn it off: press a color again.
+- With text or images selected together with shapes that have a line, Style has the line color and the width too, and they change only the shapes with a line.
+- The button **Opacity, dashes and more** is gone. The label `moreStyles` stays in the types, and is not shown.
+- **Opacity and values** under the colors is now **Color details** ("色の詳細" in Japanese), to tell it from **Opacity** of the whole shape.
+- With nothing selected, in an app without the Style panel (`layers: false` or `inspector: false`), and in the row above the tools with `paintPopover: false`, nothing changes. The names of the options and labels are the same.
+
 ## [0.0.25] - 2026-12-25
 
 ### Changed: Erase everything is now New page, on top of the drawing app
