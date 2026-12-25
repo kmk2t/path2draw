@@ -82,6 +82,65 @@ async function pickControl(page, tap, name, value) {
   }
 }
 
+const STYLE = ".p2d-inspector";
+const styleTarget = (target) => `${STYLE} .p2d-target[data-target="${target}"]`;
+const STYLE_COLOR = `${STYLE} .p2d-palette .p2d-chip`;
+const STYLE_COLOR_DETAILS = `${STYLE} .p2d-palette .p2d-color-more`;
+const STYLE_WIDTH = `${STYLE} .p2d-widths .p2d-chip`;
+
+const until = (page, what, test, arg) =>
+  page.waitForFunction(test, arg, { timeout: 3000 }).catch((cause) => {
+    throw new Error(`${what} did not happen`, { cause });
+  });
+
+/** While a shape is selected, the button of the colors opens Style and not its own panel */
+async function openStyle(page, tap) {
+  await tap(page.locator(PAINT_BUTTON).first());
+  await until(
+    page,
+    "opening Style alone, with every color and width on the screen and nothing over them",
+    ([button, ...groups]) => {
+      const isInSight = (chip) => {
+        const { left, top, right, bottom } = chip.getBoundingClientRect();
+        if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight) return false;
+        return chip.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+      };
+      return (
+        document.querySelector(button).getAttribute("aria-expanded") === "false" &&
+        groups.every((group) => {
+          const chips = [...document.querySelectorAll(group)];
+          return chips.length > 0 && chips.every(isInSight);
+        })
+      );
+    },
+    [PAINT_BUTTON, STYLE_COLOR, STYLE_WIDTH],
+  );
+}
+
+async function closeStyle(page, tap) {
+  const closesTheSheet = page.locator(".p2d-layers-close:visible");
+  await tap((await closesTheSheet.count()) > 0 ? closesTheSheet : page.locator(".p2d-app-toggle"));
+  await until(
+    page,
+    "closing Style",
+    (style) => !document.querySelector(style).checkVisibility(),
+    STYLE,
+  );
+}
+
+async function pickLineColorInStyle(page, tap, color) {
+  await openStyle(page, tap);
+  await tap(page.locator(styleTarget("stroke")));
+  await tap(page.locator(`${STYLE_COLOR}:has(input[value="${color}"])`));
+  await until(
+    page,
+    `picking the line color ${color} in Style`,
+    ([chip, want]) => document.querySelector(`${chip} input:checked`)?.value === want,
+    [STYLE_COLOR, color],
+  );
+  await closeStyle(page, tap);
+}
+
 const WEBP_MAX_BYTES = 1_000_000;
 const WEBP_QUALITY = 50;
 const FRAME_MS = 40;
@@ -219,7 +278,10 @@ async function touchInput(page) {
 
 function handOn(page, input, shot) {
   return {
-    pick: (name, value) => pickControl(page, (locator) => input.tap(locator), name, value),
+    pick: (name, value) => pickControl(page, input.tap, name, value),
+    pickLineColorInStyle: (color) => pickLineColorInStyle(page, input.tap, color),
+    openStyle: () => openStyle(page, input.tap),
+    closeStyle: () => closeStyle(page, input.tap),
     tap: (selector) => input.tap(page.locator(selector)),
     async press(point) {
       await input.press(point);
@@ -285,17 +347,13 @@ async function fillFrame(page, hand, { topLeft, bottomRight }) {
   const middleOfLeftEdge = [topLeft[0], (topLeft[1] + bottomRight[1]) / 2];
   await hand.pick("tool", "select");
   await hand.press(middleOfLeftEdge);
-  await hand.tap(".p2d-app-toggle");
-  const settings = page.locator(".p2d-open-settings");
-  if (await settings.isVisible()) await hand.tap(".p2d-open-settings");
-  const fillRow = '.p2d-inspector-row[aria-labelledby$="-fillStyle"]';
-  await hand.tap(`${fillRow} .p2d-inspector-none`);
-  const fillText = page.locator(`${fillRow} .p2d-color-field > input:not([type])`);
-  await fillText.fill(PALE_BLUE);
-  await fillText.press("Enter");
-  const closesTheSheet = ".p2d-layers-close:visible";
-  const sheetIsOpen = await page.locator(closesTheSheet).isVisible();
-  await hand.tap(sheetIsOpen ? closesTheSheet : ".p2d-app-toggle");
+  await hand.openStyle();
+  await hand.tap(styleTarget("fill"));
+  await hand.tap(`${STYLE_COLOR_DETAILS} > summary`);
+  const hex = page.locator(`${STYLE_COLOR_DETAILS} input[type="text"]`);
+  await hex.fill(PALE_BLUE);
+  await hex.press("Enter");
+  await hand.closeStyle();
 }
 
 function houseOnPage(house) {
@@ -317,7 +375,7 @@ async function pullUpRoofOfHouseAndRecolorIt(hand, house) {
   const { roofTop, roofTopPulledUp } = houseOnPage(house);
   await showPointsOfHouse(hand, house);
   await hand.drag(straightLine(roofTop, roofTopPulledUp), 2);
-  await hand.pick("color", GREEN);
+  await hand.pickLineColorInStyle(GREEN);
 }
 
 async function moveFrameOntoHouse(hand, { topLeft, bottomRight }, by) {
@@ -815,7 +873,7 @@ async function shootTop(browser, url, { viewport, touch }) {
   await selected(3);
   const onTheLine = at(0.704, 0.285);
   await expectColor("before the recolor", onTheLine, blue);
-  await pickControl(page, tapLocator, "color", RED);
+  await pickLineColorInStyle(page, tapLocator, RED);
   await expectColor("after picking red with the line selected", onTheLine, red);
   await tap(button("Undo"));
   await expectColor("after Undo", onTheLine, blue);
