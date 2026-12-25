@@ -18,24 +18,6 @@ function hasSavedDrawing(): boolean {
   }
 }
 
-const SNIPPET = `import { animate } from "path2draw/animate";
-import { mountDrawingApp } from "path2draw/ui";
-
-mountDrawingApp(el, { animate });
-`;
-const snippet = document.querySelector<HTMLButtonElement>(".snippet");
-const copied = document.querySelector<HTMLElement>(".copied");
-if (!snippet || !copied) throw new Error("demo: missing snippet or copied element");
-snippet.addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(SNIPPET);
-    snippet.toggleAttribute("data-copied", true);
-    copied.textContent = "Copied";
-  } catch {
-    copied.textContent = "Could not copy";
-  }
-});
-
 const app = document.querySelector<HTMLElement>("#app");
 if (!app) throw new Error("demo: missing #app element");
 

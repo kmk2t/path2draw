@@ -714,28 +714,24 @@ async function shootTop(browser, url, { viewport, touch }) {
   }
   // What the font of the machine does is not what this checks (a sentence is wider in one font than in
   // another, so the rows of a header are not the same on a Mac and on Linux): with the real font, the
-  // header has its sentence, the code and the three links, and nothing of it reaches past the screen
-  await expect(
-    "a header of a sentence, the code and three links, none of them past the screen",
-    () => {
-      const header = document.querySelector("header");
-      const links = [...header.querySelectorAll("nav a")].map((a) => a.textContent.trim());
-      const parts = [...header.querySelectorAll("h1, nav, .pitch > :not(.copied)")];
-      return (
-        header.querySelector(".pitch > span")?.textContent.trim().length > 0 &&
-        header.querySelector(".snippet code")?.textContent === "mountDrawingApp(el, { animate })" &&
-        links.join() === "Docs,Examples,GitHub" &&
-        header.scrollWidth <= header.clientWidth &&
-        parts.every((part) => part.getBoundingClientRect().right <= innerWidth)
-      );
-    },
-  );
+  // header has its sentence and the three links, and nothing of it reaches past the screen
+  await expect("a header of a sentence and three links, none of them past the screen", () => {
+    const header = document.querySelector("header");
+    const links = [...header.querySelectorAll("nav a")].map((a) => a.textContent.trim());
+    const parts = [...header.querySelectorAll("h1, nav, .pitch")];
+    return (
+      header.querySelector(".pitch")?.textContent.trim().length > 0 &&
+      links.join() === "Docs,Examples,GitHub" &&
+      header.scrollWidth <= header.clientWidth &&
+      parts.every((part) => part.getBoundingClientRect().right <= innerWidth)
+    );
+  });
   await withFixedFont(page, async () => {
     await expect(
-      `a header of a sentence, the code and three links, on at most ${touch ? 3 : 1} rows`,
+      `a header of a sentence and three links, on at most ${touch ? 2 : 1} rows`,
       (maxRows) => {
         const header = document.querySelector("header");
-        const parts = [...header.querySelectorAll("h1, nav, .pitch > :not(.copied)")];
+        const parts = [...header.querySelectorAll("h1, nav, .pitch")];
         const middles = parts
           .map((part) => {
             const box = part.getBoundingClientRect();
@@ -745,23 +741,10 @@ async function shootTop(browser, url, { viewport, touch }) {
         const rows = middles.filter((y, i) => i === 0 || y - middles[i - 1] > 12).length;
         return rows <= maxRows;
       },
-      touch ? 3 : 1,
+      touch ? 2 : 1,
     );
   });
   shots.push(["-first", await page.screenshot()]);
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await tap(".snippet");
-  await expect(
-    "copying the code",
-    () => document.querySelector(".copied")?.textContent === "Copied",
-  );
-  const copiedCode = await page.evaluate(() => navigator.clipboard.readText());
-  if (
-    !copiedCode.includes('from "path2draw/ui"') ||
-    !copiedCode.includes("mountDrawingApp(el, { animate })")
-  ) {
-    throw new Error(`The code button copied ${JSON.stringify(copiedCode)}`);
-  }
   await pick("tool", "select");
   await pressTwice(onHello(Math.floor(helloNodes.length / 2)));
   await expect(
