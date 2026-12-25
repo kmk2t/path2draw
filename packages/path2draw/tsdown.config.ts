@@ -71,40 +71,6 @@ const entryAsPublicInterfaceReexport: Rolldown.Plugin = {
   },
 };
 
-const CONVERT_PANEL = resolve(import.meta.dirname, "src/ui/convert.ts");
-
-// Rollup stops with an error when an app with an import() is built into one file. This entry imports
-// at once what `ui.js` loads with import(), so Rollup has nothing to split off. The parts are used in
-// the functions, or Rollup would drop the imports.
-const uiWhole: Rolldown.Plugin = {
-  name: "ui-whole",
-  generateBundle(_options, bundle) {
-    const panel = Object.values(bundle).find(
-      (file) => file.type === "chunk" && file.facadeModuleId === CONVERT_PANEL,
-    );
-    if (!panel) this.error("No file of its own has the panel of Convert to shapes");
-    this.emitFile({
-      type: "asset",
-      fileName: "ui-whole.js",
-      source: `import * as ui from "./ui.js";
-import * as panel from "./${panel.fileName}";
-import * as tracing from "./trace.js";
-const parts = [panel, tracing];
-const start = (open, args) => {
-  if (!parts.every(Boolean)) throw new Error("path2draw/ui: a part of the app is missing");
-  return open(...args);
-};
-export function mountDrawingApp(...args) {
-  return start(ui.mountDrawingApp, args);
-}
-export function openDrawingAppDialog(...args) {
-  return start(ui.openDrawingAppDialog, args);
-}
-`,
-    });
-  },
-};
-
 export default defineConfig([
   {
     ...shared,
@@ -123,7 +89,6 @@ export default defineConfig([
         allowlist: resolve(import.meta.dirname, "license-allowlist.json"),
         root: import.meta.dirname,
       }),
-      uiWhole,
       {
         name: "minified-css-string",
         resolveId(source, importer) {

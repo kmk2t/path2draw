@@ -2896,14 +2896,10 @@ export interface DrawingAppOptions {
    * The panel and the tracing are files of their own next to the app, which the page loads with
    * `import()` when the button is pressed for the first time (with a function of your own, only the
    * panel). When they cannot be loaded, a notice under the canvas says so, and the next press tries
-   * again. A bundler that splits code keeps them apart, so put every file it writes on your server.
-   * A build into one file needs no setting in most tools (Vite as a library in `iife` or `umd`,
-   * vite-plugin-singlefile, esbuild, Bun, Rollup): they are in it. Two stop with an error until you
-   * turn code splitting off: Rolldown with one `es` file (`output.codeSplitting: false`), and Rollup
-   * with `browser: true` in its node-resolve plugin (`output.inlineDynamicImports: true`). When you
-   * take only the first file of a build that writes several, pass `trace: false`: otherwise the
-   * button shows and its files are missing. A page that imports `traceImage` itself, for `trace: traceImage` for
-   * example, loads the tracing at the start.
+   * again. A bundler that splits code keeps them apart. When your build puts everything into one
+   * HTML file, turn code splitting off so that they are in it, or pass `trace: false`: otherwise the
+   * button shows and its files are missing. A page that imports `traceImage` itself, for
+   * `trace: traceImage` for example, loads the tracing at the start.
    *
    * While one image alone is selected, however it came into the drawing, the bar beside it has a
    * **Convert to shapes** button. It opens a panel in the place of the tools and shows the shapes in

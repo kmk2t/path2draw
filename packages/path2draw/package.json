@@ -45,8 +45,6 @@
     },
     "./ui": {
       "types": "./dist/ui.d.ts",
-      "browser": "./dist/ui.js",
-      "module": "./dist/ui-whole.js",
       "default": "./dist/ui.js"
     },
     "./room": {
