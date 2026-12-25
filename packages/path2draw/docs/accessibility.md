@@ -33,7 +33,7 @@ drawing.onChange(() => {
 
 ## Keep in mind
 
-- A `role="status"` element is read when its text changes. Change it when a stroke ends, not while it is drawn: [`drawing.active`](reference/path2draw.md#drawingactive) is `true` until then.
+- Change the status when a stroke ends, not while it is drawn: [`drawing.active`](reference/path2draw.md#drawingactive) is `true` until then.
 - Drawing a line needs a pointer. Where drawing must work without one, offer a way to add shapes from controls of your own, with [`drawing.update`](shapes-in-code.md).
 
 A working page with buttons of its own: [own-toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/).

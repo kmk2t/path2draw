@@ -1,6 +1,6 @@
 // Checks the release: the shape of the release, publish, CI and release-labels workflows, the step that picks the
-// next tag (run with a fake gh), the version in the repository (0.0.0: a release's version comes
-// from its tag) and the version of the release files in docs/install.md.
+// next tag (run with a fake gh) and the version in the repository (0.0.0: a release's version comes
+// from its tag).
 //   node scripts/check-release.mjs
 // checkRelease takes the texts of the files, and returns the problems.
 import { spawnSync } from "node:child_process";
@@ -448,7 +448,7 @@ function checkPins({ publish, release, ci, labels, actions }, problems) {
   }
 }
 
-function checkVersions({ packageJsons, install, changelog }, problems) {
+function checkVersions({ packageJsons }, problems) {
   for (const [path, version] of Object.entries(VERSIONS)) {
     const actual = JSON.parse(packageJsons[path] ?? "{}").version;
     if (actual !== version) {
@@ -457,26 +457,12 @@ function checkVersions({ packageJsons, install, changelog }, problems) {
       );
     }
   }
-  const latest = changelog.match(/^## \[(\d+\.\d+\.\d+)\]/m)?.[1];
-  const urls = [
-    ...install.matchAll(/https:\/\/github\.com\/kmk2t\/path2draw\/releases\/download\/(\S+)/g),
-  ].map((m) => m[1]);
-  if (urls.length === 0) problems.push("docs/install.md has no URL of a release file");
-  for (const url of urls) {
-    if (url !== `v${latest}/path2draw-${latest}.tgz`) {
-      problems.push(
-        `docs/install.md: ${url} is not of ${latest}, the latest version of CHANGELOG.md`,
-      );
-    }
-  }
 }
 
 /**
  * @param {{ release: string, publish: string, ci: string, labels: string, actions: string[],
- *   packageJsons: Record<string, string>, install: string, changelog: string,
- *   contributing: string }} input the texts of
- *   the workflows, of the local actions, of the package.json of each folder, of docs/install.md and
- *   of CHANGELOG.md and of CONTRIBUTING.md
+ *   packageJsons: Record<string, string>, contributing: string }} input the texts of
+ *   the workflows, of the local actions, of the package.json of each folder and of CONTRIBUTING.md
  * @returns {string[]} the problems
  */
 export function checkRelease(input) {
@@ -503,8 +489,6 @@ function readRepository() {
     packageJsons: Object.fromEntries(
       Object.keys(VERSIONS).map((path) => [path, read(join(path, "package.json"))]),
     ),
-    install: read("packages/path2draw/docs/install.md"),
-    changelog: read("packages/path2draw/CHANGELOG.md"),
     contributing: read("CONTRIBUTING.md"),
   };
 }

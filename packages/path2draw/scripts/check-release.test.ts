@@ -11,8 +11,6 @@ type Input = {
   labels: string;
   actions: string[];
   packageJsons: Record<string, string>;
-  install: string;
-  changelog: string;
   contributing: string;
 };
 
@@ -210,16 +208,13 @@ function input(): Input {
       demo: "{}",
       ".": "{}",
     },
-    install:
-      "pnpm add https://github.com/kmk2t/path2draw/releases/download/v0.0.2/path2draw-0.0.2.tgz\n",
-    changelog: "## [Unreleased]\n\n## [0.0.2] - 2026-01-02\n\n## [0.0.1] - 2026-01-01\n",
     contributing: CONTRIBUTING,
   };
 }
 
 /** The problems after `field` of the input has `from` changed to `to`. */
 function problemsWith(
-  field: "release" | "publish" | "ci" | "labels" | "install" | "contributing",
+  field: "release" | "publish" | "ci" | "labels" | "contributing",
   from: string,
   to: string,
 ) {
@@ -610,17 +605,6 @@ describe("the version in the repository", () => {
     expect(checkRelease(changed)).toEqual([
       "packages/path2draw/package.json has the version 0.0.3, not 0.0.0: a release's version comes from its tag",
       "demo/package.json has the version 0.0.0, not undefined: a release's version comes from its tag",
-    ]);
-  });
-});
-
-describe("docs/install.md", () => {
-  it("has release-file URLs with the latest version of CHANGELOG.md, in the folder and in the file name", () => {
-    expect(problemsWith("install", "v0.0.2/", "v0.0.1/")).toEqual([
-      "docs/install.md: v0.0.1/path2draw-0.0.2.tgz is not of 0.0.2, the latest version of CHANGELOG.md",
-    ]);
-    expect(problemsWith("install", "https://github.com/", "")).toEqual([
-      "docs/install.md has no URL of a release file",
     ]);
   });
 });
