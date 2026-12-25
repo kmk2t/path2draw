@@ -6,12 +6,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
-## [0.0.24] - 2026-12-25
-
-### Added: a JSON Schema of saved drawings
-
-- `import { drawingSchema } from "path2draw/schema/drawing/v2"` is a JSON Schema (draft 2020-12) of the drawings with `schema: 2`, to check them without a canvas, on a server too. Saved data and `draw` do not change.
-- [The format of a saved drawing](docs/format.md) says what is in a drawing, which two rules the schema cannot say, and how the number in the path goes up.
+## [0.0.25] - 2026-12-25
 
 ### Changed: Erase everything is now New page, on top of the drawing app
 
@@ -20,6 +15,13 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - The names of the options and labels are the same: `clear`, `confirmClear`, `Labels.clear` and `Labels.cleared`. If you give your own words for them, they are used as before.
 - After a press of it with the keyboard, the focus goes to the app, so that Ctrl or ⌘ + Z brings the drawing back.
 - With `animate`, the bar on top of an app narrower than 440px has less space between its buttons, so that it stays in one row. In an app narrower than 354px the buttons are also narrower than 44px, only as much as the row needs and never under 24px.
+
+## [0.0.24] - 2026-12-25
+
+### Added: a JSON Schema of saved drawings
+
+- `import { drawingSchema } from "path2draw/schema/drawing/v2"` is a JSON Schema (draft 2020-12) of the drawings with `schema: 2`, to check them without a canvas, on a server too. Saved data and `draw` do not change.
+- [The format of a saved drawing](docs/format.md) says what is in a drawing, which two rules the schema cannot say, and how the number in the path goes up.
 
 ## [0.0.23] - 2026-12-25
 
