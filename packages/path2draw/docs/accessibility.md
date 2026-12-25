@@ -33,7 +33,6 @@ drawing.onChange(() => {
 
 ## Keep in mind
 
-- A `<button>` is reached and pressed with the keyboard without more code. A `<div>` that listens for clicks is not.
 - A `role="status"` element is read when its text changes. Change it when a stroke ends, not while it is drawn: [`drawing.active`](reference/path2draw.md#drawingactive) is `true` until then.
 - Drawing a line needs a pointer. Where drawing must work without one, offer a way to add shapes from controls of your own, with [`drawing.update`](shapes-in-code.md).
 

@@ -30,7 +30,7 @@ With `path2draw/agent`, an AI agent in the browser draws on the same canvas as t
 
 ## What it looks like
 
-The calls, results and pictures below are real: they were run in Chrome 159 through the WebMCP tools of the page above, by hand. A model chooses its own ids, colors and places, so what yours sends differs.
+The calls below were written by hand, not by a model; the results and pictures are what they gave in Chrome 159. A model chooses its own ids, colors and places, so what yours sends differs.
 
 ### "Draw a house, then move it to the right."
 
@@ -158,16 +158,16 @@ As of 2026-12-24. WebMCP is a draft and this changes fast.
 | Your own Chrome            | enable `chrome://flags/#enable-webmcp-testing` and relaunch ([Chrome's documentation](https://developer.chrome.com/docs/ai/webmcp)); the page on `https:` or `localhost` |
 | The visitors of your site  | register for the [origin trial](https://developer.chrome.com/blog/ai-webmcp-origin-trial) (from Chrome 149)                                                              |
 | A Chrome started by a tool | `--enable-features=WebMCP`                                                                                                                                               |
-| Other browsers             | not tried                                                                                                                                                                |
+| Other browsers             | not confirmed                                                                                                                                                            |
 
-The tools were registered and run in Chrome 159 (macOS, headless, a temporary profile) with `--enable-features=WebMCP`. The flag page itself was not tried.
+Confirmed: Chrome 159 on macOS with `--enable-features=WebMCP`. Turning it on with `chrome://flags` is not confirmed.
 
 **Which agent can call the tools:**
 
 | Agent                                  | State                                                                                                                                                                                                  |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Claude Code with Chrome DevTools MCP   | listing and running the tools was checked through that server; a model choosing the calls was not tried. [Set up](#claude-code)                                                                        |
-| Model Context Tool Inspector extension | named in [Chrome's documentation](https://developer.chrome.com/docs/ai/webmcp); it uses Gemini with your API key. Not tried                                                                            |
+| Claude Code with Chrome DevTools MCP   | listing and running the tools is confirmed; a model choosing the calls is not. [Set up](#claude-code)                                                                                                  |
+| Model Context Tool Inspector extension | named in [Chrome's documentation](https://developer.chrome.com/docs/ai/webmcp); it uses Gemini with your API key. Not confirmed                                                                        |
 | Gemini in Chrome                       | [announced](https://developer.chrome.com/blog/chrome-at-io26) by Google; not confirmed as available                                                                                                    |
 | Claude in Chrome                       | **support not confirmed**: [its documentation](https://code.claude.com/docs/en/chrome) does not mention WebMCP, and a [request for it](https://github.com/anthropics/claude-code/issues/76809) is open |
 
@@ -217,7 +217,7 @@ The same five tools work two other ways, with Claude or with any model that supp
 
 ### A script in the page
 
-Put `window.drawingTools = drawingTools;` in your page. A coding agent with a browser tool that runs JavaScript can then call `drawingTools.list()` and `drawingTools.call(name, input)`. Tell it so: "`window.drawingTools.list()` describes the drawing tools of the page; use them to draw a house." This was checked with the [Playwright CLI](https://github.com/microsoft/playwright-cli). If `window.drawingTools` is undefined, reload the page and look at its console.
+Put `window.drawingTools = drawingTools;` in your page. A coding agent with a browser tool that runs JavaScript can then call `drawingTools.list()` and `drawingTools.call(name, input)`. Tell it so: "`window.drawingTools.list()` describes the drawing tools of the page; use them to draw a house." Confirmed with the [Playwright CLI](https://github.com/microsoft/playwright-cli).
 
 ### The Claude API in your app
 
@@ -298,9 +298,8 @@ export async function ask(request: string): Promise<Block[]> {
 }
 ```
 
-`await ask("Draw a house and move it to the right")` resolves to what Claude says at the end. This loop was checked against a stand-in for the API, not against a model.
+`await ask("Draw a house and move it to the right")` resolves to what Claude says at the end. This loop is not confirmed against a model.
 
-- **400 from the API:** send `response.content` back as it came, and answer every `tool_use` block with a `tool_result` in the next message.
 - **The loop does not end:** the limit of 10 turns stops it. Raise it for larger drawings.
 - **Shapes stay after an error:** calls that already ran are not taken back. `drawing.undo()` does that.
 
