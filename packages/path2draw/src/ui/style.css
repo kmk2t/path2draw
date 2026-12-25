@@ -2238,6 +2238,13 @@
       min-width: 44px;
       padding-inline: 0;
     }
+
+    [data-p2d-layout="standard"]:not([data-p2d-low])
+      .p2d-app-top:has(.p2d-play)
+      :is(.p2d-insert, .p2d-play, .p2d-export)
+      > button {
+      padding-inline: 0;
+    }
   }
 
   [data-p2d-layout="standard"][data-p2d-low] .p2d-app-frame {
