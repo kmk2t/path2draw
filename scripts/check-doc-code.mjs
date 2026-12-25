@@ -42,6 +42,10 @@ writeFileSync(
       skipLibCheck: true,
       noEmit: true,
       types: [],
+      // The validator of the example of format.md, installed for the tests of the package
+      paths: {
+        "ajv/dist/2020.js": [join(root, "packages/path2draw/node_modules/ajv/dist/2020.d.ts")],
+      },
     },
     include: ["*.ts"],
   }),

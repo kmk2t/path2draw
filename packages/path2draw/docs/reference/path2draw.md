@@ -26,8 +26,9 @@ every point between two frames (Safari from 18.2), and `OffscreenCanvas` is used
 and hit testing. The tests send pen and touch events in desktop browsers, so try your page on
 the devices you support.
 
-The package needs a browser (`Path2D`, `PointerEvent`, `ResizeObserver`, `canvas`); it has no
-entry for a server. Importing `path2draw` or `path2draw/ui` at module top level does not touch
+Drawing needs a browser (`Path2D`, `PointerEvent`, `ResizeObserver`, `canvas`). A server checks
+the drawings it receives with the JSON Schema of `path2draw/schema/drawing/v2`, which needs no
+DOM. Importing `path2draw` or `path2draw/ui` at module top level does not touch
 browser globals, so SSR frameworks can import them safely as long as `draw`, `mountDrawingApp`
 and `openDrawingAppDialog` are only called on the client.
 
@@ -1460,9 +1461,10 @@ to undo, and uses its own size and background, not the `width`, `height` and `ba
 options: data saved with a size opens as a sheet of that size, and data of an infinite canvas
 opens as an infinite canvas.
 
-Use it as an opaque value: get it from `toJSON()`, keep it, and pass it back as `data`. Do not
-build or edit one yourself; more may be added inside it. Only `schema` is part of this type, and
-`JSON.parse(text) as DrawingData` is a safe cast, because `draw` checks the value.
+What is in it is described by a JSON Schema, `drawingSchema` of
+`path2draw/schema/drawing/v2`, which checks a drawing without a canvas. Only `schema` is part of
+this type: to change a drawing, use [`Drawing.update`](#drawingupdate). `JSON.parse(text) as DrawingData` is
+a safe cast, because `draw` checks the value.
 
 Data saved by one version of path2draw is read by every later version: when the format changes,
 `schema` goes up, and the older numbers are still read. An older version is not promised to read

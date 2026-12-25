@@ -9,6 +9,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  symlinkSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -48,7 +49,7 @@ for (const must of [
   "package/README.md",
   "package/LICENSE",
   "package/package.json",
-  ...["index", "ui", "room", "agent", "trace", "animate"].flatMap((entry) => [
+  ...["index", "ui", "room", "agent", "trace", "animate", "schema/drawing/v2"].flatMap((entry) => [
     `package/dist/${entry}.js`,
     `package/dist/${entry}.d.ts`,
   ]),
@@ -93,6 +94,15 @@ for (const problem of [
   ok = false;
   console.error(`NG ${problem}`);
 }
+const SCHEMA_TITLE = "path2draw drawing";
+for (const { path: p, bytes } of unpackedEntries) {
+  if (!p.startsWith("package/dist/")) continue;
+  const isSchema = p === "package/dist/schema/drawing/v2.js";
+  if (bytes.toString("utf8").includes(SCHEMA_TITLE) !== isSchema) {
+    ok = false;
+    console.error(`NG ${p} ${isSchema ? "has no" : "has the"} JSON Schema of a drawing`);
+  }
+}
 const packedPkg = JSON.parse(readFileSync(resolve(unpacked, "package/package.json"), "utf8"));
 for (const problem of [
   ...checkPackageLicense(packedPkg.license),
@@ -126,7 +136,12 @@ import * as room from "path2draw/room";
 import * as agent from "path2draw/agent";
 import * as trace from "path2draw/trace";
 import * as animate from "path2draw/animate";
+import { drawingSchema } from "path2draw/schema/drawing/v2";
 
+if (drawingSchema.properties.schema.const !== 2) {
+  console.error("path2draw/schema/drawing/v2 is not the schema of a drawing with schema: 2");
+  process.exit(1);
+}
 for (const [name, mod] of Object.entries({ main, ui, room, agent, trace, animate })) {
   const count = Object.keys(mod).length;
   console.log(name + ":", count, "exports");
@@ -154,7 +169,7 @@ for (const gone of ["parts", "scene"]) {
     resolves = false;
   }
   if (resolves) {
-    console.error("path2draw/" + gone + " resolves; the package has six entries, the main one, /ui, /room, /agent, /trace and /animate");
+    console.error("path2draw/" + gone + " resolves; the code of the package has six entries, the main one, /ui, /room, /agent, /trace and /animate");
     process.exit(1);
   }
 }
@@ -314,6 +329,75 @@ run(process.execPath, [tsc, "-p", resolve(byUrl, "tsconfig.json")], root);
 console.log(
   "a quick start, the example of the README and the types of path2draw/ui, path2draw/room, path2draw/agent, path2draw/trace and path2draw/animate type-check against the installed tarball",
 );
+
+const forServer = resolve(work, "consumer-server");
+mkdirSync(forServer, { recursive: true });
+writeFileSync(
+  resolve(forServer, "package.json"),
+  `${JSON.stringify({ name: "consumer-server", private: true, type: "module" }, null, 2)}\n`,
+);
+run("npm", ["install", "--no-audit", "--no-fund", tgz], forServer);
+// The validator of the example, as installed for the tests of the package
+symlinkSync(resolve(root, "node_modules/ajv"), resolve(forServer, "node_modules/ajv"), "dir");
+const guide = readFileSync(resolve(root, "docs/format.md"), "utf8");
+const check = [...guide.matchAll(/```ts\n([\s\S]*?)```/g)]
+  .map((block) => block[1])
+  .find((code) => code.includes("function isDrawing"));
+if (!check) throw new Error("docs/format.md has no ts block with isDrawing");
+writeFileSync(resolve(forServer, "check.ts"), check);
+for (const [module, moduleResolution] of [
+  ["NodeNext", "NodeNext"],
+  ["ESNext", "Bundler"],
+]) {
+  writeFileSync(
+    resolve(forServer, "tsconfig.json"),
+    `${JSON.stringify(
+      {
+        compilerOptions: {
+          target: "ES2023",
+          lib: ["ES2023"],
+          module,
+          moduleResolution,
+          strict: true,
+          noEmit: true,
+          skipLibCheck: false,
+          types: [],
+        },
+        include: ["check.ts"],
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  run(process.execPath, [tsc, "-p", resolve(forServer, "tsconfig.json")], forServer);
+}
+writeFileSync(
+  resolve(forServer, "run.mjs"),
+  `import { readdirSync, readFileSync } from "node:fs";
+import { isDrawing } from "./check.ts";
+
+if (typeof document !== "undefined") throw new Error("there is a DOM");
+const fixtures = process.argv[2];
+const saved = readdirSync(fixtures)
+  .filter((file) => file.endsWith(".json"))
+  .map((file) => [file, JSON.parse(readFileSync(fixtures + "/" + file, "utf8"))])
+  .filter(([, data]) => data?.schema === 2);
+if (saved.length === 0) throw new Error("no saved drawing with schema: 2");
+for (const [file, data] of saved) {
+  if (!isDrawing(JSON.stringify(data))) throw new Error("refused: " + file);
+}
+
+const motion = { type: "blink", duration: 1 };
+const shape = { type: "path", id: "a", z: "a1", d: "M0 0L1 1", style: {}, groups: ["g"] };
+const drawing = (key, groupMotions) =>
+  JSON.stringify({ schema: 2, infinite: true, shapes: { [key]: { ...shape, groupMotions } } });
+if (!isDrawing(drawing("a", { g: motion }))) throw new Error("refused a drawing that is right");
+if (isDrawing(drawing("b", { g: motion }))) throw new Error("passed: the key is not the id");
+if (isDrawing(drawing("a", { other: motion }))) throw new Error("passed: a motion of no group");
+console.log("the check of docs/format.md:", saved.length, "saved drawings passed, two rules hold");
+`,
+);
+console.log(run("node", ["run.mjs", resolve(root, "testing/fixtures")], forServer));
 
 const selfFile = resolve(root, ".pack-check-self.mjs");
 writeFileSync(

@@ -12,6 +12,7 @@ The pages below list every function and type the package exports, with its signa
 | [`path2draw/agent`](path2draw-agent.md) | 4 | Tools for an AI agent to read and change a drawing, with `registerDrawingTools`. |
 | [`path2draw/trace`](path2draw-trace.md) | 2 | Turning a picture into shapes, with `traceImage`. |
 | [`path2draw/animate`](path2draw-animate.md) | 3 | Shapes that move. |
+| [`path2draw/schema/drawing/v2`](path2draw-schema-drawing-v2.md) | 1 | The JSON Schema of a saved drawing, to check a drawing without a canvas. |
 
 ## `path2draw`
 
@@ -49,6 +50,10 @@ Functions: [`animate`](path2draw-animate.md#animate), [`toAnimatedSVG`](path2dra
 
 Types: [`DrawingPlayer`](path2draw-animate.md#drawingplayer)
 
+## `path2draw/schema/drawing/v2`
+
+Constants: [`drawingSchema`](path2draw-schema-drawing-v2.md#drawingschema)
+
 ## Size
 
 `bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB (150 kB for a page of `path2draw/ui`); it warns over 34 kB (37 kB for the pages with five and with all seven tools, 90 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent` or `path2draw/animate`, 50 kB for a page of `path2draw/trace`).
@@ -60,7 +65,7 @@ Types: [`DrawingPlayer`](path2draw-animate.md#drawingplayer)
 | `draw`, `penTool`, `eraserTool`                             | 79 kB    | 30 kB  |
 | All seven tools                                             | 104 kB   | 40 kB  |
 | `mountDrawingApp` of `path2draw/ui`, with its CSS           | 298 kB   | 103 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 304 kB   | 105 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 305 kB   | 105 kB |
 | **Convert to shapes** of the app, loaded when it is pressed | 57 kB    | +23 kB |
 
 <!-- /generated:size-pages -->

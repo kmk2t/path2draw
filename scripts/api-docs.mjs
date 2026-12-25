@@ -203,7 +203,7 @@ export function renderEntry(entry, model, links, examples = new Map()) {
   const { page, importName } = entry;
   const out = [
     `# \`${importName}\``,
-    "<!-- Made by `bun run api` from the public interface (src/publicInterface.ts). Do not edit: change it and run it again. -->",
+    `<!-- Made by \`bun run api\` from ${entry.source ?? "the public interface (src/publicInterface.ts)"}. Do not edit: change it and run it again. -->`,
     ...[parseDoc(model.docComment).summary, ...parseDoc(model.docComment).remarks].map((text) =>
       prose(text, page, links),
     ),

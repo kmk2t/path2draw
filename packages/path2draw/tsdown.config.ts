@@ -12,8 +12,12 @@ const ENTRIES = Object.fromEntries(
     return [name, `src/${name}.ts`];
   }),
 );
-const ENTRY_FILES = new Set(
-  Object.values(ENTRIES).map((file) => resolve(import.meta.dirname, file)),
+// A schema declares its own type: the public interface names types of the DOM, and a schema is
+// imported where there is none.
+const PUBLIC_INTERFACE_ENTRY_FILES = new Set(
+  Object.entries(ENTRIES)
+    .filter(([name]) => !name.startsWith("schema/"))
+    .map(([, file]) => resolve(import.meta.dirname, file)),
 );
 
 const EXPORT_NAMES_KEPT_BY_MINIFY = Object.values(ENTRIES).flatMap((file) =>
@@ -31,10 +35,23 @@ const shared: UserConfig = {
   fixedExtension: false,
 };
 
+const topComment = (code: string): string => /^\/\*\*[\s\S]*?\*\//.exec(code)?.[0] ?? "";
+
+// The declarations are made from the file of a schema, which drops the comment at its top: the
+// reference reads it there.
+const schemaEntryComment: Rolldown.Plugin = {
+  name: "schema-entry-comment",
+  renderChunk(code, chunk) {
+    if (!chunk.fileName.startsWith("schema/")) return null;
+    const source = resolve(import.meta.dirname, "src", chunk.fileName.replace(/\.d\.ts$/, ".ts"));
+    return `${topComment(readFileSync(source, "utf8"))}\n${code}`;
+  },
+};
+
 const entryAsPublicInterfaceReexport: Rolldown.Plugin = {
   name: "entry-as-public-interface-reexport",
   load(id) {
-    if (!ENTRY_FILES.has(id)) return null;
+    if (!PUBLIC_INTERFACE_ENTRY_FILES.has(id)) return null;
     const code = readFileSync(id, "utf8");
     const names = new Set<string>();
     for (const node of this.parse(code, { lang: "ts" }).body) {
@@ -51,8 +68,7 @@ const entryAsPublicInterfaceReexport: Rolldown.Plugin = {
         names.add(declaration.id.name);
       }
     }
-    const comment = /^\/\*\*[\s\S]*?\*\//.exec(code)?.[0] ?? "";
-    return `${comment}\nexport { ${[...names].join(", ")} } from "./publicInterface.ts";\n`;
+    return `${topComment(code)}\nexport { ${[...names].join(", ")} } from "./publicInterface.ts";\n`;
   },
 };
 
@@ -62,7 +78,7 @@ export default defineConfig([
     entry: ENTRIES,
     // oxc writes the declarations file by file, as isolatedDeclarations does
     dts: { dtsOnly: true, generator: "oxc" },
-    plugins: [entryAsPublicInterfaceReexport],
+    plugins: [entryAsPublicInterfaceReexport, schemaEntryComment],
   },
   {
     ...shared,
