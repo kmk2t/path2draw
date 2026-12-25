@@ -1,6 +1,6 @@
 # Installing path2draw
 
-The package is [`path2draw` on npm](https://www.npmjs.com/package/path2draw). Install it with your package manager; no token and no `.npmrc` are needed:
+The package is [`path2draw` on npm](https://www.npmjs.com/package/path2draw). Install it with your package manager:
 
 ```sh
 npm install path2draw
@@ -9,7 +9,7 @@ yarn add path2draw
 bun add path2draw
 ```
 
-**Requirements:** `path2draw` is an **ESM-only** library that draws in a browser (intended for bundlers or `<script type="module">` imports; it has no CommonJS build or server-side canvas entry; the [JSON Schema of a saved drawing](format.md) is imported in Node too). Contributing to this workspace requires **Node.js 24+** and Bun.
+**Requirements:** `path2draw` is an **ESM-only** library that draws in a browser (intended for bundlers or `<script type="module">` imports; it has no CommonJS build or server-side canvas entry; the [JSON Schema of a saved drawing](format.md) is imported in Node too).
 
 **0.x: the API may change between releases.** Pin the version. [CHANGELOG.md](../CHANGELOG.md) says what changed in each one.
 
@@ -17,13 +17,11 @@ To try path2draw without a bundler or package install, a page can import the one
 
 - [Where it comes from](#where-it-comes-from)
 - [The drawing app in one file](#the-drawing-app-in-one-file)
-- [pnpm's minimumReleaseAge](#pnpms-minimumreleaseage)
 - [The release file](#the-release-file)
-- [When the install fails](#when-the-install-fails)
 
 ## Where it comes from
 
-Each version is built and published by the Publish workflow of this repository (`.github/workflows/publish.yml`) with npm's trusted publishing, so no npm token is kept anywhere, and npm shows the [provenance](https://docs.npmjs.com/generating-provenance-statements) of the build: the commit and the workflow run it came from. Check it after an install with `npm audit signatures`.
+Each version is published to npm from this repository with [provenance](https://docs.npmjs.com/generating-provenance-statements), so npm shows the commit and the build it came from.
 
 ## The drawing app in one file
 
@@ -46,29 +44,10 @@ export default {
 
 Without it, the build stops with an error, also with `trace: false`: the app loads **Convert to shapes** with `import()`, which Rollup makes a file of its own. If you write several files (`output.dir` with `format: "es"`), you do not need it.
 
-## pnpm's minimumReleaseAge
-
-**If you use `minimumReleaseAge`**, pnpm does not install a version that was published more recently than that, and the error is `ERR_PNPM_NO_MATCHING_VERSION`. To take a new version of path2draw at once, exclude it in `pnpm-workspace.yaml`:
-
-```yaml
-minimumReleaseAge: 10080
-minimumReleaseAgeExclude:
-  - "path2draw"
-```
-
 ## The release file
 
-Every [release](https://github.com/kmk2t/path2draw/releases) also has the package as `path2draw-<version>.tgz`, the same file as the version on npm. A package manager installs it from the URL, without the registry:
+Every [release](https://github.com/kmk2t/path2draw/releases) also has the package as `path2draw-<version>.tgz`, the same file as the version on npm, to install without the registry:
 
 ```sh
-pnpm add https://github.com/kmk2t/path2draw/releases/download/v0.0.26/path2draw-0.0.26.tgz
 npm install https://github.com/kmk2t/path2draw/releases/download/v0.0.26/path2draw-0.0.26.tgz
-bun add https://github.com/kmk2t/path2draw/releases/download/v0.0.26/path2draw-0.0.26.tgz
 ```
-
-The name of the package is still `path2draw`, so the imports are the same. The URL is kept in your `package.json` and lockfile. To update, run the command again with the new version in both places of the URL. If it fails with 404, check that the version exists on the releases page and that the file name has the same version as the tag.
-
-## When the install fails
-
-- **`ERR_PNPM_NO_MATCHING_VERSION` right after a release.** See [pnpm's minimumReleaseAge](#pnpms-minimumreleaseage).
-- **401 for `path2draw`.** An `.npmrc` sends the package to another registry. Look for a `registry=` line in the `.npmrc` of the project and in `~/.npmrc`.

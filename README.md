@@ -81,7 +81,7 @@ These six import paths are all the code of the package. Beside them, `path2draw/
 
 - [Reference](packages/path2draw/docs/reference/README.md): every function and type, with what it does and the example pages that use it, made from the source.
 - [Examples](https://kmk2t.github.io/path2draw/examples/) ([source](demo/examples)): one use, or one feature, on each page.
-- [Install](packages/path2draw/docs/install.md): the release file, the registry, [one file with Rollup](packages/path2draw/docs/install.md#the-drawing-app-in-one-file), and when the install fails.
+- [Install](packages/path2draw/docs/install.md): requirements, [one file with Rollup](packages/path2draw/docs/install.md#the-drawing-app-in-one-file), and the release file.
 - Guides: [shapes in code](packages/path2draw/docs/shapes-in-code.md), [keys, undo and redo](packages/path2draw/docs/keys-and-undo.md), [saving and restoring](packages/path2draw/docs/saving.md), [the format of a saved drawing](packages/path2draw/docs/format.md), [export and upload](packages/path2draw/docs/export.md), [errors](packages/path2draw/docs/errors.md), [phones and tablets](packages/path2draw/docs/touch-screens.md), [accessibility](packages/path2draw/docs/accessibility.md), [AI agent tools](packages/path2draw/docs/agent.md).
 - [Receiving drawings in your own code](packages/path2draw/docs/receiving-drawings.md): what a drawing can contain, and how to notice when a new version adds to it.
 - [Compared with other libraries](packages/path2draw/docs/comparison.md), and when to use something else.

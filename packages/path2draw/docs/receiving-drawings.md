@@ -22,18 +22,18 @@ Each change of these lists is in the [changelog](../CHANGELOG.md) under **Drawin
 | `text`         | 0.0.11            | `<text>` with a `<tspan>` for each line | `tools` without `"text"`        |
 | `image`        | 0.0.12            | `<image>`                               | `insertImage: false`            |
 | `groups`       | 0.0.13            | `<g>` around neighboring shapes         | none                            |
-| `motion`       | after 0.0.18      | nothing                                 | no `animate`                    |
-| `groupMotions` | after 0.0.22      | nothing                                 | no `animate`                    |
+| `motion`       | 0.0.19            | nothing                                 | no `animate`                    |
+| `groupMotions` | 0.0.23            | nothing                                 | no `animate`                    |
 
-[`ShapeText`](reference/path2draw.md#shapetext) is `value`, `size` and `family` (0.0.11), and [`ShapeImage`](reference/path2draw.md#shapeimage) is `src`, `width` and `height` (0.0.12) and `grayscale`, `sepia`, `brightness` and `contrast` (after 0.0.18; each a `<feColorMatrix>` in the `<filter>` of the shape).
+[`ShapeText`](reference/path2draw.md#shapetext) is `value`, `size` and `family` (0.0.11), and [`ShapeImage`](reference/path2draw.md#shapeimage) is `src`, `width` and `height` (0.0.12) and `grayscale`, `sepia`, `brightness` and `contrast` (0.0.19; each a `<feColorMatrix>` in the `<filter>` of the shape).
 
-[`ShapeMotion`](reference/path2draw.md#shapemotion) is `type`, `duration`, `delay` and `repeat`, and the amounts of its `type`: `x` and `y` of `"move"`, `turns` of `"rotate"`, `scale` of `"scale"`, `to` of `"fade"`, and none of `"blink"` (all after 0.0.18). `groupMotions` is an object with a `ShapeMotion` for the id of each group that moves; every id is also in the `groups` of the shape. Code that takes a shape out of a group, or gives the group a new id, changes both fields.
+[`ShapeMotion`](reference/path2draw.md#shapemotion) is `type`, `duration`, `delay` and `repeat`, and the amounts of its `type`: `x` and `y` of `"move"`, `turns` of `"rotate"`, `scale` of `"scale"`, `to` of `"fade"`, and none of `"blink"` (all 0.0.19). `groupMotions` is an object with a `ShapeMotion` for the id of each group that moves; every id is also in the `groups` of the shape. Code that takes a shape out of a group, or gives the group a new id, changes both fields.
 
 The options are those of [`DrawingAppOptions`](reference/path2draw-ui.md#drawingappoptions). They stop what a person can do on the screen, not what code can write: `drawing.update`, `data` and a room take every field.
 
 ### Style
 
-[`PathStyle`](reference/path2draw.md#pathstyle), since 0.0.10 or earlier, and the shadow and the blur after 0.0.18:
+[`PathStyle`](reference/path2draw.md#pathstyle), since 0.0.10 or earlier, and the shadow and the blur since 0.0.19:
 
 | Field                            | In the SVG                                       |
 | -------------------------------- | ------------------------------------------------ |
@@ -62,19 +62,19 @@ The options are those of [`DrawingAppOptions`](reference/path2draw-ui.md#drawing
 | `<text>`           | `transform`, `fill`, `fill-opacity`, `font-family`, `font-size`, `xml:space`                                                                                                                         | 0.0.11            |
 | `<tspan>`          | `x`, `y`                                                                                                                                                                                             | 0.0.11            |
 | `<image>`          | `transform`, `href`, `x`, `y`, `width`, `height`, `preserveAspectRatio`, `opacity`                                                                                                                   | 0.0.12            |
-| `<g>`              | none, or `filter` (after 0.0.18) around a shape with effects                                                                                                                                         | 0.0.13            |
-| `<filter>`         | `id`, `filterUnits`, `x`, `y`, `width`, `height`, `color-interpolation-filters`                                                                                                                      | after 0.0.18      |
-| `<feColorMatrix>`  | `values`                                                                                                                                                                                             | after 0.0.18      |
-| `<feGaussianBlur>` | `stdDeviation`                                                                                                                                                                                       | after 0.0.18      |
-| `<feOffset>`       | `dx`, `dy`, `result`                                                                                                                                                                                 | after 0.0.18      |
-| `<feFlood>`        | `flood-color`                                                                                                                                                                                        | after 0.0.18      |
-| `<feComposite>`    | `in`, `in2`, `operator`, `result`                                                                                                                                                                    | after 0.0.18      |
+| `<g>`              | none, or `filter` (0.0.19) around a shape with effects                                                                                                                                               | 0.0.13            |
+| `<filter>`         | `id`, `filterUnits`, `x`, `y`, `width`, `height`, `color-interpolation-filters`                                                                                                                      | 0.0.19            |
+| `<feColorMatrix>`  | `values`                                                                                                                                                                                             | 0.0.19            |
+| `<feGaussianBlur>` | `stdDeviation`                                                                                                                                                                                       | 0.0.19            |
+| `<feOffset>`       | `dx`, `dy`, `result`                                                                                                                                                                                 | 0.0.19            |
+| `<feFlood>`        | `flood-color`                                                                                                                                                                                        | 0.0.19            |
+| `<feComposite>`    | `in`, `in2`, `operator`, `result`                                                                                                                                                                    | 0.0.19            |
 
 A shape has a `<filter>`, right before its `<g>`, only when it has a shadow, a blur or adjusted colors. Its `id` is `p2d-` and the id of the shape, and the `<g>` refers to it with `filter="url(#p2d-…)"`. Two drawings in one page can have shapes with the same id: show each SVG as an image (`<img>`) then.
 
 ### SVG of `toAnimatedSVG`
 
-[`toAnimatedSVG`](reference/path2draw-animate.md#toanimatedsvg) of `path2draw/animate` (after 0.0.18), and **Save as SVG** of the drawing app with `animate` (after 0.0.19), write the SVG of `toSVG`, and for the shapes with a `motion` and the groups that move (after 0.0.22) also:
+[`toAnimatedSVG`](reference/path2draw-animate.md#toanimatedsvg) of `path2draw/animate` (0.0.19), and **Save as SVG** of the drawing app with `animate` (0.0.20), write the SVG of `toSVG`, and for the shapes with a `motion` and the groups that move (0.0.23) also:
 
 - one `<style>`, the first element in the `<svg>`, with an `@media (prefers-reduced-motion:no-preference)` that holds one `@keyframes` for each shape and each group that moves. Its name is `p2d-motion-` and the id of the shape, or `p2d-group-motion-` and a number for a group.
 - a `<g>` with the attribute `style="animation:…"` around each of these shapes, and on the `<g>` of each of these groups. A group with a shadow or a blur in it that moves, turns or grows has such a `<g>` around each of its shapes instead, inside the `<g>` with the `filter`.
@@ -87,7 +87,7 @@ A JSON Schema checks saved data without a canvas: see [The format of a saved dra
 
 ## Pin the version
 
-Depend on one exact version (`"path2draw": "X.Y.Z"`, with no `^`), and move to a new one with a change of your own, so that your type check and your tests run before the new version reaches anybody. Copies that share drawings (a page and a server, the members of a room) move together: an older version refuses a field it does not know.
+Depend on one exact version (`"path2draw": "X.Y.Z"`, with no `^`), so that nothing new gets into a drawing before you update. Copies that share drawings (a page and a server, the members of a room) move together: an older version refuses a field it does not know.
 
 ## Tie your lists to the types
 

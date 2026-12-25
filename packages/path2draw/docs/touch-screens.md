@@ -46,6 +46,5 @@ drawing.tool = eraserTool({ radius: (event) => (event.pointerType === "touch" ? 
 ## Keep in mind
 
 - `draw` takes care of one pointer. To zoom and scroll with two fingers on your own canvas, add [`zoomGestures`](reference/path2draw.md#zoomgestures); the app of `path2draw/ui` has it.
-- Test on a real device: a desktop browser that imitates a phone does not show the bounce or the long press.
 
 A working page to try on a phone: [eraser](https://kmk2t.github.io/path2draw/examples/eraser/).
