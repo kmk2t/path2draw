@@ -16,6 +16,7 @@ bun add path2draw
 To try path2draw without a bundler or package install, a page can import the one-file ESM build of the [demo](https://kmk2t.github.io/path2draw/) site in a `<script type="module">`: `import { draw, penTool } from "https://kmk2t.github.io/path2draw/path2draw.js"`. That file follows the `main` branch; for real use, install the package.
 
 - [Where it comes from](#where-it-comes-from)
+- [The drawing app in one file](#the-drawing-app-in-one-file)
 - [pnpm's minimumReleaseAge](#pnpms-minimumreleaseage)
 - [The release file](#the-release-file)
 - [When the install fails](#when-the-install-fails)
@@ -23,6 +24,27 @@ To try path2draw without a bundler or package install, a page can import the one
 ## Where it comes from
 
 Each version is built and published by the Publish workflow of this repository (`.github/workflows/publish.yml`) with npm's trusted publishing, so no npm token is kept anywhere, and npm shows the [provenance](https://docs.npmjs.com/generating-provenance-statements) of the build: the commit and the workflow run it came from. Check it after an install with `npm audit signatures`.
+
+## The drawing app in one file
+
+With Vite, `path2draw/ui` builds without any setting. With Rollup, set `inlineDynamicImports` to put your page and the app into one file:
+
+```js
+// rollup.config.mjs
+import { nodeResolve } from "@rollup/plugin-node-resolve";
+
+export default {
+  input: "src/main.js",
+  output: {
+    file: "dist/app.js",
+    format: "iife", // or "es"
+    inlineDynamicImports: true,
+  },
+  plugins: [nodeResolve()], // nodeResolve({ browser: true }) works too
+};
+```
+
+Without it, the build stops with an error, also with `trace: false`: the app loads **Convert to shapes** with `import()`, which Rollup makes a file of its own. If you write several files (`output.dir` with `format: "es"`), you do not need it.
 
 ## pnpm's minimumReleaseAge
 

@@ -16,7 +16,6 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { build } from "vite";
 import {
   checkAppLoadsTracingLater,
   checkPackageLicense,
@@ -54,7 +53,6 @@ for (const must of [
     `package/dist/${entry}.js`,
     `package/dist/${entry}.d.ts`,
   ]),
-  "package/dist/ui-whole.js",
 ]) {
   if (!files.includes(must)) {
     ok = false;
@@ -214,43 +212,6 @@ console.log("ui: mountDrawingApp, openDrawingAppDialog, and no stylesheet to imp
 `,
 );
 console.log(run("node", ["main.mjs"], consumer));
-
-// Rollup stops with an error on more than one file when it makes one file. The repository does not
-// have it, so Vite builds with the conditions of Rollup and of a browser, and the files are counted.
-const appFile = resolve(consumer, "app.mjs");
-writeFileSync(
-  appFile,
-  `import { mountDrawingApp, openDrawingAppDialog } from "path2draw/ui";
-mountDrawingApp(document.body, { trace: false });
-openDrawingAppDialog();
-`,
-);
-async function scriptsOfAnApp(conditions) {
-  const { output } = await build({
-    root: consumer,
-    configFile: false,
-    logLevel: "silent",
-    resolve: { conditions },
-    build: { write: false, rolldownOptions: { input: appFile } },
-  });
-  return output.filter((file) => file.type === "chunk");
-}
-const TRACING = "traceImage: colors";
-const whole = await scriptsOfAnApp(["module"]);
-if (whole.length !== 1 || !whole[0].code.includes(TRACING)) {
-  ok = false;
-  console.error(
-    `NG Rollup cannot build an app of path2draw/ui into one file without a setting: ${whole.map((file) => file.fileName).join(", ")}`,
-  );
-}
-const split = await scriptsOfAnApp(["module", "browser"]);
-if (split.find((file) => file.isEntry).code.includes(TRACING)) {
-  ok = false;
-  console.error("NG an app of path2draw/ui built for a browser loads the tracing at the start");
-}
-console.log(
-  `path2draw/ui: ${whole.length} file with the conditions of Rollup, ${split.length} with those of a browser`,
-);
 
 const byUrl = resolve(work, "consumer-url");
 mkdirSync(byUrl, { recursive: true });
