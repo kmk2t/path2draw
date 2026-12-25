@@ -18,9 +18,9 @@ describe("the pages of the docs", () => {
     expect(pages.sort()).toEqual([...expected, "docs/index.html"].sort());
   });
 
-  it("open on the guide to install, with the list of every document beside it", () => {
+  it("open on the guide to get started, with the list of every document beside it", () => {
     const index = String(files.get("docs/index.html"));
-    expect(index).toContain('<a href="install.html" aria-current="page">');
+    expect(index).toContain('<a href="getting-started.html" aria-current="page">');
     expect(index).toContain('<a href="reference/path2draw-ui.html">');
   });
 

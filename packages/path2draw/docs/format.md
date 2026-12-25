@@ -48,7 +48,7 @@ The number in the path is that of the format, not of the package: `v2` describes
 
 ## Check a drawing without a canvas
 
-A server that receives drawings checks them with a validator of its own. This example uses [Ajv](https://ajv.js.org/) (`npm install ajv`); path2draw does not depend on it.
+A server that receives drawings checks them with a validator of its own. This example uses [Ajv](https://ajv.js.org/); path2draw does not depend on it.
 
 ```ts
 import { Ajv2020 } from "ajv/dist/2020.js";
@@ -78,7 +78,7 @@ export function isDrawing(text: string): boolean {
 }
 ```
 
-The check changes nothing in the data, and its error messages are those of the validator, not the `issues` of a [`ValidationError`](errors.md). Ajv builds its check with `new Function`. Where that is not allowed (Cloudflare Workers, a page with a strict Content Security Policy), compile it ahead of time, or use a validator that generates no code.
+The check changes nothing in the data, and its error messages are those of the validator, not the `issues` of a [`ValidationError`](errors.md). Under a Content Security Policy, see [Ajv fails](faq.md#ajv-fails-under-a-content-security-policy).
 
 ## What the schema does not check
 
@@ -93,8 +93,6 @@ A pen line that an old version saved as points (`type: "stroke"`) is not in the 
 
 ## Data you do not trust
 
-- Limit the length of the text before `JSON.parse`.
-- Check the value with the JSON Schema and the two rules above. `draw` checks all of it again when the drawing is opened.
 - A drawing that passes still holds text that a person chose (`text.value`, colors, `d`). Escape it when you write it into HTML or SVG of your own.
 
 ## Versions

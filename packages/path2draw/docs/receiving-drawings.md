@@ -85,16 +85,12 @@ Code that cleans an SVG usually takes both out, and the drawing stands still the
 
 A JSON Schema checks saved data without a canvas: see [The format of a saved drawing](format.md#check-a-drawing-without-a-canvas).
 
-## Pin the version
-
-Depend on one exact version (`"path2draw": "X.Y.Z"`, with no `^`), so that nothing new gets into a drawing before you update. Copies that share drawings (a page and a server, the members of a room) move together: an older version refuses a field it does not know.
-
 ## Tie your lists to the types
 
 Write down what your code does with each field, and let TypeScript check that the list is complete:
 
 ```ts
-import type { PathStyle, ShapeData, ShapeImage, ShapeText } from "path2draw";
+import type { ShapeData } from "path2draw";
 
 type Handling = "kept" | "refused";
 
@@ -112,56 +108,15 @@ export const HANDLED = {
   motion: "kept", // not in the SVG of toSVG
   groupMotions: "kept", // not in the SVG of toSVG
 } as const satisfies Record<keyof ShapeData, Handling>;
-
-export const HANDLED_STYLE = {
-  fillStyle: "kept",
-  fillRule: "kept",
-  strokeStyle: "kept",
-  lineWidth: "kept",
-  lineCap: "kept",
-  lineJoin: "kept",
-  miterLimit: "kept",
-  lineDash: "kept",
-  lineDashOffset: "kept",
-  globalAlpha: "kept",
-  shadowColor: "refused",
-  shadowBlur: "refused",
-  shadowOffsetX: "refused",
-  shadowOffsetY: "refused",
-  blur: "refused",
-} as const satisfies Record<keyof PathStyle, Handling>;
-
-export const HANDLED_TEXT = {
-  value: "kept",
-  size: "kept",
-  family: "kept",
-} as const satisfies Record<keyof ShapeText, Handling>;
-
-export const HANDLED_IMAGE = {
-  src: "refused",
-  width: "refused",
-  height: "refused",
-  grayscale: "refused",
-  sepia: "refused",
-  brightness: "refused",
-  contrast: "refused",
-} as const satisfies Record<keyof ShapeImage, Handling>;
 ```
 
-When path2draw adds a field, `tsc` fails on the list that misses it. `HANDLED_STYLE` matters as much as the others: a new field of the style can be a new attribute in the SVG.
-
-`ShapeMotion` is a union, with other fields for each `type`: list the fields of one of them with `Extract<ShapeMotion, { type: "move" }>`, and the types with `ShapeMotion["type"]`.
-
-A list only says what you mean to do. Add a test that runs the code itself (it needs no browser):
-
-- A drawing with every `"kept"` field goes through your code and comes out whole.
-- For every `"refused"` field, the option of the app that stops it is set.
+When path2draw adds a field, `tsc` fails on the list that misses it. Make such a list for [`PathStyle`](reference/path2draw.md#pathstyle) (a new field of the style can be a new attribute in the SVG), [`ShapeText`](reference/path2draw.md#shapetext) and [`ShapeImage`](reference/path2draw.md#shapeimage) too. `ShapeMotion` is a union, with other fields for each `type`: list the fields of one of them with `Extract<ShapeMotion, { type: "move" }>`, and the types with `ShapeMotion["type"]`.
 
 The types do not show a new value of a field (one more font family, say), so read **Drawings can contain more** when you update.
 
 ## What happens to a field that is not known
 
-A version that gets a field from a newer one, or from anywhere else, refuses it:
+A version that gets a field from a newer one, or from anywhere else, refuses it, so update the copies that share drawings (a page and a server, the members of a room) together:
 
 - `room.receive` skips each shape it cannot read, writes the others and returns `false`.
 - `draw` with `data` throws a [`ValidationError`](reference/path2draw.md#validationerror) for the whole drawing, and so does `drawing.update` for its call.

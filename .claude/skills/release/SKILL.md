@@ -52,9 +52,8 @@ The bump is `patch`, or the `minor` or `major` that the maintainer asked for (wh
 With that version `X.Y.Z` (the tag without `v`), open a pull request that changes only:
 
 - `packages/path2draw/CHANGELOG.md`: rename `## [Unreleased]` to `## [X.Y.Z] - <YYYY-MM-DD>` and add an empty `## [Unreleased]` above it. Its text becomes the description of the GitHub Release.
-- `packages/path2draw/docs/install.md`: the version in the URLs of the release file (`releases/download/vX.Y.Z/path2draw-X.Y.Z.tgz`).
 
-`bun run test` fails when the two differ. Merge it, `git fetch origin main`, and run step 1 again: it must say `CHANGELOG.md on main: [X.Y.Z] is ready for bump=<the bump>`. If it names another bump, or a pull request other than this one was merged after the list of step 3, do steps 2 to 4 again for what is new.
+Merge it, `git fetch origin main`, and run step 1 again: it must say `CHANGELOG.md on main: [X.Y.Z] is ready for bump=<the bump>`. If it names another bump, or a pull request other than this one was merged after the list of step 3, do steps 2 to 4 again for what is new.
 
 ## 5. Run the Release
 

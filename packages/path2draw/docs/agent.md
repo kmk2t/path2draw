@@ -4,7 +4,7 @@ With `path2draw/agent`, an AI agent in the browser draws on the same canvas as t
 
 ## What WebMCP is
 
-[WebMCP](https://github.com/webmachinelearning/webmcp) is a proposed web standard by which a page hands tools of its own to an agent of the browser: a name, a description, a schema of the input, and a function of the page that runs. Without it, an agent has to look at screenshots and click or drag where it guesses the controls are. With it, the agent says "move the shape `roof` 40 to the right" and your code does exactly that.
+[WebMCP](https://github.com/webmachinelearning/webmcp) is a proposed web standard by which a page hands tools of its own to an agent of the browser: a name, a description, a schema of the input, and a function of the page that runs.
 
 ## From your page to a drawing
 
@@ -23,10 +23,7 @@ With `path2draw/agent`, an AI agent in the browser draws on the same canvas as t
    const drawingTools = registerDrawingTools(drawing);
    ```
 
-2. **The browser lists them** for its agent: the five tools below.
-3. **The person asks** the agent for something.
-4. **The agent calls a tool**, the page runs it, and the drawing changes.
-5. **The person goes on:** draws, moves, or undoes. The agent reads the result the next time.
+2. **The person asks** the agent of the browser for something, the agent calls a tool, and the drawing changes. The person can go on drawing.
 
 ## What it looks like
 
@@ -81,49 +78,6 @@ It returns `"changed": ["wall", "roof", "door"]`; the box of `wall` now starts a
 
 ![The same house, moved to the right](images/agent-2-moved.png)
 
-### "What is in this picture? Make the roof red."
-
-`path2draw_read_drawing` with `{}`. The model gets no pixels, only data such as this (shortened), and describes the picture from the ids, groups, boxes and colors:
-
-```json
-{
-  "width": 800,
-  "height": 600,
-  "shapes": [
-    {
-      "id": "wall",
-      "bounds": { "x": 400, "y": 300, "width": 200, "height": 150 },
-      "groups": ["house"]
-    },
-    {
-      "id": "roof",
-      "bounds": { "x": 380, "y": 200, "width": 240, "height": 100 },
-      "groups": ["house"]
-    },
-    {
-      "id": "door",
-      "bounds": { "x": 475, "y": 370, "width": 50, "height": 80 },
-      "groups": ["house"]
-    }
-  ],
-  "canUndo": true
-}
-```
-
-Then `path2draw_edit_shapes`:
-
-```json
-{ "change": [{ "id": "roof", "style": { "fillStyle": "#ff8787" } }] }
-```
-
-![The house with a red roof](images/agent-3-red-roof.png)
-
-### You draw a line, then: "Take that line away."
-
-![A black line drawn by the person under the house](images/agent-4-person.png)
-
-`path2draw_read_drawing` now lists a fourth shape, the line, with an id that path2draw made. `path2draw_undo` with `{}` returns `"undone": 1` and `"canRedo": true`, and the line is gone.
-
 ## The five tools
 
 | Tool                     | Input                                            | Result                                                                      |
@@ -135,6 +89,8 @@ Then `path2draw_edit_shapes`:
 | `path2draw_export`       | `{ "format": "svg" }` or `{ "format": "json" }`  | `{ "svg": … }` or `{ "json": … }`                                           |
 
 **They can** draw paths, rectangles, ellipses, lines, polylines and texts; paint them; move, redraw, stack, group, hide and lock them; and hand back the drawing as SVG or as saved data.
+
+`path2draw_read_drawing` gives the model no pixels, only data: ids, groups, boxes and colors.
 
 **They cannot** add an image or read the picture of one, change the words of a text (remove it and add a new one), change the size or the background, zoom or scroll, or select shapes for the person. Every field is in [the reference](reference/path2draw-agent.md).
 
@@ -187,17 +143,7 @@ It opens a Chrome window with a profile of its own, and you can draw in that win
 
 ## Check that it is registered
 
-```ts
-import { draw } from "path2draw";
-import { registerDrawingTools } from "path2draw/agent";
-
-const drawing = draw(document.querySelector("canvas")!, { width: 800, height: 600 });
-const drawingTools = registerDrawingTools(drawing);
-
-console.log(await drawingTools.registered); // "document.modelContext", or null
-```
-
-In the console of the browser, `await document.modelContext.getTools()` lists the five tools.
+`await drawingTools.registered` is `"document.modelContext"`, or `null`. In the console of the browser, `await document.modelContext.getTools()` lists the five tools.
 
 Without WebMCP nothing goes wrong: `registered` is `null`, no agent of the browser sees the tools, and `drawingTools.list()` and `drawingTools.call(name, input)` still work. If you get `null` where you expect a name, check the flag and that the page is on `https:` or `localhost`.
 
@@ -221,86 +167,32 @@ Put `window.drawingTools = drawingTools;` in your page. A coding agent with a br
 
 ### The Claude API in your app
 
-The drawing is in the browser and the API key must not be, so the page runs the tools and your server talks to Claude. The server, with `@anthropic-ai/sdk` ([tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)):
+The drawing is in the browser and the API key must not be, so the page runs the tools and your server talks to Claude ([tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)). Give Claude the tools, and answer each call with the result of the page:
 
 ```ts
-import Anthropic from "@anthropic-ai/sdk";
-
-const client = new Anthropic(); // the key stays on the server
-
-export async function POST(request: Request): Promise<Response> {
-  // check who is asking before this line: every request here costs money
-  const { messages, tools } = await request.json();
-  const reply = await client.beta.messages.create({
-    model: "claude-opus-5-6",
-    max_tokens: 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default", // another model answers what this one declines
-    system:
-      "You draw on the person's canvas with the tools. Read the drawing before you change it.",
-    messages,
-    tools,
-  });
-  return Response.json(reply);
-}
-```
-
-The page gives Claude the tools, runs every call Claude returns, and sends the results back until Claude is done:
-
-```ts
-import { draw, penTool } from "path2draw";
+import { draw } from "path2draw";
 import { registerDrawingTools } from "path2draw/agent";
 
-const drawing = draw(document.querySelector("canvas")!, {
-  width: 800,
-  height: 600,
-  tool: penTool(),
-});
+const drawing = draw(document.querySelector("canvas")!, { width: 800, height: 600 });
 const drawingTools = registerDrawingTools(drawing);
 
-const tools = drawingTools
+// the tools of your request to the Claude API
+export const tools = drawingTools
   .list()
   .map(({ name, description, inputSchema }) => ({ name, description, input_schema: inputSchema }));
 
-type Block = { type: string; id: string; name: string; input: unknown; text?: string };
-const messages: unknown[] = [];
-
-export async function ask(request: string): Promise<Block[]> {
-  const before = messages.length;
-  messages.push({ role: "user", content: request });
-  for (let turn = 0; turn < 10; turn++) {
-    const response = await fetch("/api/claude", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ messages, tools }),
-    });
-    if (!response.ok) break;
-    const reply: { stop_reason: string; content: Block[] } = await response.json();
-    messages.push({ role: "assistant", content: reply.content });
-    if (reply.stop_reason === "end_turn") return reply.content;
-    if (reply.stop_reason !== "tool_use") break;
-
-    const results = [];
-    for (const block of reply.content) {
-      if (block.type !== "tool_use") continue;
-      const result = await drawingTools.call(block.name, block.input);
-      results.push({
-        type: "tool_result",
-        tool_use_id: block.id,
-        content: JSON.stringify(result),
-        is_error: typeof result === "object" && result !== null && "error" in result,
-      });
-    }
-    messages.push({ role: "user", content: results });
-  }
-  messages.length = before; // a half-done exchange would break the next request
-  throw new Error("Claude did not finish");
+// the tool_result for a tool_use block of the reply
+export async function toolResult(block: { id: string; name: string; input: unknown }) {
+  const result = await drawingTools.call(block.name, block.input);
+  return {
+    type: "tool_result",
+    tool_use_id: block.id,
+    content: JSON.stringify(result),
+    is_error: typeof result === "object" && result !== null && "error" in result,
+  };
 }
 ```
 
-`await ask("Draw a house and move it to the right")` resolves to what Claude says at the end. This loop is not confirmed against a model.
-
-- **The loop does not end:** the limit of 10 turns stops it. Raise it for larger drawings.
-- **Shapes stay after an error:** calls that already ran are not taken back. `drawing.undo()` does that.
+Calls that already ran are not taken back after an error; `drawing.undo()` does that. This is not confirmed against a model.
 
 A page whose buttons call the tools is in the source: [demo/testing/pages/agent](../../../demo/testing/pages/agent).

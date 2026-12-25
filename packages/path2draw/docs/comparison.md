@@ -12,7 +12,7 @@ path2draw is a part. It adds drawing by hand, with undo, to a canvas of your own
 | [Excalidraw](https://github.com/excalidraw/excalidraw) 0.18.1             | A whole whiteboard editor with a hand-drawn style, as a React component              | 352.7 kB                                                                 |
 | [tldraw](https://github.com/tldraw/tldraw) 5.7.0                          | An SDK for infinite-canvas apps in React, with a whiteboard as its default           | 570.6 kB                                                                 |
 
-The sizes of the other libraries are what [bundlephobia](https://bundlephobia.com) reported for the whole package on 2026-12-06. The size of path2draw is for a page with all seven tools; with only the pen and the eraser it is <!-- generated:size-quick-start -->30 kB<!-- /generated:size-quick-start --> ([Size](reference/README.md#size)). A bundler may leave out what you do not use, from any of them. All of them are MIT licensed except tldraw, which has [its own license](https://github.com/tldraw/tldraw/blob/main/LICENSE.md): using it in production needs a license key.
+The sizes of the other libraries are what [bundlephobia](https://bundlephobia.com) reported for the whole package on 2026-12-06. The size of path2draw is for a page with all seven tools; with only the pen and the eraser it is <!-- generated:size-quick-start -->30 kB<!-- /generated:size-quick-start --> ([Size](reference/README.md#size)). All of them are MIT licensed except tldraw, which has [its own license](https://github.com/tldraw/tldraw/blob/main/LICENSE.md): using it in production needs a license key.
 
 How path2draw differs:
 
