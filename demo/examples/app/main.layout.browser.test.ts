@@ -2,6 +2,7 @@ import { addShape } from "../../testing/shapes.ts";
 /// <reference types="@vitest/browser-playwright" />
 
 import { penTool } from "path2draw";
+import { animate } from "path2draw/animate";
 import { type DrawingAppOptions, mountDrawingApp } from "path2draw/ui";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cdp, page, server, userEvent } from "vitest/browser";
@@ -531,6 +532,48 @@ describe("mountDrawingApp on a narrow phone", () => {
     }
   }
 
+  for (const lang of ["en", "ja"] as const) {
+    for (const [width, rows, animated] of [
+      [320, 1, false],
+      [390, 1, false],
+      [320, 1, true],
+      [344, 1, true],
+      [360, 1, true],
+      [375, 1, true],
+      [390, 1, true],
+      [430, 1, true],
+    ] as const) {
+      const app = animated ? "an app with Play" : "an app";
+      it(`shows New page on top of ${app}, in ${rows} row, at ${width}px (${lang})`, async () => {
+        const options = animated ? { lang, animate } : { lang };
+        const { root } = await open(width, 700 + BAND, undefined, true, options);
+        const bounds = root.getBoundingClientRect();
+        const top = buttonsWithoutMore(root).filter((button) => button.closest(".p2d-app-top"));
+        const name = lang === "ja" ? "新しいページ" : "New page";
+        expect(top.map((button) => button.getAttribute("aria-label"))).toContain(name);
+        expect(new Set(top.map((b) => Math.round(b.getBoundingClientRect().top))).size).toBe(rows);
+        for (const button of top) {
+          const at = button.getBoundingClientRect();
+          expect(at.width, nameOf(button)).toBeGreaterThanOrEqual(
+            animated && width < 354 ? Math.floor((width - 8) / 8) : 44,
+          );
+          expect(at.height, nameOf(button)).toBeGreaterThanOrEqual(44);
+          expect(inside(at, bounds), nameOf(button)).toBe(true);
+          expect(pressable(button), nameOf(button)).toBe(true);
+        }
+      });
+    }
+  }
+
+  it("keeps New page and Play in one row at 360px where the words under the buttons are wider", async () => {
+    const { root } = await open(360, 700 + BAND, undefined, true, { lang: "en", animate });
+    for (const caption of root.querySelectorAll<HTMLElement>(".p2d-app-top .p2d-caption")) {
+      Object.assign(caption.style, { display: "block", width: "40px" });
+    }
+    const top = buttonsWithoutMore(root).filter((button) => button.closest(".p2d-app-top"));
+    expect(new Set(top.map((b) => Math.round(b.getBoundingClientRect().top))).size).toBe(1);
+  });
+
   it("keeps the names of Image and Save for the screen readers where there is no room for the words", async () => {
     for (const [width, shown] of [
       [320, false],
@@ -646,6 +689,7 @@ describe.skipIf(server.browser === "webkit")("the Tab key", () => {
     const order = [
       "Undo",
       "Redo",
+      "New page",
       "Zoom 100%",
       "Insert image",
       "Save",

@@ -35,7 +35,7 @@ describe("what the app gives back", () => {
       onChange.mockClear();
       button("Undo")!.click();
       expect(onChange).toHaveBeenCalledTimes(1);
-      button("Erase everything")!.click();
+      button("New page")!.click();
       await eventually(() => expect(onChange).toHaveBeenCalledTimes(2));
       expect(app.drawing.shapes).toHaveLength(0);
       button("Undo")!.click();
@@ -124,7 +124,7 @@ describe("what the app gives back", () => {
     const confirmClear = vi.fn(() => false);
     const { app, canvas, button } = setup({ confirmClear });
     drawLine(canvas);
-    button("Erase everything")!.click();
+    button("New page")!.click();
     await Promise.resolve();
     expect(confirmClear).toHaveBeenCalledTimes(1);
     expect(app.drawing.shapes).toHaveLength(1);

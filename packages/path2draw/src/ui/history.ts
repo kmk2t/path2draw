@@ -1,7 +1,8 @@
 import { frozenShapes } from "../pointer/internals.ts";
 import { type ButtonSpec, mountButtons, shortcutHint } from "./buttons.ts";
 import { type Editor, stepHistory } from "./editor.ts";
-import { createSvgIcon, TRASH } from "./svg.ts";
+import { activeElementOf } from "./popup.ts";
+import { createSvgIcon } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 
 /**
@@ -22,15 +23,17 @@ export interface HistoryOptions {
 
 const svg = (d: string) => () => createSvgIcon(d);
 
-export interface ClearCommand extends ButtonSpec {
-  icon: () => SVGSVGElement;
-  destroy(): void;
+const NEW_PAGE =
+  "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9 14h6";
+
+function keepTheKeysOfTheApp(disabledButton: HTMLElement): void {
+  disabledButton.closest<HTMLElement>(".p2d-app")?.focus({ preventScroll: true });
 }
 
-export function clearCommand(
+function clearCommand(
   editor: Editor,
   { confirmClear, onClear }: Pick<HistoryOptions, "confirmClear" | "onClear">,
-): ClearCommand {
+): ButtonSpec & { destroy(): void } {
   const { drawing, labels } = editor;
   let destroyed = false;
   const someoneEditsAShape = (): boolean => {
@@ -39,13 +42,15 @@ export function clearCommand(
   };
   return {
     name: labels.clear,
-    icon: svg(TRASH),
+    icon: svg(NEW_PAGE),
     disabled: () => drawing.shapes.length === 0 || someoneEditsAShape(),
-    async click() {
+    async click(button) {
       if (confirmClear && !(await confirmClear())) return;
       if (destroyed || editor.disabled || someoneEditsAShape()) return;
+      const hadFocus = activeElementOf(button) === button;
       drawing.cancel();
       drawing.remove(drawing.shapes.map((shape) => shape.id));
+      if (hadFocus) keepTheKeysOfTheApp(button);
       onClear?.();
     },
     destroy() {
@@ -66,7 +71,7 @@ export function mountHistory(
 ): Part {
   const { undo = true, clear = true } = options;
   const { drawing, labels } = editor;
-  const eraseAll = clear ? clearCommand(editor, options) : undefined;
+  const newPage = clear ? clearCommand(editor, options) : undefined;
   const part = mountButtons(container, editor, {
     kind: "history",
     legend: labels.history,
@@ -89,13 +94,13 @@ export function mountHistory(
             },
           ]
         : []),
-      ...(eraseAll ? [eraseAll] : []),
+      ...(newPage ? [newPage] : []),
     ],
   });
   return {
     element: part.element,
     destroy() {
-      eraseAll?.destroy();
+      newPage?.destroy();
       part.destroy();
     },
   };

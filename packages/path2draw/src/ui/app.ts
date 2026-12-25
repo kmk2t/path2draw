@@ -33,7 +33,7 @@ import { selectionDuplicator } from "./duplicate-selection.ts";
 import { createEditor, type Editor, onSettled } from "./editor.ts";
 import { mountExport, OUTPUTS, paintPicture, possibleOutputs } from "./export.ts";
 import { floatOver } from "./floating.ts";
-import { clearCommand, mountHistory } from "./history.ts";
+import { mountHistory } from "./history.ts";
 import { isInfinite, isInfiniteData } from "./infinite.ts";
 import { injectStyle } from "./inject-style.ts";
 import { bindImageInput, mountInsertImage } from "./insert-image.ts";
@@ -51,7 +51,7 @@ import { bindShortcuts, takesText } from "./shortcuts.ts";
 import css from "./style.css?inline";
 import { createSvgIcon } from "./svg.ts";
 import { sizeTextsWhileTyping } from "./text-size.ts";
-import { mountToolbarOfTheApp, type Part } from "./toolbar.ts";
+import { mountToolbar, type Part } from "./toolbar.ts";
 import {
   DEFAULT_TOOL_NAMES,
   findTool,
@@ -449,10 +449,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
   let currentTheme: "auto" | "light" | "dark" = options.theme ?? "auto";
   const { fileName = "drawing" } = options;
   const outputs = possibleOutputs(exported === true ? OUTPUTS : exported || [], fileName);
-  const clearInTheErasers = clear && tools.some((tool) => tool.group === "erasers");
-  const clearBesideRedo = clear && !clearInTheErasers;
   const on: Record<Slot, boolean> = {
-    history: undo || clearBesideRedo,
+    history: undo || clear,
     zoom,
     insert: insertImage,
     play: !!animate,
@@ -657,7 +655,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       history: (box) =>
         mountHistory(box, mountedEditor, {
           undo,
-          clear: clearBesideRedo,
+          clear,
           ...clearOptions,
         }),
       zoom: (box) => mountZoomBar(box, mountedEditor, canvas, room),
@@ -678,13 +676,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         box.append(toggle);
         return { element: toggle, destroy: () => toggle.remove() };
       },
-      toolbar: (box) =>
-        mountToolbarOfTheApp(
-          box,
-          mountedEditor,
-          {},
-          clearInTheErasers ? clearCommand(mountedEditor, clearOptions) : undefined,
-        ),
+      toolbar: (box) => mountToolbar(box, mountedEditor),
       palette: (box) => {
         palette = mountPalette(paintBox(box), mountedEditor, {
           custom: options.customColor ?? true,

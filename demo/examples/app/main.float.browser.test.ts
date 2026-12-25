@@ -143,7 +143,7 @@ describe("the tools float over an infinite canvas", () => {
     for (const [, width, height] of SIZES) {
       const mounted = await mount(width, height, { confirmClear: () => true });
       drawLine(mounted.canvas);
-      mounted.button("Erase everything")!.click();
+      mounted.button("New page")!.click();
       await frames();
       const notice = boxOf(mounted, ".p2d-notice-box");
       for (const cluster of clustersOf(mounted)) {
