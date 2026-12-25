@@ -33,7 +33,7 @@ In the app and in code, shapes can be moved, resized, rotated, duplicated and gr
   <a href="https://kmk2t.github.io/path2draw/examples/app-inspector/"><img src="media/effects.png" width="560" alt="The drawing app with Effects open for the selected picture: switches and sliders for Shadow, Blur, Grayscale, Sepia, Brightness and Contrast. On the paper, a line is blurred, a rectangle has a shadow, and the picture is sepia with a shadow"></a>
 </p>
 
-ESM-only, and it draws only in a browser (needs a bundler, or try `https://kmk2t.github.io/path2draw/path2draw.js`): [Install](packages/path2draw/docs/install.md).
+ESM-only, and it draws only in a browser (needs a bundler, or try `https://kmk2t.github.io/path2draw/path2draw.js`): [Getting started](packages/path2draw/docs/getting-started.md).
 
 - `path2draw/ui`: [`mountDrawingApp`](packages/path2draw/docs/reference/path2draw-ui.md#mountdrawingapp) puts the app in an element, and [`openDrawingAppDialog`](packages/path2draw/docs/reference/path2draw-ui.md#opendrawingappdialog) opens it in a dialog. Their options and callbacks: [`DrawingAppOptions`](packages/path2draw/docs/reference/path2draw-ui.md#drawingappoptions).
 - `path2draw`: [`draw`](packages/path2draw/docs/reference/path2draw.md#draw) draws on your own `<canvas>`, with your own UI and the tools you give it (`penTool`, `eraserTool`, `shapeTool`, `textTool`, `moveTool`, `editTool` and more), undo, saving and export. Without `width` and `height` it is an infinite canvas; with them, a sheet of that size. See [the reference](packages/path2draw/docs/reference/path2draw.md) and [the examples of each feature](https://kmk2t.github.io/path2draw/examples/#features).
@@ -49,7 +49,7 @@ These six import paths are all the code of the package. Beside them, `path2draw/
 
 - [Reference](packages/path2draw/docs/reference/README.md): every function and type, with what it does and the example pages that use it, made from the source.
 - [Examples](https://kmk2t.github.io/path2draw/examples/) ([source](demo/examples)): one use, or one feature, on each page.
-- [Install](packages/path2draw/docs/install.md): requirements, and [one file with Rollup](packages/path2draw/docs/install.md#the-drawing-app-in-one-file).
+- [Getting started](packages/path2draw/docs/getting-started.md): install it and draw. Bundling into [one file with Rollup](packages/path2draw/docs/rollup.md) takes one setting.
 - Guides: [shapes in code](packages/path2draw/docs/shapes-in-code.md), [keys, undo and redo](packages/path2draw/docs/keys-and-undo.md), [saving and restoring](packages/path2draw/docs/saving.md), [the format of a saved drawing](packages/path2draw/docs/format.md), [export and upload](packages/path2draw/docs/export.md), [errors](packages/path2draw/docs/errors.md), [phones and tablets](packages/path2draw/docs/touch-screens.md), [accessibility](packages/path2draw/docs/accessibility.md), [AI agent tools](packages/path2draw/docs/agent.md).
 - [Receiving drawings in your own code](packages/path2draw/docs/receiving-drawings.md): what a drawing can contain, and how to notice when a new version adds to it.
 - [Compared with other libraries](packages/path2draw/docs/comparison.md), and when to use something else.

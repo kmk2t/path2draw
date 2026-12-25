@@ -129,7 +129,7 @@ function readDoc(source: string): Doc {
 
 function sections(docs: Doc[]) {
   const reference = (doc: Doc) => doc.source.startsWith("reference/");
-  const isFirst = (doc: Doc) => /(^|\/)(install|README)\.md$/.test(doc.source);
+  const isFirst = (doc: Doc) => /(^|\/)(getting-started|README)\.md$/.test(doc.source);
   const by = (key: (doc: Doc) => string) => (a: Doc, b: Doc) =>
     Number(isFirst(b)) - Number(isFirst(a)) || key(a).localeCompare(key(b), "en");
   return [
