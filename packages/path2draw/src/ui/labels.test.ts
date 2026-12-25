@@ -10,8 +10,8 @@ const PLAIN_WORDS = [
   ["erasers", "Eraser", "消しゴム"],
   ["eraser", "Erase whole lines", "まるごと消す"],
   ["partEraser", "Erase where you rub", "なぞった所だけ消す"],
-  ["clear", "Erase everything", "全部消す"],
-  ["cleared", "Everything erased", "全部消しました"],
+  ["clear", "New page", "新しいページ"],
+  ["cleared", "Started a new page", "新しいページにしました"],
   ["insertImage", "Insert image", "画像を入れる"],
   ["imageFailed", "This image could not be read", "この画像は読み込めませんでした"],
   [

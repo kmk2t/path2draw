@@ -357,13 +357,8 @@ async function openDemo(browser, url, contextOptions) {
   return page;
 }
 
-async function eraseEverythingKeepingTool(page, tap) {
-  await page.locator('.p2d-app .p2d-tool-more[aria-label="Eraser"]').press("Enter");
-  await tap(page.locator('.p2d-app .p2d-tool-menu [role="menuitem"]'));
-}
-
 async function startBlank(page) {
-  await eraseEverythingKeepingTool(page, (item) => item.click());
+  await page.locator('.p2d-app button[aria-label="New page"]').click();
   await page.waitForFunction(() => document.querySelector(".p2d-app-hint")?.hidden === false);
 }
 
@@ -783,7 +778,7 @@ async function shootTop(browser, url, { viewport, touch }) {
   if (handlePixels < 10) throw new Error("The select tool shows no handle on the end of the hello");
   shots.push(["-selected", await page.screenshot()]);
   await pick("tool", "pen");
-  await eraseEverythingKeepingTool(page, tapLocator);
+  await tap(button("New page"));
   await shapes(0);
 
   await expect("the hint on the blank drawing", () => {
@@ -845,7 +840,7 @@ async function shootTop(browser, url, { viewport, touch }) {
   await expectColor("after Redo", onTheLine, red);
   if (touch) shots.push(["", await page.screenshot()]);
 
-  await eraseEverythingKeepingTool(page, tapLocator);
+  await tap(button("New page"));
   await shapes(0);
   await tap(button("Undo"));
   await shapes(5);

@@ -17,10 +17,8 @@ function parts({ root, app, canvas }: Mounted) {
   const isOpen = (group: string) => menu(group).matches(":popover-open");
   const item = (value: string) =>
     root.querySelector<HTMLButtonElement>(`.p2d-tool-menu [value="${value}"]`)!;
-  const eraseAll = () =>
-    [...root.querySelectorAll<HTMLButtonElement>('.p2d-tool-menu [role="menuitem"]')].find(
-      (button) => button.textContent === "Erase everything",
-    );
+  const newPage = () =>
+    root.querySelector<HTMLButtonElement>('.p2d-history button[aria-label="New page"]');
   const draw = () =>
     userEvent.dragAndDrop(canvas, canvas, {
       sourcePosition: { x: 200, y: 150 },
@@ -30,13 +28,33 @@ function parts({ root, app, canvas }: Mounted) {
     Object.values(
       (app.drawing.toJSON() as unknown as { shapes: Record<string, { d: string }> }).shapes,
     ).map((shape) => shape.d.replace(/[^a-z]/gi, ""));
-  return { face, more, menu, isOpen, item, eraseAll, draw, paths };
+  return { face, more, menu, isOpen, item, newPage, draw, paths };
 }
 
 function mount(options: DrawingAppOptions = {}, width = 1000, height = 640) {
   const mounted = setup(options, width, height);
   Reflect.deleteProperty(mounted.canvas, "setPointerCapture");
   return { ...mounted, ...parts(mounted) };
+}
+
+// Chromium makes the click from the touches by itself, and may answer touchEnd before it sends the click
+async function tap(element: Element) {
+  let clicked = false;
+  const onClick = () => {
+    clicked = true;
+  };
+  element.addEventListener("click", onClick, { once: true });
+  const box = element.getBoundingClientRect();
+  const point = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  await cdp().send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+  await cdp().send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await eventually(() => expect(clicked, "the tap became a click").toBe(true));
+  await frames();
+}
+
+async function touchScreen() {
+  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  later(() => void cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false }));
 }
 
 describe("a press of the mouse on a tool that has kinds", () => {
@@ -94,26 +112,6 @@ describe("a press of the mouse on a tool that has kinds", () => {
 });
 
 describe.runIf(server.browser === "chromium")("a finger on a tool that has kinds", () => {
-  // Chromium makes the click from the touches by itself, and may answer touchEnd before it sends the click
-  async function tap(element: Element) {
-    let clicked = false;
-    const onClick = () => {
-      clicked = true;
-    };
-    element.addEventListener("click", onClick, { once: true });
-    const box = element.getBoundingClientRect();
-    const point = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-    await cdp().send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
-    await cdp().send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await eventually(() => expect(clicked, "the tap became a click").toBe(true));
-    await frames();
-  }
-
-  async function touchScreen() {
-    await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-    later(() => void cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false }));
-  }
-
   it("opens the menu, closes it at a second tap, and draws at once with it open", async () => {
     await touchScreen();
     const { app, canvas, face, isOpen, paths } = mount({}, 390, 700);
@@ -139,18 +137,6 @@ describe.runIf(server.browser === "chromium")("a finger on a tool that has kinds
     await frames();
     expect(isOpen("Shapes")).toBe(false);
     expect(paths()).toEqual(["MLLLZ"]);
-  });
-
-  it("clears with a tap on the eraser and a tap on Erase everything", async () => {
-    await touchScreen();
-    const { app, canvas, face, eraseAll, part } = mount({}, 390, 700);
-    canvas.setPointerCapture = () => {};
-    drawLine(canvas);
-    await tap(face("eraser"));
-    await tap(eraseAll()!);
-    expect(app.drawing.shapes).toHaveLength(0);
-    await tap(part(".p2d-notice-undo")!);
-    expect(app.drawing.shapes).toHaveLength(1);
   });
 });
 
@@ -186,102 +172,81 @@ describe("the keyboard on the tools that have kinds", () => {
       expect(app.tool).toBe("rect");
     },
   );
-
-  it("goes round a menu past Erase everything while there is nothing to erase", async () => {
-    const { more, item } = mount({ tool: "eraser" });
-    more("Eraser").focus();
-    await userEvent.keyboard("{Enter}");
-    await eventually(() => expect(document.activeElement).toBe(item("eraser")));
-    await userEvent.keyboard("{End}");
-    expect(document.activeElement).toBe(item("partEraser"));
-    await userEvent.keyboard("{ArrowDown}");
-    expect(document.activeElement).toBe(item("eraser"));
-  });
 });
 
-describe("Erase everything", () => {
+describe("New page", () => {
   const inTheHistory = (root: Element) =>
-    root.querySelector('.p2d-history button[aria-label="Erase everything"]');
+    [...root.querySelectorAll(".p2d-history button")].map((b) => b.getAttribute("aria-label"));
 
-  it("empties the drawing in two presses, offers Undo, and one Undo brings all back", async () => {
-    const { app, canvas, face, eraseAll, part } = mount();
+  it("is right of Redo, and in no menu of the tools", () => {
+    for (const tools of [undefined, ["pen", "eraser"], ["pen", "rect"]] as const) {
+      const { root } = mount(tools ? { tools } : {});
+      expect(inTheHistory(root)).toEqual(["Undo", "Redo", "New page"]);
+      expect(root.querySelector('.p2d-tool-menu [role="menuitem"]')).toBeNull();
+      expect(root.querySelector(".p2d-tool-menu hr")).toBeNull();
+    }
+  });
+
+  it("gives one eraser no menu", () => {
+    const { more } = mount({ tools: ["pen", "eraser"] });
+    expect(more("Eraser")).toBeNull();
+  });
+
+  it.runIf(server.browser === "chromium")(
+    "empties the drawing in one tap, keeps the tool and the paper, and one Undo brings all back",
+    async () => {
+      await touchScreen();
+      const { app, root, canvas, newPage, part } = mount({}, 390, 700);
+      canvas.setPointerCapture = () => {};
+      for (let i = 0; i < 3; i++) drawLine(canvas);
+      key(root, { key: "e" });
+      const paper = [app.drawing.width, app.drawing.height];
+      await tap(newPage()!);
+      expect(app.drawing.shapes).toHaveLength(0);
+      expect(part(".p2d-notice-box")!.textContent).toBe("Started a new pageUndo");
+      expect(app.tool).toBe("eraser");
+      expect([app.drawing.width, app.drawing.height]).toEqual(paper);
+      await tap(part(".p2d-notice-undo")!);
+      expect(app.drawing.shapes).toHaveLength(3);
+    },
+  );
+
+  it("gives the focus to the app when it had it, so that the keys of Undo still work", async () => {
+    const { app, root, canvas, newPage } = mount();
     canvas.setPointerCapture = () => {};
-    for (let i = 0; i < 3; i++) drawLine(canvas);
-    await userEvent.click(face("eraser"));
-    await userEvent.click(eraseAll()!);
+    drawLine(canvas);
+    newPage()!.focus();
+    await userEvent.keyboard("{Enter}");
     expect(app.drawing.shapes).toHaveLength(0);
-    expect(part(".p2d-notice-box")!.textContent).toBe("Everything erasedUndo");
-    expect(app.tool).toBe("eraser");
-    expect(document.activeElement).toBe(part('.p2d-tool[data-tool="eraser"] input') as HTMLElement);
-    await userEvent.click(part(".p2d-notice-undo")!);
-    expect(app.drawing.shapes).toHaveLength(3);
+    expect(document.activeElement).toBe(root);
+    await userEvent.keyboard("{Control>}z{/Control}");
+    expect(app.drawing.shapes).toHaveLength(1);
   });
 
   it("is disabled while there is no shape", () => {
-    const { canvas, eraseAll, drawing } = (() => {
-      const mounted = mount();
-      return { ...mounted, drawing: mounted.app.drawing };
-    })();
-    expect(eraseAll()!.disabled).toBe(true);
+    const { app, canvas, newPage } = mount();
+    expect(newPage()!.disabled).toBe(true);
     canvas.setPointerCapture = () => {};
     drawLine(canvas);
-    expect(eraseAll()!.disabled).toBe(false);
-    drawing.undo();
-    expect(eraseAll()!.disabled).toBe(true);
+    expect(newPage()!.disabled).toBe(false);
+    app.drawing.undo();
+    expect(newPage()!.disabled).toBe(true);
   });
 
-  it("is below a line, at the bottom of the menu of two erasers", () => {
-    const { root, menu, eraseAll } = mount();
-    expect(inTheHistory(root)).toBeNull();
-    const children = [...menu("Eraser").children];
-    expect(children.map((child) => child.getAttribute("role") ?? child.localName)).toEqual([
-      "menuitemradio",
-      "menuitemradio",
-      "hr",
-      "menuitem",
-    ]);
-    expect(children.at(-1)).toBe(eraseAll());
-    expect(menu("Shapes").querySelector('[role="menuitem"]')).toBeNull();
+  it("is nowhere with `clear: false`", () => {
+    const { root, newPage } = mount({ clear: false });
+    expect(newPage()).toBeNull();
+    expect(inTheHistory(root)).toEqual(["Undo", "Redo"]);
   });
 
-  it("is in a menu of its own with one eraser, which a press opens", async () => {
-    const { root, face, menu, isOpen, eraseAll } = mount({ tools: ["pen", "eraser"] });
-    expect(inTheHistory(root)).toBeNull();
-    expect(menu("Eraser").querySelectorAll('[role="menuitemradio"]')).toHaveLength(1);
-    expect(menu("Eraser").lastElementChild).toBe(eraseAll());
-    await userEvent.click(face("eraser"));
-    await eventually(() => expect(isOpen("Eraser")).toBe(true));
-  });
-
-  it("stays right of Redo without an eraser", () => {
-    const { root, eraseAll } = mount({ tools: ["pen", "rect"] });
-    expect(eraseAll()).toBeUndefined();
-    const history = [...root.querySelectorAll(".p2d-history button")];
-    expect(history.map((button) => button.getAttribute("aria-label"))).toEqual([
-      "Undo",
-      "Redo",
-      "Erase everything",
-    ]);
-  });
-
-  it("is nowhere with `clear: false`, and one eraser then has no menu", () => {
-    const two = mount({ clear: false });
-    expect(two.eraseAll()).toBeUndefined();
-    expect(inTheHistory(two.root)).toBeNull();
-    expect(two.menu("Eraser").querySelector("hr")).toBeNull();
-    const one = mount({ clear: false, tools: ["pen", "eraser"] });
-    expect(one.more("Eraser")).toBeNull();
-  });
-
-  it("is in the menu without Undo and Redo, with no empty group on top", () => {
-    const { root, eraseAll } = mount({ undo: false });
-    expect(eraseAll()).toBeDefined();
-    expect(root.querySelector(".p2d-history")).toBeNull();
+  it("is on top alone without Undo and Redo", () => {
+    const { root } = mount({ undo: false });
+    expect(inTheHistory(root)).toEqual(["New page"]);
   });
 
   it("removes nothing when the app is destroyed while confirmClear is asking", async () => {
     let answer: (yes: boolean) => void = () => {};
-    const { app, canvas, eraseAll } = mount({
+    const { app, canvas, newPage } = mount({
       confirmClear: () =>
         new Promise<boolean>((resolve) => {
           answer = resolve;
@@ -289,7 +254,7 @@ describe("Erase everything", () => {
     });
     canvas.setPointerCapture = () => {};
     drawLine(canvas);
-    eraseAll()!.click();
+    newPage()!.click();
     const { drawing } = app;
     app.destroy();
     answer(true);

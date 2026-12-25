@@ -264,7 +264,7 @@ describe("the options of mountDrawingApp", () => {
       const { app, root, canvas, button } = setup({ undo: false });
       expect(button("Undo")).toBeNull();
       expect(button("Redo")).toBeNull();
-      expect(button("Erase everything")).not.toBeNull();
+      expect(button("New page")).not.toBeNull();
       drawLine(canvas);
       expect(key(root, { key: "z", ctrlKey: true }).defaultPrevented).toBe(false);
       expect(app.drawing.shapes).toHaveLength(1);
@@ -272,7 +272,7 @@ describe("the options of mountDrawingApp", () => {
 
     it("clear: false leaves out Clear", () => {
       const { button } = setup({ clear: false });
-      expect(button("Erase everything")).toBeNull();
+      expect(button("New page")).toBeNull();
       expect(button("Undo")).not.toBeNull();
     });
 

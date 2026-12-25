@@ -24,20 +24,16 @@ describe("the history buttons of the app", () => {
     expect(history.getAttribute("role")).toBe("group");
     expect(history.getAttribute("aria-label")).toBe("History");
     const buttons = [...history.querySelectorAll("button")];
-    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
-      "Undo",
-      "Redo",
-      "Erase everything",
-    ]);
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Undo", "Redo", "New page"]);
     expect(buttons.every((b) => b.type === "button" && b.querySelector("svg"))).toBe(true);
-    expect(disabled()).toEqual(["Undo", "Redo", "Erase everything"]);
+    expect(disabled()).toEqual(["Undo", "Redo", "New page"]);
   });
 
   it("puts the shortcut in the title: Ctrl on Windows and Linux, the Command sign on a Mac", () => {
     const { button } = setup();
     expect(button("Undo").title).toMatch(/^Undo \((Ctrl\+Z|⌘Z)\)$/);
     expect(button("Redo").title).toMatch(/^Redo \((Ctrl\+Shift\+Z|⌘⇧Z)\)$/);
-    expect(button("Erase everything").title).toBe("Erase everything");
+    expect(button("New page").title).toBe("New page");
   });
 
   it("enables the buttons that can do something, and follows Undo and Redo", async () => {
@@ -48,7 +44,7 @@ describe("the history buttons of the app", () => {
 
     await userEvent.click(button("Undo"));
     expect(drawing.shapes).toHaveLength(0);
-    expect(disabled()).toEqual(["Undo", "Erase everything"]);
+    expect(disabled()).toEqual(["Undo", "New page"]);
 
     await userEvent.click(button("Redo"));
     expect(drawing.shapes).toHaveLength(1);
@@ -60,7 +56,7 @@ describe("the history buttons of the app", () => {
     dragOn(canvas, LINE);
     dragOn(canvas, LINE.toReversed());
 
-    await userEvent.click(button("Erase everything"));
+    await userEvent.click(button("New page"));
     expect(drawing.shapes).toHaveLength(0);
 
     await userEvent.click(button("Undo"));
@@ -73,11 +69,11 @@ describe("the history buttons of the app", () => {
     const { canvas, drawing, button } = setup({ confirmClear });
     dragOn(canvas, LINE);
 
-    await userEvent.click(button("Erase everything"));
+    await userEvent.click(button("New page"));
     expect(confirmClear).toHaveBeenCalledTimes(1);
     expect(drawing.shapes).toHaveLength(1);
 
-    await userEvent.click(button("Erase everything"));
+    await userEvent.click(button("New page"));
     expect(confirmClear).toHaveBeenCalledTimes(2);
     expect(drawing.shapes).toHaveLength(0);
     await userEvent.click(button("Undo"));
@@ -87,13 +83,13 @@ describe("the history buttons of the app", () => {
   it("waits for a promise from confirmClear", async () => {
     const { canvas, drawing, button } = setup({ confirmClear: () => Promise.resolve(false) });
     dragOn(canvas, LINE);
-    await userEvent.click(button("Erase everything"));
+    await userEvent.click(button("New page"));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(drawing.shapes).toHaveLength(1);
 
     const yes = setup({ confirmClear: () => Promise.resolve(true) });
     dragOn(yes.canvas, LINE);
-    await userEvent.click(yes.button("Erase everything"));
+    await userEvent.click(yes.button("New page"));
     await eventually(() => expect(yes.drawing.shapes).toHaveLength(0));
   });
 
@@ -106,7 +102,7 @@ describe("the history buttons of the app", () => {
         }),
     });
     dragOn(canvas, LINE);
-    await userEvent.click(button("Erase everything"));
+    await userEvent.click(button("New page"));
     app.destroy();
     answer(true);
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -124,7 +120,7 @@ describe("the history buttons of the app", () => {
     const { canvas, app, history, disabled } = setup();
     dragOn(canvas, LINE);
     app.disabled = true;
-    expect(disabled()).toEqual(["Undo", "Redo", "Erase everything"]);
+    expect(disabled()).toEqual(["Undo", "Redo", "New page"]);
     expect(history.querySelector("button")?.matches(":disabled")).toBe(true);
     app.disabled = false;
     expect(disabled()).toEqual(["Redo"]);
@@ -135,7 +131,7 @@ describe("the history buttons of the app", () => {
     expect(history.getAttribute("aria-label")).toBe("操作");
     expect(button("元に戻す").title).toMatch(/^元に戻す \((Ctrl\+Z|⌘Z)\)$/);
     expect(button("やり直す")).not.toBeNull();
-    expect(button("全部消す")).not.toBeNull();
+    expect(button("新しいページ")).not.toBeNull();
   });
 
   it("has no accessibility problems that axe-core finds, light or dark, enabled or disabled", async () => {

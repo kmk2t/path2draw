@@ -3,7 +3,7 @@ import { type Editor, onSettled, stepHistory } from "./editor.ts";
 import { activeElementOf } from "./popup.ts";
 import type { Part } from "./toolbar.ts";
 
-/** How long the notice after Clear stays, in milliseconds. */
+/** How long the notice after New page stays, in milliseconds. */
 export const CLEAR_NOTICE_MS = 6000;
 
 export interface ClearNotice extends Part {
@@ -12,8 +12,8 @@ export interface ClearNotice extends Part {
 }
 
 /**
- * The notice under the paper after Clear: "Everything cleared" and an Undo button that brings the
- * shapes back (Clear is one undo step). It goes away 6 seconds after it was shown, or after the
+ * The notice under the paper after New page: "Started a new page" and an Undo button that brings
+ * the shapes back (New page is one undo step). It goes away 6 seconds after it was shown, or after the
  * focus or the pointer left it, and at once when the drawing changes (a stroke, Undo from the
  * button or the keys, Redo). When it goes away with the focus in it, the focus goes to the app, and
  * after its own Undo to the Undo button of the app. `onShownOrHidden` is called at once, for what makes way for it.

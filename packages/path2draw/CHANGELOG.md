@@ -6,6 +6,14 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: Erase everything is now New page, on top of the drawing app
+
+- `path2draw/ui`: the button is beside Redo again, always in view, so it takes one press. It is no longer the last item of the menu of the erasers, and an app with one eraser has no menu for it.
+- It is named **New page** ("新しいページ" in Japanese) and has a page with a plus as its icon. The notice after it says "Started a new page" ("新しいページにしました"). The paper keeps its size and background, and the tool and the color stay as they are.
+- The names of the options and labels are the same: `clear`, `confirmClear`, `Labels.clear` and `Labels.cleared`. If you give your own words for them, they are used as before.
+- After a press of it with the keyboard, the focus goes to the app, so that Ctrl or ⌘ + Z brings the drawing back.
+- With `animate`, the bar on top of an app narrower than 440px has less space between its buttons, so that it stays in one row from 360px. In a narrower app the buttons on the right take a second row. Every button keeps its size.
+
 ## [0.0.23] - 2026-12-25
 
 ### Drawings can contain more

@@ -1989,15 +1989,15 @@ export interface Labels {
   readonly customColor: string;
   /** The name of the slider that picks any line width. */
   readonly customLineWidth: string;
-  /** The name of the group of undo, redo and clear buttons. */
+  /** The name of the group of the Undo, Redo and New page buttons. */
   readonly history: string;
   /** The name of the undo button. */
   readonly undo: string;
   /** The name of the redo button. */
   readonly redo: string;
-  /** The name of the button that removes every shape. */
+  /** The name of New page, the button that removes every shape. */
   readonly clear: string;
-  /** What the notice under the canvas says after Clear. Its button is named by `undo`. */
+  /** What the notice under the canvas says after New page. Its button is named by `undo`. */
   readonly cleared: string;
   /** The name of the button that opens the file picker to put a picture in the drawing (and of its group). */
   readonly insertImage: string;
@@ -2610,7 +2610,7 @@ export interface DrawingAppOptions {
    * of the erasers is captioned with the name of the group ("Shapes", "Eraser"), its icon shows the
    * tool picked, and screen readers read both ("Shapes: Circle"); the eraser is captioned so also
    * when it is the only one. With only one tool of a group in `tools` it is an ordinary button,
-   * with no ▾ (but the eraser of {@link mountDrawingApp} keeps its menu for Clear, see `clear`), and
+   * with no ▾, and
    * `{ id: "partEraser", group: undefined }` gives a tool a button of its own again.
    * A tool of your own joins a slot with the `group` field of its {@link AppTool}; the ▾ button is
    * named by the group, a key of {@link Labels} (`"shapes"`, `"erasers"`, `"selection"`) or the
@@ -2699,12 +2699,11 @@ export interface DrawingAppOptions {
   /** False leaves out Undo and Redo, and their keys. The default is true. */
   undo?: boolean;
   /**
-   * False leaves out Clear, which removes every shape. The default is true. Clear is one step of
-   * Undo; see `confirmClear`.
+   * False leaves out New page, the button beside Redo that removes every shape. The default is
+   * true. It is one step of Undo; see `confirmClear`.
    *
    * @remarks
-   * Clear is the last item of the menu of the erasers, below a line, also with one eraser only.
-   * With no tool in the group `"erasers"`, it is a button beside Redo.
+   * The paper keeps its size and background, and the tool and the color stay as they are.
    */
   clear?: boolean;
   /**
@@ -2975,7 +2974,7 @@ export interface DrawingAppOptions {
    */
   shortcuts?: boolean | "window";
   /**
-   * Called with `drawing.toJSON()` after every change: a stroke that ended, Undo, Redo, Clear, and
+   * Called with `drawing.toJSON()` after every change: a stroke that ended, Undo, Redo, New page, and
    * every change in the list of shapes. Not in the middle of a stroke (also though the
    * `onChange` of `app.drawing` is called then), and not for the drawing the app starts with.
    *
@@ -2995,11 +2994,11 @@ export interface DrawingAppOptions {
    */
   onExport?: (file: ExportedFile) => void | Promise<void>;
   /**
-   * Asked before Clear (in the menu of the erasers). Return false (or a promise of false) to keep the drawing. Without it,
-   * Clear removes every shape at once, and a notice under the canvas offers Undo for 6 seconds.
+   * Asked before New page removes every shape. Return false (or a promise of false) to keep the drawing. Without it,
+   * New page removes every shape at once, and a notice under the canvas offers Undo for 6 seconds.
    *
    * @remarks
-   * The notice says "Everything erased" with an Undo button. The 6 seconds are counted again from
+   * The notice says "Started a new page" with an Undo button. The 6 seconds are counted again from
    * when the focus or the pointer leaves it. One Undo, or Ctrl + Z, brings everything back; the
    * notice goes away at once when the drawing changes, and gives the focus it had to the app, or to
    * the Undo button after its own Undo. Pass `confirmClear` only if you want a question first.
@@ -3187,7 +3186,7 @@ export interface DrawingApp {
 }
 /**
  * Adds a whole drawing app to the container, in one call: a canvas, the tools, the colors and the
- * widths, Undo, Redo and Clear, Download (SVG and PNG), the list of shapes with the details of the
+ * widths, Undo, Redo and New page, Download (SVG and PNG), the list of shapes with the details of the
  * selected one, the keys and the CSS. The options turn parts off and take the changes and the files.
  *
  * @remarks
@@ -3256,8 +3255,9 @@ export interface DrawingApp {
  *   popover with `role="menu"`, its items are `menuitemradio` with `aria-checked`, and the focus
  *   goes to the tool that is showing when it opens and back to the slot when a tool is picked (to
  *   ▾ on Escape). A press of a mouse or a finger on a slot opens its menu too; moving to a slot
- *   with the arrow keys does not. The menu of the erasers ends with Clear, a `menuitem` below a
- *   separator, disabled while there is nothing to erase.
+ *   with the arrow keys does not.
+ * - New page is a button beside Redo, disabled while there is nothing to erase. When it had the
+ *   focus, the focus goes to the app after it, so that the keys of Undo work.
  * - The button of the colors and the widths is named "Color and width" (`aria-haspopup="dialog"`,
  *   `aria-expanded`); its panel is a popover with `role="dialog"` and the same name, and the focus
  *   goes to the color that is picked when it opens. Color beside the selected shapes opens the same

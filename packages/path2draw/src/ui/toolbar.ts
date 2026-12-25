@@ -1,6 +1,5 @@
 import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
-import type { ClearCommand } from "./history.ts";
 import { labelText } from "./labels.ts";
 import { bindMenuKeys, bindPopup, hidePopup, isPopupOpen, type Popup } from "./popup.ts";
 import { setIcon } from "./svg.ts";
@@ -55,15 +54,6 @@ export function mountToolbar(
   editor: Editor,
   options: ToolbarOptions = {},
 ): Part {
-  return mountToolbarOfTheApp(container, editor, options);
-}
-
-export function mountToolbarOfTheApp(
-  container: HTMLElement,
-  editor: Editor,
-  options: ToolbarOptions = {},
-  eraseAll?: ClearCommand,
-): Part {
   const { orientation = "horizontal", showLabels = true } = options;
   const name = `p2d-tool-${++toolbars}`;
   const fieldset = el("fieldset", "p2d-root p2d-toolbar");
@@ -78,7 +68,6 @@ export function mountToolbarOfTheApp(
   const buttons = new Map<string, HTMLElement>();
   const items = new Map<string, HTMLButtonElement>();
   const slots = new Map<string, Slot>();
-  let eraseAllItem: HTMLButtonElement | undefined;
   const sizes = new Map<string, number>();
   for (const { group } of editor.tools) {
     if (group) sizes.set(group, (sizes.get(group) ?? 0) + 1);
@@ -108,13 +97,6 @@ export function mountToolbarOfTheApp(
     menu.addEventListener("click", (event) => {
       const item = event.target instanceof Element ? event.target.closest("button") : null;
       if (!item) return;
-      if (item === eraseAllItem) {
-        hidePopup(menu);
-        const radio = radios.get(slot.shownId);
-        (radio?.checked ? radio : more).focus();
-        void eraseAll?.click(item);
-        return;
-      }
       editor.setTool(item.value);
       hidePopup(menu);
       radios.get(item.value)?.focus();
@@ -167,7 +149,7 @@ export function mountToolbarOfTheApp(
     face.append(icon, caption);
 
     label.append(radio, face);
-    if (group && (size > 1 || (group === "erasers" && eraseAll))) {
+    if (group && size > 1) {
       const slot = slots.get(group) ?? makeSlot(group, tool);
       const item = document.createElement("button");
       item.type = "button";
@@ -182,19 +164,6 @@ export function mountToolbarOfTheApp(
     } else fieldset.append(label);
   }
 
-  const erasers = slots.get("erasers");
-  if (eraseAll && erasers) {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.tabIndex = -1;
-    item.setAttribute("role", "menuitem");
-    const icon = el("span", "p2d-icon");
-    setIcon(icon, eraseAll.icon);
-    item.append(icon, eraseAll.name);
-    erasers.menu.append(el("hr"), item);
-    eraseAllItem = item;
-  }
-
   fieldset.addEventListener("click", (event) => {
     const radio = event.target;
     if (radio instanceof HTMLInputElement && radio.checked) editor.setTool(radio.value);
@@ -204,7 +173,6 @@ export function mountToolbarOfTheApp(
     fieldset.disabled = editor.disabled;
     for (const [id, radio] of radios) radio.checked = id === editor.tool;
     for (const [id, item] of items) item.setAttribute("aria-checked", String(id === editor.tool));
-    if (eraseAll && eraseAllItem) eraseAllItem.disabled = editor.disabled || eraseAll.disabled();
     for (const slot of slots.values()) {
       if (slot.menu.contains(items.get(editor.tool) ?? null)) slot.shownId = editor.tool;
       for (const [id, item] of items) {
@@ -218,7 +186,6 @@ export function mountToolbarOfTheApp(
   return {
     element: fieldset,
     destroy() {
-      eraseAll?.destroy();
       stop();
       fieldset.remove();
     },
