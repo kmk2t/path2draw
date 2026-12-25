@@ -1976,8 +1976,8 @@ export interface Labels {
    */
   readonly paintCaption: string;
   /**
-   * The button under the colors and the widths, while something is selected, that goes on to the
-   * details of the selected shapes in the list of shapes.
+   * No longer shown: while shapes are selected, the button of the colors opens their settings
+   * itself. It stays so that `labels` that set it still type-check.
    */
   readonly moreStyles: string;
   /** The name of the toggle between line color and fill color in the palette. */
@@ -2695,6 +2695,11 @@ export interface DrawingAppOptions {
    * shape while there is one). The panel has a **Line / Fill** switch, the colors (with a **None**
    * swatch when Fill is active) and the widths; it stays open while you pick, and closes on Escape
    * or on a press outside, which can be the first press of the next line.
+   *
+   * While shapes are selected, the button does not open the panel: it opens **Style** in the
+   * details of the selected shapes (see `inspector`), as Color beside the shapes does. That is the
+   * one place for their colors and width. Without `layers` or `inspector` there are no details, and
+   * the panel is used for selected shapes too.
    */
   paintPopover?: boolean;
   /** False leaves out Undo and Redo, and their keys. The default is true. */
@@ -2759,41 +2764,35 @@ export interface DrawingAppOptions {
   zoom?: boolean;
   /**
    * False leaves out the details of the selected shape under the list of shapes: its line and fill
-   * colors (any CSS color), its width, its opacity, its dash, line ends, corners and fill rule, its
-   * effects, its position and size, and its path data. The default is true; without `layers` there are none.
+   * colors, its width, its opacity, its dash, line ends, corners and fill rule, its effects, its
+   * position and size, and its path data. The default is true; without `layers` there are none.
    *
    * @remarks
    * Nothing selected: the details are not shown. Each change is one step of Undo.
    *
    * Several shapes selected: a title says how many, and the details are the line color, the fill
    * color, the width, the opacity and the effects. A number the shapes do not share shows as
-   * **Mixed**. A color they do not share shows as the color of the first selected shape that has
-   * one, and Enter in its field gives that color to all of them. A change is written to every
-   * selected shape, as one step of Undo. A **None** box is disabled while checking it would leave
-   * one of the shapes with neither a line nor a fill, and is half checked while only some of the
-   * shapes have the color. The other parts (Dashes and corners, Position & size, Shape data (SVG
-   * path)) show while one shape is selected, and Motion (with `animate`) while one shape or one whole
-   * group is.
+   * **Mixed**, and no color or width is marked while they do not share it. A change is written to
+   * every selected shape it applies to, as one step of Undo. The other parts (Dashes and corners,
+   * Position & size, Shape data (SVG path)) show while one shape is selected, and Motion (with
+   * `animate`) while one shape or one whole group is.
    *
-   * - A color (line and fill alike) is a **None** box, a swatch and a text field. The field takes
-   *   any CSS color (`#e03131`, `rgb()`, `rgba()`, `hsl()`, a name), also one with an alpha, which
-   *   is kept as typed; a wrong one says "Not a color" and the shape stays as it was. Pick or type
-   *   a color while None is checked and it turns the line or the fill on again. A folded Opacity
-   *   and values part under the field is described at `customColor`.
-   * - **None** takes the line or the fill away, so a shape can be only a fill or only a line. It
-   *   puts back the color the shape had before (then the other color, then the color of the app).
-   *   The last one of the two cannot be taken away: its None box is disabled ("Line and fill
-   *   cannot both be None"). A shape added with `drawing.update([{ id, d, style: {} }])` has
-   *   neither; both boxes are checked and either can be unchecked. While there is no line, the
-   *   width is disabled.
+   * - **Style** starts with the colors, then the width, the opacity and the dashes. The colors are a
+   *   **Line / Fill** switch over round swatches: **None**, the `colors` of the app, and a picker for
+   *   any color (see `customColor` for the opacity and the values folded under it). One press writes
+   *   the color. It starts at the fill for a shape that has one, and at the line for a shape without.
+   * - **None** takes the line or the fill away, so a shape can be only a fill or only a line. The
+   *   last one of the two cannot be taken away: None is disabled ("Line and fill cannot both be
+   *   None"). A shape added with `drawing.update([{ id, d, style: {} }])` has neither, and either
+   *   can be given. While there is no line, the width is disabled.
    * - A text ({@link ShapeText}) has its color (the fill) and its opacity, then its **Size** (a
    *   number over 0) and its **Font** (Sans-serif, Serif, Monospace), and X and Y of
    *   **Position & size**; the parts of a line (the line color, the width, Dashes and corners,
-   *   Shape data) are not there, nor when a text is selected with other shapes, and None cannot
-   *   take the fill of a text away. The size is the one the text shows at: its `size` times the
+   *   Shape data) are not there, and None cannot take the fill of a text away. Selected with other
+   *   shapes, the line color and the width are those of the shapes that have a line. The size is the one the text shows at: its `size` times the
    *   scale of its `transform`. A new size or font writes the text with its box measured again, in
    *   one {@link Drawing.update}.
-   * - The line width is a number over 0. The opacity (`globalAlpha`) is a slider from 0% to 100%;
+   * - The line width is one of `lineWidths`, one press each, or any number over 0. The opacity (`globalAlpha`) is a slider from 0% to 100%;
    *   the shape gets it once, when the slider is let go. 100% is written as no `globalAlpha`.
    * - **Dashes and corners** is a closed part with the rest of {@link PathStyle}. **Line style** is
    *   a choice of Solid, Dashed (`8, 4`), Dotted (`2, 4`), Dash-dot (`10, 4, 2, 4`) and Your own,
@@ -3261,11 +3260,12 @@ export interface DrawingApp {
  *   focus, the focus goes to the app after it, so that the keys of Undo work.
  * - The button of the colors and the widths is named "Color and width" (`aria-haspopup="dialog"`,
  *   `aria-expanded`); its panel is a popover with `role="dialog"` and the same name, and the focus
- *   goes to the color that is picked when it opens. Color beside the selected shapes opens the same
- *   panel, and Escape gives the focus back to the button that opened it. Its last button, "Opacity,
- *   dashes and more", moves the focus to the details in the list of shapes (or opens the tab Style of
- *   the sheet of settings), and Escape there goes back. Inside, a radio group ("Line or fill")
- *   switches between line color and fill color. The Save button (`aria-haspopup="menu"`) opens
+ *   goes to the color that is picked when it opens. While shapes are selected, this button and
+ *   Color beside the shapes open Style in the details of the shapes instead (the tab Style of the
+ *   sheet of settings in a narrow app), with the focus on the color that is picked; Escape gives
+ *   the focus back to the button that opened it. Without the details (`layers: false` or
+ *   `inspector: false`) both buttons open the panel. In the panel and in Style, a radio group
+ *   ("Line or fill") switches between line color and fill color. The Save button (`aria-haspopup="menu"`) opens
  *   a popover with `role="menu"` of a `menuitem` for each output, and the zoom button (`aria-expanded`), named
  *   "Zoom 125%" with the zoom it shows, a popover with the zoom buttons. Escape in a panel or a menu closes only that,
  *   gives the focus back to its button, and leaves a dialog around the app open.

@@ -7,6 +7,11 @@ export interface WidthsOptions {
   custom?: boolean;
 }
 
+export interface SelectedWidths {
+  current(): number | undefined;
+  off(): boolean;
+}
+
 const WIDEST = 40;
 const text = (width: number) => String(Math.round(width * 10) / 10);
 
@@ -20,12 +25,14 @@ export function mountWidths(
   container: HTMLElement,
   editor: Editor,
   options: WidthsOptions = {},
+  selected?: SelectedWidths,
 ): Part {
   return mountRadios(container, editor, {
     kind: "widths",
     legend: editor.labels.widths,
     choices: editor.widths,
-    isCurrent: (width) => width === shownStyle(editor).width,
+    isCurrent: (width) => width === (selected ? selected.current() : shownStyle(editor).width),
+    off: selected?.off,
     pick: (width) => editor.setWidth(width),
     paint: (face, width) => face.style.setProperty("--p2d-line", String(width)),
     extra: options.custom

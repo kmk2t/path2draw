@@ -163,9 +163,8 @@ describe("the details of a selected text", () => {
     ]);
     expect(shown(labelled("Opacity"))).toBe(true);
     expect(shown(labelled("Width"))).toBe(false);
-    const groups = [...inspector.querySelectorAll('[role="group"]')].filter(shown);
-    const nameOf = (g: Element) => document.getElementById(g.getAttribute("aria-labelledby") ?? "");
-    expect(groups.map((g) => nameOf(g)?.textContent)).toEqual(["Fill"]);
+    const targets = [...inspector.querySelectorAll(".p2d-target")].filter(shown);
+    expect(targets.map((target) => target.textContent)).toEqual(["Fill"]);
     for (const section of ["style", "path"]) {
       expect(shown(inspector.querySelector(`details[data-section="${section}"]`))).toBe(false);
     }
@@ -263,15 +262,12 @@ describe("the details of a selected text", () => {
     const { app } = mounted;
     app.drawing.update([{ id: "words", style: { fillStyle: "#e03131", strokeStyle: "#000" } }]);
     app.drawing.select(["words"]);
-    const fill = [...mounted.root.querySelectorAll<HTMLElement>(".p2d-inspector-row")].find(
-      (row) => row.checkVisibility() && row.textContent?.startsWith("Fill"),
-    );
-    const none = fill?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    const none = mounted.root.querySelector<HTMLInputElement>('.p2d-inspector input[value=""]');
     expect(none?.checked).toBe(false);
     expect(none?.disabled).toBe(true);
   });
 
-  it("with other shapes, show the fill and the opacity they share, but no line color or width", () => {
+  it("with other shapes, show the colors, and the width of those that have a line", () => {
     const mounted = withText();
     const { app } = mounted;
     app.drawing.update([
@@ -280,12 +276,11 @@ describe("the details of a selected text", () => {
     app.drawing.select(["words", "frame"]);
     const { inspector, shown, labelled } = inspectorOf(mounted);
     expect(shown(labelled("Opacity"))).toBe(true);
-    expect(shown(labelled("Width"))).toBe(false);
+    expect(shown(labelled("Width"))).toBe(true);
     expect(shown(labelled("Size"))).toBe(false);
-    const nameOf = (g: Element) => document.getElementById(g.getAttribute("aria-labelledby") ?? "");
-    const groups = [...inspector.querySelectorAll('[role="group"]')].filter(shown);
-    expect(groups.map((g) => nameOf(g)?.textContent)).toEqual(["Fill"]);
-    const none = groups[0]?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    const targets = [...inspector.querySelectorAll(".p2d-target")].filter(shown);
+    expect(targets.map((target) => target.textContent)).toEqual(["Line", "Fill"]);
+    const none = inspector.querySelector<HTMLInputElement>('input[value=""]');
     expect(none?.disabled).toBe(true);
   });
 

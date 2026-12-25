@@ -51,12 +51,12 @@ describe("the page app-toolbar", () => {
       [...root.querySelectorAll<HTMLInputElement>(".p2d-toolbar input")].map((r) => r.value),
     ).toEqual(["pen", "line", "rect", "ellipse", "eraser", "move"]);
     expect(
-      [...root.querySelectorAll(".p2d-palette-swatches input[type=radio]")].map((r) =>
-        r.getAttribute("aria-label"),
-      ),
+      [
+        ...root.querySelectorAll(".p2d-palette-swatches input[type=radio]:not(.p2d-inspector *)"),
+      ].map((r) => r.getAttribute("aria-label")),
     ).toEqual(["#1f2328", "Signal red", "#1c7ed6"]);
     expect(
-      [...root.querySelectorAll(".p2d-widths input[type=radio]")].map(
+      [...root.querySelectorAll(".p2d-widths input[type=radio]:not(.p2d-inspector *)")].map(
         (r) => (r as HTMLInputElement).value,
       ),
     ).toEqual(["2", "5", "12"]);

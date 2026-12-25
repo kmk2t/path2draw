@@ -312,13 +312,11 @@ describe("the settings sheet", () => {
     expect(t.part(".p2d-selection")!.checkVisibility()).toBe(true);
   });
 
-  it("opens Style from the panel of the colors", async () => {
+  it("opens Style from the Color button of the bar", async () => {
     const t = await setup("phone");
     t.drawing.select(["box"]);
     await frames();
     t.barButton("Color").click();
-    await eventually(() => expect(t.part(".p2d-more-styles")!.checkVisibility()).toBe(true));
-    t.part(".p2d-more-styles")!.click();
     await frames();
     expect(t.tab("Style").getAttribute("aria-selected")).toBe("true");
     expect(t.part(".p2d-inspector")!.contains(document.activeElement)).toBe(true);

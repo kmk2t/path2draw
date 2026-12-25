@@ -16,15 +16,22 @@ export function setup(options: DrawingAppOptions = {}) {
   ]);
   const part = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector) as T;
   const inspector = () => part<HTMLFieldSetElement>(".p2d-inspector");
-  const rows = () => [...inspector().querySelectorAll<HTMLElement>(".p2d-inspector-row")];
-  const row = (i: number) => rows()[i] as HTMLElement;
-  const swatch = (i: number) =>
-    row(i).querySelector<HTMLInputElement>('input[type="color"]') as HTMLInputElement;
-  const text = (i: number) =>
-    row(i).querySelector<HTMLInputElement>("input:not([type])") as HTMLInputElement;
-  const noneOf = (i: number) =>
-    row(i).querySelector<HTMLInputElement>('input[type="checkbox"]') as HTMLInputElement;
-  const none = () => noneOf(1);
+  const colors = () => part<HTMLElement>(".p2d-inspector .p2d-palette");
+  const target = (name: "stroke" | "fill") =>
+    colors().querySelector<HTMLButtonElement>(
+      `.p2d-target[data-target="${name}"]`,
+    ) as HTMLButtonElement;
+  const chip = (name: string) =>
+    colors().querySelector<HTMLInputElement>(`label[title="${name}"] input`) as HTMLInputElement;
+  const none = () =>
+    colors().querySelector<HTMLInputElement>('input[value=""]') as HTMLInputElement;
+  const custom = () =>
+    colors().querySelector<HTMLInputElement>(".p2d-custom-color") as HTMLInputElement;
+  const hex = () =>
+    colors().querySelector<HTMLInputElement>(
+      '.p2d-color-more input[type="text"]',
+    ) as HTMLInputElement;
+  const picked = () => colors().querySelector<HTMLInputElement>("input[type=radio]:checked")?.value;
   const opacity = () =>
     part<HTMLInputElement>(".p2d-inspector > .p2d-inspector-row > [type=range]");
   const width = () => part<HTMLInputElement>(".p2d-inspector > .p2d-inspector-row > [type=number]");
@@ -57,10 +64,13 @@ export function setup(options: DrawingAppOptions = {}) {
     rect,
     part,
     inspector,
-    swatch,
-    text,
+    colors,
+    target,
+    chip,
     none,
-    noneOf,
+    custom,
+    hex,
+    picked,
     opacity,
     width,
     details,

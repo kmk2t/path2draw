@@ -26,7 +26,7 @@ describe("the details of the selected shape and axe-core", () => {
       ["light", undefined],
       ["dark", "ja"],
     ] as const) {
-      const { drawing, line, inspector, container, text } = setup({
+      const { drawing, line, inspector, container, hex } = setup({
         theme: name,
         ...(lang ? { lang } : {}),
       });
@@ -37,9 +37,7 @@ describe("the details of the selected shape and axe-core", () => {
         m.open = true;
       await frames();
       expect(await axeViolations(container)).toEqual([]);
-      await typeInto(text(0), "nope{Enter}");
-      const hex = inspector().querySelector<HTMLInputElement>('.p2d-color-more input[type="text"]');
-      if (hex) fire(hex, "nope", "change");
+      await typeInto(hex(), "nope{Enter}");
       expect(await axeViolations(container)).toEqual([]);
     }
   });
@@ -57,14 +55,14 @@ describe("the details of the selected shape and axe-core", () => {
         geometry,
         dashText,
         textarea,
-        text,
-        noneOf,
+        hex,
+        none,
       } = setup({ theme: name, ...(lang ? { lang } : {}) });
       theme(container, name);
       drawing.select([line]);
-      expect(noneOf(0).disabled).toBe(true);
-      fire(text(0), "", "change");
-      expect(text(0).getAttribute("aria-invalid")).toBe("true");
+      expect(none().disabled).toBe(true);
+      fire(hex(), "", "change");
+      expect(hex().getAttribute("aria-invalid")).toBe("true");
       expect(await axeViolations(container)).toEqual([]);
       for (const d of [
         "M50 400C100 300 150 500 200 400Q250 300 300 400",
@@ -83,8 +81,8 @@ describe("the details of the selected shape and axe-core", () => {
       expect(dashText().getAttribute("aria-invalid")).toBe("true");
       // set without userEvent: Firefox crashes when axe runs after userEvent typed into a field
       fire(textarea(), "M1 1L2 x", "input");
-      fire(text(0), "reddish", "change");
-      expect(text(0).getAttribute("aria-invalid")).toBe("true");
+      fire(hex(), "reddish", "change");
+      expect(hex().getAttribute("aria-invalid")).toBe("true");
       await eventually(() => expect(textarea().getAttribute("aria-invalid")).toBe("true"));
       expect(await axeViolations(container)).toEqual([]);
       app.disabled = true;
@@ -127,17 +125,17 @@ describe.runIf(server.browser === "chromium")("in forced colors (Windows high co
   const emulate = (value: "active" | "none") =>
     cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value }] });
 
-  it("keeps the slider and the disabled None box visible and tells the fields apart", async () => {
+  it("keeps the slider and the disabled None swatch visible and tells the fields apart", async () => {
     await emulate("active");
     later(() => void emulate("none"));
-    const { drawing, line, opacity, noneOf, text } = setup();
+    const { drawing, line, opacity, none, width } = setup();
     drawing.select([line]);
     const range = getComputedStyle(opacity());
     expect(opacity().checkVisibility()).toBe(true);
     expect(Number.parseFloat(range.height)).toBeGreaterThanOrEqual(32);
-    expect(noneOf(0).disabled).toBe(true);
-    expect(noneOf(0).checkVisibility()).toBe(true);
-    expect(getComputedStyle(text(0)).borderTopStyle).toBe("solid");
+    expect(none().disabled).toBe(true);
+    expect(none().closest("label")?.checkVisibility()).toBe(true);
+    expect(getComputedStyle(width()).borderTopStyle).toBe("solid");
     opacity().focus();
     expect(getComputedStyle(opacity()).outlineStyle).not.toBe("none");
   });

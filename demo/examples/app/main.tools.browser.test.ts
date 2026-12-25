@@ -344,10 +344,14 @@ describe("the ellipse tool and the rounded rectangle tool of the app", () => {
 
 describe("the colors, the widths and the tools that the app starts with", () => {
   const radios = (root: HTMLElement, group: string) => [
-    ...root.querySelectorAll<HTMLInputElement>(`.p2d-${group} input[type=radio]`),
+    ...root.querySelectorAll<HTMLInputElement>(
+      `.p2d-${group} input[type=radio]:not(.p2d-inspector *)`,
+    ),
   ];
   const radio = (root: HTMLElement, group: string, value: string) =>
-    root.querySelector<HTMLInputElement>(`.p2d-${group} input[type=radio][value="${value}"]`)!;
+    root.querySelector<HTMLInputElement>(
+      `.p2d-${group} input[type=radio][value="${value}"]:not(.p2d-inspector *)`,
+    )!;
   const RED = "#e03131";
   const BLUE = "#1c7ed6";
   const shape = (app: ReturnType<typeof setup>["app"], color: string) =>

@@ -10,6 +10,7 @@ export interface RadioGroup<T> {
   isCurrent(value: T): boolean;
   pick(value: T): void;
   paint(face: HTMLElement, value: T): void;
+  off?(): boolean;
   extra?(fieldset: HTMLFieldSetElement): () => void;
 }
 
@@ -64,7 +65,7 @@ export function mountRadios<T>(container: HTMLElement, editor: Editor, group: Ra
   const syncExtra = group.extra?.(fieldset);
 
   const sync = () => {
-    fieldset.disabled = editor.disabled;
+    fieldset.disabled = editor.disabled || !!group.off?.();
     group.choices.forEach((choice, i) => {
       (radios[i] as HTMLInputElement).checked = group.isCurrent(choice.value);
     });

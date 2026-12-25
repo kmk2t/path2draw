@@ -1,7 +1,7 @@
 import { sameColor } from "./color.ts";
 import { createColorControl, el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
-import { mountRadios, setSwatch, shownStyle } from "./radios.ts";
+import { coloredShape, mountRadios, setSwatch, shownStyle } from "./radios.ts";
 import type { Part } from "./toolbar.ts";
 
 /**
@@ -26,6 +26,14 @@ export interface Palette extends Part {
   setTarget(target: "stroke" | "fill"): void;
 }
 
+export interface SelectionPaletteMode {
+  readonly advanced: boolean;
+}
+
+export interface SelectionPalette extends Palette {
+  retargetToSelection(): void;
+}
+
 const FIRST_CUSTOM_COLOR = "#7048e8";
 let palettes = 0;
 
@@ -41,14 +49,72 @@ export function mountPalette(
   editor: Editor,
   options: PaletteOptions = {},
 ): Palette {
+  return createPalette(container, editor, options);
+}
+
+export function createPalette(
+  container: HTMLElement,
+  editor: Editor,
+  options: PaletteOptions,
+  selected?: SelectionPaletteMode,
+): SelectionPalette {
   const id = ++palettes;
   let target: "stroke" | "fill" = "stroke";
+  const colored = () => editor.drawing.selection.shapes.filter((shape) => !shape.image);
+  const lines = () => colored().filter((shape) => !shape.text);
+  const onlyTexts = () => !!selected && colored().length > 0 && lines().length === 0;
+  let aimedAt: string | undefined;
+  const currentTarget = () => {
+    if (!selected) return target;
+    const ids = editor.drawing.selection.ids.join(" ");
+    if (ids !== aimedAt) {
+      aimedAt = ids;
+      const first = coloredShape(editor);
+      target = first?.text || first?.style.fillStyle !== undefined ? "fill" : "stroke";
+    }
+    return onlyTexts() ? "fill" : target;
+  };
   const activeColor = () => {
-    const s = shownStyle(editor);
-    return target === "fill" ? s.fill : s.color;
+    const to = currentTarget();
+    if (!selected) {
+      const s = shownStyle(editor);
+      return to === "fill" ? s.fill : s.color;
+    }
+    const [first, ...rest] = colored().map((shape) =>
+      shape.text || to === "fill" ? shape.style.fillStyle : shape.style.strokeStyle,
+    );
+    return rest.every((color) => sameColor(color, first)) ? first : undefined;
+  };
+  const noColor = () => {
+    const key = currentTarget() === "fill" ? "fillStyle" : "strokeStyle";
+    if (!selected) {
+      const { color, fill } = shownStyle(editor);
+      return {
+        shown: key === "fillStyle",
+        checked: fill === undefined,
+        disabled: editor.drawing.selection.ids.length > 0 && color === undefined,
+      };
+    }
+    const other = key === "fillStyle" ? "strokeStyle" : "fillStyle";
+    const taking = key === "fillStyle" ? colored() : lines();
+    return {
+      shown: true,
+      checked: taking.every((shape) => shape.style[key] === undefined),
+      disabled:
+        lines().length === 0 ||
+        lines().some((shape) => shape.style[key] !== undefined && shape.style[other] === undefined),
+    };
+  };
+  const takeColorAway = () => {
+    if (currentTarget() === "fill") editor.setFill(null);
+    else if (!editor.disabled) {
+      editor.drawing.update(
+        lines().map((shape) => ({ id: shape.id, style: { strokeStyle: undefined } })),
+      );
+    }
   };
   const applyColor = (color: string, live = false) => {
-    if (target === "fill") editor.setFill(color, { live });
+    if (currentTarget() === "fill") editor.setFill(color, { live });
     else editor.setColor(color, { live });
   };
 
@@ -114,7 +180,7 @@ export function mountPalette(
               noneLabel.append(noneInput, noneFace);
 
               noneInput.addEventListener("click", () => {
-                editor.setFill(null);
+                takeColorAway();
                 syncExtra();
               });
               targetGroup.addEventListener("click", (event) => {
@@ -122,13 +188,14 @@ export function mountPalette(
                 const btn =
                   event.target instanceof Element ? event.target.closest(".p2d-target") : null;
                 const entry = targetButtons?.find((b) => b.btn === btn);
-                if (!entry || entry.kind === target) return;
+                if (!entry || entry.kind === currentTarget()) return;
                 target = entry.kind;
                 syncExtra();
               });
               targetGroup.addEventListener("keydown", (event) => {
                 if (
                   editor.disabled ||
+                  onlyTexts() ||
                   !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
                 ) {
                   return;
@@ -149,6 +216,7 @@ export function mountPalette(
                 labels: editor.labels,
                 mode: "compact",
                 editor,
+                advanced: selected?.advanced,
                 onInput: (color) => {
                   if (editor.drawing.selection.ids.length === 0) applyColor(color, true);
                 },
@@ -159,10 +227,12 @@ export function mountPalette(
 
             const sync = () => {
               const style = shownStyle(editor);
-              const active = target === "fill" ? style.fill : style.color;
+              const to = currentTarget();
+              const active = activeColor();
               if (targetButtons && noneLabel && noneInput) {
                 for (const { kind, btn, chip } of targetButtons) {
-                  const isCurrent = kind === target;
+                  const isCurrent = kind === to;
+                  btn.hidden = kind === "stroke" && onlyTexts();
                   btn.disabled = editor.disabled;
                   btn.tabIndex = isCurrent ? 0 : -1;
                   btn.setAttribute("aria-checked", String(isCurrent));
@@ -172,12 +242,13 @@ export function mountPalette(
                     kind === "stroke" ? style.color : style.fill,
                   );
                 }
-                if (target === "fill") {
+                const none = noColor();
+                if (none.shown) {
                   if (!noneLabel.parentElement) legend.after(noneLabel);
-                  noneInput.disabled =
-                    editor.disabled ||
-                    (editor.drawing.selection.ids.length > 0 && style.color === undefined);
-                  noneInput.checked = style.fill === undefined;
+                  noneInput.disabled = editor.disabled || none.disabled;
+                  noneInput.checked = none.checked;
+                  noneLabel.title =
+                    selected && none.disabled ? editor.labels.needStrokeOrFill : editor.labels.none;
                 } else {
                   noneLabel.remove();
                 }
@@ -212,12 +283,17 @@ export function mountPalette(
     target = next;
     syncExtra();
   };
-  if (!root) return { ...part, setTarget };
+  const retargetToSelection = () => {
+    aimedAt = undefined;
+    syncExtra();
+  };
+  if (!root) return { ...part, setTarget, retargetToSelection };
   root.append(part.element);
   container.append(root);
   return {
     element: root,
     setTarget,
+    retargetToSelection,
     destroy() {
       part.destroy();
       colorControl?.destroy();

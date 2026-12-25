@@ -40,7 +40,7 @@ import { bindImageInput, mountInsertImage } from "./insert-image.ts";
 import type { SettingsTab } from "./inspector.ts";
 import { type Layers, mountLayers } from "./layers.ts";
 import { isLowAndWide, layOut, type Slot, watchRoom } from "./layout.ts";
-import { mountMoreStyles, mountPaintButton } from "./paint.ts";
+import { mountPaintButton } from "./paint.ts";
 import { mountPalette, type Palette } from "./palette.ts";
 import { createPlayback, mountPlay } from "./playback.ts";
 import { activeElementOf, hidePopup, isPopupOpen, isShown } from "./popup.ts";
@@ -649,6 +649,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     let closeSheet = () => {};
     let openSection = (_section: "effects" | "motion", _opener: HTMLElement) => {};
     let openSettingsFromTheList = () => {};
+    let openStyle = (_opener: HTMLElement) => {};
     let keepTheSelectionBesideTheSheet = () => {};
     let layersPart: Layers | undefined;
     const mounters: Partial<Record<Slot, (box: HTMLElement) => Part>> = {
@@ -717,6 +718,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       if (part) parts.push(part);
     }
     if (paint) parts.push(paint);
+    const detailsAreThere = !!side && options.inspector !== false;
+    if (detailsAreThere) paint?.replacePanelWhileSelected((opener) => openStyle(opener));
     const duplicate = selectionDuplicator(editorDrawing, canvas);
     const keys = shortcuts === false ? null : shortcuts === "window" ? window : root;
     let sheet: "layers" | "settings" | undefined;
@@ -749,12 +752,12 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         });
         stops.push(convert.destroy);
       }
-      const detailsAreThere = side && options.inspector !== false;
       selectionBar = mountSelectionBar(stage, mountedEditor, canvas, {
         duplicate,
         uncoveredCanvas: room,
         notice: notice?.element,
         colors: paint && palette && { paint, palette },
+        openStyle: detailsAreThere ? (opener) => openStyle(opener) : undefined,
         convert,
         openEffects: detailsAreThere ? (opener) => openSection("effects", opener) : undefined,
         openMotion:
@@ -850,15 +853,14 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         settings?.focusTab();
         syncWhatTheSettingsHide();
       };
-      const openDetails = (button: HTMLElement) => {
-        if (!wide) {
-          openSettings("style", button);
-          return;
+      openStyle = (button) => {
+        if (wide) openFrom(button);
+        else {
+          cameFrom = { button, wasOpen: false };
+          setOpen(true, "style");
         }
-        openFrom(button);
-        const details = side.querySelector<HTMLElement>(".p2d-inspector");
-        if (details) details.tabIndex = -1;
-        details?.focus();
+        if (!settings?.focusColor()) settings?.focusFirstField();
+        syncWhatTheSettingsHide();
       };
       openSection = (name, button) => {
         if (!wide) {
@@ -884,9 +886,6 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
             pinnedHeader.offsetHeight;
         }
       };
-      if (paint && options.inspector !== false) {
-        parts.push(mountMoreStyles(paint, mountedEditor, openDetails));
-      }
       listen(side, "focusout", (event) => {
         const to = event instanceof FocusEvent && event.relatedTarget;
         // Safari gives the focus of a pressed button to the app around the list

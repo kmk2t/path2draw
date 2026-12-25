@@ -12,6 +12,7 @@ import { drawnPathData, reshaped, scaledByTransform, type Upright, uprightOf } f
 import type { Editor } from "./editor.ts";
 import { focusAlsoInSafari } from "./focus.ts";
 import { groupActionOf, motionTargetOf } from "./groups.ts";
+import { createPalette } from "./palette.ts";
 import {
   buildBoxPath,
   type Cmd,
@@ -27,6 +28,7 @@ import {
 import type { Playback } from "./playback.ts";
 import { createSvgIcon, type SvgChild } from "./svg.ts";
 import { canEditPoints } from "./tools.ts";
+import { mountWidths } from "./widths.ts";
 
 interface Shape {
   readonly data: ShapeData;
@@ -42,7 +44,7 @@ export type SettingsTab = (typeof SETTINGS_TABS)[number];
 interface Section {
   readonly element: HTMLElement;
   fitsKindOf?(shape: Shape): boolean;
-  fill(shape: Shape): void;
+  fill?(shape: Shape): void;
   /** Shows the values of several selected shapes. A section without it is hidden meanwhile */
   fillMany?(shapes: readonly ShapeData[]): void;
   fitsMany?(shapes: readonly ShapeData[]): boolean;
@@ -53,12 +55,9 @@ interface Section {
 interface Env {
   readonly editor: Editor;
   readonly id: string;
-  readonly colors: Map<string, { strokeStyle?: string; fillStyle?: string }>;
   readonly advancedColor: boolean;
   /** The shape while one shape alone is selected */
   shape(): Shape | null;
-  /** Every selected shape the details show */
-  shapes(): readonly ShapeData[];
   /** Writes the style to every selected shape, or the style that `style` makes for each, in one update */
   restyle(style: PathStyle | ((shape: ShapeData) => PathStyle)): void;
   /** Gives the shape new path data in the form the canvas shows it (see `reshaped`) */
@@ -71,6 +70,7 @@ export interface Inspector {
   tabs(): readonly SettingsTab[];
   showOnly(tab: SettingsTab | undefined): void;
   update(name: string): void;
+  focusColor(): boolean;
   destroy(): void;
 }
 
@@ -101,92 +101,15 @@ function textField<K extends "input" | "textarea">(tag: K, id: string) {
   return { field, ...errorLine(field, id) };
 }
 
-type ColorKey = "strokeStyle" | "fillStyle";
-
-const OTHER: Record<ColorKey, ColorKey> = { strokeStyle: "fillStyle", fillStyle: "strokeStyle" };
-
-function colorSection(env: Env, key: ColorKey): Section {
-  const { editor, id } = env;
-  const { labels } = editor;
-  const other = OTHER[key];
-  const name = el("span", "", key === "fillStyle" ? labels.fill : labels.lineColor);
-  name.id = `${id}-${key}`;
-
-  const none = el("input");
-  none.type = "checkbox";
-  const noneLabel = el("label", "p2d-inspector-none");
-  noneLabel.append(none, labels.none);
-
-  const needsFill = (shape: ShapeData) => key === "fillStyle" && !!shape.text;
-  const restore = (shape: ShapeData) =>
-    env.colors.get(shape.id)?.[key] ?? shape.style[other] ?? editor.color;
-
-  const control = createColorControl({
-    id: `${id}-${key}-color`,
-    label: key === "fillStyle" ? labels.fill : labels.lineColor,
-    labels,
-    mode: "field",
-    editor,
-    advanced: env.advancedColor,
-    onCommit: (color) => {
-      if (env.shapes().length === 0 || editor.disabled) return;
-      if (key === "fillStyle") editor.setFill(color);
-      else editor.setColor(color);
-    },
-    onClear() {
-      if (env.shapes().some((shape) => shape.style[other] === undefined || needsFill(shape))) {
-        control.setError(labels.needStrokeOrFill);
-      } else env.restyle({ [key]: undefined });
-    },
-  });
-  none.onchange = () => {
-    env.restyle((shape) => ({
-      [key]: none.checked ? undefined : (shape.style[key] ?? restore(shape)),
-    }));
-  };
-
-  const line1 = row(name, noneLabel, control.element);
-  line1.setAttribute("role", "group");
-  line1.setAttribute("aria-labelledby", name.id);
-
-  const show = (shapes: readonly ShapeData[]) => {
-    const values = shapes.map((shape) => shape.style[key]);
-    for (const shape of shapes) {
-      const value = shape.style[key];
-      if (value !== undefined) {
-        env.colors.set(shape.id, { ...env.colors.get(shape.id), [key]: value });
-      }
-    }
-    const shown = values.find((value) => value !== undefined);
-    control.sync(
-      shown,
-      restore(shapes[0] as ShapeData),
-      false,
-      undefined,
-      values.some((value) => value !== shown),
-    );
-    none.checked = shown === undefined;
-    none.indeterminate = !none.checked && values.includes(undefined);
-    const last = shapes.some(
-      (shape) =>
-        shape.style[key] !== undefined && (shape.style[other] === undefined || needsFill(shape)),
-    );
-    none.disabled = last;
-    none.title = noneLabel.title = last ? labels.needStrokeOrFill : "";
-  };
-
-  return {
-    element: line1,
-    fitsKindOf: ({ data }) => !data.image && (key === "fillStyle" || !data.text),
-    fitsMany: (shapes) =>
-      !shapes.some((shape) => shape.image) &&
-      (key === "fillStyle" || !shapes.some((shape) => shape.text)),
-    fill: (shape) => show([shape.data]),
-    fillMany: show,
-  };
-}
-
 type NumberKey = "lineWidth" | "lineDashOffset" | "miterLimit";
+
+const takesColor = ({ image }: ShapeData) => !image;
+const takesWidth = ({ image, text }: ShapeData) => !image && !text;
+
+const sharedWidth = (shapes: readonly ShapeData[]) => {
+  const [first, ...rest] = shapes.filter(takesWidth).map((shape) => shape.style.lineWidth ?? 1);
+  return rest.every((width) => width === first) ? first : undefined;
+};
 
 const NUMBERS: Record<NumberKey, { fallback: number; min: string | null }> = {
   lineWidth: { fallback: 1, min: "0" },
@@ -214,7 +137,8 @@ function numberSection(
     const fits =
       key === "lineDashOffset" ? Math.abs(value) < Infinity : value > 0 && value < Infinity;
     if (input.value.trim() !== "" && fits) {
-      env.restyle({ [key]: key !== "lineWidth" && value === fallback ? undefined : value });
+      if (key === "lineWidth") env.editor.setWidth(value);
+      else env.restyle({ [key]: value === fallback ? undefined : value });
     } else input.value = shown;
   };
   input.onchange = commit;
@@ -231,10 +155,53 @@ function numberSection(
   };
   return {
     element: row(name, input),
-    fitsKindOf: ({ data }) => !data.text && !data.image,
-    fitsMany: (shapes) => !shapes.some((shape) => shape.text || shape.image),
+    fitsKindOf: ({ data }) => takesWidth(data),
+    fitsMany: (shapes) => shapes.some(takesWidth),
     fill: ({ style }) => show([style]),
-    fillMany: (shapes) => show(shapes.map((shape) => shape.style)),
+    fillMany: (shapes) => show(shapes.filter(takesWidth).map((shape) => shape.style)),
+  };
+}
+
+function colorsSection(env: Env) {
+  const element = el("div");
+  const palette = createPalette(
+    element,
+    env.editor,
+    { custom: true, fill: true },
+    { advanced: env.advancedColor },
+  );
+  return {
+    element,
+    retargetToSelection: palette.retargetToSelection,
+    fitsKindOf: ({ data }: Shape) => takesColor(data),
+    fitsMany: (shapes: readonly ShapeData[]) => shapes.some(takesColor),
+    fillMany() {},
+    stop: palette.destroy,
+  };
+}
+
+function widthsSection(env: Env): Section {
+  const { editor } = env;
+  const element = el("div");
+  const selected = () => editor.drawing.selection.shapes;
+  const widths = mountWidths(
+    element,
+    editor,
+    {},
+    {
+      current: () => sharedWidth(selected()),
+      off: () =>
+        selected()
+          .filter(takesWidth)
+          .every((shape) => strokeOff(shape.style)),
+    },
+  );
+  return {
+    element,
+    fitsKindOf: ({ data }) => editor.widths.length > 0 && takesWidth(data),
+    fitsMany: (shapes) => editor.widths.length > 0 && shapes.some(takesWidth),
+    fillMany() {},
+    stop: widths.destroy,
   };
 }
 
@@ -447,7 +414,7 @@ function styleDetailsSection(env: Env): Section {
     element,
     fitsKindOf: ({ data }) => !data.text && !data.image,
     fill(shape) {
-      for (const section of sections) section.fill(shape);
+      for (const section of sections) section.fill?.(shape);
     },
   };
 }
@@ -1387,17 +1354,15 @@ export function makeInspector(
     hideWhatIsNotShown();
     for (const section of sections) {
       if (!fits(section)) continue;
-      if (shape) section.fill(shape);
+      if (shape) section.fill?.(shape);
       else section.fillMany?.(many);
     }
   };
   const env: Env = {
     editor,
     id,
-    colors: new Map(),
     advancedColor,
     shape: () => shape,
-    shapes: () => many,
     restyle(style) {
       if (many.length === 0 || editor.disabled) return;
       try {
@@ -1416,11 +1381,12 @@ export function makeInspector(
   const effects = effectsSection(env);
   const motion = playback && motionSection(env, playback);
   const geometry = geometrySection(env);
+  const colors = colorsSection(env);
   const sectionsOf: Record<SettingsTab, readonly Section[]> = {
     style: [
-      colorSection(env, "strokeStyle"),
-      colorSection(env, "fillStyle"),
+      colors,
       numberSection(env, "lineWidth", env.editor.labels.width, strokeOff),
+      widthsSection(env),
       opacitySection(env),
       textSection(env),
       styleDetailsSection(env),
@@ -1445,6 +1411,16 @@ export function makeInspector(
         namedByTheTab[tab]?.element.setAttribute("open", "");
       } else delete element.dataset.p2dTab;
       if (many.length > 0) hideWhatIsNotShown();
+    },
+    focusColor() {
+      if (colors.element.hidden || element.hidden) return false;
+      colors.retargetToSelection();
+      element.scrollTop = 0;
+      const radio =
+        colors.element.querySelector<HTMLInputElement>("input[type=radio]:checked:enabled") ??
+        colors.element.querySelector<HTMLInputElement>("input[type=radio]:enabled");
+      radio?.focus({ preventScroll: true });
+      return !!radio;
     },
     update(name) {
       const { shapes } = drawing.selection;
