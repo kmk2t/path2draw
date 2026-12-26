@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.27] - 2026-12-26
+
 ### Added: line up the selected shapes
 
 - `path2draw/ui`: with two or more shapes or groups selected, **Align** ("整列" in Japanese) beside them opens a small panel with eight buttons: left, center, right, top, middle and bottom, and equal gaps across and down (for three or more). The panel stays open for the next one. With nothing or one shape selected, nothing changes.
