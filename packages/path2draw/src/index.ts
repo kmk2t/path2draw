@@ -11,7 +11,7 @@
  * `draw` returns the drawing, an object with everything below: the tool and the color, the history
  * (undo, redo), the shapes (`shapes`, `getByIds`, `update`, `remove`, `duplicate`),
  * the selection (`selection`, `select`), the view (`view`, `changeCanvas`), `onChange`, and export (SVG, PNG and saved data).
- * `shapeAt` finds the shape at a point. Errors for invalid path data, a style or saved data are a
+ * `alignShapes` lines shapes up, and `shapeAt` finds the shape at a point. Errors for invalid path data, a style or saved data are a
  * `ValidationError`.
  *
  * Browsers. The tests run in current Chromium, Firefox and WebKit (through Playwright) on every
@@ -35,6 +35,7 @@
 
 import { imageShape } from "./canvas/image-shape.ts";
 import { isValidationError, ValidationError } from "./core/result.ts";
+import { alignShapes } from "./pointer/align.ts";
 import { draw } from "./pointer/attach.ts";
 import { editTool } from "./pointer/edit.ts";
 import { eraserTool } from "./pointer/eraser.ts";
@@ -61,6 +62,7 @@ export type {
   MoveToolOptions,
   PathStyle,
   PenToolOptions,
+  ShapeAlignment,
   ShapeChanges,
   ShapeData,
   ShapeDraft,
@@ -81,6 +83,7 @@ export type {
 } from "./publicInterface.ts";
 
 export {
+  alignShapes,
   draw,
   editTool,
   eraserTool,
@@ -97,6 +100,7 @@ export {
   zoomGestures,
 };
 
+alignShapes satisfies typeof Public.alignShapes;
 draw satisfies typeof Public.draw;
 editTool satisfies typeof Public.editTool;
 eraserTool satisfies typeof Public.eraserTool;

@@ -1,14 +1,15 @@
 import { placeBar } from "./bar-place.ts";
-import { mountButtons, shortcutHint } from "./buttons.ts";
+import { type ButtonSpec, mountButtons, shortcutHint } from "./buttons.ts";
 import { BESIDE_A_BAR_CSS_PX, type Edges } from "./clear-room.ts";
 import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import { focusAlsoInSafari, focusOnce } from "./focus.ts";
-import { groupActionOf, motionTargetOf } from "./groups.ts";
+import { groupActionOf, motionTargetOf, selectedPartsOf } from "./groups.ts";
 import type { PaintButton } from "./paint.ts";
 import type { Palette } from "./palette.ts";
 import { activeElementOf } from "./popup.ts";
 import { coloredShape, setSwatch } from "./radios.ts";
+import { ALIGN_ICON, mountSelectionAlign } from "./selection-align.ts";
 import { selectionOnCanvas } from "./selection-on-canvas.ts";
 import { mountSelectionSize, textsIfOnlyTextsAreSelected } from "./selection-size.ts";
 import { createSvgIcon, TRASH } from "./svg.ts";
@@ -63,6 +64,14 @@ export function mountSelectionBar(
     return fillStyle === undefined
       ? { target: "stroke", color: strokeStyle }
       : { target: "fill", color: fillStyle };
+  };
+  const alignSpec: ButtonSpec = {
+    name: labels.align,
+    icon: () => createSvgIcon(ALIGN_ICON),
+    text: labels.align,
+    disabled: () => false,
+    hidden: () => selectedPartsOf(drawing).length < 2,
+    click: () => {},
   };
   const part = mountButtons(stage, editor, {
     kind: "selection",
@@ -167,6 +176,7 @@ export function mountSelectionBar(
             },
           ]
         : []),
+      alignSpec,
       {
         ...groupFaces.group,
         currentFace: () => {
@@ -226,8 +236,12 @@ export function mountSelectionBar(
   );
   const size = sizeButton && mountSelectionSize(stage, sizeButton, editor, canvas, () => place());
 
+  const alignButton = part.buttonOf(alignSpec);
+  const align =
+    alignButton && mountSelectionAlign(stage, alignButton, editor, canvas, () => place());
+
   const wouldMoveTheOpenPanel = () =>
-    !!size?.isOpen || colorButton?.getAttribute("aria-expanded") === "true";
+    !!size?.isOpen || !!align?.isOpen || colorButton?.getAttribute("aria-expanded") === "true";
 
   const shapesOnTheCanvas = selectionOnCanvas(drawing, canvas);
   const roomForTheBar = (): Edges => {
@@ -281,7 +295,9 @@ export function mountSelectionBar(
     // Not `translate`: Firefox puts the panel of the colors where its button is without it.
     element.style.left = `${Math.round(left)}px`;
     element.style.top = `${Math.round(top)}px`;
-    size?.openTowards(shapes && top > shapes.top ? "below" : "above");
+    const awayFromTheShapes = shapes && top > shapes.top ? "below" : "above";
+    size?.openTowards(awayFromTheShapes);
+    align?.openTowards(awayFromTheShapes);
   };
 
   const pressing = new Set<number>();
@@ -344,6 +360,7 @@ export function mountSelectionBar(
       events.abort();
       stop();
       size?.destroy();
+      align?.destroy();
       part.destroy();
     },
   };

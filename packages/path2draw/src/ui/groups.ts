@@ -16,8 +16,11 @@ function committedSelection({ shapes, selection }: Drawing): ShapeData[] {
   return shapes.filter((shape) => ids.has(shape.id));
 }
 
+export const selectedPartsOf = (drawing: Drawing) =>
+  partsOf(groupsOf(drawing.shapes), committedSelection(drawing));
+
 export function groupActionOf(drawing: Drawing): "group" | "ungroup" | undefined {
-  const parts = partsOf(groupsOf(drawing.shapes), committedSelection(drawing));
+  const parts = selectedPartsOf(drawing);
   if (parts.length > 1) return "group";
   return (parts[0]?.length ?? 0) > 1 ? "ungroup" : undefined;
 }

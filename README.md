@@ -27,7 +27,7 @@ mountDrawingApp(document.querySelector("#app")!, { storageKey: "my-drawing" });
 
 Use **Insert image**, paste a picture with Ctrl/⌘+V, or drop an image file on the app. Set `insertImage: false` to turn off all three.
 
-In the app and in code, shapes can be moved, resized, rotated, duplicated and grouped ([example](https://kmk2t.github.io/path2draw/examples/groups/)), and can have a shadow or a blur; pictures can be made grayscale or sepia, or get another brightness or contrast ([example](https://kmk2t.github.io/path2draw/examples/effects/)).
+In the app and in code, shapes can be moved, resized, rotated, lined up, duplicated and grouped ([example](https://kmk2t.github.io/path2draw/examples/groups/)), and can have a shadow or a blur; pictures can be made grayscale or sepia, or get another brightness or contrast ([example](https://kmk2t.github.io/path2draw/examples/effects/)).
 
 <p align="center">
   <a href="https://kmk2t.github.io/path2draw/examples/app-inspector/"><img src="media/effects.png" width="560" alt="The drawing app with Effects open for the selected picture: switches and sliders for Shadow, Blur, Grayscale, Sepia, Brightness and Contrast. On the paper, a line is blurred, a rectangle has a shadow, and the picture is sepia with a shadow"></a>

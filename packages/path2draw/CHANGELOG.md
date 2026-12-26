@@ -6,6 +6,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: line up the selected shapes
+
+- `path2draw/ui`: with two or more shapes or groups selected, **Align** ("整列" in Japanese) beside them opens a small panel with eight buttons: left, center, right, top, middle and bottom, and equal gaps across and down (for three or more). The panel stays open for the next one. With nothing or one shape selected, nothing changes.
+- `path2draw`: `alignShapes(drawing, ids, "left")` does the same from code, as one step of Undo. The edges are those that are seen, with the width of the line in them. A group moves as one, hidden and locked shapes stay, and shapes already in place add no step. A page that does not import it does not load it.
+- `Labels` has nine new words for the buttons: `align`, `alignLeft`, `alignCenter`, `alignRight`, `alignTop`, `alignMiddle`, `alignBottom`, `spaceHorizontally` and `spaceVertically`. `labels` takes your own words for them.
+
 ### Documentation
 
 - [Questions and help](docs/faq.md#build) shows the Rollup setting that puts the drawing app into one file.

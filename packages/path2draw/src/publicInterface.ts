@@ -1522,6 +1522,63 @@ export declare function shapeAt(
   y: number,
   tolerance?: number,
 ): ShapeData | undefined;
+/**
+ * How {@link alignShapes} lines shapes up.
+ *
+ * @remarks
+ * - `"left"`, `"center"`, `"right"`: their left edges, their middles or their right edges on one
+ *   vertical line.
+ * - `"top"`, `"middle"`, `"bottom"`: their top edges, their middles or their bottom edges on one
+ *   horizontal line.
+ * - `"spaceHorizontally"`, `"spaceVertically"`: equal gaps between them, from left to right or from
+ *   top to bottom.
+ */
+export type ShapeAlignment =
+  | "left"
+  | "center"
+  | "right"
+  | "top"
+  | "middle"
+  | "bottom"
+  | "spaceHorizontally"
+  | "spaceVertically";
+/**
+ * Lines shapes up with each other, or makes the gaps between them equal, as one step of Undo.
+ *
+ * ```ts
+ * alignShapes(drawing, drawing.selection.ids, "left");
+ * ```
+ *
+ * @remarks
+ * The shapes line up in the box around all of them: `"left"` puts each at the left edge of that
+ * box, `"center"` in the middle of its width. For equal gaps, the first and the last shape stay
+ * and those between them move; shapes that do not fit between them overlap by equal amounts.
+ *
+ * What counts is what is seen: the box of a shape has its line in it, half of `lineWidth` on each
+ * side, and the box of a turned shape is the upright one around its frame, as with the frame of
+ * {@link moveTool}. {@link ShapeSelection.bounds} leaves the width of the line out.
+ *
+ * A group given whole, by its id or by its shapes, moves as one and counts as one; shapes that are
+ * only a part of a group line up with each other. Hidden and locked shapes stay and do not count,
+ * but those of a group given whole move with it. A shape that someone else is changing in a room
+ * stays, and so does its group.
+ *
+ * Only the `transform` of the shapes changes. When every shape is already in place, nothing is
+ * written: no step of Undo, and no call of {@link Drawing.onChange}. It is not a member of
+ * {@link Drawing}, so a page that does not import it does not load it.
+ *
+ * @param drawing The drawing the shapes are in.
+ * @param ids The ids of shapes and groups. An id that is not in the drawing is skipped.
+ * @param alignment Where they go.
+ * @returns The ids of the shapes that moved. It is empty when none did: they are in place, there
+ * are fewer than two shapes or groups to line up (three for equal gaps), or the drawing is destroyed
+ * @throws `TypeError` if `ids` is not an array of strings, or `alignment` is not one of the above
+ */
+export declare function alignShapes(
+  drawing: Drawing,
+  ids: readonly string[],
+  alignment: ShapeAlignment,
+): string[];
 /** What `editTool` takes. Every option has a default, so `editTool()` works. */
 export interface EditToolOptions {
   /** How far from a shape a press still selects it (drawing units). A function gets the pointer event of the press (`pointerType`, `pressure`), so it can make the range larger for touch. Default 4 */
@@ -2115,6 +2172,24 @@ export interface Labels {
   readonly group: string;
   /** The name of the button that undoes the selected group. */
   readonly ungroup: string;
+  /** The name of the button that opens the ways to line the selected shapes up, and of the panel with them. */
+  readonly align: string;
+  /** The name of the button that lines the selected shapes up at their left edges. */
+  readonly alignLeft: string;
+  /** The name of the button that puts the selected shapes in the middle, between left and right. */
+  readonly alignCenter: string;
+  /** The name of the button that lines the selected shapes up at their right edges. */
+  readonly alignRight: string;
+  /** The name of the button that lines the selected shapes up at their top edges. */
+  readonly alignTop: string;
+  /** The name of the button that puts the selected shapes in the middle, between top and bottom. */
+  readonly alignMiddle: string;
+  /** The name of the button that lines the selected shapes up at their bottom edges. */
+  readonly alignBottom: string;
+  /** The name of the button that makes the gaps between the selected shapes equal, from left to right. */
+  readonly spaceHorizontally: string;
+  /** The name of the button that makes the gaps between the selected shapes equal, from top to bottom. */
+  readonly spaceVertically: string;
   /** The name of the button on the closed row of a group in the list of shapes, which shows the shapes in it. */
   readonly expand: string;
   /** The name of the button on the open row of a group in the list of shapes, which hides the shapes in it. */
@@ -2510,7 +2585,10 @@ export interface ExportedFile {
  * Select more, which `edit` does not have, stays pressed: while it is on, a
  * press adds a shape to the selection or takes it out, as with Shift, a press on a blank place
  * keeps the selection, and a drag from there adds the shapes it touches. It goes off when nothing
- * is selected, with another tool, and when the points of a shape show. Group, with two or more
+ * is selected, with another tool, and when the points of a shape show. Align, with two or more
+ * shapes or groups selected, opens a small panel with the eight ways of {@link alignShapes}; the two
+ * for equal gaps need three. The panel stays open, so that one can follow another, until Escape or
+ * a press outside it. Group, with two or more
  * shapes or groups selected, puts them in one group ({@link Drawing.group}); with one group
  * selected, the same button is Ungroup ({@link Drawing.ungroup}). A group with only one shape that
  * can be selected counts as that shape. The hidden and locked shapes of a selected group are moved,

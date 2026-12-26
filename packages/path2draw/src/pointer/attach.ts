@@ -190,7 +190,7 @@ function checkPoint(member: string, point: unknown): { x: number; y: number } {
   return { x: checkFinite(`${member}.x`, x), y: checkFinite(`${member}.y`, y) };
 }
 
-function checkIds(member: string, ids: unknown): readonly string[] {
+export function checkIds(member: string, ids: unknown): readonly string[] {
   if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) {
     throw new TypeError(`${member}: pass an array of ids (strings)`);
   }

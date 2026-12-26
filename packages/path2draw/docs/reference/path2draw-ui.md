@@ -432,7 +432,10 @@ the layout below); the bar is out of sight while that sheet is open.
 Select more, which `edit` does not have, stays pressed: while it is on, a
 press adds a shape to the selection or takes it out, as with Shift, a press on a blank place
 keeps the selection, and a drag from there adds the shapes it touches. It goes off when nothing
-is selected, with another tool, and when the points of a shape show. Group, with two or more
+is selected, with another tool, and when the points of a shape show. Align, with two or more
+shapes or groups selected, opens a small panel with the eight ways of [`alignShapes`](path2draw.md#alignshapes); the two
+for equal gaps need three. The panel stays open, so that one can follow another, until Escape or
+a press outside it. Group, with two or more
 shapes or groups selected, puts them in one group ([`Drawing.group`](path2draw.md#drawinggroup)); with one group
 selected, the same button is Ungroup ([`Drawing.ungroup`](path2draw.md#drawingungroup)). A group with only one shape that
 can be selected counts as that shape. The hidden and locked shapes of a selected group are moved,
@@ -579,6 +582,13 @@ back to the base dictionary chosen by `lang`.
 | Member | Type | |
 | --- | --- | --- |
 | `addToSelection` | `string` | The name of the button that stays pressed while each press on the canvas adds a shape to the selected ones or takes it out. |
+| `align` | `string` | The name of the button that opens the ways to line the selected shapes up, and of the panel with them. |
+| `alignBottom` | `string` | The name of the button that lines the selected shapes up at their bottom edges. |
+| `alignCenter` | `string` | The name of the button that puts the selected shapes in the middle, between left and right. |
+| `alignLeft` | `string` | The name of the button that lines the selected shapes up at their left edges. |
+| `alignMiddle` | `string` | The name of the button that puts the selected shapes in the middle, between top and bottom. |
+| `alignRight` | `string` | The name of the button that lines the selected shapes up at their right edges. |
+| `alignTop` | `string` | The name of the button that lines the selected shapes up at their top edges. |
 | `angle` | `string` | The name of the field for how far the selected shape is turned, in degrees. |
 | `apply` | `string` | The name of the button that gives the shape the path data that was typed. |
 | `black` | `string` | The name of the default color black. |
@@ -741,6 +751,8 @@ back to the base dictionary chosen by `lang`.
 | `show` | `string` | The tooltip of the button that shows a hidden shape. |
 | `showAllPoints` | `string` | The name of the button that lists all points of a long path. `{count}` is how many there are. |
 | `smallerText` | `string` | The name of the button that makes the text smaller, while it is typed or selected. |
+| `spaceHorizontally` | `string` | The name of the button that makes the gaps between the selected shapes equal, from left to right. |
+| `spaceVertically` | `string` | The name of the button that makes the gaps between the selected shapes equal, from top to bottom. |
 | `stop` | `string` | The name of the button that plays the motions while they play: it stops them. |
 | `styleDetails` | `string` | The summary of the closed details that hold the dash, the line ends and corners, and the fill rule. |
 | `styleTab` | `string` | The tab with the colors, the width, the opacity, the text, the dashes and the corners. The other tabs are [`Labels.effects`](#labels), [`Labels.motion`](#labels) and [`Labels.positionTab`](#labels). |

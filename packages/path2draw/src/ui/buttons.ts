@@ -57,7 +57,7 @@ export function mountButtons(
   container: HTMLElement,
   editor: Editor,
   group: ButtonGroup,
-): Part & { sync(): void } {
+): Part & { sync(): void; buttonOf(spec: ButtonSpec): HTMLButtonElement | undefined } {
   const element = el("div", `p2d-root p2d-${group.kind}`);
   element.setAttribute("role", "group");
   element.setAttribute("aria-label", group.legend);
@@ -90,6 +90,7 @@ export function mountButtons(
   return {
     element,
     sync,
+    buttonOf: (spec) => buttons.find(([its]) => its === spec)?.[1],
     destroy() {
       stop();
       element.remove();

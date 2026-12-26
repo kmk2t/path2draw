@@ -6,7 +6,7 @@ The pages below list every function and type the package exports, with its signa
 
 | Import | Names | For |
 | --- | --- | --- |
-| [`path2draw`](path2draw.md) | 43 | Drawing on your own `<canvas>`, with `draw` and the tools, undo, saving and export. |
+| [`path2draw`](path2draw.md) | 45 | Drawing on your own `<canvas>`, with `draw` and the tools, undo, saving and export. |
 | [`path2draw/ui`](path2draw-ui.md) | 10 | The whole drawing app in one call, its CSS included, with `mountDrawingApp` or `openDrawingAppDialog`. |
 | [`path2draw/room`](path2draw-room.md) | 5 | A room for a drawing, with `createRoom`. |
 | [`path2draw/agent`](path2draw-agent.md) | 4 | Tools for an AI agent to read and change a drawing, with `registerDrawingTools`. |
@@ -16,9 +16,9 @@ The pages below list every function and type the package exports, with its signa
 
 ## `path2draw`
 
-Functions: [`draw`](path2draw.md#draw), [`editTool`](path2draw.md#edittool), [`eraserTool`](path2draw.md#erasertool), [`imageShape`](path2draw.md#imageshape), [`isValidationError`](path2draw.md#isvalidationerror), [`lineTool`](path2draw.md#linetool), [`moveTool`](path2draw.md#movetool), [`penTool`](path2draw.md#pentool), [`polylineTool`](path2draw.md#polylinetool), [`shapeAt`](path2draw.md#shapeat), [`shapeTool`](path2draw.md#shapetool), [`textTool`](path2draw.md#texttool), [`zoomGestures`](path2draw.md#zoomgestures)
+Functions: [`alignShapes`](path2draw.md#alignshapes), [`draw`](path2draw.md#draw), [`editTool`](path2draw.md#edittool), [`eraserTool`](path2draw.md#erasertool), [`imageShape`](path2draw.md#imageshape), [`isValidationError`](path2draw.md#isvalidationerror), [`lineTool`](path2draw.md#linetool), [`moveTool`](path2draw.md#movetool), [`penTool`](path2draw.md#pentool), [`polylineTool`](path2draw.md#polylinetool), [`shapeAt`](path2draw.md#shapeat), [`shapeTool`](path2draw.md#shapetool), [`textTool`](path2draw.md#texttool), [`zoomGestures`](path2draw.md#zoomgestures)
 
-Types: [`CanvasChange`](path2draw.md#canvaschange), [`CanvasView`](path2draw.md#canvasview), [`Drawing`](path2draw.md#drawing), [`DrawingChange`](path2draw.md#drawingchange), [`DrawingData`](path2draw.md#drawingdata), [`DrawOptions`](path2draw.md#drawoptions), [`EditToolOptions`](path2draw.md#edittooloptions), [`EraserToolOptions`](path2draw.md#erasertooloptions), [`LineToolOptions`](path2draw.md#linetooloptions), [`MoveToolOptions`](path2draw.md#movetooloptions), [`PathStyle`](path2draw.md#pathstyle), [`PenToolOptions`](path2draw.md#pentooloptions), [`ShapeChanges`](path2draw.md#shapechanges), [`ShapeData`](path2draw.md#shapedata), [`ShapeDraft`](path2draw.md#shapedraft), [`ShapeImage`](path2draw.md#shapeimage), [`ShapeMotion`](path2draw.md#shapemotion), [`ShapeProps`](path2draw.md#shapeprops), [`ShapeSelection`](path2draw.md#shapeselection), [`ShapeText`](path2draw.md#shapetext), [`ShapeToolOptions`](path2draw.md#shapetooloptions), [`ShapeUpdate`](path2draw.md#shapeupdate), [`TextToolOptions`](path2draw.md#texttooloptions), [`ToBlobOptions`](path2draw.md#tobloboptions), [`Tool`](path2draw.md#tool), [`ToSVGOptions`](path2draw.md#tosvgoptions), [`ValidationError`](path2draw.md#validationerror), [`ValidationIssue`](path2draw.md#validationissue), [`ZoomGestures`](path2draw.md#zoomgestures), [`ZoomGesturesOptions`](path2draw.md#zoomgesturesoptions)
+Types: [`CanvasChange`](path2draw.md#canvaschange), [`CanvasView`](path2draw.md#canvasview), [`Drawing`](path2draw.md#drawing), [`DrawingChange`](path2draw.md#drawingchange), [`DrawingData`](path2draw.md#drawingdata), [`DrawOptions`](path2draw.md#drawoptions), [`EditToolOptions`](path2draw.md#edittooloptions), [`EraserToolOptions`](path2draw.md#erasertooloptions), [`LineToolOptions`](path2draw.md#linetooloptions), [`MoveToolOptions`](path2draw.md#movetooloptions), [`PathStyle`](path2draw.md#pathstyle), [`PenToolOptions`](path2draw.md#pentooloptions), [`ShapeAlignment`](path2draw.md#shapealignment), [`ShapeChanges`](path2draw.md#shapechanges), [`ShapeData`](path2draw.md#shapedata), [`ShapeDraft`](path2draw.md#shapedraft), [`ShapeImage`](path2draw.md#shapeimage), [`ShapeMotion`](path2draw.md#shapemotion), [`ShapeProps`](path2draw.md#shapeprops), [`ShapeSelection`](path2draw.md#shapeselection), [`ShapeText`](path2draw.md#shapetext), [`ShapeToolOptions`](path2draw.md#shapetooloptions), [`ShapeUpdate`](path2draw.md#shapeupdate), [`TextToolOptions`](path2draw.md#texttooloptions), [`ToBlobOptions`](path2draw.md#tobloboptions), [`Tool`](path2draw.md#tool), [`ToSVGOptions`](path2draw.md#tosvgoptions), [`ValidationError`](path2draw.md#validationerror), [`ValidationIssue`](path2draw.md#validationissue), [`ZoomGestures`](path2draw.md#zoomgestures), [`ZoomGesturesOptions`](path2draw.md#zoomgesturesoptions)
 
 ## `path2draw/ui`
 
@@ -64,8 +64,8 @@ Constants: [`drawingSchema`](path2draw-schema-drawing-v2.md#drawingschema)
 | ----------------------------------------------------------- | -------- | ------ |
 | `draw`, `penTool`, `eraserTool`                             | 79 kB    | 30 kB  |
 | All seven tools                                             | 104 kB   | 40 kB  |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 300 kB   | 103 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 306 kB   | 105 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 304 kB   | 105 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 310 kB   | 107 kB |
 | **Convert to shapes** of the app, loaded when it is pressed | 57 kB    | +23 kB |
 
 <!-- /generated:size-pages -->
@@ -89,4 +89,4 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 
 <!-- /generated:size-tools -->
 
-The app of `path2draw/ui` adds <!-- generated:size-app-added -->63 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->65 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.
