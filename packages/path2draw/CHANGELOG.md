@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.28] - 2026-12-26
+
 ### Changed: drawings with many shapes stay quick
 
 - `path2draw` and `path2draw/ui`: from about a hundred lines of the pen on, the shapes that stay as they are are kept in pictures (canvases off the screen, each the size of the canvas), and a redraw paints only what changed. Drawing, moving one shape, panning and zooming in a drawing of 1000 lines, which took about 70 ms a frame in our measurements, now keep 60 frames per second. A smaller drawing is drawn as before, and the pictures take no memory. The API, the saved data and the exports do not change.
