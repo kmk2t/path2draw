@@ -46,9 +46,11 @@ export function floatOver(
   };
 
   const pressing = new Map<number, PointerEvent>();
+  // Looked for once a press, not on each move: the list of the shapes has many elements to go through
+  let clusters: readonly Element[] = [];
   const fade = () => {
     const points = [...pressing.values()];
-    for (const cluster of root.querySelectorAll(CLUSTERS)) {
+    for (const cluster of clusters) {
       const { left, top, right, bottom } = cluster.getBoundingClientRect();
       const near = points.some(
         ({ clientX: x, clientY: y }) =>
@@ -61,6 +63,7 @@ export function floatOver(
     }
   };
   const press = (event: PointerEvent) => {
+    if (!pressing.has(event.pointerId)) clusters = [...root.querySelectorAll(CLUSTERS)];
     pressing.set(event.pointerId, event);
     fade();
   };

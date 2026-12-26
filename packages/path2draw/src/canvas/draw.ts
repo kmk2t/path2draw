@@ -132,9 +132,18 @@ export function drawShapes(
   scene: Pick<Scene, "shapes">,
   options: DrawShapesOptions = {},
 ): void {
+  drawOrdered(ctx, sortedShapes(scene), options);
+}
+
+/** As `drawShapes`, for shapes ordered from bottom to top. */
+export function drawOrdered(
+  ctx: Context,
+  shapes: readonly Shape[],
+  options: DrawShapesOptions = {},
+): void {
   const { cache, view, images } = options;
   const hasPath2D = typeof globalThis.Path2D === "function";
-  for (const shape of sortedShapes(scene)) {
+  for (const shape of shapes) {
     const { fill, stroke, alpha, shadow, blur } = resolveStyle(shape.style);
     const text = shape.type === "path" && shape.text;
     const image = imageOf(shape);
