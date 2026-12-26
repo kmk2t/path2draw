@@ -62,10 +62,10 @@ Constants: [`drawingSchema`](path2draw-schema-drawing-v2.md#drawingschema)
 
 | Page                                                        | Minified | Gzip   |
 | ----------------------------------------------------------- | -------- | ------ |
-| `draw`, `penTool`, `eraserTool`                             | 79 kB    | 30 kB  |
-| All seven tools                                             | 104 kB   | 40 kB  |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 304 kB   | 105 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 310 kB   | 107 kB |
+| `draw`, `penTool`, `eraserTool`                             | 85 kB    | 32 kB  |
+| All seven tools                                             | 110 kB   | 42 kB  |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 309 kB   | 107 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 316 kB   | 109 kB |
 | **Convert to shapes** of the app, loaded when it is pressed | 57 kB    | +23 kB |
 
 <!-- /generated:size-pages -->
@@ -78,7 +78,7 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | ---------------------------------------------------- | ----------------------------------------------- | ------- |
 | `lineTool`                                           | the pen and the eraser                          | +0.3 kB |
 | `polylineTool`                                       | the pen and the eraser                          | +0.7 kB |
-| `textTool`                                           | the pen and the eraser                          | +2.6 kB |
+| `textTool`                                           | the pen and the eraser                          | +2.5 kB |
 | `imageShape`                                         | the pen and the eraser                          | +1.2 kB |
 | `zoomGestures`                                       | the pen and the eraser                          | +1.9 kB |
 | `createRoom` of `path2draw/room`                     | the pen and the eraser                          | +2.7 kB |

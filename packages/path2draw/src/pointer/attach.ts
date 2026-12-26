@@ -1,6 +1,7 @@
 import { renderToBlob } from "../canvas/blob.ts";
-import { clearScene, drawShapes } from "../canvas/draw.ts";
+import { clearScene, type drawShapes } from "../canvas/draw.ts";
 import { createImageStore } from "../canvas/images.ts";
+import { StillLayers } from "../canvas/still-layers.ts";
 import { sceneFromData, sceneToData, strokeAsPath, withPathsOnly } from "../core/data.ts";
 import { exportBox } from "../core/drawn-bounds.ts";
 import {
@@ -481,7 +482,12 @@ export function attachDrawingToStore(
   if (!ctx) throw new Error("draw: cannot get a 2d context");
 
   const cache = new ShapePaths();
-  const images = createImageStore(() => schedule());
+  const layers = new StillLayers();
+  const paintLayersAnew = (): void => {
+    layers.clear();
+    schedule();
+  };
+  const images = createImageStore(paintLayersAnew);
   let frozen: ReadonlySet<ShapeId> = new Set();
   const held = (shape: Shape): boolean => frozen.has(shape.id);
   const canTouch = (shape: Shape): boolean => touchable(shape) && !held(shape);
@@ -783,6 +789,16 @@ export function attachDrawingToStore(
     return value;
   };
 
+  /** The shapes a drag or a draft changes on each move: the scene has them as they were in `base` */
+  const isLive = (scene: Scene): ((shape: Shape) => boolean) => {
+    const base = dragBase ?? store.getScene();
+    return scene === base ? () => false : (shape) => shapeWithId(shape.id, base) !== shape;
+  };
+
+  const SHARP_AFTER_ZOOM_MS = 150;
+  let sharpTimer: ReturnType<typeof setTimeout> | undefined;
+  let zoomRests = false;
+
   const drawNow = (): void => {
     if (frame) {
       cancelAnimationFrame(frame);
@@ -827,16 +843,24 @@ export function attachDrawingToStore(
           }
         }
         // The view, and a pixel more on each side for the edge of a line
-        (drawFrame ?? drawShapes)(ctx, scene, {
-          cache,
-          images,
-          view: {
-            x: x - 1 / sx,
-            y: y - 1 / sy,
-            width: (canvas.width + 2) / sx,
-            height: (canvas.height + 2) / sy,
-          },
-        });
+        const view = {
+          x: x - 1 / sx,
+          y: y - 1 / sy,
+          width: (canvas.width + 2) / sx,
+          height: (canvas.height + 2) / sy,
+        };
+        if (drawFrame) {
+          drawFrame(ctx, scene, { cache, images, view });
+          return;
+        }
+        const scaled = layers.draw(ctx, scene, { cache, images, view }, isLive(scene), zoomRests);
+        zoomRests = false;
+        clearTimeout(sharpTimer);
+        if (!scaled) return;
+        sharpTimer = setTimeout(() => {
+          zoomRests = true;
+          schedule();
+        }, SHARP_AFTER_ZOOM_MS);
       });
       cache.prune((id) => !!shapeWithId(id, scene));
       images.use(scene);
@@ -1604,6 +1628,9 @@ export function attachDrawingToStore(
       observer.disconnect();
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
+      clearTimeout(sharpTimer);
+      layers.clear();
+      canvas.ownerDocument?.fonts?.removeEventListener("loadingdone", paintLayersAnew);
       canvas.style.touchAction = previousTouchAction;
       if (pinned) {
         canvas.style.width = pinned.width;
@@ -1697,6 +1724,8 @@ export function attachDrawingToStore(
       };
     },
   });
+  // A text painted before its font was there
+  canvas.ownerDocument?.fonts?.addEventListener("loadingdone", paintLayersAnew);
   const observer = new ResizeObserver(resize);
   // Safari throws on box: "device-pixel-content-box"
   if (
