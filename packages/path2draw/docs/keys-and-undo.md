@@ -26,6 +26,8 @@ mountDrawingApp(document.querySelector("#app")!, {
 | Arrows (10 times as far with Shift)          | Move the selected shapes; with nothing selected, scroll the view                            |
 | `+`, `-`, `0`                                | Zoom in, zoom out, reset the view                                                           |
 
+**Align**, beside two or more selected shapes, has no key of its own: Tab goes to it, Enter opens it, Tab and Enter pick a way, and Escape closes it.
+
 A key of a tool works when the app has that tool. Keys do nothing while a text field has the focus. The full rules are with [`DrawingAppOptions`](reference/path2draw-ui.md#drawingappoptions). Use `"window"` only on a page that is the app and nothing else, or the keys take over the rest of your page.
 
 ## On your own canvas

@@ -13,7 +13,7 @@ Every shape is SVG path data with an id you can keep.
 `draw` returns the drawing, an object with everything below: the tool and the color, the history
 (undo, redo), the shapes (`shapes`, `getByIds`, `update`, `remove`, `duplicate`),
 the selection (`selection`, `select`), the view (`view`, `changeCanvas`), `onChange`, and export (SVG, PNG and saved data).
-`shapeAt` finds the shape at a point. Errors for invalid path data, a style or saved data are a
+`alignShapes` lines shapes up, and `shapeAt` finds the shape at a point. Errors for invalid path data, a style or saved data are a
 `ValidationError`.
 
 Browsers. The tests run in current Chromium, Firefox and WebKit (through Playwright) on every
@@ -38,6 +38,7 @@ import { … } from "path2draw";
 
 | Functions | |
 | --- | --- |
+| [`alignShapes`](#alignshapes) | Lines shapes up with each other, or makes the gaps between them equal, as one step of Undo. |
 | [`draw`](#draw) | Makes `canvas` a drawing surface. |
 | [`editTool`](#edittool) | Selects the shape that is pressed and shows its points as handles; drag a handle to move that point, or drag the shape to move all of it. |
 | [`eraserTool`](#erasertool) | Removes every shape it touches (the whole shape, not a part of it), as one undo step when the pointer is released. |
@@ -66,6 +67,7 @@ import { … } from "path2draw";
 | [`MoveToolOptions`](#movetooloptions) | What `moveTool` takes. |
 | [`PathStyle`](#pathstyle) | How a shape is painted. |
 | [`PenToolOptions`](#pentooloptions) | What `penTool` takes. |
+| [`ShapeAlignment`](#shapealignment) | How [`alignShapes`](#alignshapes) lines shapes up. |
 | [`ShapeChanges`](#shapechanges) | Shapes by id, to carry changes between copies of a drawing. |
 | [`ShapeData`](#shapedata) | One shape, as plain JSON. |
 | [`ShapeDraft`](#shapedraft) | A shape with no `id`. |
@@ -86,6 +88,45 @@ import { … } from "path2draw";
 | [`ZoomGesturesOptions`](#zoomgesturesoptions) | What `zoomGestures` takes. |
 
 ## Functions
+
+### `alignShapes`
+
+```ts
+function alignShapes(drawing: Drawing, ids: readonly string[], alignment: ShapeAlignment): string[];
+```
+
+Lines shapes up with each other, or makes the gaps between them equal, as one step of Undo.
+```ts
+alignShapes(drawing, drawing.selection.ids, "left");
+```
+
+The shapes line up in the box around all of them: `"left"` puts each at the left edge of that
+box, `"center"` in the middle of its width. For equal gaps, the first and the last shape stay
+and those between them move; shapes that do not fit between them overlap by equal amounts.
+
+What counts is what is seen: the box of a shape has its line in it, half of `lineWidth` on each
+side, and the box of a turned shape is the upright one around its frame, as with the frame of
+[`moveTool`](#movetool). [`ShapeSelection.bounds`](#shapeselection) leaves the width of the line out.
+
+A group given whole, by its id or by its shapes, moves as one and counts as one; shapes that are
+only a part of a group line up with each other. Hidden and locked shapes stay and do not count,
+but those of a group given whole move with it. A shape that someone else is changing in a room
+stays, and so does its group.
+
+Only the `transform` of the shapes changes. When every shape is already in place, nothing is
+written: no step of Undo, and no call of [`Drawing.onChange`](#drawingonchange). It is not a member of
+[`Drawing`](#drawing), so a page that does not import it does not load it.
+
+| Parameter | |
+| --- | --- |
+| `drawing` | The drawing the shapes are in. |
+| `ids` | The ids of shapes and groups. An id that is not in the drawing is skipped. |
+| `alignment` | Where they go. |
+
+**Returns:** The ids of the shapes that moved. It is empty when none did: they are in place, there
+are fewer than two shapes or groups to line up (three for equal gaps), or the drawing is destroyed
+
+**Throws:** `TypeError` if `ids` is not an array of strings, or `alignment` is not one of the above
 
 ### `draw`
 
@@ -1798,6 +1839,21 @@ What `penTool` takes. Every option has a default, so `penTool()` works.
 | `lineWidth?` | `number` | The line width, in drawing units. With a pressure-sensitive pen, the pressure scales it. Default: `drawing.lineWidth` when a line starts |
 | `minDistance?` | `number` | Points closer than this to the previous one are skipped (drawing units). Default 0.75 |
 | `strokeStyle?` | `string` | The line color (a CSS color). Default: `drawing.color` when a line starts |
+
+### `ShapeAlignment`
+
+```ts
+type ShapeAlignment = "left" | "center" | "right" | "top" | "middle" | "bottom" | "spaceHorizontally" | "spaceVertically";
+```
+
+How [`alignShapes`](#alignshapes) lines shapes up.
+
+- `"left"`, `"center"`, `"right"`: their left edges, their middles or their right edges on one
+ vertical line.
+- `"top"`, `"middle"`, `"bottom"`: their top edges, their middles or their bottom edges on one
+ horizontal line.
+- `"spaceHorizontally"`, `"spaceVertically"`: equal gaps between them, from left to right or from
+ top to bottom.
 
 ### `ShapeChanges`
 

@@ -260,7 +260,15 @@ describe("Group and Ungroup in the bar", () => {
     t.press([150, 150]);
     expect(t.shown()).toEqual(["Color", "Points", "Effects", "Duplicate", "Delete", "Select more"]);
     t.drawing.select(["a", "b"]);
-    expect(t.shown()).toEqual(["Color", "Effects", "Group", "Duplicate", "Delete", "Select more"]);
+    expect(t.shown()).toEqual([
+      "Color",
+      "Effects",
+      "Align",
+      "Group",
+      "Duplicate",
+      "Delete",
+      "Select more",
+    ]);
     const button = t.button("Group");
     expect(button.title).toMatch(/^Group \((⌘G|Ctrl\+G)\)$/);
     button.focus();
@@ -307,30 +315,38 @@ describe("Group and Ungroup in the bar", () => {
     ["en", "a wider font", "0.12em"],
     ["en", "a much wider font", "0.5em"],
     ["ja", "a much wider font", "0.5em"],
-  ] as const)("fits in one line on a narrow phone, %s in %s", (lang, _, letterSpacing) => {
-    const t = selectApp([left, right, below], { lang });
-    const container = t.root.parentElement as HTMLElement;
-    const wider = document.createElement("style");
-    wider.textContent = `.p2d-selection button { letter-spacing: ${letterSpacing} }`;
-    container.append(wider);
-    container.style.width = "320px";
-    t.root.style.setProperty("--p2d-target", "44px");
-    const bar = t.root.querySelector<HTMLElement>(".p2d-selection") as HTMLElement;
-    const group = t.drawing.group(["a", "b"]) as string;
-    for (const ids of [["a", "c"], [group]]) {
-      t.drawing.select(ids);
-      const at = bar.getBoundingClientRect();
-      const room = container.getBoundingClientRect();
-      expect(at.left).toBeGreaterThanOrEqual(room.left);
-      expect(at.right).toBeLessThanOrEqual(room.right);
-      const boxes = [...bar.querySelectorAll("button")]
-        .filter((b) => !b.hidden)
-        .map((b) => b.getBoundingClientRect());
-      expect(boxes).toHaveLength(6);
-      expect(new Set(boxes.map((b) => b.top)).size).toBe(1);
-      for (const box of boxes) expect(box.width).toBeGreaterThanOrEqual(44);
-    }
-  });
+  ] as const)(
+    "fits on a narrow phone, in as few lines as the buttons need, %s in %s",
+    (lang, _, letterSpacing) => {
+      const t = selectApp([left, right, below], { lang });
+      const container = t.root.parentElement as HTMLElement;
+      const wider = document.createElement("style");
+      wider.textContent = `.p2d-selection button { letter-spacing: ${letterSpacing} }`;
+      container.append(wider);
+      t.root.style.setProperty("--p2d-target", "44px");
+      const bar = t.root.querySelector<HTMLElement>(".p2d-selection") as HTMLElement;
+      const group = t.drawing.group(["a", "b"]) as string;
+      for (const [width, ids, buttons, lines] of [
+        [320, [group], 6, 1],
+        [320, ["a", "c"], 7, 2],
+        [360, ["a", "c"], 7, 1],
+      ] as const) {
+        container.style.width = `${width}px`;
+        t.drawing.select([]);
+        t.drawing.select(ids);
+        const at = bar.getBoundingClientRect();
+        const room = container.getBoundingClientRect();
+        expect(at.left).toBeGreaterThanOrEqual(room.left);
+        expect(at.right).toBeLessThanOrEqual(room.right);
+        const boxes = [...bar.querySelectorAll("button")]
+          .filter((b) => !b.hidden)
+          .map((b) => b.getBoundingClientRect());
+        expect(boxes).toHaveLength(buttons);
+        expect(new Set(boxes.map((b) => b.top)).size).toBe(lines);
+        for (const box of boxes) expect(box.width).toBeGreaterThanOrEqual(44);
+      }
+    },
+  );
 
   it("names the details after the group", () => {
     const t = open([left, right, below]);

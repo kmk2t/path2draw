@@ -137,6 +137,13 @@ path2draw/ui:ExportedFile.fileName property readonly: string
 path2draw/ui:ExportedFile.format property readonly: "svg" | "png"
 path2draw/ui:Labels interface
 path2draw/ui:Labels.addToSelection property readonly: string
+path2draw/ui:Labels.align property readonly: string
+path2draw/ui:Labels.alignBottom property readonly: string
+path2draw/ui:Labels.alignCenter property readonly: string
+path2draw/ui:Labels.alignLeft property readonly: string
+path2draw/ui:Labels.alignMiddle property readonly: string
+path2draw/ui:Labels.alignRight property readonly: string
+path2draw/ui:Labels.alignTop property readonly: string
 path2draw/ui:Labels.angle property readonly: string
 path2draw/ui:Labels.apply property readonly: string
 path2draw/ui:Labels.black property readonly: string
@@ -299,6 +306,8 @@ path2draw/ui:Labels.shareFailed property readonly: string
 path2draw/ui:Labels.show property readonly: string
 path2draw/ui:Labels.showAllPoints property readonly: string
 path2draw/ui:Labels.smallerText property readonly: string
+path2draw/ui:Labels.spaceHorizontally property readonly: string
+path2draw/ui:Labels.spaceVertically property readonly: string
 path2draw/ui:Labels.stop property readonly: string
 path2draw/ui:Labels.styleDetails property readonly: string
 path2draw/ui:Labels.styleTab property readonly: string
@@ -472,6 +481,7 @@ path2draw:PenToolOptions interface
 path2draw:PenToolOptions.lineWidth property?: number
 path2draw:PenToolOptions.minDistance property?: number
 path2draw:PenToolOptions.strokeStyle property?: string
+path2draw:ShapeAlignment type: "left" | "center" | "right" | "top" | "middle" | "bottom" | "spaceHorizontally" | "spaceVertically"
 path2draw:ShapeChanges type: Readonly<Record<string, ShapeData | null>>
 path2draw:ShapeData interface
 path2draw:ShapeData.d property readonly: string
@@ -561,6 +571,11 @@ path2draw:ZoomGestures."~zoomGestures" property readonly: unique symbol
 path2draw:ZoomGesturesOptions interface
 path2draw:ZoomGesturesOptions.max property?: number
 path2draw:ZoomGesturesOptions.pinchResizesSelection property?: boolean
+path2draw:alignShapes function
+path2draw:alignShapes() returns: string[]
+path2draw:alignShapes(1) param drawing: Drawing
+path2draw:alignShapes(2) param ids: readonly string[]
+path2draw:alignShapes(3) param alignment: ShapeAlignment
 path2draw:draw function
 path2draw:draw() returns: Drawing
 path2draw:draw(1) param canvas: HTMLCanvasElement
