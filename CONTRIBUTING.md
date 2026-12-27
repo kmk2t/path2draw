@@ -160,6 +160,19 @@ A `biome.json` of a workspace extends the root one (`"extends": "//"`), so it ru
 
 Biome does not check what is in no file it reads: that a browser test has the code of its name next to it, where a picture or a page goes, and that every name of the public interface is exported by an entry. These are the rules above, kept by hand.
 
+### The look of the app
+
+The CSS of the app (`packages/path2draw/src/ui/style.css` and `dialog.css`) has three layers. The page sets the variables of the contract (`--p2d-space`, `--p2d-text`, `--p2d-radius` and the others in the `@remarks` of `DrawingAppOptions`). The top of `style.css` works the steps out from them, as `--_p2d-*`. The parts below use only the steps, so one variable changes the whole app.
+
+- Spacing (`padding`, `margin`, `gap`): `--_p2d-s2`, `-s4`, `-s8`, `-s12`, `-s16` and `-s24`, which are 0.5, 1, 2, 3, 4 and 6 times `--p2d-space`. `--_p2d-gap` is between controls. 1px beside a border and the edges of a screen (`env()`) are not steps.
+- Text: `--_p2d-t-xs` (11px, captions), `-t-s` (12px), `-t-m` (13px, controls), `-t-l` (16px, headings) and `-t-xl`. Nothing is under 11px. A field on a phone is 16px, or Safari zooms into it.
+- Corners: `--_p2d-r-xs`, `-r-s`, `--_p2d-radius` and `--_p2d-r-l`; `50%` and `999px` for circles and pills.
+- Shadows: `--_p2d-shadow-1` (a bar or a panel on the canvas), `-2` (a menu or the paper) and `-3` (a sheet or the dialog). A floating part has a 1px border of `--_p2d-line` with its shadow.
+- States: `--_p2d-hover` and `--_p2d-pressed` on a plain part, `--_p2d-tint` for what is chosen, `--_p2d-accent-hover` and `--_p2d-accent-pressed` on the accent. One thing is the main one (accent) in each view.
+- A control is `--_p2d-target` high and wide or more (32px with a mouse, 44px under a finger), and an icon `--_p2d-icon` or `--_p2d-icon-s`.
+
+`src/ui/style.steps.test.ts` fails when a part has a spacing, a text size, a corner or a shadow that is a number of its own. For a size that is none of the steps, add a step at the top of `style.css`, not a number in the part.
+
 ### The compatibility of the public API
 
 Three checks keep the public API of `path2draw` from changing by accident; CI runs all of them on every pull request.
