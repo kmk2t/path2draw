@@ -6,6 +6,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: the list of shapes no longer covers what is selected
+
+- `path2draw/ui`: on an infinite canvas 640px or wider, the list of shapes opens over the drawing. When it would cover the selected shapes, the view now scrolls until they are beside it, and scrolls back when the list closes. If you scroll or zoom while it is open, the view stays where you put it. A shape wider than the room beside the list keeps its left edge in view.
+- The bar beside the selected shapes, where it needs two rows on a narrow phone, has the same number of buttons in each (four and three), not six and one alone. The buttons stay 44px.
+
 ### Changed: one look for the parts of the drawing app
 
 - `path2draw/ui`: the icons and words of **Shapes** and **Eraser** are on the line of the other tools. They were about 2px higher.

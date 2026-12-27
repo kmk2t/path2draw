@@ -3287,7 +3287,9 @@ export interface DrawingApp {
  *   which takes the whole app; with `paintPopover: false` they are outside it too.
  * - The list of shapes starts closed. At 640px or wider it opens on the right: beside a paper, which
  *   is fitted into what is left, and over an infinite canvas. Narrower than that it opens as a sheet
- *   from the bottom.
+ *   from the bottom. Where it opens over the selected shapes of an infinite canvas, the view
+ *   scrolls until they are beside it, and back when it closes, unless the view was scrolled or
+ *   zoomed in between.
  * - Where the list opens as a sheet, the settings of the selected shapes are a sheet of their own,
  *   with the tabs **Style** (colors, width, opacity, text, dashes and corners), **Effects**,
  *   **Motion** (with `animate`) and **Position** (position, size, points and path data); a tab that

@@ -1,4 +1,5 @@
 import type { PathStyle } from "path2draw";
+import { animate } from "path2draw/animate";
 import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -219,6 +220,59 @@ describe("the bar is beside the selected shapes", () => {
     expect(overlap(bar.getBoundingClientRect(), notice()!.getBoundingClientRect())).toBe(false);
     drawing.update([{ id: "b", d: SQUARE, style: LINE }]);
     await eventually(() => expect(bar.getBoundingClientRect().top).toBe(top));
+  });
+});
+
+describe("the bar on a narrow phone", () => {
+  async function narrow(width: number) {
+    const mounted = await mount(width, 640, { animate });
+    // 44px targets, as on a phone; the browsers of the tests have a mouse
+    mounted.root.style.setProperty("--p2d-target", "44px");
+    const rows = () => {
+      const inARow = new Map<number, number>();
+      for (const button of mounted.bar.querySelectorAll<HTMLElement>(":scope > button")) {
+        if (!button.checkVisibility()) continue;
+        const box = button.getBoundingClientRect();
+        expect(Math.min(box.width, box.height), button.ariaLabel ?? "").toBeGreaterThan(43.9);
+        const top = Math.round(box.top);
+        inARow.set(top, (inARow.get(top) ?? 0) + 1);
+      }
+      return [...inARow.values()];
+    };
+    return { ...mounted, rows };
+  }
+
+  it("gives the two rows of seven buttons four and three, not six and one", async () => {
+    const t = await narrow(320);
+    t.drawing.update([{ id: "line", d: SQUARE, style: LINE }]);
+    t.drawing.select(["line"]);
+    await frames();
+    expect(t.rows()).toEqual([4, 3]);
+    expectClearBar(t);
+  });
+
+  it("gives the two rows of the eight buttons of a text four each", async () => {
+    const t = await narrow(320);
+    t.drawing.update([
+      {
+        id: "words",
+        d: "M0 0H80V40H0Z",
+        text: { value: "Hello", size: 32, family: "sans-serif" },
+        style: { fillStyle: "#1f2328" },
+      },
+    ]);
+    t.drawing.select(["words"]);
+    await frames();
+    expect(t.rows()).toEqual([4, 4]);
+    expectClearBar(t);
+  });
+
+  it("keeps one row where the buttons fit in it", async () => {
+    const t = await narrow(360);
+    t.drawing.update([{ id: "line", d: SQUARE, style: LINE }]);
+    t.drawing.select(["line"]);
+    await frames();
+    expect(t.rows()).toEqual([7]);
   });
 });
 

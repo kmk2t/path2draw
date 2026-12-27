@@ -120,6 +120,48 @@ describe("the tools float over an infinite canvas", () => {
     }
   });
 
+  describe("the list of shapes opens over the selected shape", () => {
+    async function underTheList(scrollToTheLeft: number) {
+      const mounted = await mount(1280, 800, { tool: "select" });
+      const { app, side, toggle } = mounted;
+      const id = addShape(app.drawing, SQUARE, STYLE);
+      app.drawing.changeCanvas({ scrollBy: { x: -scrollToTheLeft, y: 0 } });
+      app.drawing.select([id]);
+      await frames();
+      const before = drawnBox(mounted);
+      const press = async () => {
+        toggle().click();
+        await frames();
+      };
+      await press();
+      return { ...mounted, before, press, list: () => side().getBoundingClientRect() };
+    }
+
+    it("scrolls the shape to the left of the list, and back when the list closes", async () => {
+      const t = await underTheList(800);
+      expect(t.before.right).toBeGreaterThan(t.list().left);
+      expect(drawnBox(t).right).toBeLessThanOrEqual(t.list().left);
+      expect(drawnBox(t).top).toBeCloseTo(t.before.top, 1);
+      await t.press();
+      expect(drawnBox(t).left).toBeCloseTo(t.before.left, 1);
+    });
+
+    it("leaves a view that was moved while the list was open", async () => {
+      const t = await underTheList(800);
+      t.app.drawing.changeCanvas({ scrollBy: { x: 0, y: 40 } });
+      const moved = drawnBox(t);
+      await t.press();
+      expect(drawnBox(t).left).toBeCloseTo(moved.left, 1);
+      expect(drawnBox(t).top).toBeCloseTo(moved.top, 1);
+    });
+
+    it("leaves a shape that is clear of the list where it is", async () => {
+      const t = await underTheList(0);
+      expect(t.before.right).toBeLessThan(t.list().left);
+      expect(drawnBox(t).left).toBeCloseTo(t.before.left, 1);
+    });
+  });
+
   it("follows a turned phone until the view is moved, and then leaves the view alone", async () => {
     const mounted = await mount(390, 780);
     const { app, container } = mounted;
