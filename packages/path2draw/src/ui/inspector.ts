@@ -677,10 +677,8 @@ function effectsSection(env: Env): Section {
     "p2d-inspector-pair",
     offsets.map(({ cell }) => cell),
   );
-  shadow.append(
-    row(name, onLabel, color.element),
-    rowOf("p2d-inspector-nested", [softness.element, pair]),
-  );
+  const settingsOfTheShadow = rowOf("p2d-inspector-nested", [softness.element, pair]);
+  shadow.append(row(name, onLabel, color.element), settingsOfTheShadow);
 
   const blur = lengthSlider("blur", env.restyle);
 
@@ -743,6 +741,9 @@ function effectsSection(env: Env): Section {
       undefined,
       colors.some((value) => value !== shown),
     );
+    // Without a shadow there is nothing to set: only the box that gives the shape one is shown
+    color.element.hidden = off;
+    settingsOfTheShadow.hidden = off;
     softness.show(styles.map((style) => style.shadowBlur ?? 0));
     softness.input.disabled = off;
     for (const { key, input, show: showOffset } of offsets) {

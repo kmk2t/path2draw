@@ -6,6 +6,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: the list of shapes and the effects are easier to read
+
+- `path2draw/ui`: the little picture of a row in the list of shapes is now filled by its shape. It showed the shape at the scale of the page, so a small shape was a dot and a text could not be read.
+- **Effects**: the color, the blur and the offset of the shadow are shown only while the shadow is on. Off, they were an empty field and three greyed-out ones.
+- On a wide screen, **Shape data (SVG path)** is set in under **Position & size**, in the quiet color while it is closed. It stood beside **Effects** and **Motion** as if it were as common. It still opens with one press.
+
 ### Changed: small things of the drawing app that were uneven
 
 - `path2draw/ui`: each line of the Save menu has an icon, as the lines of the menus of the tools have.

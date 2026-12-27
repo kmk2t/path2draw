@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { drawLine, fire, frames, setup } from "../../testing/app-main-mount.ts";
+import { openLayers } from "../../testing/ui.ts";
 
 const SIZES = { wide: [1000, 640], phone: [390, 700] } as const;
 
@@ -146,5 +147,48 @@ describe("small things that tell what the app can do", () => {
     expect(root.querySelector(".p2d-app-canvas + textarea")).toBeNull();
     expect(app.drawing.shapes).toHaveLength(0);
     expect(getComputedStyle(hint).visibility).toBe("visible");
+  });
+});
+
+describe("the list of shapes and the panel of the styles", () => {
+  it("the little picture of a row is filled by its shape, however small on the page", async () => {
+    const { root, app } = setup({}, 1000, 640);
+    app.drawing.update([
+      { id: "tiny", z: "V", d: "M100 100h6v6h-6Z", style: { fillStyle: "#e03131" } },
+    ]);
+    openLayers(root);
+    await frames();
+    const inked = [...root.querySelectorAll<HTMLCanvasElement>("canvas.p2d-layer-thumb")].map(
+      (thumb) => {
+        const { data } = thumb
+          .getContext("2d", { willReadFrequently: true })!
+          .getImageData(0, 0, thumb.width, thumb.height);
+        let colored = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const [r = 0, g = 0, b = 0] = [data[i], data[i + 1], data[i + 2]];
+          if (Math.max(r, g, b) - Math.min(r, g, b) > 60) colored++;
+        }
+        return colored / (thumb.width * thumb.height);
+      },
+    );
+    // the square is about four fifths of the side of its picture
+    expect(inked).toHaveLength(1);
+    expect(inked[0]).toBeGreaterThan(0.4);
+  });
+
+  it("on a wide screen, the path data is set in under Position & size, and stays one press away", async () => {
+    const { root, canvas, app } = setup({}, 1000, 640);
+    drawLine(canvas);
+    app.drawing.select([app.drawing.shapes[0]!.id]);
+    openLayers(root);
+    await frames();
+    const part = (name: string) =>
+      root.querySelector<HTMLElement>(`.p2d-inspector details[data-section="${name}"]`)!;
+    expect(part("geometry").nextElementSibling).toBe(part("path"));
+    expect(part("path").checkVisibility()).toBe(true);
+    const left = (name: string) =>
+      part(name).querySelector("summary")!.getBoundingClientRect().left;
+    expect(left("path")).toBeGreaterThan(left("geometry") + 4);
+    expect(left("effects")).toBe(left("geometry"));
   });
 });
