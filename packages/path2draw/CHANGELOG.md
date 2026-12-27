@@ -11,6 +11,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/ui`: on a wide screen, the size of a tool button now follows `--p2d-icon` and `--p2d-space`, and the width of the panel of the styles follows `--p2d-text` and `--p2d-space`. Without the variables they are as before (68 × 48px and 290px).
 - A new example page, [Your own look](https://kmk2t.github.io/path2draw/examples/app-theme/): four looks to start from, a slider for each variable, and the CSS to copy.
 
+## [0.0.29] - 2026-12-27
+
 ### Fixed: the tools of an agent in the next form of WebMCP
 
 - `path2draw/agent`: on `window.toolManager`, `registerDrawingTools` now registers each tool in the form the draft of December 2026 takes: the description, the schemas and the hints inside `naturalLanguageProperties`, with the signal in the tool as well as in the options. Before, it gave the form of `document.modelContext`, with which a browser that has `window.toolManager` registers a tool that no agent of the browser sees, while `registered` said `"toolManager"`. On `document.modelContext` (Chrome 159) nothing changes.
