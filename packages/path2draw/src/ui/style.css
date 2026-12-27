@@ -1287,6 +1287,10 @@
     border-inline-start: 2px solid var(--_p2d-border);
   }
 
+  .p2d-inspector-group [hidden] {
+    display: none;
+  }
+
   .p2d-inspector-pair:has(.p2d-lock) {
     grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   }
@@ -1561,6 +1565,23 @@
     > details:is([data-section="effects"], [data-section="motion"], [data-section="geometry"])
     > summary {
     display: none;
+  }
+
+  /* Without tabs (a wide screen), the path data is a part of Position & size, as it is under the
+     tab of a phone: set in under it, and in the quiet color. Few people edit it. */
+  .p2d-inspector:not([data-p2d-tab])
+    > details[data-section="geometry"]
+    + details[data-section="path"] {
+    margin-inline-start: var(--_p2d-s2);
+    padding-inline-start: var(--_p2d-s8);
+    border-inline-start: 2px solid var(--_p2d-border);
+  }
+
+  .p2d-inspector:not([data-p2d-tab])
+    > details[data-section="geometry"]
+    + details[data-section="path"]:not([open])
+    > summary {
+    color: var(--_p2d-muted);
   }
   .p2d-inspector-actions {
     display: flex;

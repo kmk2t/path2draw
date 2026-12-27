@@ -77,9 +77,12 @@ describe("the effects of the selected shape", () => {
     expect(on().checked).toBe(false);
     const fields = [color(), field("shadowBlur"), field("shadowOffsetX"), field("shadowOffsetY")];
     expect(fields.map((input) => input.disabled)).toEqual([true, true, true, true]);
+    // what a shadow that is not there cannot have is not shown at all
+    expect(fields.map((input) => input.checkVisibility())).toEqual([false, false, false, false]);
     on().click();
     expect(styleOf(rect)).toEqual({ ...before, ...NEW_SHADOW });
     expect(fields.map((input) => input.disabled)).toEqual([false, false, false, false]);
+    expect(fields.map((input) => input.checkVisibility())).toEqual([true, true, true, true]);
     expect(fields.map((input) => input.value)).toEqual(["#00000066", "8", "4", "4"]);
     on().click();
     expect(styleOf(rect)).toEqual(before);

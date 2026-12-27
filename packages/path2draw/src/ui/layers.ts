@@ -7,7 +7,7 @@ import {
   pathsOf,
 } from "../pointer/internals.ts";
 import { el } from "./color-control.ts";
-import { type Box, drawnBox } from "./drawn.ts";
+import { type Box, drawnBox, inkBox } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
 import { isInfinite } from "./infinite.ts";
 import { makeInspector } from "./inspector.ts";
@@ -194,6 +194,24 @@ function partShownBy(drawing: Drawing): Box {
   return isInfinite(drawing)
     ? drawnBox(drawing.shapes)
     : { x: 0, y: 0, width: drawing.width, height: drawing.height };
+}
+
+/**
+ * What the little picture of a row shows: its shapes with a little room around them, so that a
+ * small shape or a text is not a dot at the scale of the page. Nothing for shapes with no ink.
+ */
+function roomAround(shapes: readonly ShapeData[]): Box | null {
+  const ROOM = 0.12;
+  const ink = inkBox(shapes);
+  const side = ink ? Math.max(ink.width, ink.height) : 0;
+  if (!ink || !(side > 0)) return null;
+  const size = side * (1 + 2 * ROOM);
+  return {
+    x: ink.x + (ink.width - size) / 2,
+    y: ink.y + (ink.height - size) / 2,
+    width: size,
+    height: size,
+  };
 }
 
 function paint(
@@ -519,7 +537,7 @@ export function mountLayers(
       const key = shapes.map((shape) => keyOf(shape, part)).join("\n");
       if (key !== row.painted) {
         row.painted = key;
-        paint(row.thumb, shapes, part, pictureOf);
+        paint(row.thumb, shapes, roomAround(shapes) ?? part, pictureOf);
       }
     }
   };
