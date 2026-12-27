@@ -155,7 +155,9 @@ export function mountConvert(
     method = picked;
     for (const radio of radios) radio.checked = radio.value === picked;
     if (!isColorCountPicked) colors.set(FIRST_COLORS[picked]);
-    for (const { row } of [colors, found, detail]) row.hidden = picked === "cutout";
+    for (const { row } of [colors, detail]) row.hidden = picked === "cutout";
+    // the colors that were found: a row with nothing in it until the first ones are there
+    found.row.hidden = picked === "cutout" || found.list.children.length === 0;
   };
   const status = el("p", "p2d-convert-status");
   status.setAttribute("role", "status");
