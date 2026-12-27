@@ -139,6 +139,52 @@
     white-space: nowrap;
   }
 
+  .p2d-dialog-ask {
+    position: absolute;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    padding: var(--_p2d-s16);
+    background: rgb(0 0 0 / 40%);
+    inset: 0;
+  }
+
+  .p2d-dialog-ask-box {
+    display: grid;
+    gap: var(--_p2d-s16);
+    max-width: min(100%, 22rem);
+    padding: var(--_p2d-s16);
+    border: 1px solid var(--_p2d-line);
+    border-radius: var(--_p2d-r-l);
+    background: var(--_p2d-surface);
+    box-shadow: var(--_p2d-shadow-3);
+  }
+
+  .p2d-dialog-ask-text {
+    margin: 0;
+    font-size: var(--_p2d-t-l);
+    font-weight: var(--_p2d-weight);
+  }
+
+  .p2d-dialog-ask-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: var(--_p2d-s8);
+  }
+
+  .p2d-dialog-ask-buttons .p2d-button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: var(--_p2d-s8) var(--_p2d-s12);
+    font-size: var(--_p2d-t-l);
+  }
+
+  .p2d-dialog-ask-buttons .p2d-dialog-discard {
+    border-color: var(--_p2d-danger);
+    color: var(--_p2d-danger);
+  }
+
   .p2d-dialog-body {
     display: grid;
     flex: 1;

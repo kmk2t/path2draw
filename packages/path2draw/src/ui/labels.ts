@@ -198,6 +198,9 @@ export const en: Labels = {
   invalidPath: "At character {at}: {reason}",
   done: "Done",
   cancel: "Cancel",
+  discardQuestion: "Discard this drawing?",
+  keepDrawing: "Keep drawing",
+  discard: "Discard",
 };
 
 /**
@@ -397,6 +400,9 @@ export const ja: Labels = {
   invalidPath: "{at} 文字目: {reason}",
   done: "完了",
   cancel: "キャンセル",
+  discardQuestion: "この絵を破棄しますか？",
+  keepDrawing: "描き続ける",
+  discard: "破棄する",
 };
 
 export function resolveLabels(

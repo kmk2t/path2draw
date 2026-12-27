@@ -64,8 +64,8 @@ Constants: [`drawingSchema`](path2draw-schema-drawing-v2.md#drawingschema)
 | ----------------------------------------------------------- | -------- | ------ |
 | `draw`, `penTool`, `eraserTool`                             | 85 kB    | 32 kB  |
 | All seven tools                                             | 110 kB   | 42 kB  |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 315 kB   | 107 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 321 kB   | 109 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 315 kB   | 108 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 323 kB   | 110 kB |
 | **Convert to shapes** of the app, loaded when it is pressed | 57 kB    | +23 kB |
 
 <!-- /generated:size-pages -->
@@ -89,4 +89,4 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 
 <!-- /generated:size-tools -->
 
-The app of `path2draw/ui` adds <!-- generated:size-app-added -->65 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->66 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.

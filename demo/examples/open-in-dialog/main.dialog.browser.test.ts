@@ -6,6 +6,7 @@ import { drawingWith, lineShape, saveInAnotherTab } from "../../testing/another-
 import { drawLine } from "../../testing/app-pages.ts";
 import { type Encoded, stubEncoder } from "../../testing/encoder.ts";
 import {
+  discardWhenAsked,
   isClosed,
   open,
   pageButton,
@@ -122,7 +123,8 @@ describe("openDrawingAppDialog", () => {
 
   describe("resolves with null", () => {
     it("on Cancel", async () => {
-      const { result, canvas, cancel } = await open();
+      const { result, dialog, canvas, cancel } = await open();
+      discardWhenAsked(dialog);
       drawLine(canvas);
       cancel.click();
       expect(await result).toBeNull();
@@ -162,6 +164,7 @@ describe("openDrawingAppDialog", () => {
 
   it("clears the selection on Escape first, and closes on the next Escape", async () => {
     const { result, dialog, canvas } = await open();
+    discardWhenAsked(dialog);
     drawLine(canvas);
     openLayers(dialog);
     await userEvent.click(dialog.querySelector(".p2d-layer-name") as HTMLElement);
@@ -232,6 +235,112 @@ describe("openDrawingAppDialog", () => {
       cancel.click();
       expect(await result).toBeNull();
       expect(confirmCancel).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the question of the dialog itself, without confirmCancel", () => {
+    const question = (dialog: HTMLDialogElement) =>
+      dialog.querySelector<HTMLElement>('.p2d-dialog-ask [role="alertdialog"]');
+    const answer = (dialog: HTMLDialogElement, name: "keep" | "discard") =>
+      dialog.querySelector<HTMLButtonElement>(`.p2d-dialog-${name}`) as HTMLButtonElement;
+
+    it("asks before Cancel closes a changed drawing, and Keep drawing goes back to it", async () => {
+      const { result, dialog, canvas, cancel } = await open();
+      drawLine(canvas);
+      cancel.focus();
+      cancel.click();
+      const asked = question(dialog);
+      expect(asked?.textContent).toContain("Discard this drawing?");
+      expect(
+        document.getElementById(asked?.getAttribute("aria-labelledby") ?? "")?.textContent,
+      ).toBe("Discard this drawing?");
+      expect(document.activeElement).toBe(answer(dialog, "keep"));
+      expect(cancel.getAttribute("aria-disabled")).toBe("true");
+      for (const button of [answer(dialog, "keep"), answer(dialog, "discard")]) {
+        expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      }
+      answer(dialog, "keep").click();
+      await eventually(() => expect(cancel.hasAttribute("aria-disabled")).toBe(false));
+      expect(question(dialog)).toBeNull();
+      expect(dialog.open).toBe(true);
+      expect(shapes(dialog)).toBe(1);
+      expect(document.activeElement).toBe(cancel);
+      cancel.click();
+      answer(dialog, "discard").click();
+      expect(await result).toBeNull();
+    });
+
+    it("Discard closes the dialog without the drawing", async () => {
+      const { result, dialog, canvas, cancel } = await open();
+      drawLine(canvas);
+      cancel.click();
+      answer(dialog, "discard").click();
+      expect(await result).toBeNull();
+      expect(isClosed()).toBe(true);
+    });
+
+    it("asks on Escape, and a second Escape keeps the drawing", async () => {
+      const { result, dialog, canvas, cancel } = await open();
+      drawLine(canvas);
+      const tool = dialog.querySelector<HTMLInputElement>(".p2d-radio:checked") as HTMLInputElement;
+      tool.focus();
+      await userEvent.keyboard("{Escape}");
+      await eventually(() => expect(question(dialog)).not.toBeNull());
+      await userEvent.keyboard("{Escape}");
+      await eventually(() => expect(cancel.hasAttribute("aria-disabled")).toBe(false));
+      expect(question(dialog)).toBeNull();
+      expect(dialog.open).toBe(true);
+      expect(document.activeElement).toBe(tool);
+      cancel.click();
+      answer(dialog, "discard").click();
+      expect(await result).toBeNull();
+    });
+
+    it("a click beside the question keeps the drawing", async () => {
+      const { result, dialog, canvas, cancel } = await open();
+      drawLine(canvas);
+      cancel.click();
+      (dialog.querySelector(".p2d-dialog-ask") as HTMLElement).click();
+      await eventually(() => expect(cancel.hasAttribute("aria-disabled")).toBe(false));
+      expect(dialog.open).toBe(true);
+      cancel.click();
+      answer(dialog, "discard").click();
+      expect(await result).toBeNull();
+    });
+
+    it("the app and the bar are out of reach while it asks", async () => {
+      const { result, dialog, canvas, cancel } = await open();
+      drawLine(canvas);
+      cancel.click();
+      expect((dialog.querySelector(".p2d-dialog-bar") as HTMLElement).inert).toBe(true);
+      expect((dialog.querySelector(".p2d-dialog-body") as HTMLElement).inert).toBe(true);
+      answer(dialog, "discard").click();
+      expect(await result).toBeNull();
+    });
+
+    it("does not ask when the drawing has not changed", async () => {
+      const { result, dialog, cancel } = await open();
+      cancel.click();
+      expect(question(dialog)).toBeNull();
+      expect(await result).toBeNull();
+    });
+
+    it("does not ask with confirmCancel: false", async () => {
+      const { result, dialog, canvas, cancel } = await open({ confirmCancel: false });
+      drawLine(canvas);
+      cancel.click();
+      expect(question(dialog)).toBeNull();
+      expect(await result).toBeNull();
+    });
+
+    it("asks in the language of the app", async () => {
+      const { result, dialog, canvas, cancel } = await open({ lang: "ja" });
+      drawLine(canvas);
+      cancel.click();
+      expect(question(dialog)?.textContent).toContain("この絵を破棄しますか？");
+      expect(answer(dialog, "keep").textContent).toBe("描き続ける");
+      answer(dialog, "discard").click();
+      expect(await result).toBeNull();
     });
   });
 
@@ -318,6 +427,7 @@ describe("openDrawingAppDialog", () => {
 
     async function drawAndSave(options: DrawingAppDialogOptions = {}, save = saveWithoutTheDelay) {
       const opened = await open({ storageKey: KEY, ...options });
+      discardWhenAsked(opened.dialog);
       const saved = localStorage.getItem(KEY);
       drawLine(opened.canvas);
       save();
@@ -382,6 +492,7 @@ describe("openDrawingAppDialog", () => {
       it.each(["cancel", "done"] as const)("keeps it after a line and %s", async (way) => {
         localStorage.setItem(KEY, text);
         const opened = await open({ storageKey: KEY });
+        discardWhenAsked(opened.dialog);
         expect(shapes(opened.dialog)).toBe(0);
         drawLine(opened.canvas);
         window.dispatchEvent(new Event("pagehide"));

@@ -6,6 +6,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: the dialog asks before it throws a drawing away
+
+- `openDrawingAppDialog`: Cancel, Escape, the back gesture and a click outside now ask "Discard this drawing?" before they close a drawing that changed since the dialog opened, with **Keep drawing** (which has the focus) and **Discard**. Escape or a click beside the question keeps the drawing. Before, they closed at once unless the page gave `confirmCancel`. A dialog that opens with a `storageKey` asks too, and Cancel still puts back what was saved before.
+- A page that gives `confirmCancel` is asked as before, and the dialog shows no question of its own. `confirmCancel: false` closes without asking, as before this change. Aborting `signal` never asks.
+- New labels for the question: `discardQuestion`, `keepDrawing` and `discard`.
+
 ### Added: six variables for the size and the mood of the app
 
 - `path2draw/ui`: the page can now set `--p2d-space` (the unit of all spacing, `4px`), `--p2d-text` (the size of the text, `0.8125rem`), `--p2d-icon` (the size of an icon, `22px`), `--p2d-weight` (the weight of bold words, `600`), `--p2d-shadow` (how strong the shadows are, `1`; `0` for none) and `--p2d-danger` (the color of an error) on the container, beside the eleven variables that were there. `--p2d-radius` now also rounds the small and the large corners (0.4, 0.6 and 1.4 times it), so `0px` makes every corner square.
