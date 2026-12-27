@@ -30,5 +30,8 @@ expectTypeOf(info.outputSchema).toEqualTypeOf<Readonly<Record<string, unknown>> 
 
 // @ts-expect-error
 registerDrawingTools();
+expectTypeOf(info.annotations.untrustedContentHint).toEqualTypeOf<boolean>();
+expectTypeOf(registerDrawingTools(drawing, {})).toEqualTypeOf<DrawingTools>();
+expectTypeOf(registerDrawingTools(drawing, { webMcp: false })).toEqualTypeOf<DrawingTools>();
 // @ts-expect-error
-registerDrawingTools(drawing, {});
+registerDrawingTools(drawing, { webMcp: "no" });

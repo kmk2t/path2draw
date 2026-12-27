@@ -31,7 +31,7 @@ const readDrawing: DrawingTool = {
     additionalProperties: false,
   },
   outputSchema: orError(STATE_SCHEMA),
-  annotations: { readOnlyHint: true },
+  annotations: { readOnlyHint: true, untrustedContentHint: true },
   run(drawing, { ids, includePathData }) {
     if (ids !== undefined && !isStrings(ids)) {
       return inputError("ids", "pass an array of the ids of shapes");
@@ -59,7 +59,14 @@ const exportDrawing: DrawingTool = {
     required: ["format"],
     additionalProperties: false,
   },
-  annotations: { readOnlyHint: true },
+  outputSchema: orError({
+    type: "object",
+    properties: {
+      svg: { type: "string", description: "The SVG text, when format is svg" },
+      json: { type: "object", description: "The saved drawing, when format is json" },
+    },
+  }),
+  annotations: { readOnlyHint: true, untrustedContentHint: true },
   run(drawing, { format }) {
     if (format === "svg") return { svg: drawing.toSVG() };
     if (format === "json") return { json: drawing.toJSON() };

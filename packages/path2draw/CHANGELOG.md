@@ -11,6 +11,13 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/ui`: on a wide screen, the size of a tool button now follows `--p2d-icon` and `--p2d-space`, and the width of the panel of the styles follows `--p2d-text` and `--p2d-space`. Without the variables they are as before (68 × 48px and 290px).
 - A new example page, [Your own look](https://kmk2t.github.io/path2draw/examples/app-theme/): four looks to start from, a slider for each variable, and the CSS to copy.
 
+### Fixed: the tools of an agent in the next form of WebMCP
+
+- `path2draw/agent`: on `window.toolManager`, `registerDrawingTools` now registers each tool in the form the draft of December 2026 takes: the description, the schemas and the hints inside `naturalLanguageProperties`, with the signal in the tool as well as in the options. Before, it gave the form of `document.modelContext`, with which a browser that has `window.toolManager` registers a tool that no agent of the browser sees, while `registered` said `"toolManager"`. On `document.modelContext` (Chrome 159) nothing changes.
+- `path2draw/agent`: every tool is registered as one whose result is untrusted (`untrustedContentHint: true`; `outputTrustHint: "untrusted"` on `window.toolManager`), since the words of a drawing can be written by someone else. `DrawingToolInfo.annotations` has `untrustedContentHint`.
+- `path2draw/agent`: `path2draw_export` has an `outputSchema`, which `window.toolManager` requires.
+- `path2draw/agent`: `registerDrawingTools(drawing, { webMcp: false })` registers nothing with WebMCP, for a page that checks each call before it runs it: `list()` and `call()` work as before.
+
 ### Changed: the dialog asks before it throws a drawing away
 
 - `openDrawingAppDialog`: Cancel, Escape, the back gesture and a click outside now ask "Discard this drawing?" before they close a drawing that changed since the dialog opened, with **Keep drawing** (which has the focus) and **Discard**. Escape or a click beside the question keeps the drawing. Before, they closed at once unless the page gave `confirmCancel`. A dialog that opens with a `storageKey` asks too, and Cancel still puts back what was saved before.

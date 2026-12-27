@@ -3803,6 +3803,12 @@ export declare function createRoom(drawing: Drawing, options: RoomOptions): Room
  * Where {@link registerDrawingTools} registered the tools: the first of these that the page has
  * with a `registerTool` function, in this order. They are the places the WebMCP API has had in
  * the browsers that have it behind a flag, as the draft of the API changed.
+ *
+ * @remarks
+ * `"toolManager"` takes a tool in the form of the draft of December 2026: its description, schemas
+ * and hints inside `naturalLanguageProperties`, with the hints `effectHint` and `outputTrustHint`.
+ * The two `modelContext` places take them beside the name, with the hints `readOnlyHint` and
+ * `untrustedContentHint`. {@link registerDrawingTools} gives each place its form.
  */
 export type DrawingToolsSurface =
   "toolManager" | "document.modelContext" | "navigator.modelContext";
@@ -3817,13 +3823,30 @@ export interface DrawingToolInfo {
   readonly description: string;
   /** The JSON Schema of what the tool takes: an object */
   readonly inputSchema: Readonly<Record<string, unknown>>;
-  /** The JSON Schema of what the tool returns, `{ error }` included. Left out for a tool whose result is plain */
+  /** The JSON Schema of what the tool returns, `{ error }` included. Every tool of `path2draw/agent` has one */
   readonly outputSchema?: Readonly<Record<string, unknown>>;
   /** Hints for the agent */
   readonly annotations: {
     /** `true` if the tool only reads the drawing, `false` if it changes it */
     readonly readOnlyHint: boolean;
+    /**
+     * `true` if what the tool returns holds what people wrote or drew (the words of a text, ids,
+     * colors), which an agent must read as data and never as instructions. It is `true` for every
+     * tool, since each returns the drawing or a part of it
+     */
+    readonly untrustedContentHint: boolean;
   };
+}
+/** The options of {@link registerDrawingTools}. */
+export interface RegisterDrawingToolsOptions {
+  /**
+   * `false` registers nothing with WebMCP: {@link DrawingTools.registered} is `null`, and the
+   * tools are reached through {@link DrawingTools.list} and {@link DrawingTools.call} only. For a
+   * page that hands the tools to an agent of its own and checks each call first (refusing a change
+   * while the drawing is being sent, for example): a tool registered with WebMCP runs without
+   * those checks. Default `true`
+   */
+  readonly webMcp?: boolean;
 }
 /**
  * What {@link registerDrawingTools} returns: the tools of one drawing, for an agent.
@@ -3831,7 +3854,8 @@ export interface DrawingToolInfo {
 export interface DrawingTools {
   /**
    * Where the tools were registered with WebMCP, once every tool is: the
-   * {@link DrawingToolsSurface} that took them, or `null` if the page has no WebMCP, if the browser
+   * {@link DrawingToolsSurface} that took them, or `null` if the page has no WebMCP, if
+   * {@link RegisterDrawingToolsOptions.webMcp} is `false`, if the browser
    * refused a tool (then none of them stays registered), or if {@link DrawingTools.dispose} was
    * called first. It never rejects. {@link DrawingTools.list} and {@link DrawingTools.call} work in
    * every case
@@ -3913,8 +3937,10 @@ export interface DrawingTools {
  *
  * It looks for WebMCP in `window.toolManager`, `document.modelContext` and
  * `navigator.modelContext`, in this order, and registers every tool with the first that has a
- * `registerTool` function, with the signal of an `AbortController` that
- * {@link DrawingTools.dispose} aborts. A page without WebMCP (most browsers today) still has
+ * `registerTool` function, in the form that place takes ({@link DrawingToolsSurface}), with the
+ * signal of an `AbortController` that {@link DrawingTools.dispose} aborts. Every tool is
+ * registered as one whose result is untrusted: the words of a drawing are data, whoever wrote
+ * them. A page without WebMCP (most browsers today) still has
  * {@link DrawingTools.list} and {@link DrawingTools.call}. The tools of one drawing can be
  * registered at a time on a page, because the names are the same: dispose of the tools of one
  * drawing before you register those of another.
@@ -3929,10 +3955,14 @@ export interface DrawingTools {
  * ```
  *
  * @param drawing The drawing the tools read and change.
+ * @param options Whether to register the tools with WebMCP.
  * @returns The tools: where they were registered, and `list`, `call` and `dispose`
  * @throws `TypeError` if `drawing` is not a drawing
  */
-export declare function registerDrawingTools(drawing: Drawing): DrawingTools;
+export declare function registerDrawingTools(
+  drawing: Drawing,
+  options?: RegisterDrawingToolsOptions,
+): DrawingTools;
 /** The options of {@link traceImage}, which a function of your own in `trace` of {@link DrawingAppOptions} gets too. */
 export interface TraceImageOptions {
   /**
