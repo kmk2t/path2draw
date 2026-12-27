@@ -192,3 +192,39 @@ describe("the list of shapes and the panel of the styles", () => {
     expect(left("effects")).toBe(left("geometry"));
   });
 });
+
+describe("the color and the width of a selected shape", () => {
+  function withASquare(style: Record<string, string | number>) {
+    const mounted = setup({}, 1000, 640);
+    mounted.app.drawing.update([{ id: "square", z: "V", d: "M100 100h80v80h-80Z", style }]);
+    mounted.app.drawing.select(["square"]);
+    openLayers(mounted.root);
+    return mounted;
+  }
+
+  it("the dot of Color details shows no color for a line that is off, not a color to start from", async () => {
+    const { root, app } = withASquare({ fillStyle: "#2f9e44" });
+    await frames();
+    const line = root.querySelector<HTMLButtonElement>(
+      '.p2d-inspector .p2d-target[data-target="stroke"]',
+    );
+    line?.click();
+    await frames();
+    const dot = root.querySelector<HTMLElement>(".p2d-inspector .p2d-palette .p2d-color-preview")!;
+    expect(dot.dataset.empty).toBe("true");
+    expect(getComputedStyle(dot, "::after").borderTopStyle).toBe("solid");
+    app.drawing.update([{ id: "square", style: { fillStyle: "#2f9e44", strokeStyle: "#e03131" } }]);
+    await frames();
+    expect(dot.dataset.empty).toBeUndefined();
+    expect(dot.style.getPropertyValue("--p2d-swatch")).not.toBe("");
+  });
+
+  it("the three widths come before the exact width, as in the panel of the color button", async () => {
+    const { root } = withASquare({ strokeStyle: "#1f2328", lineWidth: 4 });
+    await frames();
+    const three = root.querySelector(".p2d-inspector .p2d-widths")!;
+    const exact = root.querySelector('.p2d-inspector input[id$="-lineWidth"]')!;
+    expect(three.checkVisibility() && exact.checkVisibility()).toBe(true);
+    expect(three.compareDocumentPosition(exact) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

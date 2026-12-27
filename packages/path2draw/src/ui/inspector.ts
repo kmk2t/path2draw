@@ -1386,8 +1386,9 @@ export function makeInspector(
   const sectionsOf: Record<SettingsTab, readonly Section[]> = {
     style: [
       colors,
-      numberSection(env, "lineWidth", env.editor.labels.width, strokeOff),
+      // the three widths first, then the exact one, as in the panel of the color button
       widthsSection(env),
+      numberSection(env, "lineWidth", env.editor.labels.width, strokeOff),
       opacitySection(env),
       textSection(env),
       styleDetailsSection(env),
