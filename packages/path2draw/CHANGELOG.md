@@ -6,6 +6,14 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: one look for the parts of the drawing app
+
+- `path2draw/ui`: the icons and words of **Shapes** and **Eraser** are on the line of the other tools. They were about 2px higher.
+- The bar beside the selected shapes, the panel of the colors, the menus and the notice have the faint line and the soft shadow of the bars at the top and the bottom. They had a dark border, and some had no shadow.
+- **Line** and **Fill** in the panel of the colors have a border, as in **Style**, and the chosen one has the border of the accent color.
+- Tools, colors, widths, the lines of a menu and the tabs of the settings turn darker while they are pressed, so that a finger sees the press. Only buttons showed it before.
+- The API and the `--p2d-*` variables are the same.
+
 ## [0.0.28] - 2026-12-26
 
 ### Changed: drawings with many shapes stay quick
