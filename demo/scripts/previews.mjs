@@ -215,6 +215,14 @@ export const PREVIEWS = {
       );
     },
   },
+  "app-theme": {
+    viewport: { width: 752, height: 900 },
+    frame: "#looks, #app",
+    async prepare(page) {
+      await scribble(page);
+      await click(page, '#looks [data-look="soft"]');
+    },
+  },
   "app-zoom": {
     ...APP,
     async prepare(page) {

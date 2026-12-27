@@ -6,6 +6,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: the tools and the panel of the styles follow the variables of the look
+
+- `path2draw/ui`: on a wide screen, the size of a tool button now follows `--p2d-icon` and `--p2d-space`, and the width of the panel of the styles follows `--p2d-text` and `--p2d-space`. Without the variables they are as before (68 × 48px and 290px).
+- A new example page, [Your own look](https://kmk2t.github.io/path2draw/examples/app-theme/): four looks to start from, a slider for each variable, and the CSS to copy.
+
 ### Changed: the dialog asks before it throws a drawing away
 
 - `openDrawingAppDialog`: Cancel, Escape, the back gesture and a click outside now ask "Discard this drawing?" before they close a drawing that changed since the dialog opened, with **Keep drawing** (which has the focus) and **Discard**. Escape or a click beside the question keeps the drawing. Before, they closed at once unless the page gave `confirmCancel`. A dialog that opens with a `storageKey` asks too, and Cancel still puts back what was saved before.

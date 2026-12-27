@@ -30,6 +30,10 @@
     --_p2d-weight: var(--p2d-weight, 600);
     --_p2d-icon: var(--p2d-icon, 22px);
     --_p2d-icon-s: max(16px, var(--_p2d-icon) - 4px);
+    /* A tool with its word under it, and the panel of the styles, on a wide screen */
+    --_p2d-tool-w: calc(var(--_p2d-icon) * 2 + var(--_p2d-s24));
+    --_p2d-tool-h: calc(var(--_p2d-icon) * 2 + var(--_p2d-s4));
+    --_p2d-side-w: calc(var(--_p2d-t-m) * 18 + var(--_p2d-s24) * 2 + var(--_p2d-s8));
     --_p2d-r-xs: calc(var(--_p2d-radius) * 0.4);
     --_p2d-r-s: calc(var(--_p2d-radius) * 0.6);
     --_p2d-r-l: calc(var(--_p2d-radius) * 1.4);
@@ -2007,8 +2011,8 @@
   }
 
   [data-p2d-layout="standard"] .p2d-app-tools .p2d-tool-face {
-    min-width: 68px;
-    min-height: max(48px, var(--_p2d-target));
+    min-width: var(--_p2d-tool-w);
+    min-height: max(var(--_p2d-tool-h), var(--_p2d-target));
     font-size: var(--_p2d-t-xs);
   }
 
@@ -2087,7 +2091,7 @@
     /* As a flex box with a max-height, Chromium 160 does not let the details in it scroll */
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     box-sizing: border-box;
-    width: 290px;
+    width: var(--_p2d-side-w);
     min-height: 0;
     margin-right: max(var(--_p2d-edge), env(safe-area-inset-right));
     padding: var(--_p2d-edge);

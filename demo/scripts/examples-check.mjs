@@ -266,6 +266,16 @@ const AFTER_STROKE = {
     await frames(page);
     if (!(await filled(225, 185))) throw new Error("dragging the corner handle did not resize it");
   },
+  async "app-theme"(page) {
+    await page.locator('#looks [data-look="soft"]').click();
+    const radius = await page
+      .locator("#app")
+      .evaluate((app) => app.style.getPropertyValue("--p2d-radius"));
+    if (radius !== "18px")
+      throw new Error(`The soft look sets --p2d-radius to ${radius}, not 18px`);
+    const css = await page.locator("#css").textContent();
+    if (!css.includes("--p2d-radius: 18px;")) throw new Error(`The CSS to copy is ${css}`);
+  },
   async "japanese-dark"(page) {
     const theme = await page.locator("#app .p2d-app").getAttribute("data-p2d-theme");
     if (theme !== "dark") throw new Error(`The app is ${theme}, not dark`);

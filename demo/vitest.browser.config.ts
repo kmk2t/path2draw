@@ -30,6 +30,7 @@ const webkitAndFirefox = testsOf([
   "app-inspector",
   "app-keys",
   "app-zoom",
+  "app-theme",
   "app-trace",
   "app-animate",
   "room",
