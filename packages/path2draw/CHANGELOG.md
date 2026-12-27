@@ -6,6 +6,14 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: small things of the drawing app that were uneven
+
+- `path2draw/ui`: each line of the Save menu has an icon, as the lines of the menus of the tools have.
+- "Draw here" goes away while the first text is typed.
+- **Convert to shapes**: the row "Color" is left out until the colors of the picture are found, where it was an empty row.
+- On a phone on its side, where the tools have no word under their icon, **Color** has none either.
+- Each tool tells its key to screen readers (`aria-keyshortcuts`), as its tooltip does ("Pen (P)").
+
 ### Changed: the tools and the panel of the styles follow the variables of the look
 
 - `path2draw/ui`: on a wide screen, the size of a tool button now follows `--p2d-icon` and `--p2d-space`, and the width of the panel of the styles follows `--p2d-text` and `--p2d-space`. Without the variables they are as before (68 × 48px and 290px).

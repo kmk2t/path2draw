@@ -245,6 +245,27 @@ describe("the keyboard and screen readers", () => {
     expect(isOpen()).toBe(true);
   });
 
+  it("has no row of found colors until some are found", async () => {
+    let finish = () => {};
+    const slow = tracer(
+      ({ colors = 2 }) =>
+        new Promise((done) => {
+          finish = () => done(inDifferentColors(colors));
+        }),
+    );
+    const { panel, barButton, isReady } = await convertApp({ trace: slow.trace });
+    barButton()?.click();
+    await until(() => panel.checkVisibility() && slow.calls.length > 0);
+    const row = panel
+      .querySelector(".p2d-convert-colors")
+      ?.closest<HTMLElement>(".p2d-convert-row");
+    expect(row?.hidden).toBe(true);
+    finish();
+    await until(isReady);
+    expect(row?.hidden).toBe(false);
+    expect(row?.querySelectorAll("input[type=color]").length).toBeGreaterThan(0);
+  });
+
   it("have a dialog with names and values", async () => {
     const { panel, open, colors, detail, slide } = await convertApp();
     expect(panel.checkVisibility()).toBe(false);

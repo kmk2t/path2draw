@@ -52,7 +52,11 @@ const first = hasSavedDrawing()
   : app.clientWidth >= app.clientHeight
     ? { data: wide, area: area.wide }
     : { data: tall, area: area.tall };
+// The words of the app in the language of the browser, where the app has them
+const lang = navigator.language.toLowerCase().startsWith("ja") ? "ja" : "en";
+app.lang = lang;
 const { drawing } = mountDrawingApp(app, {
+  lang,
   storageKey: KEY_OF_THE_DEMO_BEFORE_PATH2DRAW_UI,
   shortcuts: "window",
   animate,

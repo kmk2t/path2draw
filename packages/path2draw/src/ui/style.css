@@ -202,7 +202,8 @@
   }
 
   .p2d-toolbar[data-labels="hidden"] .p2d-tool-label,
-  [data-p2d-low] .p2d-app-tools .p2d-tool-label {
+  [data-p2d-low] .p2d-app-tools .p2d-tool-label,
+  [data-p2d-low] .p2d-app-paint > .p2d-paint-button > .p2d-caption {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1717,6 +1718,11 @@
     color: #687078;
     font-size: var(--_p2d-t-xl);
     pointer-events: none;
+  }
+
+  /* The field of a text that is being typed comes right after the canvas */
+  .p2d-app:has(.p2d-app-canvas + textarea) .p2d-app-hint {
+    visibility: hidden;
   }
 
   .p2d-zoom-level {

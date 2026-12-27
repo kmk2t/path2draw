@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawLine, frames, setup } from "../../testing/app-main-mount.ts";
+import { drawLine, fire, frames, setup } from "../../testing/app-main-mount.ts";
 
 const SIZES = { wide: [1000, 640], phone: [390, 700] } as const;
 
@@ -84,5 +84,67 @@ describe.each(["wide", "phone"] as const)("the look of the app (%s)", (size) => 
       getComputedStyle(one(`.p2d-paint-panel .p2d-target[aria-checked="${state}"]`)).borderTopColor;
     expect(border("true")).toBe(variable("accent"));
     expect(border("false")).toBe(variable("border"));
+  });
+});
+
+describe("small things that tell what the app can do", () => {
+  it("each line of the Save menu has an icon, as the lines of the menus of the tools have", async () => {
+    const { root, canvas } = setup({}, 1000, 640);
+    drawLine(canvas);
+    await frames();
+    const items = [...root.querySelectorAll<HTMLElement>(".p2d-export-menu [role=menuitem]")];
+    expect(items.length).toBeGreaterThan(1);
+    for (const item of items) {
+      expect(item.querySelector(".p2d-icon svg")).not.toBeNull();
+      expect(item.textContent?.trim()).not.toBe("");
+    }
+    const drawn = items.map((item) => item.querySelector("path")?.getAttribute("d"));
+    expect(new Set(drawn).size).toBe(items.length);
+  });
+
+  it("a tool tells its key to the pointer and to a screen reader", () => {
+    const { root } = setup({}, 1000, 640);
+    const pen = root.querySelector<HTMLInputElement>('.p2d-toolbar input[value="pen"]');
+    expect(pen?.getAttribute("aria-keyshortcuts")).toBe("P");
+    expect(pen?.closest("label")?.title).toBe("Pen (P)");
+    const keys = [...root.querySelectorAll(".p2d-toolbar input[aria-keyshortcuts]")].map((radio) =>
+      radio.getAttribute("aria-keyshortcuts"),
+    );
+    expect(keys).toContain("Shift+R");
+    expect(keys.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it("on a phone on its side, neither the tools nor Color have a word under the icon", async () => {
+    const { root } = setup({}, 800, 360);
+    await frames();
+    expect(
+      root.querySelector(".p2d-app")?.hasAttribute("data-p2d-low") ??
+        root.hasAttribute("data-p2d-low"),
+    ).toBe(true);
+    const words = [
+      ...root.querySelectorAll<HTMLElement>(".p2d-app-tools .p2d-tool-label"),
+      ...root.querySelectorAll<HTMLElement>(".p2d-app-paint > .p2d-paint-button > .p2d-caption"),
+    ].filter((word) => word.checkVisibility());
+    expect(words.length).toBeGreaterThan(1);
+    expect(words.map((word) => word.textContent)).toContain("Color");
+    for (const word of words) expect(word.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+  });
+
+  it("Draw here goes away while the first text is typed, and comes back when nothing was typed", async () => {
+    const { root, canvas, app } = setup({ tool: "text" }, 1000, 640);
+    await frames();
+    const hint = root.querySelector<HTMLElement>(".p2d-app-hint") as HTMLElement;
+    expect(getComputedStyle(hint).visibility).toBe("visible");
+    fire(canvas, "pointerdown", [0.3, 0.3]);
+    fire(canvas, "pointerup", [0.3, 0.3]);
+    await frames();
+    const field = root.querySelector<HTMLTextAreaElement>(".p2d-app-canvas + textarea");
+    expect(field).not.toBeNull();
+    expect(getComputedStyle(hint).visibility).toBe("hidden");
+    field?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await frames();
+    expect(root.querySelector(".p2d-app-canvas + textarea")).toBeNull();
+    expect(app.drawing.shapes).toHaveLength(0);
+    expect(getComputedStyle(hint).visibility).toBe("visible");
   });
 });

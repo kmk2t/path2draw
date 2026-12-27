@@ -5,7 +5,7 @@ import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import { drawingSvg } from "./playback.ts";
 import { bindMenuKeys, bindPopup, hidePopup } from "./popup.ts";
-import { createSvgIcon } from "./svg.ts";
+import { createSvgIcon, setIcon } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 
 export type { ExportedFile };
@@ -74,6 +74,10 @@ export const possibleOutputs = (outputs: readonly Output[], fileName: string): O
 const DOWNLOAD_ICON = () => createSvgIcon("M12 4v11M7 11l5 5 5-5M5 20h14");
 const COPY_ICON = () => createSvgIcon("M8 8h12v12H8zM16 8V4H4v12h4");
 const SHARE_ICON = () => createSvgIcon("M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1");
+// A picture (pixels), and a curve with its two end points (shapes)
+const PNG_ICON = () => createSvgIcon("M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4");
+const SVG_ICON = () => createSvgIcon("M6 17C6 10 10 6 17 6M4 17h4v4H4zM17 4h4v4h-4z");
+const MENU_ICONS = { copy: COPY_ICON, share: SHARE_ICON, png: PNG_ICON, svg: SVG_ICON };
 
 let menus = 0;
 
@@ -193,7 +197,10 @@ export function mountExport(container: HTMLElement, editor: Editor, options: Exp
   menu.setAttribute("role", "menu");
   menu.setAttribute("aria-label", labels.download);
   for (const output of outputs) {
-    const item = el("button", undefined, names[output]);
+    const item = el("button");
+    const icon = el("span", "p2d-icon");
+    setIcon(icon, MENU_ICONS[output]);
+    item.append(icon, names[output]);
     item.type = "button";
     item.value = output;
     item.tabIndex = -1;

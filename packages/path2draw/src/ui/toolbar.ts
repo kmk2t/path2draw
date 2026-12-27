@@ -134,6 +134,7 @@ export function mountToolbar(
     radio.name = name;
     radio.value = tool.id;
     radio.className = "p2d-radio";
+    if (tool.key) radio.setAttribute("aria-keyshortcuts", shortcutText(tool.key));
     radios.set(tool.id, radio);
     buttons.set(tool.id, label);
 
