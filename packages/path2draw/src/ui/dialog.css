@@ -123,6 +123,13 @@
     }
   }
 
+  /* Above the pressed look of the other buttons, which is gray */
+  .p2d-root
+    .p2d-dialog-bar
+    .p2d-dialog-done.p2d-button:not(:disabled, [aria-disabled="true"]):active {
+    background: color-mix(in srgb, var(--_p2d-accent) 80%, var(--_p2d-fg));
+  }
+
   .p2d-dialog-title {
     margin: 0;
     overflow: hidden;

@@ -137,6 +137,10 @@
 
   .p2d-tool-slot .p2d-tool-face {
     position: relative;
+  }
+
+  /* Room for the corner mark of a slot, under every tool so that their icons and words line up */
+  .p2d-toolbar:where(:has(.p2d-tool-slot)) .p2d-tool-face {
     padding-bottom: 8px;
   }
 
@@ -224,10 +228,11 @@
     inset: auto;
     margin: 2px;
     padding: 4px;
-    border: 1px solid var(--_p2d-border);
+    border: 1px solid var(--_p2d-line);
     border-radius: var(--_p2d-radius);
     background: var(--_p2d-surface);
     color: var(--_p2d-fg);
+    box-shadow: 0 2px 10px rgb(0 0 0 / 10%);
     position-area: block-end span-inline-end;
     position-try-fallbacks:
       flip-block,
@@ -250,11 +255,11 @@
     box-sizing: border-box;
     width: max-content;
     padding: 2px;
-    border: 1px solid var(--_p2d-border);
+    border: 1px solid var(--_p2d-line);
     border-radius: var(--_p2d-radius);
     background: var(--_p2d-surface);
     color: var(--_p2d-fg);
-    box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
+    box-shadow: 0 2px 10px rgb(0 0 0 / 10%);
   }
 
   :is(.p2d-size-panel, .p2d-align-panel) {
@@ -495,10 +500,11 @@
     max-width: calc(100vw - 8px);
     margin: 4px;
     padding: 8px;
-    border: 1px solid var(--_p2d-border);
+    border: 1px solid var(--_p2d-line);
     border-radius: var(--_p2d-radius);
     background: var(--_p2d-surface);
     color: var(--_p2d-fg);
+    box-shadow: 0 2px 10px rgb(0 0 0 / 10%);
     position-area: block-start span-inline-start;
     position-try-fallbacks:
       flip-block,
@@ -1780,12 +1786,12 @@
     align-items: center;
     gap: 4px;
     padding: 2px 2px 2px 12px;
-    border: 1px solid var(--_p2d-border);
+    border: 1px solid var(--_p2d-line);
     border-radius: var(--_p2d-radius);
-    background: var(--_p2d-bg);
+    background: var(--_p2d-surface);
     color: var(--_p2d-fg);
     font-size: 0.9rem;
-    box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
+    box-shadow: 0 2px 10px rgb(0 0 0 / 10%);
   }
 
   .p2d-notice-box > span:last-child {
@@ -1812,10 +1818,10 @@
     width: max-content;
     gap: 2px;
     padding: 2px;
-    border: 1px solid var(--_p2d-border);
+    border: 1px solid var(--_p2d-line);
     border-radius: var(--_p2d-radius);
     background: var(--_p2d-surface);
-    box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
+    box-shadow: 0 2px 10px rgb(0 0 0 / 10%);
   }
 
   .p2d-selection[hidden] {
@@ -1911,6 +1917,14 @@
     border-color: transparent;
   }
 
+  [data-p2d-layout="standard"] .p2d-paint-panel .p2d-target {
+    border-color: var(--_p2d-border);
+  }
+
+  [data-p2d-layout="standard"] .p2d-paint-panel .p2d-target[aria-checked="true"] {
+    border-color: var(--_p2d-accent);
+  }
+
   [data-p2d-layout="standard"] .p2d-app-files .p2d-export > .p2d-button:not(:disabled) {
     border-color: var(--_p2d-accent);
   }
@@ -1992,6 +2006,14 @@
 
   [data-p2d-layout="standard"] .p2d-paint-panel {
     position-area: block-start span-inline-end;
+  }
+
+  /* The caption of the colors on the line of the words of the tools */
+  [data-p2d-layout="standard"]:where(:not([data-p2d-low]))
+    .p2d-app-tools:where(:has(.p2d-tool-slot))
+    + .p2d-app-paint
+    > .p2d-paint-button:where(:has(> .p2d-caption)) {
+    padding-bottom: 8px;
   }
 
   [data-p2d-layout="standard"]:not([data-p2d-paint], [data-p2d-low]) .p2d-app-controls {
@@ -2660,6 +2682,23 @@
     min-height: 2.4em;
   }
 
+  /* Pressed: a finger has no hover, so every control answers the press itself */
+  .p2d-root
+    .p2d-button:not(:disabled, [aria-disabled="true"], .p2d-convert-button:last-child):active,
+  .p2d-tool:active > .p2d-radio:not(:checked, :disabled) + .p2d-tool-face,
+  .p2d-seg-item:active > .p2d-radio:not(:checked, :disabled) + .p2d-seg-face,
+  .p2d-chip:active > .p2d-radio:not(:disabled) + .p2d-chip-face,
+  .p2d-menu button:not([aria-checked="true"], :disabled):active,
+  .p2d-settings-tab:not(:disabled):active {
+    background: color-mix(in srgb, var(--_p2d-fg) 16%, var(--_p2d-surface));
+  }
+
+  .p2d-convert-button:last-child:not(:disabled, [aria-disabled="true"]):active,
+  .p2d-tool:active > .p2d-radio:checked:not(:disabled) + .p2d-tool-face,
+  .p2d-seg-item:active > .p2d-radio:checked:not(:disabled) + .p2d-seg-face {
+    background: color-mix(in srgb, var(--_p2d-accent) 80%, var(--_p2d-fg));
+  }
+
   @media (forced-colors: active) {
     :where(.p2d-tool-slot:has(> .p2d-tool-more[aria-expanded="true"])) .p2d-tool-face {
       outline: 2px solid Highlight;
@@ -2783,6 +2822,22 @@
 
     .p2d-target[aria-checked="true"] {
       box-shadow: inset 0 0 0 1px var(--_p2d-accent);
+    }
+
+    .p2d-root
+      .p2d-button:not(:disabled, [aria-disabled="true"], .p2d-convert-button:last-child):active,
+    .p2d-tool:active > .p2d-radio:not(:checked, :disabled) + .p2d-tool-face,
+    .p2d-seg-item:active > .p2d-radio:not(:checked, :disabled) + .p2d-seg-face,
+    .p2d-chip:active > .p2d-radio:not(:disabled) + .p2d-chip-face,
+    .p2d-menu button:not([aria-checked="true"], :disabled):active,
+    .p2d-settings-tab:not(:disabled):active {
+      background: var(--_p2d-bg);
+    }
+
+    .p2d-convert-button:last-child:not(:disabled, [aria-disabled="true"]):active,
+    .p2d-tool:active > .p2d-radio:checked:not(:disabled) + .p2d-tool-face,
+    .p2d-seg-item:active > .p2d-radio:checked:not(:disabled) + .p2d-seg-face {
+      background: var(--_p2d-accent);
     }
 
     @media (hover: hover) {

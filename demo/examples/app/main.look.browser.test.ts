@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { drawLine, frames, setup } from "../../testing/app-main-mount.ts";
+
+const SIZES = { wide: [1000, 640], phone: [390, 700] } as const;
+
+function mount(size: keyof typeof SIZES) {
+  const mounted = setup({}, ...SIZES[size]);
+  // 44px targets, as on a phone; the browsers of the tests have a mouse
+  if (size === "phone") mounted.root.style.setProperty("--p2d-target", "44px");
+  const { root } = mounted;
+  const one = (selector: string) => {
+    const found = root.querySelector<HTMLElement>(selector);
+    if (!found) throw new Error(`the app has no ${selector}`);
+    return found;
+  };
+  return { ...mounted, one };
+}
+
+describe.each(["wide", "phone"] as const)("the look of the app (%s)", (size) => {
+  it("the icons and the words of all tools are on one line, with or without a menu", async () => {
+    const { root } = mount(size);
+    await frames();
+    const tops = (selector: string) =>
+      [...root.querySelectorAll<HTMLElement>(`.p2d-app-tools ${selector}`)]
+        .filter((part) => part.checkVisibility())
+        .map((part) => Math.round(part.getBoundingClientRect().top));
+    expect(tops(".p2d-tool-slot .p2d-icon").length).toBeGreaterThan(0);
+    expect(new Set(tops(".p2d-tool-face > .p2d-icon")).size).toBe(1);
+    expect(new Set(tops(".p2d-tool-label")).size).toBe(1);
+    const bottom = (selector: string) =>
+      root.querySelector<HTMLElement>(selector)!.getBoundingClientRect().bottom;
+    expect(
+      Math.abs(bottom(".p2d-paint-button > .p2d-caption") - bottom(".p2d-tool-label")),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it("the corner mark of a menu stays under the word of its tool", async () => {
+    const { root } = mount(size);
+    await frames();
+    const faces = [...root.querySelectorAll<HTMLElement>(".p2d-tool-slot .p2d-tool-face")].filter(
+      (face) => face.checkVisibility(),
+    );
+    expect(faces.length).toBeGreaterThan(0);
+    for (const face of faces) {
+      const label = face.querySelector<HTMLElement>(".p2d-tool-label")!.getBoundingClientRect();
+      const box = face.getBoundingClientRect();
+      const mark = getComputedStyle(face, "::after");
+      const topOfTheMark =
+        box.bottom - Number.parseFloat(mark.bottom) - 2 * Number.parseFloat(mark.borderTopWidth);
+      expect(label.bottom).toBeLessThanOrEqual(topOfTheMark + 0.5);
+    }
+  });
+
+  it("what floats over the drawing has one border and one shadow", async () => {
+    const { app, canvas, one } = mount(size);
+    drawLine(canvas);
+    app.tool = "select";
+    app.drawing.select([app.drawing.shapes[0]!.id]);
+    one(".p2d-paint-button").click();
+    await frames();
+    const looks = [".p2d-selection", ".p2d-paint-panel", ".p2d-menu", ".p2d-zoom-panel"].map(
+      (selector) => {
+        const style = getComputedStyle(one(selector));
+        return `${style.borderTopColor} | ${style.boxShadow}`;
+      },
+    );
+    expect(new Set(looks).size).toBe(1);
+    expect(looks[0]).not.toContain("none");
+  });
+
+  it("Line and Fill in the panel of the colors have a border, and the chosen one the accent", async () => {
+    const { root, one } = mount(size);
+    one(".p2d-paint-button").click();
+    await frames();
+    const variable = (name: string) => {
+      const probe = document.createElement("i");
+      probe.style.color = `var(--_p2d-${name})`;
+      root.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    };
+    const border = (state: string) =>
+      getComputedStyle(one(`.p2d-paint-panel .p2d-target[aria-checked="${state}"]`)).borderTopColor;
+    expect(border("true")).toBe(variable("accent"));
+    expect(border("false")).toBe(variable("border"));
+  });
+});
