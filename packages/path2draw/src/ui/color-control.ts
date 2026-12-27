@@ -81,7 +81,8 @@ const RANGES: Record<Exclude<ColorFormat, "hex">, readonly [string, number][]> =
 interface Details {
   readonly element: HTMLDetailsElement;
   color(): RgbaColor;
-  sync(css: string, disabled: boolean): void;
+  /** `none`: there is no color to show, and `css` is only where the sliders start. */
+  sync(css: string, disabled: boolean, none?: boolean): void;
   destroy(): void;
 }
 
@@ -255,7 +256,9 @@ function createDetails(options: ColorControlOptions): Details {
   return {
     element,
     color: () => rgba,
-    sync(css, disabled) {
+    sync(css, disabled, none = false) {
+      if (none) preview.dataset.empty = "true";
+      else delete preview.dataset.empty;
       const parsed = parseColor(css);
       if (parsed) {
         const kept = hslToRgb({ ...hsl, a: parsed.a });
@@ -342,7 +345,8 @@ function createField(options: ColorControlOptions): ColorControl {
       if (parsed) swatch.value = toHex(parsed);
       swatch.disabled = text.disabled = disabled;
       setError(null);
-      more?.sync(start ?? value ?? fallback, disabled);
+      // Without a color (a line that is off, say) the dot shows that, not the color to start from
+      more?.sync(start ?? value ?? fallback, disabled, start === undefined && value === undefined);
     },
     setError,
     destroy() {
@@ -401,7 +405,8 @@ export function createColorControl(options: ColorControlOptions): ColorControl {
         "--p2d-swatch",
         parsed && activeElementOf(input) !== input ? toCssColor(parsed) : input.value,
       );
-      more?.sync(start ?? value ?? fallback, disabled);
+      // Without a color (a line that is off, say) the dot shows that, not the color to start from
+      more?.sync(start ?? value ?? fallback, disabled, start === undefined && value === undefined);
     },
     setError() {},
     destroy() {

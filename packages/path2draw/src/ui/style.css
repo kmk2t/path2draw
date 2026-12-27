@@ -619,11 +619,16 @@
     background: linear-gradient(var(--p2d-fill) 0 0), var(--_p2d-checker);
   }
 
-  :is(.p2d-paint-dot, .p2d-paint-fill, .p2d-target-swatch)[data-empty="true"] {
+  :is(.p2d-paint-dot, .p2d-paint-fill, .p2d-target-swatch, .p2d-color-preview)[data-empty="true"] {
     background: var(--_p2d-surface);
   }
 
-  :is(.p2d-paint-dot, .p2d-paint-fill, .p2d-target-swatch)[data-empty="true"]::after,
+  :is(
+    .p2d-paint-dot,
+    .p2d-paint-fill,
+    .p2d-target-swatch,
+    .p2d-color-preview
+  )[data-empty="true"]::after,
   .p2d-palette .p2d-none-face::after {
     content: "";
     position: absolute;
@@ -1454,6 +1459,7 @@
   }
 
   .p2d-color-preview {
+    position: relative;
     display: inline-block;
     width: 16px;
     aspect-ratio: 1;
@@ -2806,12 +2812,17 @@
       forced-color-adjust: none;
     }
 
-    :is(.p2d-paint-dot, .p2d-paint-fill, .p2d-target-swatch)[data-empty="true"],
+    :is(.p2d-paint-dot, .p2d-paint-fill, .p2d-target-swatch, .p2d-color-preview)[data-empty="true"],
     .p2d-palette .p2d-none-face::before {
       background: Canvas;
     }
 
-    :is(.p2d-paint-dot, .p2d-paint-fill, .p2d-target-swatch)[data-empty="true"]::after,
+    :is(
+      .p2d-paint-dot,
+      .p2d-paint-fill,
+      .p2d-target-swatch,
+      .p2d-color-preview
+    )[data-empty="true"]::after,
     .p2d-palette .p2d-none-face::after {
       border-top-color: CanvasText;
     }

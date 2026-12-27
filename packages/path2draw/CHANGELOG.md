@@ -6,6 +6,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Fixed: a purple dot beside Color details for a color that is off
+
+- `path2draw/ui`: with a selected shape whose line (or fill) is off, the dot beside **Color details** showed purple, the color the picker starts from, which no shape has. It now shows the mark of no color, as the swatch does.
+- In **Style**, the three widths now come before the field of the exact width, in the order of the panel of the color button (three widths, then the slider).
+
 ### Changed: the list of shapes and the effects are easier to read
 
 - `path2draw/ui`: the little picture of a row in the list of shapes is now filled by its shape. It showed the shape at the scale of the page, so a small shape was a dot and a text could not be read.
