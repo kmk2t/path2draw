@@ -6,6 +6,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: six variables for the size and the mood of the app
+
+- `path2draw/ui`: the page can now set `--p2d-space` (the unit of all spacing, `4px`), `--p2d-text` (the size of the text, `0.8125rem`), `--p2d-icon` (the size of an icon, `22px`), `--p2d-weight` (the weight of bold words, `600`), `--p2d-shadow` (how strong the shadows are, `1`; `0` for none) and `--p2d-danger` (the color of an error) on the container, beside the eleven variables that were there. `--p2d-radius` now also rounds the small and the large corners (0.4, 0.6 and 1.4 times it), so `0px` makes every corner square.
+- Without these variables the app looks as before, within 2px: its spacing, text sizes and corners that were between two steps moved to the nearest one (text of 12.8px to 13px, corners of 7px to 6px, the bars 2px lower).
+- `--p2d-gap` is still the room between controls; it now takes the value of `--p2d-space` when it is not set.
+
 ### Changed: the list of shapes no longer covers what is selected
 
 - `path2draw/ui`: on an infinite canvas 640px or wider, the list of shapes opens over the drawing. When it would cover the selected shapes, the view now scrolls until they are beside it, and scrolls back when the list closes. If you scroll or zoom while it is open, the view stays where you put it. A shape wider than the room beside the list keeps its left edge in view.

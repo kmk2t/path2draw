@@ -2645,7 +2645,7 @@ export interface ExportedFile {
  *
  * Theming and CSS contract. The app's styles live in the cascade layer `@layer path2draw-ui`, so
  * any unlayered page CSS, or custom properties set on the container, override them cleanly. These
- * 11 custom properties are the supported styling contract (defaults light / dark):
+ * 17 custom properties are the supported styling contract (defaults light / dark):
  *
  * - `--p2d-bg`: the app backdrop (`#f1f3f5` / `#15171a`).
  * - `--p2d-surface`: panels, popovers and buttons (`#ffffff` / `#22262b`).
@@ -2654,11 +2654,26 @@ export interface ExportedFile {
  * - `--p2d-border`: borders and dividers (`#7d8590` / `#6e7781`).
  * - `--p2d-accent`: the active tool, focus rings and accents (`#1971c2` / `#4dabf7`).
  * - `--p2d-accent-fg`: the foreground on `--p2d-accent` (`#ffffff` / `#0b1d2e`).
- * - `--p2d-radius`: the corner radius (`10px`).
- * - `--p2d-gap`: the spacing between controls (`4px`).
+ * - `--p2d-danger`: an error in a field (`#cf222e` / `#ff8182`).
+ * - `--p2d-radius`: the corner radius (`10px`). The smaller and larger corners follow it (0.4,
+ *   0.6 and 1.4 times), so `0px` makes every corner square.
+ * - `--p2d-space`: the unit of all spacing (`4px`). The padding of the parts and the room between
+ *   them are 0.5, 1, 2, 3, 4 or 6 times it.
+ * - `--p2d-gap`: the spacing between controls alone (the value of `--p2d-space`).
  * - `--p2d-target`: the minimum size of an interactive control (`32px`, `44px` on a coarse
  *   pointer).
+ * - `--p2d-text`: the size of the text of a control (`0.8125rem`, which is 13px). Captions and
+ *   headings follow it, and no text is smaller than it or than 11px, whichever is smaller.
+ * - `--p2d-weight`: the weight of the words that are bold (`600`).
+ * - `--p2d-icon`: the size of an icon (`22px`).
+ * - `--p2d-shadow`: how strong the shadows of the floating parts are, as a number (`1`; `0` for
+ *   none, `2` for twice as dark).
  * - `--p2d-font`: the UI font family (`system-ui, sans-serif`).
+ *
+ * Set a few of them together for another look: `--p2d-target: 28px; --p2d-space: 3px;
+ * --p2d-text: 0.75rem; --p2d-icon: 18px; --p2d-radius: 6px` is a compact app, and
+ * `--p2d-radius: 0px; --p2d-shadow: 0` a flat one. Keep `--p2d-target` at 44px or more where
+ * fingers press.
  *
  * Internal class names (`.p2d-*`) and internal variables (`--_p2d-*`) are implementation details
  * and may change in any release. The app puts its CSS into the document (or the shadow root) of
