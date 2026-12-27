@@ -780,7 +780,36 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       const scrim = element("div", "p2d-app-scrim", layout.frame);
       const settings = layersPart?.settings;
       const layersTitle = side.querySelector(".p2d-layers-title");
+      // On a wide infinite canvas the list lies on the drawing: the view scrolls so that the selected
+      // shapes are beside it, and back when it closes, unless the view was changed in between
+      let scrolledForTheList: { readonly by: number; readonly view: string } | undefined;
+      const viewNow = () => {
+        const { left, top } = canvas.getBoundingClientRect();
+        const { x, y } = editorDrawing.pointOf({ clientX: left, clientY: top });
+        return `${x} ${y} ${editorDrawing.view.zoom}`;
+      };
+      const showTheSelectionBesideTheList = () => {
+        const shapes = floating && wide && !side.hidden ? shapesOnTheCanvas() : undefined;
+        if (!shapes) return;
+        const at = stage.getBoundingClientRect();
+        const covering = side.getBoundingClientRect();
+        if (shapes.top > covering.bottom - at.top) return;
+        const by = -shiftBesideSheet(shapes, room(), at, {
+          side: "right",
+          edge: covering.left - at.left,
+        }).x;
+        if (!(by > 0)) return;
+        editorDrawing.changeCanvas({ scrollBy: { x: by, y: 0 } });
+        scrolledForTheList = { by, view: viewNow() };
+      };
+      const scrollBackFromTheList = () => {
+        const scrolled = scrolledForTheList;
+        scrolledForTheList = undefined;
+        if (!scrolled || scrolled.view !== viewNow()) return;
+        editorDrawing.changeCanvas({ scrollBy: { x: -scrolled.by, y: 0 } });
+      };
       const setOpen = (open: boolean, tab?: SettingsTab) => {
+        const opens = open && side.hidden;
         side.hidden = !open;
         scrim.hidden = !open;
         sheet = !open || wide ? undefined : tab ? "settings" : "layers";
@@ -799,6 +828,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         settings?.show(sheet === "settings" ? tab : undefined);
         setInert();
         floating?.sync();
+        if (opens) showTheSelectionBesideTheList();
+        else if (!open) scrollBackFromTheList();
       };
       const syncWhatTheSettingsHide = () => {
         selectionBar?.sync();

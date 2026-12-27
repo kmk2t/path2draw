@@ -262,6 +262,20 @@ export function mountSelectionBar(
       bottom,
     };
   };
+  // The width at which the rows of a bar that needs several have the same number of buttons, or
+  // one less in the last: not six buttons and one alone under them
+  const evenRows = (across: number): number => {
+    const whole = element.offsetWidth;
+    if (whole + LOST_BY_ROUNDING_CSS_PX <= across) return across;
+    const buttons = [...element.children].filter(
+      (button): button is HTMLElement => button instanceof HTMLElement && !button.hidden,
+    );
+    const widest = Math.max(...buttons.map((button) => button.offsetWidth));
+    const around = whole - buttons.reduce((sum, button) => sum + button.offsetWidth, 0);
+    const fitInARow = Math.max(1, Math.floor((across - around) / widest));
+    const rows = Math.ceil(buttons.length / fitInARow);
+    return Math.min(across, Math.ceil(buttons.length / rows) * widest + around);
+  };
   // A press keeps what was typed, which changes the box of the text: a bar that moved then
   // would not be under the pointer any more, and the click would be lost.
   let pressedOnTheBar: number | undefined;
@@ -275,7 +289,7 @@ export function mountSelectionBar(
       if (element.offsetWidth + LOST_BY_ROUNDING_CSS_PX <= across) break;
       element.dataset.p2dNarrow = narrower;
     }
-    element.style.maxWidth = `${across}px`;
+    element.style.maxWidth = `${evenRows(across)}px`;
     const shapes = shapesOnTheCanvas();
     const bar = { width: element.offsetWidth, height: element.offsetHeight };
     let { left, top } = placeBar(shapes, bar, room, shapes?.handle);
