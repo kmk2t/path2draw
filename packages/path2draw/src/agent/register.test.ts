@@ -123,8 +123,65 @@ describe("registerDrawingTools: where the tools go", () => {
     const [read] = modelContext.registered;
     const { execute, ...info } = read?.tool ?? { execute: () => undefined };
     expect(info).toEqual(tools.list()[0]);
-    expect(read?.tool.annotations).toEqual({ readOnlyHint: true });
-    expect(execute({})).toEqual(await tools.call("path2draw_read_drawing", {}));
+    expect(read?.tool.annotations).toEqual({ readOnlyHint: true, untrustedContentHint: true });
+    expect(await execute({})).toEqual(await tools.call("path2draw_read_drawing", {}));
+    tools.dispose();
+  });
+
+  it("gives window.toolManager each tool in its form: the description, schemas and hints in naturalLanguageProperties, and the signal in the tool too", async () => {
+    const toolManager = fakeSurface();
+    vi.stubGlobal("window", { toolManager });
+
+    const tools = registerDrawingTools(drawing);
+    await tools.registered;
+
+    const listed = tools.list();
+    expect(toolManager.registered).toHaveLength(listed.length);
+    toolManager.registered.forEach(({ tool, signal }, index) => {
+      const info = listed[index];
+      const { execute, ...rest } = tool as unknown as Record<string, unknown>;
+      expect(execute).toBeTypeOf("function");
+      expect(rest).toEqual({
+        name: info?.name,
+        naturalLanguageProperties: {
+          description: info?.description,
+          inputSchema: info?.inputSchema,
+          outputSchema: info?.outputSchema,
+          annotations: {
+            effectHint: info?.annotations.readOnlyHint ? "none" : "modifies",
+            outputTrustHint: "untrusted",
+          },
+        },
+        signal,
+      });
+      expect(info?.outputSchema).toBeTypeOf("object");
+    });
+    expect(toolManager.registered.some(({ signal }) => signal.aborted)).toBe(false);
+    tools.dispose();
+    expect(toolManager.registered.every(({ signal }) => signal.aborted)).toBe(true);
+  });
+
+  it("marks what every tool returns as untrusted", () => {
+    const tools = registerDrawingTools(drawing);
+    expect(tools.list().map((tool) => tool.annotations.untrustedContentHint)).toEqual(
+      NAMES.map(() => true),
+    );
+    tools.dispose();
+  });
+
+  it("registers nothing with WebMCP when webMcp is false, and list and call still work", async () => {
+    const toolManager = fakeSurface();
+    const modelContext = fakeSurface();
+    vi.stubGlobal("window", { toolManager });
+    vi.stubGlobal("document", { modelContext });
+
+    const tools = registerDrawingTools(drawing, { webMcp: false });
+
+    expect(await tools.registered).toBeNull();
+    expect(toolManager.registerTool).not.toHaveBeenCalled();
+    expect(modelContext.registerTool).not.toHaveBeenCalled();
+    expect(tools.list().map((tool) => tool.name)).toEqual(NAMES);
+    expect(await tools.call("path2draw_read_drawing")).toMatchObject({ width: 400, height: 300 });
     tools.dispose();
   });
 });

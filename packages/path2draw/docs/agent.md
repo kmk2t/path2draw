@@ -143,7 +143,9 @@ It opens a Chrome window with a profile of its own, and you can draw in that win
 
 ## Check that it is registered
 
-`await drawingTools.registered` is `"document.modelContext"`, or `null`. In the console of the browser, `await document.modelContext.getTools()` lists the five tools.
+`await drawingTools.registered` is where the tools went, or `null`: `"document.modelContext"` in Chrome 159, and `"toolManager"` in a browser that has `window.toolManager`, the place the draft of December 2026 moved registration to. Each place gets the tools in the form it takes. In the console of Chrome 159, `await document.modelContext.getTools()` lists the five tools.
+
+The `toolManager` form follows the draft and the source of Chromium as of 2026-12-27; it is not confirmed in a browser, since Chrome 159 has no `window.toolManager`.
 
 Without WebMCP nothing goes wrong: `registered` is `null`, no agent of the browser sees the tools, and `drawingTools.list()` and `drawingTools.call(name, input)` still work. If you get `null` where you expect a name, check the flag and that the page is on `https:` or `localhost`.
 
@@ -153,7 +155,8 @@ The agent and the person share one history. Each call of `path2draw_edit_shapes`
 
 ## Untrusted input
 
-- Words in a drawing are data a person wrote, or that came with a saved drawing. A model that reads them can take them for instructions, so give it no other tools that could do harm on their say-so.
+- Words in a drawing are data a person wrote, or that came with a saved drawing. A model that reads them can take them for instructions, so give it no other tools that could do harm on their say-so. Every tool is registered with the hint that its result is untrusted (`untrustedContentHint`, or `outputTrustHint: "untrusted"` on `window.toolManager`); a hint is advice to the agent, not a guard.
+- A tool registered with WebMCP runs as it is. If your page checks a call before it runs it (refusing a change while the drawing is being sent, for example), register with `registerDrawingTools(drawing, { webMcp: false })` and hand the tools to your agent with `list()` and `call()`, so that no call goes around your checks.
 - The tools can remove every shape, with no confirmation. Undo is the way back.
 - `dispose()` takes the tools back from the browser.
 

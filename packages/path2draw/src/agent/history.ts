@@ -46,7 +46,7 @@ function stepTool(options: {
       },
       required: [counted, ...STATE_SCHEMA.required],
     }),
-    annotations: { readOnlyHint: false },
+    annotations: { readOnlyHint: false, untrustedContentHint: true },
     run(drawing, { steps }) {
       const wanted = stepsOf(steps);
       if (wanted === undefined) {

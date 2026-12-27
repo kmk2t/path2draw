@@ -3,6 +3,7 @@ import type {
   DrawingToolInfo,
   DrawingTools,
   DrawingToolsSurface,
+  RegisterDrawingToolsOptions,
 } from "../publicInterface.ts";
 import { type DrawingTool, runTool, TOOLS } from "./tools.ts";
 
@@ -47,6 +48,23 @@ const infoOf = ({ name, description, inputSchema, outputSchema, annotations }: D
     annotations,
   });
 
+function toolManagerForm(tool: DrawingTool, signal: AbortSignal): object {
+  const { name, description, inputSchema, outputSchema, annotations } = infoOf(tool);
+  return {
+    name,
+    naturalLanguageProperties: {
+      description,
+      inputSchema,
+      outputSchema: outputSchema ?? {},
+      annotations: {
+        effectHint: annotations.readOnlyHint ? "none" : "modifies",
+        outputTrustHint: annotations.untrustedContentHint ? "untrusted" : "unknown",
+      },
+    },
+    signal,
+  };
+}
+
 async function register(
   [surface, context]: [DrawingToolsSurface, ModelContext],
   drawing: Drawing,
@@ -55,7 +73,10 @@ async function register(
 ): Promise<DrawingToolsSurface | null> {
   const each = TOOLS.map(async (tool) =>
     context.registerTool(
-      { ...infoOf(tool), execute: (input: unknown) => runTool(tool, drawing, input) },
+      {
+        ...(surface === "toolManager" ? toolManagerForm(tool, signal) : infoOf(tool)),
+        execute: async (input: unknown) => runTool(tool, drawing, input),
+      },
       { signal },
     ),
   );
@@ -70,7 +91,10 @@ async function register(
   return signal.aborted ? null : surface;
 }
 
-export function registerDrawingTools(drawing: Drawing): DrawingTools {
+export function registerDrawingTools(
+  drawing: Drawing,
+  options: RegisterDrawingToolsOptions = {},
+): DrawingTools {
   if (
     typeof drawing !== "object" ||
     drawing === null ||
@@ -82,7 +106,7 @@ export function registerDrawingTools(drawing: Drawing): DrawingTools {
   const controller = new AbortController();
   const abort = () => controller.abort();
   let disposed = false;
-  const found = findModelContext();
+  const found = options.webMcp === false ? undefined : findModelContext();
   const registered = found
     ? register(found, drawing, controller.signal, abort)
     : Promise.resolve(null);

@@ -25,13 +25,14 @@ import { … } from "path2draw/agent";
 | [`DrawingToolInfo`](#drawingtoolinfo) | One tool of [`DrawingTools`](#drawingtools), as an agent sees it. |
 | [`DrawingTools`](#drawingtools) | What [`registerDrawingTools`](#registerdrawingtools) returns. |
 | [`DrawingToolsSurface`](#drawingtoolssurface) | Where [`registerDrawingTools`](#registerdrawingtools) registered the tools. |
+| [`RegisterDrawingToolsOptions`](#registerdrawingtoolsoptions) | The options of [`registerDrawingTools`](#registerdrawingtools). |
 
 ## Functions
 
 ### `registerDrawingTools`
 
 ```ts
-function registerDrawingTools(drawing: Drawing): DrawingTools;
+function registerDrawingTools(drawing: Drawing, options?: RegisterDrawingToolsOptions): DrawingTools;
 ```
 
 Gives an AI agent tools to read and change a drawing: registers them with WebMCP, the API
@@ -81,8 +82,10 @@ The tools (their names start with `path2draw_`):
 
 It looks for WebMCP in `window.toolManager`, `document.modelContext` and
 `navigator.modelContext`, in this order, and registers every tool with the first that has a
-`registerTool` function, with the signal of an `AbortController` that
-[`DrawingTools.dispose`](#drawingtoolsdispose) aborts. A page without WebMCP (most browsers today) still has
+`registerTool` function, in the form that place takes ([`DrawingToolsSurface`](#drawingtoolssurface)), with the
+signal of an `AbortController` that [`DrawingTools.dispose`](#drawingtoolsdispose) aborts. Every tool is
+registered as one whose result is untrusted: the words of a drawing are data, whoever wrote
+them. A page without WebMCP (most browsers today) still has
 [`DrawingTools.list`](#drawingtoolslist) and [`DrawingTools.call`](#drawingtoolscall). The tools of one drawing can be
 registered at a time on a page, because the names are the same: dispose of the tools of one
 drawing before you register those of another.
@@ -98,6 +101,7 @@ tools.dispose();
 | Parameter | |
 | --- | --- |
 | `drawing` | The drawing the tools read and change. |
+| `options` | Whether to register the tools with WebMCP. |
 
 **Returns:** The tools: where they were registered, and `list`, `call` and `dispose`
 
@@ -116,11 +120,11 @@ each, and what is registered with WebMCP besides the function that runs it.
 
 | Member | Type | |
 | --- | --- | --- |
-| `annotations` | `{ readonly readOnlyHint: boolean; }` | Hints for the agent |
+| `annotations` | `{ readonly readOnlyHint: boolean; readonly untrustedContentHint: boolean; }` | Hints for the agent |
 | `description` | `string` | What the tool does and when to use it, in English, for an agent |
 | `inputSchema` | `Readonly<Record<string, unknown>>` | The JSON Schema of what the tool takes: an object |
 | `name` | `string` | The name of the tool, which [`DrawingTools.call`](#drawingtoolscall) takes. Each starts with `path2draw_` |
-| `outputSchema?` | `Readonly<Record<string, unknown>>` | The JSON Schema of what the tool returns, `{ error }` included. Left out for a tool whose result is plain |
+| `outputSchema?` | `Readonly<Record<string, unknown>>` | The JSON Schema of what the tool returns, `{ error }` included. Every tool of `path2draw/agent` has one |
 
 ### `DrawingTools`
 
@@ -178,7 +182,8 @@ readonly registered: Promise<DrawingToolsSurface | null>;
 ```
 
 Where the tools were registered with WebMCP, once every tool is: the
-[`DrawingToolsSurface`](#drawingtoolssurface) that took them, or `null` if the page has no WebMCP, if the browser
+[`DrawingToolsSurface`](#drawingtoolssurface) that took them, or `null` if the page has no WebMCP, if
+[`RegisterDrawingToolsOptions.webMcp`](#registerdrawingtoolsoptions) is `false`, if the browser
 refused a tool (then none of them stays registered), or if [`DrawingTools.dispose`](#drawingtoolsdispose) was
 called first. It never rejects. [`DrawingTools.list`](#drawingtoolslist) and [`DrawingTools.call`](#drawingtoolscall) work in
 every case
@@ -192,3 +197,20 @@ type DrawingToolsSurface = "toolManager" | "document.modelContext" | "navigator.
 Where [`registerDrawingTools`](#registerdrawingtools) registered the tools: the first of these that the page has
 with a `registerTool` function, in this order. They are the places the WebMCP API has had in
 the browsers that have it behind a flag, as the draft of the API changed.
+
+`"toolManager"` takes a tool in the form of the draft of December 2026: its description, schemas
+and hints inside `naturalLanguageProperties`, with the hints `effectHint` and `outputTrustHint`.
+The two `modelContext` places take them beside the name, with the hints `readOnlyHint` and
+`untrustedContentHint`. [`registerDrawingTools`](#registerdrawingtools) gives each place its form.
+
+### `RegisterDrawingToolsOptions`
+
+```ts
+interface RegisterDrawingToolsOptions { … }
+```
+
+The options of [`registerDrawingTools`](#registerdrawingtools).
+
+| Member | Type | |
+| --- | --- | --- |
+| `webMcp?` | `boolean` | `false` registers nothing with WebMCP: [`DrawingTools.registered`](#drawingtoolsregistered) is `null`, and the tools are reached through [`DrawingTools.list`](#drawingtoolslist) and [`DrawingTools.call`](#drawingtoolscall) only. For a page that hands the tools to an agent of its own and checks each call first (refusing a change while the drawing is being sent, for example): a tool registered with WebMCP runs without those checks. Default `true` |
