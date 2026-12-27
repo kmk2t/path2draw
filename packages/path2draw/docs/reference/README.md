@@ -9,7 +9,7 @@ The pages below list every function and type the package exports, with its signa
 | [`path2draw`](path2draw.md) | 45 | Drawing on your own `<canvas>`, with `draw` and the tools, undo, saving and export. |
 | [`path2draw/ui`](path2draw-ui.md) | 10 | The whole drawing app in one call, its CSS included, with `mountDrawingApp` or `openDrawingAppDialog`. |
 | [`path2draw/room`](path2draw-room.md) | 5 | A room for a drawing, with `createRoom`. |
-| [`path2draw/agent`](path2draw-agent.md) | 4 | Tools for an AI agent to read and change a drawing, with `registerDrawingTools`. |
+| [`path2draw/agent`](path2draw-agent.md) | 5 | Tools for an AI agent to read and change a drawing, with `registerDrawingTools`. |
 | [`path2draw/trace`](path2draw-trace.md) | 2 | Turning a picture into shapes, with `traceImage`. |
 | [`path2draw/animate`](path2draw-animate.md) | 3 | Shapes that move. |
 | [`path2draw/schema/drawing/v2`](path2draw-schema-drawing-v2.md) | 1 | The JSON Schema of a saved drawing, to check a drawing without a canvas. |
@@ -36,7 +36,7 @@ Types: [`Room`](path2draw-room.md#room), [`RoomMember`](path2draw-room.md#roomme
 
 Functions: [`registerDrawingTools`](path2draw-agent.md#registerdrawingtools)
 
-Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`](path2draw-agent.md#drawingtools), [`DrawingToolsSurface`](path2draw-agent.md#drawingtoolssurface)
+Types: [`DrawingToolInfo`](path2draw-agent.md#drawingtoolinfo), [`DrawingTools`](path2draw-agent.md#drawingtools), [`DrawingToolsSurface`](path2draw-agent.md#drawingtoolssurface), [`RegisterDrawingToolsOptions`](path2draw-agent.md#registerdrawingtoolsoptions)
 
 ## `path2draw/trace`
 
@@ -82,7 +82,7 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | `imageShape`                                         | the pen and the eraser                          | +1.2 kB |
 | `zoomGestures`                                       | the pen and the eraser                          | +1.9 kB |
 | `createRoom` of `path2draw/room`                     | the pen and the eraser                          | +2.7 kB |
-| `registerDrawingTools` of `path2draw/agent`          | the pen and the eraser                          | +7.8 kB |
+| `registerDrawingTools` of `path2draw/agent`          | the pen and the eraser                          | +8.0 kB |
 | `traceImage` of `path2draw/trace`                    | the pen and the eraser                          | +18 kB  |
 | `animate` and `toAnimatedSVG` of `path2draw/animate` | the pen and the eraser                          | +3.2 kB |
 | `editTool`                                           | the pen, the eraser, `moveTool` and `shapeTool` | +5.1 kB |

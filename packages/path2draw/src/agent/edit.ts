@@ -723,7 +723,7 @@ export const editShapes: DrawingTool = {
     "Draws, changes and removes shapes in one call: draw a figure from a few shapes, label it with text, or move or recolor many at once. All of it is checked first, and if anything is wrong nothing changes and the error says which item. Read the drawing first to know the ids and where things are. The call can be taken back with the undo tool.",
   inputSchema: INPUT_SCHEMA,
   outputSchema: OUTPUT_SCHEMA,
-  annotations: { readOnlyHint: false },
+  annotations: { readOnlyHint: false, untrustedContentHint: true },
   run(drawing, input) {
     const planned = plan(drawing, input);
     if ("issues" in planned) return issuesError(planned.issues);

@@ -16,7 +16,12 @@
 import { registerDrawingTools } from "./agent/register.ts";
 import type * as Public from "./publicInterface.ts";
 
-export type { DrawingToolInfo, DrawingTools, DrawingToolsSurface } from "./publicInterface.ts";
+export type {
+  DrawingToolInfo,
+  DrawingTools,
+  DrawingToolsSurface,
+  RegisterDrawingToolsOptions,
+} from "./publicInterface.ts";
 
 export { registerDrawingTools };
 

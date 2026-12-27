@@ -6,7 +6,7 @@ Every public name of each import, with its parameters, return type and members, 
 
 ```text
 path2draw/agent:DrawingToolInfo interface
-path2draw/agent:DrawingToolInfo.annotations property readonly: { readonly readOnlyHint: boolean; }
+path2draw/agent:DrawingToolInfo.annotations property readonly: { readonly readOnlyHint: boolean; readonly untrustedContentHint: boolean; }
 path2draw/agent:DrawingToolInfo.description property readonly: string
 path2draw/agent:DrawingToolInfo.inputSchema property readonly: Readonly<Record<string, unknown>>
 path2draw/agent:DrawingToolInfo.name property readonly: string
@@ -22,9 +22,12 @@ path2draw/agent:DrawingTools.list method
 path2draw/agent:DrawingTools.list() returns: DrawingToolInfo[]
 path2draw/agent:DrawingTools.registered property readonly: Promise<DrawingToolsSurface | null>
 path2draw/agent:DrawingToolsSurface type: "toolManager" | "document.modelContext" | "navigator.modelContext"
+path2draw/agent:RegisterDrawingToolsOptions interface
+path2draw/agent:RegisterDrawingToolsOptions.webMcp property readonly?: boolean
 path2draw/agent:registerDrawingTools function
 path2draw/agent:registerDrawingTools() returns: DrawingTools
 path2draw/agent:registerDrawingTools(1) param drawing: Drawing
+path2draw/agent:registerDrawingTools(2) param options?: RegisterDrawingToolsOptions
 path2draw/animate:DrawingPlayer interface
 path2draw/animate:DrawingPlayer.duration property readonly: number
 path2draw/animate:DrawingPlayer.play method
