@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.30] - 2026-12-27
+
 ### Fixed: a purple dot beside Color details for a color that is off
 
 - `path2draw/ui`: with a selected shape whose line (or fill) is off, the dot beside **Color details** showed purple, the color the picker starts from, which no shape has. It now shows the mark of no color, as the swatch does.
