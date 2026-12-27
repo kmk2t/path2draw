@@ -217,7 +217,8 @@ go outside does not close it. While it is open, another call returns the same pr
 
 The focus starts on the tool in use, where the keys of the app work. While Done makes the files
 or `confirmCancel` is asked, Cancel and Done are `aria-disabled` (they keep the focus and do
-nothing), and the focus goes back where it was when the question is answered "no". The page
+nothing), and the focus goes back where it was when the question is answered "no". The question
+of the dialog itself is an `alertdialog` over the app, with the focus on **Keep drawing**. The page
 behind does not scroll: the dialog and its backdrop have `overscroll-behavior: contain` (a
 browser that ignores it on a box that does not scroll, such as Safari, may move the page a
 little), and the app leaves the style of the page alone.
@@ -386,7 +387,7 @@ the heading, and names the dialog for screen readers.
 | Member | Type | |
 | --- | --- | --- |
 | `anchor?` | `Element` | With `size: "small"`, the element to open next to (the button that opened it, for example). |
-| `confirmCancel?` | `() => boolean \| Promise<boolean>` | Asked before Cancel, Escape, the back gesture or a click outside closes a drawing that changed since it opened. Return false (or a promise of false) to keep drawing. |
+| `confirmCancel?` | `(() => boolean \| Promise<boolean>) \| false` | Asked before Cancel, Escape, the back gesture or a click outside closes a drawing that changed since it opened. Return false (or a promise of false) to keep drawing. Without it the dialog asks by itself ("Discard this drawing?", with **Keep drawing** and **Discard**; Escape and a click beside the question keep drawing). `false` closes without asking. |
 | `signal?` | `AbortSignal` | Aborting it closes the dialog as Cancel does, without `confirmCancel` (on a route change, for example). |
 | `size?` | `"full" \| "small"` | `"full"` (the default) fills the screen. `"small"` is a box of up to 400 × 480 px, like a popover: next to `anchor`, or in the middle; a sheet from the bottom on screens narrower than 640px. |
 | `title?` | `string` | The heading of the dialog, a level-1 heading that names it. The default is the `drawing` label ("Drawing"). |
@@ -648,6 +649,8 @@ back to the base dictionary chosen by `lang`.
 | `dashSolid` | `string` | The dash preset with no gaps. |
 | `delete` | `string` | The name of the button that removes a shape, and of the one that removes the selected shapes. |
 | `detail` | `string` | The name of the slider for how fine the shapes follow the image. |
+| `discard` | `string` | The answer to `discardQuestion` that closes the dialog without the drawing. |
+| `discardQuestion` | `string` | What [`openDrawingAppDialog`](#opendrawingappdialog) asks before it closes without a drawing that changed. |
 | `done` | `string` | The button of [`openDrawingAppDialog`](#opendrawingappdialog) that closes the dialog with the drawing. |
 | `download` | `string` | The name of the group of download buttons. |
 | `downloadCaption` | `string` | The short word on the Save button. A word that is not in `download` gives way to `download`. |
@@ -690,6 +693,7 @@ back to the base dictionary chosen by `lang`.
 | `joinBevel` | `string` | The corner that is cut flat. |
 | `joinMiter` | `string` | The corner that ends in a point. |
 | `joinRound` | `string` | The corner that is rounded. |
+| `keepDrawing` | `string` | The answer to `discardQuestion` that goes back to the drawing. |
 | `largerText` | `string` | The name of the button that makes the text larger, while it is typed or selected. |
 | `layers` | `string` | The title of the list of shapes. |
 | `line` | `string` | The name of the line tool, and of a straight line in the list of shapes. |

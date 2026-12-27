@@ -85,7 +85,7 @@ path2draw/ui:DrawingApp.theme property: "auto" | "light" | "dark"
 path2draw/ui:DrawingApp.tool property: string
 path2draw/ui:DrawingAppDialogOptions interface
 path2draw/ui:DrawingAppDialogOptions.anchor property?: Element
-path2draw/ui:DrawingAppDialogOptions.confirmCancel property?: () => boolean | Promise<boolean>
+path2draw/ui:DrawingAppDialogOptions.confirmCancel property?: (() => boolean | Promise<boolean>) | false
 path2draw/ui:DrawingAppDialogOptions.signal property?: AbortSignal
 path2draw/ui:DrawingAppDialogOptions.size property?: "full" | "small"
 path2draw/ui:DrawingAppDialogOptions.title property?: string
@@ -186,6 +186,8 @@ path2draw/ui:Labels.dashOffset property readonly: string
 path2draw/ui:Labels.dashSolid property readonly: string
 path2draw/ui:Labels.delete property readonly: string
 path2draw/ui:Labels.detail property readonly: string
+path2draw/ui:Labels.discard property readonly: string
+path2draw/ui:Labels.discardQuestion property readonly: string
 path2draw/ui:Labels.done property readonly: string
 path2draw/ui:Labels.download property readonly: string
 path2draw/ui:Labels.downloadCaption property readonly: string
@@ -228,6 +230,7 @@ path2draw/ui:Labels.invalidPath property readonly: string
 path2draw/ui:Labels.joinBevel property readonly: string
 path2draw/ui:Labels.joinMiter property readonly: string
 path2draw/ui:Labels.joinRound property readonly: string
+path2draw/ui:Labels.keepDrawing property readonly: string
 path2draw/ui:Labels.largerText property readonly: string
 path2draw/ui:Labels.layers property readonly: string
 path2draw/ui:Labels.line property readonly: string

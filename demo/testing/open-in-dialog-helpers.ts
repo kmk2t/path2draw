@@ -26,9 +26,20 @@ export async function open(options: DrawingAppDialogOptions = {}) {
   const bar = (name: "cancel" | "done") =>
     dialog.querySelector<HTMLButtonElement>(`.p2d-dialog-${name}`) as HTMLButtonElement;
   later(() => {
-    if (dialog.isConnected) bar("cancel").click();
+    if (!dialog.isConnected) return;
+    bar("cancel").click();
+    dialog.querySelector<HTMLButtonElement>(".p2d-dialog-discard")?.click();
   });
   return { result, dialog, canvas, cancel: bar("cancel"), done: bar("done") };
+}
+
+/** Answers "Discard this drawing?" with Discard as soon as the dialog asks it. */
+export function discardWhenAsked(dialog: HTMLDialogElement): void {
+  const observer = new MutationObserver(() =>
+    dialog.querySelector<HTMLButtonElement>(".p2d-dialog-discard")?.click(),
+  );
+  observer.observe(dialog, { childList: true });
+  later(() => observer.disconnect());
 }
 
 export const shapes = (dialog: HTMLDialogElement) =>

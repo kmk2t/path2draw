@@ -2401,6 +2401,12 @@ export interface Labels {
   readonly done: string;
   /** The button of {@link openDrawingAppDialog} that closes the dialog without the drawing. */
   readonly cancel: string;
+  /** What {@link openDrawingAppDialog} asks before it closes without a drawing that changed. */
+  readonly discardQuestion: string;
+  /** The answer to `discardQuestion` that goes back to the drawing. */
+  readonly keepDrawing: string;
+  /** The answer to `discardQuestion` that closes the dialog without the drawing. */
+  readonly discard: string;
 }
 /**
  * The name of a tool that comes with the app. An app without `tools` has the first nine, in this
@@ -3440,9 +3446,11 @@ export interface DrawingAppDialogOptions extends DrawingAppOptions {
   title?: string;
   /**
    * Asked before Cancel, Escape, the back gesture or a click outside closes a drawing that changed
-   * since it opened. Return false (or a promise of false) to keep drawing.
+   * since it opened. Return false (or a promise of false) to keep drawing. Without it the dialog
+   * asks by itself ("Discard this drawing?", with **Keep drawing** and **Discard**; Escape and a
+   * click beside the question keep drawing). `false` closes without asking.
    */
-  confirmCancel?: () => boolean | Promise<boolean>;
+  confirmCancel?: (() => boolean | Promise<boolean>) | false;
   /** Aborting it closes the dialog as Cancel does, without `confirmCancel` (on a route change, for example). */
   signal?: AbortSignal;
 }
@@ -3479,7 +3487,8 @@ export interface DrawingAppDialogResult {
  *
  * The focus starts on the tool in use, where the keys of the app work. While Done makes the files
  * or `confirmCancel` is asked, Cancel and Done are `aria-disabled` (they keep the focus and do
- * nothing), and the focus goes back where it was when the question is answered "no". The page
+ * nothing), and the focus goes back where it was when the question is answered "no". The question
+ * of the dialog itself is an `alertdialog` over the app, with the focus on **Keep drawing**. The page
  * behind does not scroll: the dialog and its backdrop have `overscroll-behavior: contain` (a
  * browser that ignores it on a box that does not scroll, such as Safari, may move the page a
  * little), and the app leaves the style of the page alone.

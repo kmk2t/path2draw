@@ -208,12 +208,53 @@ function show(
     }
   };
 
+  // The question of the dialog itself, for a page that gives no confirmCancel
+  let answer: ((discard: boolean) => void) | undefined;
+  const ask = () =>
+    new Promise<boolean>((resolveAnswer) => {
+      const cover = element("div", "p2d-dialog-ask", dialog);
+      const box = element("div", "p2d-dialog-ask-box", cover);
+      const question = element("p", "p2d-dialog-ask-text", box);
+      const buttons = element("div", "p2d-dialog-ask-buttons", box);
+      const keep = element("button", "p2d-button p2d-dialog-keep", buttons);
+      const discard = element("button", "p2d-button p2d-dialog-discard", buttons);
+      box.setAttribute("role", "alertdialog");
+      box.setAttribute("aria-modal", "true");
+      box.setAttribute("aria-labelledby", `${id}-ask`);
+      question.id = `${id}-ask`;
+      question.textContent = labels.discardQuestion;
+      for (const [button, text] of [
+        [keep, labels.keepDrawing],
+        [discard, labels.discard],
+      ] as const) {
+        button.type = "button";
+        button.textContent = text;
+      }
+      bar.inert = true;
+      body.inert = true;
+      answer = (value) => {
+        answer = undefined;
+        bar.inert = false;
+        body.inert = false;
+        cover.remove();
+        resolveAnswer(value);
+      };
+      keep.addEventListener("click", () => answer?.(false));
+      discard.addEventListener("click", () => answer?.(true));
+      cover.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (event.target === cover) answer?.(false);
+      });
+      keep.focus({ preventScroll: true });
+    });
+  const confirm = confirmCancel === false ? undefined : (confirmCancel ?? ask);
+
   const requestCancel = async () => {
     if (settled || busy) return;
-    if (confirmCancel && JSON.stringify(drawing) !== start) {
+    if (confirm && JSON.stringify(drawing) !== start) {
       setBusy(true);
       try {
-        if (!(await confirmCancel())) return;
+        if (!(await confirm())) return;
       } catch (error) {
         fail(error);
         return;
@@ -252,7 +293,8 @@ function show(
     setTimeout(() => {
       escaping = false;
     });
-    if (!handled) void requestCancel();
+    if (answer) answer(false);
+    else if (!handled) void requestCancel();
   });
   listen(dialog, "cancel", (event) => {
     event.preventDefault();
