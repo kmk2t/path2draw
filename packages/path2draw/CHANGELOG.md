@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.29] - 2026-12-27
+
 ### Fixed: the tools of an agent in the next form of WebMCP
 
 - `path2draw/agent`: on `window.toolManager`, `registerDrawingTools` now registers each tool in the form the draft of December 2026 takes: the description, the schemas and the hints inside `naturalLanguageProperties`, with the signal in the tool as well as in the options. Before, it gave the form of `document.modelContext`, with which a browser that has `window.toolManager` registers a tool that no agent of the browser sees, while `registered` said `"toolManager"`. On `document.modelContext` (Chrome 159) nothing changes.
