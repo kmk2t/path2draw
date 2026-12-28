@@ -8,6 +8,7 @@
     "demo:build": "bun run build:lib && node scripts/build.mjs",
     "demo:shots": "bun run build:lib && node scripts/shots.mjs",
     "shots": "bun run build:lib && node scripts/shots.mjs && node scripts/examples-check.mjs --previews",
+    "examples:check": "bun run build:lib && node scripts/examples-check.mjs",
     "examples:shots": "bun run build:lib && node scripts/examples-check.mjs --shots",
     "examples:previews": "bun run build:lib && node scripts/examples-check.mjs --previews",
     "test:browser": "bun run test:pages && node scripts/examples-check.mjs",

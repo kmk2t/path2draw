@@ -93,7 +93,7 @@ The jobs are in `.github/workflows/ci.yml`. What runs, and when:
 
 - **An ordinary pull request** runs the static checks and the unit tests: `lint`, `build`, `typecheck`, `test`, `docs:check`, `pack:check` and `demo:build`. `bun run check` runs the same checks in the same order, so run it before you open a pull request.
 - **An ordinary pull request that adds or changes browser test files** runs just those files on Linux in Chromium, WebKit and Firefox. The required browser check reports the result and fails if CI cannot select the changed tests. If the pull request changes no browser test files or only deletes them, CI skips the browser jobs and installation.
-- **Release runs the full CI** (`ci.yml` with `full: true`) before it makes a tag: the checks, the browser tests of three browsers, and the pictures of the demo and the examples. What fails there is fixed before the release.
+- **Release runs the full CI** (`ci.yml` with `full: true`) before it makes a tag: the checks, the browser tests of three browsers, the check of the examples, and the pictures of the demo. What fails there is fixed before the release. CI does not keep pictures of the examples; to see them, run `bun run --filter path2draw-demo examples:shots <folder>`.
 - Nothing runs on a push to `main`, and CI is not run by hand.
 
 The label `release:fix` runs the full CI on the pull request that fixes a failure of Release CI. A maintainer adds it with `gh pr edit <number> --add-label release:fix` only for that purpose. Each later push runs the full CI as long as the label is present. The full run takes the place of the changed-file run. Remove the label when the fix is done with `gh pr edit <number> --remove-label release:fix`.
