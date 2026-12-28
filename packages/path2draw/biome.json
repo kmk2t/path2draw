@@ -7,7 +7,10 @@
       "path": "../../lint/folder.grit",
       "includes": ["*/**/*", "!docs/**", "!lint/**", "!scripts/**", "!src/**", "!testing/**"]
     },
-    { "path": "../../lint/json-place.grit", "includes": ["tsconfig.*.json"] },
+    {
+      "path": "../../lint/json-place.grit",
+      "includes": ["tsconfig.*.json", "!tsconfig.mutator.json"]
+    },
     {
       "path": "./lint/entry-place.grit",
       "includes": [

@@ -11,5 +11,6 @@ __diff__
 test-results
 playwright-report
 .vitest
+.mutator
 *.tgz
 .claude/settings.local.json
