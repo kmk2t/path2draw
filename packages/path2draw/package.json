@@ -77,11 +77,14 @@
     "format": "biome check --write .",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "mutation": "mutator --since origin/main",
+    "mutation:all": "mutator",
     "demo:sample": "node scripts/make-demo-sample.ts",
     "pack:check": "node scripts/pack-check.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
+    "@mizchi/mutator": "0.5.10",
     "@types/node": "26.6.12",
     "ajv": "8.20.0",
     "fast-check": "4.11.0",
