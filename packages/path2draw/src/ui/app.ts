@@ -49,7 +49,7 @@ import { mountSelectionBar, type SelectionBar } from "./selection-bar.ts";
 import { selectionOnCanvas } from "./selection-on-canvas.ts";
 import { bindShortcuts, takesText } from "./shortcuts.ts";
 import css from "./style.css?inline";
-import { createSvgIcon } from "./svg.ts";
+import { createSvgIcon, setIcon } from "./svg.ts";
 import { sizeTextsWhileTyping } from "./text-size.ts";
 import { mountToolbar, type Part } from "./toolbar.ts";
 import {
@@ -599,6 +599,15 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", labels.drawing);
     hint.textContent = labels.drawHere;
+    // The icon of the pen before the words, where the editor has that tool: the hint says what to
+    // do with what
+    const pen = mountedEditor.tools.find((tool) => tool.id === "pen");
+    if (pen) {
+      const icon = element("span", "p2d-icon");
+      icon.setAttribute("aria-hidden", "true");
+      setIcon(icon, pen.icon);
+      hint.prepend(icon);
+    }
 
     let selectionBar: SelectionBar | undefined;
     let convert: ConvertOnPress | undefined;

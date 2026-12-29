@@ -253,6 +253,33 @@ describe("small things that tell what the app can do", () => {
     for (const word of words) expect(word.getBoundingClientRect().width).toBeLessThanOrEqual(1);
   });
 
+  it("Draw here is a pill in the middle of the paper, with the icon of the pen before the words", async () => {
+    const { root, canvas, app } = setup({}, 1000, 640);
+    await frames();
+    const hint = root.querySelector<HTMLElement>(".p2d-app-hint") as HTMLElement;
+    const icon = hint.querySelector<HTMLElement>(".p2d-icon") as HTMLElement;
+    expect(hint.textContent).toBe("Draw here");
+    expect(icon.getAttribute("aria-hidden")).toBe("true");
+    expect(icon.innerHTML).toBe(
+      root.querySelector('.p2d-tool[data-tool="pen"] .p2d-icon')?.innerHTML,
+    );
+    const [pill, paper, picture] = [hint, canvas, icon].map((e) => e.getBoundingClientRect());
+    expect(Number.parseFloat(getComputedStyle(hint).borderTopLeftRadius)).toBeGreaterThanOrEqual(
+      pill!.height / 2,
+    );
+    expect(getComputedStyle(hint).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    expect(pill!.left + pill!.width / 2).toBeCloseTo(paper!.left + paper!.width / 2, 0);
+    expect(picture!.left).toBeGreaterThan(pill!.left);
+    expect(picture!.right).toBeLessThan(pill!.right);
+    expect(picture!.width).toBeGreaterThan(0);
+    // With a shape on the paper, the pill is gone
+    app.drawing.update([
+      { id: "square", z: "V", d: "M100 100h80v80h-80Z", style: { fillStyle: "#2f9e44" } },
+    ]);
+    await frames();
+    expect(getComputedStyle(hint).display).toBe("none");
+  });
+
   it("Draw here goes away while the first text is typed, and comes back when nothing was typed", async () => {
     const { root, canvas, app } = setup({ tool: "text" }, 1000, 640);
     await frames();
