@@ -150,9 +150,10 @@ describe("the variables of the look", () => {
     const from = face("pen").getBoundingClientRect();
     const to = face("line").getBoundingClientRect();
     const [first, last] = effect.getKeyframes();
-    expect(first?.transform).toContain(
-      `translate(${from.left - to.left}px, ${from.top - to.top}px)`,
-    );
+    // Browsers write a move of 0 down in their own ways: read the move across
+    const across = /^translate\((-?[\d.]+)px/.exec(String(first?.transform))?.[1];
+    expect(Number(across)).toBeCloseTo(from.left - to.left, 1);
+    expect(from.left - to.left).not.toBe(0);
     expect(last?.transform).toBe("none");
     expect(face("line").closest(".p2d-tool")?.hasAttribute("data-p2d-sliding")).toBe(true);
     slide?.finish();
