@@ -1156,6 +1156,19 @@
     color: var(--_p2d-accent);
   }
 
+  /* With a mouse, a row shows its buttons when the pointer is over it, when it has the focus and
+     when it is the chosen one: the list reads as names. A layer that is hidden or locked keeps that
+     button in sight, as the mark of it. A finger has no hover, so there the buttons always show. */
+  @media (hover: hover) and (pointer: fine) {
+    .p2d-layer-row:not(:hover, :focus-visible, :focus-within, [aria-current="true"])
+      > .p2d-layer-button:not([aria-pressed="true"], .p2d-layer-expander),
+    .p2d-layer-row:not(:hover, :focus-visible, :focus-within, [aria-current="true"])
+      > .p2d-layer-line
+      > .p2d-layer-button:not([aria-pressed="true"], .p2d-layer-expander) {
+      opacity: 0;
+    }
+  }
+
   .p2d-layer-drop {
     position: absolute;
     right: 4px;
