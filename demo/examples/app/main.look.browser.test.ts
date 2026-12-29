@@ -69,22 +69,50 @@ describe.each(["wide", "phone"] as const)("the look of the app (%s)", (size) => 
     expect(looks[0]).not.toContain("none");
   });
 
-  it("Line and Fill in the panel of the colors have a border, and the chosen one the accent", async () => {
+  it("Line and Fill are one track with the choice raised on it, as every choice of one among a few", async () => {
     const { root, one } = mount(size);
     one(".p2d-paint-button").click();
     await frames();
-    const variable = (name: string) => {
+    const variable = (name: string, property: "color" | "backgroundColor" = "color") => {
       const probe = document.createElement("i");
-      probe.style.color = `var(--_p2d-${name})`;
+      probe.style[property] = `var(--_p2d-${name})`;
       root.append(probe);
-      const color = getComputedStyle(probe).color;
+      const color = getComputedStyle(probe)[property];
       probe.remove();
       return color;
     };
-    const border = (state: string) =>
-      getComputedStyle(one(`.p2d-paint-panel .p2d-target[aria-checked="${state}"]`)).borderTopColor;
-    expect(border("true")).toBe(variable("accent"));
-    expect(border("false")).toBe(variable("border"));
+    const clear = "rgba(0, 0, 0, 0)";
+    const look = (part: Element) => {
+      const { borderTopColor, backgroundColor, boxShadow, fontWeight } = getComputedStyle(part);
+      return { borderTopColor, backgroundColor, boxShadow, fontWeight };
+    };
+    const track = one(".p2d-paint-panel .p2d-paint-target");
+    const chosen = look(one('.p2d-paint-panel .p2d-target[aria-checked="true"]'));
+    const other = look(one('.p2d-paint-panel .p2d-target[aria-checked="false"]'));
+    expect(getComputedStyle(track).backgroundColor).toBe(variable("hover", "backgroundColor"));
+    expect(chosen.borderTopColor).toBe(variable("border"));
+    expect(chosen.backgroundColor).toBe(variable("surface", "backgroundColor"));
+    expect(chosen.boxShadow).not.toBe("none");
+    expect(other).toEqual({
+      borderTopColor: clear,
+      backgroundColor: clear,
+      boxShadow: "none",
+      fontWeight: "400",
+    });
+
+    // The same choice as radio buttons (the repeat of a motion, the method of a conversion)
+    const seg = document.createElement("div");
+    seg.className = "p2d-seg";
+    seg.innerHTML =
+      '<label class="p2d-seg-item"><input class="p2d-radio" type="radio" name="look" checked /><span class="p2d-seg-face">One</span></label>' +
+      '<label class="p2d-seg-item"><input class="p2d-radio" type="radio" name="look" /><span class="p2d-seg-face">Two</span></label>';
+    root.append(seg);
+    const [first, second] = seg.querySelectorAll(".p2d-seg-face");
+    if (!first || !second) throw new Error("the track has no two faces");
+    expect(getComputedStyle(seg).backgroundColor).toBe(getComputedStyle(track).backgroundColor);
+    expect(look(first)).toEqual(chosen);
+    expect(look(second)).toEqual(other);
+    seg.remove();
   });
 });
 
