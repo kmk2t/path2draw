@@ -31,10 +31,16 @@ const mores = (root: Element) => [...root.querySelectorAll<HTMLButtonElement>(".
 const menuOf = (more: HTMLButtonElement) => more.nextElementSibling as HTMLElement;
 const itemOf = (more: HTMLButtonElement, id: string) =>
   menuOf(more).querySelector<HTMLButtonElement>(`[value="${id}"]`)!;
+/** The name of a line of a menu, without the key at its end */
+const nameOf = (item: HTMLElement) =>
+  [...item.childNodes]
+    .filter((node) => node.nodeType === Node.TEXT_NODE)
+    .map((node) => node.textContent)
+    .join("");
 const itemsOf = (more: HTMLButtonElement) =>
   [...menuOf(more).querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].map((b) => [
     b.value,
-    b.textContent,
+    nameOf(b),
   ]);
 const isOpen = (more: HTMLButtonElement) => menuOf(more).matches(":popover-open");
 
@@ -283,6 +289,35 @@ describe("the slot of the shapes in the toolbar", () => {
     expect(document.activeElement).toBe(itemOf(more, "ellipse"));
   });
 
+  it("shows the key of each tool at the end of its line, in one column, and tells it to a screen reader", async () => {
+    const { root } = inApp();
+    const more = mores(root)[0]!;
+    more.click();
+    const keys = ["rect", "roundRect", "ellipse"].map((id) => {
+      const item = itemOf(more, id);
+      const key = item.querySelector<HTMLElement>(".p2d-key")!;
+      expect(key.tagName).toBe("KBD");
+      expect(key.getAttribute("aria-hidden")).toBe("true");
+      expect(item.getAttribute("aria-keyshortcuts")).toBe(key.textContent);
+      return key;
+    });
+    expect(keys.map((key) => key.textContent)).toEqual(["R", "Shift+R", "O"]);
+    // The line of the chosen tool has a check mark too: the keys still end at the same place
+    itemOf(more, "rect").click();
+    more.click();
+    const ends = keys.map((key) => Math.round(key.getBoundingClientRect().right));
+    expect(new Set(ends).size).toBe(1);
+    for (const key of keys) {
+      const item = key.parentElement as HTMLElement;
+      expect(key.getBoundingClientRect().right).toBeLessThanOrEqual(
+        item.getBoundingClientRect().right,
+      );
+      expect(key.getBoundingClientRect().left).toBeGreaterThan(
+        item.querySelector(".p2d-icon")!.getBoundingClientRect().right,
+      );
+    }
+  });
+
   it("is reached from the keyboard: ArrowDown opens it, the arrows, Home and End move, Enter picks", async () => {
     const { app, root } = inApp();
     const more = mores(root)[0]!;
@@ -348,7 +383,7 @@ describe("the slot of the shapes in the toolbar", () => {
     const { root } = inApp({ lang: "ja" });
     const more = mores(root)[0]!;
     expect(more.getAttribute("aria-label")).toBe("図形");
-    expect(itemOf(more, "ellipse").textContent).toBe("円");
+    expect(nameOf(itemOf(more, "ellipse"))).toBe("円");
   });
 
   it("is disabled with the app", () => {
