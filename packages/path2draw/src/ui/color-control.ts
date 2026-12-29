@@ -101,8 +101,11 @@ function createDetails(options: ColorControlOptions): Details {
   slider.step = "1";
   slider.setAttribute("aria-label", labels.colorAlpha);
   const output = el("output", "p2d-inspector-value");
-  const alphaRow = el("div", "p2d-color-row");
-  alphaRow.append(slider, output);
+  // The name is for the eye: the slider itself tells it to a screen reader
+  const alphaName = el("span", "p2d-color-alpha-name", labels.colorAlpha);
+  alphaName.setAttribute("aria-hidden", "true");
+  const alphaRow = el("div", "p2d-color-row p2d-color-slider");
+  alphaRow.append(alphaName, slider, output);
 
   const format = el("select");
   format.setAttribute("aria-label", labels.colorFormat);
