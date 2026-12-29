@@ -69,7 +69,7 @@ describe.each(["wide", "phone"] as const)("the look of the app (%s)", (size) => 
     expect(looks[0]).not.toContain("none");
   });
 
-  it("the chosen line of a menu has the tint of the chosen layer and a check mark, not the fill of the chosen tool", async () => {
+  it("the chosen line of a menu has the tint of the chosen layer and a check mark", async () => {
     const { root, one } = mount(size);
     // A tool of a menu is the chosen line of that menu once it is the tool in use
     one(".p2d-tool-slot .p2d-radio").click();
@@ -88,6 +88,43 @@ describe.each(["wide", "phone"] as const)("the look of the app (%s)", (size) => 
       Number.parseFloat(getComputedStyle(chosen, "::after").borderBottomWidth),
     ).toBeGreaterThan(0);
     expect(getComputedStyle(other, "::after").content).toBe("none");
+  });
+
+  it("Save is the one thing filled with the accent, once there is something to save; the chosen tool has a tint", async () => {
+    const { root, one, app } = mount(size);
+    await frames();
+    const color = (value: string) => {
+      const probe = document.createElement("i");
+      probe.style.backgroundColor = value;
+      root.append(probe);
+      const computed = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return computed;
+    };
+    const [accent, accentFg, tint] = [
+      color("var(--_p2d-accent)"),
+      color("var(--_p2d-accent-fg)"),
+      color("var(--_p2d-tint)"),
+    ];
+    const save = one(".p2d-export > .p2d-button");
+    const tool = one(".p2d-radio:checked + .p2d-tool-face");
+    const other = one(".p2d-radio:not(:checked) + .p2d-tool-face");
+    expect(getComputedStyle(tool).backgroundColor).toBe(tint);
+    expect(getComputedStyle(tool).color).toBe(getComputedStyle(other).color);
+    // Nothing to save yet: Save is as quiet as the buttons beside it
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    expect(getComputedStyle(save).backgroundColor).not.toBe(accent);
+    app.drawing.update([
+      { id: "square", z: "V", d: "M100 100h80v80h-80Z", style: { fillStyle: "#2f9e44" } },
+    ]);
+    await frames();
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    expect(getComputedStyle(save).backgroundColor).toBe(accent);
+    expect(getComputedStyle(save).color).toBe(accentFg);
+    const filled = [...root.querySelectorAll<HTMLElement>(".p2d-button, .p2d-tool-face")].filter(
+      (element) => element.offsetParent && getComputedStyle(element).backgroundColor === accent,
+    );
+    expect(filled).toEqual([save]);
   });
 
   it("Line and Fill are one track with the choice raised on it, as every choice of one among a few", async () => {
