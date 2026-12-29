@@ -217,10 +217,10 @@
     white-space: nowrap;
   }
 
+  /* The chosen tool is a choice, not the thing to do: a tint, as the chosen layer. The one thing
+     filled with the accent is Save */
   .p2d-radio:checked + .p2d-tool-face {
-    border-color: var(--_p2d-accent);
-    background: var(--_p2d-accent);
-    color: var(--_p2d-accent-fg);
+    background: var(--_p2d-tint);
   }
 
   .p2d-radio:focus-visible + .p2d-tool-face {
@@ -2124,17 +2124,6 @@
     border-color: var(--_p2d-border);
   }
 
-  [data-p2d-layout="standard"] .p2d-app-files .p2d-export > .p2d-button:not(:disabled) {
-    border-color: var(--_p2d-accent);
-  }
-
-  [data-p2d-layout="standard"]
-    .p2d-app-files
-    .p2d-export
-    > .p2d-button:not(:disabled, [aria-expanded="true"], :hover) {
-    color: var(--_p2d-accent);
-  }
-
   [data-p2d-layout="standard"] .p2d-zoom-level {
     min-width: 56px;
     padding-inline: var(--_p2d-s4);
@@ -2926,8 +2915,30 @@
     background: var(--_p2d-pressed);
   }
 
-  .p2d-convert-button:last-child:not(:disabled, [aria-disabled="true"]):active,
-  .p2d-tool:active > .p2d-radio:checked:not(:disabled) + .p2d-tool-face {
+  .p2d-convert-button:last-child:not(:disabled, [aria-disabled="true"]):active {
+    background: var(--_p2d-accent-pressed);
+  }
+
+  /* Save is what one does at the end: once there is something to save, it is the one button
+     filled with the accent */
+  [data-p2d-layout="standard"] .p2d-app-files .p2d-export > .p2d-button:not(:disabled) {
+    border-color: var(--_p2d-accent);
+    background: var(--_p2d-accent);
+    color: var(--_p2d-accent-fg);
+  }
+
+  @media (hover: hover) {
+    [data-p2d-layout="standard"] .p2d-app-files .p2d-export > .p2d-button:not(:disabled):hover {
+      border-color: var(--_p2d-accent-hover);
+      background: var(--_p2d-accent-hover);
+    }
+  }
+
+  [data-p2d-layout="standard"]
+    .p2d-app-files
+    .p2d-export
+    > .p2d-button:not(:disabled):is(:active, [aria-expanded="true"]) {
+    border-color: var(--_p2d-accent-pressed);
     background: var(--_p2d-accent-pressed);
   }
 
@@ -3071,8 +3082,7 @@
       background: var(--_p2d-bg);
     }
 
-    .p2d-convert-button:last-child:not(:disabled, [aria-disabled="true"]):active,
-    .p2d-tool:active > .p2d-radio:checked:not(:disabled) + .p2d-tool-face {
+    .p2d-convert-button:last-child:not(:disabled, [aria-disabled="true"]):active {
       background: var(--_p2d-accent);
     }
 
