@@ -42,11 +42,12 @@ describe("the details of the selected shape", () => {
     expect(parts.map((name) => name.textContent)).toEqual(["Color", "Width", "Opacity"]);
     // Each name is over what it names: the colors, the widths with the exact width, the slider
     const [color, widthName, opacityName] = parts as [HTMLElement, HTMLElement, HTMLElement];
-    const top = (element: Element) => element.getBoundingClientRect().top;
+    // Firefox gives the two edges of one line a few hundred-thousandths of a pixel apart
+    const top = (element: Element) => element.getBoundingClientRect().top + 0.5;
     expect(color.getBoundingClientRect().bottom).toBeLessThanOrEqual(top(colors()));
     const widths = inspector().querySelector(".p2d-widths") as HTMLElement;
     expect(widthName.getBoundingClientRect().bottom).toBeLessThanOrEqual(top(widths));
-    expect(width().getBoundingClientRect().left).toBeGreaterThanOrEqual(
+    expect(width().getBoundingClientRect().left + 0.5).toBeGreaterThanOrEqual(
       widths.getBoundingClientRect().right,
     );
     expect(width().getBoundingClientRect().top).toBeLessThan(widths.getBoundingClientRect().bottom);
