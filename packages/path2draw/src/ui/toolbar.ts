@@ -178,8 +178,39 @@ export function mountToolbar(
     if (radio instanceof HTMLInputElement && radio.checked) editor.setTool(radio.value);
   });
 
+  // The mark of the chosen tool slides from the tool before to the new one. It is the ::before of
+  // the face, and the style sheet says how long it takes: no time where less motion is asked for
+  let marked: string | undefined;
+  const slide = (from: string | undefined, to: string) => {
+    const [old, now] = [from, to].map((id) =>
+      id === undefined
+        ? null
+        : (buttons.get(id)?.querySelector<HTMLElement>(".p2d-tool-face") ?? null),
+    );
+    const label = buttons.get(to);
+    if (!old || !now || !label || old === now || typeof now.animate !== "function") return;
+    const [a, b] = [old.getBoundingClientRect(), now.getBoundingClientRect()];
+    const time = Number.parseFloat(getComputedStyle(now, "::before").transitionDuration) * 1000;
+    if (!(time > 0) || a.width === 0 || b.width === 0) return;
+    label.dataset.p2dSliding = "";
+    const done = () => delete label.dataset.p2dSliding;
+    const moving = now.animate(
+      [
+        {
+          transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`,
+        },
+        { transform: "none" },
+      ],
+      { duration: time, easing: "ease-out", pseudoElement: "::before" },
+    );
+    moving.addEventListener("finish", done);
+    moving.addEventListener("cancel", done);
+  };
+
   const stop = editor.watch(() => {
     fieldset.disabled = editor.disabled;
+    const before = marked;
+    marked = editor.tool;
     for (const [id, radio] of radios) radio.checked = id === editor.tool;
     for (const [id, item] of items) item.setAttribute("aria-checked", String(id === editor.tool));
     for (const slot of slots.values()) {
@@ -189,6 +220,7 @@ export function mountToolbar(
         if (button && slot.menu.contains(item)) button.hidden = id !== slot.shownId;
       }
     }
+    if (before !== undefined && before !== marked) slide(before, marked);
   });
 
   container.append(fieldset);

@@ -128,4 +128,40 @@ describe("the variables of the look", () => {
     expect(times()).toMatchObject({ button: "0s", tool: "0s" });
     expect(opened.transitionDuration).toBe("0s");
   });
+
+  it("the mark of the chosen tool slides from the tool before, and jumps with --p2d-motion: 0", async () => {
+    const { root } = mount({ "--p2d-motion": "1" });
+    await frames();
+    const pick = (id: string) =>
+      root.querySelector<HTMLInputElement>(`.p2d-tool[data-tool="${id}"] .p2d-radio`)?.click();
+    const face = (id: string) =>
+      root.querySelector<HTMLElement>(`.p2d-tool[data-tool="${id}"] .p2d-tool-face`)!;
+    const sliding = (id: string) =>
+      face(id)
+        .getAnimations({ subtree: true })
+        .filter((animation) => (animation.effect as KeyframeEffect).pseudoElement === "::before");
+    expect(root.querySelector<HTMLInputElement>(".p2d-radio:checked")?.value).toBe("pen");
+    pick("line");
+    const [slide] = sliding("line");
+    expect(sliding("line")).toHaveLength(1);
+    const effect = slide?.effect as KeyframeEffect;
+    expect(effect.getTiming().duration).toBe(160);
+    // It starts over the tool before and ends on its own tool
+    const from = face("pen").getBoundingClientRect();
+    const to = face("line").getBoundingClientRect();
+    const [first, last] = effect.getKeyframes();
+    // Browsers write a move of 0 down in their own ways: read the move across
+    const across = /^translate\((-?[\d.]+)px/.exec(String(first?.transform))?.[1];
+    expect(Number(across)).toBeCloseTo(from.left - to.left, 1);
+    expect(from.left - to.left).not.toBe(0);
+    expect(last?.transform).toBe("none");
+    expect(face("line").closest(".p2d-tool")?.hasAttribute("data-p2d-sliding")).toBe(true);
+    slide?.finish();
+    await frames();
+    expect(face("line").closest(".p2d-tool")?.hasAttribute("data-p2d-sliding")).toBe(false);
+
+    root.style.setProperty("--p2d-motion", "0");
+    pick("pen");
+    expect(sliding("pen")).toHaveLength(0);
+  });
 });

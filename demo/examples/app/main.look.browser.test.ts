@@ -137,15 +137,17 @@ describe.each(["wide", "phone"] as const)("the look of the app (%s)", (size) => 
       probe.remove();
       return computed;
     };
-    const [accent, accentFg, tint] = [
-      color("var(--_p2d-accent)"),
-      color("var(--_p2d-accent-fg)"),
-      color("var(--_p2d-tint)"),
-    ];
+    const [accent, accentFg] = [color("var(--_p2d-accent)"), color("var(--_p2d-accent-fg)")];
     const save = one(".p2d-export > .p2d-button");
     const tool = one(".p2d-radio:checked + .p2d-tool-face");
     const other = one(".p2d-radio:not(:checked) + .p2d-tool-face");
-    expect(getComputedStyle(tool).backgroundColor).toBe(tint);
+    // The tint is the mark under the icon, over the surface of the tool
+    expect(getComputedStyle(tool, "::before").backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    expect(getComputedStyle(tool, "::before").backgroundColor).not.toBe(
+      color("var(--_p2d-accent)"),
+    );
+    expect(getComputedStyle(other, "::before").content).toBe("none");
+    expect(getComputedStyle(tool).backgroundColor).toBe(getComputedStyle(other).backgroundColor);
     expect(getComputedStyle(tool).color).toBe(getComputedStyle(other).color);
     // Nothing to save yet: Save is as quiet as the buttons beside it
     expect((save as HTMLButtonElement).disabled).toBe(true);
