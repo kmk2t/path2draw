@@ -1691,6 +1691,14 @@
     transform: translateY(25%) rotate(-135deg);
   }
 
+  /* The line of a color of one's own: the dot, "Custom", then the code of the color before the chevron */
+  .p2d-color-code {
+    flex: 1;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    text-transform: uppercase;
+  }
+
   /* Without tabs, a line sets each part of the details off from the one above */
   .p2d-inspector:not([data-p2d-tab]) > details:not([data-section="path"]) {
     border-top: 1px solid var(--_p2d-line);

@@ -403,7 +403,7 @@ describe("the details of a color", () => {
     const { more, alpha, format, hex, channels, palette } = details();
     expect(more.tagName).toBe("DETAILS");
     expect(more.open).toBe(false);
-    expect(more.querySelector("summary")?.textContent).toBe("Color details");
+    expect(more.querySelector("summary .p2d-color-name")?.textContent).toBe("Custom");
     expect(palette.querySelectorAll(MORE)).toHaveLength(1);
     expect(alpha().getAttribute("aria-label")).toBe("Color opacity");
     expect([alpha().min, alpha().max, alpha().step]).toEqual(["0", "100", "1"]);
@@ -637,9 +637,24 @@ describe("the details of a color", () => {
     }
   });
 
+  it("says the code of the color at the end of its line, before the chevron, and follows the color", () => {
+    const { more, hex, type } = details();
+    const summary = more.querySelector("summary") as HTMLElement;
+    const name = summary.querySelector(".p2d-color-name") as HTMLElement;
+    const code = summary.querySelector(".p2d-color-code") as HTMLElement;
+    expect(code.textContent).toBe(hex().value);
+    expect(code.textContent).toMatch(/^#[0-9a-f]{6}$/);
+    expect(code.getBoundingClientRect().top).toBeLessThan(name.getBoundingClientRect().bottom);
+    expect(code.getBoundingClientRect().right).toBeGreaterThan(
+      summary.getBoundingClientRect().right - 40,
+    );
+    type(hex(), "#e0313180");
+    expect(code.textContent).toBe("#e0313180");
+  });
+
   it("names its parts in Japanese", () => {
     const { more, alpha, format, palette } = details({ lang: "ja" });
-    expect(more.querySelector("summary")?.textContent).toBe("色の詳細");
+    expect(more.querySelector("summary .p2d-color-name")?.textContent).toBe("カスタム");
     expect(alpha().getAttribute("aria-label")).toBe("色の不透明度");
     expect(format().getAttribute("aria-label")).toBe("色の書き方");
     expect(palette.querySelector(".p2d-color-recent")?.getAttribute("aria-label")).toBe(

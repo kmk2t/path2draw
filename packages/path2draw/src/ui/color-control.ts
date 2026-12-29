@@ -92,7 +92,9 @@ function createDetails(options: ColorControlOptions): Details {
   const summary = el("summary");
   const preview = el("span", "p2d-color-preview");
   preview.setAttribute("aria-hidden", "true");
-  summary.append(preview, labels.colorDetails);
+  // The line reads as "Custom" with the color and its code: what the line opens is this color in full
+  const code = el("span", "p2d-color-code");
+  summary.append(preview, el("span", "p2d-color-name", labels.colorDetails), code);
 
   const slider = el("input", "p2d-color-alpha");
   slider.type = "range";
@@ -152,6 +154,7 @@ function createDetails(options: ColorControlOptions): Details {
   let hsl = rgbToHsl(rgba);
   let kind: ColorFormat = "hex";
   let off = false;
+  let none = false;
   let listed = "";
 
   const paint = (skip?: Element | null) => {
@@ -168,6 +171,7 @@ function createDetails(options: ColorControlOptions): Details {
       set(input, String(Math.round(values[i] ?? 0)));
     });
     preview.style.setProperty("--p2d-swatch", toCssColor(rgba));
+    code.textContent = none ? "" : formatColor(rgba, "hex");
   };
   const arrange = () => {
     format.value = kind;
@@ -259,7 +263,8 @@ function createDetails(options: ColorControlOptions): Details {
   return {
     element,
     color: () => rgba,
-    sync(css, disabled, none = false) {
+    sync(css, disabled, empty = false) {
+      none = empty;
       if (none) preview.dataset.empty = "true";
       else delete preview.dataset.empty;
       const parsed = parseColor(css);

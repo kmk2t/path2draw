@@ -2384,7 +2384,7 @@ export interface Labels {
   readonly revert: string;
   /** What a color field says when its text is not a CSS color. */
   readonly notAColor: string;
-  /** The name of the button that unfolds the sliders and the numbers of a color. */
+  /** The name of the line under the swatches that shows the code of the color, and unfolds its sliders and numbers. */
   readonly colorDetails: string;
   /** The name of the slider of the opacity of a color. */
   readonly colorAlpha: string;
