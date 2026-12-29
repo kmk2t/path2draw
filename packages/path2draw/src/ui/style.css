@@ -1148,9 +1148,14 @@
     display: none;
   }
 
+  /* The name of what is selected: a title as the one of Layers above it */
   .p2d-inspector legend {
     padding: 0 var(--_p2d-s4);
+    color: var(--_p2d-muted);
+    font-size: var(--_p2d-t-s);
     font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
 
   .p2d-inspector[data-p2d-tab] {
@@ -1624,9 +1629,41 @@
     }
   }
 
-  .p2d-inspector summary {
+  /* What is folded away: one line as wide as the panel, its name at the start and a chevron at the
+     end that turns when it opens */
+  :is(.p2d-inspector, .p2d-color-more) summary {
+    display: flex;
+    align-items: center;
+    gap: var(--_p2d-s8);
     line-height: var(--_p2d-target);
+    list-style: none;
     cursor: pointer;
+  }
+
+  :is(.p2d-inspector, .p2d-color-more) summary::-webkit-details-marker {
+    display: none;
+  }
+
+  :is(.p2d-inspector, .p2d-color-more) summary::after {
+    content: "";
+    flex: none;
+    box-sizing: border-box;
+    width: 0.5em;
+    height: 0.5em;
+    margin-inline: auto var(--_p2d-s4);
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-25%) rotate(45deg);
+  }
+
+  .p2d-color-more[open] > summary::after,
+  :is(.p2d-inspector, .p2d-color-more) details[open] > summary::after {
+    transform: translateY(25%) rotate(-135deg);
+  }
+
+  /* Without tabs, a line sets each part of the details off from the one above */
+  .p2d-inspector:not([data-p2d-tab]) > details:not([data-section="path"]) {
+    border-top: 1px solid var(--_p2d-line);
   }
 
   .p2d-inspector[data-p2d-tab]
