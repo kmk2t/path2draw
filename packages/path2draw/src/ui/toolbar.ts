@@ -158,6 +158,14 @@ export function mountToolbar(
       item.tabIndex = -1;
       item.setAttribute("role", "menuitemradio");
       item.append(icon.cloneNode(true), text);
+      if (tool.key) {
+        // The key of the tool, where one looks for the tool. It is for the eye: a screen reader is
+        // told it by aria-keyshortcuts
+        const key = el("kbd", "p2d-key", shortcutText(tool.key));
+        key.setAttribute("aria-hidden", "true");
+        item.append(key);
+        item.setAttribute("aria-keyshortcuts", shortcutText(tool.key));
+      }
       slot.menu.append(item);
       items.set(tool.id, item);
       slot.more.before(label);
