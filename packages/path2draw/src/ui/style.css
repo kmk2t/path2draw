@@ -368,6 +368,19 @@
     cursor: pointer;
   }
 
+  /* A line of a menu with an explanation: the name, and the explanation under it in the quiet color */
+  .p2d-menu-words {
+    display: grid;
+    gap: var(--_p2d-s2);
+    padding: var(--_p2d-s4) 0;
+  }
+
+  .p2d-menu-hint {
+    color: var(--_p2d-muted);
+    font-size: var(--_p2d-t-s);
+    font-weight: 400;
+  }
+
   .p2d-menu button:disabled {
     opacity: 0.45;
     cursor: default;

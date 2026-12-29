@@ -215,6 +215,37 @@ describe("the Download control of the app", () => {
     ]);
   });
 
+  it("puts what a name says in brackets on a quiet second line, and keeps the name as written", async () => {
+    const { items, drawOne, trigger } = setup();
+    drawOne();
+    await userEvent.click(trigger());
+    const [png, svg] = items();
+    expect(png?.querySelector(".p2d-menu-hint")).toBeNull();
+    const hint = svg?.querySelector<HTMLElement>(".p2d-menu-hint") as HTMLElement;
+    const name = hint.previousElementSibling as HTMLElement;
+    expect(svg?.textContent).toBe("Save as SVG (sharp at any size)");
+    expect(name.textContent).toBe("Save as SVG");
+    expect(hint.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      name.getBoundingClientRect().bottom,
+    );
+    expect(getComputedStyle(hint).color).not.toBe(getComputedStyle(name).color);
+    expect(parseFloat(getComputedStyle(hint).fontSize)).toBeLessThan(
+      parseFloat(getComputedStyle(name).fontSize),
+    );
+    // The brackets are there for a screen reader, and take no room
+    for (const bracket of hint.querySelectorAll<HTMLElement>("span")) {
+      expect(bracket.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("leaves a name of the page's own without brackets on one line", async () => {
+    const { items, drawOne, trigger } = setup({ labels: { downloadSvg: "Vector file" } });
+    drawOne();
+    await userEvent.click(trigger());
+    expect(items()[1]?.querySelector(".p2d-menu-hint")).toBeNull();
+    expect(items()[1]?.textContent).toBe("Vector file");
+  });
+
   it.each(["light", "dark"] as const)(
     "has no accessibility problems that axe-core finds, %s, enabled, open or disabled",
     async (theme) => {
