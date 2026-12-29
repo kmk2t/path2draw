@@ -12,6 +12,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - The new variable `--p2d-motion` sets how long it takes, as a number: `1` as it comes, `0` for no motion, `2` for twice as slow.
 - The app does not move for those who asked their device for less motion (`prefers-reduced-motion`).
 
+### Changed: "Draw here" is a pill with the icon of the pen
+
+- `path2draw/ui`: the hint on an empty drawing is now a small pill in the middle of the paper, with the icon of the pen before its words. Before, it was large gray words alone. The words are still `labels.drawHere`.
+
 ### Added: the key of a tool in its menu
 
 - `path2draw/ui`: a line of the menu of the shapes, of the erasers and of the tools that select now shows the key of its tool at its end, as **R**, **Shift+R** and **O**. Before, the key was only in the tooltip of the button. The line has `aria-keyshortcuts`; the key itself is a `<kbd class="p2d-key">` that a screen reader skips. On a touch screen the keys are left out.

@@ -1943,11 +1943,23 @@
     width: fit-content;
     height: fit-content;
     margin: auto;
-    padding: 0 var(--_p2d-s8);
-    text-align: center;
-    color: #687078;
-    font-size: var(--_p2d-t-xl);
     pointer-events: none;
+
+    /* A pill on the paper, with the icon of the pen. The paper is white in every theme, so its
+       colors are not those of the theme */
+    display: flex;
+    align-items: center;
+    gap: var(--_p2d-s8);
+    padding: var(--_p2d-s8) var(--_p2d-s16);
+    border-radius: 999px;
+    background: #f1f3f5;
+    color: #495057;
+    font-size: var(--_p2d-t-l);
+    white-space: nowrap;
+  }
+
+  .p2d-app-hint[hidden] {
+    display: none;
   }
 
   /* The field of a text that is being typed comes right after the canvas */
