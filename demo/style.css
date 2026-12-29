@@ -96,7 +96,6 @@ h1 {
 }
 
 nav {
-  order: 1;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -152,26 +151,7 @@ nav .theme[hidden] {
   display: none;
 }
 
-.pitch {
-  order: 2;
-  flex: 1 0 100%;
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-@media (min-width: 760px) {
-  .pitch {
-    order: 0;
-    flex-basis: auto;
-  }
-}
-
 @media (max-width: 380px) {
-  .pitch {
-    font-size: 0.75rem;
-  }
-
   .mark {
     display: none;
   }
@@ -239,7 +219,6 @@ nav button:focus-visible {
     font-size: 1rem;
   }
 
-  .pitch,
   .mark {
     display: none;
   }
