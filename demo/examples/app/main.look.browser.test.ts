@@ -277,6 +277,42 @@ describe("the color and the width of a selected shape", () => {
     }
   });
 
+  it("what is folded away is a line as wide as the panel, with a chevron at its end that turns", async () => {
+    const { root } = withASquare({ strokeStyle: "#1f2328", lineWidth: 4 });
+    await frames();
+    const parts = [...root.querySelectorAll<HTMLDetailsElement>(".p2d-inspector > details")].filter(
+      (part) => part.checkVisibility() && part.dataset.section !== "path",
+    );
+    expect(parts.length).toBeGreaterThanOrEqual(3);
+    const inspector = root.querySelector(".p2d-inspector")!.getBoundingClientRect();
+    for (const part of [
+      ...parts,
+      root.querySelector<HTMLDetailsElement>(".p2d-inspector .p2d-color-more")!,
+    ]) {
+      const summary = part.querySelector("summary")!;
+      const chevron = () => getComputedStyle(summary, "::after");
+      expect(getComputedStyle(summary).listStyleType).toBe("none");
+      expect(chevron().content).toBe('""');
+      expect(Number.parseFloat(chevron().borderBottomWidth)).toBeGreaterThan(0);
+      expect(summary.getBoundingClientRect().width).toBeGreaterThan(inspector.width * 0.8);
+      const closed = chevron().transform;
+      part.open = !part.open;
+      expect(chevron().transform).not.toBe(closed);
+      part.open = !part.open;
+    }
+    for (const part of parts) {
+      expect(Number.parseFloat(getComputedStyle(part).borderTopWidth)).toBeGreaterThan(0);
+    }
+    const title = getComputedStyle(root.querySelector(".p2d-layers-title")!);
+    const name = getComputedStyle(root.querySelector(".p2d-inspector legend")!);
+    expect([name.color, name.fontSize, name.fontWeight, name.textTransform]).toEqual([
+      title.color,
+      title.fontSize,
+      title.fontWeight,
+      title.textTransform,
+    ]);
+  });
+
   it("a slider has its name and its value on one line, and is as wide as the panel under them", async () => {
     const { root } = withASquare({ strokeStyle: "#1f2328", lineWidth: 4 });
     await frames();

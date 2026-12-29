@@ -6,6 +6,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: one look for the titles and the folded parts of the details
+
+- `path2draw/ui`: in the details of a shape, each part that folds (**Color details**, **Dashes and corners**, **Effects**, **Motion**, **Position & size**) is now one line as wide as the panel, with its name at the start and a chevron at the end that turns when the part opens, and a thin line sets each part off from the one above. Before, each had the small triangle of the browser before its name.
+- The name of the selection above them (**Rectangle**, **3 shapes**) now looks like the title **Layers**: small, quiet capitals.
+
 ### Fixed: the last swatch alone on a second line
 
 - `path2draw/ui`: in the details of a shape on a wide screen, the seven swatches did not fit the panel, and the one for more colors stood alone on a second line. They now stand on one line.
