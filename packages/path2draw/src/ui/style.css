@@ -1783,6 +1783,15 @@
     > summary {
     color: var(--_p2d-muted);
   }
+  /* A field that only goes with another choice is there only while it does something: the shift
+     of the dashes while the line has dashes, the sharpness limit while the corners are sharp, and
+     the lengths of the dashes while the line is not solid. Greyed out, they were three more
+     things to read in a part that most shapes never need. */
+  .p2d-inspector-body > .p2d-inspector-row:has(> [type="number"]:disabled),
+  .p2d-inspector-body .p2d-inspector-row > select:has(> [value="solid"]:checked) + input {
+    display: none;
+  }
+
   .p2d-inspector-actions {
     display: flex;
     flex-wrap: wrap;
@@ -2092,11 +2101,13 @@
     gap: 0;
   }
 
+  /* The names under the icons are a size smaller, so that there is room between one name and the
+     next on a phone: at the size above, "Effects" ran into "Motion" */
   .p2d-selection[data-p2d-narrow] > .p2d-button {
     grid-auto-flow: row;
     gap: 0;
-    padding-inline: 1px;
-    font-size: var(--_p2d-t-s);
+    padding-inline: var(--_p2d-s2);
+    font-size: var(--_p2d-t-xs);
   }
 
   .p2d-selection[data-p2d-narrow="icons"] > .p2d-button {

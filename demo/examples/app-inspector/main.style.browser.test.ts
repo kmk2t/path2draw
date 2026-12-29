@@ -61,6 +61,20 @@ describe("the style details of the selected shape", () => {
     expect(shapeOf(drawing, rect)?.style).toMatchObject({ lineDash: [8, 4], lineDashOffset: 3 });
   });
 
+  it("shows a field that goes with another choice only while it does something", () => {
+    const { drawing, rect, dashText, numberOf } = opened();
+    const shown = () =>
+      [dashText(), numberOf("lineDashOffset"), numberOf("miterLimit")].map((field) =>
+        field.checkVisibility(),
+      );
+    // solid, with sharp corners: no lengths of dashes and no shift, but the sharpness limit
+    expect(shown()).toEqual([false, false, true]);
+    drawing.update([{ id: rect, style: { lineDash: [8, 4], lineJoin: "round" } }]);
+    expect(shown()).toEqual([true, true, false]);
+    // The name of a field goes with its field
+    expect(numberOf("miterLimit").labels?.[0]?.checkVisibility()).toBe(false);
+  });
+
   it("moves the focus to the numbers on Custom, and changes nothing until they are typed", async () => {
     const { drawing, rect, dash, dashText } = opened();
     const before = drawing.toJSON();
@@ -73,6 +87,10 @@ describe("the style details of the selected shape", () => {
     expect(dashText().value).toBe("6, 3");
     drawing.undo();
     expect(shapeOf(drawing, rect)?.style).not.toHaveProperty("lineDash");
+    // A solid line has no lengths to show: the field is there again once Custom is chosen
+    expect([dash().value, dashText().checkVisibility()]).toEqual(["solid", false]);
+    await userEvent.selectOptions(dash(), "custom");
+    expect(dashText().checkVisibility()).toBe(true);
     await typeInto(dashText(), "2,1, 4{Enter}");
     expect(shapeOf(drawing, rect)?.style.lineDash).toEqual([2, 1, 4]);
     await typeInto(dashText(), "{Enter}");
@@ -80,8 +98,9 @@ describe("the style details of the selected shape", () => {
   });
 
   it("says what is wrong with numbers that are not 0 or more, and leaves the shape as it is", async () => {
-    const { drawing, dashText } = opened();
+    const { drawing, dash, dashText } = opened();
     const before = drawing.toJSON();
+    await userEvent.selectOptions(dash(), "custom");
     for (const wrong of ["5, -1", "a b", "1 Infinity"]) {
       await typeInto(dashText(), `${wrong}{Enter}`);
       expect(dashText().getAttribute("aria-invalid")).toBe("true");

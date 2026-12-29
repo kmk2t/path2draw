@@ -11,6 +11,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/ui`: in the details of a shape, what was one run of controls under the name of the shape is now three parts with a name over each: **Color** (Line or Fill, the swatches, Custom), **Width** (the widths to pick from and the exact width, on one line) and **Opacity**. A thin line sets each off from the one above, as it does the folded parts.
 - The name of a part (**Color**, **Width**, **Opacity**, **Dashes and corners**, **Effects**, …) is now in the color of the text, and the name of a field in a part (**Line style**, **Shadow**, **Blur**, …) is quiet and not bold, as the names over X and Y already were. Before, both looked the same.
 - The panel of the color button has the same names over its colors and its widths, with a line between the two.
+- Under **Dashes and corners**, a field that goes with another choice is there only while it does something: **Dash shift** and the lengths of the dashes while the line is not solid (choose **Custom** to type lengths), **Sharpness limit** while the corners are sharp. Before, they were always there, greyed out.
+
+### Fixed: the names in the bar of a selection ran together on a phone
+
+- `path2draw/ui`: where the bar beside a selection puts the names under the icons (a narrow screen), the names are a size smaller and have room between them. Before, "Effects" touched "Motion" and "Duplicate".
 
 ### Added: motion, and `--p2d-motion`
 
