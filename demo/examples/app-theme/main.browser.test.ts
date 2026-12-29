@@ -47,6 +47,7 @@ const VISITS = [
   () => import("./main.ts?visit-7"),
   () => import("./main.ts?visit-8"),
   () => import("./main.ts?visit-9"),
+  () => import("./main.ts?visit-10"),
 ];
 let visits = 0;
 // The color that is seen behind a part: its own, or that of the first part around it that has one
@@ -99,6 +100,16 @@ describe("the page app-theme", () => {
     expect(css()).toContain("  --p2d-radius: 4px;\n");
     expect(document.querySelectorAll('#looks [aria-pressed="true"]')).toHaveLength(0);
     expect(getComputedStyle($(".p2d-button", app())).borderTopLeftRadius).toBe("4px");
+  });
+
+  it("the slider of --p2d-motion makes the app answer slower, or at once", async () => {
+    const time = () => getComputedStyle($(".p2d-button", app())).transitionDuration.split(", ")[0];
+    move("--p2d-motion", "2");
+    expect(variable("--p2d-motion")).toBe("2");
+    expect(css()).toContain("  --p2d-motion: 2;\n");
+    expect(time()).toBe("0.2s");
+    move("--p2d-motion", "0");
+    expect(time()).toBe("0s");
   });
 
   it("an accent color comes with the color of the words on it, white or near black", async () => {

@@ -75,7 +75,7 @@ describe("the CSS of the app uses the steps", () => {
     ).toEqual([]);
   });
 
-  it("moves in the two times of --p2d-motion, and in no time of its own", () => {
+  it("moves in the two times of --p2d-motion and with --p2d-ease, and in no time of its own", () => {
     const moves = declarations.filter(
       ({ file, property }) => file === "style.css" && /^transition/.test(property),
     );
@@ -86,9 +86,68 @@ describe("the CSS of the app uses the steps", () => {
           ({ value }) =>
             !value
               .split(",")
-              .every((part) => /^[a-z-]+ var\(--_p2d-(?:fast|medium)\)$/.test(part.trim())),
+              .every((part) =>
+                /^[a-z-]+ var\(--_p2d-(?:fast|medium)\) var\(--_p2d-ease\)$/.test(part.trim()),
+              ),
         )
         .map(({ property, value }) => `${property}: ${value}`),
     ).toEqual([]);
+  });
+
+  it("rings the focus in the color of --p2d-focus", () => {
+    // Highlight is the ring of forced colors, and a transparent outline only shows there
+    expect(
+      offTheSteps(
+        /^outline(?:-color)?$/,
+        (value) => !/var\(--_p2d-(?!focus\))/.test(value) && !/#|rgb/.test(value),
+      ),
+    ).toEqual([]);
+  });
+
+  it("dims what is off with --p2d-disabled, and sets the scrim with --p2d-scrim", () => {
+    const steps = style.slice(0, style.indexOf("color-scheme: light"));
+    expect(style.split("var(--_p2d-disabled)").length - 1).toBeGreaterThan(10);
+    expect(steps).toContain("--_p2d-disabled: var(--p2d-disabled, 0.45)");
+    expect(steps).toContain("--_p2d-scrim: var(--p2d-scrim, rgb(0 0 0 / 40%))");
+    expect(offTheSteps(/^opacity$/, (value) => value !== "0.45")).toEqual([]);
+  });
+
+  it("reads these variables of the page, which are the ones the docs list", () => {
+    // --p2d-swatch, --p2d-fill and --p2d-line are set by the script on one part, not by the page
+    const read = new Set(
+      [...style.matchAll(/var\(\s*(--p2d-[a-z-]+)\s*,/g)].map(([, name]) => name),
+    );
+    expect([...read].sort()).toEqual([
+      "--p2d-accent",
+      "--p2d-accent-fg",
+      "--p2d-bg",
+      "--p2d-border",
+      "--p2d-danger",
+      "--p2d-desk",
+      "--p2d-disabled",
+      "--p2d-divider",
+      "--p2d-duration-fast",
+      "--p2d-duration-medium",
+      "--p2d-ease",
+      "--p2d-fg",
+      "--p2d-focus",
+      "--p2d-font",
+      "--p2d-gap",
+      "--p2d-hover",
+      "--p2d-icon",
+      "--p2d-motion",
+      "--p2d-muted",
+      "--p2d-pressed",
+      "--p2d-radius",
+      "--p2d-row-actions",
+      "--p2d-scrim",
+      "--p2d-shadow",
+      "--p2d-space",
+      "--p2d-surface",
+      "--p2d-target",
+      "--p2d-text",
+      "--p2d-tint",
+      "--p2d-weight",
+    ]);
   });
 });

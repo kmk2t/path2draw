@@ -179,7 +179,7 @@ export function mountToolbar(
   });
 
   // The mark of the chosen tool slides from the tool before to the new one. It is the ::before of
-  // the face, and the style sheet says how long it takes: no time where less motion is asked for
+  // the face, and the style sheet says how long it takes and how it eases: no time where less motion is asked for
   let marked: string | undefined;
   const slide = (from: string | undefined, to: string) => {
     const [old, now] = [from, to].map((id) =>
@@ -190,7 +190,8 @@ export function mountToolbar(
     const label = buttons.get(to);
     if (!old || !now || !label || old === now || typeof now.animate !== "function") return;
     const [a, b] = [old.getBoundingClientRect(), now.getBoundingClientRect()];
-    const time = Number.parseFloat(getComputedStyle(now, "::before").transitionDuration) * 1000;
+    const mark = getComputedStyle(now, "::before");
+    const time = Number.parseFloat(mark.transitionDuration) * 1000;
     if (!(time > 0) || a.width === 0 || b.width === 0) return;
     label.dataset.p2dSliding = "";
     const done = () => delete label.dataset.p2dSliding;
@@ -201,7 +202,7 @@ export function mountToolbar(
         },
         { transform: "none" },
       ],
-      { duration: time, easing: "ease-out", pseudoElement: "::before" },
+      { duration: time, easing: mark.transitionTimingFunction, pseudoElement: "::before" },
     );
     moving.addEventListener("finish", done);
     moving.addEventListener("cancel", done);

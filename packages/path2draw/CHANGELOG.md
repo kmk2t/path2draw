@@ -6,6 +6,15 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: variables for the motion, the states and the quiet surfaces
+
+- `path2draw/ui`: 12 more CSS variables are part of the styling contract, for a page that has to fit the app to a design system of its own. Without them the app looks as before, with one exception below.
+- The motion: `--p2d-duration-fast` (`100ms`, a control that goes to its new colors) and `--p2d-duration-medium` (`160ms`, a menu that comes in and the mark of the chosen tool that slides) set each time, and `--p2d-ease` (`ease-out`) how the motion eases. `--p2d-motion` still multiplies both times, and `0` still takes the motion away.
+- The states: `--p2d-hover`, `--p2d-pressed` and `--p2d-tint` (what is chosen) are colors that came only from `--p2d-fg` and `--p2d-accent` before; `--p2d-focus` is the color of the focus ring (the accent, as before), and `--p2d-disabled` the opacity of what cannot be pressed (`0.45`).
+- The quiet surfaces: `--p2d-divider` (the thin lines), `--p2d-desk` (the room around the paper) and `--p2d-scrim` (what dims the drawing behind the list of shapes on a narrow screen).
+- `--p2d-row-actions: 1` keeps the buttons of every layer (hide, lock, delete) in sight with a mouse. As it comes (`0`), a row shows them under the pointer, with the focus and when it is chosen.
+- Changed with it: the colors of a control and a menu that comes in now ease out (they had the `ease` of the browser), as the mark of the chosen tool already did.
+
 ### Changed: the details of a shape are in named groups
 
 - `path2draw/ui`: in the details of a shape, what was one run of controls under the name of the shape is now three parts with a name over each: **Color** (Line or Fill, the swatches, Custom), **Width** (the widths to pick from and the exact width, on one line) and **Opacity**. A thin line sets each off from the one above, as it does the folded parts.

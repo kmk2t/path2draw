@@ -2651,7 +2651,10 @@ export interface ExportedFile {
  *
  * Theming and CSS contract. The app's styles live in the cascade layer `@layer path2draw-ui`, so
  * any unlayered page CSS, or custom properties set on the container, override them cleanly. These
- * 17 custom properties are the supported styling contract (defaults light / dark):
+ * 30 custom properties are the supported styling contract. Set none, and the app is as it comes;
+ * set the first group for a look, and the others only for what the first group does not reach.
+ *
+ * The colors (defaults light / dark):
  *
  * - `--p2d-bg`: the app backdrop (`#f1f3f5` / `#15171a`).
  * - `--p2d-surface`: panels, popovers and buttons (`#ffffff` / `#22262b`).
@@ -2661,6 +2664,9 @@ export interface ExportedFile {
  * - `--p2d-accent`: the active tool, focus rings and accents (`#1971c2` / `#4dabf7`).
  * - `--p2d-accent-fg`: the foreground on `--p2d-accent` (`#ffffff` / `#0b1d2e`).
  * - `--p2d-danger`: an error in a field (`#cf222e` / `#ff8182`).
+ *
+ * The sizes:
+ *
  * - `--p2d-radius`: the corner radius (`10px`). The smaller and larger corners follow it (0.4,
  *   0.6 and 1.4 times), so `0px` makes every corner square.
  * - `--p2d-space`: the unit of all spacing (`4px`). The padding of the parts and the room between
@@ -2674,16 +2680,47 @@ export interface ExportedFile {
  * - `--p2d-icon`: the size of an icon (`22px`).
  * - `--p2d-shadow`: how strong the shadows of the floating parts are, as a number (`1`; `0` for
  *   none, `2` for twice as dark).
- * - `--p2d-motion`: how long the motion of the app takes, as a number (`1`; `0` for none, `2` for
- *   twice as slow). A control goes to its new colors in a tenth of a second, and a menu comes in
- *   a little slower. The app does not move for those who asked their device for less motion
- *   (`prefers-reduced-motion`).
  * - `--p2d-font`: the UI font family (`system-ui, sans-serif`).
  *
+ * The motion. The app does not move for those who asked their device for less motion
+ * (`prefers-reduced-motion`), whatever these say:
+ *
+ * - `--p2d-motion`: how long all the motion of the app takes, as a number (`1`; `0` for none, `2`
+ *   for twice as slow). It multiplies the two times below.
+ * - `--p2d-duration-fast`: the time a control takes to go to its new colors under the pointer, when
+ *   it is pressed and when it is chosen (`100ms`).
+ * - `--p2d-duration-medium`: the time a menu or a panel takes to come in, and the mark of the
+ *   chosen tool to slide to the new tool (`160ms`).
+ * - `--p2d-ease`: how the motion eases, as a CSS easing function (`ease-out`; `linear`, or a
+ *   `cubic-bezier()` of your own).
+ *
+ * The states and the quiet surfaces. Each one comes from the colors above when it is not set, so
+ * a look that sets `--p2d-accent` and `--p2d-fg` needs none of them; set one for a color of your
+ * own design system:
+ *
+ * - `--p2d-hover`: the background of a control under the pointer (`--p2d-fg` at 8% over
+ *   `--p2d-surface`).
+ * - `--p2d-pressed`: the background of a control while it is pressed (`--p2d-fg` at 16% over
+ *   `--p2d-surface`).
+ * - `--p2d-tint`: the background of what is chosen: the tool, the layer, the line of a menu
+ *   (`--p2d-accent` at 18% over `--p2d-surface`).
+ * - `--p2d-focus`: the color of the ring around the control that has the focus (the value of
+ *   `--p2d-accent`).
+ * - `--p2d-disabled`: the opacity of a control that cannot be pressed, as a number (`0.45`).
+ * - `--p2d-divider`: the thin lines between the parts and around the floating ones (`--p2d-fg`
+ *   at 14%).
+ * - `--p2d-desk`: the room around the paper (`--p2d-fg` at 7% over `--p2d-bg`).
+ * - `--p2d-scrim`: what dims the drawing behind the list of shapes on a narrow screen
+ *   (`rgb(0 0 0 / 40%)`).
+ * - `--p2d-row-actions`: with a mouse, a layer shows its buttons (hide, lock, delete) only under
+ *   the pointer, with the focus and when it is chosen. This is their opacity at other times, as a
+ *   number (`0`; `1` keeps them in sight on every row).
+ *
  * Set a few of them together for another look: `--p2d-target: 28px; --p2d-space: 3px;
- * --p2d-text: 0.75rem; --p2d-icon: 18px; --p2d-radius: 6px` is a compact app, and
- * `--p2d-radius: 0px; --p2d-shadow: 0` a flat one. Keep `--p2d-target` at 44px or more where
- * fingers press.
+ * --p2d-text: 0.75rem; --p2d-icon: 18px; --p2d-radius: 6px` is a compact app,
+ * `--p2d-radius: 0px; --p2d-shadow: 0` a flat one, and `--p2d-duration-medium: 240ms; --p2d-ease:
+ * cubic-bezier(0.2, 0, 0, 1)` a calmer one. Keep `--p2d-target` at 44px or more where fingers
+ * press, and check the contrast of the text when you set a state color yourself: the app does not.
  *
  * Internal class names (`.p2d-*`) and internal variables (`--_p2d-*`) are implementation details
  * and may change in any release. The app puts its CSS into the document (or the shadow root) of

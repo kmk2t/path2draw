@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { drawLine, frames, setup } from "../../testing/app-main-mount.ts";
 
 // What a page changes with the variables of the look: --p2d-space, --p2d-text, --p2d-icon,
-// --p2d-weight, --p2d-shadow, --p2d-danger and --p2d-motion, beside the eleven that were there.
+// --p2d-weight, --p2d-shadow, --p2d-danger and --p2d-motion, beside the eleven that were there,
+// and the ones that tune the motion, the states and the quiet surfaces.
 function mount(variables: Record<string, string> = {}) {
   const mounted = setup({}, 1000, 640);
   for (const [name, value] of Object.entries(variables))
@@ -163,5 +164,89 @@ describe("the variables of the look", () => {
     root.style.setProperty("--p2d-motion", "0");
     pick("pen");
     expect(sliding("pen")).toHaveLength(0);
+  });
+
+  it("--p2d-duration-fast, --p2d-duration-medium and --p2d-ease set each time and the easing, and --p2d-motion still scales them", async () => {
+    const { root, style } = mount({
+      "--p2d-motion": "1",
+      "--p2d-duration-fast": "50ms",
+      "--p2d-duration-medium": "400ms",
+      "--p2d-ease": "linear",
+    });
+    await frames();
+    const button = () => style(".p2d-history .p2d-button");
+    expect(button().transitionDuration.split(", ")[0]).toBe("0.05s");
+    expect(button().transitionTimingFunction.split(", ")[0]).toBe("linear");
+    root.querySelector<HTMLInputElement>('.p2d-tool[data-tool="line"] .p2d-radio')?.click();
+    const slide = () =>
+      root
+        .querySelector<HTMLElement>('.p2d-tool[data-tool="line"] .p2d-tool-face')!
+        .getAnimations({ subtree: true })
+        .find((animation) => (animation.effect as KeyframeEffect).pseudoElement === "::before");
+    const timing = slide()?.effect?.getTiming();
+    expect(timing?.duration).toBe(400);
+    expect(timing?.easing).toBe("linear");
+    slide()?.finish();
+    root.style.setProperty("--p2d-motion", "2");
+    expect(button().transitionDuration.split(", ")[0]).toBe("0.1s");
+    root.style.setProperty("--p2d-motion", "0");
+    expect(button().transitionDuration.split(", ")[0]).toBe("0s");
+  });
+
+  it("without --p2d-ease, the motion eases out", async () => {
+    const { style } = mount();
+    await frames();
+    expect(style(".p2d-history .p2d-button").transitionTimingFunction.split(", ")[0]).toBe(
+      "ease-out",
+    );
+  });
+
+  it("--p2d-tint, --p2d-desk and --p2d-divider color what is chosen, the desk and the thin lines", async () => {
+    const { root, style } = mount({
+      "--p2d-tint": "rgb(255, 0, 0)",
+      "--p2d-desk": "rgb(0, 128, 0)",
+      "--p2d-divider": "rgb(0, 0, 255)",
+    });
+    await frames();
+    const mark = getComputedStyle(
+      root.querySelector(".p2d-radio:checked + .p2d-tool-face")!,
+      "::before",
+    );
+    expect(mark.backgroundColor).toBe("rgb(255, 0, 0)");
+    expect(style(".p2d-app-stage").backgroundColor).toBe("rgb(0, 128, 0)");
+    expect(style(".p2d-history").boxShadow).toContain("rgb(0, 0, 255)");
+  });
+
+  it("--p2d-disabled dims what cannot be pressed, and --p2d-focus colors the ring of the focus", async () => {
+    const { root, style } = mount({ "--p2d-disabled": "0.2", "--p2d-focus": "rgb(255, 0, 255)" });
+    await frames();
+    expect(style(".p2d-history .p2d-button:disabled").opacity).toBe("0.2");
+    root.style.removeProperty("--p2d-disabled");
+    expect(style(".p2d-history .p2d-button:disabled").opacity).toBe("0.45");
+    // The ring only shows with :focus-visible, which a script cannot ask for in every browser
+    const button = root.querySelector<HTMLElement>(".p2d-zoom .p2d-button:not(:disabled)")!;
+    button.focus({ focusVisible: true } as FocusOptions);
+    if (button.matches(":focus-visible"))
+      expect(getComputedStyle(button).outlineColor).toBe("rgb(255, 0, 255)");
+  });
+
+  it("--p2d-row-actions: 1 keeps the buttons of every layer in sight with a mouse", async () => {
+    const { root, app } = mount();
+    app.drawing.update([
+      { id: "one", z: "V", d: "M10 10h20v20h-20Z", style: { fillStyle: "#e03131" } },
+      { id: "two", z: "W", d: "M40 10h20v20h-20Z", style: { fillStyle: "#2f9e44" } },
+    ]);
+    await frames();
+    const opacities = () =>
+      new Set(
+        [...root.querySelectorAll<HTMLElement>(".p2d-layer-row .p2d-layer-button")]
+          .filter((button) => !button.classList.contains("p2d-layer-expander"))
+          .map((button) => getComputedStyle(button).opacity),
+      );
+    const mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
+    expect(opacities().size).toBeGreaterThan(0);
+    expect(opacities().has("0")).toBe(mouse);
+    root.style.setProperty("--p2d-row-actions", "1");
+    expect(opacities()).toEqual(new Set(["1"]));
   });
 });

@@ -40,17 +40,24 @@
     /* How long a change takes: fast for an answer to the pointer or to a press, medium for what
        opens. --p2d-motion: 0 takes all of it away, 2 makes it twice as slow. */
     --_p2d-motion: var(--p2d-motion, 1);
-    --_p2d-fast: calc(100ms * var(--_p2d-motion));
-    --_p2d-medium: calc(160ms * var(--_p2d-motion));
+    --_p2d-fast: calc(var(--p2d-duration-fast, 100ms) * var(--_p2d-motion));
+    --_p2d-medium: calc(var(--p2d-duration-medium, 160ms) * var(--_p2d-motion));
+    --_p2d-ease: var(--p2d-ease, ease-out);
     --_p2d-shadow: var(--p2d-shadow, 1);
     --_p2d-shadow-1: 0 2px 10px rgb(0 0 0 / calc(10% * var(--_p2d-shadow)));
     --_p2d-shadow-2: 0 4px 16px rgb(0 0 0 / calc(16% * var(--_p2d-shadow)));
     --_p2d-shadow-3: 0 0 32px rgb(0 0 0 / calc(22% * var(--_p2d-shadow)));
-    --_p2d-desk: color-mix(in srgb, var(--_p2d-fg) 7%, var(--_p2d-bg));
-    --_p2d-line: color-mix(in srgb, var(--_p2d-fg) 14%, transparent);
-    --_p2d-hover: color-mix(in srgb, var(--_p2d-fg) 8%, var(--_p2d-surface));
-    --_p2d-pressed: color-mix(in srgb, var(--_p2d-fg) 16%, var(--_p2d-surface));
-    --_p2d-tint: color-mix(in srgb, var(--_p2d-accent) 18%, var(--_p2d-surface));
+    /* The states and the quiet surfaces come from the colors above, and the page can set each one
+       itself (--p2d-hover, --p2d-tint, …) */
+    --_p2d-desk: var(--p2d-desk, color-mix(in srgb, var(--_p2d-fg) 7%, var(--_p2d-bg)));
+    --_p2d-line: var(--p2d-divider, color-mix(in srgb, var(--_p2d-fg) 14%, transparent));
+    --_p2d-hover: var(--p2d-hover, color-mix(in srgb, var(--_p2d-fg) 8%, var(--_p2d-surface)));
+    --_p2d-pressed: var(--p2d-pressed, color-mix(in srgb, var(--_p2d-fg) 16%, var(--_p2d-surface)));
+    --_p2d-tint: var(--p2d-tint, color-mix(in srgb, var(--_p2d-accent) 18%, var(--_p2d-surface)));
+    --_p2d-focus: var(--p2d-focus, var(--_p2d-accent));
+    --_p2d-disabled: var(--p2d-disabled, 0.45);
+    --_p2d-scrim: var(--p2d-scrim, rgb(0 0 0 / 40%));
+    --_p2d-row-actions: var(--p2d-row-actions, 0);
     --_p2d-accent-hover: color-mix(in srgb, var(--_p2d-accent) 85%, var(--_p2d-fg));
     --_p2d-accent-pressed: color-mix(in srgb, var(--_p2d-accent) 80%, var(--_p2d-fg));
     --_p2d-checker:
@@ -182,7 +189,7 @@
   }
 
   .p2d-tool-slot:where(:has(> .p2d-tool-more:focus-visible)) .p2d-tool-face {
-    outline: 2px solid var(--_p2d-accent);
+    outline: 2px solid var(--_p2d-focus);
     outline-offset: 2px;
   }
 
@@ -223,7 +230,7 @@
     z-index: -1;
     inset: -1px;
     border-radius: inherit;
-    background: color-mix(in srgb, var(--_p2d-accent) 18%, transparent);
+    background: var(--p2d-tint, color-mix(in srgb, var(--_p2d-accent) 18%, transparent));
     transform-origin: 0 0;
     pointer-events: none;
   }
@@ -234,12 +241,12 @@
   }
 
   .p2d-radio:focus-visible + .p2d-tool-face {
-    outline: 2px solid var(--_p2d-accent);
+    outline: 2px solid var(--_p2d-focus);
     outline-offset: 2px;
   }
 
   .p2d-radio:disabled + .p2d-tool-face {
-    opacity: 0.45;
+    opacity: var(--_p2d-disabled);
   }
 
   .p2d-toolbar:disabled .p2d-tool {
@@ -392,7 +399,7 @@
   }
 
   .p2d-menu button:disabled {
-    opacity: 0.45;
+    opacity: var(--_p2d-disabled);
     cursor: default;
   }
 
@@ -442,7 +449,7 @@
   }
 
   .p2d-menu button:focus-visible {
-    outline: 2px solid var(--_p2d-accent);
+    outline: 2px solid var(--_p2d-focus);
     outline-offset: 1px;
   }
 
@@ -533,12 +540,12 @@
   }
 
   .p2d-button:focus-visible {
-    outline: 2px solid var(--_p2d-accent);
+    outline: 2px solid var(--_p2d-focus);
     outline-offset: 2px;
   }
 
   .p2d-button:is(:disabled, [aria-disabled="true"]) {
-    opacity: 0.45;
+    opacity: var(--_p2d-disabled);
     cursor: default;
   }
 
@@ -752,12 +759,12 @@
   }
 
   .p2d-width-range:focus-visible {
-    outline: 2px solid var(--_p2d-accent);
+    outline: 2px solid var(--_p2d-focus);
     outline-offset: 2px;
   }
 
   .p2d-width-range:disabled {
-    opacity: 0.45;
+    opacity: var(--_p2d-disabled);
     cursor: default;
   }
 
@@ -901,14 +908,14 @@
   .p2d-palette .p2d-radio:focus-visible + .p2d-chip-face,
   .p2d-widths .p2d-radio:focus-visible + .p2d-chip-face,
   .p2d-custom:focus-visible {
-    outline: 2px solid var(--_p2d-accent);
+    outline: 2px solid var(--_p2d-focus);
     outline-offset: 2px;
   }
 
   .p2d-palette .p2d-radio:disabled + .p2d-chip-face,
   .p2d-widths .p2d-radio:disabled + .p2d-chip-face,
   .p2d-custom:disabled {
-    opacity: 0.45;
+    opacity: var(--_p2d-disabled);
   }
 
   .p2d-palette:disabled .p2d-chip,
@@ -1035,7 +1042,7 @@
   }
 
   :is(.p2d-settings-tab, .p2d-open-settings):focus-visible {
-    outline: 2px solid var(--_p2d-accent);
+    outline: 2px solid var(--_p2d-focus);
     outline-offset: -2px;
   }
 
@@ -1096,7 +1103,7 @@
 
   .p2d-layer-row:focus-visible,
   .p2d-layer-row:focus-visible > .p2d-layer-line {
-    outline: 2px solid var(--_p2d-accent);
+    outline: 2px solid var(--_p2d-focus);
     outline-offset: -1px;
   }
 
@@ -1156,7 +1163,7 @@
   .p2d-layers[data-disabled] .p2d-layer-grip,
   .p2d-layer-row[data-frozen] > .p2d-layer-grip,
   .p2d-layer-row[data-frozen] > .p2d-layer-line > .p2d-layer-grip {
-    opacity: 0.45;
+    opacity: var(--_p2d-disabled);
     cursor: default;
   }
 
@@ -1179,7 +1186,7 @@
 
   .p2d-layer-row[data-hidden] > .p2d-layer-thumb,
   .p2d-layer-row[data-hidden] > .p2d-layer-line > .p2d-layer-thumb {
-    opacity: 0.45;
+    opacity: var(--_p2d-disabled);
   }
 
   .p2d-layer-row:is([data-hidden], [data-frozen]) > .p2d-layer-name,
@@ -1215,7 +1222,7 @@
     .p2d-layer-row:not(:hover, :focus-visible, :focus-within, [aria-current="true"])
       > .p2d-layer-line
       > .p2d-layer-button:not([aria-pressed="true"], .p2d-layer-expander) {
-      opacity: 0;
+      opacity: var(--_p2d-row-actions);
     }
   }
 
@@ -1369,7 +1376,7 @@
   }
 
   .p2d-inspector-none :disabled {
-    opacity: 0.45;
+    opacity: var(--_p2d-disabled);
   }
 
   .p2d-inspector-range {
@@ -1383,12 +1390,12 @@
   }
 
   .p2d-inspector-range:focus-visible {
-    outline: 2px solid var(--_p2d-accent);
+    outline: 2px solid var(--_p2d-focus);
     outline-offset: 2px;
   }
 
   .p2d-inspector-range:disabled {
-    opacity: 0.45;
+    opacity: var(--_p2d-disabled);
     cursor: default;
   }
 
@@ -1429,7 +1436,7 @@
   }
 
   .p2d-inspector :is([type="number"], select, input:not([type])):disabled {
-    opacity: 0.45;
+    opacity: var(--_p2d-disabled);
   }
 
   .p2d-inspector-body {
@@ -1559,12 +1566,12 @@
   }
 
   .p2d-radio:focus-visible + .p2d-seg-face {
-    outline: 2px solid var(--_p2d-accent);
+    outline: 2px solid var(--_p2d-focus);
     outline-offset: 2px;
   }
 
   .p2d-radio:disabled + .p2d-seg-face {
-    opacity: 0.45;
+    opacity: var(--_p2d-disabled);
     cursor: default;
   }
 
@@ -1652,7 +1659,7 @@
   }
 
   .p2d-color-more :is(summary, input, select, button):focus-visible {
-    outline: 2px solid var(--_p2d-accent);
+    outline: 2px solid var(--_p2d-focus);
     outline-offset: 2px;
   }
 
@@ -1707,7 +1714,7 @@
   }
 
   .p2d-color-alpha:disabled {
-    opacity: 0.45;
+    opacity: var(--_p2d-disabled);
     cursor: default;
   }
 
@@ -1762,7 +1769,7 @@
   }
 
   .p2d-color-more :is(input, select):disabled {
-    opacity: 0.45;
+    opacity: var(--_p2d-disabled);
   }
 
   .p2d-color-more [aria-invalid="true"] {
@@ -1782,7 +1789,7 @@
   }
 
   .p2d-color-chip:disabled {
-    opacity: 0.45;
+    opacity: var(--_p2d-disabled);
     cursor: default;
   }
 
@@ -2050,7 +2057,7 @@
   }
 
   .p2d-app-stage[data-p2d-fit="scroll"] > .p2d-app-canvas:focus-visible {
-    outline: 2px solid var(--_p2d-accent);
+    outline: 2px solid var(--_p2d-focus);
     outline-offset: -2px;
   }
 
@@ -2436,7 +2443,7 @@
     position: absolute;
     z-index: 1;
     inset: 0;
-    background: rgb(0 0 0 / 40%);
+    background: var(--_p2d-scrim);
   }
 
   [data-p2d-sheet="settings"] .p2d-app-scrim {
@@ -2902,7 +2909,7 @@
   @media (prefers-reduced-motion: no-preference) {
     [data-p2d-layout="standard"][data-p2d-float]
       :is(.p2d-history, .p2d-zoom, .p2d-app-files, .p2d-app-controls, .p2d-app-side) {
-      transition: opacity var(--_p2d-fast);
+      transition: opacity var(--_p2d-fast) var(--_p2d-ease);
     }
 
     /* A control answers the pointer and the press by going to its new colors, not by a jump */
@@ -2916,20 +2923,20 @@
       .p2d-layer-row
     ) {
       transition:
-        background-color var(--_p2d-fast),
-        border-color var(--_p2d-fast),
-        color var(--_p2d-fast),
-        box-shadow var(--_p2d-fast);
+        background-color var(--_p2d-fast) var(--_p2d-ease),
+        border-color var(--_p2d-fast) var(--_p2d-ease),
+        color var(--_p2d-fast) var(--_p2d-ease),
+        box-shadow var(--_p2d-fast) var(--_p2d-ease);
     }
 
     :is(.p2d-inspector, .p2d-color-more) summary::after {
-      transition: transform var(--_p2d-fast);
+      transition: transform var(--_p2d-fast) var(--_p2d-ease);
     }
 
     /* How long the mark of the chosen tool takes to slide from the tool before: the script reads
        it here, so it is no time where less motion is asked for */
     .p2d-radio:checked + .p2d-tool-face::before {
-      transition: transform var(--_p2d-medium);
+      transition: transform var(--_p2d-medium) var(--_p2d-ease);
     }
 
     /* What opens over the drawing comes in, where the browser can start it from nothing */
@@ -2937,7 +2944,7 @@
       :popover-open,
       [data-p2d-open]
     ) {
-      transition: opacity var(--_p2d-medium);
+      transition: opacity var(--_p2d-medium) var(--_p2d-ease);
 
       @starting-style {
         opacity: 0;
@@ -3228,8 +3235,8 @@
 
   @supports not (color: color-mix(in srgb, red, blue)) {
     .p2d-root {
-      --_p2d-desk: var(--_p2d-bg);
-      --_p2d-line: var(--_p2d-border);
+      --_p2d-desk: var(--p2d-desk, var(--_p2d-bg));
+      --_p2d-line: var(--p2d-divider, var(--_p2d-border));
     }
 
     .p2d-radio:checked + .p2d-tool-face {
