@@ -7,3 +7,4 @@ declare module "*.ts?visit-6";
 declare module "*.ts?visit-7";
 declare module "*.ts?visit-8";
 declare module "*.ts?visit-9";
+declare module "*.ts?visit-10";

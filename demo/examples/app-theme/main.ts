@@ -43,6 +43,7 @@ const AS_IT_COMES: Record<string, string> = {
   "--p2d-icon": "22",
   "--p2d-radius": "10",
   "--p2d-shadow": "1",
+  "--p2d-motion": "1",
   "--p2d-weight": "600",
   "--p2d-accent": "#1971c2",
 };
