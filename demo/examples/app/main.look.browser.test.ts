@@ -69,6 +69,27 @@ describe.each(["wide", "phone"] as const)("the look of the app (%s)", (size) => 
     expect(looks[0]).not.toContain("none");
   });
 
+  it("the chosen line of a menu has the tint of the chosen layer and a check mark, not the fill of the chosen tool", async () => {
+    const { root, one } = mount(size);
+    // A tool of a menu is the chosen line of that menu once it is the tool in use
+    one(".p2d-tool-slot .p2d-radio").click();
+    await frames();
+    const probe = document.createElement("i");
+    probe.style.backgroundColor = "var(--_p2d-tint)";
+    root.append(probe);
+    const tint = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const chosen = one('.p2d-menu button[aria-checked="true"]');
+    const other = one('.p2d-menu button[aria-checked="false"]');
+    expect(getComputedStyle(chosen).backgroundColor).toBe(tint);
+    expect(getComputedStyle(chosen).color).toBe(getComputedStyle(other).color);
+    expect(getComputedStyle(chosen, "::after").content).toBe('""');
+    expect(
+      Number.parseFloat(getComputedStyle(chosen, "::after").borderBottomWidth),
+    ).toBeGreaterThan(0);
+    expect(getComputedStyle(other, "::after").content).toBe("none");
+  });
+
   it("Line and Fill are one track with the choice raised on it, as every choice of one among a few", async () => {
     const { root, one } = mount(size);
     one(".p2d-paint-button").click();

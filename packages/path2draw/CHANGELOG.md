@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: the chosen line of a menu
+
+- `path2draw/ui`: in the menus of the tools (**Shapes**, **Eraser**), the chosen line now has a tint, as the chosen layer has, and a check mark at its end. Before, it was filled with the accent, as heavy as the chosen tool right under it.
+
 ### Changed: one look for the titles and the folded parts of the details
 
 - `path2draw/ui`: in the details of a shape, each part that folds (**Color details**, **Dashes and corners**, **Effects**, **Motion**, **Position & size**) is now one line as wide as the panel, with its name at the start and a chevron at the end that turns when the part opens, and a thin line sets each part off from the one above. Before, each had the small triangle of the browser before its name.
