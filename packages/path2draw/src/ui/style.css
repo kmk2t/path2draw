@@ -1438,6 +1438,28 @@
     min-height: var(--_p2d-target);
   }
 
+  /* A slider: its name and its value on one line, and the slider under them as wide as the panel */
+  .p2d-inspector .p2d-inspector-row:has(> .p2d-inspector-range):not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0 var(--_p2d-gap);
+  }
+
+  .p2d-inspector .p2d-inspector-row:has(> .p2d-inspector-range) > :first-child {
+    width: auto;
+  }
+
+  .p2d-inspector .p2d-inspector-row > .p2d-inspector-range {
+    grid-area: 2 / 1 / auto / -1;
+    width: 100%;
+  }
+
+  .p2d-inspector .p2d-inspector-row > .p2d-inspector-value {
+    grid-area: 1 / 2;
+    color: var(--_p2d-fg);
+  }
+
   .p2d-color-more {
     box-sizing: border-box;
     flex: none;
@@ -1513,6 +1535,29 @@
   .p2d-color-alpha:disabled {
     opacity: 0.45;
     cursor: default;
+  }
+
+  /* As the sliders of the details: the name and the value on one line, the slider under them */
+  .p2d-color-slider {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0 var(--_p2d-gap);
+  }
+
+  .p2d-color-alpha-name {
+    color: var(--_p2d-muted);
+    font-size: var(--_p2d-t-s);
+    font-weight: var(--_p2d-weight);
+  }
+
+  .p2d-color-slider > .p2d-color-alpha {
+    grid-area: 2 / 1 / auto / -1;
+    width: 100%;
+  }
+
+  .p2d-color-row.p2d-color-slider > .p2d-inspector-value {
+    grid-area: 1 / 2;
   }
 
   .p2d-color-channel {

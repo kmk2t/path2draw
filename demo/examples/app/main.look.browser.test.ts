@@ -255,4 +255,35 @@ describe("the color and the width of a selected shape", () => {
     expect(three.checkVisibility() && exact.checkVisibility()).toBe(true);
     expect(three.compareDocumentPosition(exact) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it("a slider has its name and its value on one line, and is as wide as the panel under them", async () => {
+    const { root } = withASquare({ strokeStyle: "#1f2328", lineWidth: 4 });
+    await frames();
+    const details = root.querySelector<HTMLDetailsElement>(".p2d-inspector .p2d-color-more")!;
+    details.open = true;
+    await frames();
+    const rows = [
+      root.querySelector<HTMLInputElement>('.p2d-inspector input[id$="-opacity"]')!,
+      root.querySelector<HTMLInputElement>(".p2d-inspector .p2d-color-alpha")!,
+    ].map((slider) => {
+      const row = slider.parentElement!;
+      const box = (part: Element) => part.getBoundingClientRect();
+      return {
+        row: box(row),
+        name: box(row.firstElementChild!),
+        value: box(row.querySelector("output")!),
+        slider: box(slider),
+        text: row.firstElementChild!.textContent,
+      };
+    });
+    expect(rows.map((row) => row.text)).toEqual(["Opacity", "Color opacity"]);
+    for (const { row, name, value, slider } of rows) {
+      expect(name.width).toBeGreaterThan(0);
+      expect(name.left).toBeCloseTo(row.left, 0);
+      expect(value.right).toBeCloseTo(row.right, 0);
+      expect(value.top).toBeLessThan(name.bottom);
+      expect(slider.top).toBeGreaterThanOrEqual(Math.max(name.bottom, value.bottom) - 1);
+      expect(slider.width).toBeCloseTo(row.width, 0);
+    }
+  });
 });

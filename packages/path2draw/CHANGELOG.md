@@ -6,6 +6,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: sliders as wide as the panel
+
+- `path2draw/ui`: in the details of a shape, a slider (**Opacity**, **Blur**, the colors of a picture) now has its name and its value on one line and the slider under them, as wide as the panel. Before, the name and the value stood beside the slider and left it short.
+- The slider in **Color details** now shows its name, **Color opacity**. Before, only a screen reader was told what it changes.
+
 ### Changed: one look for a choice of one among a few
 
 - `path2draw/ui`: **Line / Fill** in the colors, the **Repeat** of a motion and the method in **Convert to shapes** now look the same: one track, and the choice is a raised pill on it with a border. Before, the first was two outlined buttons with a tint, and the others filled the choice with the accent. Nothing changes in what they do or in how a screen reader reads them.
