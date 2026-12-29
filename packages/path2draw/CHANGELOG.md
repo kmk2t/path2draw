@@ -6,6 +6,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: motion, and `--p2d-motion`
+
+- `path2draw/ui`: a button, a tool, a choice or a line of a menu now goes to its new colors in a tenth of a second when the pointer comes over it, when it is pressed and when it is chosen; a menu or a panel that opens over the drawing comes in a little slower; the chevron of a folded part turns. Before, all of it changed at once.
+- The new variable `--p2d-motion` sets how long it takes, as a number: `1` as it comes, `0` for no motion, `2` for twice as slow.
+- The app does not move for those who asked their device for less motion (`prefers-reduced-motion`).
+
 ### Changed: the chosen line of a menu
 
 - `path2draw/ui`: in the menus of the tools (**Shapes**, **Eraser**), the chosen line now has a tint, as the chosen layer has, and a check mark at its end. Before, it was filled with the accent, as heavy as the chosen tool right under it.

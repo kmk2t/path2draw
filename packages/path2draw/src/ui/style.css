@@ -37,6 +37,11 @@
     --_p2d-r-xs: calc(var(--_p2d-radius) * 0.4);
     --_p2d-r-s: calc(var(--_p2d-radius) * 0.6);
     --_p2d-r-l: calc(var(--_p2d-radius) * 1.4);
+    /* How long a change takes: fast for an answer to the pointer or to a press, medium for what
+       opens. --p2d-motion: 0 takes all of it away, 2 makes it twice as slow. */
+    --_p2d-motion: var(--p2d-motion, 1);
+    --_p2d-fast: calc(100ms * var(--_p2d-motion));
+    --_p2d-medium: calc(160ms * var(--_p2d-motion));
     --_p2d-shadow: var(--p2d-shadow, 1);
     --_p2d-shadow-1: 0 2px 10px rgb(0 0 0 / calc(10% * var(--_p2d-shadow)));
     --_p2d-shadow-2: 0 4px 16px rgb(0 0 0 / calc(16% * var(--_p2d-shadow)));
@@ -2713,10 +2718,44 @@
     opacity: 0.25;
   }
 
+  /* Motion, for those who did not ask their device for less of it */
   @media (prefers-reduced-motion: no-preference) {
     [data-p2d-layout="standard"][data-p2d-float]
       :is(.p2d-history, .p2d-zoom, .p2d-app-files, .p2d-app-controls, .p2d-app-side) {
-      transition: opacity 120ms;
+      transition: opacity var(--_p2d-fast);
+    }
+
+    /* A control answers the pointer and the press by going to its new colors, not by a jump */
+    :is(
+      .p2d-button,
+      .p2d-tool-face,
+      .p2d-seg-face,
+      .p2d-chip-face,
+      .p2d-menu button,
+      .p2d-settings-tab,
+      .p2d-layer-row
+    ) {
+      transition:
+        background-color var(--_p2d-fast),
+        border-color var(--_p2d-fast),
+        color var(--_p2d-fast),
+        box-shadow var(--_p2d-fast);
+    }
+
+    :is(.p2d-inspector, .p2d-color-more) summary::after {
+      transition: transform var(--_p2d-fast);
+    }
+
+    /* What opens over the drawing comes in, where the browser can start it from nothing */
+    :is(.p2d-menu, .p2d-zoom-panel, .p2d-paint-panel, .p2d-size-panel, .p2d-align-panel):is(
+      :popover-open,
+      [data-p2d-open]
+    ) {
+      transition: opacity var(--_p2d-medium);
+
+      @starting-style {
+        opacity: 0;
+      }
     }
   }
 

@@ -2674,6 +2674,10 @@ export interface ExportedFile {
  * - `--p2d-icon`: the size of an icon (`22px`).
  * - `--p2d-shadow`: how strong the shadows of the floating parts are, as a number (`1`; `0` for
  *   none, `2` for twice as dark).
+ * - `--p2d-motion`: how long the motion of the app takes, as a number (`1`; `0` for none, `2` for
+ *   twice as slow). A control goes to its new colors in a tenth of a second, and a menu comes in
+ *   a little slower. The app does not move for those who asked their device for less motion
+ *   (`prefers-reduced-motion`).
  * - `--p2d-font`: the UI font family (`system-ui, sans-serif`).
  *
  * Set a few of them together for another look: `--p2d-target: 28px; --p2d-space: 3px;
