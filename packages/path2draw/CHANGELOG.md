@@ -12,6 +12,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - The new variable `--p2d-motion` sets how long it takes, as a number: `1` as it comes, `0` for no motion, `2` for twice as slow.
 - The app does not move for those who asked their device for less motion (`prefers-reduced-motion`).
 
+### Changed: the mark of the chosen tool slides
+
+- `path2draw/ui`: when another tool is picked, the tint of the chosen tool slides from the tool before to the new one, in the time of a menu that opens (`--p2d-motion` sets it, `0` makes it jump). It does not move for those who asked their device for less motion.
+
 ### Changed: "Draw here" is a pill with the icon of the pen
 
 - `path2draw/ui`: the hint on an empty drawing is now a small pill in the middle of the paper, with the icon of the pen before its words. Before, it was large gray words alone. The words are still `labels.drawHere`.
