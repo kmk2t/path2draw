@@ -12,6 +12,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - The new variable `--p2d-motion` sets how long it takes, as a number: `1` as it comes, `0` for no motion, `2` for twice as slow.
 - The app does not move for those who asked their device for less motion (`prefers-reduced-motion`).
 
+### Changed: the Save menu says in a second line what SVG is good for
+
+- `path2draw/ui`: "Save as SVG (sharp at any size)" is now two lines in the Save menu: "Save as SVG", and under it "sharp at any size" in the quiet color and a smaller size, without the brackets. The same holds for any name of the menu that ends with words in brackets, also one that the page gives with `labels`. The name is read aloud as it is written.
+
 ### Changed: the chosen line of a menu
 
 - `path2draw/ui`: in the menus of the tools (**Shapes**, **Eraser**), the chosen line now has a tint, as the chosen layer has, and a check mark at its end. Before, it was filled with the accent, as heavy as the chosen tool right under it.

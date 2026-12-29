@@ -77,6 +77,7 @@ const SHARE_ICON = () => createSvgIcon("M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"
 // A picture (pixels), and a curve with its two end points (shapes)
 const PNG_ICON = () => createSvgIcon("M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4");
 const SVG_ICON = () => createSvgIcon("M6 17C6 10 10 6 17 6M4 17h4v4H4zM17 4h4v4h-4z");
+const WITH_HINT = /^(.+?)(\s*[(（])([^()（）]+)([)）])$/;
 const MENU_ICONS = { copy: COPY_ICON, share: SHARE_ICON, png: PNG_ICON, svg: SVG_ICON };
 
 let menus = 0;
@@ -200,7 +201,23 @@ export function mountExport(container: HTMLElement, editor: Editor, options: Exp
     const item = el("button");
     const icon = el("span", "p2d-icon");
     setIcon(icon, MENU_ICONS[output]);
-    item.append(icon, names[output]);
+    // A name that ends with an explanation in brackets, as "Save as SVG (sharp at any size)":
+    // the explanation goes on a quiet second line. The brackets stay in the text, out of sight, so
+    // that the name reads as it is written.
+    const [, name, open, hint, close] = WITH_HINT.exec(names[output]) ?? [];
+    if (name && open && hint && close) {
+      const words = el("span", "p2d-menu-words");
+      const second = el("span", "p2d-menu-hint");
+      second.append(
+        el("span", "p2d-visually-hidden", open),
+        hint,
+        el("span", "p2d-visually-hidden", close),
+      );
+      words.append(el("span", "", name), second);
+      item.append(icon, words);
+    } else {
+      item.append(icon, names[output]);
+    }
     item.type = "button";
     item.value = output;
     item.tabIndex = -1;
