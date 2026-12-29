@@ -702,6 +702,12 @@
     max-width: calc(7 * (var(--_p2d-target) + var(--_p2d-gap)));
   }
 
+  /* In the details of a shape the panel is narrow: the swatches stand side to side, so that the
+     seven of the app stay on one line. The dot in each is smaller than its target, so they do not touch. */
+  .p2d-inspector .p2d-palette-swatches {
+    column-gap: 0;
+  }
+
   .p2d-chip {
     position: relative;
     display: flex;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { drawLine, fire, frames, setup } from "../../testing/app-main-mount.ts";
 import { openLayers } from "../../testing/ui.ts";
 
@@ -254,6 +254,27 @@ describe("the color and the width of a selected shape", () => {
     const exact = root.querySelector('.p2d-inspector input[id$="-lineWidth"]')!;
     expect(three.checkVisibility() && exact.checkVisibility()).toBe(true);
     expect(three.compareDocumentPosition(exact) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("the swatches of the details stand on one line, the one for more colors too", async () => {
+    // The panel is as wide as 18 letters: with the 15px letters of the example pages it is at its narrowest
+    document.documentElement.style.fontSize = "15px";
+    onTestFinished(() => {
+      document.documentElement.style.removeProperty("font-size");
+    });
+    const { root } = withASquare({ strokeStyle: "#1f2328", lineWidth: 4 });
+    await frames();
+    const swatches = [
+      ...root.querySelectorAll<HTMLElement>(".p2d-inspector .p2d-palette-swatches .p2d-chip-face"),
+    ].filter((face) => face.checkVisibility());
+    expect(swatches.length).toBeGreaterThanOrEqual(7);
+    const tops = new Set(swatches.map((face) => Math.round(face.getBoundingClientRect().top)));
+    expect([...tops]).toHaveLength(1);
+    const boxes = swatches.map((face) => face.getBoundingClientRect());
+    for (const [i, box] of boxes.entries()) {
+      const before = boxes[i - 1];
+      if (before) expect(box.left).toBeGreaterThanOrEqual(before.right - 0.5);
+    }
   });
 
   it("a slider has its name and its value on one line, and is as wide as the panel under them", async () => {
