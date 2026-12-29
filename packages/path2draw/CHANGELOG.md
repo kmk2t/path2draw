@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: one look for a choice of one among a few
+
+- `path2draw/ui`: **Line / Fill** in the colors, the **Repeat** of a motion and the method in **Convert to shapes** now look the same: one track, and the choice is a raised pill on it with a border. Before, the first was two outlined buttons with a tint, and the others filled the choice with the accent. Nothing changes in what they do or in how a screen reader reads them.
+
 ## [0.0.30] - 2026-12-27
 
 ### Fixed: a purple dot beside Color details for a color that is off
