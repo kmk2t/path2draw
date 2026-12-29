@@ -81,13 +81,15 @@ describe("the details of several selected shapes", () => {
   });
 
   it.each(["light", "dark"] as const)(
-    "writes Mixed in the color of the labels, not the paler one of the browser: %s",
+    "writes Mixed in the color of the names of the fields, not the paler one of the browser: %s",
     (theme) => {
-      const { drawing, both, width } = setup({ theme });
+      const { drawing, both, width, dash } = setup({ theme });
       drawing.select(both);
-      const label = width().parentElement?.firstElementChild as HTMLElement;
+      // "Width" over the field is the name of a part, in the color of the text; a field in a part
+      // (the dashes) has a quiet name, and Mixed is as quiet
+      const label = dash().parentElement?.firstElementChild as HTMLElement;
       const placeholder = getComputedStyle(width(), "::placeholder");
-      expect(label).not.toBe(width());
+      expect(label.tagName).toBe("LABEL");
       expect([placeholder.color, placeholder.opacity]).toEqual([
         getComputedStyle(label).color,
         "1",

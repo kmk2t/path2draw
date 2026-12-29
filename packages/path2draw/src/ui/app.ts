@@ -679,14 +679,16 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       },
       toolbar: (box) => mountToolbar(box, mountedEditor),
       palette: (box) => {
-        palette = mountPalette(paintBox(box), mountedEditor, {
+        palette = mountPalette(namedInThePanel(box, labels.colors), mountedEditor, {
           custom: options.customColor ?? true,
           fill: true,
         });
         return palette;
       },
       widths: (box) =>
-        mountWidths(paintBox(box), mountedEditor, { custom: options.customLineWidth ?? true }),
+        mountWidths(namedInThePanel(box, labels.widths), mountedEditor, {
+          custom: options.customLineWidth ?? true,
+        }),
       layers: (box) => {
         layersPart = mountLayers(box, mountedEditor, {
           onClose: () => closeSheet(),
@@ -706,6 +708,17 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       root.dataset.p2dPaint = "popover";
       paint ??= mountPaintButton(box, mountedEditor);
       return paint.panel;
+    };
+    // In the panel of the color button, the colors and the widths each get their name over them, as
+    // in the details of a shape. The legend of each says it to a screen reader
+    const namedInThePanel = (box: HTMLElement, name: string) => {
+      const into = paintBox(box);
+      if (into !== box) {
+        const title = element("div", "p2d-paint-name", into);
+        title.textContent = name;
+        title.setAttribute("aria-hidden", "true");
+      }
+      return into;
     };
     const notice =
       clear || insertImage || on.export || storageKey !== undefined || trace

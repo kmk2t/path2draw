@@ -88,6 +88,17 @@ const labelFor = (text: string, id: string) => {
   label.htmlFor = id;
   return label;
 };
+/**
+ * A part of the details that is always open: its name is its first child, in the look of the
+ * summary of a folded part, and a line sets it off from the part above
+ */
+const part = (...children: HTMLElement[]) =>
+  rowOf("p2d-inspector-row p2d-inspector-part", children);
+const partName = (text: string) => {
+  const name = el("span", "", text);
+  name.setAttribute("aria-hidden", "true");
+  return name;
+};
 const details = (section: string, className = "p2d-inspector-details") => {
   const element = el("details", className);
   element.dataset.section = section;
@@ -122,6 +133,7 @@ function numberSection(
   key: NumberKey,
   label: string,
   off: (style: PathStyle) => boolean,
+  beside?: HTMLElement,
 ): Section {
   const { fallback, min } = NUMBERS[key];
   const input = el("input");
@@ -154,7 +166,7 @@ function numberSection(
     input.disabled = styles.every(off);
   };
   return {
-    element: row(name, input),
+    element: beside ? part(name, beside, input) : row(name, input),
     fitsKindOf: ({ data }) => takesWidth(data),
     fitsMany: (shapes) => shapes.some(takesWidth),
     fill: ({ style }) => show([style]),
@@ -163,9 +175,11 @@ function numberSection(
 }
 
 function colorsSection(env: Env) {
-  const element = el("div");
+  const body = el("div", "p2d-inspector-set");
+  // The legend of the swatches says "Color" to a screen reader
+  const element = part(partName(env.editor.labels.colors), body);
   const palette = createPalette(
-    element,
+    body,
     env.editor,
     { custom: true, fill: true },
     { advanced: env.advancedColor },
@@ -180,12 +194,13 @@ function colorsSection(env: Env) {
   };
 }
 
-function widthsSection(env: Env): Section {
+/** The widths to pick from and the exact width, under one name: both set the width of the line */
+function widthSection(env: Env): Section {
   const { editor } = env;
-  const element = el("div");
+  const presets = el("div", "p2d-inspector-set");
   const selected = () => editor.drawing.selection.shapes;
   const widths = mountWidths(
-    element,
+    presets,
     editor,
     {},
     {
@@ -196,13 +211,9 @@ function widthsSection(env: Env): Section {
           .every((shape) => strokeOff(shape.style)),
     },
   );
-  return {
-    element,
-    fitsKindOf: ({ data }) => editor.widths.length > 0 && takesWidth(data),
-    fitsMany: (shapes) => editor.widths.length > 0 && shapes.some(takesWidth),
-    fillMany() {},
-    stop: widths.destroy,
-  };
+  presets.hidden = editor.widths.length === 0;
+  const exact = numberSection(env, "lineWidth", editor.labels.width, strokeOff, presets);
+  return { ...exact, stop: widths.destroy };
 }
 
 const strokeOff = ({ strokeStyle }: PathStyle) => strokeStyle === undefined;
@@ -431,9 +442,11 @@ interface SliderOptions {
   readonly unit: "%" | "";
   readonly mixed: string;
   readonly onCommit: (value: number) => void;
+  /** True for a slider that is a part of the details by itself, not a field of one */
+  readonly asPart?: boolean;
 }
 
-function slider({ id, label, max, unit, mixed, onCommit }: SliderOptions) {
+function slider({ id, label, max, unit, mixed, onCommit, asPart }: SliderOptions) {
   const input = el("input", "p2d-inspector-range");
   input.type = "range";
   input.min = "0";
@@ -454,7 +467,7 @@ function slider({ id, label, max, unit, mixed, onCommit }: SliderOptions) {
     if (value !== shown) onCommit(value);
   };
   return {
-    element: row(name, input, output),
+    element: asPart ? part(name, input, output) : row(name, input, output),
     name,
     input,
     show(values: readonly number[]) {
@@ -474,6 +487,7 @@ function opacitySection(env: Env): Section {
     max: 100,
     unit: "%",
     mixed: env.editor.labels.mixed,
+    asPart: true,
     onCommit: (percent) =>
       env.restyle({ globalAlpha: percent === 100 ? undefined : percent / 100 }),
   });
@@ -530,7 +544,7 @@ function textSection(env: Env): Section {
   }
   font.onchange = () => write({ family: font.value as ShapeText["family"] });
 
-  const element = el("div");
+  const element = el("div", "p2d-inspector-part p2d-inspector-fields");
   element.append(
     row(labelFor(labels.textSize, size.id), size),
     row(labelFor(labels.font, font.id), font),
@@ -1386,9 +1400,7 @@ export function makeInspector(
   const sectionsOf: Record<SettingsTab, readonly Section[]> = {
     style: [
       colors,
-      // the three widths first, then the exact one, as in the panel of the color button
-      widthsSection(env),
-      numberSection(env, "lineWidth", env.editor.labels.width, strokeOff),
+      widthSection(env),
       opacitySection(env),
       textSection(env),
       styleDetailsSection(env),

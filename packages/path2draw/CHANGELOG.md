@@ -6,6 +6,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: the details of a shape are in named groups
+
+- `path2draw/ui`: in the details of a shape, what was one run of controls under the name of the shape is now three parts with a name over each: **Color** (Line or Fill, the swatches, Custom), **Width** (the widths to pick from and the exact width, on one line) and **Opacity**. A thin line sets each off from the one above, as it does the folded parts.
+- The name of a part (**Color**, **Width**, **Opacity**, **Dashes and corners**, **Effects**, …) is now in the color of the text, and the name of a field in a part (**Line style**, **Shadow**, **Blur**, …) is quiet and not bold, as the names over X and Y already were. Before, both looked the same.
+- The panel of the color button has the same names over its colors and its widths, with a line between the two.
+
 ### Added: motion, and `--p2d-motion`
 
 - `path2draw/ui`: a button, a tool, a choice or a line of a menu now goes to its new colors in a tenth of a second when the pointer comes over it, when it is pressed and when it is chosen; a menu or a panel that opens over the drawing comes in a little slower; the chevron of a folded part turns. Before, all of it changed at once.

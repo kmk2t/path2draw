@@ -586,6 +586,19 @@
     gap: var(--_p2d-s8);
   }
 
+  /* The name over the colors and over the widths, as the names of the parts in the details of a
+     shape; a line sets the second off from the first */
+  .p2d-paint-name {
+    color: var(--_p2d-fg);
+    font-size: var(--_p2d-t-s);
+    font-weight: var(--_p2d-weight);
+  }
+
+  .p2d-paint-name:not(:first-child) {
+    padding-top: var(--_p2d-s8);
+    border-top: 1px solid var(--_p2d-line);
+  }
+
   .p2d-palette,
   .p2d-palette-swatches,
   .p2d-widths {
@@ -1214,10 +1227,54 @@
     width: 3.25rem;
   }
 
+  /* Two levels of names: the name of a part (always open, or folded under a summary) is in the
+     color of the text and bold; the name of a field in a part is quiet, as the names over X and Y */
   .p2d-inspector :is(.p2d-inspector-row > :first-child, summary) {
     color: var(--_p2d-muted);
     font-size: var(--_p2d-t-s);
+  }
+
+  .p2d-inspector :is(.p2d-inspector-part > :first-child, summary) {
     font-weight: var(--_p2d-weight);
+  }
+
+  .p2d-inspector :is(.p2d-inspector-part > :first-child, details:not(.p2d-color-more) > summary) {
+    color: var(--_p2d-fg);
+  }
+
+  /* A part that is always open (Color, Width, Opacity): its name on a line of its own, what it
+     sets under it. After another part, a line sets it off, as it does the folded parts */
+  .p2d-inspector-part {
+    flex-wrap: wrap;
+    row-gap: var(--_p2d-s4);
+  }
+
+  .p2d-inspector-part[hidden] {
+    display: none;
+  }
+
+  .p2d-inspector-part:not(:has(> .p2d-inspector-range)) > :first-child {
+    flex: 1 0 100%;
+  }
+
+  .p2d-inspector-set {
+    flex: none;
+    min-width: 0;
+  }
+
+  .p2d-inspector-set:has(> .p2d-palette) {
+    flex-basis: 100%;
+  }
+
+  .p2d-inspector
+    > :is(.p2d-inspector-part, details):not([hidden])
+    ~ :is(.p2d-inspector-part, details[data-section="style"]) {
+    padding-top: var(--_p2d-s8);
+    border-top: 1px solid var(--_p2d-line);
+  }
+
+  .p2d-inspector > :is(.p2d-inspector-part, details):not([hidden]) ~ details[data-section="style"] {
+    padding-top: 0;
   }
 
   .p2d-inspector-none {
