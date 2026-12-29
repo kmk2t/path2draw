@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import html from "./index.html?raw";
 import { $, openPage } from "./testing/page.ts";
@@ -88,5 +88,68 @@ describe("the top page on a computer and on a phone", () => {
     await until(() => canvas.toDataURL() !== atRest);
     await userEvent.click(play);
     expect(root.dataset.p2dMotion).toBeUndefined();
+  });
+});
+
+describe("the header of the top page", () => {
+  afterEach(() => {
+    delete document.documentElement.dataset.theme;
+    localStorage.removeItem("path2draw-demo-theme");
+  });
+
+  const themeButton = () => $<HTMLButtonElement>("header .theme");
+  const pageColor = () => getComputedStyle(document.body).backgroundColor;
+  const appColor = () => getComputedStyle($(".p2d-app")).backgroundColor;
+
+  it("goes from the colors of the device to light, to dark and back, the page and the app together", async () => {
+    openPage(html);
+    const main = "./main.ts?theme";
+    await import(/* @vite-ignore */ main);
+    expect(themeButton().checkVisibility()).toBe(true);
+    expect(themeButton().getAttribute("aria-label")).toBe("Colors: System");
+    expect($(".p2d-app").dataset.p2dTheme).toBeUndefined();
+
+    themeButton().click();
+    expect(themeButton().getAttribute("aria-label")).toBe("Colors: Light");
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect($(".p2d-app").dataset.p2dTheme).toBe("light");
+    const lightPage = pageColor();
+    const lightApp = appColor();
+
+    themeButton().click();
+    expect(themeButton().getAttribute("aria-label")).toBe("Colors: Dark");
+    expect($(".p2d-app").dataset.p2dTheme).toBe("dark");
+    expect(pageColor()).not.toBe(lightPage);
+    expect(appColor()).not.toBe(lightApp);
+    expect(localStorage.getItem("path2draw-demo-theme")).toBe("dark");
+
+    themeButton().click();
+    expect(themeButton().getAttribute("aria-label")).toBe("Colors: System");
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(localStorage.getItem("path2draw-demo-theme")).toBeNull();
+  });
+
+  it("opens in the colors that were chosen on the visit before", async () => {
+    localStorage.setItem("path2draw-demo-theme", "dark");
+    openPage(html);
+    const main = "./main.ts?theme-kept";
+    await import(/* @vite-ignore */ main);
+    expect(themeButton().getAttribute("aria-label")).toBe("Colors: Dark");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect($(".p2d-app").dataset.p2dTheme).toBe("dark");
+  });
+});
+
+describe("the first drawing of the top page", () => {
+  it("has four shapes in the list of layers", async () => {
+    localStorage.clear();
+    await page.viewport(1280, 800);
+    openPage(html);
+    const main = "./main.ts?first-drawing";
+    await import(/* @vite-ignore */ main);
+    const root = $(".p2d-app");
+    openLayers(root);
+    await until(() => root.querySelectorAll(".p2d-layer-row").length === 4);
+    localStorage.clear();
   });
 });

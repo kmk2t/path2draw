@@ -20,15 +20,29 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
     />
+    <!-- The colors chosen on the visit before, set before the first paint. main.ts does the rest -->
+    <script>
+      try {
+        const kept = localStorage.getItem("path2draw-demo-theme");
+        if (kept === "light" || kept === "dark") document.documentElement.dataset.theme = kept;
+      } catch {}
+    </script>
   </head>
   <body>
     <header>
-      <h1>path2draw</h1>
+      <h1>
+        <svg class="mark" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <rect width="24" height="24" rx="6" />
+          <path d="M5 17c3-9 5-9 7-3s4 6 7-3" />
+        </svg>
+        path2draw
+      </h1>
       <p class="pitch">Draw and edit on a canvas.</p>
       <nav aria-label="Links">
         <a href="./docs/">Docs</a>
         <a href="./examples/">Examples</a>
         <a href="https://github.com/kmk2t/path2draw">GitHub</a>
+        <button type="button" class="theme" hidden></button>
       </nav>
     </header>
     <main id="app"></main>
