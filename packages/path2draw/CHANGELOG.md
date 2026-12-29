@@ -6,6 +6,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.32] - 2026-12-29
+
+### Changed: nothing in the package
+
+- The code of the package is the same as in 0.0.31. The site got one navigation bar on every page of the demo, the examples and the docs.
+
 ## [0.0.31] - 2026-12-29
 
 ### Added: variables for the motion, the states and the quiet surfaces
