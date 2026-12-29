@@ -1,3 +1,5 @@
+@import "./site-bar.css";
+
 :root {
   color-scheme: light dark;
   --page: #f1f3f5;
@@ -58,138 +60,14 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 2px
-    max(12px, env(safe-area-inset-left));
+/* The bar of the site is in site-bar.css. Here it gives all the height it can to the app */
+.site-bar {
+  min-height: 0;
+  padding-bottom: 2px;
 }
 
-h1 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 1.125rem;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-}
-
-/* The mark of the name: the line of the icon of the page, on the paper */
-.mark rect {
-  fill: var(--surface);
-  stroke: var(--line);
-  stroke-width: 1;
-  x: 0.5px;
-  y: 0.5px;
-  width: 23px;
-  height: 23px;
-}
-
-.mark path {
-  fill: none;
-  stroke: var(--link);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-}
-
-nav {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-}
-
-/*
- * The links have no box of their own: the bars of the app under them are the only raised things of
- * the page, so that the eye goes to the app
- */
-nav a,
-nav button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 32px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--muted);
-  font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition:
-    background-color 120ms,
-    color 120ms;
-}
-
-nav button {
-  min-width: 32px;
+.theme {
   padding: 0;
-  cursor: pointer;
-}
-
-/* A line between the links, which go away, and the button, which changes the page */
-nav .theme {
-  margin-left: 9px;
-  position: relative;
-}
-
-nav .theme::before {
-  content: "";
-  position: absolute;
-  left: -6px;
-  top: 8px;
-  bottom: 8px;
-  border-left: 1px solid var(--line);
-}
-
-nav .theme[hidden] {
-  display: none;
-}
-
-@media (max-width: 380px) {
-  .mark {
-    display: none;
-  }
-}
-
-/* On a phone, the name, the links and the button stay on one row */
-@media (max-width: 480px) {
-  header {
-    column-gap: 6px;
-  }
-
-  nav {
-    gap: 0;
-  }
-
-  nav a {
-    padding: 0 7px;
-  }
-}
-
-@media (hover: hover) {
-  nav a:hover,
-  nav button:hover {
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-    color: var(--text);
-  }
-}
-
-nav a:active,
-nav button:active {
-  background: color-mix(in srgb, var(--text) 12%, transparent);
-  color: var(--text);
-}
-
-nav a:focus-visible,
-nav button:focus-visible {
-  outline: 2px solid var(--link);
-  outline-offset: 2px;
 }
 
 #app {
@@ -206,34 +84,33 @@ nav button:focus-visible {
     flex-direction: row;
   }
 
-  header {
+  .site-bar {
     flex-direction: column;
-    flex-wrap: nowrap;
     align-items: stretch;
     gap: 10px;
     padding: max(8px, env(safe-area-inset-top)) 0 max(8px, env(safe-area-inset-bottom))
       max(8px, env(safe-area-inset-left));
   }
 
-  h1 {
+  .site-name {
     font-size: 1rem;
   }
 
-  .mark {
+  .site-mark {
     display: none;
   }
 
-  nav {
+  .site-bar nav {
     flex-direction: column;
     margin-left: 0;
   }
 
-  nav .theme {
+  .site-bar nav button {
     margin: 9px 0 0;
     align-self: center;
   }
 
-  nav .theme::before {
+  .site-bar nav button::before {
     inset: -5px 0 auto;
     border-top: 1px solid var(--line);
     border-left: 0;
