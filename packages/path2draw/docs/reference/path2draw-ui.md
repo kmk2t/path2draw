@@ -629,7 +629,7 @@ back to the base dictionary chosen by `lang`.
 | `collapse` | `string` | The name of the button on the open row of a group in the list of shapes, which hides the shapes in it. |
 | `colorAlpha` | `string` | The name of the slider of the opacity of a color. |
 | `colorCount` | `string` | What that slider says. `{count}` is how many colors there can be. |
-| `colorDetails` | `string` | The name of the button that unfolds the sliders and the numbers of a color. |
+| `colorDetails` | `string` | The name of the line under the swatches that shows the code of the color, and unfolds its sliders and numbers. |
 | `colorFormat` | `string` | The name of the list that picks how a color is typed: HEX, RGB or HSL. |
 | `colors` | `string` | The name of the group of color swatches (the legend of the palette), and of the button beside the selected shapes that opens them. |
 | `contrast` | `string` | The name of the slider for the contrast of the selected image. |

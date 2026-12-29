@@ -12,6 +12,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - The new variable `--p2d-motion` sets how long it takes, as a number: `1` as it comes, `0` for no motion, `2` for twice as slow.
 - The app does not move for those who asked their device for less motion (`prefers-reduced-motion`).
 
+### Changed: Color details is now the line "Custom", with the code of the color
+
+- `path2draw/ui`: the line under the swatches that unfolds the opacity and the numbers of a color now reads **Custom** ("カスタム" in Japanese) and shows the code of the current color at its end, as `#A5D8FF`. Before, it read **Color details** and the code showed only once it was open. The label is still `colorDetails`; a page that gives its own words keeps them.
+
 ### Changed: the Save menu says in a second line what SVG is good for
 
 - `path2draw/ui`: "Save as SVG (sharp at any size)" is now two lines in the Save menu: "Save as SVG", and under it "sharp at any size" in the quiet color and a smaller size, without the brackets. The same holds for any name of the menu that ends with words in brackets, also one that the page gives with `labels`. The name is read aloud as it is written.
