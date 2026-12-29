@@ -81,6 +81,75 @@
         position: relative;
         z-index: 1;
       }
+      .card[hidden] {
+        display: none;
+      }
+      .filter {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 12px;
+        align-items: center;
+        justify-content: space-between;
+        margin: 16px 0 0;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chips button {
+        min-height: 36px;
+        padding: 4px 12px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--card);
+        box-shadow: 0 0 0 1px var(--line);
+        color: var(--text);
+        font: inherit;
+        font-size: 0.9rem;
+        cursor: pointer;
+      }
+      .chips button code {
+        padding: 0;
+        background: none;
+      }
+      .chips button small {
+        color: var(--muted);
+      }
+      .chips button[aria-pressed="true"] {
+        background: var(--accent);
+        box-shadow: none;
+        color: var(--on-accent);
+      }
+      .chips button[aria-pressed="true"] small {
+        color: inherit;
+      }
+      .filter input {
+        flex: 1 1 200px;
+        max-width: 280px;
+        min-height: 36px;
+        padding: 4px 12px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--card);
+        box-shadow: 0 0 0 1px var(--line);
+        color: var(--text);
+        font: inherit;
+        font-size: 0.9rem;
+      }
+      .chips button:focus-visible,
+      .filter input:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .shown {
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .shown:empty {
+        display: none;
+      }
       .more {
         margin: 20px 0 0;
         color: var(--muted);
@@ -448,5 +517,6 @@
         </p>
       </main>
     </div>
+    <script type="module" src="./main.ts"></script>
   </body>
 </html>
