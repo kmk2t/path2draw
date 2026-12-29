@@ -90,6 +90,41 @@ describe.each(["wide", "phone"] as const)("the look of the app (%s)", (size) => 
     expect(getComputedStyle(other, "::after").content).toBe("none");
   });
 
+  it("the widths are one track with the choice raised on it, as Line and Fill", async () => {
+    const { root, one } = mount(size);
+    one(".p2d-paint-button").click();
+    await frames();
+    const color = (value: string) => {
+      const probe = document.createElement("i");
+      probe.style.backgroundColor = value;
+      root.append(probe);
+      const computed = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return computed;
+    };
+    const chips = [
+      ...root.querySelectorAll<HTMLElement>(".p2d-paint-panel .p2d-widths > .p2d-chip"),
+    ];
+    expect(chips.length).toBeGreaterThan(1);
+    // One track: the same background behind every width, with no gap between them
+    for (const chip of chips) {
+      expect(getComputedStyle(chip).backgroundColor).toBe(color("var(--_p2d-hover)"));
+    }
+    chips.slice(1).forEach((chip, i) => {
+      expect(chip.getBoundingClientRect().left).toBeCloseTo(
+        (chips[i] as HTMLElement).getBoundingClientRect().right,
+        0,
+      );
+    });
+    const chosen = one(".p2d-paint-panel .p2d-widths .p2d-radio:checked + .p2d-chip-face");
+    const other = one(".p2d-paint-panel .p2d-widths .p2d-radio:not(:checked) + .p2d-chip-face");
+    expect(getComputedStyle(chosen).backgroundColor).toBe(color("var(--_p2d-surface)"));
+    expect(getComputedStyle(chosen).borderTopColor).toBe(color("var(--_p2d-border)"));
+    expect(getComputedStyle(chosen).boxShadow).not.toBe("none");
+    expect(getComputedStyle(other).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(getComputedStyle(other).boxShadow).toBe("none");
+  });
+
   it("Save is the one thing filled with the accent, once there is something to save; the chosen tool has a tint", async () => {
     const { root, one, app } = mount(size);
     await frames();
