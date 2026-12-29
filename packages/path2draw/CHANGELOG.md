@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Fixed: the last swatch alone on a second line
+
+- `path2draw/ui`: in the details of a shape on a wide screen, the seven swatches did not fit the panel, and the one for more colors stood alone on a second line. They now stand on one line.
+
 ### Changed: sliders as wide as the panel
 
 - `path2draw/ui`: in the details of a shape, a slider (**Opacity**, **Blur**, the colors of a picture) now has its name and its value on one line and the slider under them, as wide as the panel. Before, the name and the value stood beside the slider and left it short.
