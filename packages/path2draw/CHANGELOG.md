@@ -18,6 +18,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - The new variable `--p2d-motion` sets how long it takes, as a number: `1` as it comes, `0` for no motion, `2` for twice as slow.
 - The app does not move for those who asked their device for less motion (`prefers-reduced-motion`).
 
+### Changed: Save is the one button filled with the accent
+
+- `path2draw/ui`: in the app, **Save** is now filled with the accent color (`--p2d-accent`, its words in `--p2d-accent-fg`) once there is something to save. Before, it had an accent outline.
+- The chosen tool now has the tint of the chosen layer and of the chosen line of a menu, with the words and the icon in the color of the other tools. Before, it was filled with the accent, so the tool in use stood out more than Save.
+
 ### Changed: Color details is now the line "Custom", with the code of the color
 
 - `path2draw/ui`: the line under the swatches that unfolds the opacity and the numbers of a color now reads **Custom** ("カスタム" in Japanese) and shows the code of the current color at its end, as `#A5D8FF`. Before, it read **Color details** and the code showed only once it was open. The label is still `colorDetails`; a page that gives its own words keeps them.
