@@ -10,7 +10,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --page: #15171a;
     --text: #e6e8eb;
     --muted: #a3acb5;
@@ -18,6 +18,21 @@
     --line: #3d444d;
     --surface: #22262b;
   }
+}
+
+/* The colors chosen with the button of the header, whatever the device says */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #15171a;
+  --text: #e6e8eb;
+  --muted: #a3acb5;
+  --link: #74c0fc;
+  --line: #3d444d;
+  --surface: #22262b;
 }
 
 /*
@@ -53,31 +68,88 @@ header {
 }
 
 h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   font-size: 1.125rem;
   line-height: 1.2;
   letter-spacing: -0.01em;
 }
 
+/* The mark of the name: the line of the icon of the page, on the paper */
+.mark rect {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1;
+  x: 0.5px;
+  y: 0.5px;
+  width: 23px;
+  height: 23px;
+}
+
+.mark path {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
 nav {
   order: 1;
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 2px;
   margin-left: auto;
 }
 
-nav a {
+/*
+ * The links have no box of their own: the bars of the app under them are the only raised things of
+ * the page, so that the eye goes to the app
+ */
+nav a,
+nav button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 32px;
-  padding: 0 11px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font-family: inherit;
   font-size: 0.8rem;
   font-weight: 600;
   text-decoration: none;
+  transition:
+    background-color 120ms,
+    color 120ms;
+}
+
+nav button {
+  min-width: 32px;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* A line between the links, which go away, and the button, which changes the page */
+nav .theme {
+  margin-left: 9px;
+  position: relative;
+}
+
+nav .theme::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 8px;
+  bottom: 8px;
+  border-left: 1px solid var(--line);
+}
+
+nav .theme[hidden] {
+  display: none;
 }
 
 .pitch {
@@ -99,13 +171,43 @@ nav a {
   .pitch {
     font-size: 0.75rem;
   }
+
+  .mark {
+    display: none;
+  }
 }
 
-nav a:hover {
-  border-color: var(--muted);
+/* On a phone, the name, the links and the button stay on one row */
+@media (max-width: 480px) {
+  header {
+    column-gap: 6px;
+  }
+
+  nav {
+    gap: 0;
+  }
+
+  nav a {
+    padding: 0 7px;
+  }
 }
 
-nav a:focus-visible {
+@media (hover: hover) {
+  nav a:hover,
+  nav button:hover {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    color: var(--text);
+  }
+}
+
+nav a:active,
+nav button:active {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  color: var(--text);
+}
+
+nav a:focus-visible,
+nav button:focus-visible {
   outline: 2px solid var(--link);
   outline-offset: 2px;
 }
@@ -137,7 +239,8 @@ nav a:focus-visible {
     font-size: 1rem;
   }
 
-  .pitch {
+  .pitch,
+  .mark {
     display: none;
   }
 
@@ -146,7 +249,14 @@ nav a:focus-visible {
     margin-left: 0;
   }
 
-  nav a {
-    justify-content: center;
+  nav .theme {
+    margin: 9px 0 0;
+    align-self: center;
+  }
+
+  nav .theme::before {
+    inset: -5px 0 auto;
+    border-top: 1px solid var(--line);
+    border-left: 0;
   }
 }

@@ -45,23 +45,111 @@ function cubicBezierPoints(path: string, scale: number): Point[] {
   return points;
 }
 
+const round = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * The path data of `d`, whose numbers are pairs of x and y in the units of {@link HELLO} (absolute
+ * commands only, none of them H, V or A), in the units of the drawing.
+ */
+function placed(d: string, place: (x: number, y: number) => Point): string {
+  let isX = true;
+  let x = 0;
+  return d
+    .replace(/-?\d+(\.\d+)?/g, (number) => {
+      isX = !isX;
+      if (!isX) {
+        x = Number(number);
+        return "";
+      }
+      return `${place(x, Number(number)).map(round).join(" ")} `;
+    })
+    .replace(/\s+/g, " ")
+    .replace(/ ?([A-Z]) ?/g, "$1")
+    .trim();
+}
+
+const CIRCLE_AS_CURVES = 0.5523;
+
+/** A disc with eight short rays around it, as one path: the disc is filled, the rays are stroked */
+function sun(cx: number, cy: number, r: number): string {
+  const k = r * CIRCLE_AS_CURVES;
+  const disc =
+    `M${cx + r} ${cy}` +
+    `C${cx + r} ${cy + k} ${cx + k} ${cy + r} ${cx} ${cy + r}` +
+    `C${cx - k} ${cy + r} ${cx - r} ${cy + k} ${cx - r} ${cy}` +
+    `C${cx - r} ${cy - k} ${cx - k} ${cy - r} ${cx} ${cy - r}` +
+    `C${cx + k} ${cy - r} ${cx + r} ${cy - k} ${cx + r} ${cy}Z`;
+  const rays = Array.from({ length: 8 }, (_, i) => {
+    const turn = (i * Math.PI) / 4;
+    const [from, to] = [r * 1.45, r * 1.95];
+    return (
+      `M${cx + Math.cos(turn) * from} ${cy + Math.sin(turn) * from}` +
+      `L${cx + Math.cos(turn) * to} ${cy + Math.sin(turn) * to}`
+    );
+  });
+  return disc + rays.join("");
+}
+
+const HEART = "M70 34C56 24 54 12 62 9C66 7 70 10 70 14C70 10 74 7 78 9C86 12 84 24 70 34Z";
+const UNDERLINE = "M48 118C80 106 112 126 146 115C170 107 192 111 210 116";
+const RED = "#e03131";
+const YELLOW = "#fab005";
+const BLUE = "#1c7ed6";
+
+/**
+ * The first drawing of the demo: the hello in the middle of an area of `width` by `height`, with a
+ * heart, a sun and a line under it, so that the first look has colors, filled shapes and, with Play,
+ * four kinds of motion.
+ */
 function makeDoodle(width: number, height: number, helloWidth: number, lineWidth: number) {
   const scale = helloWidth / HELLO_BOX.width;
   const left = (width - helloWidth) / 2;
   const top = (height - HELLO_BOX.height * scale) / 2;
-  const points = cubicBezierPoints(HELLO, scale).flatMap(([x, y]) => [
-    Math.round((left + (x - HELLO_BOX.x) * scale) * 10) / 10,
-    Math.round((top + (y - HELLO_BOX.y) * scale) * 10) / 10,
-  ]);
-  const hello = {
+  const place = (x: number, y: number): Point => [
+    left + (x - HELLO_BOX.x) * scale,
+    top + (y - HELLO_BOX.y) * scale,
+  ];
+  const points = cubicBezierPoints(HELLO, scale).flatMap(([x, y]) => place(x, y).map(round));
+  const line = { lineWidth, lineCap: "round", lineJoin: "round" };
+  const path = (id: string, z: string, style: object, d: string, motion: object) => ({
     type: "path",
-    id: "hello",
-    z: "1",
-    style: { strokeStyle: INK, lineWidth, lineCap: "round", lineJoin: "round" },
-    d: fittedPathData(points, penTolerance(lineWidth)),
-    motion: { type: "move", x: 0, y: -12, duration: 1.2, repeat: "alternate" },
+    id,
+    z,
+    style,
+    motion,
+    d,
+  });
+  // From the back to the front, as a drawing keeps its shapes: the hello is in front of the others
+  const shapes = {
+    underline: path(
+      "underline",
+      "1",
+      { strokeStyle: BLUE, ...line, lineWidth: round(lineWidth * 0.75) },
+      placed(UNDERLINE, place),
+      { type: "fade", to: "in", duration: 0.8 },
+    ),
+    sun: path(
+      "sun",
+      "2",
+      { fillStyle: YELLOW, strokeStyle: YELLOW, ...line, lineWidth: round(lineWidth * 0.6) },
+      placed(sun(228, 16, 11), place),
+      { type: "rotate", turns: 1, duration: 8, repeat: "loop" },
+    ),
+    heart: path("heart", "3", { fillStyle: RED }, placed(HEART, place), {
+      type: "scale",
+      scale: 1.25,
+      duration: 0.6,
+      repeat: "alternate",
+    }),
+    hello: path(
+      "hello",
+      "4",
+      { strokeStyle: INK, ...line },
+      fittedPathData(points, penTolerance(lineWidth)),
+      { type: "move", x: 0, y: -12, duration: 1.2, repeat: "alternate" },
+    ),
   };
-  return { schema: 1, width, height, background: "#fff", shapes: { hello } };
+  return { schema: 2, infinite: true, background: "#fff", shapes };
 }
 
 const doodles = {
