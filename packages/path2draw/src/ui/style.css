@@ -776,10 +776,31 @@
     width: calc((var(--_p2d-target) - 14px) * 0.78);
   }
 
+  /* The widths are one of a few, as Line / Fill: one track, and the choice raised on it */
+  .p2d-widths {
+    column-gap: 0;
+  }
+
+  .p2d-widths > .p2d-chip {
+    padding-block: var(--_p2d-s2);
+    background: var(--_p2d-hover);
+  }
+
+  .p2d-widths > .p2d-chip:first-of-type {
+    padding-inline-start: var(--_p2d-s2);
+    border-start-start-radius: var(--_p2d-radius);
+    border-end-start-radius: var(--_p2d-radius);
+  }
+
+  .p2d-widths > .p2d-chip:last-of-type {
+    padding-inline-end: var(--_p2d-s2);
+    border-start-end-radius: var(--_p2d-radius);
+    border-end-end-radius: var(--_p2d-radius);
+  }
+
   .p2d-widths .p2d-chip-face {
-    border-color: var(--_p2d-border);
-    border-radius: var(--_p2d-radius);
-    background: var(--_p2d-surface);
+    border-width: 1px;
+    border-radius: var(--_p2d-r-s);
   }
 
   .p2d-widths .p2d-chip-face::before {
@@ -817,9 +838,14 @@
   }
 
   .p2d-custom-color[data-current="true"] + .p2d-chip-face,
-  .p2d-palette .p2d-radio:checked + .p2d-chip-face,
-  .p2d-widths .p2d-radio:checked + .p2d-chip-face {
+  .p2d-palette .p2d-radio:checked + .p2d-chip-face {
     border-color: var(--_p2d-accent);
+  }
+
+  .p2d-widths .p2d-radio:checked + .p2d-chip-face {
+    border-color: var(--_p2d-border);
+    background: var(--_p2d-surface);
+    box-shadow: var(--_p2d-shadow-1);
   }
 
   .p2d-palette .p2d-radio:focus-visible + .p2d-chip-face,
