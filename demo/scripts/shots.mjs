@@ -769,37 +769,33 @@ async function shootTop(browser, url, { viewport, touch }) {
       dark,
     );
   }
-  // What the font of the machine does is not what this checks (a sentence is wider in one font than in
+  // What the font of the machine does is not what this checks (a word is wider in one font than in
   // another, so the rows of a header are not the same on a Mac and on Linux): with the real font, the
-  // header has its sentence and the three links, and nothing of it reaches past the screen
-  await expect("a header of a sentence and three links, none of them past the screen", () => {
+  // header has its name and the three links, and nothing of it reaches past the screen
+  await expect("a header of a name and three links, none of them past the screen", () => {
     const header = document.querySelector("header");
     const links = [...header.querySelectorAll("nav a")].map((a) => a.textContent.trim());
-    const parts = [...header.querySelectorAll("h1, nav, .pitch")];
+    const parts = [...header.querySelectorAll("h1, nav")];
     return (
-      header.querySelector(".pitch")?.textContent.trim().length > 0 &&
+      header.querySelector("h1").textContent.trim() === "path2draw" &&
       links.join() === "Docs,Examples,GitHub" &&
       header.scrollWidth <= header.clientWidth &&
       parts.every((part) => part.getBoundingClientRect().right <= innerWidth)
     );
   });
   await withFixedFont(page, async () => {
-    await expect(
-      `a header of a sentence and three links, on at most ${touch ? 2 : 1} rows`,
-      (maxRows) => {
-        const header = document.querySelector("header");
-        const parts = [...header.querySelectorAll("h1, nav, .pitch")];
-        const middles = parts
-          .map((part) => {
-            const box = part.getBoundingClientRect();
-            return box.top + box.height / 2;
-          })
-          .sort((a, b) => a - b);
-        const rows = middles.filter((y, i) => i === 0 || y - middles[i - 1] > 12).length;
-        return rows <= maxRows;
-      },
-      touch ? 2 : 1,
-    );
+    await expect("a header of a name and three links, on one row", () => {
+      const header = document.querySelector("header");
+      const parts = [...header.querySelectorAll("h1, nav")];
+      const middles = parts
+        .map((part) => {
+          const box = part.getBoundingClientRect();
+          return box.top + box.height / 2;
+        })
+        .sort((a, b) => a - b);
+      const rows = middles.filter((y, i) => i === 0 || y - middles[i - 1] > 12).length;
+      return rows <= 1;
+    });
   });
   shots.push(["-first", await page.screenshot()]);
   await pick("tool", "select");

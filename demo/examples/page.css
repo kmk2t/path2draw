@@ -39,6 +39,11 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The bar of the site (../site-bar.css), over a page that scrolls */
+.site-bar {
+  border-bottom: 1px solid var(--line);
+}
+
 .page {
   max-width: 960px;
   margin: 0 auto;

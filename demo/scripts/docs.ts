@@ -3,6 +3,7 @@ import { join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked, Renderer, type Token, type Tokens } from "marked";
 import type { Plugin } from "vite";
+import { siteBar } from "./site-bar.ts";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
 const DOCS = "packages/path2draw/docs";
@@ -195,13 +196,7 @@ function layout(doc: Doc, page: string, groups: Group[], sources: ReadonlySet<st
   </head>
   <body>
     <a class="skip" href="#docs-main">Skip to content</a>
-    <header class="bar">
-      <a href="${toSite}">path2draw</a>
-      <a class="home" href="${toDocs}">Docs</a>
-      <a href="${toSite}examples/">Examples</a>
-      <a href="${GITHUB}">GitHub</a>
-      <button type="button" popovertarget="docs-toc">Contents</button>
-    </header>
+    ${siteBar({ toSite, current: "docs", extra: '<button type="button" popovertarget="docs-toc">Contents</button>' })}
     <div class="layout">
       <nav class="toc" id="docs-toc" popover aria-label="Documents">${toc}</nav>
       <main id="docs-main" tabindex="-1">
@@ -227,7 +222,7 @@ export function renderDocs(): Map<string, string | Uint8Array> {
 
   files.set(
     "docs/style.css",
-    ["../examples/page.css", "./docs.css"]
+    ["../site-bar.css", "../examples/page.css", "./docs.css"]
       .map((path) => readFileSync(new URL(path, import.meta.url), "utf8"))
       .join("\n"),
   );
