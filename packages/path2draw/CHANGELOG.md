@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.31] - 2026-12-29
+
 ### Added: variables for the motion, the states and the quiet surfaces
 
 - `path2draw/ui`: 12 more CSS variables are part of the styling contract, for a page that has to fit the app to a design system of its own. Without them the app looks as before, with one exception below.
