@@ -23,6 +23,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - The new variable `--p2d-motion` sets how long it takes, as a number: `1` as it comes, `0` for no motion, `2` for twice as slow.
 - The app does not move for those who asked their device for less motion (`prefers-reduced-motion`).
 
+### Changed: a line before Duplicate and Delete in the bar over a selection
+
+- `path2draw/ui`: in the bar over a selection, a thin line now sets **Duplicate** and **Delete** (what is done to the whole selection) off from the buttons before them, which open something about it (**Color**, **Points**, **Effects**, …). Where the bar is narrow, as on a phone, it is as before.
+
 ### Changed: the mark of the chosen tool slides
 
 - `path2draw/ui`: when another tool is picked, the tint of the chosen tool slides from the tool before to the new one, in the time of a menu that opens (`--p2d-motion` sets it, `0` makes it jump). It does not move for those who asked their device for less motion.

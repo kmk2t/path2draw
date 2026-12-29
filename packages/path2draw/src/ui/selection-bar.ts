@@ -65,6 +65,14 @@ export function mountSelectionBar(
       ? { target: "stroke", color: strokeStyle }
       : { target: "fill", color: fillStyle };
   };
+  const duplicateSpec: ButtonSpec = {
+    name: labels.duplicate,
+    title: shortcutHint(labels.duplicate, "D"),
+    icon: () => createSvgIcon("M8 8h12v12H8zM16 8V4H4v12h4"),
+    text: labels.duplicate,
+    disabled: () => false,
+    click: options.duplicate,
+  };
   const alignSpec: ButtonSpec = {
     name: labels.align,
     icon: () => createSvgIcon(ALIGN_ICON),
@@ -190,14 +198,7 @@ export function mountSelectionBar(
           if (action) drawing[action](drawing.selection.ids);
         },
       },
-      {
-        name: labels.duplicate,
-        title: shortcutHint(labels.duplicate, "D"),
-        icon: () => createSvgIcon("M8 8h12v12H8zM16 8V4H4v12h4"),
-        text: labels.duplicate,
-        disabled: () => false,
-        click: options.duplicate,
-      },
+      duplicateSpec,
       {
         name: labels.delete,
         icon: () => createSvgIcon(TRASH),
@@ -220,6 +221,9 @@ export function mountSelectionBar(
     ],
   });
   const { element } = part;
+  // What is done to the whole selection (duplicate, delete) starts after a line: before it is what
+  // opens something about the selection
+  part.buttonOf(duplicateSpec)?.setAttribute("data-p2d-acts", "");
 
   const dot = el("span", "p2d-paint-dot");
   const colorButton = colors && element.querySelector("button");
