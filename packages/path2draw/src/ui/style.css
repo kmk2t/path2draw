@@ -368,10 +368,22 @@
     cursor: default;
   }
 
+  /* The chosen line of a menu: a tint as the chosen layer has, and a check mark at its end, so that
+     it is not told by the color alone */
   .p2d-menu button[aria-checked="true"] {
-    border-color: var(--_p2d-accent);
-    background: var(--_p2d-accent);
-    color: var(--_p2d-accent-fg);
+    background: var(--_p2d-tint);
+  }
+
+  .p2d-menu button[aria-checked="true"]::after {
+    content: "";
+    flex: none;
+    box-sizing: border-box;
+    width: 0.45em;
+    height: 0.8em;
+    margin-inline: auto var(--_p2d-s4);
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-15%) rotate(45deg);
   }
 
   .p2d-menu button:focus-visible {
