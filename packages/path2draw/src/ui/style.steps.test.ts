@@ -74,4 +74,21 @@ describe("the CSS of the app uses the steps", () => {
       ),
     ).toEqual([]);
   });
+
+  it("moves in the two times of --p2d-motion, and in no time of its own", () => {
+    const moves = declarations.filter(
+      ({ file, property }) => file === "style.css" && /^transition/.test(property),
+    );
+    expect(moves.length).toBeGreaterThan(0);
+    expect(
+      moves
+        .filter(
+          ({ value }) =>
+            !value
+              .split(",")
+              .every((part) => /^[a-z-]+ var\(--_p2d-(?:fast|medium)\)$/.test(part.trim())),
+        )
+        .map(({ property, value }) => `${property}: ${value}`),
+    ).toEqual([]);
+  });
 });

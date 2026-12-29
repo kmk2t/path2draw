@@ -10,3 +10,9 @@ if (await installFixedFont(fixedFontFile())) {
   style.textContent = FIXED_FONT_CSS;
   document.head.append(style);
 }
+
+// The app does not move in the tests: a test reads a color, or has axe-core read a contrast, right
+// after a press, and would read a color on its way. A test of the motion itself sets --p2d-motion.
+const still = document.createElement("style");
+still.textContent = ":root { --p2d-motion: 0; }";
+document.head.append(still);

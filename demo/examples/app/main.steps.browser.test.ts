@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { drawLine, frames, setup } from "../../testing/app-main-mount.ts";
 
 // What a page changes with the variables of the look: --p2d-space, --p2d-text, --p2d-icon,
-// --p2d-weight, --p2d-shadow and --p2d-danger, beside the eleven that were there.
+// --p2d-weight, --p2d-shadow, --p2d-danger and --p2d-motion, beside the eleven that were there.
 function mount(variables: Record<string, string> = {}) {
   const mounted = setup({}, 1000, 640);
   for (const [name, value] of Object.entries(variables))
@@ -102,5 +102,30 @@ describe("the variables of the look", () => {
         .map((part) => getComputedStyle(part).borderTopLeftRadius);
     expect(new Set(radii())).toEqual(new Set(["0px"]));
     expect(style(".p2d-app-tools .p2d-toolbar").borderTopLeftRadius).toBe("0px");
+  });
+
+  it("--p2d-motion sets how long a control takes to answer, and 0 takes the motion away", async () => {
+    const { root, style } = mount({ "--p2d-motion": "1" });
+    await frames();
+    const times = () => ({
+      button: style(".p2d-history .p2d-button").transitionDuration.split(", ")[0],
+      tool: style(".p2d-tool-face").transitionDuration.split(", ")[0],
+      menu: style(".p2d-menu").transitionDuration,
+    });
+    root.querySelector<HTMLElement>(".p2d-tool-more")?.click();
+    await frames();
+    expect(root.querySelector(".p2d-menu:is(:popover-open, [data-p2d-open])")).not.toBeNull();
+    const opened = getComputedStyle(
+      root.querySelector(".p2d-menu:is(:popover-open, [data-p2d-open])")!,
+    );
+    expect(opened.transitionProperty).toBe("opacity");
+    expect(opened.transitionDuration).toBe("0.16s");
+    expect(times()).toMatchObject({ button: "0.1s", tool: "0.1s" });
+    root.style.setProperty("--p2d-motion", "2");
+    expect(times()).toMatchObject({ button: "0.2s", tool: "0.2s" });
+    expect(opened.transitionDuration).toBe("0.32s");
+    root.style.setProperty("--p2d-motion", "0");
+    expect(times()).toMatchObject({ button: "0s", tool: "0s" });
+    expect(opened.transitionDuration).toBe("0s");
   });
 });
