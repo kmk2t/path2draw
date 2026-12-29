@@ -1,4 +1,5 @@
 import { describe, expect, it, onTestFinished } from "vitest";
+import { userEvent } from "vitest/browser";
 import { drawLine, fire, frames, setup } from "../../testing/app-main-mount.ts";
 import { openLayers } from "../../testing/ui.ts";
 
@@ -338,6 +339,43 @@ describe("the color and the width of a selected shape", () => {
     await frames();
     expect(dot.dataset.empty).toBeUndefined();
     expect(dot.style.getPropertyValue("--p2d-swatch")).not.toBe("");
+  });
+
+  it("with a mouse, a layer shows its buttons under the pointer, with the focus, when chosen, and the one that is on", async () => {
+    const { root, app } = withASquare({ fillStyle: "#2f9e44" });
+    app.drawing.update([
+      { id: "other", z: "W", d: "M10 10h20v20h-20Z", style: { fillStyle: "#e03131" } },
+    ]);
+    await frames();
+    const rows = [...root.querySelectorAll<HTMLElement>(".p2d-layer-row")];
+    const chosen = rows.find((row) => row.getAttribute("aria-current") === "true") as HTMLElement;
+    const other = rows.find((row) => row !== chosen) as HTMLElement;
+    const shown = (row: HTMLElement) =>
+      [...row.querySelectorAll<HTMLElement>(".p2d-layer-button")].map(
+        (button) => `${button.dataset.action} ${getComputedStyle(button).opacity}`,
+      );
+    const mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
+    await userEvent.hover(chosen);
+    await frames();
+    expect(shown(chosen)).toEqual(["hide 1", "lock 1", "delete 1"]);
+    expect(shown(other)).toEqual(
+      mouse ? ["hide 0", "lock 0", "delete 0"] : ["hide 1", "lock 1", "delete 1"],
+    );
+    await userEvent.hover(other);
+    await frames();
+    expect(shown(other)).toEqual(["hide 1", "lock 1", "delete 1"]);
+    await userEvent.hover(chosen);
+    other.querySelector<HTMLElement>('[data-action="lock"]')?.click();
+    await frames();
+    // Locked: the lock stays in sight as the mark of it
+    expect(shown(other)).toEqual(
+      mouse ? ["hide 0", "lock 1", "delete 0"] : ["hide 1", "lock 1", "delete 1"],
+    );
+    other.focus();
+    await frames();
+    if (other.matches(":focus-visible")) {
+      expect(shown(other)).toEqual(["hide 1", "lock 1", "delete 1"]);
+    }
   });
 
   it("the three widths come before the exact width, as in the panel of the color button", async () => {

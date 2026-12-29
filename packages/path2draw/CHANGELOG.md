@@ -23,6 +23,15 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - The new variable `--p2d-motion` sets how long it takes, as a number: `1` as it comes, `0` for no motion, `2` for twice as slow.
 - The app does not move for those who asked their device for less motion (`prefers-reduced-motion`).
 
+### Added: the key of a tool in its menu
+
+- `path2draw/ui`: a line of the menu of the shapes, of the erasers and of the tools that select now shows the key of its tool at its end, as **R**, **Shift+R** and **O**. Before, the key was only in the tooltip of the button. The line has `aria-keyshortcuts`; the key itself is a `<kbd class="p2d-key">` that a screen reader skips. On a touch screen the keys are left out.
+- The text of a line (`textContent`) now ends with the key.
+
+### Changed: with a mouse, a layer shows its buttons when it is pointed at
+
+- `path2draw/ui`: in **Layers**, with a mouse, a row shows its three buttons (hide, lock, delete) while the pointer is over it, while it has the focus and while it is the chosen layer. The other rows show their names alone. A layer that is hidden or locked keeps that button in sight, as the mark of it. On a touch screen every row shows its buttons, as before.
+
 ### Changed: the widths look like the other choices of one among a few
 
 - `path2draw/ui`: the line widths (thin, medium, thick) are now one track with the chosen width raised on it, as **Line** / **Fill** and **Once** / **Loop**. Before, they were three outlined squares, the chosen one with an accent border.

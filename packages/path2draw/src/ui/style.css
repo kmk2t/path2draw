@@ -404,6 +404,33 @@
     transform: translateY(-15%) rotate(45deg);
   }
 
+  /* The key of a tool, at the end of its line. The check mark of the chosen line comes before it,
+     so the keys of a menu stay in one column */
+  .p2d-key {
+    order: 1;
+    flex: none;
+    margin-inline-start: var(--_p2d-s8);
+    padding: 0 var(--_p2d-s4);
+    border: 1px solid var(--_p2d-line);
+    border-radius: var(--_p2d-r-xs);
+    color: var(--_p2d-muted);
+    font-family: inherit;
+    font-size: var(--_p2d-t-xs);
+    font-weight: 400;
+    line-height: 1.6;
+  }
+
+  .p2d-menu button:not([aria-checked="true"]) > .p2d-key {
+    margin-inline-start: auto;
+  }
+
+  /* A finger has no keys */
+  @media (pointer: coarse) {
+    .p2d-key {
+      display: none;
+    }
+  }
+
   .p2d-menu button:focus-visible {
     outline: 2px solid var(--_p2d-accent);
     outline-offset: 1px;
@@ -1167,6 +1194,19 @@
 
   .p2d-layer-button[aria-pressed="true"] {
     color: var(--_p2d-accent);
+  }
+
+  /* With a mouse, a row shows its buttons when the pointer is over it, when it has the focus and
+     when it is the chosen one: the list reads as names. A layer that is hidden or locked keeps that
+     button in sight, as the mark of it. A finger has no hover, so there the buttons always show. */
+  @media (hover: hover) and (pointer: fine) {
+    .p2d-layer-row:not(:hover, :focus-visible, :focus-within, [aria-current="true"])
+      > .p2d-layer-button:not([aria-pressed="true"], .p2d-layer-expander),
+    .p2d-layer-row:not(:hover, :focus-visible, :focus-within, [aria-current="true"])
+      > .p2d-layer-line
+      > .p2d-layer-button:not([aria-pressed="true"], .p2d-layer-expander) {
+      opacity: 0;
+    }
   }
 
   .p2d-layer-drop {
