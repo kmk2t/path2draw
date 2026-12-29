@@ -231,22 +231,23 @@ describe("the variables of the look", () => {
   });
 
   it("--p2d-row-actions: 1 keeps the buttons of every layer in sight with a mouse", async () => {
-    const { root, app } = mount();
-    app.drawing.update([
-      { id: "one", z: "V", d: "M10 10h20v20h-20Z", style: { fillStyle: "#e03131" } },
-      { id: "two", z: "W", d: "M40 10h20v20h-20Z", style: { fillStyle: "#2f9e44" } },
-    ]);
-    await frames();
-    const opacities = () =>
-      new Set(
+    const opacities = async (variables: Record<string, string>) => {
+      const { root, app } = mount(variables);
+      app.drawing.update([
+        { id: "one", z: "V", d: "M10 10h20v20h-20Z", style: { fillStyle: "#e03131" } },
+        { id: "two", z: "W", d: "M40 10h20v20h-20Z", style: { fillStyle: "#2f9e44" } },
+      ]);
+      await frames();
+      return new Set(
         [...root.querySelectorAll<HTMLElement>(".p2d-layer-row .p2d-layer-button")]
           .filter((button) => !button.classList.contains("p2d-layer-expander"))
           .map((button) => getComputedStyle(button).opacity),
       );
+    };
     const mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
-    expect(opacities().size).toBeGreaterThan(0);
-    expect(opacities().has("0")).toBe(mouse);
-    root.style.setProperty("--p2d-row-actions", "1");
-    expect(opacities()).toEqual(new Set(["1"]));
+    const asItComes = await opacities({});
+    expect(asItComes.size).toBeGreaterThan(0);
+    expect(asItComes.has("0")).toBe(mouse);
+    expect(await opacities({ "--p2d-row-actions": "1" })).toEqual(new Set(["1"]));
   });
 });
