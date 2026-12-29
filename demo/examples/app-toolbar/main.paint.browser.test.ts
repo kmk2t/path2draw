@@ -74,9 +74,17 @@ describe("the colors and the widths of the app, behind one button", () => {
     expect(panel().getAttribute("role")).toBe("dialog");
     expect(panel().getAttribute("aria-label")).toBe("Color and width");
     expect(panel().checkVisibility()).toBe(false);
-    expect([...panel().children].map((child) => child.className)).toEqual([
-      "p2d-root p2d-palette",
-      "p2d-root p2d-widths",
+    // each with its name over it, which the legend of each already says to a screen reader
+    expect(
+      [...panel().children].map((child) => [
+        child.className,
+        child.matches("[aria-hidden]") ? child.textContent : "",
+      ]),
+    ).toEqual([
+      ["p2d-paint-name", "Color"],
+      ["p2d-root p2d-palette", ""],
+      ["p2d-paint-name", "Width"],
+      ["p2d-root p2d-widths", ""],
     ]);
     expect(dot().style.getPropertyValue("--p2d-swatch")).toBe("#1f2328");
     expect(getComputedStyle(dot()).backgroundImage).toContain("rgb(31, 35, 40)");

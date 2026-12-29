@@ -33,6 +33,42 @@ describe("the details of the selected shape", () => {
     expect(textarea().value).toBe(shapeOf(drawing, rect)?.d);
   });
 
+  it("names what is always open (Color, Width, Opacity), and tells those names from the names of fields", () => {
+    const { drawing, rect, inspector, colors, width, opacity, dash, styleDetails } = setup();
+    drawing.select([rect]);
+    const parts = [...inspector().querySelectorAll<HTMLElement>(":scope > .p2d-inspector-part")]
+      .filter((part) => part.checkVisibility())
+      .map((part) => part.firstElementChild as HTMLElement);
+    expect(parts.map((name) => name.textContent)).toEqual(["Color", "Width", "Opacity"]);
+    // Each name is over what it names: the colors, the widths with the exact width, the slider
+    const [color, widthName, opacityName] = parts as [HTMLElement, HTMLElement, HTMLElement];
+    // Firefox gives the two edges of one line a few hundred-thousandths of a pixel apart
+    const top = (element: Element) => element.getBoundingClientRect().top + 0.5;
+    expect(color.getBoundingClientRect().bottom).toBeLessThanOrEqual(top(colors()));
+    const widths = inspector().querySelector(".p2d-widths") as HTMLElement;
+    expect(widthName.getBoundingClientRect().bottom).toBeLessThanOrEqual(top(widths));
+    expect(width().getBoundingClientRect().left + 0.5).toBeGreaterThanOrEqual(
+      widths.getBoundingClientRect().right,
+    );
+    expect(width().getBoundingClientRect().top).toBeLessThan(widths.getBoundingClientRect().bottom);
+    expect(opacityName.getBoundingClientRect().bottom).toBeLessThanOrEqual(top(opacity()));
+    // The legend of the swatches already says "Color" to a screen reader; the other two are labels
+    expect(color.getAttribute("aria-hidden")).toBe("true");
+    expect([widthName, opacityName].map((name) => (name as HTMLLabelElement).control)).toEqual([
+      width(),
+      opacity(),
+    ]);
+    // The name of a part looks like the summary of a folded part, not like the name of a field
+    const summary = styleDetails().querySelector("summary") as HTMLElement;
+    const field = dash().parentElement?.firstElementChild as HTMLElement;
+    const look = (element: HTMLElement) => {
+      const { color: ink, fontWeight } = getComputedStyle(element);
+      return [ink, fontWeight];
+    };
+    for (const name of parts) expect(look(name)).toEqual(look(summary));
+    expect(look(field)).not.toEqual(look(summary));
+  });
+
   it("recolors the line with the color input, as one undo step", () => {
     const { drawing, line, custom, picked } = setup();
     drawing.select([line]);
