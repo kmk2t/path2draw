@@ -370,6 +370,42 @@ describe("the color and the width of a selected shape", () => {
     expect(dot.style.getPropertyValue("--p2d-swatch")).not.toBe("");
   });
 
+  it("the bar over a selection has a line before what is done to the whole of it: Duplicate and Delete", async () => {
+    const mounted = setup({ tool: "select" }, 1000, 640);
+    mounted.app.drawing.update([
+      { id: "square", z: "V", d: "M100 100h80v80h-80Z", style: { fillStyle: "#2f9e44" } },
+    ]);
+    mounted.app.drawing.select(["square"]);
+    await frames();
+    const bar = mounted.root.querySelector<HTMLElement>(".p2d-selection") as HTMLElement;
+    expect(bar.hidden).toBe(false);
+    const shown = [...bar.querySelectorAll<HTMLElement>(":scope > .p2d-button")].filter(
+      (button) => !button.hidden,
+    );
+    const first = shown.findIndex((button) => button.hasAttribute("data-p2d-acts"));
+    expect(shown[first]?.getAttribute("aria-label")).toBe("Duplicate");
+    expect(shown[first + 1]?.getAttribute("aria-label")).toBe("Delete");
+    expect(first).toBeGreaterThan(0);
+    const line = getComputedStyle(shown[first] as HTMLElement, "::before");
+    const narrow = bar.hasAttribute("data-p2d-narrow");
+    expect(line.content).toBe(narrow ? "none" : '""');
+    if (!narrow) {
+      expect(line.borderInlineStartWidth).toBe("1px");
+      // The line is in the room between the two groups
+      const room =
+        (shown[first] as HTMLElement).getBoundingClientRect().left -
+        (shown[first - 1] as HTMLElement).getBoundingClientRect().right;
+      expect(room).toBeGreaterThan(
+        (shown[1] as HTMLElement).getBoundingClientRect().left -
+          (shown[0] as HTMLElement).getBoundingClientRect().right,
+      );
+    }
+    // Where the bar is narrow, the spacing of a phone stays as it was
+    bar.setAttribute("data-p2d-narrow", "");
+    expect(getComputedStyle(shown[first] as HTMLElement, "::before").content).toBe("none");
+    expect(getComputedStyle(shown[first] as HTMLElement).marginInlineStart).toBe("0px");
+  });
+
   it("with a mouse, a layer shows its buttons under the pointer, with the focus, when chosen, and the one that is on", async () => {
     const { root, app } = withASquare({ fillStyle: "#2f9e44" });
     app.drawing.update([

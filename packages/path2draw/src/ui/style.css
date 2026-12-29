@@ -2185,6 +2185,20 @@
     display: none;
   }
 
+  /* A line before Duplicate and Delete, where the bar is one row with room in it */
+  .p2d-selection:not([data-p2d-narrow]) > .p2d-button[data-p2d-acts] {
+    position: relative;
+    margin-inline-start: calc(var(--_p2d-s8) + 1px);
+  }
+
+  .p2d-selection:not([data-p2d-narrow]) > .p2d-button[data-p2d-acts]::before {
+    content: "";
+    position: absolute;
+    inset-block: var(--_p2d-s4);
+    inset-inline-start: calc(-1 * var(--_p2d-s4) - 2px);
+    border-inline-start: 1px solid var(--_p2d-line);
+  }
+
   .p2d-selection[data-p2d-narrow] {
     gap: 0;
   }
