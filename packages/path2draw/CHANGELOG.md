@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.33] - 2026-12-30
+
 ### Added: shapes and texts that are drawn as if by a pen
 
 - `motion: { type: "draw", duration: 2 }` is a new kind of motion of `path2draw/animate`, on the canvas and in the SVG of `toAnimatedSVG`. A line grows from its start to its end, and then its fill comes into sight from left to right. A text comes into sight from left to right, line by line, and so does an image.
