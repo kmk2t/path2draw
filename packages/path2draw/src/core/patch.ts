@@ -1,6 +1,6 @@
 import { compareZ } from "./fractional.ts";
-import { type Result, unwrap } from "./result.ts";
-import type { Patch, Scene, Shape } from "./types.ts";
+import { type Issue, type Result, unwrap, ValidationError } from "./result.ts";
+import type { Patch, Scene, Shape, ShapeId } from "./types.ts";
 import { validatePatch, validateShape } from "./validate.ts";
 
 /**
@@ -15,18 +15,72 @@ export function applyPatch(scene: Scene, patch: Patch): Scene {
 }
 
 export function tryApplyPatch(scene: Scene, patch: unknown): Result<Scene> {
+  const edit = editScene(scene);
+  const issues = edit.apply(patch);
+  return issues ? { ok: false, issues } : { ok: true, value: edit.done() };
+}
+
+/** Patches applied one after the other to a scene, which is copied once for all of them. */
+export interface SceneEdit {
+  /** The scene with the patches so far. The next patch may change this same object: `done` gives one to keep. */
+  readonly scene: Scene;
+  /** Applies a patch. One that is not valid changes nothing, and its issues are returned. */
+  apply(patch: unknown): Issue[] | null;
+  /** The scene with all the patches (the given one when they change nothing). Apply no more after it. */
+  done(): Scene;
+}
+
+export function editScene(given: Scene): SceneEdit {
+  let scene = given;
+  let isSlowToRead = false;
+  const write = (id: ShapeId, after: Shape | null): void => {
+    if (scene === given) {
+      if (after) scene = { ...given, shapes: { ...given.shapes, [id]: after } };
+      else {
+        const { [id]: _removed, ...shapes } = given.shapes;
+        scene = { ...given, shapes };
+      }
+      return;
+    }
+    const shapes = scene.shapes as Record<string, Shape>;
+    isSlowToRead ||= !after || !Object.hasOwn(shapes, id);
+    if (after) shapes[id] = after;
+    else delete shapes[id];
+  };
+  return {
+    get scene() {
+      return scene;
+    },
+    apply(patch) {
+      const change = changeOf(scene, patch);
+      if (!change.ok) return change.issues;
+      if (change.value) write(change.value.id, change.value.after);
+      return null;
+    },
+    done() {
+      // V8 reads an object slowly (10 times, with 1000 shapes) once keys were added to it or
+      // deleted one by one; a copy of it is fast again
+      return isSlowToRead ? { ...scene, shapes: { ...scene.shapes } } : scene;
+    },
+  };
+}
+
+/** The shape that the patch writes (`null` removes it); `null` in place of both when it changes nothing. */
+function changeOf(
+  scene: Scene,
+  patch: unknown,
+): Result<{ id: ShapeId; after: Shape | null } | null> {
   const checked = validatePatch(patch);
   if (!checked.ok) return checked;
   const p = checked.value;
 
   if (p.op === "put") {
-    return { ok: true, value: { ...scene, shapes: { ...scene.shapes, [p.shape.id]: p.shape } } };
+    return { ok: true, value: { id: p.shape.id, after: p.shape } };
   }
   const old = Object.hasOwn(scene.shapes, p.id) ? scene.shapes[p.id] : undefined;
-  if (!old) return { ok: true, value: scene };
+  if (!old) return { ok: true, value: null };
   if (p.op === "delete") {
-    const { [p.id]: _removed, ...rest } = scene.shapes;
-    return { ok: true, value: { ...scene, shapes: rest } };
+    return { ok: true, value: { id: p.id, after: null } };
   }
 
   const next: Record<string, unknown> = { ...old };
@@ -41,11 +95,16 @@ export function tryApplyPatch(scene: Scene, patch: unknown): Result<Scene> {
       ok: false,
       issues: shape.issues.map((i) => ({ ...i, path: `shapes.${p.id}.${i.path}` })),
     };
-  return { ok: true, value: { ...scene, shapes: { ...scene.shapes, [p.id]: shape.value } } };
+  return { ok: true, value: { id: p.id, after: shape.value } };
 }
 
 export function applyPatches(scene: Scene, patches: readonly Patch[]): Scene {
-  return patches.reduce(applyPatch, scene);
+  const edit = editScene(scene);
+  for (const patch of patches) {
+    const issues = edit.apply(patch);
+    if (issues) throw new ValidationError(issues);
+  }
+  return edit.done();
 }
 
 /** Shapes ordered from bottom (drawn first) to top. */

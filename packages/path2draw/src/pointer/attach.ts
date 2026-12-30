@@ -14,6 +14,7 @@ import {
   ungrouped,
 } from "../core/groups.ts";
 import {
+  editScene,
   newShapeId,
   type Patch,
   PathData,
@@ -27,6 +28,7 @@ import {
   type ShapeText,
   type Style,
   sortedShapes,
+  topShape,
   topZ,
   tryApplyPatch,
   ValidationError,
@@ -308,13 +310,15 @@ function sameShape(a: PathShape, b: Shape): boolean {
 }
 
 /** Makes ids that no shape and no group of `scene()` has, and that it has not made before. */
-function idsNotIn(scene: () => Scene): () => string {
+const groupIdsIn = ({ shapes }: Scene): Set<string> =>
+  new Set(Object.values(shapes).flatMap((shape) => shape.groups ?? []));
+
+function idsNotIn(scene: () => Scene, groupIds: ReadonlySet<string>): () => string {
   const made = new Set<string>();
   return () => {
-    const shapes = Object.values(scene().shapes);
     let id: string;
     do id = newShapeId();
-    while (made.has(id) || shapes.some((s) => s.id === id || s.groups?.includes(id)));
+    while (made.has(id) || groupIds.has(id) || Object.hasOwn(scene().shapes, id));
     made.add(id);
     return id;
   };
@@ -678,12 +682,9 @@ export function attachDrawingToStore(
   /** Writes patches as one undo step of their own, also while a tool is pressed. */
   const writeAsItsOwnStep = (patches: readonly Patch[]): void => {
     if (dragBase) {
-      let base = dragBase;
-      for (const patch of patches) {
-        const r = tryApplyPatch(base, patch);
-        if (r.ok) base = r.value;
-      }
-      dragBase = base;
+      const edit = editScene(dragBase);
+      for (const patch of patches) edit.apply(patch);
+      dragBase = edit.done();
     }
     if (store.applyAsOwnStep) store.applyAsOwnStep(patches);
     else store.apply(patches);
@@ -753,16 +754,16 @@ export function attachDrawingToStore(
     const base = store.getScene();
     if (draft.length === 0) return base;
     if (shownMemo?.base === base && shownMemo.draft === draft) return shownMemo.scene;
-    let scene = base;
+    const edit = editScene(base);
     for (const patch of draft) {
       const hiddenLockedOrFrozenSinceThePress =
         patch.op !== "put" &&
-        !touchableIn(scene, patch.id) &&
+        !touchableIn(edit.scene, patch.id) &&
         !(goingAlong.includes(patch.id) && !frozen.has(patch.id));
       if (hiddenLockedOrFrozenSinceThePress) continue;
-      const r = tryApplyPatch(scene, patch);
-      if (r.ok) scene = r.value;
+      edit.apply(patch);
     }
+    const scene = edit.done();
     shownMemo = { base, draft, scene };
     return scene;
   };
@@ -1130,22 +1131,33 @@ export function attachDrawingToStore(
     if (!Array.isArray(items)) {
       throw new TypeError("drawing.update: pass an array of shapes");
     }
-    let work = store.getScene();
-    const newId = idsNotIn(() => work);
+    const work = editScene(store.getScene());
+    // Ids that were of a group at some point of the edit: one that is not here is of none
+    const groupIds = groupIdsIn(work.scene);
+    const newId = idsNotIn(() => work.scene, groupIds);
+    let top: Shape | undefined;
+    const zAboveAll = (): string => {
+      if (!top || shapeWithId(top.id, work.scene) !== top) top = topShape(work.scene);
+      return zBetween(top?.z ?? null, null);
+    };
     const patches: Patch[] = [];
     const write = (patch: Patch, member: string): void => {
-      const r = tryApplyPatch(work, patch);
-      if (!r.ok) {
-        const error = new ValidationError(r.issues);
+      const issues = work.apply(patch);
+      if (issues) {
+        const error = new ValidationError(issues);
         error.message = `${member}: ${error.message}`;
         throw error;
       }
-      work = r.value;
+      if (patch.op === "put") {
+        for (const id of patch.shape.groups ?? []) groupIds.add(id);
+        if (top && patch.shape.z >= top.z) top = patch.shape;
+      } else top = undefined;
       patches.push(patch);
     };
     const writeGroup = (item: ShapeUpdate, member: string): boolean => {
       const { id } = item;
-      const shapes = Object.values(work.shapes).filter((shape) => shape.groups?.includes(id));
+      if (!groupIds.has(id)) return false;
+      const shapes = Object.values(work.scene.shapes).filter((shape) => shape.groups?.includes(id));
       const wrong = shapes.length && NOT_OF_A_GROUP.find((name) => item[name] !== undefined);
       if (wrong) {
         throw new TypeError(
@@ -1178,7 +1190,7 @@ export function attachDrawingToStore(
         throw new TypeError(`${member}: pass the id of the shape as a string, or no id`);
       }
       const id = given ?? newId();
-      const found = shapeWithId(id, work);
+      const found = shapeWithId(id, work.scene);
       if (given !== undefined && !found && writeGroup(item as ShapeUpdate, member)) return id;
       const old = found && (found.type === "stroke" ? strokeAsPath(found) : found);
       const d = item.d === undefined ? undefined : pathDataOf(item.d, member);
@@ -1234,7 +1246,7 @@ export function attachDrawingToStore(
         }
         if (target === id && old) z = old.z;
         else {
-          const sorted = sortedShapes(work);
+          const sorted = sortedShapes(work.scene);
           const others = sorted.filter((shape) => shape.id !== id);
           const k = others.findIndex((shape) => shape.id === target);
           if (k < 0) {
@@ -1269,7 +1281,7 @@ export function attachDrawingToStore(
       const shape: PathShape = {
         type: "path",
         id,
-        z: z ?? old?.z ?? topZ(work),
+        z: z ?? old?.z ?? zAboveAll(),
         d: d ?? (old as PathShape).d,
         style,
         ...(nextTransform && !isIdentity(nextTransform) && { transform: nextTransform }),
@@ -1281,7 +1293,7 @@ export function attachDrawingToStore(
         ...(motion && { motion }),
         ...(groupMotions && { groupMotions }),
       };
-      const current = shapeWithId(id, work);
+      const current = shapeWithId(id, work.scene);
       if (!current || !sameShape(shape, current)) write({ op: "put", shape }, member);
       return id;
     };
@@ -1321,7 +1333,7 @@ export function attachDrawingToStore(
     if (destroyed) return null;
     const { id, writes } = grouped(
       givenBy(ids),
-      idsNotIn(() => store.getScene()),
+      idsNotIn(() => store.getScene(), groupIdsIn(store.getScene())),
     );
     update(writes);
     return id;
@@ -1332,7 +1344,7 @@ export function attachDrawingToStore(
     if (destroyed) return [];
     const undone = ungrouped(
       givenBy(ids),
-      idsNotIn(() => store.getScene()),
+      idsNotIn(() => store.getScene(), groupIdsIn(store.getScene())),
     );
     update(undone.writes);
     return undone.ids;
@@ -1348,7 +1360,7 @@ export function attachDrawingToStore(
     const { shapes: originals, whole } = givenBy(ids);
     const top = originals.at(-1);
     if (!top) return [];
-    const newId = idsNotIn(() => store.getScene());
+    const newId = idsNotIn(() => store.getScene(), groupIdsIn(store.getScene()));
     const groupsOf = groupsOfCopies(whole, newId);
     const eachUnderTheOneBefore = originals.toReversed().map(({ transform, ...shape }) => {
       const [a, b, c, d, e, f] = transform ?? IDENTITY;

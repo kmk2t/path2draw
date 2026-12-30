@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: many shapes are changed at once much faster
+
+- `drawing.update` with many shapes, and dragging many shapes, take a time that grows with the number of shapes, no longer with its square. With 3000 shapes, loading them went from 4.0 s to 0.4 s, and a short drag of all of them from 4.7 s to 0.5 s (in Chromium, on a computer without a GPU). The part eraser is faster with many shapes too.
+
 ## [0.0.34] - 2026-12-30
 
 ### Fixed: Play repeated a motion that is set to play once
