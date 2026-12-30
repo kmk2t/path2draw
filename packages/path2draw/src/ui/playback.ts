@@ -47,7 +47,7 @@ export function createPlayback(animate: Animate) {
       return !!inner?.previewing;
     },
     moves: (id) => !!inner?.moves(id),
-    play: () => player?.play({ loop: true }),
+    play: () => player?.play(),
     preview: (id) => inner?.preview(id),
     stop: () => player?.stop(),
     onChange(listener) {

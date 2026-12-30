@@ -128,9 +128,26 @@ describe("Play", () => {
     expect(play().disabled).toBe(true);
   });
 
-  it("plays again and again as Stop, with the tools and the details disabled, and Stop ends it", async () => {
+  it.each(["move", "draw"] as const)(
+    "plays a motion set to once one time, and stops by itself: %s",
+    async (type) => {
+      const { open, play, playing, inspector, root } = setup();
+      const states: (string | undefined)[] = [];
+      const observer = new MutationObserver(() => states.push(playing()));
+      observer.observe(root, { attributeFilter: ["data-p2d-motion"] });
+      open(type === "move" ? SHORT_MOVE : { type, duration: 0.2 });
+      play().click();
+      await until(() => states.length === 2);
+      expect(states).toEqual(["play", undefined]);
+      expect(nameOf(play())).toBe("Play");
+      expect(inspector().disabled).toBe(false);
+      observer.disconnect();
+    },
+  );
+
+  it("plays a loop again and again as Stop, with the tools and the details disabled, and Stop ends it", async () => {
     const { app, open, play, playing, inspector, root, drawing, canvas } = setup();
-    open(SHORT_MOVE);
+    open({ ...SHORT_MOVE, repeat: "loop" });
     play().click();
     expect(nameOf(play())).toBe("Stop");
     expect(play().disabled).toBe(false);

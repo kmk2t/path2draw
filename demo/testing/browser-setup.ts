@@ -16,3 +16,24 @@ if (await installFixedFont(fixedFontFile())) {
 const still = document.createElement("style");
 still.textContent = ":root { --p2d-motion: 0; }";
 document.head.append(still);
+
+// The first paint of the app takes WebKit 2 to 5 s on a CI runner, once in a run: it compiles the
+// shaders of all that the app shows. That belongs to the start of the run, and not to the test that
+// happens to be the first with the app, so the app is painted once here, before the first file.
+const PAINTED = "p2d-app-was-painted";
+const isWebKit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);
+if (isWebKit && !sessionStorage.getItem(PAINTED)) {
+  sessionStorage.setItem(PAINTED, "yes");
+  const { mountDrawingApp } = await import("path2draw/ui");
+  const { animate } = await import("path2draw/animate");
+  const container = document.createElement("div");
+  container.style.cssText = "width:1200px;height:700px";
+  document.body.append(container);
+  const app = mountDrawingApp(container, { animate, width: 800, height: 600, tool: "select" });
+  const style = { fillStyle: "#ffd43b", strokeStyle: "#f59f00", lineWidth: 8 };
+  app.drawing.update([{ id: "a", d: "M100 100H300V200C250 300 150 300 100 200Z", style }]);
+  app.drawing.select(["a"]);
+  for (let i = 0; i < 4; i++) await new Promise((painted) => requestAnimationFrame(painted));
+  app.destroy();
+  container.remove();
+}

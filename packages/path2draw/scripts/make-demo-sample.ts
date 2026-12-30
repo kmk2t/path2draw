@@ -146,7 +146,7 @@ function makeDoodle(width: number, height: number, helloWidth: number, lineWidth
       "4",
       { strokeStyle: INK, ...line },
       fittedPathData(points, penTolerance(lineWidth)),
-      { type: "move", x: 0, y: -12, duration: 1.2, repeat: "alternate" },
+      { type: "draw", duration: 2 },
     ),
   };
   return { schema: 2, infinite: true, background: "#fff", shapes };
