@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { sampleScene } from "../../testing/scene.ts";
 import { validationError } from "../../testing/validation-error.ts";
-import { applyPatch, applyPatches, sortedShapes, tryApplyPatch } from "./patch.ts";
+import { applyPatch, applyPatches, editScene, sortedShapes, tryApplyPatch } from "./patch.ts";
 
 type Scene = Parameters<typeof applyPatch>[0];
 type Patch = Parameters<typeof applyPatch>[1];
@@ -200,6 +200,52 @@ describe("applyPatch (fast-check)", () => {
     fc.assert(
       fc.property(shapeArb, (shape) => {
         expect(tryApplyPatch(sampleScene(), { op: "put", shape }).ok).toBe(true);
+      }),
+    );
+  });
+});
+
+describe("editScene", () => {
+  it("copies the scene once for all patches, and leaves the given one as it was", () => {
+    const given = sampleScene();
+    const before = JSON.stringify(given);
+    const edit = editScene(given);
+    expect(edit.scene).toBe(given);
+    edit.apply({ op: "delete", id: "zzz" });
+    expect(edit.done()).toBe(given);
+    edit.apply({ op: "put", shape: path("c", "Z") });
+    const { scene } = edit;
+    expect(scene).not.toBe(given);
+    edit.apply({ op: "update", id: "c", props: { d: "M 1 1" } });
+    edit.apply({ op: "delete", id: "a" });
+    expect(edit.scene).toBe(scene);
+    expect(Object.keys(scene.shapes)).toEqual(["b", "c"]);
+    expect(scene.shapes.c).toMatchObject({ d: "M 1 1" });
+    expect(edit.done()).toEqual(scene);
+    expect(JSON.stringify(given)).toBe(before);
+  });
+  it("gives what the patches give one at a time, also after one that is not valid", () => {
+    const id = fc.constantFrom("a", "b", "c", "7", "3", "not valid!");
+    const patch = fc.oneof(
+      fc.record({ op: fc.constant("delete"), id }),
+      fc.record({
+        op: fc.constant("update"),
+        id,
+        props: fc.constantFrom({ z: "H" }, { z: "bad!" }, { hidden: true }, { points: [1, 2] }),
+      }),
+      fc.record({ op: fc.constant("put"), shape: id.map((i) => path(i, "K")) }),
+    );
+    fc.assert(
+      fc.property(fc.array(patch, { maxLength: 12 }), (patches) => {
+        const edit = editScene(sampleScene());
+        let scene: Scene = sampleScene();
+        for (const p of patches) {
+          const one = tryApplyPatch(scene, p);
+          const all = edit.apply(p);
+          expect(all).toEqual(one.ok ? null : one.issues);
+          if (one.ok) scene = one.value;
+        }
+        expect(JSON.stringify(edit.done())).toBe(JSON.stringify(scene));
       }),
     );
   });

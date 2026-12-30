@@ -7,7 +7,7 @@ export {
   type MemorySceneStore,
   type SceneStoreOptions,
 } from "./memory-store.ts";
-export { applyPatch, applyPatches, sortedShapes, tryApplyPatch } from "./patch.ts";
+export { applyPatch, applyPatches, editScene, sortedShapes, tryApplyPatch } from "./patch.ts";
 export { PathData, type PathDataOptions } from "./path-data.ts";
 export { type RenderToSVGOptions, renderToSVG } from "./render-svg.ts";
 export {
@@ -23,7 +23,7 @@ export {
   type StrokeToPathDataOptions,
   strokeToPathData,
 } from "./stroke.ts";
-export { topZ } from "./top-z.ts";
+export { topShape, topZ } from "./top-z.ts";
 export type {
   Matrix,
   Patch,
