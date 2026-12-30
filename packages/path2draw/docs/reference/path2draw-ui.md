@@ -750,6 +750,7 @@ back to the base dictionary chosen by `lang`.
 | `motion` | `string` | The title of the part of the details with the motion of the selected shape or group, the name of the button beside it that opens it, and the name of the group of the Play button. |
 | `motionBlink` | `string` | The choice of a motion that hides the shape and shows it again (`"blink"`). |
 | `motionDelay` | `string` | The name of the field for how long the motion waits before it starts, in seconds. |
+| `motionDraw` | `string` | The choice of a motion that draws the shape as if by a pen (`"draw"`). |
 | `motionDuration` | `string` | The name of the field for how long the motion takes, in seconds. |
 | `motionFade` | `string` | The choice of a motion that fades the shape in or out (`"fade"`), and the name of the choice between the two. |
 | `motionKind` | `string` | The name of the choice of how the shape moves. [`Labels.none`](#labels) is its first choice. |

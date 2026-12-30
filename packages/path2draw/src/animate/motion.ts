@@ -112,7 +112,7 @@ export function easeInOut(x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-function progressAt({ duration, delay = 0, repeat }: ShapeMotion, seconds: number): number {
+export function progressAt({ duration, delay = 0, repeat }: ShapeMotion, seconds: number): number {
   const rounds = Math.max(0, seconds - delay) / duration;
   if (repeat === "loop") return rounds % 1;
   if (repeat === "alternate") return 1 - Math.abs(1 - (rounds % 2));
@@ -145,6 +145,8 @@ export function poseAt({ motion, middle }: Moving, seconds: number): Pose {
     }
     case "fade":
       return { matrix: IDENTITY, opacity: motion.to === "in" ? eased : 1 - eased };
+    case "draw":
+      return { matrix: IDENTITY, opacity: 1 };
     case "blink":
       return {
         matrix: IDENTITY,

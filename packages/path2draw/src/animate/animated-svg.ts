@@ -16,8 +16,12 @@ import {
   motionsOf,
   movingAround,
 } from "./motion.ts";
+import { drawnByThePen, isDraw, masksOf } from "./pen.ts";
 
 const n = (value: number): string => formatNumber(value, 6);
+
+const withoutDraw = <Key>(all: ReadonlyMap<Key, Moving>): Map<Key, Moving> =>
+  new Map([...all].filter(([, moving]) => !isDraw(moving)));
 
 function keyframesOf({ motion, middle: [x, y] }: Moving): string {
   const fromTo = (from: string, to: string) => `from{${from}}to{${to}}`;
@@ -42,6 +46,8 @@ function keyframesOf({ motion, middle: [x, y] }: Moving): string {
         : fromTo("opacity:1", "opacity:0");
     case "blink":
       return "0%,100%{opacity:1}50%{opacity:0}";
+    case "draw":
+      return "";
   }
 }
 
@@ -74,18 +80,27 @@ function groupsMovedShapeByShape(scene: Scene, groups: Motions["groups"]) {
 }
 
 function svgMotionsOf(scene: Scene): SVGMotions | undefined {
-  const motions = motionsOf(scene);
+  const all = motionsOf(scene);
+  const motions: Motions = { shapes: withoutDraw(all.shapes), groups: withoutDraw(all.groups) };
   const { groups } = motions;
   let keyframes = "";
-  const animationOf = (moving: Moving, name: string): string => {
+  const animationOf = (
+    moving: Pick<Moving, "motion">,
+    name: string,
+    frames: string,
+    easing = "ease-in-out",
+  ): string => {
     const { duration, delay = 0, repeat = "once" } = moving.motion;
-    keyframes += `@keyframes ${name}{${keyframesOf(moving)}}`;
-    return `${name} ${n(duration)}s ease-in-out ${n(delay)}s${REPEATS[repeat]} both`;
+    keyframes += `@keyframes ${name}{${frames}}`;
+    return `${name} ${n(duration)}s ${easing} ${n(delay)}s${REPEATS[repeat]} both`;
   };
   const isMovedShapeByShape = groupsMovedShapeByShape(scene, groups);
   const ofGroups = new Map<string, string>();
   for (const [path, moving] of groups) {
-    ofGroups.set(path, animationOf(moving, `p2d-group-motion-${ofGroups.size + 1}`));
+    ofGroups.set(
+      path,
+      animationOf(moving, `p2d-group-motion-${ofGroups.size + 1}`, keyframesOf(moving)),
+    );
   }
   const ofShapes = new Map<string, SVGMotion>();
   const needed: Record<string, Shape> = { ...scene.shapes };
@@ -101,7 +116,7 @@ function svgMotionsOf(scene: Scene): SVGMotions | undefined {
     if (!box || !wholeWay || !(own || around.length)) continue;
     needed[shape.id] = boxAsShape(shape, wholeWay);
     if (!own && !paths.length) continue;
-    const animation = own ? [animationOf(own, `p2d-motion-${shape.id}`)] : [];
+    const animation = own ? [animationOf(own, `p2d-motion-${shape.id}`, keyframesOf(own))] : [];
     const fades = own && isFade(own);
     ofShapes.set(shape.id, {
       around: fades ? animation : [],
@@ -112,12 +127,23 @@ function svgMotionsOf(scene: Scene): SVGMotions | undefined {
       box,
     });
   }
+  const masks = new Map<string, ReturnType<typeof masksOf>>();
+  for (const [id, drawn] of drawnByThePen(scene, all)) {
+    let marks = 0;
+    masks.set(
+      id,
+      masksOf(scene.shapes[id] as Shape, drawn, (frames) =>
+        animationOf(drawn, `p2d-draw-${++marks}-${id}`, frames, "linear"),
+      ),
+    );
+  }
   if (!keyframes) return undefined;
   return {
     css: `@media (prefers-reduced-motion:no-preference){${keyframes}}`,
     box: exportBox(isInfinite(scene) ? { ...scene, shapes: needed } : scene),
     ofGroup: (path) => (isMovedShapeByShape(path) ? undefined : ofGroups.get(path)),
     of: ({ id }) => ofShapes.get(id),
+    masksOf: ({ id }) => masks.get(id),
   };
 }
 

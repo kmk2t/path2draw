@@ -53,6 +53,7 @@ const MOTIONS = {
   scale: { type: "scale", scale: 2, ...TIMES },
   fade: { type: "fade", to: "in", ...TIMES },
   blink: { type: "blink", ...TIMES },
+  draw: { type: "draw", ...TIMES },
 } as const satisfies { [Kind in ShapeMotion["type"]]: Extract<ShapeMotion, { type: Kind }> };
 const SHAPE = {
   id: "a",

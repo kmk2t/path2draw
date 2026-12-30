@@ -23,6 +23,7 @@ import {
   poseAt,
   secondsOfOneRound,
 } from "./motion.ts";
+import { drawnByThePen, partAt } from "./pen.ts";
 
 type Context = Parameters<typeof drawShapes>[0];
 type Options = Parameters<typeof drawShapes>[2];
@@ -122,7 +123,12 @@ export function drawAt(
         fades: poses.filter(({ opacity }) => opacity < 1),
       };
     });
-  drawAll(ctx, placed, options);
+  const drawn = drawnByThePen(scene, motions);
+  const partOf = ({ id }: Shape) => {
+    const byThePen = drawn.get(id);
+    return byThePen && partAt(byThePen, seconds);
+  };
+  drawAll(ctx, placed, drawn.size ? { ...options, partOf } : options);
 }
 
 const NOTHING: Pick<Scene, "shapes"> = { shapes: {} };

@@ -239,6 +239,7 @@ describe("Motion", () => {
       ["scale", { type: "scale", scale: 1.5, duration: 1 }, ["scale", ...times]],
       ["fade", { type: "fade", to: "in", duration: 1 }, [...times, "to"]],
       ["blink", { type: "blink", duration: 1 }, times],
+      ["draw", { type: "draw", duration: 2 }, times],
     ] as const;
     for (const [value, written, shown] of cases) {
       fire(kind(), value, "change");
@@ -444,7 +445,7 @@ describe("Motion, Play and axe-core", () => {
       expect([nameOf(play()), motion().querySelector("summary")?.textContent, shown()[0]]).toEqual(
         words,
       );
-      for (const value of ["move", "rotate", "scale", "fade", "blink"]) {
+      for (const value of ["move", "rotate", "scale", "fade", "blink", "draw"]) {
         fire(kind(), value, "change");
         expect(await axeViolations(container)).toEqual([]);
       }

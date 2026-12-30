@@ -127,6 +127,7 @@ const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
   scale: ["scale"],
   fade: ["to"],
   blink: [],
+  draw: [],
 };
 
 const LEGACY_STROKE_KEYS = ["points", "pressures"];

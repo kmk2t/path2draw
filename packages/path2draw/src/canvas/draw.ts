@@ -64,6 +64,8 @@ export function clearScene(
 interface DrawShapesOptions extends DrawSceneOptions {
   /** In drawing units. The shapes whose drawn box (`boundsWithEffects`) is outside of it are not drawn */
   view?: Bounds;
+  /** Draws only a part of a shape: the line along `d`, and of the fill, the text or the image what is in `clip` (both in the units of the shape before its `transform`) */
+  partOf?(shape: Shape): { readonly d: string; readonly clip: readonly Bounds[] } | undefined;
 }
 
 export function fillTextLines(ctx: Context, { value, size, family }: Readonly<ShapeText>): void {
@@ -141,7 +143,7 @@ export function drawOrdered(
   shapes: readonly Shape[],
   options: DrawShapesOptions = {},
 ): void {
-  const { cache, view, images } = options;
+  const { cache, view, images, partOf } = options;
   const hasPath2D = typeof globalThis.Path2D === "function";
   for (const shape of shapes) {
     const { fill, stroke, alpha, shadow, blur } = resolveStyle(shape.style);
@@ -160,14 +162,24 @@ export function drawOrdered(
         cache?.set(shape, path);
       }
     }
+    const part = shape.type === "path" ? partOf?.(shape) : undefined;
     const paint = (to: Context): void => {
       to.transform(...(shape.transform ?? IDENTITY));
       to.globalAlpha = alpha;
+      if (part) {
+        to.save();
+        to.beginPath();
+        for (const { x, y, width, height } of part.clip) to.rect(x, y, width, height);
+        to.clip();
+      }
+      paintInside(to);
+      if (part) to.restore();
+      if (stroke && !text && !image) paintLine(to);
+    };
+    const paintInside = (to: Context): void => {
       if (image && picture) {
         to.drawImage(picture, 0, 0, image.width, image.height);
-        return;
-      }
-      if (fill) {
+      } else if (fill) {
         to.fillStyle = fill.color;
         if (text) fillTextLines(to, text);
         else if (path) to.fill(path, fill.rule);
@@ -176,19 +188,22 @@ export function drawOrdered(
           to.fill(fill.rule);
         }
       }
-      if (stroke && !text) {
-        to.strokeStyle = stroke.color;
-        to.lineWidth = stroke.width;
-        to.lineCap = stroke.cap;
-        to.lineJoin = stroke.join;
-        to.miterLimit = stroke.miterLimit;
-        to.setLineDash([...stroke.dash]);
-        to.lineDashOffset = stroke.dashOffset;
-        if (path) to.stroke(path);
-        else {
-          traceShape(to, shape);
-          to.stroke();
-        }
+    };
+    const paintLine = (to: Context): void => {
+      if (!stroke) return;
+      to.strokeStyle = stroke.color;
+      to.lineWidth = stroke.width;
+      to.lineCap = stroke.cap;
+      to.lineJoin = stroke.join;
+      to.miterLimit = stroke.miterLimit;
+      to.setLineDash([...stroke.dash]);
+      to.lineDashOffset = stroke.dashOffset;
+      if (path && !part) to.stroke(path);
+      else {
+        to.beginPath();
+        if (part) tracePath(to, part.d);
+        else traceShape(to, shape);
+        to.stroke();
       }
     };
     ctx.save();
@@ -201,7 +216,7 @@ export function drawOrdered(
       ctx.shadowOffsetY = shadow.y * d;
     }
     const twoShadows = shadow && fill && stroke && !text && !image;
-    if (box && (blur || twoShadows)) paintOnLayer(ctx, box, blur, paint);
+    if (box && (blur || twoShadows || (part && shadow))) paintOnLayer(ctx, box, blur, paint);
     else paint(ctx);
     ctx.restore();
   }

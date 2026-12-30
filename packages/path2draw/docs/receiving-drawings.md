@@ -27,7 +27,7 @@ Each change of these lists is in the [changelog](../CHANGELOG.md) under **Drawin
 
 [`ShapeText`](reference/path2draw.md#shapetext) is `value`, `size` and `family` (0.0.11), and [`ShapeImage`](reference/path2draw.md#shapeimage) is `src`, `width` and `height` (0.0.12) and `grayscale`, `sepia`, `brightness` and `contrast` (0.0.19; each a `<feColorMatrix>` in the `<filter>` of the shape).
 
-[`ShapeMotion`](reference/path2draw.md#shapemotion) is `type`, `duration`, `delay` and `repeat`, and the amounts of its `type`: `x` and `y` of `"move"`, `turns` of `"rotate"`, `scale` of `"scale"`, `to` of `"fade"`, and none of `"blink"` (all 0.0.19). `groupMotions` is an object with a `ShapeMotion` for the id of each group that moves; every id is also in the `groups` of the shape. Code that takes a shape out of a group, or gives the group a new id, changes both fields.
+[`ShapeMotion`](reference/path2draw.md#shapemotion) is `type`, `duration`, `delay` and `repeat`, and the amounts of its `type`: `x` and `y` of `"move"`, `turns` of `"rotate"`, `scale` of `"scale"`, `to` of `"fade"`, and none of `"blink"` (all 0.0.19) and `"draw"` (0.0.33). `groupMotions` is an object with a `ShapeMotion` for the id of each group that moves; every id is also in the `groups` of the shape. Code that takes a shape out of a group, or gives the group a new id, changes both fields.
 
 The options are those of [`DrawingAppOptions`](reference/path2draw-ui.md#drawingappoptions). They stop what a person can do on the screen, not what code can write: `drawing.update`, `data` and a room take every field.
 
@@ -78,6 +78,7 @@ A shape has a `<filter>`, right before its `<g>`, only when it has a shadow, a b
 
 - one `<style>`, the first element in the `<svg>`, with an `@media (prefers-reduced-motion:no-preference)` that holds one `@keyframes` for each shape and each group that moves. Its name is `p2d-motion-` and the id of the shape, or `p2d-group-motion-` and a number for a group.
 - a `<g>` with the attribute `style="animation:…"` around each of these shapes, and on the `<g>` of each of these groups. A group with a shadow or a blur in it that moves, turns or grows has such a `<g>` around each of its shapes instead, inside the `<g>` with the `filter`.
+- for a shape that is drawn as if by a pen (the `motion` `"draw"`, of the shape or of a group it is in, 0.0.33) no such `<g>`, but a `<mask>` before it for its fill, text or image, and one for its line, with a `<g>` and `<path>`s with `style="animation:…"` in it. The shape has the attribute `mask`, and is two `<path>`s when it has a fill and a line. The `@keyframes` are `p2d-draw-`, a number, `-` and the id of the shape: one for each line of its path and each line of its text.
 
 Code that cleans an SVG usually takes both out, and the drawing stands still then. A server that wants to make its own can keep the drawing (`drawing.toJSON()`) instead.
 

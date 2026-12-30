@@ -32,7 +32,7 @@ drawing.update([
     text: { value: "Hello!", size: 64, family: "sans-serif" },
     style: { fillStyle: "#1864ab" },
     transform: [1, 0, 0, 1, 60, 60],
-    motion: { type: "fade", to: "in", duration: 1, delay: 0.5 },
+    motion: { type: "draw", duration: 1.5, delay: 0.5 },
   },
   {
     id: "car",

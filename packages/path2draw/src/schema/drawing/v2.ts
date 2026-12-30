@@ -173,13 +173,14 @@ const schema = {
     seconds: { description: "In seconds", ...ref("aboveZero") },
     repeat: { enum: ["once", "loop", "alternate"] },
     motion: {
-      description: "One of five kinds. duration and delay are in seconds",
+      description: "One of six kinds. duration and delay are in seconds",
       oneOf: [
         motionKind("move", { x: { type: "number" }, y: { type: "number" } }),
         motionKind("rotate", { turns: { type: "number" } }),
         motionKind("scale", { scale: ref("zeroOrMore") }),
         motionKind("fade", { to: { enum: ["in", "out"] } }),
         motionKind("blink", {}),
+        motionKind("draw", {}),
       ],
     },
   },

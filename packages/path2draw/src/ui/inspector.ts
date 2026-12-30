@@ -794,6 +794,7 @@ const NEW_MOTIONS: { readonly [T in MotionType]: Extract<ShapeMotion, { readonly
   scale: { type: "scale", scale: 1.5, duration: 1 },
   fade: { type: "fade", to: "in", duration: 1 },
   blink: { type: "blink", duration: 1 },
+  draw: { type: "draw", duration: 2 },
 };
 
 function motionSection(env: Env, playback: Playback): Section {
@@ -819,6 +820,7 @@ function motionSection(env: Env, playback: Playback): Section {
     ["scale", labels.motionScale],
     ["fade", labels.motionFade],
     ["blink", labels.motionBlink],
+    ["draw", labels.motionDraw],
   ] as const) {
     kind.append(new Option(name, value));
   }

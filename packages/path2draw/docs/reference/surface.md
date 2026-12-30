@@ -249,6 +249,7 @@ path2draw/ui:Labels.moreStyles property readonly: string
 path2draw/ui:Labels.motion property readonly: string
 path2draw/ui:Labels.motionBlink property readonly: string
 path2draw/ui:Labels.motionDelay property readonly: string
+path2draw/ui:Labels.motionDraw property readonly: string
 path2draw/ui:Labels.motionDuration property readonly: string
 path2draw/ui:Labels.motionFade property readonly: string
 path2draw/ui:Labels.motionKind property readonly: string
@@ -513,7 +514,7 @@ path2draw:ShapeImage.height property readonly: number
 path2draw:ShapeImage.sepia property readonly?: number
 path2draw:ShapeImage.src property readonly: string
 path2draw:ShapeImage.width property readonly: number
-path2draw:ShapeMotion type: { readonly duration: number; readonly delay?: number; readonly repeat?: "once" | "loop" | "alternate"; } & ({ readonly type: "move"; readonly x: number; readonly y: number; } | { readonly type: "rotate"; readonly turns: number; } | { readonly type: "scale"; readonly scale: number; } | { readonly type: "fade"; readonly to: "in" | "out"; } | { readonly type: "blink"; })
+path2draw:ShapeMotion type: { readonly duration: number; readonly delay?: number; readonly repeat?: "once" | "loop" | "alternate"; } & ({ readonly type: "move"; readonly x: number; readonly y: number; } | { readonly type: "rotate"; readonly turns: number; } | { readonly type: "scale"; readonly scale: number; } | { readonly type: "fade"; readonly to: "in" | "out"; } | { readonly type: "blink"; } | { readonly type: "draw"; })
 path2draw:ShapeProps interface
 path2draw:ShapeProps.d property readonly?: string | ((path: CanvasPath) => void)
 path2draw:ShapeProps.groupMotions property readonly?: Readonly<Record<string, ShapeMotion>>
