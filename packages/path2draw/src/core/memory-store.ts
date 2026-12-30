@@ -1,4 +1,4 @@
-import { applyPatch, tryApplyPatch } from "./patch.ts";
+import { applyPatch, applyPatches, editScene } from "./patch.ts";
 import { type Issue, unwrap, ValidationError } from "./result.ts";
 import { withChanges } from "./shape-changes.ts";
 import type { SceneStore } from "./store.ts";
@@ -93,12 +93,7 @@ export function createSceneStore(
     getScene: () => scene,
     apply(input) {
       const patches: readonly Patch[] = Array.isArray(input) ? input : [input as Patch];
-      let next = scene;
-      for (const patch of patches) {
-        const r = tryApplyPatch(next, patch);
-        if (!r.ok) throw new ValidationError(r.issues);
-        next = r.value;
-      }
+      const next = applyPatches(scene, patches);
       if (next === scene) return;
       const before = scene;
       scene = next;
@@ -106,21 +101,14 @@ export function createSceneStore(
       emit();
     },
     applyAsOwnStep(patches) {
-      let next = scene;
-      for (const patch of patches) {
-        const r = tryApplyPatch(next, patch);
-        if (!r.ok) throw new ValidationError(r.issues);
-        next = r.value;
-      }
+      const next = applyPatches(scene, patches);
       if (next === scene) return;
       const before = scene;
       scene = next;
       if (step) {
-        let under = step.before;
-        for (const patch of patches) {
-          const r = tryApplyPatch(under, patch);
-          if (r.ok) under = r.value;
-        }
+        const edit = editScene(step.before);
+        for (const patch of patches) edit.apply(patch);
+        const under = edit.done();
         if (under !== step.before) {
           undone.push(step.before);
           if (undone.length > limit) undone.shift();
