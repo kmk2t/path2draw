@@ -16,3 +16,15 @@ if (await installFixedFont(fixedFontFile())) {
 const still = document.createElement("style");
 still.textContent = ":root { --p2d-motion: 0; }";
 document.head.append(still);
+
+// WebKit on a CI runner stops for 3 to 5 s, once, when it paints its first page with a canvas. It
+// does so here, in the start of the run, and not in the first test, which has a limit of its own.
+const first = document.createElement("div");
+first.style.cssText =
+  "position:fixed;inset:0;border-radius:9px;box-shadow:0 1px 9px #0004;background:#fff";
+first.innerHTML =
+  '<svg viewBox="0 0 24 24" width="24"><path d="M4 4L20 20" stroke="#000"/></svg><button>a</button><canvas width="800" height="600"></canvas>';
+document.body.append(first);
+first.querySelector("canvas")?.getContext("2d")?.fillRect(9, 9, 99, 99);
+for (let i = 0; i < 3; i++) await new Promise((painted) => requestAnimationFrame(painted));
+first.remove();
