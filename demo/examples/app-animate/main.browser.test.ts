@@ -75,8 +75,10 @@ describe("the page app-animate", () => {
     lap("import");
     await frames(1);
     lap("frame 1");
-    await frames(2);
-    lap("frames 2-3");
+    await frames(1);
+    lap("frame 2");
+    await frames(1);
+    lap("frame 3");
     const root = $(".p2d-app");
     const play = $<HTMLButtonElement>(".p2d-play button", root);
     expect(play.disabled).toBe(false);
