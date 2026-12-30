@@ -78,7 +78,7 @@ playButton.addEventListener("click", () => {
 drawing.onChange(() => {
   const drawn = drawing.shapes.filter((shape) => !shape.motion && shape.id !== "road");
   drawing.update(
-    drawn.map(({ id }) => ({ id, motion: { type: "blink", duration: 1.6, repeat: "loop" } })),
+    drawn.map(({ id }) => ({ id, motion: { type: "draw", duration: 1.6, repeat: "loop" } })),
   );
   showSVG();
 });
