@@ -24,7 +24,6 @@ const PAINTED = "p2d-app-was-painted";
 const isWebKit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);
 if (isWebKit && !sessionStorage.getItem(PAINTED)) {
   sessionStorage.setItem(PAINTED, "yes");
-  const from = performance.now();
   const { mountDrawingApp } = await import("path2draw/ui");
   const { animate } = await import("path2draw/animate");
   const container = document.createElement("div");
@@ -35,7 +34,6 @@ if (isWebKit && !sessionStorage.getItem(PAINTED)) {
   app.drawing.update([{ id: "a", d: "M100 100H300V200C250 300 150 300 100 200Z", style }]);
   app.drawing.select(["a"]);
   for (let i = 0; i < 4; i++) await new Promise((painted) => requestAnimationFrame(painted));
-  console.log(`LAP setup app: ${Math.round(performance.now() - from)} ms`);
   app.destroy();
   container.remove();
 }

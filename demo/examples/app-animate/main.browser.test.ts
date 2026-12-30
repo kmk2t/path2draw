@@ -64,21 +64,9 @@ function setup(options: DrawingAppOptions = {}) {
 
 describe("the page app-animate", () => {
   it("has motions from the start, and lets a person give one to the heart and play it", async () => {
-    let last = performance.now();
-    const lap = (what: string) => {
-      console.log(`LAP ${what}: ${Math.round(performance.now() - last)} ms`);
-      last = performance.now();
-    };
     openPage(html);
-    lap("open");
     await import("./main.ts");
-    lap("import");
-    await frames(1);
-    lap("frame 1");
-    await frames(1);
-    lap("frame 2");
-    await frames(1);
-    lap("frame 3");
+    await frames();
     const root = $(".p2d-app");
     const play = $<HTMLButtonElement>(".p2d-play button", root);
     expect(play.disabled).toBe(false);
@@ -86,13 +74,10 @@ describe("the page app-animate", () => {
     const motion = $<HTMLDetailsElement>('details[data-section="motion"]', root);
     motion.open = true;
     fire($<HTMLSelectElement>("select", motion), "scale", "change");
-    lap("details");
     expect(await axeViolations(document.body)).toEqual([]);
-    lap("axe 1");
     play.click();
     expect(root.dataset.p2dMotion).toBe("play");
     expect(await axeViolations(document.body)).toEqual([]);
-    lap("axe 2");
     play.click();
     expect(root.dataset.p2dMotion).toBeUndefined();
   });
