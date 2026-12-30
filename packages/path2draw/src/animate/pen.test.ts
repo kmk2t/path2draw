@@ -113,6 +113,31 @@ describe("a group that is drawn", () => {
     });
   });
 
+  it("draws a line, a fill and a text in it one after the other", () => {
+    const text = { value: "ab", size: 10, family: "serif" } as const;
+    const scene = sceneOf(
+      member("a", ["g"], { g: draw }),
+      member("b", ["g"], { g: draw }, { d: "M0 0H40V40H0Z", style: { fillStyle: "#f00" } }),
+      member("c", ["g"], { g: draw }, { d: "M0 0H9V12H0Z", text, style: { fillStyle: "#f00" } }),
+    );
+    const marks = [...drawnByThePen(scene, motionsOf(scene)).values()].flatMap((one) => one.marks);
+    expect(marks.map(({ line }) => !!line)).toEqual([true, false, false]);
+    expect(marks[0]?.from).toBe(0);
+    expect(marks[1]?.from).toBe(marks[0]?.to);
+    expect(marks[2]?.from).toBe(marks[1]?.to);
+    expect(marks[2]?.to).toBe(1);
+  });
+
+  it("draws its shapes at the same time with order together", () => {
+    const g = { g: { ...draw, order: "together" } };
+    const parts = partsAt(
+      5,
+      member("a", ["g"], g),
+      member("b", ["g"], g, { d: "M0 0H20", motion: draw }),
+    );
+    expect(parts).toEqual({ a: { d: "M0 0L50 0", clip: [] }, b: { d: "M0 0L10 0", clip: [] } });
+  });
+
   it("goes before the groups and the shapes in it, and leaves other motions", () => {
     const slow: ShapeMotion = { ...draw, duration: 99 };
     const parts = partsAt(

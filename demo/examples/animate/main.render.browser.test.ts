@@ -260,6 +260,17 @@ const groupScenes: Record<string, DrawingData> = {
     ],
     { g: { type: "draw", ...times }, h: slide },
   ),
+  "a group with a line, a fill and a text that are drawn together": groupScene(
+    [
+      part("a", "M20 30H100", RED, "g", { style: PEN }),
+      part("b", RIGHT, BLUE, "g"),
+      part("c", "M0 0H40V24H0Z", GREEN, "g", {
+        text: { value: "abc", size: 20, family: "sans-serif" },
+        transform: [1, 0, 0, 1, 10, 85],
+      }),
+    ],
+    { g: { type: "draw", order: "together", ...times } },
+  ),
   "a group with one shape left": groupScene([part("a", LEFT, RED, "g", { motion: slide })], {
     g: turn,
   }),

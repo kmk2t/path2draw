@@ -1971,6 +1971,7 @@ type ShapeMotion = {
   readonly type: "blink";
 } | {
   readonly type: "draw";
+  readonly order?: "sequence" | "together";
 });
 ```
 
@@ -2004,7 +2005,7 @@ all its shapes that are drawn (a hidden shape does not count), and it fades as o
 what lies under a shape of the group does not show through it. Where another shape lies between
 the shapes of a group, each side of it fades on its own. With `"draw"` its shapes are drawn one
 after the other, from the bottom to the top, all in one `duration`: a letter whose strokes are
-a group is written stroke by stroke. A `"draw"` of a shape or a group in it does nothing then.
+a group is written stroke by stroke. With `order: "together"` they are all drawn at the same time. A `"draw"` of a shape or a group in it does nothing then.
 The shapes and the groups in the group
 keep their own motions, and move with the group on top of them. A shape that comes into the group
 later moves with it too.

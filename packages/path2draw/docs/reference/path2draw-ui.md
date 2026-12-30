@@ -699,6 +699,9 @@ back to the base dictionary chosen by `lang`.
 | `downloadSvg` | `string` | The name of the button that downloads the drawing as an SVG file. |
 | `drawHere` | `string` | The hint on an empty drawing. |
 | `drawing` | `string` | The name of the canvas, which screen readers read. |
+| `drawInSequence` | `string` | The choice that draws the shapes of a group one after the other (`"sequence"`). |
+| `drawOrder` | `string` | The name of the choice of the order in which the shapes of a group are drawn (`order` of `"draw"`). |
+| `drawTogether` | `string` | The choice that draws the shapes of a group at the same time (`"together"`). |
 | `duplicate` | `string` | The name of the button that adds a copy of the selected shapes. |
 | `edit` | `string` | The name of the edit tool, which moves the points of a shape. |
 | `editPoints` | `string` | The name of the button that shows the points of the shape on the canvas, to drag them there. |

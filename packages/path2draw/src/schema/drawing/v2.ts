@@ -14,6 +14,7 @@ const ref = <Name extends string>(name: Name) => ({ $ref: `#/$defs/${name}` }) a
 const motionKind = <Type extends string, Amounts extends Record<string, object>>(
   type: Type,
   amounts: Amounts,
+  options: Readonly<Record<string, object>> = {},
 ) =>
   ({
     type: "object",
@@ -21,6 +22,7 @@ const motionKind = <Type extends string, Amounts extends Record<string, object>>
     properties: {
       type: { const: type },
       ...amounts,
+      ...options,
       duration: ref("seconds"),
       delay: ref("zeroOrMore"),
       repeat: ref("repeat"),
@@ -180,7 +182,7 @@ const schema = {
         motionKind("scale", { scale: ref("zeroOrMore") }),
         motionKind("fade", { to: { enum: ["in", "out"] } }),
         motionKind("blink", {}),
-        motionKind("draw", {}),
+        motionKind("draw", {}, { order: { enum: ["sequence", "together"] } }),
       ],
     },
   },

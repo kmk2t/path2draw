@@ -197,6 +197,9 @@ path2draw/ui:Labels.downloadCaption property readonly: string
 path2draw/ui:Labels.downloadPng property readonly: string
 path2draw/ui:Labels.downloadSvg property readonly: string
 path2draw/ui:Labels.drawHere property readonly: string
+path2draw/ui:Labels.drawInSequence property readonly: string
+path2draw/ui:Labels.drawOrder property readonly: string
+path2draw/ui:Labels.drawTogether property readonly: string
 path2draw/ui:Labels.drawing property readonly: string
 path2draw/ui:Labels.duplicate property readonly: string
 path2draw/ui:Labels.edit property readonly: string
@@ -514,7 +517,7 @@ path2draw:ShapeImage.height property readonly: number
 path2draw:ShapeImage.sepia property readonly?: number
 path2draw:ShapeImage.src property readonly: string
 path2draw:ShapeImage.width property readonly: number
-path2draw:ShapeMotion type: { readonly duration: number; readonly delay?: number; readonly repeat?: "once" | "loop" | "alternate"; } & ({ readonly type: "move"; readonly x: number; readonly y: number; } | { readonly type: "rotate"; readonly turns: number; } | { readonly type: "scale"; readonly scale: number; } | { readonly type: "fade"; readonly to: "in" | "out"; } | { readonly type: "blink"; } | { readonly type: "draw"; })
+path2draw:ShapeMotion type: { readonly duration: number; readonly delay?: number; readonly repeat?: "once" | "loop" | "alternate"; } & ({ readonly type: "move"; readonly x: number; readonly y: number; } | { readonly type: "rotate"; readonly turns: number; } | { readonly type: "scale"; readonly scale: number; } | { readonly type: "fade"; readonly to: "in" | "out"; } | { readonly type: "blink"; } | { readonly type: "draw"; readonly order?: "sequence" | "together"; })
 path2draw:ShapeProps interface
 path2draw:ShapeProps.d property readonly?: string | ((path: CanvasPath) => void)
 path2draw:ShapeProps.groupMotions property readonly?: Readonly<Record<string, ShapeMotion>>

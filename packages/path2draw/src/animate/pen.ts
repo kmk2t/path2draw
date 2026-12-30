@@ -176,7 +176,11 @@ export function drawnByThePen(
   motions: Motions,
 ): ReadonlyMap<string, Drawn> {
   const drawn = new Map<string, Drawn>();
-  const draw = ({ motion }: Moving, shapes: readonly Shape[]) => {
+  const draw = ({ motion }: Pick<Moving, "motion">, shapes: readonly Shape[]) => {
+    if (motion.type === "draw" && motion.order === "together" && shapes.length > 1) {
+      for (const shape of shapes) draw({ motion }, [shape]);
+      return;
+    }
     const mine = shapes.filter((shape) => isPainted(shape) && !drawn.has(shape.id));
     const all = mine.reduce(
       (sum, shape) => marksOf(shape).reduce((of, { work }) => of + work, sum),

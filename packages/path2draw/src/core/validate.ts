@@ -116,6 +116,7 @@ export const VALUES = {
   family: TEXT_FAMILIES,
   to: ["in", "out"],
   repeat: ["once", "loop", "alternate"],
+  order: ["sequence", "together"],
   maxGroups: MAX_GROUPS,
   id: ID_PATTERN,
   forbiddenIds: [...FORBIDDEN_IDS],
@@ -127,7 +128,7 @@ const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
   scale: ["scale"],
   fade: ["to"],
   blink: [],
-  draw: [],
+  draw: ["order"],
 };
 
 const LEGACY_STROKE_KEYS = ["points", "pressures"];
@@ -275,7 +276,9 @@ function checkMotion(v: unknown, path: string, issues: Issue[]): void {
     for (const k of amounts) {
       const size = k === "scale";
       if (k === "to") oneOf(k, VALUES.to);
-      else {
+      else if (k === "order") {
+        if (v.order !== undefined) oneOf(k, VALUES.order);
+      } else {
         const message = size ? AT_LEAST_0 : "a finite number";
         checkNumVal(v[k], join(path, k), (n) => !size || n >= 0, message, issues);
       }

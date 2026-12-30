@@ -104,6 +104,31 @@ describe("the motion of a group in the drawing app", () => {
     },
   );
 
+  it("is drawn one by one or together, a choice that only a group has", async () => {
+    const { root, motion, kind, openMotion, groupMotions, drawing } = await setup("wide");
+    const order = () => motion().querySelector<HTMLElement>('[aria-labelledby$="-motion-order"]')!;
+    const choice = (value: string) =>
+      order().querySelector<HTMLInputElement>(`input[value="${value}"]`)!;
+    await openMotion("a", "b");
+    expect(order().checkVisibility()).toBe(false);
+    await userEvent.selectOptions(kind(), "draw");
+    expect(order().checkVisibility()).toBe(true);
+    expect(choice("sequence").checked).toBe(true);
+    await userEvent.click(choice("together").closest("label")!);
+    const together = { g: { type: "draw", order: "together", duration: 2 } };
+    expect(groupMotions()).toEqual([together, together]);
+    expect(choice("together").checked).toBe(true);
+    expect(await axeViolations(root)).toEqual([]);
+    drawing.undo();
+    expect(choice("sequence").checked).toBe(true);
+    drawing.update([{ id: "a", motion: { type: "draw", duration: 2 } }]);
+    drawing.update([{ id: "g", motion: null }]);
+    drawing.select(["a"]);
+    await frames();
+    expect(kind().value).toBe("draw");
+    expect(order().checkVisibility()).toBe(false);
+  });
+
   it.each(["wide", "phone"] as const)(
     "is given and previewed with the keyboard alone (%s)",
     async (size) => {

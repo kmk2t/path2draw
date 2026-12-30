@@ -368,7 +368,7 @@ export interface ShapeData {
  * what lies under a shape of the group does not show through it. Where another shape lies between
  * the shapes of a group, each side of it fades on its own. With `"draw"` its shapes are drawn one
  * after the other, from the bottom to the top, all in one `duration`: a letter whose strokes are
- * a group is written stroke by stroke. A `"draw"` of a shape or a group in it does nothing then.
+ * a group is written stroke by stroke. With `order: "together"` they are all drawn at the same time. A `"draw"` of a shape or a group in it does nothing then.
  * The shapes and the groups in the group
  * keep their own motions, and move with the group on top of them. A shape that comes into the group
  * later moves with it too.
@@ -430,6 +430,12 @@ export type ShapeMotion = {
   | {
       /** Draws the shape as if by a pen: its lines from start to end, a text from left to right */
       readonly type: "draw";
+      /**
+       * For a group: `"sequence"` (the default) draws its shapes one after the other, from the
+       * bottom to the top, all in one `duration`, and `"together"` draws all of them at the same
+       * time. It changes nothing for a shape
+       */
+      readonly order?: "sequence" | "together";
     }
 );
 /**
@@ -2348,6 +2354,12 @@ export interface Labels {
   readonly motionBlink: string;
   /** The choice of a motion that draws the shape as if by a pen (`"draw"`). */
   readonly motionDraw: string;
+  /** The name of the choice of the order in which the shapes of a group are drawn (`order` of `"draw"`). */
+  readonly drawOrder: string;
+  /** The choice that draws the shapes of a group one after the other (`"sequence"`). */
+  readonly drawInSequence: string;
+  /** The choice that draws the shapes of a group at the same time (`"together"`). */
+  readonly drawTogether: string;
   /** The name of the field for how many times the shape turns. */
   readonly motionTurns: string;
   /** The name of the field for how many times as large the shape gets. */
