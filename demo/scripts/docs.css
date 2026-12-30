@@ -42,18 +42,11 @@ main {
   min-width: 0;
 }
 
+/* Beside the page on a wide screen. On a narrow one the menu of the bar has the same list */
 .toc {
-  position: fixed;
-  inset: var(--bar) 0 0;
-  width: auto;
-  height: auto;
-  margin: 0;
-  padding: 4px 16px 24px;
-  border: 0;
+  display: none;
   overflow: auto;
   overscroll-behavior: contain;
-  background: var(--page);
-  color: var(--text);
   font-size: 0.9rem;
 }
 
@@ -118,10 +111,6 @@ main {
 }
 
 @media (min-width: 860px) {
-  .site-bar nav button {
-    display: none;
-  }
-
   .layout {
     grid-template-columns: 240px minmax(0, 780px);
   }
@@ -245,9 +234,70 @@ main {
   font-size: 0.85rem;
 }
 
-/* On the narrowest phones the bar has no room for the link to the part that is open */
-@media (max-width: 343px) {
-  .site-bar nav a[aria-current="page"] {
-    display: none;
+/*
+ * The colors of the code: docs.ts marks its parts with the classes of highlight.js when it makes the
+ * pages, so the browser runs no script for them. Each color has a contrast of 4.5 or more on --code.
+ */
+:root {
+  --hl-keyword: #a40e26;
+  --hl-string: #0a3069;
+  --hl-comment: #4f5964;
+  --hl-number: #0550ae;
+  --hl-name: #6639ba;
+  --hl-type: #8a3500;
+  --hl-tag: #116329;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hl-keyword: #ff7b72;
+    --hl-string: #a5d6ff;
+    --hl-comment: #9aa4ae;
+    --hl-number: #79c0ff;
+    --hl-name: #d2a8ff;
+    --hl-type: #ffa657;
+    --hl-tag: #7ee787;
   }
+}
+
+.hljs-keyword,
+.hljs-meta,
+.hljs-selector-tag {
+  color: var(--hl-keyword);
+}
+
+.hljs-string,
+.hljs-regexp {
+  color: var(--hl-string);
+}
+
+.hljs-comment {
+  color: var(--hl-comment);
+  font-style: italic;
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-attr,
+.hljs-attribute,
+.hljs-property,
+.hljs-variable {
+  color: var(--hl-number);
+}
+
+.hljs-title,
+.hljs-selector-class,
+.hljs-selector-id {
+  color: var(--hl-name);
+}
+
+.hljs-built_in,
+.hljs-type,
+.hljs-params .hljs-title {
+  color: var(--hl-type);
+}
+
+.hljs-name,
+.hljs-tag .hljs-name {
+  color: var(--hl-tag);
 }

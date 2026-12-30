@@ -66,10 +66,6 @@ body {
   padding-bottom: 2px;
 }
 
-.theme {
-  padding: 0;
-}
-
 #app {
   flex: 1;
   min-width: 0;
@@ -100,17 +96,20 @@ body {
     display: none;
   }
 
-  .site-bar nav {
+  .site-links {
     flex-direction: column;
     margin-left: 0;
   }
 
-  .site-bar nav button {
-    margin: 9px 0 0;
+  .site-links button {
     align-self: center;
   }
 
-  .site-bar nav button::before {
+  .site-links a + button {
+    margin: 9px 0 0;
+  }
+
+  .site-links a + button::before {
     inset: -5px 0 auto;
     border-top: 1px solid var(--line);
     border-left: 0;

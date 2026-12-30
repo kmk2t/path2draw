@@ -1,21 +1,18 @@
+// The list of the documents beside the page (on a wide screen) and in the menu of the bar: both open
+// with the open page in sight, and the menu closes when a link to a place on this page is pressed.
+const menu = document.querySelector("#site-menu");
 const toc = document.querySelector("#docs-toc");
-const wide = matchMedia("(min-width: 860px)");
 
-function showCurrent() {
-  const current = toc.querySelector('[aria-current="page"]');
+function showCurrent(list) {
+  const current = list.querySelector('[aria-current="page"]');
   if (!current) return;
-  toc.scrollTop += current.getBoundingClientRect().top - toc.getBoundingClientRect().top - 40;
+  list.scrollTop += current.getBoundingClientRect().top - list.getBoundingClientRect().top - 60;
 }
 
-function close() {
-  if (toc.matches(":popover-open")) toc.hidePopover();
-}
-
-toc.addEventListener("click", (event) => {
-  if (event.target.closest("a")) close();
+menu.addEventListener("click", (event) => {
+  if (event.target.closest("a") && menu.matches(":popover-open")) menu.hidePopover();
 });
-toc.addEventListener("toggle", (event) => {
-  if (event.newState === "open") showCurrent();
+menu.addEventListener("toggle", (event) => {
+  if (event.newState === "open") showCurrent(menu);
 });
-wide.addEventListener("change", close);
-if (wide.matches) showCurrent();
+showCurrent(toc);

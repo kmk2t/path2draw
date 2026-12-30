@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { brokenLinks, headingIds, pageLink, renderDocs } from "./docs.ts";
+import { brokenLinks, headingIds, highlighted, pageLink, renderDocs } from "./docs.ts";
 
 const docs = new URL("../../packages/path2draw/docs/", import.meta.url);
 
@@ -80,5 +80,27 @@ describe("the pages of the docs", () => {
       "https://github.com/kmk2t/path2draw/tree/main/demo/examples/pen",
     );
     expect(link("https://kmk2t.github.io/path2draw/examples/pen/")).toBe("../../examples/pen/");
+  });
+});
+
+describe("the code of the docs", () => {
+  it("has its keywords, strings and comments marked for the colors", () => {
+    const html = highlighted('// a comment\nconst name = "path2draw";', "ts");
+    expect(html).toContain('<pre tabindex="0"><code class="language-ts">');
+    expect(html).toContain('<span class="hljs-comment">// a comment</span>');
+    expect(html).toContain('<span class="hljs-keyword">const</span>');
+    expect(html).toContain('<span class="hljs-string">&quot;path2draw&quot;</span>');
+  });
+
+  it("leaves a block of no language, or of one it does not know, as plain text", () => {
+    expect(highlighted("a < b && c", undefined)).toBe(
+      '<pre tabindex="0"><code>a &lt; b &amp;&amp; c\n</code></pre>\n',
+    );
+    expect(highlighted("<b>", "text")).toBe('<pre tabindex="0"><code>&lt;b&gt;\n</code></pre>\n');
+  });
+
+  it("is marked on the pages", () => {
+    const page = String(renderDocs().get("docs/getting-started.html"));
+    expect(page).toContain('<span class="hljs-keyword">import</span>');
   });
 });

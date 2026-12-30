@@ -2,6 +2,148 @@
  * The bar at the top of every page of the site (scripts/site-bar.ts makes its HTML). It uses the
  * colors of the page it is on: --page, --text, --muted, --line, --link, and --surface or --card.
  */
+/*
+ * The menu that the last button of the bar opens: every page of the site, in a sheet at the right
+ * edge of the screen. A popover: the browser opens it, closes it and keeps the keys in it.
+ */
+.site-menu {
+  position: fixed;
+  inset: 0 0 0 auto;
+  box-sizing: border-box;
+  width: min(320px, 88vw);
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0 max(12px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) 12px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--page);
+  color: var(--text);
+  box-shadow: -12px 0 32px rgb(0 0 0 / 0.16);
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+  transition:
+    translate 160ms ease-out,
+    opacity 160ms ease-out,
+    display 160ms allow-discrete,
+    overlay 160ms allow-discrete;
+}
+
+.site-menu:not(:popover-open) {
+  translate: 24px 0;
+  opacity: 0;
+}
+
+@starting-style {
+  .site-menu:popover-open {
+    translate: 24px 0;
+    opacity: 0;
+  }
+}
+
+.site-menu::backdrop {
+  background: rgb(0 0 0 / 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-menu {
+    transition: none;
+  }
+}
+
+.site-menu-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding-top: env(safe-area-inset-top);
+  padding-left: 8px;
+  background: var(--page);
+  font-weight: 700;
+}
+
+.site-menu-head button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.site-menu h2,
+.site-menu .group {
+  margin: 16px 0 4px 8px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.site-menu .group {
+  margin: 6px 0 0 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.site-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-menu ul ul {
+  margin-left: 8px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+
+.site-menu a {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.site-menu a code {
+  padding: 0;
+  background: none;
+  font-size: 0.9em;
+}
+
+.site-menu a[aria-current="page"] {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .site-menu a:hover,
+  .site-menu-head button:hover {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    color: var(--text);
+  }
+}
+
+.site-menu :is(a, button):focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
+}
+
 .site-bar {
   display: flex;
   align-items: center;
@@ -46,7 +188,7 @@
   stroke-linecap: round;
 }
 
-.site-bar nav {
+.site-links {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -57,8 +199,8 @@
  * The links have no box of their own: on the demo, the bars of the app under them are the only
  * raised things of the page, so that the eye goes to the app
  */
-.site-bar nav a,
-.site-bar nav button {
+.site-links a,
+.site-links button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -81,7 +223,7 @@
     color 120ms;
 }
 
-.site-bar nav .site-github {
+.site-links .site-github {
   padding: 0;
 }
 
@@ -96,12 +238,16 @@
 }
 
 /* A line between the links, which go away, and a button, which changes the page */
-.site-bar nav button {
+.site-links button {
+  padding: 0;
+}
+
+.site-links a + button {
   position: relative;
   margin-left: 9px;
 }
 
-.site-bar nav button::before {
+.site-links a + button::before {
   content: "";
   position: absolute;
   top: 8px;
@@ -111,21 +257,21 @@
 }
 
 /* The part of the site that is open */
-.site-bar nav a[aria-current="page"] {
+.site-links a[aria-current="page"] {
   color: var(--text);
   background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 
 @media (hover: hover) {
-  .site-bar nav a:hover,
-  .site-bar nav button:hover {
+  .site-links a:hover,
+  .site-links button:hover {
     background: color-mix(in srgb, var(--text) 8%, transparent);
     color: var(--text);
   }
 }
 
-.site-bar nav a:active,
-.site-bar nav button:active {
+.site-links a:active,
+.site-links button:active {
   background: color-mix(in srgb, var(--text) 12%, transparent);
   color: var(--text);
 }
@@ -135,7 +281,7 @@
   outline-offset: 2px;
 }
 
-.site-bar nav [hidden] {
+.site-links [hidden] {
   display: none;
 }
 
@@ -145,17 +291,14 @@
     column-gap: 6px;
   }
 
-  .site-bar nav {
+  .site-links {
     gap: 0;
-  }
-
-  .site-bar nav a:not(.site-github) {
-    padding: 0 7px;
   }
 }
 
-@media (max-width: 380px) {
-  .site-mark {
+/* On a phone the menu has Docs and Examples, so the bar keeps the name, GitHub and the buttons */
+@media (max-width: 480px) {
+  .site-links a:not(.site-github) {
     display: none;
   }
 }
