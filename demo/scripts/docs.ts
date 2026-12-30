@@ -1,9 +1,16 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import hljs from "highlight.js/lib/core";
+import bash from "highlight.js/lib/languages/bash";
+import css from "highlight.js/lib/languages/css";
+import javascript from "highlight.js/lib/languages/javascript";
+import json from "highlight.js/lib/languages/json";
+import typescript from "highlight.js/lib/languages/typescript";
+import xml from "highlight.js/lib/languages/xml";
 import { Marked, Renderer, type Token, type Tokens } from "marked";
 import type { Plugin } from "vite";
-import { siteBar } from "./site-bar.ts";
+import { siteBar, siteMenu } from "./site-bar.ts";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
 const DOCS = "packages/path2draw/docs";
@@ -60,6 +67,22 @@ export function headingIds() {
   };
 }
 
+// The languages of the code of the docs, by the name after the fence
+const LANGUAGES = { ts: typescript, js: javascript, html: xml, css, json, sh: bash };
+for (const [name, language] of Object.entries(LANGUAGES)) hljs.registerLanguage(name, language);
+
+/**
+ * A block of code as HTML, with its parts (keywords, strings, comments and so on) in spans of the
+ * classes `hljs-…`, which docs.css colors. A block of a language that is not in the list, or of no
+ * language, is plain text.
+ */
+export function highlighted(code: string, lang: string | undefined): string {
+  const known = lang !== undefined && Object.hasOwn(LANGUAGES, lang);
+  const html = known ? hljs.highlight(code, { language: lang }).value : escapeHtml(code);
+  const language = known ? ` class="language-${lang}"` : "";
+  return `<pre tabindex="0"><code${language}>${html}\n</code></pre>\n`;
+}
+
 export function pageLink(href: string, source: string, sources: ReadonlySet<string>): string {
   const here = posix.dirname(pageOf(source));
   if (href.startsWith("#")) return href;
@@ -99,7 +122,7 @@ function toHtml(doc: Doc, sources: ReadonlySet<string>): { html: string; heading
         return `<div class="scroll" tabindex="0">${Renderer.prototype.table.call(this, token)}</div>\n`;
       },
       code(token: Tokens.Code) {
-        return Renderer.prototype.code.call(this, token).replace("<pre>", '<pre tabindex="0">');
+        return highlighted(token.text, token.lang);
       },
     },
   });
@@ -182,6 +205,7 @@ function layout(doc: Doc, page: string, groups: Group[], sources: ReadonlySet<st
   const toc = groups
     .map((group) => `<h2>${group.name}</h2>${linkList(group.docs.map(entry))}`)
     .join("");
+  const bar = siteBar({ toSite, current: "docs" });
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -196,9 +220,10 @@ function layout(doc: Doc, page: string, groups: Group[], sources: ReadonlySet<st
   </head>
   <body>
     <a class="skip" href="#docs-main">Skip to content</a>
-    ${siteBar({ toSite, current: "docs", extra: '<button type="button" popovertarget="docs-toc">Contents</button>' })}
+    ${bar}
+    ${siteMenu({ toSite, docs: toc })}
     <div class="layout">
-      <nav class="toc" id="docs-toc" popover aria-label="Documents">${toc}</nav>
+      <nav class="toc" id="docs-toc" aria-label="Documents">${toc}</nav>
       <main id="docs-main" tabindex="-1">
 <article class="doc">
 ${html}</article>
@@ -208,6 +233,18 @@ ${onThisPage(headings)}    </div>
   </body>
 </html>
 `;
+}
+
+/** The lists of the docs for the menu of a page outside the docs, which has the demo at `toSite` */
+export function docsMenu(toSite: string): string {
+  return sections(markdownFiles().map(readDoc))
+    .map(
+      (group) =>
+        `<h2>${group.name}</h2>${linkList(
+          group.docs.map((d) => `<a href="${toSite}docs/${d.page}">${escapeHtml(d.title)}</a>`),
+        )}`,
+    )
+    .join("");
 }
 
 export function renderDocs(): Map<string, string | Uint8Array> {
