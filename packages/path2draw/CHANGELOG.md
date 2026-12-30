@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Fixed: Play repeated a motion that is set to play once
+
+- `path2draw/ui`: **Play** now plays each motion as often as its **Repeat** says. With **Once** for all of them the drawing plays once and stops by itself; with a motion on **Loop** or **Back & forth** it goes on until **Stop**, and those on **Once** stay at their end. Before, Play started the whole drawing again and again. To have that in your own page, call `animate(app.drawing).play({ loop: true })`.
+
 ## [0.0.33] - 2026-12-30
 
 ### Added: shapes and texts that are drawn as if by a pen

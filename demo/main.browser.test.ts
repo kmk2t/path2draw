@@ -78,6 +78,7 @@ describe("the top page on a computer and on a phone", () => {
     const kind = $<HTMLSelectElement>("select", motion);
     kind.value = "blink";
     kind.dispatchEvent(new Event("change", { bubbles: true }));
+    $<HTMLInputElement>('input[value="loop"]', motion).click();
     $<HTMLButtonElement>(".p2d-layers-close", root).click();
 
     const canvas = $<HTMLCanvasElement>(".p2d-app-canvas", root);

@@ -3107,8 +3107,9 @@ export interface DrawingAppOptions {
    * ```
    *
    * @remarks
-   * **Play** (between Insert image and Save) plays the whole drawing again and again, and is
-   * **Stop** meanwhile. Escape stops too, and so does setting {@link DrawingApp.disabled} to true.
+   * **Play** (between Insert image and Save) plays the whole drawing, and is **Stop**
+   * meanwhile. Each motion plays as often as its **Repeat** says: when every one plays once, the
+   * drawing stops by itself after the last, and else it goes on until Stop. Escape stops too, and so does setting {@link DrawingApp.disabled} to true.
    * While it plays, the tools, the details and the other buttons are disabled, as with `disabled`
    * (which stays `false`); the wheel and two fingers still zoom and scroll. Play is disabled while
    * nothing has a motion. Nothing plays until somebody presses it, or your code calls
@@ -3116,8 +3117,8 @@ export interface DrawingAppOptions {
    *
    * **Motion** is a closed part under **Effects** while one shape or one whole group is
    * selected, which Motion beside it opens. **Kind** is None,
-   * Move, Rotate, Scale, Fade or Blink, and the fields under it are those of the kind: **X** and
-   * **Y** in drawing units, **Turns**, **Scale**, or **In** and **Out**. **Duration** and
+   * Move, Rotate, Scale, Fade, Blink or Draw, and the fields under it are those of the kind: **X** and
+   * **Y** in drawing units, **Turns**, **Scale**, or **In** and **Out**, and **Order** for a group that is drawn. **Duration** and
    * **Delay** are in seconds, and **Repeat** is Once, Loop or Back & forth. Another kind starts
    * with amounts of its own and keeps the duration, the delay and the repeat. Each change is one
    * step of Undo, and writes the {@link ShapeData.motion} of the shape, or the motion of the
