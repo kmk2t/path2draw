@@ -346,7 +346,8 @@ export interface ShapeData {
  * `toAnimatedSVG`), so a page that does not import it carries none of it. A shape has one motion at
  * most, and so has a group. A wrong value is a `ValidationError`.
  *
- * The motion starts slowly and ends slowly (`ease-in-out` of CSS). The kinds are:
+ * The motion starts slowly and ends slowly (`ease-in-out` of CSS); `"draw"` keeps an even pace.
+ * The kinds are:
  *
  * - `"move"`: from where the shape is, by `x` and `y` in drawing units.
  * - `"rotate"`: `turns` times around the middle of the box of the shape, clockwise, or the other
@@ -355,13 +356,20 @@ export interface ShapeData {
  * - `"fade"`: `to: "in"` from invisible to how it is, `to: "out"` the other way. A shape that
  *   fades in is invisible during its `delay`.
  * - `"blink"`: away and back once in each `duration`.
+ * - `"draw"`: drawn as if by a pen. A line grows from its start to its end, one line of the path
+ *   after the other, and then its fill comes into sight from left to right. A text comes into sight
+ *   from left to right, line by line, and so does an image. The shape is invisible during its
+ *   `delay`.
  *
  * The shadow of a shape moves with it and does not turn.
  *
  * A group ({@link Drawing.group}) moves as one: it turns and grows around the middle of the box of
  * all its shapes that are drawn (a hidden shape does not count), and it fades as one picture, so
  * what lies under a shape of the group does not show through it. Where another shape lies between
- * the shapes of a group, each side of it fades on its own. The shapes and the groups in the group
+ * the shapes of a group, each side of it fades on its own. With `"draw"` its shapes are drawn one
+ * after the other, from the bottom to the top, all in one `duration`: a letter whose strokes are
+ * a group is written stroke by stroke. With `order: "together"` they are all drawn at the same time. A `"draw"` of a shape or a group in it does nothing then.
+ * The shapes and the groups in the group
  * keep their own motions, and move with the group on top of them. A shape that comes into the group
  * later moves with it too.
  *
@@ -418,6 +426,16 @@ export type ShapeMotion = {
   | {
       /** Makes the shape disappear and come back */
       readonly type: "blink";
+    }
+  | {
+      /** Draws the shape as if by a pen: its lines from start to end, a text from left to right */
+      readonly type: "draw";
+      /**
+       * For a group: `"sequence"` (the default) draws its shapes one after the other, from the
+       * bottom to the top, all in one `duration`, and `"together"` draws all of them at the same
+       * time. It changes nothing for a shape
+       */
+      readonly order?: "sequence" | "together";
     }
 );
 /**
@@ -2334,6 +2352,14 @@ export interface Labels {
   readonly motionFade: string;
   /** The choice of a motion that hides the shape and shows it again (`"blink"`). */
   readonly motionBlink: string;
+  /** The choice of a motion that draws the shape as if by a pen (`"draw"`). */
+  readonly motionDraw: string;
+  /** The name of the choice of the order in which the shapes of a group are drawn (`order` of `"draw"`). */
+  readonly drawOrder: string;
+  /** The choice that draws the shapes of a group one after the other (`"sequence"`). */
+  readonly drawInSequence: string;
+  /** The choice that draws the shapes of a group at the same time (`"together"`). */
+  readonly drawTogether: string;
   /** The name of the field for how many times the shape turns. */
   readonly motionTurns: string;
   /** The name of the field for how many times as large the shape gets. */

@@ -40,6 +40,9 @@ describe("the page animate", () => {
     button("save").click();
     const file = await (await fetch(await saved)).text();
     expect(file.match(/@keyframes/g)).toHaveLength(6);
+    // Drawn from left to right, so the line in the mask starts at its left end
+    const [, x] = /<mask id="p2d-line-[^>]*><g[^>]*><path d="M([\d.]+)/.exec(file) ?? [];
+    expect(Number(x)).toBeCloseTo(100, 0);
   });
 });
 

@@ -28,6 +28,10 @@ export interface SVGMotions {
         readonly box: Bounds;
       }
     | undefined;
+  /** What shows only a part of the shape: the `<mask>`s, and the attribute for its fill and for its line */
+  masksOf(
+    shape: Shape,
+  ): { readonly markup: string; readonly fill: string; readonly line: string } | undefined;
 }
 
 const animated = (animation: string | undefined): string =>
@@ -114,18 +118,18 @@ export function renderToSVG(
     for (const path of paths.slice(kept)) body += animated(motions?.ofGroup(path));
     open = paths;
   };
-  const elementOf = (shape: Shape, { fill, stroke, alpha }: ResolvedStyle): string => {
+  const elementOf = (shape: Shape, { fill, stroke, alpha }: ResolvedStyle, mask = ""): string => {
     const text = shape.type === "path" && shape.text;
     const image = imageOf(shape);
     const transform = shape.transform?.some((v, i) => v !== IDENTITY[i])
       ? ` transform="matrix(${shape.transform.map(n).join(" ")})"`
       : "";
     if (image) {
-      return `<image${transform} href="${escapeXml(image.src)}" x="0" y="0" width="${n(image.width)}" height="${n(image.height)}" preserveAspectRatio="none"${alpha === 1 ? "" : ` opacity="${n(alpha)}"`}/>`;
+      return `<image${transform}${mask} href="${escapeXml(image.src)}" x="0" y="0" width="${n(image.width)}" height="${n(image.height)}" preserveAspectRatio="none"${alpha === 1 ? "" : ` opacity="${n(alpha)}"`}/>`;
     }
     if (text && fill) {
       const { size } = text;
-      let element = `<text${transform} fill="${escapeXml(fill.color)}"`;
+      let element = `<text${transform}${mask} fill="${escapeXml(fill.color)}"`;
       if (alpha !== 1) element += ` fill-opacity="${n(alpha)}"`;
       element += ` font-family="${text.family}" font-size="${n(size)}" xml:space="preserve">`;
       textLines(text.value).forEach((line, i) => {
@@ -133,7 +137,7 @@ export function renderToSVG(
       });
       return `${element}</text>`;
     }
-    let attrs = `d="${escapeXml(shapeD(shape))}"${transform}`;
+    let attrs = `d="${escapeXml(shapeD(shape))}"${transform}${mask}`;
     if (fill) {
       attrs += ` fill="${escapeXml(fill.color)}" fill-rule="${fill.rule}"`;
       if (alpha !== 1) attrs += ` fill-opacity="${n(alpha)}"`;
@@ -164,7 +168,15 @@ export function renderToSVG(
     );
     const motion = motions?.of(shape);
     const effects = effectsOf(shape, style, n, motion?.box);
-    const element = moving(elementOf(shape, style), motion?.insideTheFilter);
+    const masks = motions?.masksOf(shape);
+    let content = masks?.markup ?? "";
+    if (!masks) content = elementOf(shape, style);
+    else {
+      const isLine = stroke && !text && !imageOf(shape);
+      if (fill || !isLine) content += elementOf(shape, { ...style, stroke: null }, masks.fill);
+      if (isLine) content += elementOf(shape, { ...style, fill: null }, masks.line);
+    }
+    const element = moving(content, motion?.insideTheFilter);
     // Around the shape, so that the transform of the shape does not turn or stretch its effects
     body += moving(
       effects ? `${effects}<g filter="url(#p2d-${shape.id})">${element}</g>` : element,

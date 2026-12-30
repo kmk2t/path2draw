@@ -4,7 +4,7 @@
  *
  * @remarks
  * The `motion` of a shape says how it moves (`drawing.update([{ id, motion }])` of `path2draw`):
- * it moves, turns, grows, fades or blinks, once or again and again. It is part of the shape, so it
+ * it moves, turns, grows, fades, blinks or is drawn as if by a pen, once or again and again. It is part of the shape, so it
  * is saved, undone and sent with it. `animate(drawing).play()` plays it, and nothing plays before.
  *
  * It is an entry of the same package as `path2draw`, so there is nothing more to install, and a

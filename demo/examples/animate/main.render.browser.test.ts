@@ -1,4 +1,4 @@
-import type { DrawingData, PathStyle, ShapeImage, ShapeMotion } from "path2draw";
+import type { DrawingData, PathStyle, ShapeImage, ShapeMotion, ShapeText } from "path2draw";
 import { animate, toAnimatedSVG } from "path2draw/animate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { drawScene, GOLDEN_RATIO_LIMIT, SIZE } from "../../testing/color-and-width-fixtures.ts";
@@ -27,6 +27,7 @@ interface Moving {
   style?: PathStyle;
   transform?: number[];
   image?: ShapeImage;
+  text?: ShapeText;
   motion: ShapeMotion;
 }
 
@@ -83,6 +84,42 @@ const scenes: Record<string, Moving> = {
     motion: { type: "fade", to: "out", ...times },
   },
   "a blink": { motion: { type: "blink", ...times, repeat: "loop" } },
+  "a pen line that is drawn": {
+    d: "M15 90C20 10 60 10 60 60S100 100 105 30M20 20L100 25M60 105H60.01",
+    style: { strokeStyle: "#333", lineWidth: 6, lineCap: "round", lineJoin: "round" },
+    transform: [1, 0, 0, 1, 0, 0],
+    motion: { type: "draw", ...times },
+  },
+  "a dashed line that crosses itself, drawn there and back": {
+    d: "M10 20L110 100L110 20L10 100",
+    style: { strokeStyle: "#1971c2", lineWidth: 5, lineDash: [12, 7], globalAlpha: 0.6 },
+    transform: [1, 0, 0, 1, 0, 0],
+    motion: { type: "draw", ...times, repeat: "alternate" },
+  },
+  "a turned box with a hole, a line and a shadow that is drawn": {
+    d: "M0 0H44V30H0ZM12 8V22H32V8Z",
+    style: { fillStyle: "#e4572e", strokeStyle: "#333", lineWidth: 5, ...SHADOW },
+    motion: { type: "draw", ...times },
+  },
+  "a circle and a blur that are drawn again and again": {
+    d: "M60 0A30 30 0 1 1 0 0A30 30 0 1 1 60 0Z",
+    style: { fillStyle: "#ffd43b", strokeStyle: "#1971c2", lineWidth: 6, blur: 2 },
+    transform: [1, 0, 0, 1, 30, 55],
+    motion: { type: "draw", ...times, repeat: "loop" },
+  },
+  "a text of two lines that is written": {
+    d: "M0 0H76V58H0Z",
+    text: { value: "Hello\ngj", size: 24, family: "sans-serif" },
+    style: { fillStyle: "#1864ab", ...SHADOW },
+    transform: [0.95, 0.2, -0.2, 0.95, 25, 20],
+    motion: { type: "draw", ...times },
+  },
+  "a picture that is drawn": {
+    d: "M0 0H60V40H0Z",
+    image: { src, width: 60, height: 40, sepia: 0.5 },
+    style: { ...SHADOW },
+    motion: { type: "draw", ...times },
+  },
   "a picture that turns": {
     d: "M0 0H60V40H0Z",
     image: { src, width: 60, height: 40, sepia: 0.5 },
@@ -108,7 +145,7 @@ const rasterOf = (canvas: HTMLCanvasElement) =>
 
 const svgPausedAt = (svg: string, seconds: number) =>
   svg.replace(
-    /(style="animation:\S+ \S+ ease-in-out )(\S+)s([^"]*)"/g,
+    /(style="animation:\S+ \S+ (?:ease-in-out|linear) )(\S+)s([^"]*)"/g,
     (_, start: string, delay: string, rest: string) =>
       `${start}${Number(delay) - seconds}s${rest} paused"`,
   );
@@ -151,6 +188,7 @@ function groupScene(
 const LEFT = "M20 40H60V75H20Z";
 const RIGHT = "M45 55H95V85H45Z";
 const [RED, BLUE, GREEN] = ["#e4572e", "#1971c2", "#2f9e44"] as const;
+const PEN = { fillStyle: undefined, strokeStyle: RED, lineWidth: 7 };
 const turn = { type: "rotate", turns: 0.4, ...times } as const;
 const grow = { type: "scale", scale: 1.5, ...times } as const;
 const slide = { type: "move", x: 18, y: -22, ...times } as const;
@@ -212,6 +250,26 @@ const groupScenes: Record<string, DrawingData> = {
       part("b", RIGHT, BLUE, "g", { style: SHADOW }),
     ],
     { g: turn },
+  ),
+  "a group drawn stroke by stroke, with a shape in it that turns": groupScene(
+    [
+      part("a", "M20 30H100", RED, "g", { style: PEN }),
+      part("b", "M60 15V105", RED, "g", { style: { ...PEN, ...SHADOW } }),
+      part("c", RIGHT, BLUE, "g/h", { motion: turn }),
+      part("d", LEFT, GREEN, "g/h", { motion: { type: "draw", ...times } }),
+    ],
+    { g: { type: "draw", ...times }, h: slide },
+  ),
+  "a group with a line, a fill and a text that are drawn together": groupScene(
+    [
+      part("a", "M20 30H100", RED, "g", { style: PEN }),
+      part("b", RIGHT, BLUE, "g"),
+      part("c", "M0 0H40V24H0Z", GREEN, "g", {
+        text: { value: "abc", size: 20, family: "sans-serif" },
+        transform: [1, 0, 0, 1, 10, 85],
+      }),
+    ],
+    { g: { type: "draw", order: "together", ...times } },
   ),
   "a group with one shape left": groupScene([part("a", LEFT, RED, "g", { motion: slide })], {
     g: turn,

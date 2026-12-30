@@ -6,6 +6,18 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: shapes and texts that are drawn as if by a pen
+
+- `motion: { type: "draw", duration: 2 }` is a new kind of motion of `path2draw/animate`, on the canvas and in the SVG of `toAnimatedSVG`. A line grows from its start to its end, and then its fill comes into sight from left to right. A text comes into sight from left to right, line by line, and so does an image.
+- A group with this motion is drawn one shape after the other, from the bottom to the top, all in one `duration`: put the strokes of a letter in a group, and it is written stroke by stroke. `order: "together"` draws all of them at the same time instead.
+- `path2draw/ui`: **Kind** of **Motion** has the choice **Draw** (`Labels.motionDraw`), and for a group **Order**: **One by one** or **Together** (`drawOrder`, `drawInSequence`, `drawTogether`).
+
+### Drawings can contain more
+
+- The `type` of a `motion` and of the `groupMotions` can be `"draw"`, with an optional `order`. A version before this one refuses such a drawing with a `ValidationError`, so update the pages and servers that share drawings together.
+- `drawing.toSVG` does not change with it. In the SVG of `toAnimatedSVG`, a shape that is drawn has the attribute `mask` and a `<mask>` before it, and the `<style>` has `@keyframes` with the name `p2d-draw-`, a number and the id of the shape.
+- [Receiving drawings in your own code](docs/receiving-drawings.md) has the new kind and the elements.
+
 ## [0.0.32] - 2026-12-29
 
 ### Changed: nothing in the package

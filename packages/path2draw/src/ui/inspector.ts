@@ -794,6 +794,7 @@ const NEW_MOTIONS: { readonly [T in MotionType]: Extract<ShapeMotion, { readonly
   scale: { type: "scale", scale: 1.5, duration: 1 },
   fade: { type: "fade", to: "in", duration: 1 },
   blink: { type: "blink", duration: 1 },
+  draw: { type: "draw", duration: 2 },
 };
 
 function motionSection(env: Env, playback: Playback): Section {
@@ -819,6 +820,7 @@ function motionSection(env: Env, playback: Playback): Section {
     ["scale", labels.motionScale],
     ["fade", labels.motionFade],
     ["blink", labels.motionBlink],
+    ["draw", labels.motionDraw],
   ] as const) {
     kind.append(new Option(name, value));
   }
@@ -864,6 +866,15 @@ function motionSection(env: Env, playback: Playback): Section {
     ],
     (to) => change({ to }),
   );
+  const order = segments<NonNullable<Extract<ShapeMotion, { readonly type: "draw" }>["order"]>>(
+    `${id}-motion-order`,
+    labels.drawOrder,
+    [
+      ["sequence", labels.drawInSequence],
+      ["together", labels.drawTogether],
+    ],
+    (value) => change({ order: value }),
+  );
   const repeats = segments<NonNullable<ShapeMotion["repeat"]>>(
     `${id}-motion-repeat`,
     labels.motionRepeat,
@@ -896,6 +907,7 @@ function motionSection(env: Env, playback: Playback): Section {
   const moving = rowOf("p2d-inspector-group", [
     amountsPair,
     fade.element,
+    order.element,
     pairOf(times),
     repeats.element,
     rowOf("p2d-inspector-actions", [preview, remove]),
@@ -905,6 +917,7 @@ function motionSection(env: Env, playback: Playback): Section {
   body.append(row(labelFor(labels.motionKind, kind.id), kind), moving);
   element.append(el("summary", "", labels.motion), body);
 
+  const isGroup = (target: string) => !drawing.shapes.some((shape) => shape.id === target);
   const fill = () => {
     const target = motionTargetOf(drawing);
     const motion = target?.motion;
@@ -920,6 +933,8 @@ function motionSection(env: Env, playback: Playback): Section {
     amountsPair.hidden = amounts.every(({ cell }) => cell.hidden);
     fade.element.hidden = motion.type !== "fade";
     if (motion.type === "fade") fade.show(motion.to);
+    order.element.hidden = motion.type !== "draw" || !isGroup(target.id);
+    if (motion.type === "draw") order.show(motion.order ?? "sequence");
     repeats.show(motion.repeat ?? "once");
     preview.disabled = !playback.moves(target.id);
   };
