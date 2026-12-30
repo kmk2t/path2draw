@@ -7,5 +7,6 @@
     "unlisted",
     "binaries",
     "unresolved"
-  ]
+  ],
+  "ignoreBinaries": ["wasm-opt"]
 }

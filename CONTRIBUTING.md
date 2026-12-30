@@ -87,6 +87,15 @@ Some parts of the docs are made from the code, between `<!-- generated:<name> --
 
 Saved drawings (`drawing.toJSON()`) must stay readable in every later version. `packages/path2draw/testing/fixtures/drawing-schema-1.json` is a drawing saved with format number 1, and `drawing-0.0.12.json` beside it one saved by version 0.0.12; the tests load them. Do not edit those files to make a test pass. If you change the format, raise the number in `packages/path2draw/src/core/data.ts`, keep reading the older numbers, and add a sample for the new one.
 
+### The geometry in Rust
+
+The calculations of `src/core/` (path data, bounding boxes, transforms, the curves of the pen, the cuts of the part eraser) are in `packages/path2draw/rust/`. `src/core/wasm/bytes.ts` is the module that they compile to, and it is committed, so the build and the tests need no Rust. After a change in `rust/`, run in `packages/path2draw`:
+
+- `bun run wasm` writes `bytes.ts` again. It needs Rust with the target `wasm32-unknown-unknown` and `wasm-opt` of binaryen; `bun run wasm:check` fails when the file is not what `rust/` gives. CI runs neither.
+- `bun run test:rust` runs the Rust without JavaScript on the cases in `rust/cases/`, which hold what the JavaScript before the move to Rust gave.
+
+`node demo/scripts/bench-core.mjs --before <a checkout of main>` compares the speed of two built checkouts with thousands of shapes, and fails when their results differ.
+
 ### Mutation tests
 
 A mutation test changes the code in one small place (`a - b` to `a + b`, a condition to `false`), runs the unit tests that reach that place, and expects one of them to fail. A change that no test notices has **survived**: the code runs in a test, and nothing checks what it does there. [`@mizchi/mutator`](https://github.com/mizchi/mutator) does this for `packages/path2draw/src/`. It is a tool to run by hand; CI does not run it, and no score is required.

@@ -1,7 +1,8 @@
 import { arcToCubics, split } from "../core/bezier.ts";
-import { type Bounds, commandsBounds } from "../core/bounds.ts";
+import type { Bounds } from "../core/bounds.ts";
 import { formatNumber } from "../core/commands.ts";
 import { strokeReach } from "../core/drawn-bounds.ts";
+import { curveBounds } from "../core/geometry.ts";
 import { groupsOf, type Path, pathsOf } from "../core/groups.ts";
 import { imageOf } from "../core/image.ts";
 import { IDENTITY } from "../core/matrix.ts";
@@ -153,7 +154,7 @@ function marksOf(shape: Shape): readonly Mark[] {
         marks.push({ line, work: Math.max(line.length, stroke.width) * scale });
       }
     }
-    const box = commandsBounds(parsePathData(shape.d).commands);
+    const box = curveBounds(shape);
     if (box && shape.text) {
       const WORK_OF_LETTERS = 3;
       for (const band of bandsOfText(shape.text, box)) {
@@ -263,7 +264,7 @@ export function masksOf(shape: Shape, { marks }: Drawn, animationOf: (frames: st
       contents.fill += ink(d, `stroke-width="${n(height)}"`, width, swept, mark);
     }
   }
-  const box = (shape.type === "path" && commandsBounds(parsePathData(shape.d).commands)) || {
+  const box = (shape.type === "path" && curveBounds(shape)) || {
     x: 0,
     y: 0,
     width: 0,
