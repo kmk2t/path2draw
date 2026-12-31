@@ -1,4 +1,5 @@
 import { compareZ } from "./fractional.ts";
+import { passPathBox } from "./path-box.ts";
 import { type Issue, type Result, unwrap, ValidationError } from "./result.ts";
 import type { Patch, Scene, Shape, ShapeId } from "./types.ts";
 import { validatePatch, validateShape } from "./validate.ts";
@@ -75,7 +76,9 @@ function changeOf(
   const p = checked.value;
 
   if (p.op === "put") {
-    return { ok: true, value: { id: p.shape.id, after: p.shape } };
+    const { id } = p.shape;
+    passPathBox(Object.hasOwn(scene.shapes, id) ? scene.shapes[id] : undefined, p.shape);
+    return { ok: true, value: { id, after: p.shape } };
   }
   const old = Object.hasOwn(scene.shapes, p.id) ? scene.shapes[p.id] : undefined;
   if (!old) return { ok: true, value: null };
@@ -95,6 +98,7 @@ function changeOf(
       ok: false,
       issues: shape.issues.map((i) => ({ ...i, path: `shapes.${p.id}.${i.path}` })),
     };
+  passPathBox(old, shape.value);
   return { ok: true, value: { id: p.id, after: shape.value } };
 }
 

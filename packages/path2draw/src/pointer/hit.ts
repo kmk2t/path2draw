@@ -3,7 +3,7 @@ import { strokeReach } from "../core/drawn-bounds.ts";
 import { imageOf } from "../core/image.ts";
 import { IDENTITY, invert, scaleOf } from "../core/matrix.ts";
 import { sortedShapes } from "../core/patch.ts";
-import { readPath } from "../core/read-path.ts";
+import { pathBox } from "../core/path-box.ts";
 import { type ResolvedStyle, resolveStyle } from "../core/style.ts";
 import type { Matrix, Scene, Shape } from "../core/types.ts";
 
@@ -48,7 +48,7 @@ export function localBox(shape: Shape): LocalBox | null {
     }
     return { minX, minY, maxX, maxY };
   }
-  const b = readPath(shape.d).box;
+  const b = pathBox(shape);
   if (!b) return null;
   return { minX: b.x, minY: b.y, maxX: b.x + b.width, maxY: b.y + b.height };
 }
