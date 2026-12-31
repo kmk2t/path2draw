@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.37] - 2026-12-31
+
 ### Added: an SVG for a light or a dark page, without a background, or that starts again
 
 - `drawing.toSVG` and `toAnimatedSVG` take `theme`: `"light"`, `"dark"`, or `"auto"` for an SVG that follows `prefers-color-scheme`. Black, white and the grays change places, and another color changes only when it could hardly be seen. Left out, the colors are as drawn.
