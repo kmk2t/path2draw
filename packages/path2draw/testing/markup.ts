@@ -18,15 +18,15 @@ export const ATTACKS = [
  * markup changes them. Throws where the SVG is not well-formed, which a browser may read in its own way.
  */
 export function outlineOf(svg: string): string {
-  const TOKEN =
-    /<(\/?)([a-zA-Z]+)((?: [\w:-]+="[^"<]*")*)(\/?)>|(?:[^<>&]|&(?:#\d+|amp|lt|gt|quot);)+/y;
   const open: string[] = [];
   const lines: string[] = [];
-  while (TOKEN.lastIndex < svg.length) {
-    const at = TOKEN.lastIndex;
-    const [, close, name, attributes = "", empty] = TOKEN.exec(svg) ?? [];
-    if (!TOKEN.lastIndex) throw new Error(`not well-formed: ${svg.slice(at, at + 80)}`);
-    if (!name) continue;
+  const [before, ...parts] = svg.split("<");
+  if (before || /&(?!(?:#\d+|amp|lt|gt|quot);)/.test(svg)) throw new Error("not well-formed");
+  for (const part of parts) {
+    const [tag = "", text, ...more] = part.split(">");
+    const [, close, name, attributes = "", empty] =
+      /^(\/?)([a-zA-Z]+)((?: [\w:-]+="[^"]*")*)(\/?)$/.exec(tag) ?? [];
+    if (!name || text === undefined || more.length) throw new Error(`not well-formed: <${part}`);
     if (close) {
       if (open.pop() !== name) throw new Error(`</${name}> closes another element`);
       continue;
