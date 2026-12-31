@@ -100,6 +100,9 @@ export function siteMenu({ toSite, current, docs }: SiteMenuOptions): string {
 /** What the demo adds to its bar: the button of the colors, which main.ts fills in and shows */
 export const DEMO_EXTRA = '<button type="button" class="theme" hidden></button>';
 
+/** Lets the text follow the size of text that a phone is set to (Chrome 146 and later) */
+export const TEXT_SCALE = '<meta name="text-scale" content="scale" />';
+
 const EXAMPLE_PAGE = /\/examples\/(?:([^/]+)\/)?index\.html$/;
 const DEMO_PAGE = /\/demo\/index\.html$/;
 
@@ -124,7 +127,10 @@ export function withSiteBar(
   const toSite = page[1] === undefined ? "../" : "../../";
   const menu = siteMenu({ toSite, current: page[1] ?? "examples", docs: docsMenu(toSite) });
   return html
-    .replace("</head>", `  <link rel="stylesheet" href="${toSite}site-bar.css" />\n  </head>`)
+    .replace(
+      "</head>",
+      `  ${TEXT_SCALE}\n    <link rel="stylesheet" href="${toSite}site-bar.css" />\n  </head>`,
+    )
     .replace(
       "<body>",
       `<body>\n    ${siteBar({ toSite, current: "examples", banner: false })}\n    ${menu}`,

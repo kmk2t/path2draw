@@ -17,6 +17,14 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/ui`: **Save as SVG** opens a panel with a preview and the choices **Motion**, **Colors** and **Background**, and its **Save** button saves the file. As the panel comes, the file is the same as before. This is one press more than before, also with `export: ["svg"]`.
 - `Labels` has the words of the panel: `svgSettings`, `svgMotionNone`, `svgMotionAsSet`, `svgMotionAgain`, `svgTheme`, `svgThemeLight`, `svgThemeDark`, `svgThemeAuto`, `svgBackground`, `svgBackgroundOn` and `svgBackgroundOff`.
 
+### Changed: the list of shapes opens faster with many shapes
+
+- `path2draw/ui`: only the rows of **Layers** that are in sight are laid out, in a browser with `content-visibility`.
+
+### Fixed: the keys work after the last Undo or Redo
+
+- `path2draw/ui`: when **Undo** or **Redo** has the focus and there is nothing more to undo or redo, the focus goes to the app. It was lost before, and the keys of the app (Redo among them) did nothing until the app was pressed again.
+
 ## [0.0.36] - 2026-12-31
 
 ### Changed: many shapes are moved and selected faster

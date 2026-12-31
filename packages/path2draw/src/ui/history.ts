@@ -1,7 +1,6 @@
 import { frozenShapes } from "../pointer/internals.ts";
 import { type ButtonSpec, mountButtons, shortcutHint } from "./buttons.ts";
 import { type Editor, stepHistory } from "./editor.ts";
-import { activeElementOf } from "./popup.ts";
 import { createSvgIcon } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 
@@ -44,13 +43,11 @@ function clearCommand(
     name: labels.clear,
     icon: svg(NEW_PAGE),
     disabled: () => drawing.shapes.length === 0 || someoneEditsAShape(),
-    async click(button) {
+    async click() {
       if (confirmClear && !(await confirmClear())) return;
       if (destroyed || editor.disabled || someoneEditsAShape()) return;
-      const hadFocus = activeElementOf(button) === button;
       drawing.cancel();
       drawing.remove(drawing.shapes.map((shape) => shape.id));
-      if (hadFocus) keepTheKeysOfTheApp(button);
       onClear?.();
     },
     destroy() {
@@ -75,6 +72,7 @@ export function mountHistory(
   const part = mountButtons(container, editor, {
     kind: "history",
     legend: labels.history,
+    focusedButtonTurnsOff: keepTheKeysOfTheApp,
     buttons: [
       ...(undo
         ? [

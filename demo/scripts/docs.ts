@@ -10,7 +10,7 @@ import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import { Marked, Renderer, type Token, type Tokens } from "marked";
 import type { Plugin } from "vite";
-import { siteBar, siteMenu } from "./site-bar.ts";
+import { siteBar, siteMenu, TEXT_SCALE } from "./site-bar.ts";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
 const DOCS = "packages/path2draw/docs";
@@ -211,6 +211,7 @@ function layout(doc: Doc, page: string, groups: Group[], sources: ReadonlySet<st
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    ${TEXT_SCALE}
     <meta name="color-scheme" content="light dark" />
     <title>${escapeHtml(doc.title)} · path2draw docs</title>
     <meta name="description" content="${escapeHtml(doc.title)}: the documentation of path2draw." />

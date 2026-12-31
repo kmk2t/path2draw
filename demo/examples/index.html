@@ -150,6 +150,20 @@
       .shown:empty {
         display: none;
       }
+      /* High contrast takes the backgrounds and the shadows away */
+      @media (forced-colors: active) {
+        .card,
+        .chips button,
+        .filter input {
+          border: 1px solid ButtonBorder;
+        }
+        .chips button[aria-pressed="true"] {
+          border-color: Highlight;
+          background: Highlight;
+          color: HighlightText;
+          forced-color-adjust: none;
+        }
+      }
       .more {
         margin: 20px 0 0;
         color: var(--muted);

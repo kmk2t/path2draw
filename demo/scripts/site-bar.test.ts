@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { docsMenu, renderDocs } from "./docs.ts";
-import { DEMO_EXTRA, exampleLinks, siteBar, withSiteBar } from "./site-bar.ts";
+import { DEMO_EXTRA, exampleLinks, siteBar, TEXT_SCALE, withSiteBar } from "./site-bar.ts";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const linksOf = (bar: string) =>
@@ -65,6 +65,14 @@ describe("the bar of the site", () => {
     expect(siteBar({ toSite: "../", current: "examples", banner: false })).toContain(button);
     expect(String(renderDocs().get("docs/index.html"))).toContain(button);
   });
+});
+
+it("lets the text follow the text size of the phone, on every page of the site", () => {
+  expect(read("../index.html")).toContain(TEXT_SCALE);
+  expect(
+    withSiteBar(read("../examples/app/index.html"), "/demo/examples/app/index.html", docsMenu),
+  ).toContain(TEXT_SCALE);
+  expect(String(renderDocs().get("docs/index.html"))).toContain(TEXT_SCALE);
 });
 
 describe("the menu of the site", () => {
