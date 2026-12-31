@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeCanvas } from "../../testing/canvas.ts";
+import { fakeStore } from "../../testing/fake-store.ts";
+import { ATTACKS, outlineOf } from "../../testing/markup.ts";
 // colocation-ignore: a drawing to export
-import { draw } from "../pointer/attach.ts";
+import { attachDrawingToStore, draw } from "../pointer/attach.ts";
 import { toAnimatedSVG } from "./animated-svg.ts";
 // colocation-ignore: the SVG has to move as the canvas does, which is drawn from these poses
 import { easeInOut, movingOf, poseAt } from "./motion.ts";
@@ -308,5 +310,62 @@ describe("toAnimatedSVG", () => {
 
   it("throws a TypeError for a value that is not a drawing", () => {
     expect(() => toAnimatedSVG({} as Drawing)).toThrow(TypeError);
+  });
+});
+
+describe("toAnimatedSVG of values that no check has stopped", () => {
+  const STYLE = { ...BOX.style, strokeStyle: "#00f", shadowColor: "#0f0", shadowOffsetX: 3 };
+  // A store of its own, because a drawing refuses these values
+  const svgOf = (motion: object, shape: object = {}, loop = false) => {
+    const whole = { type: "path", z: "V", ...BOX, style: STYLE, motion, ...shape };
+    const store = fakeStore();
+    const drawing = attachDrawingToStore(fakeCanvas(), store as never);
+    store.apply({ op: "put", shape: whole as never });
+    const svg = toAnimatedSVG(drawing, { loop });
+    drawing.destroy();
+    return svg;
+  };
+  const rulesOf = (svg: string) =>
+    (/<style>(.*?)<\/style>/.exec(svg)?.[1] ?? "").replace(/@keyframes [\w-]+\{/g, "@keyframes {");
+  const motions = [
+    { type: "move", x: 9, y: 9, duration: 1 },
+    { type: "fade", to: "in", duration: 1 },
+    { type: "draw", duration: 1 },
+  ];
+
+  it.each(motions)("adds no markup and no rule from an id: $type", (motion) => {
+    for (const loop of [false, true]) {
+      const harmless = svgOf(motion, {}, loop);
+      for (const id of ATTACKS) {
+        const svg = svgOf(motion, { id }, loop);
+        expect(outlineOf(svg), id).toBe(outlineOf(harmless));
+        expect(rulesOf(svg), id).toBe(rulesOf(harmless));
+        const names = [...svg.matchAll(/@keyframes ([\w-]+)\{/g)].map(([, name]) => name);
+        const used = [...svg.matchAll(/style="animation:([\w-]+) [\w. -]+"/g)].map(
+          ([, name]) => name,
+        );
+        expect(used.sort(), id).toEqual(names.sort());
+        const ids = [...svg.matchAll(/ id="([^"]*)"/g)].map(([, name]) => `url(#${name})`);
+        const links = [...svg.matchAll(/="(url[^"]*)"/g)].map(([, link]) => link);
+        expect(links.sort(), id).toEqual(ids.sort());
+      }
+    }
+  });
+
+  it.each(["lineCap", "lineJoin"])("adds no markup from the %s of what the pen draws", (key) => {
+    const svgWith = (value: string) =>
+      svgOf({ type: "draw", duration: 1 }, { style: { ...STYLE, [key]: value } });
+    for (const attack of ATTACKS) {
+      expect(outlineOf(svgWith(attack)), attack).toBe(outlineOf(svgWith("round")));
+    }
+  });
+
+  it("adds no markup from the id of a group", () => {
+    const motion = { type: "move", x: 9, y: 9, duration: 1 };
+    const svgWith = (id: string) => svgOf(motion, { groups: [id], groupMotions: { [id]: motion } });
+    for (const attack of ATTACKS) {
+      const id = attack.replaceAll("/", "|");
+      expect(outlineOf(svgWith(id)), id).toBe(outlineOf(svgWith("g")));
+    }
   });
 });

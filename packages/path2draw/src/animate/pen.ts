@@ -7,6 +7,7 @@ import { imageOf } from "../core/image.ts";
 import { IDENTITY } from "../core/matrix.ts";
 import { parsePathData } from "../core/parse.ts";
 import { sortedShapes } from "../core/patch.ts";
+import { escapeXml, nameOf } from "../core/render-svg.ts";
 import { resolveStyle } from "../core/style.ts";
 import { lineHeightOf, textLines } from "../core/text.ts";
 import type { Scene, Shape, ShapeMotion, ShapeText } from "../core/types.ts";
@@ -255,7 +256,7 @@ export function masksOf(shape: Shape, { marks }: Drawn, animationOf: (frames: st
       const again = line.closed ? Math.min(1, width / line.length) : 0;
       const d =
         pathDataOf(line.segments) + (again ? startOf(line, again).map(onlyTheWay).join("") : "");
-      const attributes = `stroke-width="${n(width)}" stroke-linecap="${stroke.cap}" stroke-linejoin="${stroke.join}" stroke-miterlimit="${n(stroke.miterLimit)}"`;
+      const attributes = `stroke-width="${n(width)}" stroke-linecap="${escapeXml(stroke.cap)}" stroke-linejoin="${escapeXml(stroke.join)}" stroke-miterlimit="${n(stroke.miterLimit)}"`;
       contents.line += ink(d, attributes, line.length * (1 + again), line.length, mark);
     } else {
       const { x, y, width, height, swept } = mark.band;
@@ -274,10 +275,10 @@ export function masksOf(shape: Shape, { marks }: Drawn, animationOf: (frames: st
   const area = `x="${n(box.x - room)}" y="${n(box.y - room)}" width="${n(box.width + 2 * room)}" height="${n(box.height + 2 * room)}"`;
   const mask = (of: "line" | "fill") =>
     contents[of] &&
-    `<mask id="p2d-${of}-${shape.id}" maskUnits="userSpaceOnUse" ${area}><g fill="none" stroke="#fff">${contents[of]}</g></mask>`;
+    `<mask id="p2d-${of}-${nameOf(shape.id)}" maskUnits="userSpaceOnUse" ${area}><g fill="none" stroke="#fff">${contents[of]}</g></mask>`;
   return {
     markup: mask("fill") + mask("line"),
-    fill: ` mask="url(#p2d-fill-${shape.id})"`,
-    line: ` mask="url(#p2d-line-${shape.id})"`,
+    fill: ` mask="url(#p2d-fill-${nameOf(shape.id)})"`,
+    line: ` mask="url(#p2d-line-${nameOf(shape.id)})"`,
   };
 }
