@@ -7,6 +7,7 @@
     "demo": "bun run build:lib && vite",
     "demo:build": "bun run build:lib && node scripts/build.mjs",
     "demo:shots": "bun run build:lib && node scripts/shots.mjs",
+    "demo:logo": "bun run build:lib && node scripts/logo.mjs",
     "shots": "bun run build:lib && node scripts/shots.mjs && node scripts/examples-check.mjs --previews",
     "examples:check": "bun run build:lib && node scripts/examples-check.mjs",
     "examples:shots": "bun run build:lib && node scripts/examples-check.mjs --shots",
