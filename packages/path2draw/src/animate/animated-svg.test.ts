@@ -26,48 +26,51 @@ function drawingWith(motion?: Motion, rest: object = {}, options: object = {}): 
   return drawing;
 }
 
+const attributesOf = (tag: string): Record<string, string> =>
+  Object.fromEntries(
+    [...tag.matchAll(/ (\w+)="([^"]*)"/g)].map(([, name, value]) => [name, value]),
+  );
+
+/** The numbers that an `<animate>` or `<animateTransform>` gives, `undefined` before it begins. */
+function valueAt(tag: string, seconds: number): number[] | undefined {
+  const { values = "", keyTimes = "", keySplines, begin = "0s", ...rest } = attributesOf(tag);
+  const rounds = (seconds - Number.parseFloat(begin)) / Number.parseFloat(rest.dur ?? "");
+  if (rounds < 0) return undefined;
+  expect(rest.repeatCount === "indefinite" || rest.fill === "freeze").toBe(true);
+  const progress = rest.repeatCount ? rounds % 1 : Math.min(rounds, 1);
+  const stops = values.split(";").map((value) => value.split(" ").map(Number));
+  const times = keyTimes.split(";").map(Number);
+  expect(times).toHaveLength(stops.length);
+  expect(keySplines?.split(";")).toEqual(Array(stops.length - 1).fill("0.42 0 0.58 1"));
+  const found = times.findIndex((time) => time > progress);
+  const next = found < 0 ? times.length - 1 : found;
+  const [from, to] = [times[next - 1] as number, times[next] as number];
+  const share = easeInOut((progress - from) / (to - from));
+  return stops[next - 1]?.map((start, i) => start + ((stops[next]?.[i] as number) - start) * share);
+}
+
 function shownByTheSVG(svg: string, seconds: number, point: readonly [number, number]) {
-  const [, name = "", duration, delay, repeat = ""] =
-    /style="animation:(\S+) (\S+)s ease-in-out (\S+)s(.*?) both"/.exec(svg) ?? [];
-  const frames = svg.split(`@keyframes ${name}{`)[1]?.split("}}")[0] ?? "";
-  const steps = [...`${frames}}`.matchAll(/([\w%,]+)\{(\w+):([^}]*)\}/g)];
-  const rounds = Math.max(0, seconds - Number(delay)) / Number(duration);
-  let progress = Math.min(rounds, 1);
-  if (repeat.includes("infinite")) progress = rounds % 1;
-  if (repeat.includes("alternate") && Math.floor(rounds) % 2) progress = 1 - progress;
-
-  const valueAt = (position: string) =>
-    steps.find(([, at = ""]) => at.split(",").includes(position))?.[3] ?? "";
-  const between = (from: string, to: string, share: number): string => {
-    const ends = [...to.matchAll(/-?[\d.]+/g)].map(Number);
-    let i = 0;
-    return from.replace(/-?[\d.]+/g, (start) => {
-      const end = ends[i++] as number;
-      return (Number(start) + (end - Number(start)) * share).toFixed(9);
-    });
-  };
-  const share = easeInOut;
-  const half = valueAt("50%");
-  let value: string;
-  if (!half) value = between(valueAt("from"), valueAt("to"), share(progress));
-  else if (progress < 0.5) value = between(valueAt("0%"), half, share(2 * progress));
-  else value = between(half, valueAt("100%"), share(2 * progress - 1));
-
-  if (steps[0]?.[2] === "opacity") return { point: [...point], opacity: Number(value) };
+  const [set] = svg.match(/<set [^>]*>/) ?? [];
+  let opacity = set ? Number(attributesOf(set).to) : 1;
   let [x, y] = point;
-  for (const [, change, first = "", second] of [
-    ...value.matchAll(/(\w+)\((-?[\d.]+)\w*(?:,(-?[\d.]+)px)?\)/g),
-  ].reverse()) {
-    const by = Number(first);
-    if (change === "translate") [x, y] = [x + by, y + Number(second)];
-    else if (change === "scale") [x, y] = [x * by, y * by];
+  const tags = svg.match(/<animate[^>]*>/g) ?? [];
+  // The last transform is the innermost
+  for (const tag of tags.reverse()) {
+    const value = valueAt(tag, seconds);
+    if (!value) continue;
+    const [first = 0, second = 0, third = 0] = value;
+    const { type } = attributesOf(tag);
+    if (!type) opacity = first;
+    else if (type === "translate") [x, y] = [x + first, y + second];
+    else if (type === "scale") [x, y] = [x * first, y * first];
     else {
-      const angle = by * 2 * Math.PI;
+      const angle = (first * Math.PI) / 180;
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-      [x, y] = [x * cos - y * sin, x * sin + y * cos];
+      const [fromX, fromY] = [x - second, y - third];
+      [x, y] = [second + fromX * cos - fromY * sin, third + fromX * sin + fromY * cos];
     }
   }
-  return { point: [x, y], opacity: 1 };
+  return { point: [x, y], opacity };
 }
 
 describe("toAnimatedSVG", () => {
@@ -83,7 +86,7 @@ describe("toAnimatedSVG", () => {
     (["once", "loop", "alternate"] as const).map((repeat) => ({ ...kind, repeat })),
   );
 
-  it.each(cases)("writes @keyframes that match the canvas: $type $to $repeat", (kind) => {
+  it.each(cases)("writes animations that match the canvas: $type $to $repeat", (kind) => {
     const motion: Motion = { ...kind, duration: 0.8, delay: 0.3 };
     const drawing = drawingWith(motion);
     const svg = toAnimatedSVG(drawing);
@@ -124,30 +127,36 @@ describe("toAnimatedSVG", () => {
     drawing.update([{ id: "still", d: "M0 0H9V9Z", style: { fillStyle: "#00f" } }]);
     const svg = toAnimatedSVG(drawing);
     expect(svg.match(/<g /g)).toHaveLength(1);
-    expect(svg.replace(/<style>.*<\/style>/, "").replace(/<g style="[^"]*">(.*?)<\/g>/, "$1")).toBe(
-      drawing.toSVG(),
-    );
+    const still = svg
+      .replace(/<style>.*<\/style>/, "")
+      .replace(/<g class="p2d-moving"><animate [^>]*\/>(.*?)<\/g>/, "$1");
+    expect(still).toBe(drawing.toSVG());
     drawing.destroy();
   });
 
   it("stands still for a person who asked for less motion", () => {
     const svg = toAnimatedSVG(drawingWith({ type: "blink", duration: 1 }));
     expect(svg).toMatch(
-      /<style>@media \(prefers-reduced-motion:no-preference\)\{@keyframes .*\}<\/style>/,
+      /<style>@media \(prefers-reduced-motion:reduce\)\{\.p2d-moving\{transform:scale\(1\)!important;opacity:1!important;stroke-dashoffset:0!important\}\}<\/style>/,
     );
+    expect(svg).toMatch(/<g class="p2d-moving"><animate /);
   });
 
   it("moves a shape inside its shadow, which does not turn, and makes room for all of it", () => {
     const style = { fillStyle: "#f00", shadowColor: "#000", shadowOffsetX: 5 };
     const svg = toAnimatedSVG(drawingWith({ type: "move", x: 300, y: 0, duration: 1 }, { style }));
     expect(svg).toMatch(/<filter id="p2d-a"[^>]* x="100" y="50" width="345" height="20"/);
-    expect(svg).toMatch(/<g filter="url\(#p2d-a\)"><g style="animation:[^"]*"><path [^>]*\/><\/g>/);
+    expect(svg).toMatch(
+      /<g filter="url\(#p2d-a\)"><g class="p2d-moving"><animateTransform [^>]*\/><path [^>]*\/><\/g>/,
+    );
   });
 
   it("fades a shape together with its shadow", () => {
     const style = { fillStyle: "#f00", shadowColor: "#000", shadowOffsetX: 5 };
     const svg = toAnimatedSVG(drawingWith({ type: "fade", to: "in", duration: 1 }, { style }));
-    expect(svg).toMatch(/<g style="animation:[^"]*"><filter .*<g filter="url\(#p2d-a\)"><path /);
+    expect(svg).toMatch(
+      /<g class="p2d-moving"><animate [^>]*\/><filter .*<g filter="url\(#p2d-a\)"><path /,
+    );
   });
 
   it("keeps the size of the sheet, and on an infinite canvas shows the whole way", () => {
@@ -164,7 +173,7 @@ describe("toAnimatedSVG", () => {
   });
 
   describe("of a group that moves", () => {
-    const spin: Motion = { type: "rotate", turns: 1, duration: 1 };
+    const spin = { type: "rotate", turns: 1, duration: 1 } as const;
     const fade: Motion = { type: "fade", to: "in", duration: 1 };
     const SHADOW = { fillStyle: "#f00", shadowColor: "#000", shadowOffsetX: 5 };
 
@@ -181,7 +190,9 @@ describe("toAnimatedSVG", () => {
     const outline = (svg: string) =>
       svg
         .replace(/<style>.*<\/style>|<filter .*?<\/filter>/g, "")
-        .replace(/ style="animation:(\S+)[^"]*"/g, " $1")
+        .replace(/ class="p2d-moving"><animate(?:Transform)? ([^>]*)\/>/g, (_, all: string) => {
+          return ` ${attributesOf(` ${all}`).dur}>`;
+        })
         .replace(/ filter="[^"]*"/g, " filter")
         .replace(/<path [^>]*>/g, "*")
         .replace(/^<svg[^>]*>|<\/svg>$/g, "");
@@ -189,45 +200,40 @@ describe("toAnimatedSVG", () => {
     it("animates the <g> of the group, also when it has one shape", () => {
       const g = { groups: ["g"] };
       const drawing = groupsWith({ g: spin }, { a: g, b: g });
-      expect(outline(toAnimatedSVG(drawing))).toBe("<g p2d-group-motion-1>**</g>");
+      expect(outline(toAnimatedSVG(drawing))).toBe("<g 1s>**</g>");
       drawing.remove(["b"]);
-      expect(outline(toAnimatedSVG(drawing))).toBe("<g p2d-group-motion-1>*</g>");
+      expect(outline(toAnimatedSVG(drawing))).toBe("<g 1s>*</g>");
     });
 
-    it("has one @keyframes for every <g> of a group that another shape lies between", () => {
+    it("animates every <g> of a group that another shape lies between", () => {
       const g = { groups: ["g"] };
       const svg = toAnimatedSVG(groupsWith({ g: fade }, { a: g, between: {}, b: g, c: g }));
-      expect(outline(svg)).toBe("<g p2d-group-motion-1>*</g>*<g p2d-group-motion-1>**</g>");
-      expect(svg.match(/@keyframes/g)).toHaveLength(1);
+      expect(outline(svg)).toBe("<g 1s>*</g>*<g 1s>**</g>");
     });
 
     it("turns the shapes one by one inside their filters when one has a shadow", () => {
       const g = { groups: ["g"] };
       const drawing = groupsWith({ g: spin }, { a: { ...g, style: SHADOW }, b: g });
-      expect(outline(toAnimatedSVG(drawing))).toBe(
-        "<g><g filter><g p2d-group-motion-1>*</g></g><g p2d-group-motion-1>*</g></g>",
-      );
+      expect(outline(toAnimatedSVG(drawing))).toBe("<g><g filter><g 1s>*</g></g><g 1s>*</g></g>");
     });
 
     it("keeps the order of the motions when the shadow is only in the outer group", () => {
       const inner = { groups: ["g", "h"] };
       const drawing = groupsWith(
-        { g: spin, h: spin, b: spin },
+        { g: spin, h: { ...spin, duration: 2 }, b: { ...spin, duration: 3 } },
         { a: inner, b: inner, c: { groups: ["g"], style: SHADOW } },
       );
       expect(outline(toAnimatedSVG(drawing))).toBe(
-        "<g><g><g p2d-group-motion-1><g p2d-group-motion-2>*</g></g>" +
-          "<g p2d-group-motion-1><g p2d-group-motion-2><g p2d-motion-b>*</g></g></g></g>" +
-          "<g filter><g p2d-group-motion-1>*</g></g></g>",
+        "<g><g><g 1s><g 2s>*</g></g>" +
+          "<g 1s><g 2s><g 3s>*</g></g></g></g>" +
+          "<g filter><g 1s>*</g></g></g>",
       );
     });
 
     it("fades on the <g>, around the shadows", () => {
       const g = { groups: ["g"], style: SHADOW };
       const drawing = groupsWith({ g: fade }, { a: g, b: g });
-      expect(outline(toAnimatedSVG(drawing))).toBe(
-        "<g p2d-group-motion-1><g filter>*</g><g filter>*</g></g>",
-      );
+      expect(outline(toAnimatedSVG(drawing))).toBe("<g 1s><g filter>*</g><g filter>*</g></g>");
     });
 
     it("makes room for the whole way, in the filters and on an infinite canvas", () => {
@@ -260,12 +266,19 @@ describe("toAnimatedSVG", () => {
       const drawing = drawingWith(fade);
       drawing.update([{ ...BOX, id: "b", motion: spin }]);
       const svg = toAnimatedSVG(drawing, { loop: true });
-      const animations = [...svg.matchAll(/style="animation:([^"]*)"/g)].map(([, value]) => value);
+      const animations = (svg.match(/<animate[^>]*>/g) ?? []).map(attributesOf);
+      const cycle = { dur: "2.5s", repeatCount: "indefinite", calcMode: "spline" };
       expect(animations).toEqual([
-        "p2d-motion-a 2.5s ease-in-out 0s infinite both",
-        "p2d-motion-b 2.5s ease-in-out 0s infinite both",
+        {
+          ...cycle,
+          attributeName: "opacity",
+          values: "0;0;1",
+          keyTimes: "0;0.2;1",
+          keySplines: "0.42 0 0.58 1;0.42 0 0.58 1",
+        },
+        expect.objectContaining({ ...cycle, type: "rotate" }),
       ]);
-      expect(svg).toContain("@keyframes p2d-motion-a{0%{opacity:0}20%{opacity:0}100%{opacity:1}}");
+      expect(svg).not.toContain("<set");
       expect(toAnimatedSVG(drawing, { loop: false })).toBe(toAnimatedSVG(drawing));
       drawing.destroy();
     });
@@ -273,7 +286,9 @@ describe("toAnimatedSVG", () => {
     it("draws again and again with loop", () => {
       const drawing = drawingWith({ type: "draw", duration: 2 });
       const svg = toAnimatedSVG(drawing, { loop: true });
-      expect(svg).toMatch(/animation:p2d-draw-1-a 2s linear 0s infinite both/);
+      expect(svg).toMatch(
+        /<animate attributeName="stroke-dashoffset" [^>]* dur="2s" repeatCount="indefinite"\/>/,
+      );
       drawing.destroy();
     });
 
@@ -325,32 +340,29 @@ describe("toAnimatedSVG of values that no check has stopped", () => {
     drawing.destroy();
     return svg;
   };
-  const rulesOf = (svg: string) =>
-    (/<style>(.*?)<\/style>/.exec(svg)?.[1] ?? "").replace(/@keyframes [\w-]+\{/g, "@keyframes {");
+  const animationsOf = (svg: string) => svg.match(/<(?:style|set|animate).*?>[^<]*/g);
   const motions = [
     { type: "move", x: 9, y: 9, duration: 1 },
     { type: "fade", to: "in", duration: 1 },
     { type: "draw", duration: 1 },
   ];
 
-  it.each(motions)("adds no markup and no rule from an id: $type", (motion) => {
-    for (const loop of [false, true]) {
-      const harmless = svgOf(motion, {}, loop);
-      for (const id of ATTACKS) {
-        const svg = svgOf(motion, { id }, loop);
-        expect(outlineOf(svg), id).toBe(outlineOf(harmless));
-        expect(rulesOf(svg), id).toBe(rulesOf(harmless));
-        const names = [...svg.matchAll(/@keyframes ([\w-]+)\{/g)].map(([, name]) => name);
-        const used = [...svg.matchAll(/style="animation:([\w-]+) [\w. -]+"/g)].map(
-          ([, name]) => name,
-        );
-        expect(used.sort(), id).toEqual(names.sort());
-        const ids = [...svg.matchAll(/ id="([^"]*)"/g)].map(([, name]) => `url(#${name})`);
-        const links = [...svg.matchAll(/="(url[^"]*)"/g)].map(([, link]) => link);
-        expect(links.sort(), id).toEqual(ids.sort());
+  it.each(motions)(
+    "adds no markup from an id, which no animation and no rule has: $type",
+    (motion) => {
+      for (const loop of [false, true]) {
+        const harmless = svgOf(motion, {}, loop);
+        for (const id of ATTACKS) {
+          const svg = svgOf(motion, { id }, loop);
+          expect(outlineOf(svg), id).toBe(outlineOf(harmless));
+          expect(animationsOf(svg), id).toEqual(animationsOf(harmless));
+          const ids = [...svg.matchAll(/ id="([^"]*)"/g)].map(([, name]) => `url(#${name})`);
+          const links = [...svg.matchAll(/="(url[^"]*)"/g)].map(([, link]) => link);
+          expect(links.sort(), id).toEqual(ids.sort());
+        }
       }
-    }
-  });
+    },
+  );
 
   it.each(["lineCap", "lineJoin"])("adds no markup from the %s of what the pen draws", (key) => {
     const svgWith = (value: string) =>

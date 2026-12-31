@@ -78,11 +78,13 @@ With `theme: "auto"`, also what **Save as SVG** of the drawing app writes when t
 
 [`toAnimatedSVG`](reference/path2draw-animate.md#toanimatedsvg) of `path2draw/animate` (0.0.19), and **Save as SVG** of the drawing app with `animate` (0.0.20), write the SVG of `toSVG`, and for the shapes with a `motion` and the groups that move (0.0.23) also:
 
-- one `<style>`, the first element in the `<svg>`, with an `@media (prefers-reduced-motion:no-preference)` that holds one `@keyframes` for each shape and each group that moves. Its name is `p2d-motion-` and the id of the shape, or `p2d-group-motion-` and a number for a group.
-- a `<g>` with the attribute `style="animation:…"` around each of these shapes, and on the `<g>` of each of these groups. A group with a shadow or a blur in it that moves, turns or grows has such a `<g>` around each of its shapes instead, inside the `<g>` with the `filter`.
-- for a shape that is drawn as if by a pen (the `motion` `"draw"`, of the shape or of a group it is in, 0.0.33) no such `<g>`, but a `<mask>` before it for its fill, text or image, and one for its line, with a `<g>` and `<path>`s with `style="animation:…"` in it. The shape has the attribute `mask`, and is two `<path>`s when it has a fill and a line. The `@keyframes` are `p2d-draw-`, a number, `-` and the id of the shape: one for each line of its path and each line of its text.
+- one `<style>`, the first element in the `<svg>`, with an `@media (prefers-reduced-motion:reduce)` that stops what has the class `p2d-moving`. It has nothing of the drawing in it.
+- a `<g class="p2d-moving">` around each of these shapes, and on the `<g>` of each of these groups. A group with a shadow or a blur in it that moves, turns or grows has such a `<g>` around each of its shapes instead, inside the `<g>` with the `filter`. Its first elements are what moves it: an `<animate>` of the `opacity`, with a `<set>` before it when it begins later, or one or two `<animateTransform>`.
+- for a shape that is drawn as if by a pen (the `motion` `"draw"`, of the shape or of a group it is in, 0.0.33) no such `<g>`, but a `<mask>` before it for its fill, text or image, and one for its line, with a `<g>` and `<path>`s with the class `p2d-moving` in it, each with an `<animate>` of the `stroke-dashoffset`: one for each line of its path and each line of its text. The shape has the attribute `mask`, and is two `<path>`s when it has a fill and a line.
 
-Code that cleans an SVG usually takes both out, and the drawing stands still then. A server that wants to make its own can keep the drawing (`drawing.toJSON()`) instead.
+The attributes of these elements are `attributeName`, `type`, `additive`, `values`, `keyTimes`, `calcMode`, `keySplines`, `begin`, `dur`, `repeatCount`, `fill` and `to`. Up to 0.0.36 the motions were CSS `@keyframes` instead.
+
+Code that cleans an SVG often takes the animations out, and the drawing stands still then. If it takes out only the `<style>`, the drawing moves also for a person who asked for less motion. A server that wants to make its own can keep the drawing (`drawing.toJSON()`) instead.
 
 ## Check the data you receive
 

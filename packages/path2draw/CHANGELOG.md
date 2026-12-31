@@ -17,6 +17,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - `path2draw/ui`: **Save as SVG** opens a panel with a preview and the choices **Motion**, **Colors** and **Background**, and its **Save** button saves the file. As the panel comes, the file is the same as before. This is one press more than before, also with `export: ["svg"]`.
 - `Labels` has the words of the panel: `svgSettings`, `svgMotionNone`, `svgMotionAsSet`, `svgMotionAgain`, `svgTheme`, `svgThemeLight`, `svgThemeDark`, `svgThemeAuto`, `svgBackground`, `svgBackgroundOn` and `svgBackgroundOff`.
 
+### Changed: an SVG that moves has `<animate>` in it, not CSS
+
+- `toAnimatedSVG` and **Save as SVG** write the motions as `<animate>`, `<animateTransform>` and `<set>`, no longer as CSS `@keyframes`. The SVG moves as before, and still stands still for a person who asked for less motion. The ids of the shapes are no longer in its CSS, and the motions of several SVGs in one page no longer get mixed up when their shapes have the same ids.
+- Code that cleans these SVGs has to let these elements through; many cleaners take them out, and the drawing stands still then. See [Receiving drawings](docs/receiving-drawings.md#svg-of-toanimatedsvg).
+
 ## [0.0.36] - 2026-12-31
 
 ### Changed: many shapes are moved and selected faster

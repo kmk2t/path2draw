@@ -1,22 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { inOneCycle } from "./cycle.ts";
+import { inOneCycle, type Stop } from "./cycle.ts";
 // colocation-ignore: the cycle has to be where the canvas is, which is drawn from this progress
 import { easeInOut, progressAt } from "./motion.ts";
 
 type Motion = Parameters<typeof inOneCycle>[1];
 
-/** What CSS gives for a number in the keyframes, `percent` (0 to 100) into the animation. */
-function shownAt(keyframes: string, percent: number, easing: "ease-in-out" | "linear"): number {
-  const stops = [
-    ...keyframes.matchAll(/([\d.]+)%\{x:(-?[\d.]+)(?:;animation-timing-function:([^}]+))?\}/g),
-  ];
-  const next = stops.findIndex(([, at]) => Number(at) > percent);
-  if (next < 0) return Number(stops.at(-1)?.[2]);
-  const [, from, start, own] = stops[next - 1] as unknown as string[];
-  const [, to, end] = stops[next] as unknown as string[];
-  const x = (percent - Number(from)) / (Number(to) - Number(from));
-  const eased = curve(own ?? easing, x);
-  return Number(start) + (Number(end) - Number(start)) * eased;
+/** What the browser shows for a number of the stops, at a part (0 to 1) of the cycle. */
+function shownAt(stops: readonly Stop[], part: number, easing: "ease-in-out" | "linear"): number {
+  const next = stops.findIndex(({ at }) => at > part);
+  if (next < 0) return stops.at(-1)?.value[0] as number;
+  const [from, to] = [stops[next - 1] as Stop, stops[next] as Stop];
+  const eased = curve(from.spline ?? easing, (part - from.at) / (to.at - from.at));
+  const [start, end] = [from.value[0] as number, to.value[0] as number];
+  return start + (end - start) * eased;
 }
 
 function curve(easing: string, x: number): number {
@@ -34,7 +30,10 @@ function curve(easing: string, x: number): number {
   return at(y1, y2, low);
 }
 
-const FRAMES = "from{x:0}to{x:100}";
+const FROM_0_TO_100: Stop[] = [
+  { at: 0, value: [0] },
+  { at: 1, value: [100] },
+];
 const motionWith = (rest: object): Motion => ({ type: "blink", duration: 0.8, ...rest }) as Motion;
 
 describe("inOneCycle", () => {
@@ -47,44 +46,50 @@ describe("inOneCycle", () => {
   it.each(cases)("is where the canvas is: $repeat after $delay s, $easing", (each) => {
     const motion = motionWith(each);
     const CYCLE = 2.5;
-    const keyframes = inOneCycle(FRAMES, motion, CYCLE, each.easing) ?? "";
+    const stops = inOneCycle(FROM_0_TO_100, motion, CYCLE, each.easing) ?? [];
     for (let seconds = 0.013; seconds < CYCLE; seconds += 0.041) {
       const progress = progressAt(motion, seconds);
       const eased = each.easing === "linear" ? progress : easeInOut(progress);
-      const shown = shownAt(keyframes, (seconds / CYCLE) * 100, each.easing);
+      const shown = shownAt(stops, seconds / CYCLE, each.easing);
       expect(shown, `${seconds} s`).toBeCloseTo(100 * eased, 2);
     }
-    expect(keyframes).toMatch(/^0%\{/);
-    expect(keyframes).toMatch(/[^\d.]100%\{[^}]*\}$/);
+    expect([stops[0]?.at, stops.at(-1)?.at]).toEqual([0, 1]);
   });
 
-  it("reads several places in one rule, and cuts a round between them", () => {
-    const blink = "0%,100%{x:1}50%{x:0}";
-    const keyframes = inOneCycle(
-      blink,
-      motionWith({ duration: 1, repeat: "loop" }),
-      1.25,
-      "linear",
-    );
-    expect(keyframes).toBe("0%{x:1}40%{x:0}80%{x:1;animation-timing-function:linear}100%{x:0.5}");
+  it("cuts a round between two of its stops", () => {
+    const blink = [
+      { at: 0, value: [1] },
+      { at: 0.5, value: [0] },
+      { at: 1, value: [1] },
+    ];
+    const motion = motionWith({ duration: 1, repeat: "loop" });
+    expect(inOneCycle(blink, motion, 1.25, "linear")).toEqual([
+      { at: 0, value: [1] },
+      { at: 0.4, value: [0] },
+      { at: 0.8, value: [1] },
+      { at: 1, value: [0.5] },
+    ]);
   });
 
   it("changes every number of the look where a round is cut", () => {
-    const frames = "from{t:a(1px,2px) b(-3turn)}to{t:a(1px,4px) b(5turn)}";
-    expect(inOneCycle(frames, motionWith({ duration: 2, repeat: "loop" }), 1, "linear")).toContain(
-      "100%{t:a(1px,3px) b(1turn)}",
-    );
+    const stops = [
+      { at: 0, value: [1, 2, -3] },
+      { at: 1, value: [1, 4, 5] },
+    ];
+    const cut = inOneCycle(stops, motionWith({ duration: 2, repeat: "loop" }), 1, "linear");
+    expect(cut?.at(-1)).toEqual({ at: 1, value: [1, 3, 1] });
   });
 
   it("rests at the start while the delay is longer than the cycle", () => {
-    expect(inOneCycle(FRAMES, motionWith({ delay: 9, repeat: "loop" }), 2, "linear")).toBe(
-      "0%{x:0}100%{x:0}",
-    );
+    const motion = motionWith({ delay: 9, repeat: "loop" });
+    expect(inOneCycle(FROM_0_TO_100, motion, 2, "linear")).toEqual([
+      { at: 0, value: [0] },
+      { at: 1, value: [0] },
+    ]);
   });
 
   it("does not write out a motion of very many rounds", () => {
-    expect(inOneCycle(FRAMES, motionWith({ duration: 0.01, repeat: "loop" }), 9, "linear")).toBe(
-      undefined,
-    );
+    const motion = motionWith({ duration: 0.01, repeat: "loop" });
+    expect(inOneCycle(FROM_0_TO_100, motion, 9, "linear")).toBe(undefined);
   });
 });

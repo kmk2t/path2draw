@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Bounds } from "../core/bounds.ts";
+// colocation-ignore: what animates a line, as the SVG has it
+import { element } from "../core/markup.ts";
 import type { PathShape, ShapeMotion } from "../core/types.ts";
+import type { Stop } from "./cycle.ts";
 // colocation-ignore: the motions of the scene, which the pen draws
 import { motionsOf } from "./motion.ts";
 import { drawnByThePen, masksOf, partAt } from "./pen.ts";
@@ -153,20 +156,35 @@ describe("a group that is drawn", () => {
 describe("masksOf", () => {
   const masks = (one: PathShape) => {
     const scene = sceneOf(one);
-    const frames: string[] = [];
+    const frames: Stop[][] = [];
     const drawn = drawnByThePen(scene, motionsOf(scene)).get(one.id);
     if (!drawn) throw new Error("not drawn");
-    const { markup } = masksOf(one, drawn, (frame) => `m${frames.push(frame)}`);
+    const { markup } = masksOf(one, drawn, (stops) => {
+      frames.push([...stops]);
+      return [element("animate", {})];
+    });
     return { markup: markup.join(""), frames };
   };
 
   it("uncovers each line with a dash longer than it, in its time, and covers nothing at rest", () => {
     const { markup, frames } = masks(shape("a", "M0 0H100M0 9H100", { motion: draw }));
-    expect(markup.match(/stroke-dasharray="103 105" style="animation:m\d"/g)).toHaveLength(2);
+    expect(
+      markup.match(/stroke-dasharray="103 105" class="p2d-moving"><animate\/><\/path>/g),
+    ).toHaveLength(2);
     expect(markup).not.toContain("dashoffset");
     expect(frames).toEqual([
-      "0%,0%{stroke-dashoffset:104px}50%{stroke-dashoffset:3px}50.01%,100%{stroke-dashoffset:0px}",
-      "0%,50%{stroke-dashoffset:104px}99.99%{stroke-dashoffset:3px}100%,100%{stroke-dashoffset:0px}",
+      [
+        { at: 0, value: [104] },
+        { at: 0.5, value: [3] },
+        { at: 0.5001, value: [0] },
+        { at: 1, value: [0] },
+      ],
+      [
+        { at: 0, value: [104] },
+        { at: 0.5, value: [104] },
+        { at: 0.9999, value: [3] },
+        { at: 1, value: [0] },
+      ],
     ]);
   });
 

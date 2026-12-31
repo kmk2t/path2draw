@@ -4316,8 +4316,8 @@ export interface ToAnimatedSVGOptions extends ToSVGOptions {
 }
 /**
  * The drawing as an SVG that moves: {@link Drawing.toSVG} with the motion of each shape
- * ({@link ShapeData.motion}) and group ({@link ShapeData.groupMotions}) as CSS `@keyframes` in it, so
- * that it plays in a browser by itself, also as an `<img>`.
+ * ({@link ShapeData.motion}) and group ({@link ShapeData.groupMotions}) as `<animate>` and
+ * `<animateTransform>` in it, so that it plays in a browser by itself, also as an `<img>`.
  *
  * @remarks
  * ```ts
@@ -4329,14 +4329,15 @@ export interface ToAnimatedSVGOptions extends ToSVGOptions {
  * It moves as the canvas does with `animate(drawing).play()`. A motion that is played once stays at
  * its end; with `loop: true`, the whole drawing starts again. The shapes stay at rest for a
  * person who asked for less motion (`prefers-reduced-motion: reduce`), and in a program that does not
- * play CSS.
+ * play the animations of SVG.
  *
  * The SVG is as large as that of `toSVG`: a shape that moves off the sheet is cut off at its edge.
  * On an infinite canvas it is as large as what the shapes need while they move. Without a motion
  * the result is that of `toSVG` with the same options.
  *
- * The motions are in a `<style>` and in `style` attributes, so a page whose Content Security Policy
- * does not allow them shows the SVG as an `<img>`, and code that cleans SVGs has to leave them in.
+ * Code that cleans SVGs has to leave the animations in, or the drawing stands still. A `<style>`
+ * stops them for less motion: where the code, or the Content Security Policy of the page, takes out
+ * only that, the SVG moves for everyone, so show it as an `<img>` there.
  *
  * @param drawing The drawing of `draw`, or `app.drawing` of `path2draw/ui`.
  * @param options `loop`, and the options of {@link Drawing.toSVG}. All of them are optional.

@@ -58,14 +58,20 @@ function painterFor(theme: RenderToSVGOptions["theme"], drawnFor: "light" | "dar
   };
 }
 
+/** The class of each element with an animation in it, which stops it for those who asked for less motion */
+export const MOVING = "p2d-moving";
+
+/** The elements that animate the element they are in */
+type Animations = readonly Markup[];
+
 export interface SVGMotions {
   readonly css: string;
   readonly box: Bounds;
-  ofGroup(path: string): string | undefined;
+  ofGroup(path: string): Animations | undefined;
   of(shape: Shape):
     | {
-        readonly around: readonly string[];
-        readonly insideTheFilter: readonly string[];
+        readonly around: readonly Animations[];
+        readonly insideTheFilter: readonly Animations[];
         readonly box: Bounds;
       }
     | undefined;
@@ -77,11 +83,11 @@ export interface SVGMotions {
     | undefined;
 }
 
-const animated = (animation: string | undefined, content: readonly Markup[]): Markup =>
-  element("g", { style: animation && `animation:${animation}` }, content);
+const animated = (animations: Animations | undefined, content: readonly Markup[]): Markup =>
+  element("g", { class: animations && MOVING }, [...(animations ?? []), ...content]);
 
-const moving = (content: readonly Markup[], animations: readonly string[] = []) =>
-  animations.reduceRight((inside, animation) => [animated(animation, inside)], content);
+const moving = (content: readonly Markup[], motions: readonly Animations[] = []) =>
+  motions.reduceRight((inside, animations) => [animated(animations, inside)], content);
 
 /** The `d` of a shape (for a stroke, built from the point list). */
 export function shapeD(shape: Shape): string {
