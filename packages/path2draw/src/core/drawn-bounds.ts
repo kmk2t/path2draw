@@ -2,6 +2,7 @@ import { type Bounds, commandsBounds } from "./bounds.ts";
 import { imageOf } from "./image.ts";
 import { applyToPoint, IDENTITY } from "./matrix.ts";
 import { parsePathData } from "./parse.ts";
+import { readPath } from "./read-path.ts";
 import { strokeToPathData } from "./stroke.ts";
 import { type ResolvedStyle, resolveStyle } from "./style.ts";
 import type { Scene, Shape } from "./types.ts";
@@ -15,9 +16,10 @@ export function strokeReach(stroke: NonNullable<ResolvedStyle["stroke"]>): numbe
 
 function work(shape: Shape): Bounds | null {
   const { stroke } = resolveStyle(shape.style);
-  const box = commandsBounds(
-    parsePathData(shape.type === "path" ? shape.d : strokeToPathData(shape)).commands,
-  );
+  const box =
+    shape.type === "path"
+      ? readPath(shape.d).box
+      : commandsBounds(parsePathData(strokeToPathData(shape)).commands);
   if (!box) return null;
   const reach = stroke && !imageOf(shape) ? strokeReach(stroke) : 0;
   const matrix = shape.transform ?? IDENTITY;

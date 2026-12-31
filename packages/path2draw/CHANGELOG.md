@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: many shapes are moved and selected faster
+
+- The path data of a shape is no longer read again each time the shape is moved. Dragging many shapes, the first press on a drawing with many shapes and `drawing.selection.bounds` take less time.
+
 ## [0.0.35] - 2026-12-30
 
 ### Changed: many shapes are changed at once much faster

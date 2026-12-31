@@ -22,7 +22,7 @@ import {
   writeExisting,
 } from "./frame.ts";
 import { touchableFor } from "./hit.ts";
-import { shapeGeometry } from "./shape-d.ts";
+import { curveBounds } from "./shape-d.ts";
 import {
   checkOptionalBoolean,
   checkOptionalColor,
@@ -108,7 +108,7 @@ function touchedBy(env: ToolEnv, [a, b]: Marquee): ShapeId[] {
   return shapes.flatMap((shape) => {
     const outermost = shape.groups?.[0];
     if (outermost && seen.has(outermost)) return [];
-    const box = touchableFor(env, shape) && shapeGeometry(shape)?.bounds;
+    const box = touchableFor(env, shape) && curveBounds(shape);
     const isTouched =
       box &&
       box.x <= Math.max(a.x, b.x) &&
