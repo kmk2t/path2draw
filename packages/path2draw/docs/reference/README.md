@@ -62,9 +62,9 @@ Constants: [`drawingSchema`](path2draw-schema-drawing-v2.md#drawingschema)
 
 | Page                                                        | Minified | Gzip   |
 | ----------------------------------------------------------- | -------- | ------ |
-| `draw`, `penTool`, `eraserTool`                             | 86 kB    | 33 kB  |
+| `draw`, `penTool`, `eraserTool`                             | 87 kB    | 33 kB  |
 | All seven tools                                             | 111 kB   | 43 kB  |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 327 kB   | 110 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 328 kB   | 111 kB |
 | `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 335 kB   | 113 kB |
 | **Convert to shapes** of the app, loaded when it is pressed | 57 kB    | +23 kB |
 
@@ -78,7 +78,7 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | ---------------------------------------------------- | ----------------------------------------------- | ------- |
 | `lineTool`                                           | the pen and the eraser                          | +0.3 kB |
 | `polylineTool`                                       | the pen and the eraser                          | +0.7 kB |
-| `textTool`                                           | the pen and the eraser                          | +2.6 kB |
+| `textTool`                                           | the pen and the eraser                          | +2.5 kB |
 | `imageShape`                                         | the pen and the eraser                          | +1.2 kB |
 | `zoomGestures`                                       | the pen and the eraser                          | +1.9 kB |
 | `createRoom` of `path2draw/room`                     | the pen and the eraser                          | +2.7 kB |

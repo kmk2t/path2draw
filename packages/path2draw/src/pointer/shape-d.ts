@@ -2,8 +2,8 @@ import { type Bounds, commandsBounds } from "../core/bounds.ts";
 import { type Command, serializeCommands, transformCommands } from "../core/commands.ts";
 import type { Matrix } from "../core/matrix.ts";
 import { parsePathData } from "../core/parse.ts";
+import { pathBox } from "../core/path-box.ts";
 import { PathData } from "../core/path-data.ts";
-import { readPath } from "../core/read-path.ts";
 import { traceStroke } from "../core/stroke.ts";
 import type { Shape } from "../core/types.ts";
 
@@ -38,7 +38,7 @@ export function curveBounds(shape: Shape): Readonly<Bounds> | null {
   if (box === undefined) {
     box =
       shape.type === "path" && !shape.transform
-        ? readPath(shape.d).box
+        ? pathBox(shape)
         : commandsBounds(drawnCommands(shape) ?? []);
     curves.set(shape, box);
   }

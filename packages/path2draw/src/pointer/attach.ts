@@ -2,6 +2,7 @@ import { renderToBlob } from "../canvas/blob.ts";
 import { clearScene, type drawShapes } from "../canvas/draw.ts";
 import { createImageStore } from "../canvas/images.ts";
 import { StillLayers } from "../canvas/still-layers.ts";
+import type { Bounds } from "../core/bounds.ts";
 import { sceneFromData, sceneToData, strokeAsPath, withPathsOnly } from "../core/data.ts";
 import { exportBox } from "../core/drawn-bounds.ts";
 import {
@@ -42,8 +43,9 @@ import {
   multiply,
 } from "../core/matrix.ts";
 import { createSceneStore } from "../core/memory-store.ts";
+import { parsePathData } from "../core/parse.ts";
+import { passPathBox, readPath, setPathBox } from "../core/path-box.ts";
 import { setShownArea } from "../core/placing-area.ts";
-import { readPath } from "../core/read-path.ts";
 import { sameValues, withChanges } from "../core/shape-changes.ts";
 import type { SceneStore } from "../core/store.ts";
 import { isInfinite, isObj, validateShape } from "../core/validate.ts";
@@ -201,7 +203,7 @@ export function checkIds(member: string, ids: unknown): readonly string[] {
 }
 
 /** The path data of `d`: a string, or what a function draws on a `CanvasPath`. */
-function pathDataOf(d: unknown, member: string): string {
+function pathOf(d: unknown, member: string): { d: string; box: Bounds | null } {
   let data: string;
   if (typeof d === "string") data = d;
   else {
@@ -214,7 +216,7 @@ function pathDataOf(d: unknown, member: string): string {
     d(recorder);
     data = recorder.toString();
   }
-  const { error } = readPath(data);
+  const { error, box } = readPath(data);
   if (error) {
     const at =
       error.index < data.length
@@ -225,7 +227,7 @@ function pathDataOf(d: unknown, member: string): string {
       `${member}: d: ${error.message} (${at})`,
     );
   }
-  return data;
+  return { d: data, box };
 }
 
 /** The 6 numbers of a `transform` of `ShapeProps`: a tuple, or an object with `a` to `f`. */
@@ -381,7 +383,7 @@ function shapeToWrite(id: ShapeId, value: unknown): PathShape | undefined {
   return validateShape(shape).ok &&
     shape.type === "path" &&
     shape.id === id &&
-    !readPath(shape.d).error
+    !parsePathData(shape.d).error
     ? shape
     : undefined;
 }
@@ -1193,8 +1195,8 @@ export function attachDrawingToStore(
       const found = shapeWithId(id, work.scene);
       if (given !== undefined && !found && writeGroup(item as ShapeUpdate, member)) return id;
       const old = found && (found.type === "stroke" ? strokeAsPath(found) : found);
-      const d = item.d === undefined ? undefined : pathDataOf(item.d, member);
-      if (!old && d === undefined) {
+      const path = item.d === undefined ? undefined : pathOf(item.d, member);
+      if (!old && !path) {
         throw new TypeError(
           given === undefined
             ? `${member}: a shape without an id is a new shape and needs d`
@@ -1282,7 +1284,7 @@ export function attachDrawingToStore(
         type: "path",
         id,
         z: z ?? old?.z ?? zAboveAll(),
-        d: d ?? (old as PathShape).d,
+        d: path?.d ?? (old as PathShape).d,
         style,
         ...(nextTransform && !isIdentity(nextTransform) && { transform: nextTransform }),
         ...(isHidden && { hidden: true as const }),
@@ -1293,6 +1295,8 @@ export function attachDrawingToStore(
         ...(motion && { motion }),
         ...(groupMotions && { groupMotions }),
       };
+      if (path) setPathBox(shape, path.box);
+      else passPathBox(old, shape);
       const current = shapeWithId(id, work.scene);
       if (!current || !sameShape(shape, current)) write({ op: "put", shape }, member);
       return id;
@@ -1396,7 +1400,7 @@ export function attachDrawingToStore(
     if (typeof shape !== "object") {
       throw new TypeError("drawing.preview: pass an object with d, or null");
     }
-    const d = pathDataOf(shape.d, "drawing.preview");
+    const { d } = pathOf(shape.d, "drawing.preview");
     let transform: Matrix | undefined;
     if (shape.transform !== undefined) {
       try {
