@@ -24,6 +24,14 @@ export interface RenderToSVGOptions {
 
 type Paint = "fill" | "stroke";
 
+const inHex = (c: string): string => `_${c.charCodeAt(0).toString(16)}`;
+
+/**
+ * The id of a shape for the ids and the names of the SVG, which are in `url(#…)` and in CSS too,
+ * where `escapeXml` is not enough. An id that passed the check of the drawing stays as it is.
+ */
+export const nameOf = (id: string): string => id.replace(/[^\w-]/g, inHex);
+
 /**
  * Writes the colors of an element as attributes: as drawn, or for the other theme. With `"auto"`
  * the attribute is the color as drawn, for a program that reads no CSS, and a class of the element
@@ -39,7 +47,7 @@ function painterFor(theme: RenderToSVGOptions["theme"], drawnFor: "light" | "dar
         theme === undefined || theme === drawnFor ? color : colorIn(other, color, isBackground);
       if (theme === "auto" && changed !== color) {
         // Made of the color alone, so that several SVGs in one page can have the same class
-        const name = color.replace(/[^\da-z]/gi, (c) => `_${c.charCodeAt(0).toString(16)}`);
+        const name = color.replace(/[^\da-z]/gi, inHex);
         const className = `p2d-${other}-${isBackground ? "background" : attribute}-${name}`;
         rules.set(className, `.${className}{${attribute}:${changed}}`);
         classes.push(className);
@@ -117,7 +125,7 @@ function effectsOf(
   if (!steps || !box) return "";
   // The font of another device can be wider
   const room = shape.type === "path" && shape.text ? box.width : 0;
-  return `<filter id="p2d-${shape.id}" filterUnits="userSpaceOnUse" x="${n(box.x - room)}" y="${n(box.y)}" width="${n(box.width + 2 * room)}" height="${n(box.height)}" color-interpolation-filters="sRGB">${steps}</filter>`;
+  return `<filter id="p2d-${nameOf(shape.id)}" filterUnits="userSpaceOnUse" x="${n(box.x - room)}" y="${n(box.y)}" width="${n(box.width + 2 * room)}" height="${n(box.height)}" color-interpolation-filters="sRGB">${steps}</filter>`;
 }
 
 /**
@@ -177,7 +185,7 @@ export function renderToSVG(
       const { size } = text;
       let element = `<text${transform}${mask}${paint("fill", fill.color)}`;
       if (alpha !== 1) element += ` fill-opacity="${n(alpha)}"`;
-      element += ` font-family="${text.family}" font-size="${n(size)}" xml:space="preserve"${classAttribute()}>`;
+      element += ` font-family="${escapeXml(text.family)}" font-size="${n(size)}" xml:space="preserve"${classAttribute()}>`;
       textLines(text.value).forEach((line, i) => {
         element += `<tspan x="0" y="${n(baselineOf(i, size))}">${escapeXml(line)}</tspan>`;
       });
@@ -185,14 +193,14 @@ export function renderToSVG(
     }
     let attrs = `d="${escapeXml(shapeD(shape))}"${transform}${mask}`;
     if (fill) {
-      attrs += `${paint("fill", fill.color)} fill-rule="${fill.rule}"`;
+      attrs += `${paint("fill", fill.color)} fill-rule="${escapeXml(fill.rule)}"`;
       if (alpha !== 1) attrs += ` fill-opacity="${n(alpha)}"`;
     } else {
       attrs += ' fill="none"';
     }
     if (stroke) {
       attrs += `${paint("stroke", stroke.color)} stroke-width="${n(stroke.width)}"`;
-      attrs += ` stroke-linecap="${stroke.cap}" stroke-linejoin="${stroke.join}"`;
+      attrs += ` stroke-linecap="${escapeXml(stroke.cap)}" stroke-linejoin="${escapeXml(stroke.join)}"`;
       attrs += ` stroke-miterlimit="${n(stroke.miterLimit)}"`;
       if (stroke.dash.length > 0) {
         attrs += ` stroke-dasharray="${stroke.dash.map(n).join(" ")}"`;
@@ -225,7 +233,7 @@ export function renderToSVG(
     const element = moving(content, motion?.insideTheFilter);
     // Around the shape, so that the transform of the shape does not turn or stretch its effects
     body += moving(
-      effects ? `${effects}<g filter="url(#p2d-${shape.id})">${element}</g>` : element,
+      effects ? `${effects}<g filter="url(#p2d-${nameOf(shape.id)})">${element}</g>` : element,
       motion?.around,
     );
   }

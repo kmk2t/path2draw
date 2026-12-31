@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import sample from "../../testing/fixtures/drawing-schema-1.json" with { type: "json" };
+import { ATTACKS, outlineOf } from "../../testing/markup.ts";
 import { sampleScene } from "../../testing/scene.ts";
 import { escapeXml, renderToSVG } from "./render-svg.ts";
 
@@ -493,5 +494,58 @@ describe("renderToSVG of effects", () => {
       '<feColorMatrix values="1.25 0 0 0 0 0 1.25 0 0 0 0 0 1.25 0 0 0 0 0 1 0"/>',
       '<feColorMatrix values="0.5 0 0 0 0.25 0 0.5 0 0 0.25 0 0 0.5 0 0.25 0 0 0 1 0"/>',
     ]);
+  });
+});
+
+describe("renderToSVG of values that no check has stopped", () => {
+  const STYLE = {
+    fillStyle: "#f00",
+    fillRule: "evenodd",
+    strokeStyle: "#00f",
+    lineCap: "round",
+    lineJoin: "round",
+    shadowColor: "#0f0",
+    shadowOffsetX: 3,
+    blur: 2,
+  };
+  const TEXT = { value: "a", size: 10, family: "serif" };
+  const IMAGE = { src: "data:image/png;base64,AAAA", width: 10, height: 10 };
+  const svgOf = (shape: object, background = "#fff") => {
+    const whole = { type: "path", id: "a", z: "G", d: "M0 0H9V9Z", style: STYLE, ...shape };
+    const shapes = { a: whole } as unknown as Scene["shapes"];
+    return renderToSVG({ schema: 2, width: 9, height: 9, background, shapes }, { theme: "auto" });
+  };
+  const places: Record<string, (value: string) => string> = {
+    id: (id) => svgOf({ id }),
+    fillStyle: (fillStyle) => svgOf({ style: { ...STYLE, fillStyle } }),
+    fillRule: (fillRule) => svgOf({ style: { ...STYLE, fillRule } }),
+    strokeStyle: (strokeStyle) => svgOf({ style: { ...STYLE, strokeStyle } }),
+    lineCap: (lineCap) => svgOf({ style: { ...STYLE, lineCap } }),
+    lineJoin: (lineJoin) => svgOf({ style: { ...STYLE, lineJoin } }),
+    shadowColor: (shadowColor) => svgOf({ style: { ...STYLE, shadowColor } }),
+    "text.value": (value) => svgOf({ text: { ...TEXT, value } }),
+    "text.family": (family) => svgOf({ text: { ...TEXT, family } }),
+    "image.src": (src) => svgOf({ image: { ...IMAGE, src } }),
+    "image.src after its type": (rest) => svgOf({ image: { ...IMAGE, src: IMAGE.src + rest } }),
+    background: (background) => svgOf({}, background),
+  };
+
+  it.each(Object.keys(places))("adds no markup from %s", (place) => {
+    const svgWith = places[place] as (value: string) => string;
+    const harmless = outlineOf(svgWith("harmless"));
+    for (const attack of ATTACKS) expect(outlineOf(svgWith(attack)), attack).toBe(harmless);
+  });
+
+  it("keeps an id inside url(#…), and the filter the shape points to is its own", () => {
+    for (const id of ATTACKS) {
+      const svg = svgOf({ id });
+      const [, name] = /<filter id="(p2d-[\w-]+)"/.exec(svg) ?? [];
+      expect(name, id).toBeDefined();
+      expect(svg).toContain(`<g filter="url(#${name})">`);
+    }
+  });
+
+  it("writes an id that is allowed as it is", () => {
+    expect(svgOf({ id: "Az09_-" })).toContain('<filter id="p2d-Az09_-"');
   });
 });

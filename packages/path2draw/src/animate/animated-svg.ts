@@ -1,7 +1,7 @@
 import { formatNumber } from "../core/commands.ts";
 import { exportBox } from "../core/drawn-bounds.ts";
 import { pathsOf } from "../core/groups.ts";
-import { renderToSVG, type SVGMotions } from "../core/render-svg.ts";
+import { nameOf, renderToSVG, type SVGMotions } from "../core/render-svg.ts";
 import { resolveStyle } from "../core/style.ts";
 import type { PathShape, Scene, Shape } from "../core/types.ts";
 import { isInfinite } from "../core/validate.ts";
@@ -124,7 +124,9 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
     if (!box || !wholeWay || !(own || around.length)) continue;
     needed[shape.id] = boxAsShape(shape, wholeWay);
     if (!own && !paths.length) continue;
-    const animation = own ? [animationOf(own, `p2d-motion-${shape.id}`, keyframesOf(own))] : [];
+    const animation = own
+      ? [animationOf(own, `p2d-motion-${nameOf(shape.id)}`, keyframesOf(own))]
+      : [];
     const fades = own && isFade(own);
     ofShapes.set(shape.id, {
       around: fades ? animation : [],
@@ -141,7 +143,7 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
     masks.set(
       id,
       masksOf(scene.shapes[id] as Shape, drawn, (frames) =>
-        animationOf(drawn, `p2d-draw-${++marks}-${id}`, frames, "linear"),
+        animationOf(drawn, `p2d-draw-${++marks}-${nameOf(id)}`, frames, "linear"),
       ),
     );
   }
