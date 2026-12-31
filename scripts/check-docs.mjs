@@ -27,7 +27,7 @@ export function checkLinks({ texts, files }) {
     const text = withoutCode(raw);
     const links = [
       ...text.matchAll(/\]\((?![a-z][\w+.-]*:)([^)#\s]*)(?:#([^)\s]*))?\)/gi),
-      ...text.matchAll(/\b(?:src|href)="(?![a-z][\w+.-]*:)([^"#]*)(?:#([^"]*))?"/gi),
+      ...text.matchAll(/\b(?:src|srcset|href)="(?![a-z][\w+.-]*:)([^"#]*)(?:#([^"]*))?"/gi),
     ];
     for (const [, file, hash] of links) {
       if (file.startsWith("/")) continue;

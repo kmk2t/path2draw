@@ -27,7 +27,7 @@ function moveLink(link, attribute) {
   if (moved === "" || isShipped(moved)) return (moved === "" ? "." : moved) + hash;
   const fromRoot = relative(repo, join(repo, path)).split("\\").join(posix.sep);
   const kind =
-    attribute === "src" ? "raw" : statSync(join(repo, fromRoot)).isDirectory() ? "tree" : "blob";
+    attribute !== "href" ? "raw" : statSync(join(repo, fromRoot)).isDirectory() ? "tree" : "blob";
   return `${GITHUB}/${kind}/main/${fromRoot}${hash}`;
 }
 
@@ -64,7 +64,7 @@ function copyOf(text) {
           part
             .replace(/\]\(([^)\s]+)\)/g, (_, link) => `](${moveLink(link, "href")})`)
             .replace(
-              /\b(src|href)="([^"]+)"/g,
+              /\b(src|srcset|href)="([^"]+)"/g,
               (_, name, link) => `${name}="${moveLink(link, name)}"`,
             ),
         ),

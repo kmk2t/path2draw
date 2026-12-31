@@ -1,4 +1,9 @@
-# path2draw
+<h1 align="center">
+  <a href="https://kmk2t.github.io/path2draw/"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="media/logo-dark.svg">
+    <img src="media/logo-light.svg" width="440" alt="path2draw">
+  </picture></a>
+</h1>
 
 Draw by hand on a `<canvas>` with undo, text and images. No dependencies.
 
