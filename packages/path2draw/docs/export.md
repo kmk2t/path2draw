@@ -76,6 +76,6 @@ const again = toAnimatedSVG(drawing, { theme: "auto", loop: true }); // starts a
 - While the promise of `onExport` is pending, the button is disabled. **Copy image** and **Share…** do not call it.
 - Copying needs a page on `https:` or `localhost`, and can be refused: catch the rejection and say so.
 - A very large image is made smaller to fit what browsers can draw (see [`toBlob`](reference/path2draw.md#drawingtoblob)); SVG has no such limit.
-- [`toSVG`](reference/path2draw.md#drawingtosvg) needs no DOM. Treat SVG that came from someone else as any file from a stranger before you put it into a page.
+- [`toSVG`](reference/path2draw.md#drawingtosvg) needs a browser, as `draw` does. On a server, keep the drawing (`drawing.toJSON()`) instead. Treat SVG that came from someone else as any file from a stranger before you put it into a page.
 
 A working page that exports and sends an image: [sign-and-send](https://kmk2t.github.io/path2draw/examples/sign-and-send/).

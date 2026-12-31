@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Bounds } from "../core/bounds.ts";
-// colocation-ignore: what animates a line, as the SVG has it
-import { element } from "../core/markup.ts";
 import type { PathShape, ShapeMotion } from "../core/types.ts";
+// colocation-ignore: what animates a line, as the SVG has it
+import { element } from "../svg/markup.ts";
 import type { Stop } from "./cycle.ts";
 // colocation-ignore: the motions of the scene, which the pen draws
 import { motionsOf } from "./motion.ts";

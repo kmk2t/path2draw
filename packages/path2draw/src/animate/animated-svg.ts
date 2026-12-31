@@ -1,12 +1,11 @@
 import { exportBox } from "../core/drawn-bounds.ts";
 import { pathsOf } from "../core/groups.ts";
-import type { Markup } from "../core/markup.ts";
-import { MOVING, renderToSVG, type SVGMotions } from "../core/render-svg.ts";
 import { resolveStyle } from "../core/style.ts";
 import type { PathShape, Scene, Shape } from "../core/types.ts";
 import { isInfinite } from "../core/validate.ts";
 import { toolEnvOf } from "../pointer/internals.ts";
 import type { Drawing, ToAnimatedSVGOptions } from "../publicInterface.ts";
+import { MOVING, renderToSVG, type SVGMotions } from "../svg/render-svg.ts";
 import { checkDrawing } from "./check-drawing.ts";
 import { animationsOf, type Change } from "./frames.ts";
 import {
@@ -121,7 +120,7 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
     ofShapes.set(shape.id, {
       around: fades ? animation : [],
       insideTheFilter: [
-        ...paths.map((path) => ofGroups.get(path) as Markup[]),
+        ...paths.map((path) => ofGroups.get(path) as Element[]),
         ...(fades ? [] : animation),
       ],
       box,

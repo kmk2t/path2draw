@@ -38,3 +38,16 @@ export function outlineOf(svg: string): string {
   if (open.length) throw new Error(`not closed: ${open.join(" ")}`);
   return lines.join("\n");
 }
+
+/** The ids in an SVG, and the ids that its `url(#…)` point to, read as CSS reads them. */
+export function linksOf(svg: string): { ids: string[]; links: string[] } {
+  const all = new DOMParser().parseFromString(svg, "image/svg+xml").getElementsByTagName("*");
+  const attributes = Array.from(all).flatMap((one) => Array.from(one.attributes));
+  return {
+    ids: attributes.filter(({ name }) => name === "id").map(({ value }) => value),
+    links: attributes.flatMap(({ value }) => {
+      const [, link] = /^url\(#((?:[\w-]|\\.)+)\)$/.exec(value) ?? [];
+      return link ? [link.replace(/\\(.)/g, "$1")] : [];
+    }),
+  };
+}

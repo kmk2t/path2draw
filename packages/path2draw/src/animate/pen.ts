@@ -4,14 +4,14 @@ import { formatNumber } from "../core/commands.ts";
 import { strokeReach } from "../core/drawn-bounds.ts";
 import { groupsOf, type Path, pathsOf } from "../core/groups.ts";
 import { imageOf } from "../core/image.ts";
-import { type Attributes, element, type Markup, nameOf } from "../core/markup.ts";
 import { IDENTITY } from "../core/matrix.ts";
 import { parsePathData } from "../core/parse.ts";
 import { sortedShapes } from "../core/patch.ts";
-import { MOVING } from "../core/render-svg.ts";
 import { resolveStyle } from "../core/style.ts";
 import { lineHeightOf, textLines } from "../core/text.ts";
 import type { Scene, Shape, ShapeMotion, ShapeText } from "../core/types.ts";
+import { type Attributes, element, linkTo } from "../svg/markup.ts";
+import { MOVING } from "../svg/render-svg.ts";
 import type { Stop } from "./cycle.ts";
 import { isPainted, type Motions, type Moving, progressAt } from "./motion.ts";
 
@@ -237,7 +237,7 @@ export function partAt(
 export function masksOf(
   shape: Shape,
   { marks }: Drawn,
-  animationOf: (stops: readonly Stop[]) => Markup[],
+  animationOf: (stops: readonly Stop[]) => Element[],
 ) {
   const { stroke } = resolveStyle(shape.style);
   const ink = (
@@ -270,7 +270,7 @@ export function masksOf(
       animation,
     );
   };
-  const contents: Record<"line" | "fill", Markup[]> = { line: [], fill: [] };
+  const contents: Record<"line" | "fill", Element[]> = { line: [], fill: [] };
   for (const mark of marks) {
     if (mark.line) {
       if (!stroke) continue;
@@ -307,7 +307,7 @@ export function masksOf(
     width: n(box.width + 2 * room),
     height: n(box.height + 2 * room),
   };
-  const nameOfMask = (of: "line" | "fill") => `p2d-${of}-${nameOf(shape.id)}`;
+  const nameOfMask = (of: "line" | "fill") => `p2d-${of}-${shape.id}`;
   const mask = (of: "line" | "fill") =>
     contents[of].length
       ? [
@@ -318,7 +318,7 @@ export function masksOf(
       : [];
   return {
     markup: [...mask("fill"), ...mask("line")],
-    fill: `url(#${nameOfMask("fill")})`,
-    line: `url(#${nameOfMask("line")})`,
+    fill: linkTo(nameOfMask("fill")),
+    line: linkTo(nameOfMask("line")),
   };
 }

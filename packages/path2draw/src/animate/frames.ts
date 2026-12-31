@@ -1,6 +1,6 @@
 import { formatNumber } from "../core/commands.ts";
-import { type Attributes, element, type Markup } from "../core/markup.ts";
 import type { ShapeMotion } from "../core/types.ts";
+import { type Attributes, element } from "../svg/markup.ts";
 import { inOneCycle, type Stop } from "./cycle.ts";
 
 /** What a motion changes: an attribute, or one part of the `transform`. */
@@ -33,7 +33,7 @@ export function animationsOf(
   motion: ShapeMotion,
   cycle: number,
   easing: "ease-in-out" | "linear" = "ease-in-out",
-): Markup[] {
+): Element[] {
   const { duration, delay = 0, repeat = "once" } = motion;
   const again = cycle ? inOneCycle(change.stops, motion, cycle, easing) : undefined;
   const turnsBack = !again && repeat === "alternate";

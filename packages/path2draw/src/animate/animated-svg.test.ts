@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeCanvas } from "../../testing/canvas.ts";
 import { fakeStore } from "../../testing/fake-store.ts";
-import { ATTACKS, outlineOf } from "../../testing/markup.ts";
+import { ATTACKS, linksOf, outlineOf } from "../../testing/markup.ts";
 // colocation-ignore: a drawing to export
 import { attachDrawingToStore, draw } from "../pointer/attach.ts";
 import { toAnimatedSVG } from "./animated-svg.ts";
@@ -356,9 +356,9 @@ describe("toAnimatedSVG of values that no check has stopped", () => {
           const svg = svgOf(motion, { id }, loop);
           expect(outlineOf(svg), id).toBe(outlineOf(harmless));
           expect(animationsOf(svg), id).toEqual(animationsOf(harmless));
-          const ids = [...svg.matchAll(/ id="([^"]*)"/g)].map(([, name]) => `url(#${name})`);
-          const links = [...svg.matchAll(/="(url[^"]*)"/g)].map(([, link]) => link);
+          const { ids, links } = linksOf(svg);
           expect(links.sort(), id).toEqual(ids.sort());
+          expect(links, id).toHaveLength(linksOf(harmless).links.length);
         }
       }
     },
