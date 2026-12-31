@@ -1101,6 +1101,14 @@
     user-select: none;
   }
 
+  /* A row out of sight is not laid out, so that a list of many shapes opens quickly. Not the row
+     with the focus: it would cut off the focus ring of its buttons */
+  .p2d-layer-row:not([data-group], :focus-within),
+  .p2d-layer-line:not(:focus-within) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto max(var(--_p2d-target), 32px);
+  }
+
   .p2d-layer-row:focus-visible,
   .p2d-layer-row:focus-visible > .p2d-layer-line {
     outline: 2px solid var(--_p2d-focus);

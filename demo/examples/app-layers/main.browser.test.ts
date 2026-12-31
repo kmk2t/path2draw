@@ -382,6 +382,31 @@ describe("the list of shapes of the app", () => {
     expect(drawing.selection.ids).toEqual([before[0]]);
   });
 
+  it("lays out only the rows in sight, with the height that the others will have", async () => {
+    const { layers, rows } = setup(60);
+    const list = layers.querySelector<HTMLElement>(".p2d-layer-list") as HTMLElement;
+    const first = rows()[0] as HTMLElement;
+    const last = rows()[59] as HTMLElement;
+    const isLaidOut = (row: HTMLElement) =>
+      (row.querySelector(".p2d-layer-name") as HTMLElement).checkVisibility({
+        contentVisibilityAuto: true,
+      });
+    await eventually(() => expect(isLaidOut(first)).toBe(true));
+    expect(isLaidOut(last)).toBe(false);
+    expect(last.offsetHeight).toBe(first.offsetHeight);
+    list.scrollTop = list.scrollHeight;
+    await eventually(() => expect(isLaidOut(last)).toBe(true));
+    expect(last.offsetHeight).toBe(first.offsetHeight);
+  });
+
+  it("does not cut off the focus ring of the buttons of a row", () => {
+    const { button } = setup(2);
+    const hide = button("Shape 1", "Hide");
+    hide.focus();
+    const row = hide.closest(".p2d-layer-row") as HTMLElement;
+    expect(getComputedStyle(row).contentVisibility).toBe("visible");
+  });
+
   it("scrolls the list while a row is dragged to its edge", async () => {
     const { layers, row } = setup(20);
     const list = layers.querySelector<HTMLElement>(".p2d-layer-list") as HTMLElement;

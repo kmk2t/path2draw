@@ -51,6 +51,25 @@ describe("the history buttons of the app", () => {
     expect(disabled()).toEqual(["Redo"]);
   });
 
+  it("keeps the keys of the app after the last Undo and the last Redo with the keyboard", async () => {
+    const { canvas, drawing, root, button, disabled } = setup();
+    dragOn(canvas, LINE);
+
+    button("Undo").focus();
+    await userEvent.keyboard("{Enter}");
+    expect(disabled()).toEqual(["Undo", "New page"]);
+    expect(document.activeElement).toBe(root);
+    await userEvent.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+    expect(drawing.shapes).toHaveLength(1);
+
+    await userEvent.keyboard("{Control>}z{/Control}");
+    button("Redo").focus();
+    await userEvent.keyboard("{Enter}");
+    expect(document.activeElement).toBe(root);
+    await userEvent.keyboard("{Control>}z{/Control}");
+    expect(drawing.shapes).toHaveLength(0);
+  });
+
   it("removes every shape with Clear, and Undo brings them back", async () => {
     const { canvas, drawing, button } = setup();
     dragOn(canvas, LINE);

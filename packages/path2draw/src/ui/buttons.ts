@@ -26,6 +26,8 @@ export interface ButtonGroup {
   legend: string;
   buttons: ButtonSpec[];
   focusedButtonHides?(): void;
+  /** The button with the focus can no longer be pressed, though the editor is not disabled */
+  focusedButtonTurnsOff?(button: HTMLButtonElement): void;
 }
 
 export const isMac = (): boolean => /mac|iphone|ipad/i.test(navigator.platform);
@@ -75,7 +77,11 @@ export function mountButtons(
     for (const [spec, button] of buttons) {
       const face = spec.currentFace?.();
       if (face && face.name !== button.getAttribute("aria-label")) show(button, face);
-      button.disabled = (editor.disabled && !spec.worksInADisabledEditor) || spec.disabled();
+      const off = (editor.disabled && !spec.worksInADisabledEditor) || spec.disabled();
+      const turnsOffWithFocus =
+        off && !button.disabled && !editor.disabled && activeElementOf(button) === button;
+      button.disabled = off;
+      if (turnsOffWithFocus) group.focusedButtonTurnsOff?.(button);
       if (spec.pressed) button.setAttribute("aria-pressed", String(spec.pressed()));
       if (spec.hidden && !editor.disabled) {
         const hadFocus = activeElementOf(button) === button;
