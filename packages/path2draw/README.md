@@ -32,24 +32,6 @@ import { mountDrawingApp } from "path2draw/ui";
 mountDrawingApp(document.querySelector("#app")!, { storageKey: "my-drawing" });
 ```
 
-In the app and in code, shapes can be moved, resized, rotated, lined up, duplicated and grouped, and can have a shadow or a blur; pictures can be made grayscale or sepia, or get another brightness or contrast.
-
-<p align="center">
-  <a href="https://kmk2t.github.io/path2draw/examples/app-inspector/"><img src="https://github.com/kmk2t/path2draw/raw/main/media/effects.png" width="560" alt="The drawing app with Effects open for the selected picture: switches and sliders for Shadow, Blur, Grayscale, Sepia, Brightness and Contrast. On the paper, a line is blurred, a rectangle has a shadow, and the picture is sepia with a shadow"></a>
-</p>
-
-The package is ESM-only and draws only in a browser. To try it without installing, import `https://kmk2t.github.io/path2draw/path2draw.js` in a page: [Getting started](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/getting-started.md#without-a-bundler).
-
-- `path2draw/ui`: [`mountDrawingApp`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-ui.md#mountdrawingapp) puts the app in an element, and [`openDrawingAppDialog`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-ui.md#opendrawingappdialog) opens it in a dialog. Their options and callbacks: [`DrawingAppOptions`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-ui.md#drawingappoptions).
-- `path2draw`: [`draw`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw.md#draw) draws on your own `<canvas>`, with your own UI and the tools you give it (`penTool`, `eraserTool`, `shapeTool`, `textTool`, `moveTool`, `editTool` and more), undo, saving and export. Without `width` and `height` it is an infinite canvas; with them, a sheet of that size.
-- `path2draw/room`: [`createRoom`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-room.md#createroom) keeps copies of one drawing in step while people draw together, over a connection you bring.
-- `path2draw/agent`: [`registerDrawingTools`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-agent.md#registerdrawingtools) gives an AI agent tools to read, change, undo and export the drawing: through WebMCP in a browser that has it, or called from your own code. See [how to use it, with Claude too](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/agent.md).
-- `path2draw/trace`: [`traceImage`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-trace.md#traceimage) turns a photo of a drawing on paper, a logo or another picture into shapes: filled areas, line art, a photo in a few colors, or a cutout without the paper. The app has this as **Convert to shapes**, without an option.
-- `path2draw/animate`: [`animate`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-animate.md#animate) plays the motions of shapes and groups on the canvas (they move, turn, grow, fade, blink or are drawn as if by a pen), and [`toAnimatedSVG`](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/reference/path2draw-animate.md#toanimatedsvg) exports the drawing as an SVG that moves. Give `animate` to the app, and it has a Play button and lets people choose the motions.
-- `path2draw/schema/drawing/v2`: `drawingSchema`, the [JSON Schema of a saved drawing](https://github.com/kmk2t/path2draw/blob/main/packages/path2draw/docs/format.md), to check one on a server too.
-
-For React, there are [two components to copy](https://github.com/kmk2t/path2draw/tree/main/demo/examples/react), with notes for SSR frameworks (Next.js, Nuxt, SvelteKit).
-
 ## Examples
 
 | Example                                                                               | What it shows                                                               | Imports                             |
@@ -67,6 +49,7 @@ For React, there are [two components to copy](https://github.com/kmk2t/path2draw
 | [Convert an image to shapes](https://kmk2t.github.io/path2draw/examples/app-trace/)   | The same in the app, with a preview                                         | `path2draw`, `path2draw/ui`         |
 | [Shapes that move](https://kmk2t.github.io/path2draw/examples/animate/)               | Motions on the canvas, and in an SVG file                                   | `path2draw`, `path2draw/animate`    |
 | [Give shapes a motion](https://kmk2t.github.io/path2draw/examples/app-animate/)       | Choose the motions in the app                                               | `path2draw/ui`, `path2draw/animate` |
+| [React](https://github.com/kmk2t/path2draw/tree/main/demo/examples/react)             | Two components to copy, and notes for SSR frameworks                        | `path2draw`, `path2draw/ui`         |
 
 [All the examples](https://kmk2t.github.io/path2draw/examples/) ([source](https://github.com/kmk2t/path2draw/tree/main/demo/examples)): one use, or one feature, on each page.
 
