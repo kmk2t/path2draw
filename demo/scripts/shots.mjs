@@ -888,7 +888,12 @@ async function shootTop(browser, url, { viewport, touch }) {
         writeFileSync(file, await page.screenshot());
         throw new Error(`The ${format} button downloaded nothing. See ${file}`, { cause: error });
       }),
-      tap(button("Save")).then(() => tap(`.p2d-export-menu button[value="${format}"]`)),
+      (async () => {
+        await tap(button("Save"));
+        await tap(`.p2d-export-menu button[value="${format}"]`);
+        // The SVG has a panel of choices, whose own button saves the file
+        if (format === "svg") await tap(".p2d-svg-save");
+      })(),
     ]);
     if (download.suggestedFilename() !== `drawing.${format}`) {
       throw new Error(`The ${format} button downloaded ${download.suggestedFilename()}`);

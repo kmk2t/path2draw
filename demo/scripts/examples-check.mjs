@@ -432,8 +432,10 @@ async function checkLayout(page) {
     page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
   );
   if (wide > 0) throw new Error(`the page is ${wide}px wider than the screen`);
+  // The preview of Save as SVG has no src until its panel opens
   const broken = await page.evaluate(() =>
     [...document.images]
+      .filter((img) => img.hasAttribute("src"))
       .filter((img) => !img.complete || img.naturalWidth === 0)
       .map((img) => img.src),
   );
