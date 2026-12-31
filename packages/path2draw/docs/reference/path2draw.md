@@ -1331,9 +1331,14 @@ gives the same part.
 
 | Parameter | |
 | --- | --- |
-| `options` | `precision`: the number of decimal places for numbers (0 to 20, default 6); path data is written as is, without rounding. |
+| `options` | `precision`: the number of decimal places for numbers (0 to 20, default 6); path data is written as is, without rounding. `theme`: the colors for a light or a dark background, or for both. `background: false`: without the background. |
 
 **Returns:** The SVG text of the drawing
+
+**Throws:**
+
+- `RangeError` if `precision` is not an integer from 0 to 20
+- `TypeError` if `theme` or `background` is another value
 
 #### `Drawing.undo`
 
@@ -2260,7 +2265,9 @@ What [`Drawing.toSVG`](#drawingtosvg) takes.
 
 | Member | Type | |
 | --- | --- | --- |
+| `background?` | `boolean \| undefined` | `false` leaves the `background` of the drawing out, so that what is behind the SVG shows. The default is `true` |
 | `precision?` | `number` | Number of decimal places for numbers (width, transform, stroke width, etc.) (0 to 20, default 6). `d` is written as is, without rounding |
+| `theme?` | `"light" \| "dark" \| "auto" \| undefined` | The background the colors are for. Left out, every color is as it was drawn (the `theme` of the drawing app is `"auto"` when left out).<br><br>A drawing was made for the light theme, or for the dark one when its background is dark. In the theme it was made for, the colors are as drawn. In the other one, black, white and the grays change places, the background with them, and another color changes only when it could hardly be seen on the new background. Pictures and shadows keep their colors. A color is read when it is a hex color, `rgb()` or a common name such as `"black"`; any other stays as it is.<br><br>`"auto"` has both: the SVG follows `prefers-color-scheme`, also as an `<img>`. The colors for the other theme are CSS in a `<style>`, so a program that reads no CSS shows the drawing as it was drawn. |
 
 ### `ValidationError`
 

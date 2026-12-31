@@ -72,6 +72,8 @@ The options are those of [`DrawingAppOptions`](reference/path2draw-ui.md#drawing
 
 A shape has a `<filter>`, right before its `<g>`, only when it has a shadow, a blur or adjusted colors. Its `id` is `p2d-` and the id of the shape, and the `<g>` refers to it with `filter="url(#p2d-…)"`. Two drawings in one page can have shapes with the same id: show each SVG as an image (`<img>`) then.
 
+With `theme: "auto"`, also what **Save as SVG** of the drawing app writes when the person chooses it, the SVG starts with a `<style>` that has `@media (prefers-color-scheme:dark)` (or `light`), and what changes its color has a `class` that starts with `p2d-dark-` (or `p2d-light-`). Without them the colors are as drawn.
+
 ### SVG of `toAnimatedSVG`
 
 [`toAnimatedSVG`](reference/path2draw-animate.md#toanimatedsvg) of `path2draw/animate` (0.0.19), and **Save as SVG** of the drawing app with `animate` (0.0.20), write the SVG of `toSVG`, and for the shapes with a `motion` and the groups that move (0.0.23) also:

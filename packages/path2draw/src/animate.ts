@@ -17,7 +17,7 @@ import { toAnimatedSVG } from "./animate/animated-svg.ts";
 import { animate } from "./animate/player.ts";
 import type * as Public from "./publicInterface.ts";
 
-export type { DrawingPlayer } from "./publicInterface.ts";
+export type { DrawingPlayer, ToAnimatedSVGOptions, ToSVGOptions } from "./publicInterface.ts";
 
 export { animate, toAnimatedSVG };
 

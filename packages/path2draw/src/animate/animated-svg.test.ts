@@ -250,6 +250,62 @@ describe("toAnimatedSVG", () => {
     });
   });
 
+  describe("with options", () => {
+    const fade: Motion = { type: "fade", to: "in", duration: 2, delay: 0.5 };
+    const spin: Motion = { type: "rotate", turns: 1, duration: 1, repeat: "loop" };
+
+    it("starts everything again with loop, when the last motion that plays once has ended", () => {
+      const drawing = drawingWith(fade);
+      drawing.update([{ ...BOX, id: "b", motion: spin }]);
+      const svg = toAnimatedSVG(drawing, { loop: true });
+      const animations = [...svg.matchAll(/style="animation:([^"]*)"/g)].map(([, value]) => value);
+      expect(animations).toEqual([
+        "p2d-motion-a 2.5s ease-in-out 0s infinite both",
+        "p2d-motion-b 2.5s ease-in-out 0s infinite both",
+      ]);
+      expect(svg).toContain("@keyframes p2d-motion-a{0%{opacity:0}20%{opacity:0}100%{opacity:1}}");
+      expect(toAnimatedSVG(drawing, { loop: false })).toBe(toAnimatedSVG(drawing));
+      drawing.destroy();
+    });
+
+    it("draws again and again with loop", () => {
+      const drawing = drawingWith({ type: "draw", duration: 2 });
+      const svg = toAnimatedSVG(drawing, { loop: true });
+      expect(svg).toMatch(/animation:p2d-draw-1-a 2s linear 0s infinite both/);
+      drawing.destroy();
+    });
+
+    it("is the same with loop when every motion goes on by itself", () => {
+      const drawing = drawingWith(spin);
+      expect(toAnimatedSVG(drawing, { loop: true })).toBe(toAnimatedSVG(drawing));
+      drawing.destroy();
+    });
+
+    it("changes the colors of the shapes, not those of the masks a pen draws with", () => {
+      const style = { strokeStyle: "#fff", lineWidth: 2 };
+      const drawing = drawingWith({ type: "draw", duration: 1 }, { style }, { background: "#000" });
+      const svg = toAnimatedSVG(drawing, { theme: "light", precision: 2 });
+      expect(svg).toMatch(/<mask [^>]*><g fill="none" stroke="#fff">/);
+      expect(svg).toMatch(/<path [^>]* stroke="#000000" /);
+      expect(toAnimatedSVG(drawing, { theme: "auto" }).match(/<style>/g)).toHaveLength(1);
+      drawing.destroy();
+    });
+
+    it("takes the options of toSVG also when nothing moves", () => {
+      const drawing = drawingWith(undefined, {}, { background: "#fff" });
+      const options = { theme: "dark", background: false } as const;
+      expect(toAnimatedSVG(drawing, options)).toBe(drawing.toSVG(options));
+      drawing.destroy();
+    });
+
+    it("refuses a loop that is not true or false", () => {
+      const drawing = drawingWith(fade);
+      expect(() => toAnimatedSVG(drawing, { loop: 1 as never })).toThrow(TypeError);
+      expect(() => toAnimatedSVG(drawing, { theme: "blue" as never })).toThrow(TypeError);
+      drawing.destroy();
+    });
+  });
+
   it("throws a TypeError for a value that is not a drawing", () => {
     expect(() => toAnimatedSVG({} as Drawing)).toThrow(TypeError);
   });

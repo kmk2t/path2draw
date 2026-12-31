@@ -1,6 +1,6 @@
 import type { Drawing } from "../index.ts";
 import { type PlayerInternals, playerInternals } from "../pointer/internals.ts";
-import type { DrawingAppOptions, DrawingPlayer } from "../publicInterface.ts";
+import type { DrawingAppOptions, DrawingPlayer, ToAnimatedSVGOptions } from "../publicInterface.ts";
 import { mountButtons } from "./buttons.ts";
 import type { Editor } from "./editor.ts";
 import { createSvgIcon } from "./svg.ts";
@@ -29,8 +29,15 @@ function internalsOf(player: DrawingPlayer): PlayerInternals {
   return inner;
 }
 
-export function drawingSvg(drawing: Drawing, animate: Animate | undefined): string {
-  const options = { precision: 2 };
+export const movesIn = (drawing: Drawing, animate: Animate | undefined): boolean =>
+  !!animate && internalsOf(animate(drawing)).moves();
+
+export function drawingSvg(
+  drawing: Drawing,
+  animate: Animate | undefined,
+  { loop, ...rest }: ToAnimatedSVGOptions = { precision: 2 },
+): string {
+  const options = animate ? { ...rest, loop } : rest;
   return animate ? internalsOf(animate(drawing)).toSVG(options) : drawing.toSVG(options);
 }
 

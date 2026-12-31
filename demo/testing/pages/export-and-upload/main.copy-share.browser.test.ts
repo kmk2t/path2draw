@@ -1,7 +1,7 @@
 import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { drawLine, mountApp } from "../../app-pages.ts";
+import { drawLine, mountApp, saveSvgButton } from "../../app-pages.ts";
 import { stubEncoder } from "../../encoder.ts";
 import "../../page.ts";
 import { axeViolations, later } from "../../ui.ts";
@@ -51,6 +51,7 @@ function setup(options: DrawingAppOptions = {}) {
   const pick = async (name: string) => {
     await userEvent.click(trigger());
     await userEvent.click(item(name));
+    if (name.includes("SVG")) await userEvent.click(saveSvgButton(part));
   };
   const notice = () => mounted.container.querySelector(".p2d-notice")?.textContent;
   return { ...mounted, part, trigger, items, names, item, pick, notice };

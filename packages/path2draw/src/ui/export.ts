@@ -3,9 +3,9 @@ import type { DrawingAppOptions, ExportedFile } from "../publicInterface.ts";
 import { type ButtonSpec, mountButtons } from "./buttons.ts";
 import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
-import { drawingSvg } from "./playback.ts";
-import { bindMenuKeys, bindPopup, hidePopup } from "./popup.ts";
+import { bindMenuKeys, bindPopup, hidePopup, isPopupOpen } from "./popup.ts";
 import { createSvgIcon, setIcon } from "./svg.ts";
+import { createSvgSettings } from "./svg-settings.ts";
 import type { Part } from "./toolbar.ts";
 
 export type { ExportedFile };
@@ -84,7 +84,7 @@ let menus = 0;
 
 /**
  * Adds to the container what downloads the drawing: as an SVG file (coordinates rounded to 2
- * digits) or as a PNG file (twice the pixels of the drawing; with `backgroundImage`, the
+ * digits), once a panel has asked how it is to be, or as a PNG file (twice the pixels of the drawing; with `backgroundImage`, the
  * background, white, the picture and the lines at one pixel per drawing unit), and what copies or
  * shares that PNG. With two outputs or more it is one button that
  * opens a menu of them; with one it is a button that does it at once. It is disabled
@@ -134,9 +134,7 @@ export function mountExport(container: HTMLElement, editor: Editor, options: Exp
   };
   const save = async (format: "svg" | "png") => {
     const blob =
-      format === "svg"
-        ? new Blob([drawingSvg(drawing, animate)], { type: "image/svg+xml" })
-        : await png();
+      format === "svg" ? new Blob([settings.svg()], { type: "image/svg+xml" }) : await png();
     await onExport({ format, blob, fileName: `${fileName}.${format}` });
   };
   const failures: Partial<Record<Output, string>> = {
@@ -161,6 +159,25 @@ export function mountExport(container: HTMLElement, editor: Editor, options: Exp
     }
   };
 
+  const settings = createSvgSettings(drawing, labels, animate, () => {
+    hidePopup(settings.element);
+    trigger.focus();
+    void run("svg");
+  });
+  let trigger: HTMLButtonElement;
+  /** The panel that asks how the SVG is to be, beside the button */
+  const addSettings = (after: HTMLElement, opensOnPress: boolean) => {
+    after.after(settings.element);
+    return bindPopup(trigger, settings.element, `p2d-export-${++menus}`, settings.open, {
+      opensOnPress,
+      onClose: settings.close,
+    });
+  };
+  const syncSettings = () => {
+    settings.disable(editor.disabled || disabled());
+    if (isPopupOpen(settings.element)) settings.refresh();
+  };
+
   const [only] = outputs;
   if (only && outputs.length === 1) {
     const faces: Readonly<Record<Output, Pick<ButtonSpec, "icon" | "caption" | "text">>> = {
@@ -172,10 +189,29 @@ export function mountExport(container: HTMLElement, editor: Editor, options: Exp
     const part = mountButtons(container, editor, {
       kind: "export",
       legend: labels.download,
-      buttons: [{ name: names[only], ...faces[only], disabled, click: () => run(only) }],
+      buttons: [
+        {
+          name: names[only],
+          ...faces[only],
+          disabled,
+          click: () => (only === "svg" ? undefined : run(only)),
+        },
+      ],
     });
     sync = part.sync;
-    return part;
+    if (only !== "svg") return part;
+    trigger = part.element.querySelector("button") as HTMLButtonElement;
+    trigger.setAttribute("aria-haspopup", "dialog");
+    addSettings(trigger, true);
+    const stop = editor.watch(syncSettings);
+    return {
+      element: part.element,
+      destroy() {
+        stop();
+        settings.close();
+        part.destroy();
+      },
+    };
   }
 
   const part = mountButtons(container, editor, {
@@ -191,7 +227,7 @@ export function mountExport(container: HTMLElement, editor: Editor, options: Exp
       },
     ],
   });
-  const trigger = part.element.querySelector("button") as HTMLButtonElement;
+  trigger = part.element.querySelector("button") as HTMLButtonElement;
   trigger.setAttribute("aria-haspopup", "menu");
 
   const menu = el("div", "p2d-menu p2d-export-menu");
@@ -232,13 +268,15 @@ export function mountExport(container: HTMLElement, editor: Editor, options: Exp
     if (outputs.includes("share")) prepare();
   });
   bindMenuKeys(trigger, menu, enter);
+  const settingsPopup = outputs.includes("svg") ? addSettings(menu, false) : undefined;
   menu.addEventListener("click", (event) => {
     const item = event.target instanceof Element ? event.target.closest("button") : null;
     const output = outputs.find((each) => each === item?.value);
     if (!output) return;
     hidePopup(menu);
     trigger.focus();
-    void run(output);
+    if (output === "svg") settingsPopup?.open();
+    else void run(output);
   });
 
   const syncItems = () => {
@@ -253,11 +291,13 @@ export function mountExport(container: HTMLElement, editor: Editor, options: Exp
   const stop = editor.watch(() => {
     forget();
     syncItems();
+    if (settingsPopup) syncSettings();
   });
   return {
     element: part.element,
     destroy() {
       stop();
+      settings.close();
       part.destroy();
     },
   };

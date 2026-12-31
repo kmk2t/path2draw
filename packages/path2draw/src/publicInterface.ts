@@ -142,6 +142,24 @@ export declare function zoomGestures(options?: ZoomGesturesOptions): ZoomGesture
 export interface ToSVGOptions {
   /** Number of decimal places for numbers (width, transform, stroke width, etc.) (0 to 20, default 6). `d` is written as is, without rounding */
   readonly precision?: number;
+  /**
+   * The background the colors are for. Left out, every color is as it was drawn (the `theme` of the
+   * drawing app is `"auto"` when left out).
+   *
+   * @remarks
+   * A drawing was made for the light theme, or for the dark one when its background is dark. In
+   * the theme it was made for, the colors are as drawn. In the other one, black, white and the grays change places, the
+   * background with them, and another color changes only when it could hardly be seen on the new
+   * background. Pictures and shadows keep their colors. A color is read when it is a hex color,
+   * `rgb()` or a common name such as `"black"`; any other stays as it is.
+   *
+   * `"auto"` has both: the SVG follows `prefers-color-scheme`, also as an `<img>`. The
+   * colors for the other theme are CSS in a `<style>`, so a program that reads no CSS shows the
+   * drawing as it was drawn.
+   */
+  readonly theme?: "light" | "dark" | "auto" | undefined;
+  /** `false` leaves the `background` of the drawing out, so that what is behind the SVG shows. The default is `true` */
+  readonly background?: boolean | undefined;
 }
 /** What {@link Drawing.toBlob} takes. The names follow `canvas.toBlob`. */
 export interface ToBlobOptions {
@@ -1029,8 +1047,11 @@ export interface Drawing {
    * gives the same part.
    *
    * @param options `precision`: the number of decimal places for numbers (0 to 20, default 6);
-   * path data is written as is, without rounding.
+   * path data is written as is, without rounding. `theme`: the colors for a light or a dark
+   * background, or for both. `background: false`: without the background.
    * @returns The SVG text of the drawing
+   * @throws `RangeError` if `precision` is not an integer from 0 to 20
+   * @throws `TypeError` if `theme` or `background` is another value
    */
   toSVG(options?: ToSVGOptions): string;
   /**
@@ -2137,6 +2158,28 @@ export interface Labels {
   readonly downloadSvg: string;
   /** The name of the button that downloads the drawing as a PNG file. */
   readonly downloadPng: string;
+  /** The title of the panel that asks how the SVG file is to be. Its button is `download`, and the name of its choice of motions `motion`. */
+  readonly svgSettings: string;
+  /** The SVG without the motions. */
+  readonly svgMotionNone: string;
+  /** The SVG in which each motion plays as often as it is set to. */
+  readonly svgMotionAsSet: string;
+  /** The SVG that starts again when it has ended. */
+  readonly svgMotionAgain: string;
+  /** The name of the choice between the colors for a light and a dark background. */
+  readonly svgTheme: string;
+  /** The colors for a light background. */
+  readonly svgThemeLight: string;
+  /** The colors for a dark background. */
+  readonly svgThemeDark: string;
+  /** Both, as the device of the person who sees the SVG says. */
+  readonly svgThemeAuto: string;
+  /** The name of the choice whether the SVG has the background. */
+  readonly svgBackground: string;
+  /** The SVG with the background. */
+  readonly svgBackgroundOn: string;
+  /** The SVG without the background. */
+  readonly svgBackgroundOff: string;
   /** The name of the default color black. */
   readonly black: string;
   /** The name of the default color red. */
@@ -3020,9 +3063,16 @@ export interface DrawingAppOptions {
   /**
    * The Save menu: true (the default) has **Copy image**, **Share…**, **Save as PNG image** and
    * **Save as SVG**, false leaves it out, or pass what it has in its order, such as
-   * `["png", "svg"]`. One of them alone becomes a button that does it at once.
+   * `["png", "svg"]`. One of them alone becomes a button of its own.
    *
    * @remarks
+   * **Save as SVG** opens a panel with a preview, which asks how the file is to be: **Motion** (None,
+   * As set, or Repeat, which starts the whole drawing again; only with
+   * {@link DrawingAppOptions.animate} and something that moves), **Colors** (Light, Dark, or Auto for both) and
+   * **Background** (Shown or None; only when the drawing has one). They are `loop`, `theme` and `background` of
+   * {@link ToSVGOptions} and {@link ToAnimatedSVGOptions}. As the panel comes, the file is the
+   * drawing as it is. The choices stay until the app is taken away.
+   *
    * `"copy"` puts the drawing on the clipboard, and `"share"` opens the share sheet of the device,
    * both as the PNG that `"png"` saves. Where the browser cannot do it, it is left out: copying
    * needs a page on `https:` (or `localhost`), and sharing a browser that shares files, as those of
@@ -3130,7 +3180,8 @@ export interface DrawingAppOptions {
    * `layers: false` there is no Motion part, and Play plays the motions that your code gives.
    *
    * With `animate`, **Save as SVG** and `svg` of {@link DrawingAppDialogResult} are the SVG that
-   * moves ({@link toAnimatedSVG}) when a shape or a group has a motion. The PNG is the drawing at rest.
+   * moves ({@link toAnimatedSVG}) when a shape or a group has a motion, unless the person chooses the SVG
+   * without it. The PNG is the drawing at rest.
    */
   animate?: typeof animate;
   /**
@@ -4254,6 +4305,15 @@ export interface DrawingPlayer {
  * @throws `TypeError` if `drawing` is not a drawing
  */
 export declare function animate(drawing: Drawing): DrawingPlayer;
+/** What {@link toAnimatedSVG} takes: what {@link Drawing.toSVG} takes, and `loop`. */
+export interface ToAnimatedSVGOptions extends ToSVGOptions {
+  /**
+   * True starts the whole drawing again when the last motion that plays once has ended, as
+   * `loop` of {@link DrawingPlayer.play} does. The default is false: each motion plays as often as
+   * its `repeat` says
+   */
+  readonly loop?: boolean | undefined;
+}
 /**
  * The drawing as an SVG that moves: {@link Drawing.toSVG} with the motion of each shape
  * ({@link ShapeData.motion}) and group ({@link ShapeData.groupMotions}) as CSS `@keyframes` in it, so
@@ -4267,18 +4327,21 @@ export declare function animate(drawing: Drawing): DrawingPlayer;
  * ```
  *
  * It moves as the canvas does with `animate(drawing).play()`. A motion that is played once stays at
- * its end, as the SVG does not know when the others have ended. The shapes stay at rest for a
+ * its end; with `loop: true`, the whole drawing starts again. The shapes stay at rest for a
  * person who asked for less motion (`prefers-reduced-motion: reduce`), and in a program that does not
  * play CSS.
  *
  * The SVG is as large as that of `toSVG`: a shape that moves off the sheet is cut off at its edge.
  * On an infinite canvas it is as large as what the shapes need while they move. Without a motion
- * the result is that of `toSVG()`.
+ * the result is that of `toSVG` with the same options.
  *
  * The motions are in a `<style>` and in `style` attributes, so a page whose Content Security Policy
  * does not allow them shows the SVG as an `<img>`, and code that cleans SVGs has to leave them in.
  *
  * @param drawing The drawing of `draw`, or `app.drawing` of `path2draw/ui`.
- * @throws `TypeError` if `drawing` is not a drawing
+ * @param options `loop`, and the options of {@link Drawing.toSVG}. All of them are optional.
+ * @throws `TypeError` if `drawing` is not a drawing, or `loop`, `theme` or `background` is another
+ * value
+ * @throws `RangeError` if `precision` is not an integer from 0 to 20
  */
-export declare function toAnimatedSVG(drawing: Drawing): string;
+export declare function toAnimatedSVG(drawing: Drawing, options?: ToAnimatedSVGOptions): string;

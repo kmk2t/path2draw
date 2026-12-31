@@ -1,6 +1,7 @@
 import type { DrawingApp, DrawingAppOptions, ExportedFile } from "path2draw/ui";
 import { describe, expect, it, vi } from "vitest";
 import { drawLine, fire, forget, KEY, SAVE_DELAY_MS, setup } from "../../testing/app-main-mount.ts";
+import { saveSvgButton } from "../../testing/app-pages.ts";
 import { stubEncoder } from "../../testing/encoder.ts";
 import { later } from "../../testing/ui.ts";
 import { READABLE_SAVE, UNREADABLE_SAVES } from "../../testing/unreadable-saves.ts";
@@ -55,6 +56,7 @@ describe("what the app gives back", () => {
       drawLine(canvas);
       const encoded = stubEncoder();
       button("Save as SVG (sharp at any size)")!.click();
+      saveSvgButton(document).click();
       await eventually(() => expect(button("Save as PNG image")!.disabled).toBe(false));
       button("Save as PNG image")!.click();
       await eventually(() => expect(files).toHaveLength(2));
@@ -82,6 +84,7 @@ describe("what the app gives back", () => {
       const png = button("Save as PNG image")!;
       const menu = button("Save")!;
       svg.click();
+      saveSvgButton(document).click();
       await eventually(() => expect(onExport).toHaveBeenCalledTimes(1));
       expect([menu.disabled, svg.disabled, png.disabled]).toEqual([true, true, true]);
       png.click();
@@ -102,6 +105,7 @@ describe("what the app gives back", () => {
       });
       drawLine(canvas);
       button("Save as SVG (sharp at any size)")!.click();
+      saveSvgButton(document).click();
       await eventually(() =>
         expect(part(".p2d-notice-box")?.textContent).toBe("Could not save the file"),
       );
@@ -115,6 +119,7 @@ describe("what the app gives back", () => {
       const { canvas, button } = setup();
       drawLine(canvas);
       button("Save as SVG (sharp at any size)")!.click();
+      saveSvgButton(document).click();
       await eventually(() => expect(click).toHaveBeenCalledTimes(1));
       expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("drawing.svg");
     });

@@ -51,6 +51,26 @@ mountDrawingApp(document.querySelector("#app")!, {
 });
 ```
 
+The panel of **Save as SVG** lets the person choose the motion, the colors and the background of the file. `onExport` gets the file with those choices.
+
+## An SVG for a dark page
+
+`toSVG` and [`toAnimatedSVG`](reference/path2draw-animate.md#toanimatedsvg) write the colors as they were drawn. `theme` changes them for the page the SVG is for, and `background: false` leaves the background out:
+
+```ts
+import { draw } from "path2draw";
+import { toAnimatedSVG } from "path2draw/animate";
+
+const drawing = draw(document.querySelector("canvas")!, { width: 800, height: 600 });
+
+const dark = drawing.toSVG({ theme: "dark" }); // black lines are white, a white background is dark
+const both = drawing.toSVG({ theme: "auto", background: false }); // follows prefers-color-scheme
+const again = toAnimatedSVG(drawing, { theme: "auto", loop: true }); // starts again at its end
+```
+
+- Black, white and the grays change places. Another color stays, unless it could hardly be seen on the new background. So a black line on a yellow shape becomes white on yellow: look at the result.
+- With `"auto"`, the browser of the person who sees the SVG decides. If it does not do that for an SVG in an `<img>`, the colors are as drawn. To decide on the page, save one file for each theme and show them with `<picture>` and `media="(prefers-color-scheme: dark)"`.
+
 ## Keep in mind
 
 - While the promise of `onExport` is pending, the button is disabled. **Copy image** and **Share…** do not call it.

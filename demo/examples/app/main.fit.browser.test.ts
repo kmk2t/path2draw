@@ -1,6 +1,7 @@
 import { type DrawingAppOptions, type ExportedFile, mountDrawingApp } from "path2draw/ui";
 import { describe, expect, it, vi } from "vitest";
 import { key } from "../../testing/app-main-mount.ts";
+import { saveSvgButton } from "../../testing/app-pages.ts";
 import { type Encoded, stubEncoder } from "../../testing/encoder.ts";
 import { paperBox } from "../../testing/paper.ts";
 import { nodesOf } from "../../testing/pixels.ts";
@@ -197,6 +198,7 @@ describe("mountDrawingApp with backgroundImage", () => {
     expect(isLine(png.at(...BEND))).toBe(true);
 
     button("Save as SVG (sharp at any size)").click();
+    saveSvgButton(document).click();
     await eventually(() => expect(files).toHaveLength(2));
     const svg = await files[1]!.blob.text();
     expect(svg).toBe(drawing.toSVG({ precision: 2 }));

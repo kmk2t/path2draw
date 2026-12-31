@@ -12,6 +12,7 @@ import {
   key,
   setup,
 } from "../../testing/app-main-mount.ts";
+import { saveSvgButton } from "../../testing/app-pages.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
 import { eventually } from "../../testing/wait.ts";
 
@@ -133,6 +134,7 @@ describe("an app without a size is an infinite canvas", () => {
     const mounted = setup({ onExport: (file) => void files.push(file) }, 1000, 600);
     drawLine(mounted.canvas);
     mounted.button("Save as SVG (sharp at any size)")!.click();
+    saveSvgButton(document).click();
     await eventually(() => expect(files).toHaveLength(1));
     const svg = await files[0]!.blob.text();
     expect(svg).not.toContain("circle");
@@ -229,6 +231,7 @@ describe("an app without a size is an infinite canvas", () => {
     await goTo(mounted, 1500, 900);
     drawAt(mounted, 1500, 900);
     mounted.button("Save as SVG (sharp at any size)")!.click();
+    saveSvgButton(document).click();
     await eventually(() => expect(files).toHaveLength(1));
     await eventually(() => expect(mounted.button("Save as PNG image")!.disabled).toBe(false));
     mounted.button("Save as PNG image")!.click();
