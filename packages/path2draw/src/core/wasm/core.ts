@@ -5,6 +5,7 @@ import { type Loaded, load } from "./load.ts";
 interface Exports {
   parse(address: number, length: number, withoutArcs: boolean): number;
   geometry(address: number, length: number, how: number): number;
+  boxes(address: number, count: number, moved: boolean): void;
   serialize(address: number, length: number, precision: number): void;
   relative(address: number, length: number): void;
   transform(address: number, length: number): void;

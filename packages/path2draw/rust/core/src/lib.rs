@@ -64,6 +64,33 @@ pub unsafe extern "C" fn geometry(matrix: *const f64, len: usize, how: u32) -> b
     fault.is_none()
 }
 
+/// The box of each of many paths. The input is the length of each path, then (when `moved`) for each
+/// path whether it has a matrix and its 6 numbers, then the text of all the paths. The output has 5
+/// numbers for each path: the code of its fault, and its box (NaN without one).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn boxes(lengths: *const f64, count: usize, moved: bool) {
+    const OF_A_MATRIX: usize = 7;
+    let after_lengths = unsafe { lengths.add(count) };
+    let lengths = unsafe { input(lengths, count) };
+    let of_matrices = if moved { count * OF_A_MATRIX } else { 0 };
+    let matrices = unsafe { input(after_lengths, of_matrices) };
+    let mut text = unsafe { after_lengths.add(of_matrices) } as *const u8;
+    let mut out = Vec::with_capacity(count * 5);
+    for (i, &length) in lengths.iter().enumerate() {
+        let (read, fault) = path::parse(unsafe { input(text, length as usize) });
+        text = unsafe { text.add(length as usize) };
+        let mut list = read.list;
+        if let Some([has_one, matrix @ ..]) = matrices.get(i * OF_A_MATRIX..(i + 1) * OF_A_MATRIX)
+            && *has_one != 0.0
+        {
+            list = path::transform(&list, matrix);
+        }
+        out.push(fault.map_or(0, |fault| fault.code) as f64);
+        out.extend(path::bounds(&list).unwrap_or([f64::NAN; 4]));
+    }
+    give(out);
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn serialize(list: *const f64, len: usize, precision: u32) {
     give(path::serialize(unsafe { input(list, len) }, precision));

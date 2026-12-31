@@ -2,6 +2,7 @@ import type { Bounds } from "./bounds.ts";
 import { curveBounds } from "./geometry.ts";
 import { imageOf } from "./image.ts";
 import { applyToPoint, IDENTITY } from "./matrix.ts";
+import { pathBox } from "./path-boxes.ts";
 import { type ResolvedStyle, resolveStyle } from "./style.ts";
 import type { Scene, Shape } from "./types.ts";
 
@@ -14,7 +15,7 @@ export function strokeReach(stroke: NonNullable<ResolvedStyle["stroke"]>): numbe
 
 function work(shape: Shape): Bounds | null {
   const { stroke } = resolveStyle(shape.style);
-  const box = curveBounds(shape);
+  const box = shape.type === "path" ? pathBox(shape.d) : curveBounds(shape);
   if (!box) return null;
   const reach = stroke && !imageOf(shape) ? strokeReach(stroke) : 0;
   const matrix = shape.transform ?? IDENTITY;

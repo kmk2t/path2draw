@@ -1,9 +1,9 @@
 import { shapePath } from "../canvas/draw.ts";
 import { strokeReach } from "../core/drawn-bounds.ts";
-import { curveBounds } from "../core/geometry.ts";
 import { imageOf } from "../core/image.ts";
 import { IDENTITY, invert, scaleOf } from "../core/matrix.ts";
 import { sortedShapes } from "../core/patch.ts";
+import { pathBox } from "../core/path-boxes.ts";
 import { type ResolvedStyle, resolveStyle } from "../core/style.ts";
 import type { Matrix, Scene, Shape } from "../core/types.ts";
 
@@ -48,7 +48,7 @@ export function localBox(shape: Shape): LocalBox | null {
     }
     return { minX, minY, maxX, maxY };
   }
-  const b = curveBounds(shape);
+  const b = pathBox(shape.d);
   if (!b) return null;
   return { minX: b.x, minY: b.y, maxX: b.x + b.width, maxY: b.y + b.height };
 }
