@@ -109,7 +109,7 @@ describe("the page agent", () => {
     expect(bounds?.width).toBeGreaterThan(40);
 
     const exported = await call<{ svg: string }>("path2draw_export", { format: "svg" });
-    expect(exported.svg).toContain("a &#60; b");
+    expect(exported.svg).toContain("a &lt; b");
   });
 
   it("calls the same tools from the buttons, and follows the person's pen", async () => {

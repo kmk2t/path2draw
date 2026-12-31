@@ -9,7 +9,6 @@ export {
 } from "./memory-store.ts";
 export { applyPatch, applyPatches, editScene, sortedShapes, tryApplyPatch } from "./patch.ts";
 export { PathData, type PathDataOptions } from "./path-data.ts";
-export { type RenderToSVGOptions, renderToSVG } from "./render-svg.ts";
 export {
   type Issue,
   type Result,

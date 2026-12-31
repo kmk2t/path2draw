@@ -118,14 +118,14 @@ const heightAt = (t: number): number => t * t * (3 - 2 * t);
 /** `ease-in-out` of CSS. */
 export const easeInOut = (x: number): number => heightAt(placeOnTheCurve(x));
 
-/** The part of `ease-in-out` from 0 to `x` (more than 0): how far it comes, and a curve of CSS for it alone. */
-export function easingUntil(x: number): { readonly reached: number; readonly css: string } {
+/** The part of `ease-in-out` from 0 to `x` (more than 0): how far it comes, and the `keySplines` for it alone. */
+export function easingUntil(x: number): { readonly reached: number; readonly spline: string } {
   const t = placeOnTheCurve(x);
   const secondX = 2 * (1 - t) * t * 0.42 + t * t * 0.58;
   const curve = [(0.42 * t) / x, 0, secondX / x, 1 / (3 - 2 * t)];
   return {
     reached: heightAt(t),
-    css: `cubic-bezier(${curve.map((value) => formatNumber(value, 6)).join(",")})`,
+    spline: curve.map((value) => formatNumber(value, 6)).join(" "),
   };
 }
 

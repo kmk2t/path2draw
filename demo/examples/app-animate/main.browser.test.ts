@@ -97,7 +97,7 @@ describe("an app without animate", () => {
     expect(part('[data-section="motion"]')).toBeNull();
     await exportAs(root, "svg");
     await until(() => files.length === 1);
-    expect(await files[0]?.blob.text()).not.toContain("@keyframes");
+    expect(await files[0]?.blob.text()).not.toContain("<animate");
   });
 
   it("refuses an animate that is not the one of path2draw/animate", () => {
@@ -421,7 +421,7 @@ describe("the files", () => {
     expect(await (await save("svg")).blob.text()).toBe(drawing.toSVG({ precision: 2 }));
     drawing.update([{ id: rect, motion: LONG_MOVE }]);
     const moving = await (await save("svg")).blob.text();
-    expect(moving).toContain("@keyframes");
+    expect(moving).toContain("<animate");
     expect(moving).toContain("prefers-reduced-motion");
     expect((await save("png")).blob.type).toBe("image/png");
   });
@@ -445,7 +445,7 @@ describe("the files", () => {
     press($(".p2d-play button", dialog), "Escape");
     expect(dialog.open).toBe(true);
     $<HTMLButtonElement>(".p2d-dialog-done", dialog).click();
-    expect((await result)?.svg).toContain("@keyframes");
+    expect((await result)?.svg).toContain("<animate");
   });
 });
 

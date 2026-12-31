@@ -37,7 +37,7 @@ const ROOM = { text: "createRoom:", of: "path2draw/room" };
 const ZOOM_GESTURES = { text: "gesturestart", of: "zoomGestures" };
 const AGENT = { text: "path2draw_read_drawing", of: "path2draw/agent" };
 const TRACE = { text: "traceImage: colors", of: "path2draw/trace" };
-const ANIMATE = { text: "p2d-motion-", of: "path2draw/animate" };
+const ANIMATE = { text: "animateTransform", of: "path2draw/animate" };
 const CONVERT_PANEL = {
   text: "p2d-button p2d-convert-button",
   of: "the panel of Convert to shapes",

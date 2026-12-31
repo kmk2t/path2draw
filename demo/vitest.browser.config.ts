@@ -3,6 +3,7 @@ import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import { tracingCommands } from "./testing/block-tracing.ts";
 import { pickBrowsers } from "./testing/browsers.ts";
+import { reduceMotion } from "./testing/reduce-motion.ts";
 
 const testsOf = (pages: string[]) =>
   pages.map((page) => `{examples,testing/pages}/${page}/*.browser.test.ts`);
@@ -80,7 +81,7 @@ export default defineConfig({
     reporters: ["default", "./testing/e2e-limit-reporter.mjs"],
     browser: {
       enabled: true,
-      commands: tracingCommands,
+      commands: { ...tracingCommands, reduceMotion },
       headless: true,
       viewport: { width: 1280, height: 800 },
       provider: playwright(),

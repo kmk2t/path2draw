@@ -25,6 +25,16 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 - `path2draw/ui`: when **Undo** or **Redo** has the focus and there is nothing more to undo or redo, the focus goes to the app. It was lost before, and the keys of the app (Redo among them) did nothing until the app was pressed again.
 
+### Changed: an SVG that moves has `<animate>` in it, not CSS
+
+- `toAnimatedSVG` and **Save as SVG** write the motions as `<animate>`, `<animateTransform>` and `<set>`, no longer as CSS `@keyframes`. The SVG moves as before, and still stands still for a person who asked for less motion. The ids of the shapes are no longer in its CSS, and the motions of several SVGs in one page no longer get mixed up when their shapes have the same ids.
+- Code that cleans these SVGs has to let these elements through; many cleaners take them out, and the drawing stands still then. See [Receiving drawings](docs/receiving-drawings.md#svg-of-toanimatedsvg).
+
+### Changed: the browser makes the SVG
+
+- `drawing.toSVG` and `toAnimatedSVG` make the SVG with the DOM and `XMLSerializer` of the browser. The picture is the same, but the text is written a little differently (`&lt;` and not `&#60;`, `<svg/>` and not `<svg></svg>`), and can differ between browsers. Compare `drawing.toJSON()`, not the SVG, to see whether a drawing has changed.
+- With `theme: "auto"`, the classes are made of the color in the other theme (`p2d-dark-stroke-ffffff`).
+
 ## [0.0.36] - 2026-12-31
 
 ### Changed: many shapes are moved and selected faster

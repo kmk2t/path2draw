@@ -97,10 +97,8 @@ describe("the motion of a group in the drawing app", () => {
       await exportAs(root, "svg");
       await until(() => files.length === 1);
       const svg = await files[0]?.blob.text();
-      expect(svg).toContain(
-        "@keyframes p2d-group-motion-1{from{transform:translate(225px,150px) rotate(0turn) translate(-225px,-150px)}",
-      );
-      expect(svg?.match(/<g style="animation:p2d-group-motion-1 /g)).toHaveLength(1);
+      expect(svg?.match(/<g class="p2d-moving"><animateTransform /g)).toHaveLength(1);
+      expect(svg).toMatch(/ type="rotate" values="0 225 150;[-\d.]+ 225 150"/);
     },
   );
 
@@ -268,6 +266,6 @@ describe("the motion of a group in the drawing app", () => {
     await userEvent.click(inBar("Motion")!);
     await userEvent.selectOptions(kind(), "rotate");
     dialog.querySelector<HTMLButtonElement>(".p2d-dialog-done")!.click();
-    expect((await result)?.svg).toContain("p2d-group-motion-1");
+    expect((await result)?.svg).toMatch(/<g class="p2d-moving"><animateTransform /);
   });
 });

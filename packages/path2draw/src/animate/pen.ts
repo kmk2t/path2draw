@@ -4,13 +4,15 @@ import { formatNumber } from "../core/commands.ts";
 import { strokeReach } from "../core/drawn-bounds.ts";
 import { groupsOf, type Path, pathsOf } from "../core/groups.ts";
 import { imageOf } from "../core/image.ts";
-import { type Attributes, element, type Markup, nameOf } from "../core/markup.ts";
 import { IDENTITY } from "../core/matrix.ts";
 import { parsePathData } from "../core/parse.ts";
 import { sortedShapes } from "../core/patch.ts";
 import { resolveStyle } from "../core/style.ts";
 import { lineHeightOf, textLines } from "../core/text.ts";
 import type { Scene, Shape, ShapeMotion, ShapeText } from "../core/types.ts";
+import { type Attributes, element, linkTo } from "../svg/markup.ts";
+import { MOVING } from "../svg/render-svg.ts";
+import type { Stop } from "./cycle.ts";
 import { isPainted, type Motions, type Moving, progressAt } from "./motion.ts";
 
 type Segment = readonly number[];
@@ -232,7 +234,11 @@ export function partAt(
  * The masks that let the SVG show what the pen has drawn: every mark is a white line in a mask, and
  * its one dash, as long as the line, comes in along it.
  */
-export function masksOf(shape: Shape, { marks }: Drawn, animationOf: (frames: string) => string) {
+export function masksOf(
+  shape: Shape,
+  { marks }: Drawn,
+  animationOf: (stops: readonly Stop[]) => Element[],
+) {
   const { stroke } = resolveStyle(shape.style);
   const ink = (
     d: string,
@@ -243,21 +249,28 @@ export function masksOf(shape: Shape, { marks }: Drawn, animationOf: (frames: st
   ) => {
     // Longer than the line, whatever length the browser finds
     const dash = length * 1.02 + 1;
-    const end = Math.min(mark.to * 100, 99.99);
-    const start = Math.max(0, Math.min(mark.from * 100, end - 0.001));
-    const at = (percent: number) => `${formatNumber(percent, 6)}%`;
-    const offset = (value: number) => `{stroke-dashoffset:${n(value)}px}`;
-    const animation = animationOf(
-      `0%,${at(start)}${offset(dash + 1)}${at(end)}${offset(dash - swept)}${at(end + 0.01)},100%${offset(0)}`,
+    const end = Math.min(mark.to, 0.9999);
+    const start = Math.max(0, Math.min(mark.from, end - 0.00001));
+    const stop = (at: number, offset: number): Stop => ({ at, value: [Number(n(offset))] });
+    const animation = animationOf([
+      ...(start ? [stop(0, dash + 1)] : []),
+      stop(start, dash + 1),
+      stop(end, dash - swept),
+      ...(end < 0.9999 ? [stop(end + 0.0001, 0)] : []),
+      stop(1, 0),
+    ]);
+    return element(
+      "path",
+      {
+        d,
+        ...attributes,
+        "stroke-dasharray": `${n(dash)} ${n(dash + 2)}`,
+        class: MOVING,
+      },
+      animation,
     );
-    return element("path", {
-      d,
-      ...attributes,
-      "stroke-dasharray": `${n(dash)} ${n(dash + 2)}`,
-      style: `animation:${animation}`,
-    });
   };
-  const contents: Record<"line" | "fill", Markup[]> = { line: [], fill: [] };
+  const contents: Record<"line" | "fill", Element[]> = { line: [], fill: [] };
   for (const mark of marks) {
     if (mark.line) {
       if (!stroke) continue;
@@ -294,7 +307,7 @@ export function masksOf(shape: Shape, { marks }: Drawn, animationOf: (frames: st
     width: n(box.width + 2 * room),
     height: n(box.height + 2 * room),
   };
-  const nameOfMask = (of: "line" | "fill") => `p2d-${of}-${nameOf(shape.id)}`;
+  const nameOfMask = (of: "line" | "fill") => `p2d-${of}-${shape.id}`;
   const mask = (of: "line" | "fill") =>
     contents[of].length
       ? [
@@ -305,7 +318,7 @@ export function masksOf(shape: Shape, { marks }: Drawn, animationOf: (frames: st
       : [];
   return {
     markup: [...mask("fill"), ...mask("line")],
-    fill: `url(#${nameOfMask("fill")})`,
-    line: `url(#${nameOfMask("line")})`,
+    fill: linkTo(nameOfMask("fill")),
+    line: linkTo(nameOfMask("line")),
   };
 }

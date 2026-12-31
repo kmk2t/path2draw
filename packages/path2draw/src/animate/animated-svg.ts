@@ -1,15 +1,13 @@
-import { formatNumber } from "../core/commands.ts";
 import { exportBox } from "../core/drawn-bounds.ts";
 import { pathsOf } from "../core/groups.ts";
-import { nameOf } from "../core/markup.ts";
-import { renderToSVG, type SVGMotions } from "../core/render-svg.ts";
 import { resolveStyle } from "../core/style.ts";
 import type { PathShape, Scene, Shape } from "../core/types.ts";
 import { isInfinite } from "../core/validate.ts";
 import { toolEnvOf } from "../pointer/internals.ts";
 import type { Drawing, ToAnimatedSVGOptions } from "../publicInterface.ts";
+import { MOVING, renderToSVG, type SVGMotions } from "../svg/render-svg.ts";
 import { checkDrawing } from "./check-drawing.ts";
-import { inOneCycle } from "./cycle.ts";
+import { animationsOf, type Change } from "./frames.ts";
 import {
   boundsOfMotion,
   isPainted,
@@ -21,40 +19,52 @@ import {
 } from "./motion.ts";
 import { drawnByThePen, isDraw, masksOf } from "./pen.ts";
 
-const n = (value: number): string => formatNumber(value, 6);
+/**
+ * An animation does not stop by itself for a person who asked for less motion, but `!important` goes
+ * before it. `scale(1)` and not `none`, with which WebKit would take the animated attribute.
+ */
+const AT_REST = `@media (prefers-reduced-motion:reduce){.${MOVING}{transform:scale(1)!important;opacity:1!important;stroke-dashoffset:0!important}}`;
 
 const withoutDraw = <Key>(all: ReadonlyMap<Key, Moving>): Map<Key, Moving> =>
   new Map([...all].filter(([, moving]) => !isDraw(moving)));
 
-function keyframesOf({ motion, middle: [x, y] }: Moving): string {
-  const fromTo = (from: string, to: string) => `from{${from}}to{${to}}`;
-  const aroundTheMiddle = (change: string) =>
-    `transform:translate(${n(x)}px,${n(y)}px) ${change} translate(${n(-x)}px,${n(-y)}px)`;
+function changesOf({ motion, middle: [x, y] }: Moving): Change[] {
+  const fromTo = (from: number[], to: number[]) => [
+    { at: 0, value: from },
+    { at: 1, value: to },
+  ];
   switch (motion.type) {
     case "move":
-      return fromTo(
-        "transform:translate(0px,0px)",
-        `transform:translate(${n(motion.x)}px,${n(motion.y)}px)`,
-      );
+      return [{ transform: "translate", stops: fromTo([0, 0], [motion.x, motion.y]) }];
     case "rotate":
-      return fromTo(
-        aroundTheMiddle("rotate(0turn)"),
-        aroundTheMiddle(`rotate(${n(motion.turns)}turn)`),
-      );
-    case "scale":
-      return fromTo(aroundTheMiddle("scale(1)"), aroundTheMiddle(`scale(${n(motion.scale)})`));
+      return [{ transform: "rotate", stops: fromTo([0, x, y], [motion.turns * 360, x, y]) }];
+    case "scale": {
+      // An SVG scales around its corner: this moves the middle back to where it was
+      const back = 1 - motion.scale;
+      return [
+        { transform: "translate", stops: fromTo([0, 0], [x * back, y * back]) },
+        { transform: "scale", adds: true, stops: fromTo([1], [motion.scale]) },
+      ];
+    }
     case "fade":
-      return motion.to === "in"
-        ? fromTo("opacity:0", "opacity:1")
-        : fromTo("opacity:1", "opacity:0");
+      return [
+        { attribute: "opacity", stops: motion.to === "in" ? fromTo([0], [1]) : fromTo([1], [0]) },
+      ];
     case "blink":
-      return "0%,100%{opacity:1}50%{opacity:0}";
+      return [
+        {
+          attribute: "opacity",
+          stops: [
+            { at: 0, value: [1] },
+            { at: 0.5, value: [0] },
+            { at: 1, value: [1] },
+          ],
+        },
+      ];
     case "draw":
-      return "";
+      return [];
   }
 }
-
-const REPEATS = { once: "", loop: " infinite", alternate: " infinite alternate" };
 
 type SVGMotion = NonNullable<ReturnType<SVGMotions["of"]>>;
 
@@ -87,30 +97,10 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
   const all = motionsOf(scene);
   const motions: Motions = { shapes: withoutDraw(all.shapes), groups: withoutDraw(all.groups) };
   const { groups } = motions;
-  let keyframes = "";
-  const animationOf = (
-    moving: Pick<Moving, "motion">,
-    name: string,
-    frames: string,
-    easing: "ease-in-out" | "linear" = "ease-in-out",
-  ): string => {
-    const { duration, delay = 0, repeat = "once" } = moving.motion;
-    const again = cycle ? inOneCycle(frames, moving.motion, cycle, easing) : undefined;
-    if (again) {
-      keyframes += `@keyframes ${name}{${again}}`;
-      return `${name} ${n(cycle)}s ${easing} 0s infinite both`;
-    }
-    keyframes += `@keyframes ${name}{${frames}}`;
-    return `${name} ${n(duration)}s ${easing} ${n(delay)}s${REPEATS[repeat]} both`;
-  };
+  const animationOf = (moving: Moving) =>
+    changesOf(moving).flatMap((change) => animationsOf(change, moving.motion, cycle));
   const isMovedShapeByShape = groupsMovedShapeByShape(scene, groups);
-  const ofGroups = new Map<string, string>();
-  for (const [path, moving] of groups) {
-    ofGroups.set(
-      path,
-      animationOf(moving, `p2d-group-motion-${ofGroups.size + 1}`, keyframesOf(moving)),
-    );
-  }
+  const ofGroups = new Map([...groups].map(([path, moving]) => [path, animationOf(moving)]));
   const ofShapes = new Map<string, SVGMotion>();
   const needed: Record<string, Shape> = { ...scene.shapes };
   for (const shape of Object.values(scene.shapes)) {
@@ -125,14 +115,12 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
     if (!box || !wholeWay || !(own || around.length)) continue;
     needed[shape.id] = boxAsShape(shape, wholeWay);
     if (!own && !paths.length) continue;
-    const animation = own
-      ? [animationOf(own, `p2d-motion-${nameOf(shape.id)}`, keyframesOf(own))]
-      : [];
+    const animation = own ? [animationOf(own)] : [];
     const fades = own && isFade(own);
     ofShapes.set(shape.id, {
       around: fades ? animation : [],
       insideTheFilter: [
-        ...paths.map((path) => ofGroups.get(path) as string),
+        ...paths.map((path) => ofGroups.get(path) as Element[]),
         ...(fades ? [] : animation),
       ],
       box,
@@ -140,17 +128,17 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
   }
   const masks = new Map<string, ReturnType<typeof masksOf>>();
   for (const [id, drawn] of drawnByThePen(scene, all)) {
-    let marks = 0;
     masks.set(
       id,
-      masksOf(scene.shapes[id] as Shape, drawn, (frames) =>
-        animationOf(drawn, `p2d-draw-${++marks}-${nameOf(id)}`, frames, "linear"),
+      masksOf(scene.shapes[id] as Shape, drawn, (stops) =>
+        animationsOf({ attribute: "stroke-dashoffset", stops }, drawn.motion, cycle, "linear"),
       ),
     );
   }
-  if (!keyframes) return undefined;
+  const isDrawn = [...masks.values()].some(({ markup }) => markup.length);
+  if (!(ofGroups.size || ofShapes.size || isDrawn)) return undefined;
   return {
-    css: `@media (prefers-reduced-motion:no-preference){${keyframes}}`,
+    css: AT_REST,
     box: exportBox(isInfinite(scene) ? { ...scene, shapes: needed } : scene),
     ofGroup: (path) => (isMovedShapeByShape(path) ? undefined : ofGroups.get(path)),
     of: ({ id }) => ofShapes.get(id),

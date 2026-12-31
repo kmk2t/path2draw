@@ -91,8 +91,8 @@ function toAnimatedSVG(drawing: Drawing, options?: ToAnimatedSVGOptions): string
 **Examples:** [animate](https://kmk2t.github.io/path2draw/examples/animate/) ([source](../../../../demo/examples/animate/main.ts))
 
 The drawing as an SVG that moves: [`Drawing.toSVG`](path2draw.md#drawingtosvg) with the motion of each shape
-([`ShapeData.motion`](path2draw.md#shapedata)) and group ([`ShapeData.groupMotions`](path2draw.md#shapedata)) as CSS `@keyframes` in it, so
-that it plays in a browser by itself, also as an `<img>`.
+([`ShapeData.motion`](path2draw.md#shapedata)) and group ([`ShapeData.groupMotions`](path2draw.md#shapedata)) as `<animate>` and
+`<animateTransform>` in it, so that it plays in a browser by itself, also as an `<img>`.
 
 ```ts
 import { toAnimatedSVG } from "path2draw/animate";
@@ -103,14 +103,15 @@ img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(toAnimatedSVG(d
 It moves as the canvas does with `animate(drawing).play()`. A motion that is played once stays at
 its end; with `loop: true`, the whole drawing starts again. The shapes stay at rest for a
 person who asked for less motion (`prefers-reduced-motion: reduce`), and in a program that does not
-play CSS.
+play the animations of SVG.
 
 The SVG is as large as that of `toSVG`: a shape that moves off the sheet is cut off at its edge.
 On an infinite canvas it is as large as what the shapes need while they move. Without a motion
 the result is that of `toSVG` with the same options.
 
-The motions are in a `<style>` and in `style` attributes, so a page whose Content Security Policy
-does not allow them shows the SVG as an `<img>`, and code that cleans SVGs has to leave them in.
+Code that cleans SVGs has to leave the animations in, or the drawing stands still. A `<style>`
+stops them for less motion: where the code, or the Content Security Policy of the page, takes out
+only that, the SVG moves for everyone, so show it as an `<img>` there.
 
 | Parameter | |
 | --- | --- |

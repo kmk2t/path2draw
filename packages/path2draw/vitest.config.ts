@@ -13,6 +13,7 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
     exclude: configDefaults.exclude,
+    setupFiles: ["./testing/dom.ts"],
     // style.steps.test.ts reads the CSS of the app; without this an imported CSS file is empty
     css: true,
   },

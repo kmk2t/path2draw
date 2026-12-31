@@ -1317,7 +1317,8 @@ toSVG(options?: ToSVGOptions): string;
 
 The drawing as an SVG string.
 
-It does not need a DOM, so it is the same on any page. A hidden shape is not in it. The
+The browser makes the SVG (`XMLSerializer`), so the same drawing can be written a little
+differently in another browser: compare drawings with [`Drawing.toJSON`](#drawingtojson). A hidden shape is not in it. The
 shadow, the blur and the adjusted colors of a shape are a `<filter>` (SVG 1.1), whose id is
 `p2d-` and the id of the shape. An SVG
 cannot be loaded back into a drawing: to edit a drawing again later, save it with

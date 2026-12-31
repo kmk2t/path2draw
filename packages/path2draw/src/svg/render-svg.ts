@@ -1,17 +1,17 @@
-import type { Bounds } from "./bounds.ts";
-import { colorMatrices } from "./color-matrices.ts";
-import { formatNumber } from "./commands.ts";
-import { boundsWithEffects, exportBox } from "./drawn-bounds.ts";
-import { groupsOf, pathsOf } from "./groups.ts";
-import { imageOf } from "./image.ts";
-import { element, inHex, type Markup, nameOf, textOf } from "./markup.ts";
-import { IDENTITY } from "./matrix.ts";
-import { sortedShapes } from "./patch.ts";
-import { strokeToPathData } from "./stroke.ts";
-import { type ResolvedStyle, resolveStyle } from "./style.ts";
-import { baselineOf, textLines } from "./text.ts";
-import { colorIn, themeOf } from "./theme.ts";
-import type { Scene, Shape } from "./types.ts";
+import type { Bounds } from "../core/bounds.ts";
+import { colorMatrices } from "../core/color-matrices.ts";
+import { formatNumber } from "../core/commands.ts";
+import { boundsWithEffects, exportBox } from "../core/drawn-bounds.ts";
+import { groupsOf, pathsOf } from "../core/groups.ts";
+import { imageOf } from "../core/image.ts";
+import { IDENTITY } from "../core/matrix.ts";
+import { sortedShapes } from "../core/patch.ts";
+import { strokeToPathData } from "../core/stroke.ts";
+import { type ResolvedStyle, resolveStyle } from "../core/style.ts";
+import { baselineOf, textLines } from "../core/text.ts";
+import { colorIn, themeOf } from "../core/theme.ts";
+import type { Scene, Shape } from "../core/types.ts";
+import { element, linkTo } from "./markup.ts";
 
 /** What `toSVG` takes. */
 export interface RenderToSVGOptions {
@@ -40,9 +40,8 @@ function painterFor(theme: RenderToSVGOptions["theme"], drawnFor: "light" | "dar
         theme === undefined || theme === drawnFor ? color : colorIn(other, color, isBackground);
       if (theme === "auto" && changed !== color) {
         // Made of the color alone, so that several SVGs in one page can have the same class
-        const name = color.replace(/[^\da-z]/gi, inHex);
-        const className = `p2d-${other}-${isBackground ? "background" : attribute}-${name}`;
-        rules.set(className, `.${className}{${attribute}:${changed}}`);
+        const className = `p2d-${other}-${attribute}-${changed.replace("#", "")}`;
+        rules.set(className, `.${CSS.escape(className)}{${attribute}:${changed}}`);
         classes.push(className);
       }
       return theme === "auto" ? color : changed;
@@ -58,14 +57,20 @@ function painterFor(theme: RenderToSVGOptions["theme"], drawnFor: "light" | "dar
   };
 }
 
+/** The class of each element with an animation in it, which stops it for those who asked for less motion */
+export const MOVING = "p2d-moving";
+
+/** The elements that animate the element they are in: a copy of them goes into each */
+type Animations = readonly Element[];
+
 export interface SVGMotions {
   readonly css: string;
   readonly box: Bounds;
-  ofGroup(path: string): string | undefined;
+  ofGroup(path: string): Animations | undefined;
   of(shape: Shape):
     | {
-        readonly around: readonly string[];
-        readonly insideTheFilter: readonly string[];
+        readonly around: readonly Animations[];
+        readonly insideTheFilter: readonly Animations[];
         readonly box: Bounds;
       }
     | undefined;
@@ -73,15 +78,18 @@ export interface SVGMotions {
   masksOf(
     shape: Shape,
   ):
-    | { readonly markup: readonly Markup[]; readonly fill: string; readonly line: string }
+    | { readonly markup: readonly Element[]; readonly fill: string; readonly line: string }
     | undefined;
 }
 
-const animated = (animation: string | undefined, content: readonly Markup[]): Markup =>
-  element("g", { style: animation && `animation:${animation}` }, content);
+const animated = (animations: Animations | undefined, content: readonly Element[]): Element =>
+  element("g", { class: animations && MOVING }, [
+    ...(animations ?? []).map((one) => one.cloneNode(true) as Element),
+    ...content,
+  ]);
 
-const moving = (content: readonly Markup[], animations: readonly string[] = []) =>
-  animations.reduceRight((inside, animation) => [animated(animation, inside)], content);
+const moving = (content: readonly Element[], motions: readonly Animations[] = []) =>
+  motions.reduceRight((inside, animations) => [animated(animations, inside)], content);
 
 /** The `d` of a shape (for a stroke, built from the point list). */
 export function shapeD(shape: Shape): string {
@@ -93,7 +101,7 @@ function effectsOf(
   { shadow, blur }: ResolvedStyle,
   n: (v: number) => string,
   box = boundsWithEffects(shape),
-): Markup | undefined {
+): Element | undefined {
   const image = imageOf(shape);
   const soften = (deviation: number) =>
     deviation ? [element("feGaussianBlur", { stdDeviation: n(deviation) })] : [];
@@ -119,7 +127,7 @@ function effectsOf(
   return element(
     "filter",
     {
-      id: `p2d-${nameOf(shape.id)}`,
+      id: `p2d-${shape.id}`,
       filterUnits: "userSpaceOnUse",
       x: n(box.x - room),
       y: n(box.y),
@@ -132,7 +140,7 @@ function effectsOf(
 }
 
 /**
- * Renders `scene` to an SVG string (no DOM needed; within the SVG 1.1 feature set). The result is meant to look the same as canvas (`drawScene`):
+ * Renders `scene` to an SVG string (within the SVG 1.1 feature set). The result is meant to look the same as canvas (`drawScene`):
  * - `globalAlpha` becomes `fill-opacity` / `stroke-opacity` (canvas applies it to fill and stroke separately; `opacity` would change how overlaps look)
  * - Neighboring shapes of a group are in a `<g>` without attributes; a group that another shape lies between is several
  * - The shadow, the blur and the image colors are one `<filter>` for the shape; its id is made of the id of the shape
@@ -160,7 +168,7 @@ export function renderToSVG(
   const box = motions?.box ?? exportBox(scene);
   const w = n(box.width);
   const h = n(box.height);
-  const body: Markup[] = [];
+  const body: Element[] = [];
   if (background && scene.background !== undefined) {
     const isMoved = box.x || box.y;
     body.push(
@@ -177,7 +185,7 @@ export function renderToSVG(
   const shapes = sortedShapes(scene);
   const groups = groupsOf(shapes);
   /** The groups that are open, from the outermost, each with what is in it so far */
-  const open: { readonly path: string; readonly content: Markup[] }[] = [];
+  const open: { readonly path: string; readonly content: Element[] }[] = [];
   const inside = () => open.at(-1)?.content ?? body;
   const goInto = (paths: readonly string[]): void => {
     const differs = open.findIndex(({ path }, i) => path !== paths[i]);
@@ -223,7 +231,7 @@ export function renderToSVG(
           class: classNames(),
         },
         textLines(text.value).map((line, i) =>
-          element("tspan", { x: "0", y: n(baselineOf(i, size)) }, textOf(line)),
+          element("tspan", { x: "0", y: n(baselineOf(i, size)) }, line),
         ),
       );
     }
@@ -263,7 +271,7 @@ export function renderToSVG(
     const motion = motions?.of(shape);
     const effects = effectsOf(shape, style, n, motion?.box);
     const masks = motions?.masksOf(shape);
-    const content: Markup[] = [];
+    const content: Element[] = [];
     if (!masks) content.push(elementOf(shape, style));
     else {
       const isLine = stroke && !text && !imageOf(shape);
@@ -274,21 +282,21 @@ export function renderToSVG(
     const drawn = moving(content, motion?.insideTheFilter);
     // Around the shape, so that the transform of the shape does not turn or stretch its effects
     const withEffects = effects
-      ? [effects, element("g", { filter: `url(#p2d-${nameOf(shape.id)})` }, drawn)]
+      ? [effects, element("g", { filter: linkTo(`p2d-${shape.id}`) }, drawn)]
       : drawn;
     inside().push(...moving(withEffects, motion?.around));
   }
   goInto([]);
   const styles = (motions?.css ?? "") + css();
-  if (styles) body.unshift(element("style", {}, textOf(styles)));
-  return element(
+  if (styles) body.unshift(element("style", {}, styles));
+  const svg = element(
     "svg",
     {
-      xmlns: "http://www.w3.org/2000/svg",
       width: w,
       height: h,
       viewBox: `${n(box.x)} ${n(box.y)} ${w} ${h}`,
     },
     body,
   );
+  return new XMLSerializer().serializeToString(svg);
 }

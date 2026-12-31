@@ -10,25 +10,25 @@ describe("the page animate", () => {
     await import("./main.ts");
     const svg = () => decodeURIComponent($<HTMLImageElement>("#svg").src);
     await until(() => redAt(canvas, 80));
-    expect(svg()).not.toContain("@keyframes");
+    expect(svg()).not.toContain("<animate");
     expect(button("play").textContent).toBe("Play");
     expect(await axeViolations(document.body)).toEqual([]);
 
     button("play").click();
     expect(button("play").textContent).toBe("Stop");
-    expect(svg().match(/@keyframes/g)).toHaveLength(5);
+    expect(svg().match(/<animate/g)).toHaveLength(6);
     await until(() => !redAt(canvas, 80));
     await drag(canvas, [
       [100, 250],
       [220, 250],
     ]);
-    expect(svg().match(/@keyframes/g)).toHaveLength(5);
+    expect(svg().match(/<animate/g)).toHaveLength(6);
     expect(await axeViolations(document.body)).toEqual([]);
 
     button("play").click();
     expect(button("play").textContent).toBe("Play");
     await until(() => redAt(canvas, 80));
-    expect(svg()).not.toContain("@keyframes");
+    expect(svg()).not.toContain("<animate");
 
     await drag(canvas, [
       [100, 250],
@@ -39,7 +39,7 @@ describe("the page animate", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     button("save").click();
     const file = await (await fetch(await saved)).text();
-    expect(file.match(/@keyframes/g)).toHaveLength(6);
+    expect(file.match(/<animate/g)).toHaveLength(7);
     // Drawn from left to right, so the line in the mask starts at its left end
     const [, x] = /<mask id="p2d-line-[^>]*><g[^>]*><path d="M([\d.]+)/.exec(file) ?? [];
     expect(Number(x)).toBeCloseTo(100, 0);
