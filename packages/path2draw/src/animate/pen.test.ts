@@ -156,7 +156,8 @@ describe("masksOf", () => {
     const frames: string[] = [];
     const drawn = drawnByThePen(scene, motionsOf(scene)).get(one.id);
     if (!drawn) throw new Error("not drawn");
-    return { ...masksOf(one, drawn, (frame) => `m${frames.push(frame)}`), frames };
+    const { markup } = masksOf(one, drawn, (frame) => `m${frames.push(frame)}`);
+    return { markup: markup.join(""), frames };
   };
 
   it("uncovers each line with a dash longer than it, in its time, and covers nothing at rest", () => {

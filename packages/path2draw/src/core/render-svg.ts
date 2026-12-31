@@ -4,6 +4,7 @@ import { formatNumber } from "./commands.ts";
 import { boundsWithEffects, exportBox } from "./drawn-bounds.ts";
 import { groupsOf, pathsOf } from "./groups.ts";
 import { imageOf } from "./image.ts";
+import { element, inHex, type Markup, nameOf, textOf } from "./markup.ts";
 import { IDENTITY } from "./matrix.ts";
 import { sortedShapes } from "./patch.ts";
 import { strokeToPathData } from "./stroke.ts";
@@ -24,16 +25,8 @@ export interface RenderToSVGOptions {
 
 type Paint = "fill" | "stroke";
 
-const inHex = (c: string): string => `_${c.charCodeAt(0).toString(16)}`;
-
 /**
- * The id of a shape for the ids and the names of the SVG, which are in `url(#…)` and in CSS too,
- * where `escapeXml` is not enough. An id that passed the check of the drawing stays as it is.
- */
-export const nameOf = (id: string): string => id.replace(/[^\w-]/g, inHex);
-
-/**
- * Writes the colors of an element as attributes: as drawn, or for the other theme. With `"auto"`
+ * The colors of an element for its attributes: as drawn, or for the other theme. With `"auto"`
  * the attribute is the color as drawn, for a program that reads no CSS, and a class of the element
  * changes it in the other theme.
  */
@@ -52,13 +45,13 @@ function painterFor(theme: RenderToSVGOptions["theme"], drawnFor: "light" | "dar
         rules.set(className, `.${className}{${attribute}:${changed}}`);
         classes.push(className);
       }
-      return ` ${attribute}="${escapeXml(theme === "auto" ? color : changed)}"`;
+      return theme === "auto" ? color : changed;
     },
-    /** The `class` for what `paint` wrote since the last call */
-    classAttribute(): string {
-      const attribute = classes.length ? ` class="${classes.join(" ")}"` : "";
+    /** The `class` for what `paint` gave since the last call, so it is the last attribute */
+    classNames(): string | undefined {
+      const names = classes.join(" ") || undefined;
       classes = [];
-      return attribute;
+      return names;
     },
     css: () =>
       rules.size ? `@media (prefers-color-scheme:${other}){${[...rules.values()].join("")}}` : "",
@@ -76,29 +69,19 @@ export interface SVGMotions {
         readonly box: Bounds;
       }
     | undefined;
-  /** What shows only a part of the shape: the `<mask>`s, and the attribute for its fill and for its line */
+  /** What shows only a part of the shape: the `<mask>`s, and the `mask` of its fill and of its line */
   masksOf(
     shape: Shape,
-  ): { readonly markup: string; readonly fill: string; readonly line: string } | undefined;
+  ):
+    | { readonly markup: readonly Markup[]; readonly fill: string; readonly line: string }
+    | undefined;
 }
 
-const animated = (animation: string | undefined): string =>
-  animation ? `<g style="animation:${animation}">` : "<g>";
+const animated = (animation: string | undefined, content: readonly Markup[]): Markup =>
+  element("g", { style: animation && `animation:${animation}` }, content);
 
-const moving = (content: string, animations: readonly string[] = []): string =>
-  animations.map(animated).join("") + content + "</g>".repeat(animations.length);
-
-/**
- * Escapes a string for use in an attribute value or text, and leaves out the characters XML 1.0
- * cannot hold (control characters but tab, line feed and carriage return, unpaired surrogates,
- * U+FFFE and U+FFFF), which would make the SVG unreadable.
- */
-export function escapeXml(s: string): string {
-  return s.replace(NOT_IN_XML, "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-}
-
-// biome-ignore lint/suspicious/noControlCharactersInRegex: these are the characters to leave out
-const NOT_IN_XML = /[\0-\x08\v\f\x0e-\x1f\ud800-\udfff\ufffe\uffff]/gu;
+const moving = (content: readonly Markup[], animations: readonly string[] = []) =>
+  animations.reduceRight((inside, animation) => [animated(animation, inside)], content);
 
 /** The `d` of a shape (for a stroke, built from the point list). */
 export function shapeD(shape: Shape): string {
@@ -110,22 +93,42 @@ function effectsOf(
   { shadow, blur }: ResolvedStyle,
   n: (v: number) => string,
   box = boundsWithEffects(shape),
-): string {
+): Markup | undefined {
   const image = imageOf(shape);
   const soften = (deviation: number) =>
-    deviation ? `<feGaussianBlur stdDeviation="${n(deviation)}"/>` : "";
-  let steps = "";
-  for (const matrix of image ? colorMatrices(image) : []) {
-    steps += `<feColorMatrix values="${matrix.map((v) => formatNumber(v, 6)).join(" ")} 0 0 0 1 0"/>`;
-  }
-  steps += soften(blur);
+    deviation ? [element("feGaussianBlur", { stdDeviation: n(deviation) })] : [];
+  const steps = (image ? colorMatrices(image) : []).map((matrix) =>
+    element("feColorMatrix", {
+      values: `${matrix.map((v) => formatNumber(v, 6)).join(" ")} 0 0 0 1 0`,
+    }),
+  );
+  steps.push(...soften(blur));
   if (shadow) {
-    steps += `<feOffset result="a"/>${soften(shadow.blur / 2)}<feOffset dx="${n(shadow.x)}" dy="${n(shadow.y)}" result="b"/><feFlood flood-color="${escapeXml(shadow.color)}"/><feComposite in2="b" operator="in" result="c"/><feComposite in="a" in2="c"/>`;
+    steps.push(
+      element("feOffset", { result: "a" }),
+      ...soften(shadow.blur / 2),
+      element("feOffset", { dx: n(shadow.x), dy: n(shadow.y), result: "b" }),
+      element("feFlood", { "flood-color": shadow.color }),
+      element("feComposite", { in2: "b", operator: "in", result: "c" }),
+      element("feComposite", { in: "a", in2: "c" }),
+    );
   }
-  if (!steps || !box) return "";
+  if (!steps.length || !box) return undefined;
   // The font of another device can be wider
   const room = shape.type === "path" && shape.text ? box.width : 0;
-  return `<filter id="p2d-${nameOf(shape.id)}" filterUnits="userSpaceOnUse" x="${n(box.x - room)}" y="${n(box.y)}" width="${n(box.width + 2 * room)}" height="${n(box.height)}" color-interpolation-filters="sRGB">${steps}</filter>`;
+  return element(
+    "filter",
+    {
+      id: `p2d-${nameOf(shape.id)}`,
+      filterUnits: "userSpaceOnUse",
+      x: n(box.x - room),
+      y: n(box.y),
+      width: n(box.width + 2 * room),
+      height: n(box.height),
+      "color-interpolation-filters": "sRGB",
+    },
+    steps,
+  );
 }
 
 /**
@@ -149,7 +152,7 @@ export function renderToSVG(
     throw new TypeError('theme must be "light", "dark" or "auto"');
   }
   if (typeof background !== "boolean") throw new TypeError("background must be true or false");
-  const { paint, classAttribute, css } = painterFor(theme, themeOf(scene.background));
+  const { paint, classNames, css } = painterFor(theme, themeOf(scene.background));
   const n = (v: number): string => {
     if (!Number.isFinite(v)) throw new RangeError(`non-finite number: ${v}`);
     return formatNumber(v, precision);
@@ -157,58 +160,95 @@ export function renderToSVG(
   const box = motions?.box ?? exportBox(scene);
   const w = n(box.width);
   const h = n(box.height);
-  const at = box.x || box.y ? ` x="${n(box.x)}" y="${n(box.y)}"` : "";
-  let body = "";
+  const body: Markup[] = [];
   if (background && scene.background !== undefined) {
-    body += `<rect${at} width="${w}" height="${h}"${paint("fill", scene.background, true)}${classAttribute()}/>`;
+    const isMoved = box.x || box.y;
+    body.push(
+      element("rect", {
+        x: isMoved ? n(box.x) : undefined,
+        y: isMoved ? n(box.y) : undefined,
+        width: w,
+        height: h,
+        fill: paint("fill", scene.background, true),
+        class: classNames(),
+      }),
+    );
   }
   const shapes = sortedShapes(scene);
   const groups = groupsOf(shapes);
-  let open: string[] = [];
-  const goInto = (paths: string[]): void => {
-    const differs = open.findIndex((path, i) => path !== paths[i]);
+  /** The groups that are open, from the outermost, each with what is in it so far */
+  const open: { readonly path: string; readonly content: Markup[] }[] = [];
+  const inside = () => open.at(-1)?.content ?? body;
+  const goInto = (paths: readonly string[]): void => {
+    const differs = open.findIndex(({ path }, i) => path !== paths[i]);
     const kept = differs < 0 ? open.length : differs;
-    body += "</g>".repeat(open.length - kept);
-    for (const path of paths.slice(kept)) body += animated(motions?.ofGroup(path));
-    open = paths;
+    while (open.length > kept) {
+      const { path, content } = open.pop() as (typeof open)[number];
+      inside().push(animated(motions?.ofGroup(path), content));
+    }
+    for (const path of paths.slice(kept)) open.push({ path, content: [] });
   };
-  const elementOf = (shape: Shape, { fill, stroke, alpha }: ResolvedStyle, mask = ""): string => {
+  const elementOf = (shape: Shape, { fill, stroke, alpha }: ResolvedStyle, mask?: string) => {
     const text = shape.type === "path" && shape.text;
     const image = imageOf(shape);
     const transform = shape.transform?.some((v, i) => v !== IDENTITY[i])
-      ? ` transform="matrix(${shape.transform.map(n).join(" ")})"`
-      : "";
+      ? `matrix(${shape.transform.map(n).join(" ")})`
+      : undefined;
+    const opacity = alpha === 1 ? undefined : n(alpha);
     if (image) {
-      return `<image${transform}${mask} href="${escapeXml(image.src)}" x="0" y="0" width="${n(image.width)}" height="${n(image.height)}" preserveAspectRatio="none"${alpha === 1 ? "" : ` opacity="${n(alpha)}"`}/>`;
+      return element("image", {
+        transform,
+        mask,
+        href: image.src,
+        x: "0",
+        y: "0",
+        width: n(image.width),
+        height: n(image.height),
+        preserveAspectRatio: "none",
+        opacity,
+      });
     }
     if (text && fill) {
       const { size } = text;
-      let element = `<text${transform}${mask}${paint("fill", fill.color)}`;
-      if (alpha !== 1) element += ` fill-opacity="${n(alpha)}"`;
-      element += ` font-family="${escapeXml(text.family)}" font-size="${n(size)}" xml:space="preserve"${classAttribute()}>`;
-      textLines(text.value).forEach((line, i) => {
-        element += `<tspan x="0" y="${n(baselineOf(i, size))}">${escapeXml(line)}</tspan>`;
-      });
-      return `${element}</text>`;
+      return element(
+        "text",
+        {
+          transform,
+          mask,
+          fill: paint("fill", fill.color),
+          "fill-opacity": opacity,
+          "font-family": text.family,
+          "font-size": n(size),
+          "xml:space": "preserve",
+          class: classNames(),
+        },
+        textLines(text.value).map((line, i) =>
+          element("tspan", { x: "0", y: n(baselineOf(i, size)) }, textOf(line)),
+        ),
+      );
     }
-    let attrs = `d="${escapeXml(shapeD(shape))}"${transform}${mask}`;
-    if (fill) {
-      attrs += `${paint("fill", fill.color)} fill-rule="${escapeXml(fill.rule)}"`;
-      if (alpha !== 1) attrs += ` fill-opacity="${n(alpha)}"`;
-    } else {
-      attrs += ' fill="none"';
-    }
+    const attributes: Record<string, string | undefined> = {
+      d: shapeD(shape),
+      transform,
+      mask,
+      fill: fill ? paint("fill", fill.color) : "none",
+      "fill-rule": fill?.rule,
+      "fill-opacity": fill ? opacity : undefined,
+    };
     if (stroke) {
-      attrs += `${paint("stroke", stroke.color)} stroke-width="${n(stroke.width)}"`;
-      attrs += ` stroke-linecap="${escapeXml(stroke.cap)}" stroke-linejoin="${escapeXml(stroke.join)}"`;
-      attrs += ` stroke-miterlimit="${n(stroke.miterLimit)}"`;
+      attributes.stroke = paint("stroke", stroke.color);
+      attributes["stroke-width"] = n(stroke.width);
+      attributes["stroke-linecap"] = stroke.cap;
+      attributes["stroke-linejoin"] = stroke.join;
+      attributes["stroke-miterlimit"] = n(stroke.miterLimit);
       if (stroke.dash.length > 0) {
-        attrs += ` stroke-dasharray="${stroke.dash.map(n).join(" ")}"`;
-        if (stroke.dashOffset !== 0) attrs += ` stroke-dashoffset="${n(stroke.dashOffset)}"`;
+        attributes["stroke-dasharray"] = stroke.dash.map(n).join(" ");
+        if (stroke.dashOffset !== 0) attributes["stroke-dashoffset"] = n(stroke.dashOffset);
       }
-      if (alpha !== 1) attrs += ` stroke-opacity="${n(alpha)}"`;
+      attributes["stroke-opacity"] = opacity;
     }
-    return `<path ${attrs}${classAttribute()}/>`;
+    attributes.class = classNames();
+    return element("path", attributes);
   };
   for (const shape of shapes) {
     const style = resolveStyle(shape.style);
@@ -223,22 +263,32 @@ export function renderToSVG(
     const motion = motions?.of(shape);
     const effects = effectsOf(shape, style, n, motion?.box);
     const masks = motions?.masksOf(shape);
-    let content = masks?.markup ?? "";
-    if (!masks) content = elementOf(shape, style);
+    const content: Markup[] = [];
+    if (!masks) content.push(elementOf(shape, style));
     else {
       const isLine = stroke && !text && !imageOf(shape);
-      if (fill || !isLine) content += elementOf(shape, { ...style, stroke: null }, masks.fill);
-      if (isLine) content += elementOf(shape, { ...style, fill: null }, masks.line);
+      content.push(...masks.markup);
+      if (fill || !isLine) content.push(elementOf(shape, { ...style, stroke: null }, masks.fill));
+      if (isLine) content.push(elementOf(shape, { ...style, fill: null }, masks.line));
     }
-    const element = moving(content, motion?.insideTheFilter);
+    const drawn = moving(content, motion?.insideTheFilter);
     // Around the shape, so that the transform of the shape does not turn or stretch its effects
-    body += moving(
-      effects ? `${effects}<g filter="url(#p2d-${nameOf(shape.id)})">${element}</g>` : element,
-      motion?.around,
-    );
+    const withEffects = effects
+      ? [effects, element("g", { filter: `url(#p2d-${nameOf(shape.id)})` }, drawn)]
+      : drawn;
+    inside().push(...moving(withEffects, motion?.around));
   }
   goInto([]);
   const styles = (motions?.css ?? "") + css();
-  if (styles) body = `<style>${styles}</style>${body}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${n(box.x)} ${n(box.y)} ${w} ${h}">${body}</svg>`;
+  if (styles) body.unshift(element("style", {}, textOf(styles)));
+  return element(
+    "svg",
+    {
+      xmlns: "http://www.w3.org/2000/svg",
+      width: w,
+      height: h,
+      viewBox: `${n(box.x)} ${n(box.y)} ${w} ${h}`,
+    },
+    body,
+  );
 }

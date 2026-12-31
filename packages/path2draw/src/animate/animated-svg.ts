@@ -1,7 +1,8 @@
 import { formatNumber } from "../core/commands.ts";
 import { exportBox } from "../core/drawn-bounds.ts";
 import { pathsOf } from "../core/groups.ts";
-import { nameOf, renderToSVG, type SVGMotions } from "../core/render-svg.ts";
+import { nameOf } from "../core/markup.ts";
+import { renderToSVG, type SVGMotions } from "../core/render-svg.ts";
 import { resolveStyle } from "../core/style.ts";
 import type { PathShape, Scene, Shape } from "../core/types.ts";
 import { isInfinite } from "../core/validate.ts";

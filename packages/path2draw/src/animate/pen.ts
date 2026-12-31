@@ -4,10 +4,10 @@ import { formatNumber } from "../core/commands.ts";
 import { strokeReach } from "../core/drawn-bounds.ts";
 import { groupsOf, type Path, pathsOf } from "../core/groups.ts";
 import { imageOf } from "../core/image.ts";
+import { type Attributes, element, type Markup, nameOf } from "../core/markup.ts";
 import { IDENTITY } from "../core/matrix.ts";
 import { parsePathData } from "../core/parse.ts";
 import { sortedShapes } from "../core/patch.ts";
-import { escapeXml, nameOf } from "../core/render-svg.ts";
 import { resolveStyle } from "../core/style.ts";
 import { lineHeightOf, textLines } from "../core/text.ts";
 import type { Scene, Shape, ShapeMotion, ShapeText } from "../core/types.ts";
@@ -234,7 +234,13 @@ export function partAt(
  */
 export function masksOf(shape: Shape, { marks }: Drawn, animationOf: (frames: string) => string) {
   const { stroke } = resolveStyle(shape.style);
-  const ink = (d: string, attributes: string, length: number, swept: number, mark: TimedMark) => {
+  const ink = (
+    d: string,
+    attributes: Attributes,
+    length: number,
+    swept: number,
+    mark: TimedMark,
+  ) => {
     // Longer than the line, whatever length the browser finds
     const dash = length * 1.02 + 1;
     const end = Math.min(mark.to * 100, 99.99);
@@ -244,9 +250,14 @@ export function masksOf(shape: Shape, { marks }: Drawn, animationOf: (frames: st
     const animation = animationOf(
       `0%,${at(start)}${offset(dash + 1)}${at(end)}${offset(dash - swept)}${at(end + 0.01)},100%${offset(0)}`,
     );
-    return `<path d="${d}" ${attributes} stroke-dasharray="${n(dash)} ${n(dash + 2)}" style="animation:${animation}"/>`;
+    return element("path", {
+      d,
+      ...attributes,
+      "stroke-dasharray": `${n(dash)} ${n(dash + 2)}`,
+      style: `animation:${animation}`,
+    });
   };
-  const contents = { line: "", fill: "" };
+  const contents: Record<"line" | "fill", Markup[]> = { line: [], fill: [] };
   for (const mark of marks) {
     if (mark.line) {
       if (!stroke) continue;
@@ -256,12 +267,17 @@ export function masksOf(shape: Shape, { marks }: Drawn, animationOf: (frames: st
       const again = line.closed ? Math.min(1, width / line.length) : 0;
       const d =
         pathDataOf(line.segments) + (again ? startOf(line, again).map(onlyTheWay).join("") : "");
-      const attributes = `stroke-width="${n(width)}" stroke-linecap="${escapeXml(stroke.cap)}" stroke-linejoin="${escapeXml(stroke.join)}" stroke-miterlimit="${n(stroke.miterLimit)}"`;
-      contents.line += ink(d, attributes, line.length * (1 + again), line.length, mark);
+      const attributes = {
+        "stroke-width": n(width),
+        "stroke-linecap": stroke.cap,
+        "stroke-linejoin": stroke.join,
+        "stroke-miterlimit": n(stroke.miterLimit),
+      };
+      contents.line.push(ink(d, attributes, line.length * (1 + again), line.length, mark));
     } else {
       const { x, y, width, height, swept } = mark.band;
       const d = `M${n(x)} ${n(y + height / 2)}h${n(width)}`;
-      contents.fill += ink(d, `stroke-width="${n(height)}"`, width, swept, mark);
+      contents.fill.push(ink(d, { "stroke-width": n(height) }, width, swept, mark));
     }
   }
   const box = (shape.type === "path" && commandsBounds(parsePathData(shape.d).commands)) || {
@@ -272,13 +288,24 @@ export function masksOf(shape: Shape, { marks }: Drawn, animationOf: (frames: st
   };
   const text = shape.type === "path" && shape.text;
   const room = 1 + (text ? box.width + box.height + text.size : stroke ? strokeReach(stroke) : 0);
-  const area = `x="${n(box.x - room)}" y="${n(box.y - room)}" width="${n(box.width + 2 * room)}" height="${n(box.height + 2 * room)}"`;
+  const area = {
+    x: n(box.x - room),
+    y: n(box.y - room),
+    width: n(box.width + 2 * room),
+    height: n(box.height + 2 * room),
+  };
+  const nameOfMask = (of: "line" | "fill") => `p2d-${of}-${nameOf(shape.id)}`;
   const mask = (of: "line" | "fill") =>
-    contents[of] &&
-    `<mask id="p2d-${of}-${nameOf(shape.id)}" maskUnits="userSpaceOnUse" ${area}><g fill="none" stroke="#fff">${contents[of]}</g></mask>`;
+    contents[of].length
+      ? [
+          element("mask", { id: nameOfMask(of), maskUnits: "userSpaceOnUse", ...area }, [
+            element("g", { fill: "none", stroke: "#fff" }, contents[of]),
+          ]),
+        ]
+      : [];
   return {
-    markup: mask("fill") + mask("line"),
-    fill: ` mask="url(#p2d-fill-${nameOf(shape.id)})"`,
-    line: ` mask="url(#p2d-line-${nameOf(shape.id)})"`,
+    markup: [...mask("fill"), ...mask("line")],
+    fill: `url(#${nameOfMask("fill")})`,
+    line: `url(#${nameOfMask("line")})`,
   };
 }
