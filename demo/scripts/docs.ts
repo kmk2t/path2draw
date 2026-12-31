@@ -10,11 +10,11 @@ import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import { Marked, Renderer, type Token, type Tokens } from "marked";
 import type { Plugin } from "vite";
+import { SITE, withShareTags } from "./share.ts";
 import { siteBar, siteMenu, TEXT_SCALE } from "./site-bar.ts";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
 const DOCS = "packages/path2draw/docs";
-const SITE = "https://kmk2t.github.io/path2draw/";
 const GITHUB = "https://github.com/kmk2t/path2draw";
 const ICON =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E";
@@ -23,6 +23,7 @@ type Doc = {
   source: string;
   page: string;
   title: string;
+  description: string;
   markdown: string;
 };
 
@@ -137,6 +138,21 @@ function markdownFiles(folder = ""): string[] {
   });
 }
 
+/** The first sentences of a document, as many as a search result shows; nothing when it opens with a heading */
+export function descriptionOf(tokens: Token[]): string {
+  const opening = tokens.find(
+    (t) => t.type === "paragraph" || (t.type === "heading" && t.depth > 1),
+  );
+  if (opening?.type !== "paragraph") return "";
+  const sentences = textOf((opening as Tokens.Paragraph).tokens).split(/(?<=[.?!])\s+/);
+  let description = sentences[0] ?? "";
+  for (const sentence of sentences.slice(1)) {
+    if (`${description} ${sentence}`.length > 160) break;
+    description += ` ${sentence}`;
+  }
+  return description;
+}
+
 function readDoc(source: string): Doc {
   const markdown = readFileSync(join(repo, DOCS, source), "utf8");
   const tokens = new Marked().lexer(markdown);
@@ -147,6 +163,7 @@ function readDoc(source: string): Doc {
     source,
     page: pageOf(source),
     title: title ? textOf(title.tokens) : source.slice(0, -3),
+    description: descriptionOf(tokens),
     markdown,
   };
 }
@@ -206,7 +223,7 @@ function layout(doc: Doc, page: string, groups: Group[], sources: ReadonlySet<st
     .map((group) => `<h2>${group.name}</h2>${linkList(group.docs.map(entry))}`)
     .join("");
   const bar = siteBar({ toSite, current: "docs" });
-  return `<!doctype html>
+  const document = `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -214,7 +231,7 @@ function layout(doc: Doc, page: string, groups: Group[], sources: ReadonlySet<st
     ${TEXT_SCALE}
     <meta name="color-scheme" content="light dark" />
     <title>${escapeHtml(doc.title)} · path2draw docs</title>
-    <meta name="description" content="${escapeHtml(doc.title)}: the documentation of path2draw." />
+    <meta name="description" content="${escapeHtml(doc.description || `${doc.title}: the documentation of path2draw.`)}" />
     <link rel="icon" href="${ICON.replaceAll("'", "&#39;")}" />
     <link rel="stylesheet" href="${toDocs}style.css" />
     <script type="module" src="${toDocs}toc.js"></script>
@@ -234,6 +251,7 @@ ${onThisPage(headings)}    </div>
   </body>
 </html>
 `;
+  return withShareTags(document, `docs/${page}`);
 }
 
 /** The lists of the docs for the menu of a page outside the docs, which has the demo at `toSite` */
@@ -271,6 +289,9 @@ export function renderDocs(): Map<string, string | Uint8Array> {
   }
   return files;
 }
+
+/** The paths of the pages of the docs on the site */
+export const docsPages = () => [...renderDocs().keys()].filter((path) => path.endsWith(".html"));
 
 export function brokenLinks(
   pages: Iterable<string>,
