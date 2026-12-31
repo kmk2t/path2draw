@@ -5,7 +5,7 @@
   </picture></a>
 </h1>
 
-Draw by hand on a `<canvas>` with undo, text and images. No dependencies.
+Put a drawing app in your web page, or draw by hand on your own `<canvas>`: pen, shapes, text, images and undo. No dependencies, no framework.
 
 [![CI](https://github.com/kmk2t/path2draw/actions/workflows/ci.yml/badge.svg)](https://github.com/kmk2t/path2draw/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![npm](https://img.shields.io/npm/v/path2draw)](https://www.npmjs.com/package/path2draw)
 

@@ -1,6 +1,6 @@
 # Compared with other libraries
 
-path2draw is a part. It adds drawing by hand, with undo, to a canvas of your own page. The UI is yours, or the ready-made app of [`path2draw/ui`](reference/path2draw-ui.md). The libraries below do a different job, and for some needs one of them is the better choice.
+path2draw is a part. It adds drawing by hand, with undo, to a canvas of your own page. The UI is yours, or the ready-made app of [`path2draw/ui`](reference/path2draw-ui.md). The libraries below (signature_pad, perfect-freehand, Konva, Fabric.js, Excalidraw and tldraw) do a different job, and for some needs one of them is the better choice.
 
 | Library                                                                   | What it is                                                                           | min + gzip                                                               |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
