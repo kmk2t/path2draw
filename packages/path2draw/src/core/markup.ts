@@ -41,8 +41,8 @@ function escapeXml(s: string): string {
   return s.replace(NOT_IN_XML, "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-/** All but the printable characters of ASCII that are not `&`, `<`, `>`, `"` or `'` */
-const MAY_NEED_ESCAPING = /[^ !#-%(-;=?-~]/;
+/** What `escapeXml` replaces, and all that is not a printable character of ASCII */
+const MAY_NEED_ESCAPING = /[&<>"']|[^ -~]/;
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: these are the characters to leave out
 const NOT_IN_XML = /[\0-\x08\v\f\x0e-\x1f\ud800-\udfff\ufffe\uffff]/gu;
