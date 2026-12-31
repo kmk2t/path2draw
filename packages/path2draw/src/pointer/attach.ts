@@ -20,7 +20,6 @@ import {
   type Patch,
   PathData,
   type PathShape,
-  renderToSVG,
   type Scene,
   type Shape,
   type ShapeId,
@@ -65,6 +64,7 @@ import type {
   ToBlobOptions,
   ToSVGOptions,
 } from "../publicInterface.ts";
+import { renderToSVG } from "../svg/render-svg.ts";
 import { bitmapSize } from "./bitmap-size.ts";
 import { createHitTester, touchable } from "./hit.ts";
 import { type Inset, internals, type Painter } from "./internals.ts";

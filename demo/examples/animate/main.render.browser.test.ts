@@ -1,6 +1,7 @@
 import type { DrawingData, PathStyle, ShapeImage, ShapeMotion, ShapeText } from "path2draw";
 import { animate, toAnimatedSVG } from "path2draw/animate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { commands } from "vitest/browser";
 import { drawScene, GOLDEN_RATIO_LIMIT, SIZE } from "../../testing/color-and-width-fixtures.ts";
 import { paintedCanvas } from "../../testing/pictures.ts";
 import { compare, readRaster, svgRaster } from "../../testing/pixels.ts";
@@ -143,12 +144,21 @@ afterEach(() => {
 const rasterOf = (canvas: HTMLCanvasElement) =>
   readRaster(canvas.getContext("2d") as CanvasRenderingContext2D, SIZE, SIZE);
 
-const svgPausedAt = (svg: string, seconds: number) =>
-  svg.replace(
-    /(style="animation:\S+ \S+ (?:ease-in-out|linear) )(\S+)s([^"]*)"/g,
-    (_, start: string, delay: string, rest: string) =>
-      `${start}${Number(delay) - seconds}s${rest} paused"`,
-  );
+/**
+ * An `<img>` cannot be paused: here its time goes so slowly that it stands still. `seconds` is before
+ * the end, because an animation that has ended before the SVG begins never shows.
+ */
+function svgPausedAt(svg: string, seconds: number): string {
+  const SLOWER = 10_000;
+  const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+  for (const set of root.querySelectorAll("set")) set.setAttribute("begin", `${-100 * SLOWER}s`);
+  for (const animation of root.querySelectorAll("animate, animateTransform")) {
+    const time = (name: string) => Number.parseFloat(animation.getAttribute(name) ?? "0");
+    animation.setAttribute("begin", `${(time("begin") - seconds) * SLOWER}s`);
+    animation.setAttribute("dur", `${time("dur") * SLOWER}s`);
+  }
+  return new XMLSerializer().serializeToString(root);
+}
 
 async function expectSame(
   name: string,
@@ -406,7 +416,7 @@ describe("a group that moves", () => {
     );
     const svg = toAnimatedSVG(drawing);
     const [x, y, width, height] = (/viewBox="([^"]*)"/.exec(svg)?.[1] ?? "").split(" ").map(Number);
-    const end = await svgRaster(svgPausedAt(svg, 9), width as number, height as number);
+    const end = await svgRaster(svgPausedAt(svg, 2.499), width as number, height as number);
     const at = (left: number, top: number) =>
       pixelAt(end, left - (x as number), top - (y as number));
     expectColor(at(222, -48), [228, 87, 46]);
@@ -414,6 +424,48 @@ describe("a group that moves", () => {
     const start = await svgRaster(svgPausedAt(svg, 0), width as number, height as number);
     expectColor(pixelAt(start, 22 - (x as number), 42 - (y as number)), [228, 87, 46]);
   });
+});
+
+describe("the SVG in a page", () => {
+  afterEach(() => commands.reduceMotion(false));
+
+  const still = { duration: 100, delay: 50 } as const;
+  const kinds: Record<string, ShapeMotion> = {
+    "a move": { type: "move", x: 30, y: -20, ...still },
+    "a turn": { type: "rotate", turns: 0.4, ...still },
+    "a scale": { type: "scale", scale: 1.6, ...still },
+    "a fade in": { type: "fade", to: "in", ...still },
+    "a drawing": { type: "draw", ...still },
+  };
+
+  it.each(Object.entries(kinds))(
+    "stands still for less motion, all of it: %s",
+    async (_, motion) => {
+      const { drawing } = drawScene(sceneOf({ motion }));
+      const page = document.createElement("div");
+      document.body.append(page);
+      const lookOf = (svg: string) => {
+        page.innerHTML = svg;
+        const root = page.querySelector("svg") as SVGSVGElement;
+        root.pauseAnimations();
+        root.setCurrentTime(100);
+        const moving = [...root.querySelectorAll(".p2d-moving")];
+        return JSON.stringify([
+          [...root.querySelectorAll("path:not(mask *)")].map((path) => {
+            const { x, y, width, height } = path.getBoundingClientRect();
+            return [x, y, width, height].map(Math.round);
+          }),
+          moving.map((each) => Number(getComputedStyle(each).opacity)),
+          moving.map((each) => Number.parseFloat(getComputedStyle(each).strokeDashoffset)),
+        ]);
+      };
+      const svg = toAnimatedSVG(drawing);
+      const atRest = lookOf(svg.replace(/<(?:set|animate)[^>]*>/g, ""));
+      expect(lookOf(svg)).not.toBe(atRest);
+      await commands.reduceMotion(true);
+      expect(lookOf(svg)).toBe(atRest);
+    },
+  );
 });
 
 describe("the end of a drawing that plays", () => {

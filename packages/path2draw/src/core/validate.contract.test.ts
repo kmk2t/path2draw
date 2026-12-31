@@ -7,7 +7,7 @@ import type {
   ShapeText,
 } from "../publicInterface.ts";
 // colocation-ignore: one contract of what is accepted and what is written
-import { renderToSVG } from "./render-svg.ts";
+import { renderToSVG } from "../svg/render-svg.ts";
 import { validateShape } from "./validate.ts";
 
 const TELL =

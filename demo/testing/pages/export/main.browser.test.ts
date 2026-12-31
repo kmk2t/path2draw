@@ -1,4 +1,4 @@
-import { draw } from "path2draw";
+import { type DrawingData, draw } from "path2draw";
 import { describe, expect, it, vi } from "vitest";
 import {
   fixtures,
@@ -257,5 +257,30 @@ describe("toBlob", () => {
         toBlob.mockRestore();
       }
     });
+  });
+});
+
+describe("the SVG of any text", () => {
+  it("can be read, says the same, and adds no element", () => {
+    const { drawing } = sceneDrawing({
+      schema: 2,
+      width: 300,
+      height: 100,
+      shapes: {},
+    } as unknown as DrawingData);
+    const value = `</tspan><script>&"'\0\x1b\ud800 \u{1f600}\ta`;
+    drawing.update([
+      {
+        id: "a",
+        d: "M0 0H200V24H0Z",
+        text: { value, size: 20, family: "serif" },
+        style: { fillStyle: `"><script>`, shadowColor: "#000", shadowOffsetX: 2 },
+      },
+    ]);
+    const svg = new DOMParser().parseFromString(drawing.toSVG(), "image/svg+xml");
+    expect(svg.querySelector("parsererror, script")).toBeNull();
+    expect(svg.querySelector("text")?.getAttribute("fill")).toBe(`"><script>`);
+    expect(svg.querySelector("tspan")?.textContent).toBe(`</tspan><script>&"' \u{1f600}\ta`);
+    expect(svg.querySelector("g")?.getAttribute("filter")).toBe("url(#p2d-a)");
   });
 });

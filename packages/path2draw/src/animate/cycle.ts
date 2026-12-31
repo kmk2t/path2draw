@@ -1,87 +1,72 @@
-import { formatNumber } from "../core/commands.ts";
 import type { ShapeMotion } from "../core/types.ts";
 import { easingUntil } from "./motion.ts";
 
-interface Stop {
-  /** Seconds in the cycle, or the part (0 to 1) of a round */
+export interface Stop {
+  /** The part (0 to 1) of the round, or of the cycle */
   readonly at: number;
-  readonly css: string;
-  readonly easing?: string;
+  readonly value: readonly number[];
+  /** The `keySplines` from here to the next stop, where it is not that of the whole motion */
+  readonly spline?: string | undefined;
 }
 
 const MOST_ROUNDS = 200;
 
-function stopsOf(frames: string): Stop[] {
-  const NAMES: Readonly<Record<string, number>> = { from: 0, to: 100 };
-  return [...frames.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-    .flatMap(([, places = "", css = ""]) =>
-      places
-        .split(",")
-        .map((place) => ({ at: (NAMES[place] ?? Number.parseFloat(place)) / 100, css })),
-    )
-    .sort((a, b) => a.at - b.at);
-}
-
-function between(from: string, to: string, share: number): string {
-  const NUMBERS = /-?\d+(?:\.\d+)?/g;
-  const ends = to.match(NUMBERS) ?? [];
-  let i = 0;
-  return from.replace(NUMBERS, (start) =>
-    formatNumber(Number(start) + (Number(ends[i++]) - Number(start)) * share, 6),
-  );
-}
+const isSame = (a: readonly number[], b: readonly number[]): boolean =>
+  a.every((value, i) => value === b[i]);
 
 /**
- * The keyframes of a motion for one cycle of the whole drawing, in seconds: its delay, its rounds,
+ * The stops of a motion for one cycle of the whole drawing, in seconds: its delay, its rounds,
  * and its end until the others have ended. A round that the end of the cycle cuts off stops where it is
  * then, as on the canvas. `undefined` for a motion of so many rounds that they are not worth
  * writing out: it goes on by itself.
  */
 export function inOneCycle(
-  frames: string,
+  there: readonly Stop[],
   { duration, delay = 0, repeat = "once" }: ShapeMotion,
   cycle: number,
   easing: "ease-in-out" | "linear",
-): string | undefined {
+): Stop[] | undefined {
   if (repeat !== "once" && (cycle - delay) / duration > MOST_ROUNDS) return undefined;
-  const there = stopsOf(frames);
-  const back = there.map(({ at, css }) => ({ at: 1 - at, css })).reverse();
-  const stops: Stop[] = [{ at: 0, css: there[0]?.css ?? "" }];
+  const back = there.map(({ at, value }) => ({ at: 1 - at, value })).reverse();
+  /** With `at` in seconds */
+  const stops: Stop[] = [{ at: 0, value: there[0]?.value ?? [] }];
   for (let round = 0; round === 0 || repeat !== "once"; round++) {
     const start = delay + round * duration;
     if (start >= cycle) break;
     const steps = repeat === "alternate" && round % 2 ? back : there;
-    for (const [i, { at, css }] of steps.entries()) {
+    for (const [i, { at, value }] of steps.entries()) {
       const seconds = start + at * duration;
       const before = steps[i - 1];
       if (seconds <= cycle || !before) {
-        stops.push({ at: seconds, css });
+        stops.push({ at: seconds, value });
         continue;
       }
       const from = start + before.at * duration;
       if (from >= cycle) break;
       const share = (cycle - from) / (seconds - from);
-      const eased = easing === "linear" ? { reached: share, css: easing } : easingUntil(share);
+      const { reached, spline } =
+        easing === "linear" ? { reached: share, spline: undefined } : easingUntil(share);
       stops.pop();
-      stops.push({ at: from, css: before.css, easing: eased.css });
-      stops.push({ at: cycle, css: between(before.css, css, eased.reached) });
+      stops.push({ at: from, value: before.value, spline });
+      const cut = before.value.map((v, j) => v + ((value[j] as number) - v) * reached);
+      stops.push({ at: cycle, value: cut });
       break;
     }
   }
-  stops.push({ at: cycle, css: stops.at(-1)?.css ?? "" });
+  stops.push({ at: cycle, value: stops.at(-1)?.value ?? [] });
 
-  const A_JUMP = 0.0001;
+  const A_JUMP = 0.000001;
   let last = -1;
-  let text = "";
-  for (const [i, { at, css, easing: own }] of stops.entries()) {
+  const inCycle: Stop[] = [];
+  for (const [i, { at, value, spline }] of stops.entries()) {
     const next = stops[i + 1];
-    const percent = Math.min(100, (at / cycle) * 100);
+    const part = Math.min(1, at / cycle);
     // The same place twice: once is enough for the same look, and a jump needs a place of its own
-    if (next && next.css === css && next.at === at) continue;
-    const place = percent <= last ? last + A_JUMP : percent;
-    if (place > 100) break;
-    text += `${formatNumber(place, 6)}%{${css}${own ? `;animation-timing-function:${own}` : ""}}`;
+    if (next && next.at === at && isSame(next.value, value)) continue;
+    const place = part <= last ? last + A_JUMP : part;
+    if (place > 1) break;
+    inCycle.push({ at: place, value, spline });
     last = place;
   }
-  return text;
+  return inCycle;
 }

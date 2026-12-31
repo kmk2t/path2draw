@@ -129,7 +129,7 @@ describe("path2draw_edit_shapes: add a text", () => {
       style: { fillStyle: `"><script>` },
     });
     const svg = call(drawing, "export", { format: "svg" }).svg ?? "";
-    expect(svg).toContain("&#60;/tspan&#62;&#60;script&#62;&#34;&#38;&#39;");
+    expect(svg).toContain("&lt;/tspan&gt;&lt;script&gt;\"&amp;'");
     expect(svg).not.toContain("<script");
   });
 });

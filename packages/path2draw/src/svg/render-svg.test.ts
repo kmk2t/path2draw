@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import sample from "../../testing/fixtures/drawing-schema-1.json" with { type: "json" };
-import { ATTACKS, outlineOf } from "../../testing/markup.ts";
+import { ATTACKS, linksOf, outlineOf } from "../../testing/markup.ts";
 import { sampleScene } from "../../testing/scene.ts";
 import { renderToSVG } from "./render-svg.ts";
 
@@ -14,9 +14,9 @@ describe("renderToSVG", () => {
     shapes: { a: { type: "path", id: "a", z: "G", d: "M0 0L1 1", style: {}, ...shape } as Shape },
   });
 
-  it("builds a string without a DOM (empty scene)", () => {
+  it("is an empty <svg> for an empty scene", () => {
     expect(renderToSVG(base)).toBe(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="20" viewBox="0 0 10 20"></svg>',
+      '<svg width="10" height="20" viewBox="0 0 10 20" xmlns="http://www.w3.org/2000/svg"/>',
     );
   });
 
@@ -27,8 +27,8 @@ describe("renderToSVG", () => {
     });
     expect(svg).not.toContain("<script");
     expect(svg).not.toContain('onload="x');
-    expect(svg).toContain("&#34;&#62;&#60;x/&#62;");
-    expect(svg).toContain("&#38;");
+    expect(svg).toContain("&quot;");
+    expect(svg).toContain("&amp;");
   });
 
   it("Style mapping (lineDash → stroke-dasharray, globalAlpha → fill/stroke-opacity etc.)", () => {
@@ -137,7 +137,7 @@ describe("renderToSVG with a theme", () => {
   it("has both with auto: the attributes as drawn, and one rule for each color that changes", () => {
     const svg = renderToSVG(scene, { theme: "auto" });
     expect(svg).toContain(
-      "<style>@media (prefers-color-scheme:dark){.p2d-dark-background-_23fff{fill:#171717}.p2d-dark-stroke-_23000{stroke:#ffffff}}</style>",
+      "<style>@media (prefers-color-scheme:dark){.p2d-dark-fill-171717{fill:#171717}.p2d-dark-stroke-ffffff{stroke:#ffffff}}</style>",
     );
     expect(svg.replace(/<style>.*<\/style>| class="[^"]*"/g, "")).toBe(renderToSVG(scene));
     expect(renderToSVG({ ...scene, background: "#000" }, { theme: "auto" })).toContain(
@@ -182,7 +182,7 @@ describe("renderToSVG of a text", () => {
       '<text fill="#123" font-family="monospace" font-size="10" xml:space="preserve">' +
         '<tspan x="0" y="9.5">Hi</tspan>' +
         '<tspan x="0" y="21.5">there</tspan>' +
-        '<tspan x="0" y="33.5"></tspan>' +
+        '<tspan x="0" y="33.5"/>' +
         '<tspan x="0" y="45.5">end</tspan>' +
         "</text>",
     );
@@ -193,9 +193,7 @@ describe("renderToSVG of a text", () => {
       textScene({ value: "<script>alert('x')</script> & \"\u0000\u0007\u001b\"" }),
     );
     expect(svg).not.toContain("<script");
-    expect(svg).toContain(
-      "&#60;script&#62;alert(&#39;x&#39;)&#60;/script&#62; &#38; &#34;&#34;</tspan>",
-    );
+    expect(svg).toContain(`&lt;script&gt;alert('x')&lt;/script&gt; &amp; ""</tspan>`);
   });
 
   it("takes \\r\\n and \\r as line breaks too, and keeps spaces and tabs", () => {
@@ -253,7 +251,7 @@ describe("renderToSVG of an infinite canvas", () => {
 
   it("with no shapes is 1 × 1 unit at the origin", () => {
     expect(renderToSVG(infinite)).toBe(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" viewBox="0 0 1 1"></svg>',
+      '<svg width="1" height="1" viewBox="0 0 1 1" xmlns="http://www.w3.org/2000/svg"/>',
     );
   });
 
@@ -281,9 +279,7 @@ describe("renderToSVG of an infinite canvas", () => {
     });
     // a: x -100..-20 and y -50..-10, and half the line width (2) on each side; b: 0..30 × 0..40.
     // Together x -102..30 and y -52..40, then 16 on each side
-    expect(svg).toMatch(
-      /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="164" height="124" viewBox="-118 -68 164 124">/,
-    );
+    expect(svg).toMatch(/^<svg width="164" height="124" viewBox="-118 -68 164 124"/);
     expect(svg).toContain('<rect x="-118" y="-68" width="164" height="124" fill="#fff"/>');
   });
 
@@ -340,7 +336,7 @@ describe("renderToSVG of an image", () => {
   it("escapes the values it writes", () => {
     const svg = renderToSVG(imageScene({}, { src: 'data:image/png;base64,A"><script>' }));
     expect(svg).not.toContain("<script");
-    expect(svg).toContain('href="data:image/png;base64,A&#34;&#62;&#60;script&#62;"');
+    expect(svg).toContain('href="data:image/png;base64,A&quot;&gt;&lt;script&gt;"');
   });
 
   it("writes nothing for a hidden image, and goes in the order of z with the other shapes", () => {
@@ -441,7 +437,7 @@ describe("renderToSVG of effects", () => {
     expect(svgOf({ style, transform: [2, 0, 0, 2, 0, 0] })).toContain(
       '<filter id="p2d-s0" filterUnits="userSpaceOnUse" x="-6" y="-6" width="35" height="32" color-interpolation-filters="sRGB">' +
         '<feOffset result="a"/><feGaussianBlur stdDeviation="2"/><feOffset dx="3" dy="0" result="b"/>' +
-        '<feFlood flood-color="r&#34;&#60;"/><feComposite in2="b" operator="in" result="c"/><feComposite in="a" in2="c"/></filter>' +
+        '<feFlood flood-color="r&quot;&lt;"/><feComposite in2="b" operator="in" result="c"/><feComposite in="a" in2="c"/></filter>' +
         '<g filter="url(#p2d-s0)"><path d="M0 0H10V10H0Z" transform="matrix(2 0 0 2 0 0)" fill="#000" fill-rule="nonzero"/></g>',
     );
   });
@@ -531,9 +527,7 @@ describe("renderToSVG of values that no check has stopped", () => {
   it("keeps an id inside url(#…), and the filter the shape points to is its own", () => {
     for (const id of ATTACKS) {
       const svg = svgOf({ id });
-      const [, name] = /<filter id="(p2d-[\w-]+)"/.exec(svg) ?? [];
-      expect(name, id).toBeDefined();
-      expect(svg).toContain(`<g filter="url(#${name})">`);
+      expect(linksOf(svg), id).toEqual({ ids: [`p2d-${id}`], links: [`p2d-${id}`] });
     }
   });
 
