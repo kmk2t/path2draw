@@ -6,6 +6,17 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: an SVG for a light or a dark page, without a background, or that starts again
+
+- `drawing.toSVG` and `toAnimatedSVG` take `theme`: `"light"`, `"dark"`, or `"auto"` for an SVG that follows `prefers-color-scheme`. Black, white and the grays change places, and another color changes only when it could hardly be seen. Left out, the colors are as drawn.
+- Both take `background: false`, which leaves the background out.
+- `toAnimatedSVG` takes `loop: true`, which starts the whole drawing again at its end, as `play({ loop: true })` does, and `precision`.
+
+### Changed: Save as SVG asks how the file is to be
+
+- `path2draw/ui`: **Save as SVG** opens a panel with a preview and the choices **Motion**, **Colors** and **Background**, and its **Save** button saves the file. As the panel comes, the file is the same as before. This is one press more than before, also with `export: ["svg"]`.
+- `Labels` has the words of the panel: `svgSettings`, `svgMotionNone`, `svgMotionAsSet`, `svgMotionAgain`, `svgTheme`, `svgThemeLight`, `svgThemeDark`, `svgThemeAuto`, `svgBackground`, `svgBackgroundOn` and `svgBackgroundOff`.
+
 ## [0.0.36] - 2026-12-31
 
 ### Changed: many shapes are moved and selected faster

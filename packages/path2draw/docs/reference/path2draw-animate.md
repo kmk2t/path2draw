@@ -24,6 +24,8 @@ import { … } from "path2draw/animate";
 | Types | |
 | --- | --- |
 | [`DrawingPlayer`](#drawingplayer) | Plays the motions of a drawing on its canvas. |
+| [`ToAnimatedSVGOptions`](#toanimatedsvgoptions) | What [`toAnimatedSVG`](#toanimatedsvg) takes. |
+| [`ToSVGOptions`](#tosvgoptions) | What [`Drawing.toSVG`](path2draw.md#drawingtosvg) takes. |
 
 ## Functions
 
@@ -83,7 +85,7 @@ keep the `duration` of a `"blink"` well above 0.33.
 ### `toAnimatedSVG`
 
 ```ts
-function toAnimatedSVG(drawing: Drawing): string;
+function toAnimatedSVG(drawing: Drawing, options?: ToAnimatedSVGOptions): string;
 ```
 
 **Examples:** [animate](https://kmk2t.github.io/path2draw/examples/animate/) ([source](../../../../demo/examples/animate/main.ts))
@@ -99,13 +101,13 @@ img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(toAnimatedSVG(d
 ```
 
 It moves as the canvas does with `animate(drawing).play()`. A motion that is played once stays at
-its end, as the SVG does not know when the others have ended. The shapes stay at rest for a
+its end; with `loop: true`, the whole drawing starts again. The shapes stay at rest for a
 person who asked for less motion (`prefers-reduced-motion: reduce`), and in a program that does not
 play CSS.
 
 The SVG is as large as that of `toSVG`: a shape that moves off the sheet is cut off at its edge.
 On an infinite canvas it is as large as what the shapes need while they move. Without a motion
-the result is that of `toSVG()`.
+the result is that of `toSVG` with the same options.
 
 The motions are in a `<style>` and in `style` attributes, so a page whose Content Security Policy
 does not allow them shows the SVG as an `<img>`, and code that cleans SVGs has to leave them in.
@@ -113,8 +115,13 @@ does not allow them shows the SVG as an `<img>`, and code that cleans SVGs has t
 | Parameter | |
 | --- | --- |
 | `drawing` | The drawing of `draw`, or `app.drawing` of `path2draw/ui`. |
+| `options` | `loop`, and the options of [`Drawing.toSVG`](path2draw.md#drawingtosvg). All of them are optional. |
 
-**Throws:** `TypeError` if `drawing` is not a drawing
+**Throws:**
+
+- `TypeError` if `drawing` is not a drawing, or `loop`, `theme` or `background` is another
+  value
+- `RangeError` if `precision` is not an integer from 0 to 20
 
 ## Types
 
@@ -169,3 +176,29 @@ stop(): void;
 ```
 
 Stops playing: the shapes are drawn where they are, and can be edited again. Nothing happens when it does not play
+
+### `ToAnimatedSVGOptions`
+
+```ts
+interface ToAnimatedSVGOptions extends ToSVGOptions { … }
+```
+
+What [`toAnimatedSVG`](#toanimatedsvg) takes: what [`Drawing.toSVG`](path2draw.md#drawingtosvg) takes, and `loop`.
+
+| Member | Type | |
+| --- | --- | --- |
+| `loop?` | `boolean \| undefined` | True starts the whole drawing again when the last motion that plays once has ended, as `loop` of [`DrawingPlayer.play`](#drawingplayerplay) does. The default is false: each motion plays as often as its `repeat` says |
+
+### `ToSVGOptions`
+
+```ts
+interface ToSVGOptions { … }
+```
+
+What [`Drawing.toSVG`](path2draw.md#drawingtosvg) takes.
+
+| Member | Type | |
+| --- | --- | --- |
+| `background?` | `boolean \| undefined` | `false` leaves the `background` of the drawing out, so that what is behind the SVG shows. The default is `true` |
+| `precision?` | `number` | Number of decimal places for numbers (width, transform, stroke width, etc.) (0 to 20, default 6). `d` is written as is, without rounding |
+| `theme?` | `"light" \| "dark" \| "auto" \| undefined` | The background the colors are for. Left out, every color is as it was drawn (the `theme` of the drawing app is `"auto"` when left out).<br><br>A drawing was made for the light theme, or for the dark one when its background is dark. In the theme it was made for, the colors are as drawn. In the other one, black, white and the grays change places, the background with them, and another color changes only when it could hardly be seen on the new background. Pictures and shadows keep their colors. A color is read when it is a hex color, `rgb()` or a common name such as `"black"`; any other stays as it is.<br><br>`"auto"` has both: the SVG follows `prefers-color-scheme`, also as an `<img>`. The colors for the other theme are CSS in a `<style>`, so a program that reads no CSS shows the drawing as it was drawn. |

@@ -1,7 +1,7 @@
 import type { DrawingAppOptions } from "path2draw/ui";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { drawLine, mountApp } from "../../app-pages.ts";
+import { drawLine, mountApp, saveSvgButton } from "../../app-pages.ts";
 import { stubEncoder } from "../../encoder.ts";
 import "../../page.ts";
 import { axeViolations, later } from "../../ui.ts";
@@ -46,6 +46,7 @@ function setup(options: DrawingAppOptions = {}) {
   const pick = async (name: string) => {
     await userEvent.click(trigger());
     await userEvent.click(button(name));
+    if (name.includes("SVG")) await userEvent.click(saveSvgButton(part));
   };
   const drawOne = () => drawLine(mounted.canvas);
   return {
@@ -94,8 +95,8 @@ describe("the Download control of the app", () => {
     expect(trigger().disabled).toBe(true);
   });
 
-  it("opens the menu on a press, and a press on a format downloads, closes it and gives the focus back", async () => {
-    const { drawOne, trigger, menu, button, downloads } = setup();
+  it("opens the menu on a press, and Save as SVG asks how it is to be, downloads, and gives the focus back", async () => {
+    const { drawOne, part, trigger, menu, button, downloads } = setup();
     drawOne();
 
     await userEvent.click(trigger());
@@ -106,6 +107,13 @@ describe("the Download control of the app", () => {
     await userEvent.click(button("Save as SVG (sharp at any size)"));
     expect(menu().matches(":popover-open")).toBe(false);
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
+    const panel = part.querySelector(".p2d-svg-panel") as HTMLElement;
+    await eventually(() => expect(panel.contains(document.activeElement)).toBe(true));
+    expect(panel.matches(":popover-open")).toBe(true);
+    expect(downloads).toEqual([]);
+
+    await userEvent.click(saveSvgButton(part));
+    expect(panel.matches(":popover-open")).toBe(false);
     expect(document.activeElement).toBe(trigger());
     expect(downloads.map((d) => d.name)).toEqual(["drawing.svg"]);
   });
@@ -163,15 +171,17 @@ describe("the Download control of the app", () => {
     expect(downloads[0]?.blob).toBe(png?.blob);
   });
 
-  it("takes the file name and the formats from the options: one format is a button that downloads at once", async () => {
+  it("takes the file name and the formats from the options: one format is a button of its own", async () => {
     const { part, drawOne, button, downloads } = setup({ fileName: "my-art", export: ["svg"] });
-    expect(part.querySelectorAll("button")).toHaveLength(1);
+    expect(part.querySelectorAll(":scope > button")).toHaveLength(1);
     expect(button("Save as SVG (sharp at any size)").textContent).toBe("SVG");
-    expect(button("Save as SVG (sharp at any size)").hasAttribute("aria-haspopup")).toBe(false);
+    expect(button("Save as SVG (sharp at any size)").getAttribute("aria-haspopup")).toBe("dialog");
     expect(part.querySelector(".p2d-menu")).toBeNull();
     drawOne();
 
     await userEvent.click(button("Save as SVG (sharp at any size)"));
+    expect(downloads).toEqual([]);
+    await userEvent.click(saveSvgButton(part));
 
     expect(downloads[0]?.name).toBe("my-art.svg");
   });
@@ -192,9 +202,9 @@ describe("the Download control of the app", () => {
   it("revokes the object URL a second after the download", () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     try {
-      const { drawOne, button, revokeObjectURL } = setup();
+      const { drawOne, part, revokeObjectURL } = setup();
       drawOne();
-      button("Save as SVG (sharp at any size)").click();
+      saveSvgButton(part).click();
       expect(revokeObjectURL).not.toHaveBeenCalled();
       vi.advanceTimersByTime(999);
       expect(revokeObjectURL).not.toHaveBeenCalled();

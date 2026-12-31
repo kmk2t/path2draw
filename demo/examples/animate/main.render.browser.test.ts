@@ -334,6 +334,42 @@ describe("at a time of the motion, the canvas looks as the <img> of toAnimatedSV
   }
 });
 
+describe("with loop, the canvas looks as the <img> does also after everything has started again", () => {
+  const once = { duration: 1.6 } as const;
+  const scene = groupScene(
+    [
+      part("a", LEFT, RED, "g", {
+        motion: { type: "rotate", turns: 1, duration: 0.9, repeat: "loop" },
+      }),
+      part("b", RIGHT, BLUE, "g", {
+        style: SHADOW,
+        motion: { type: "scale", scale: 0.5, duration: 0.7, delay: 0.2, repeat: "alternate" },
+      }),
+      part("c", "M20 100H100", RED, "x", { style: PEN, motion: { type: "draw", ...once } }),
+      part("d", "M70 10H100V35H70Z", GREEN, "x", {
+        motion: { type: "draw", duration: 0.6, repeat: "loop" },
+      }),
+      part("e", "M10 10H40V30H10Z", BLUE, "x", {
+        motion: { type: "blink", duration: 0.9, repeat: "loop" },
+      }),
+    ],
+    { g: { ...slide, duration: 1, delay: 0.3 } },
+  );
+
+  it.each([0.25, 1.05, 1.5, 1.85, 3.0])("%s s", async (seconds) => {
+    const { drawing, canvas } = drawScene(scene);
+    animate(drawing).play({ loop: true });
+    vi.advanceTimersByTime(seconds * 1000);
+    drawing.redraw();
+    const svg = toAnimatedSVG(drawing, { loop: true });
+    await expectSame(
+      `loop.${seconds}`,
+      rasterOf(canvas),
+      await svgRaster(svgPausedAt(svg, seconds), SIZE, SIZE),
+    );
+  });
+});
+
 const pixelAt = ({ data, width }: ReturnType<typeof rasterOf>, x: number, y: number) => [
   ...data.slice((y * width + x) * 4, (y * width + x) * 4 + 3),
 ];

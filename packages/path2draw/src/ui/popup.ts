@@ -39,6 +39,8 @@ export interface Popup {
   addTrigger(button: HTMLButtonElement): void;
   addFallbackPressArea(area: HTMLElement): void;
   opener(): HTMLButtonElement;
+  /** Opens the panel beside the button, also when the button itself opens something else */
+  open(): void;
 }
 
 export const isShown = (element: HTMLElement): boolean => element.getClientRects().length > 0;
@@ -49,13 +51,15 @@ export const isShown = (element: HTMLElement): boolean => element.getClientRects
  * the Popover API is absent). Escape in the panel gives the focus back to the button and goes no
  * further, so a dialog around the app stays open. `aria-expanded` of the button follows the
  * panel. Where CSS anchor positioning is missing, the panel is put under the button (above it when
- * there is no room). `onOpen` is called once the panel is open.
+ * there is no room). `onOpen` is called once the panel is open. With `opensOnPress: false` a press
+ * of the button does nothing here: the panel opens with `open()` of what this returns.
  */
 export function bindPopup(
   trigger: HTMLButtonElement,
   panel: HTMLElement,
   id: string,
   onOpen?: () => void,
+  { opensOnPress = true, onClose }: { opensOnPress?: boolean; onClose?: () => void } = {},
 ): Popup {
   panel.id = id;
   panel.setAttribute("popover", "auto");
@@ -68,12 +72,15 @@ export function bindPopup(
     }
   };
   let toggle: () => void;
+  let openNow: () => void;
   if (canPopover()) {
     toggle = () => panel.togglePopover();
+    // With the button as its source, the panel is placed beside it
+    openNow = () => panel.showPopover({ source: opener });
     panel.addEventListener("toggle", (event) => {
       const open = (event as ToggleEvent).newState === "open";
       showExpanded(open);
-      if (!open) return;
+      if (!open) return onClose?.();
       if (!canAnchor() || !canInvoke()) positionPopup(opener, panel);
       onOpen?.();
     });
@@ -92,6 +99,7 @@ export function bindPopup(
       showExpanded(false);
       doc.removeEventListener("pointerdown", onPointerDown, true);
       if (activeFallbackClose === close) activeFallbackClose = undefined;
+      onClose?.();
     };
     const open = () => {
       if (panel.hasAttribute("data-p2d-open")) return;
@@ -105,6 +113,7 @@ export function bindPopup(
       onOpen?.();
     };
     fallbackClosers.set(panel, close);
+    openNow = open;
     toggle = () => (panel.hasAttribute("data-p2d-open") ? close() : open());
   }
   const bind = (button: HTMLButtonElement) => {
@@ -120,7 +129,7 @@ export function bindPopup(
       button.setAttribute("command", "toggle-popover");
     } else button.addEventListener("click", toggle);
   };
-  bind(trigger);
+  if (opensOnPress) bind(trigger);
   panel.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     event.preventDefault();
@@ -131,6 +140,7 @@ export function bindPopup(
     addTrigger: bind,
     addFallbackPressArea: (area) => pressAreas.push(area),
     opener: () => opener,
+    open: openNow,
   };
 }
 

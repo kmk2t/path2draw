@@ -52,4 +52,9 @@ export async function exportAs(root: ParentNode, format: "svg" | "png"): Promise
     (b) => (b.getAttribute("aria-label") ?? b.textContent) === name,
   );
   await userEvent.click(item as HTMLButtonElement);
+  if (format === "svg") await userEvent.click(saveSvgButton(root));
 }
+
+/** The button of the panel that asks how the SVG is to be. */
+export const saveSvgButton = (root: ParentNode): HTMLButtonElement =>
+  root.querySelector(".p2d-svg-save") as HTMLButtonElement;

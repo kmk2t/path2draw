@@ -9,12 +9,52 @@ import { sortedShapes } from "./patch.ts";
 import { strokeToPathData } from "./stroke.ts";
 import { type ResolvedStyle, resolveStyle } from "./style.ts";
 import { baselineOf, textLines } from "./text.ts";
+import { colorIn, themeOf } from "./theme.ts";
 import type { Scene, Shape } from "./types.ts";
 
 /** What `toSVG` takes. */
 export interface RenderToSVGOptions {
   /** Number of decimal places for numbers (width, transform, stroke width, etc.) (0 to 20, default 6). `d` is written as is, without rounding */
   precision?: number;
+  /** Which background the colors are for; left out, they are as drawn */
+  theme?: "light" | "dark" | "auto" | undefined;
+  /** `false` leaves the background out */
+  background?: boolean | undefined;
+}
+
+type Paint = "fill" | "stroke";
+
+/**
+ * Writes the colors of an element as attributes: as drawn, or for the other theme. With `"auto"`
+ * the attribute is the color as drawn, for a program that reads no CSS, and a class of the element
+ * changes it in the other theme.
+ */
+function painterFor(theme: RenderToSVGOptions["theme"], drawnFor: "light" | "dark") {
+  const other = drawnFor === "light" ? "dark" : "light";
+  const rules = new Map<string, string>();
+  let classes: string[] = [];
+  return {
+    paint(attribute: Paint, color: string, isBackground = false): string {
+      const changed =
+        theme === undefined || theme === drawnFor ? color : colorIn(other, color, isBackground);
+      if (theme === "auto" && changed !== color) {
+        // Made of the color alone, so that several SVGs in one page can have the same class
+        const name = color.replace(/[^\da-z]/gi, (c) => `_${c.charCodeAt(0).toString(16)}`);
+        const className = `p2d-${other}-${isBackground ? "background" : attribute}-${name}`;
+        rules.set(className, `.${className}{${attribute}:${changed}}`);
+        classes.push(className);
+      }
+      return ` ${attribute}="${escapeXml(theme === "auto" ? color : changed)}"`;
+    },
+    /** The `class` for what `paint` wrote since the last call */
+    classAttribute(): string {
+      const attribute = classes.length ? ` class="${classes.join(" ")}"` : "";
+      classes = [];
+      return attribute;
+    },
+    css: () =>
+      rules.size ? `@media (prefers-color-scheme:${other}){${[...rules.values()].join("")}}` : "",
+  };
 }
 
 export interface SVGMotions {
@@ -96,6 +136,12 @@ export function renderToSVG(
   if (!Number.isInteger(precision) || precision < 0 || precision > 20) {
     throw new RangeError("precision must be an integer from 0 to 20");
   }
+  const { theme, background = true } = options;
+  if (theme !== undefined && theme !== "light" && theme !== "dark" && theme !== "auto") {
+    throw new TypeError('theme must be "light", "dark" or "auto"');
+  }
+  if (typeof background !== "boolean") throw new TypeError("background must be true or false");
+  const { paint, classAttribute, css } = painterFor(theme, themeOf(scene.background));
   const n = (v: number): string => {
     if (!Number.isFinite(v)) throw new RangeError(`non-finite number: ${v}`);
     return formatNumber(v, precision);
@@ -104,9 +150,9 @@ export function renderToSVG(
   const w = n(box.width);
   const h = n(box.height);
   const at = box.x || box.y ? ` x="${n(box.x)}" y="${n(box.y)}"` : "";
-  let body = motions ? `<style>${motions.css}</style>` : "";
-  if (scene.background !== undefined) {
-    body += `<rect${at} width="${w}" height="${h}" fill="${escapeXml(scene.background)}"/>`;
+  let body = "";
+  if (background && scene.background !== undefined) {
+    body += `<rect${at} width="${w}" height="${h}"${paint("fill", scene.background, true)}${classAttribute()}/>`;
   }
   const shapes = sortedShapes(scene);
   const groups = groupsOf(shapes);
@@ -129,9 +175,9 @@ export function renderToSVG(
     }
     if (text && fill) {
       const { size } = text;
-      let element = `<text${transform}${mask} fill="${escapeXml(fill.color)}"`;
+      let element = `<text${transform}${mask}${paint("fill", fill.color)}`;
       if (alpha !== 1) element += ` fill-opacity="${n(alpha)}"`;
-      element += ` font-family="${text.family}" font-size="${n(size)}" xml:space="preserve">`;
+      element += ` font-family="${text.family}" font-size="${n(size)}" xml:space="preserve"${classAttribute()}>`;
       textLines(text.value).forEach((line, i) => {
         element += `<tspan x="0" y="${n(baselineOf(i, size))}">${escapeXml(line)}</tspan>`;
       });
@@ -139,13 +185,13 @@ export function renderToSVG(
     }
     let attrs = `d="${escapeXml(shapeD(shape))}"${transform}${mask}`;
     if (fill) {
-      attrs += ` fill="${escapeXml(fill.color)}" fill-rule="${fill.rule}"`;
+      attrs += `${paint("fill", fill.color)} fill-rule="${fill.rule}"`;
       if (alpha !== 1) attrs += ` fill-opacity="${n(alpha)}"`;
     } else {
       attrs += ' fill="none"';
     }
     if (stroke) {
-      attrs += ` stroke="${escapeXml(stroke.color)}" stroke-width="${n(stroke.width)}"`;
+      attrs += `${paint("stroke", stroke.color)} stroke-width="${n(stroke.width)}"`;
       attrs += ` stroke-linecap="${stroke.cap}" stroke-linejoin="${stroke.join}"`;
       attrs += ` stroke-miterlimit="${n(stroke.miterLimit)}"`;
       if (stroke.dash.length > 0) {
@@ -154,7 +200,7 @@ export function renderToSVG(
       }
       if (alpha !== 1) attrs += ` stroke-opacity="${n(alpha)}"`;
     }
-    return `<path ${attrs}/>`;
+    return `<path ${attrs}${classAttribute()}/>`;
   };
   for (const shape of shapes) {
     const style = resolveStyle(shape.style);
@@ -184,5 +230,7 @@ export function renderToSVG(
     );
   }
   goInto([]);
+  const styles = (motions?.css ?? "") + css();
+  if (styles) body = `<style>${styles}</style>${body}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${n(box.x)} ${n(box.y)} ${w} ${h}">${body}</svg>`;
 }

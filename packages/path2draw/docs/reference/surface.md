@@ -36,12 +36,20 @@ path2draw/animate:DrawingPlayer.play(1) param options?: { readonly loop?: boolea
 path2draw/animate:DrawingPlayer.playing property readonly: boolean
 path2draw/animate:DrawingPlayer.stop method
 path2draw/animate:DrawingPlayer.stop() returns: void
+path2draw/animate:ToAnimatedSVGOptions interface
+path2draw/animate:ToAnimatedSVGOptions.loop property readonly?: boolean | undefined
+path2draw/animate:ToAnimatedSVGOptions[extends] extends: ToSVGOptions
+path2draw/animate:ToSVGOptions interface
+path2draw/animate:ToSVGOptions.background property readonly?: boolean | undefined
+path2draw/animate:ToSVGOptions.precision property readonly?: number
+path2draw/animate:ToSVGOptions.theme property readonly?: "light" | "dark" | "auto" | undefined
 path2draw/animate:animate function
 path2draw/animate:animate() returns: DrawingPlayer
 path2draw/animate:animate(1) param drawing: Drawing
 path2draw/animate:toAnimatedSVG function
 path2draw/animate:toAnimatedSVG() returns: string
 path2draw/animate:toAnimatedSVG(1) param drawing: Drawing
+path2draw/animate:toAnimatedSVG(2) param options?: ToAnimatedSVGOptions
 path2draw/room:Room interface
 path2draw/room:Room.destroy method
 path2draw/room:Room.destroy() returns: void
@@ -321,6 +329,17 @@ path2draw/ui:Labels.spaceVertically property readonly: string
 path2draw/ui:Labels.stop property readonly: string
 path2draw/ui:Labels.styleDetails property readonly: string
 path2draw/ui:Labels.styleTab property readonly: string
+path2draw/ui:Labels.svgBackground property readonly: string
+path2draw/ui:Labels.svgBackgroundOff property readonly: string
+path2draw/ui:Labels.svgBackgroundOn property readonly: string
+path2draw/ui:Labels.svgMotionAgain property readonly: string
+path2draw/ui:Labels.svgMotionAsSet property readonly: string
+path2draw/ui:Labels.svgMotionNone property readonly: string
+path2draw/ui:Labels.svgSettings property readonly: string
+path2draw/ui:Labels.svgTheme property readonly: string
+path2draw/ui:Labels.svgThemeAuto property readonly: string
+path2draw/ui:Labels.svgThemeDark property readonly: string
+path2draw/ui:Labels.svgThemeLight property readonly: string
 path2draw/ui:Labels.text property readonly: string
 path2draw/ui:Labels.textSize property readonly: string
 path2draw/ui:Labels.thick property readonly: string
@@ -562,7 +581,9 @@ path2draw:ToBlobOptions.quality property readonly?: number
 path2draw:ToBlobOptions.scale property readonly?: number
 path2draw:ToBlobOptions.type property readonly?: string
 path2draw:ToSVGOptions interface
+path2draw:ToSVGOptions.background property readonly?: boolean | undefined
 path2draw:ToSVGOptions.precision property readonly?: number
+path2draw:ToSVGOptions.theme property readonly?: "light" | "dark" | "auto" | undefined
 path2draw:Tool interface
 path2draw:Tool."~tool" property readonly: unique symbol
 path2draw:ValidationError class

@@ -1,4 +1,5 @@
 import type { Bounds } from "../core/bounds.ts";
+import { formatNumber } from "../core/commands.ts";
 import { boundsWithEffects, drawnBounds } from "../core/drawn-bounds.ts";
 import { groupsOf, idOf, motionOfGroup, type Path, pathsOf } from "../core/groups.ts";
 import { imageOf } from "../core/image.ts";
@@ -100,8 +101,8 @@ export function secondsOfOneRound(motions: Motions): number {
   );
 }
 
-/** `ease-in-out` of CSS: `cubic-bezier(0.42, 0, 0.58, 1)`. */
-export function easeInOut(x: number): number {
+/** Where on the curve of `ease-in-out` of CSS, `cubic-bezier(0.42, 0, 0.58, 1)`, `x` is. */
+function placeOnTheCurve(x: number): number {
   let t = x;
   for (let i = 0; i < 8; i++) {
     const left = 1 - t;
@@ -109,7 +110,23 @@ export function easeInOut(x: number): number {
     const slope = 1.26 * left * left + 0.96 * t * left + 1.26 * t * t;
     t -= (reached - x) / slope;
   }
-  return t * t * (3 - 2 * t);
+  return t;
+}
+
+const heightAt = (t: number): number => t * t * (3 - 2 * t);
+
+/** `ease-in-out` of CSS. */
+export const easeInOut = (x: number): number => heightAt(placeOnTheCurve(x));
+
+/** The part of `ease-in-out` from 0 to `x` (more than 0): how far it comes, and a curve of CSS for it alone. */
+export function easingUntil(x: number): { readonly reached: number; readonly css: string } {
+  const t = placeOnTheCurve(x);
+  const secondX = 2 * (1 - t) * t * 0.42 + t * t * 0.58;
+  const curve = [(0.42 * t) / x, 0, secondX / x, 1 / (3 - 2 * t)];
+  return {
+    reached: heightAt(t),
+    css: `cubic-bezier(${curve.map((value) => formatNumber(value, 6)).join(",")})`,
+  };
 }
 
 export function progressAt({ duration, delay = 0, repeat }: ShapeMotion, seconds: number): number {

@@ -26,6 +26,7 @@ import {
   toggleClosedPath,
 } from "./path-geometry.ts";
 import type { Playback } from "./playback.ts";
+import { type SegChoice, segments } from "./segments.ts";
 import { createSvgIcon, type SvgChild } from "./svg.ts";
 import { canEditPoints } from "./tools.ts";
 import { mountWidths } from "./widths.ts";
@@ -315,44 +316,6 @@ const ruleIcon = (rule: string): SvgChild[] => [
 ];
 
 type SegKey = "lineCap" | "lineJoin" | "fillRule";
-
-type SegChoice<V extends string> = readonly [value: V, name: string, icon?: SvgChild[]];
-
-function segments<V extends string>(
-  id: string,
-  label: string,
-  choices: readonly SegChoice<V>[],
-  onPick: (value: V) => void,
-) {
-  const name = el("span", "", label);
-  name.id = id;
-  const group = el("div", "p2d-seg");
-  const radios = choices.map(([value, text, icon]) => {
-    const item = el("label", "p2d-seg-item");
-    const radio = el("input", "p2d-radio");
-    radio.type = "radio";
-    radio.name = id;
-    radio.value = value;
-    radio.onchange = () => onPick(value);
-    const face = el("span", "p2d-seg-face");
-    face.append(...(icon ? [createSvgIcon(...icon)] : []), text);
-    item.append(radio, face);
-    group.append(item);
-    return radio;
-  });
-  const element = row(name, group);
-  element.setAttribute("role", "radiogroup");
-  element.setAttribute("aria-labelledby", id);
-  return {
-    element,
-    show(value: V, off = false) {
-      for (const radio of radios) {
-        radio.checked = radio.value === value;
-        radio.disabled = off;
-      }
-    },
-  };
-}
 
 function segmentSection(
   env: Env,

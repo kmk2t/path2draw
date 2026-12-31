@@ -98,6 +98,65 @@ describe("renderToSVG", () => {
   });
 });
 
+describe("renderToSVG with a theme", () => {
+  const path = (id: string, style: object) => ({
+    id,
+    type: "path" as const,
+    z: id,
+    d: "M0 0L1 1",
+    style,
+  });
+  const scene = {
+    version: 1,
+    width: 10,
+    height: 20,
+    background: "#fff",
+    shapes: {
+      a: path("a", { fillStyle: "#fab005", strokeStyle: "#000" }),
+      b: path("b", { strokeStyle: "#000" }),
+    },
+  } as unknown as Scene;
+
+  it("writes the colors as drawn without one, and with the one the drawing was made for", () => {
+    const asDrawn = renderToSVG(scene);
+    expect(asDrawn).toContain('stroke="#000"');
+    expect(renderToSVG(scene, { theme: "light" })).toBe(asDrawn);
+    const dark = { ...scene, background: "#000" };
+    expect(renderToSVG(dark, { theme: "dark" })).toBe(renderToSVG(dark));
+  });
+
+  it("writes the colors for the other one", () => {
+    const svg = renderToSVG(scene, { theme: "dark" });
+    expect(svg).toContain('<rect width="10" height="20" fill="#171717"/>');
+    expect(svg.match(/stroke="#ffffff"/g)).toHaveLength(2);
+    expect(svg).toContain('fill="#fab005"');
+    expect(svg).not.toMatch(/class|<style>/);
+  });
+
+  it("has both with auto: the attributes as drawn, and one rule for each color that changes", () => {
+    const svg = renderToSVG(scene, { theme: "auto" });
+    expect(svg).toContain(
+      "<style>@media (prefers-color-scheme:dark){.p2d-dark-background-_23fff{fill:#171717}.p2d-dark-stroke-_23000{stroke:#ffffff}}</style>",
+    );
+    expect(svg.replace(/<style>.*<\/style>| class="[^"]*"/g, "")).toBe(renderToSVG(scene));
+    expect(renderToSVG({ ...scene, background: "#000" }, { theme: "auto" })).toContain(
+      "@media (prefers-color-scheme:light)",
+    );
+  });
+
+  it("leaves the background out, and still knows which theme the drawing was made for", () => {
+    const svg = renderToSVG(scene, { background: false, theme: "dark" });
+    expect(svg).not.toContain("<rect");
+    expect(svg).toContain('stroke="#ffffff"');
+    expect(renderToSVG(scene, { background: true })).toBe(renderToSVG(scene));
+  });
+
+  it("refuses another theme or background", () => {
+    expect(() => renderToSVG(scene, { theme: "blue" as never })).toThrow(TypeError);
+    expect(() => renderToSVG(scene, { background: "#fff" as never })).toThrow(TypeError);
+  });
+});
+
 describe("renderToSVG of a text", () => {
   const base: Scene = { schema: 2, width: 100, height: 100, shapes: {} };
   type Text = NonNullable<Extract<Shape, { type: "path" }>["text"]>;

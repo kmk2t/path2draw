@@ -6,11 +6,13 @@ import { resolveStyle } from "../core/style.ts";
 import type { PathShape, Scene, Shape } from "../core/types.ts";
 import { isInfinite } from "../core/validate.ts";
 import { toolEnvOf } from "../pointer/internals.ts";
-import type { Drawing } from "../publicInterface.ts";
+import type { Drawing, ToAnimatedSVGOptions } from "../publicInterface.ts";
 import { checkDrawing } from "./check-drawing.ts";
+import { inOneCycle } from "./cycle.ts";
 import {
   boundsOfMotion,
   isPainted,
+  lengthOf,
   type Motions,
   type Moving,
   motionsOf,
@@ -79,7 +81,8 @@ function groupsMovedShapeByShape(scene: Scene, groups: Motions["groups"]) {
   };
 }
 
-function svgMotionsOf(scene: Scene): SVGMotions | undefined {
+function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
+  const cycle = loop ? lengthOf(scene).seconds : 0;
   const all = motionsOf(scene);
   const motions: Motions = { shapes: withoutDraw(all.shapes), groups: withoutDraw(all.groups) };
   const { groups } = motions;
@@ -88,9 +91,14 @@ function svgMotionsOf(scene: Scene): SVGMotions | undefined {
     moving: Pick<Moving, "motion">,
     name: string,
     frames: string,
-    easing = "ease-in-out",
+    easing: "ease-in-out" | "linear" = "ease-in-out",
   ): string => {
     const { duration, delay = 0, repeat = "once" } = moving.motion;
+    const again = cycle ? inOneCycle(frames, moving.motion, cycle, easing) : undefined;
+    if (again) {
+      keyframes += `@keyframes ${name}{${again}}`;
+      return `${name} ${n(cycle)}s ${easing} 0s infinite both`;
+    }
     keyframes += `@keyframes ${name}{${frames}}`;
     return `${name} ${n(duration)}s ${easing} ${n(delay)}s${REPEATS[repeat]} both`;
   };
@@ -147,16 +155,15 @@ function svgMotionsOf(scene: Scene): SVGMotions | undefined {
   };
 }
 
-export function animatedSVGOf(
-  drawing: Drawing,
-  options: { readonly precision?: number } = {},
-): string {
+export function animatedSVGOf(drawing: Drawing, options: ToAnimatedSVGOptions = {}): string {
+  const { loop = false, ...rest } = options;
+  if (typeof loop !== "boolean") throw new TypeError("toAnimatedSVG: loop: pass true or false");
   const scene = toolEnvOf(drawing)?.store.getScene();
-  const motions = scene && svgMotionsOf(scene);
-  return motions ? renderToSVG(scene, options, motions) : drawing.toSVG(options);
+  const motions = scene && svgMotionsOf(scene, loop);
+  return motions ? renderToSVG(scene, rest, motions) : drawing.toSVG(rest);
 }
 
-export function toAnimatedSVG(drawing: Drawing): string {
+export function toAnimatedSVG(drawing: Drawing, options?: ToAnimatedSVGOptions): string {
   checkDrawing("toAnimatedSVG", drawing);
-  return animatedSVGOf(drawing);
+  return animatedSVGOf(drawing, options);
 }

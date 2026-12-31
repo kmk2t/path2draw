@@ -10,6 +10,7 @@ import type {
   ShapeChanges,
   ShapeData,
   ShapeDraft,
+  ToAnimatedSVGOptions,
 } from "../publicInterface.ts";
 import { shapeGeometry } from "./shape-d.ts";
 import { shapeFromData } from "./shape-data.ts";
@@ -33,6 +34,7 @@ export {
 } from "../core/groups.ts";
 export { fromDOMMatrix2DInit, type Matrix, multiply } from "../core/matrix.ts";
 export { sameValues } from "../core/shape-changes.ts";
+export { type Theme, themeOf } from "../core/theme.ts";
 export type { Patch } from "../core/types.ts";
 export { DEFAULT_SELECTION_COLOR } from "./frame.ts";
 export { shapeGeometry } from "./shape-d.ts";
@@ -78,7 +80,7 @@ export interface PlayerInternals {
   moves(id?: string): boolean;
   readonly previewing: boolean;
   preview(id: string): void;
-  toSVG(options?: { readonly precision?: number }): string;
+  toSVG(options?: ToAnimatedSVGOptions): string;
   onChange(listener: () => void): () => void;
 }
 
