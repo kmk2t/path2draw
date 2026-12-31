@@ -43,6 +43,7 @@ import {
 } from "../core/matrix.ts";
 import { createSceneStore } from "../core/memory-store.ts";
 import { parsePathData } from "../core/parse.ts";
+import { isWholePath, movedPathBoxes, readPaths } from "../core/path-boxes.ts";
 import { setShownArea } from "../core/placing-area.ts";
 import { sameValues, withChanges } from "../core/shape-changes.ts";
 import type { SceneStore } from "../core/store.ts";
@@ -66,8 +67,7 @@ import type {
 import { bitmapSize } from "./bitmap-size.ts";
 import { createHitTester, touchable } from "./hit.ts";
 import { type Inset, internals, type Painter } from "./internals.ts";
-import { shapeGeometry } from "./shape-d.ts";
-import { shapeDataOf, shapeFromData } from "./shape-data.ts";
+import { shapeDataOf } from "./shape-data.ts";
 import { ShapePaths } from "./shape-paths.ts";
 import { MAX_COLOR_LENGTH, type Tool, type ToolEnv, toolFunction } from "./tool.ts";
 import {
@@ -214,7 +214,7 @@ function pathDataOf(d: unknown, member: string): string {
     d(recorder);
     data = recorder.toString();
   }
-  const { error } = parsePathData(data);
+  const error = isWholePath(data) ? null : parsePathData(data).error;
   if (error) {
     const at =
       error.index < data.length
@@ -338,8 +338,7 @@ function boundsOf(shapes: readonly ShapeData[]): DOMRectReadOnly | null {
   let minY = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
   let maxY = Number.NEGATIVE_INFINITY;
-  for (const data of shapes) {
-    const box = shapeGeometry(shapeFromData(data))?.bounds;
+  for (const box of movedPathBoxes(shapes)) {
     if (!box) continue;
     minX = Math.min(minX, box.x);
     minY = Math.min(minY, box.y);
@@ -378,10 +377,7 @@ function shapeToWrite(id: ShapeId, value: unknown): PathShape | undefined {
   } catch {
     return undefined;
   }
-  return validateShape(shape).ok &&
-    shape.type === "path" &&
-    shape.id === id &&
-    !parsePathData(shape.d).error
+  return validateShape(shape).ok && shape.type === "path" && shape.id === id && isWholePath(shape.d)
     ? shape
     : undefined;
 }
@@ -399,7 +395,13 @@ function createHitContext(): CanvasRenderingContext2D | OffscreenCanvasRendering
 function createStore(options: DrawOptions): SceneStore {
   const { data, background, historyLimit } = options;
   const limit = historyLimit === undefined ? {} : { historyLimit };
-  if (data !== undefined) return createSceneStore(withPathsOnly(sceneFromData(data)), limit);
+  if (data !== undefined) {
+    const scene = withPathsOnly(sceneFromData(data));
+    readPaths(
+      Object.values(scene.shapes).flatMap((shape) => (shape.type === "path" ? shape.d : [])),
+    );
+    return createSceneStore(scene, limit);
+  }
   if ((options.width === undefined) !== (options.height === undefined)) {
     throw new RangeError("draw: pass both width and height, or neither");
   }
@@ -1305,6 +1307,9 @@ export function attachDrawingToStore(
 
   const update = (items: readonly (ShapeUpdate | ShapeDraft)[]): string[] => {
     if (destroyed) return [];
+    if (Array.isArray(items)) {
+      readPaths(items.map((item) => item?.d).filter((d) => typeof d === "string"));
+    }
     const { ids, patches } = patchesOf(items);
     if (patches.length > 0) writeAsItsOwnStep(patches);
     return ids;

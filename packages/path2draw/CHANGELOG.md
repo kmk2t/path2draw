@@ -6,6 +6,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: the geometry runs in WebAssembly
+
+- Path data, bounding boxes, transforms, the curves of the pen and the cuts of the part eraser are calculated by a WebAssembly module inside the JavaScript. The API and the results are the same, and there is nothing to `await`. What is drawn on the canvas, and how, does not change.
+- **Breaking** for a page whose Content Security Policy restricts scripts: add `'wasm-unsafe-eval'` to its `script-src`. Without it, the first shape throws an error that says so.
+- A page loads about 12 kB (gzip) more.
+
 ## [0.0.35] - 2026-12-30
 
 ### Changed: many shapes are changed at once much faster

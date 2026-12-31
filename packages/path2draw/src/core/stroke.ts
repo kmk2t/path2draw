@@ -1,5 +1,6 @@
 import { roundTo } from "./round.ts";
 import type { StrokeShape } from "./types.ts";
+import { core, eachCommand } from "./wasm/core.ts";
 
 export interface Point {
   x: number;
@@ -29,13 +30,7 @@ export interface StrokeToPathDataOptions {
 }
 
 const DEFAULT_RATIO = 0.2;
-/** If the direction change is at most this, control points are not restrained (cos 45°). */
-const SMOOTH_COS = Math.SQRT1_2;
-/** Upper limit of the control point length (as a ratio of the segment length). Even both ends together do not exceed the segment length. */
-const MAX_HANDLE = 0.5;
-
 const DECIMALS = 2;
-const DOT_LENGTH = 10 ** -DECIMALS;
 
 /** Same rounding as the original (2 decimal places). */
 export const round = (n: number): number => roundTo(n, DECIMALS);
@@ -45,6 +40,11 @@ export interface StrokeTarget {
   moveTo(x: number, y: number): void;
   lineTo(x: number, y: number): void;
   bezierCurveTo(cp1x: number, cp1y: number, cp2x: number, cp2y: number, x: number, y: number): void;
+}
+
+export interface PathTarget extends StrokeTarget {
+  quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): void;
+  closePath(): void;
 }
 
 export interface TraceStrokeOptions {
@@ -62,76 +62,32 @@ export function pointsOf(stroke: Pick<StrokeShape, "points">): Point[] {
   return out;
 }
 
-// Original Convert._controlPoint: converts start + (next - prev) to polar coordinates, scales by ratio, and converts back to Cartesian.
-// To get the same floating-point results as the original, the calculation that goes through atan2, cos and sin is kept as is.
-// `limit` is the upper limit of the control point length (when `clamp`). When the limit is not reached, the value is the same as the original.
-function controlPoint(
-  prev: Point,
-  start: Point,
-  next: Point,
-  ratio: number,
-  limit = Number.POSITIVE_INFINITY,
-): [number, number] {
-  const dx = next.x - prev.x;
-  const dy = next.y - prev.y;
-  const value = Math.min(Math.sqrt(dx ** 2 + dy ** 2) * ratio, limit);
-  const angle = Math.atan2(dy, dx);
-  return [start.x + Math.cos(angle) * value, start.y + Math.sin(angle) * value];
+const CURVED = 1;
+const CLAMPED = 2;
+const AS_DATA = 4;
+
+function trace(
+  { points }: Pick<StrokeShape, "points">,
+  { smoothing = "bezier", ratio = DEFAULT_RATIO, clamp = true }: TraceStrokeOptions,
+  as = 0,
+): void {
+  const { run, putNumbers } = core();
+  const how = (smoothing === "none" ? 0 : CURVED) | (clamp ? CLAMPED : 0) | as;
+  run.stroke(...putNumbers(points), how, ratio);
 }
 
-/**
- * The smoothness (0 to 1) at point `b`. 1 if the direction change along `a`→`b`→`c` is 45° or less, 0 if 90° or more (stays a sharp corner).
- * Placing a control point along the direction connecting the neighboring points (`c - a`) bulges outside the polyline at a sharp corner, so that is restrained.
- */
-function smoothness(a: Point, b: Point, c: Point): number {
-  const ux = b.x - a.x;
-  const uy = b.y - a.y;
-  const vx = c.x - b.x;
-  const vy = c.y - b.y;
-  const len = Math.hypot(ux, uy) * Math.hypot(vx, vy);
-  if (len === 0) return 1; // An end point or overlapping points. No direction change
-  return Math.max(0, Math.min(1, (ux * vx + uy * vy) / len / SMOOTH_COS));
-}
-
-function isDot(p: readonly Point[]): boolean {
-  const first = p[0];
-  return !!first && p.length >= 2 && p.every((q) => q.x === first.x && q.y === first.y);
-}
-
-/** A line of length 0 draws nothing on a canvas (Chrome, WebKit), but a dot in SVG. */
-function traceDot(path: StrokeTarget, at: Point): void {
-  const x = round(at.x);
-  const y = round(at.y);
-  path.moveTo(x, y);
-  path.lineTo(round(x + DOT_LENGTH), y);
-}
-
-function traceLine(path: StrokeTarget, p: readonly Point[]): void {
-  p.forEach((q, i) => {
-    if (i === 0) path.moveTo(round(q.x), round(q.y));
-    else path.lineTo(round(q.x), round(q.y));
+export function drawCommands(path: PathTarget, flat: ArrayLike<number>): void {
+  const methods = {
+    M: "moveTo",
+    L: "lineTo",
+    Q: "quadraticCurveTo",
+    C: "bezierCurveTo",
+    Z: "closePath",
+  } as const;
+  eachCommand(flat, (type, numbers) => {
+    const draw = path[methods[type as keyof typeof methods]] as (...numbers: number[]) => void;
+    draw.apply(path, numbers);
   });
-}
-
-function traceBezier(path: StrokeTarget, p: readonly Point[], ratio: number, clamp: boolean): void {
-  if (p.length < 3) {
-    traceLine(path, p);
-    return;
-  }
-  const at = (i: number) => p[i] as Point;
-  path.moveTo(round(at(0).x), round(at(0).y));
-  for (let i = 1; i < p.length; i++) {
-    const p1 = at(Math.max(i - 2, 0));
-    const p2 = at(i - 1);
-    const p3 = at(i);
-    const p4 = at(i < p.length - 1 ? i + 1 : i);
-    const limit = clamp ? Math.hypot(p3.x - p2.x, p3.y - p2.y) * MAX_HANDLE : undefined;
-    const r1 = clamp ? ratio * smoothness(p1, p2, p3) : ratio;
-    const r2 = clamp ? ratio * smoothness(p2, p3, p4) : ratio;
-    const [c1x, c1y] = controlPoint(p1, p2, p3, r1, limit);
-    const [c2x, c2y] = controlPoint(p4, p3, p2, r2, limit);
-    path.bezierCurveTo(round(c1x), round(c1y), round(c2x), round(c2y), round(p3.x), round(p3.y));
-  }
 }
 
 /**
@@ -141,29 +97,10 @@ function traceBezier(path: StrokeTarget, p: readonly Point[], ratio: number, cla
 export function traceStroke(
   path: StrokeTarget,
   stroke: Pick<StrokeShape, "points">,
-  { smoothing = "bezier", ratio = DEFAULT_RATIO, clamp = true }: TraceStrokeOptions = {},
+  options: TraceStrokeOptions = {},
 ): void {
-  const pts = pointsOf(stroke);
-  if (isDot(pts)) {
-    traceDot(path, pts[0] as Point);
-    return;
-  }
-  if (smoothing === "none") traceLine(path, pts);
-  else traceBezier(path, pts, ratio, clamp);
-}
-
-function pathDataBuilder(): { target: StrokeTarget; result: () => string } {
-  const parts: string[] = [];
-  const add = (type: string, values: readonly number[]) =>
-    parts.push(`${type} ${values.join(" ")}`);
-  return {
-    target: {
-      moveTo: (x, y) => add("M", [x, y]),
-      lineTo: (x, y) => add("L", [x, y]),
-      bezierCurveTo: (a, b, c, d, x, y) => add("C", [a, b, c, d, x, y]),
-    },
-    result: () => parts.join(" "),
-  };
+  trace(stroke, options);
+  drawCommands(path as PathTarget, core().numbers());
 }
 
 /** Converts a list of freehand points to SVG path data. An empty string if there are no points. */
@@ -171,9 +108,8 @@ export function strokeToPathData(
   stroke: Pick<StrokeShape, "points">,
   options: StrokeToPathDataOptions = {},
 ): string {
-  const { smoothing = "bezier", ratio = DEFAULT_RATIO, clamp = true } = options;
+  const { smoothing } = options;
   if (typeof smoothing === "function") return smoothing(pointsOf(stroke));
-  const { target, result } = pathDataBuilder();
-  traceStroke(target, stroke, { smoothing, ratio, clamp });
-  return result();
+  trace(stroke, options as TraceStrokeOptions, AS_DATA);
+  return core().text();
 }

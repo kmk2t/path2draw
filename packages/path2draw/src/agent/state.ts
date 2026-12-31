@@ -1,6 +1,5 @@
-import { type Bounds, commandsBounds } from "../core/bounds.ts";
-import { transformCommands } from "../core/commands.ts";
-import { parsePathData } from "../core/parse.ts";
+import type { Bounds } from "../core/bounds.ts";
+import { curveBounds } from "../core/geometry.ts";
 import { placingArea } from "../core/placing-area.ts";
 import type { Drawing, PathStyle, ShapeData, ShapeText } from "../publicInterface.ts";
 
@@ -14,10 +13,7 @@ const drawnBounds = new WeakMap<ShapeData, Bounds | null>();
 function boundsOf(shape: ShapeData): Bounds | null {
   const known = drawnBounds.get(shape);
   if (known !== undefined) return known;
-  const { commands } = parsePathData(shape.d);
-  const bounds = commandsBounds(
-    shape.transform ? transformCommands(commands, shape.transform) : commands,
-  );
+  const bounds = curveBounds({ type: "path", d: shape.d }, shape.transform);
   drawnBounds.set(shape, bounds);
   return bounds;
 }

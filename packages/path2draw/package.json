@@ -73,6 +73,9 @@
   ],
   "scripts": {
     "build": "tsdown",
+    "wasm": "node scripts/build-wasm.mjs",
+    "wasm:check": "node scripts/build-wasm.mjs --check",
+    "test:rust": "cd rust && cargo test --quiet",
     "lint": "biome check --error-on-warnings . && node scripts/check-no-deps.mjs && node scripts/check-release.mjs",
     "format": "biome check --write .",
     "typecheck": "tsc -p tsconfig.json",
