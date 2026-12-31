@@ -3,6 +3,7 @@ import { type Command, serializeCommands, transformCommands } from "../core/comm
 import type { Matrix } from "../core/matrix.ts";
 import { parsePathData } from "../core/parse.ts";
 import { PathData } from "../core/path-data.ts";
+import { readPath } from "../core/read-path.ts";
 import { traceStroke } from "../core/stroke.ts";
 import type { Shape } from "../core/types.ts";
 
@@ -27,6 +28,21 @@ function drawnCommands(shape: Shape): Command[] | undefined {
   const commands = commandsOf(shape);
   if (!commands) return undefined;
   return shape.transform ? transformCommands(commands, shape.transform as Matrix) : commands;
+}
+
+const curves = new WeakMap<Shape, Readonly<Bounds> | null>();
+
+/** The `bounds` of `shapeGeometry`, without the path data, which takes longer to write */
+export function curveBounds(shape: Shape): Readonly<Bounds> | null {
+  let box = geometries.get(shape)?.bounds ?? curves.get(shape);
+  if (box === undefined) {
+    box =
+      shape.type === "path" && !shape.transform
+        ? readPath(shape.d).box
+        : commandsBounds(drawnCommands(shape) ?? []);
+    curves.set(shape, box);
+  }
+  return box;
 }
 
 export function shapePathData(shape: Shape): string | undefined {

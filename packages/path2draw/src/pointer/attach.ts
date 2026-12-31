@@ -42,8 +42,8 @@ import {
   multiply,
 } from "../core/matrix.ts";
 import { createSceneStore } from "../core/memory-store.ts";
-import { parsePathData } from "../core/parse.ts";
 import { setShownArea } from "../core/placing-area.ts";
+import { readPath } from "../core/read-path.ts";
 import { sameValues, withChanges } from "../core/shape-changes.ts";
 import type { SceneStore } from "../core/store.ts";
 import { isInfinite, isObj, validateShape } from "../core/validate.ts";
@@ -66,7 +66,7 @@ import type {
 import { bitmapSize } from "./bitmap-size.ts";
 import { createHitTester, touchable } from "./hit.ts";
 import { type Inset, internals, type Painter } from "./internals.ts";
-import { shapeGeometry } from "./shape-d.ts";
+import { curveBounds } from "./shape-d.ts";
 import { shapeDataOf, shapeFromData } from "./shape-data.ts";
 import { ShapePaths } from "./shape-paths.ts";
 import { MAX_COLOR_LENGTH, type Tool, type ToolEnv, toolFunction } from "./tool.ts";
@@ -214,7 +214,7 @@ function pathDataOf(d: unknown, member: string): string {
     d(recorder);
     data = recorder.toString();
   }
-  const { error } = parsePathData(data);
+  const { error } = readPath(data);
   if (error) {
     const at =
       error.index < data.length
@@ -339,7 +339,7 @@ function boundsOf(shapes: readonly ShapeData[]): DOMRectReadOnly | null {
   let maxX = Number.NEGATIVE_INFINITY;
   let maxY = Number.NEGATIVE_INFINITY;
   for (const data of shapes) {
-    const box = shapeGeometry(shapeFromData(data))?.bounds;
+    const box = curveBounds(shapeFromData(data));
     if (!box) continue;
     minX = Math.min(minX, box.x);
     minY = Math.min(minY, box.y);
@@ -381,7 +381,7 @@ function shapeToWrite(id: ShapeId, value: unknown): PathShape | undefined {
   return validateShape(shape).ok &&
     shape.type === "path" &&
     shape.id === id &&
-    !parsePathData(shape.d).error
+    !readPath(shape.d).error
     ? shape
     : undefined;
 }
