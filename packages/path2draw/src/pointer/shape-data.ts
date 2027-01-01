@@ -1,5 +1,5 @@
 import { strokeAsPath } from "../core/data.ts";
-import type { Matrix, PathShape, Shape, ShapeFilter, Style } from "../core/types.ts";
+import type { Matrix, PathShape, Shape, ShapeFilter, ShapeMotion, Style } from "../core/types.ts";
 import type { PathStyle, ShapeData } from "../publicInterface.ts";
 
 const dataOf = new WeakMap<Shape, ShapeData>();
@@ -13,6 +13,13 @@ function frozenStyle(style: Style): PathStyle {
   }
   return Object.freeze(copy) as PathStyle;
 }
+
+const frozenMotion = (motion: ShapeMotion): ShapeMotion =>
+  Object.freeze(
+    motion.type === "morph" && motion.style
+      ? { ...motion, style: frozenStyle(motion.style) }
+      : { ...motion },
+  );
 
 const frozenFilters = (filters: readonly ShapeFilter[]): readonly ShapeFilter[] =>
   Object.freeze(filters.map((one) => Object.freeze({ ...one })));
@@ -39,10 +46,10 @@ export function shapeDataOf(shape: Shape, straight = false): ShapeData {
     ...(path.text && { text: Object.freeze({ ...path.text }) }),
     ...(path.image && { image: Object.freeze({ ...path.image }) }),
     ...(path.groups && { groups: Object.freeze([...path.groups]) }),
-    ...(path.motion && { motion: Object.freeze({ ...path.motion }) }),
+    ...(path.motion && { motion: frozenMotion(path.motion) }),
     ...(path.filter && { filter: frozenFilters(path.filter) }),
     ...(path.groupMotions && {
-      groupMotions: frozenOfGroups(path.groupMotions, (motion) => Object.freeze({ ...motion })),
+      groupMotions: frozenOfGroups(path.groupMotions, frozenMotion),
     }),
     ...(path.groupFilters && { groupFilters: frozenOfGroups(path.groupFilters, frozenFilters) }),
   });

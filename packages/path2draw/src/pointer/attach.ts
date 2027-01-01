@@ -287,7 +287,8 @@ function motionOf(value: unknown, member: string): ShapeMotion {
     throw new TypeError(`${member}.motion: pass an object, such as { type, duration }, or null`);
   }
   if (typeof value.d === "string") pathOf(value.d, member, "motion.d");
-  return { ...value } as unknown as ShapeMotion;
+  const { style } = value;
+  return { ...value, ...(isObj(style) && { style: { ...style } }) } as unknown as ShapeMotion;
 }
 
 function filtersOf(value: unknown, member: string): readonly ShapeFilter[] | undefined {

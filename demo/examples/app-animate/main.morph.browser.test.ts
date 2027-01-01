@@ -16,7 +16,7 @@ const TRIANGLE = {
   id: "triangle",
   d: "M0 0L100 100H0Z",
   transform: [1, 0, 0, 1, 300, 150],
-  style: { fillStyle: "#1971c2" },
+  style: { fillStyle: "#1971c2", strokeStyle: "#e03131", lineWidth: 6 },
 } as const;
 const WORDS = {
   id: "words",
@@ -66,6 +66,8 @@ describe("a morph in the drawing app", () => {
     expect(drawing.getByIds(["box"])[0]?.motion).toEqual({
       type: "morph",
       d: "M25 -50L75 -100L75 -50Z",
+      // Twice as wide in the doubled box
+      style: { fillStyle: "#1971c2", strokeStyle: "#e03131", lineWidth: 3 },
       duration: 1,
     });
     expect(motion().querySelector("select")?.value).toBe("morph");
@@ -83,10 +85,34 @@ describe("a morph in the drawing app", () => {
     expect(drawing.getByIds(["box"])[0]).not.toHaveProperty("motion");
     expect(drawing.selection.ids).toHaveLength(2);
     drawing.select(drawing.selection.ids.filter((id) => id !== "box"));
+    expect(drawing.selection.shapes[0]?.style).toEqual({ ...TRIANGLE.style, lineWidth: 3 });
+    expect(drawing.getByIds(["box"])[0]?.style).toEqual(BOX.style);
     const { left, top, right, bottom } = drawing.selection.bounds as DOMRectReadOnly;
     expect([left, top, right, bottom].map(Math.round)).toEqual([300, 150, 400, 250]);
     drawing.undo();
     expect(drawing.shapes).toHaveLength(2);
+  });
+
+  it("gives the other shape back when another motion, or none, takes its place", async () => {
+    const { drawing, motion, button, select } = await setup(1000, 600);
+    const kind = () => motion().querySelector("select")!;
+    for (const [value, selected] of [
+      ["move", 1],
+      ["", 2],
+    ] as const) {
+      await select("box", "triangle");
+      button(MORPH).click();
+      await frames();
+      expect(button("Remove").hidden).toBe(true);
+      kind().value = value;
+      kind().dispatchEvent(new Event("change"));
+      await frames();
+      expect(drawing.shapes).toHaveLength(3);
+      expect(drawing.selection.ids).toHaveLength(selected);
+      expect(drawing.getByIds(["box"])[0]?.motion?.type).toBe(value || undefined);
+      drawing.undo();
+      drawing.undo();
+    }
   });
 
   it("has no button for a text or for three shapes", async () => {

@@ -177,6 +177,26 @@ const scenes: Record<string, Moving> = {
       ...times,
     },
   },
+  "a shape that turns into another with other colors and another line": {
+    style: { fillStyle: "#ffd43b80", strokeStyle: "#333", lineWidth: 2 },
+    motion: {
+      type: "morph",
+      d: BOX,
+      style: { fillStyle: "rebeccapurple", strokeStyle: "#e03131", lineWidth: 9, globalAlpha: 0.7 },
+      ...times,
+      repeat: "alternate",
+    },
+  },
+  "a fill that comes from a line": {
+    style: { fillStyle: "hsl(200 80% 40%)", ...SHADOW },
+    motion: {
+      type: "morph",
+      to: "in",
+      d: "M0 0L60 15L0 30Z",
+      style: { strokeStyle: "#e03131", lineWidth: 8 },
+      ...times,
+    },
+  },
   "a picture that turns": {
     d: "M0 0H60V40H0Z",
     image: { src, width: 60, height: 40, sepia: 0.5 },

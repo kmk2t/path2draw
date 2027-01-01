@@ -162,6 +162,16 @@ const schema = {
       },
       additionalProperties: false,
     },
+    look: {
+      type: "object",
+      properties: {
+        fillStyle: ref("color"),
+        strokeStyle: ref("color"),
+        lineWidth: ref("aboveZero"),
+        globalAlpha: ref("zeroToOne"),
+      },
+      additionalProperties: false,
+    },
     text: {
       type: "object",
       required: ["value", "size", "family"],
@@ -254,6 +264,11 @@ const schema = {
           "morph",
           { d: { description: "The other form, as SVG path data", type: "string" } },
           {
+            style: {
+              description:
+                "The colors, the line width and the opacity of the other form, as those of a shape. Left out, they do not change",
+              ...ref("look"),
+            },
             to: {
               description: "out (the default): from the shape to d, in: from d to the shape",
               ...ref("to"),

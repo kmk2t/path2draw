@@ -48,7 +48,7 @@ export function drawnPathData(shape: ShapeData): string | undefined {
   return shapeGeometry(shapeFromData(shape))?.d;
 }
 
-function styleAtScale(style: PathStyle, scale: number): PathStyle {
+export function styleAtScale(style: PathStyle, scale: number): PathStyle {
   const times = (n: number): number => +(n * scale).toPrecision(12);
   const { strokeStyle, lineWidth, lineDash, lineDashOffset } = style;
   return {
@@ -89,7 +89,13 @@ export function reshaped(
     d,
     transform: turn,
     style: styleAtScale(shape.style, scale),
-    ...(end && { motion: { ...motion, d: end } }),
+    ...(end && {
+      motion: {
+        ...motion,
+        d: end,
+        ...(motion.style && { style: styleAtScale(motion.style, scale) }),
+      },
+    }),
   };
 }
 

@@ -464,7 +464,9 @@ export type ShapeFilter = {
  *   `toSVG` and a person who asked for less motion see. `to: "in-out"` comes from `d`, stays as it is
  *   for `stay` seconds, and goes back to `d`. The lines of the two that are closest in
  *   place and size go together; a line or a hole that the other form does not have shrinks to a
- *   point, or grows from one. Only the form changes, not the colors or the line width. Not for a
+ *   point, or grows from one. With a `style`, the colors, the line width and the opacity change too: a
+ *   fill that only one of the two has comes into sight or fades away, and a line that only one of
+ *   them has grows from no width or shrinks to none. Not for a
  *   text, an image or a group, but for the shapes in a group: a `ValidationError` there.
  *
  * The shadow of a shape moves with it and does not turn.
@@ -571,6 +573,14 @@ export type ShapeMotion = {
        * as its own {@link ShapeData.d}
        */
       readonly d: string;
+      /**
+       * The look of the form `d`, as the {@link ShapeData.style} of a shape of its own: without a
+       * `fillStyle` it has no fill, without a `strokeStyle` no line, and `lineWidth` is in the units
+       * of the shape (default 1). Left out, the colors, the line width and the opacity do not change
+       */
+      readonly style?: Readonly<
+        Pick<PathStyle, "fillStyle" | "strokeStyle" | "lineWidth" | "globalAlpha">
+      >;
       /**
        * `"out"` (the default) from the form of the shape to `d`, `"in"` from `d` to the form of the
        * shape, `"in-out"` from `d` to the form of the shape and back

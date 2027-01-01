@@ -383,6 +383,7 @@ const POOL: readonly unknown[] = [
   { type: "draw", duration: 1 },
   { type: "morph", d: "M0 0", duration: 1 },
   { type: "morph", d: "M0 0", to: "in", duration: 1 },
+  { type: "morph", d: "M0 0", style: { fillStyle: "#f00", lineWidth: 2 }, duration: 1 },
   { value: "x", size: 1, family: "serif" },
   { src: PICTURE, width: 1, height: 1 },
 ];

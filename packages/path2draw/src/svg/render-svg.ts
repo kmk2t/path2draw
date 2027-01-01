@@ -25,6 +25,8 @@ export interface RenderToSVGOptions {
 
 type Paint = "fill" | "stroke";
 
+const asDrawn = (color: string): string => color;
+
 /**
  * The colors of an element for its attributes: as drawn, or for the other theme. With `"auto"`
  * the attribute is the color as drawn, for a program that reads no CSS, and a class of the element
@@ -52,6 +54,18 @@ function painterFor(theme: RenderToSVGOptions["theme"], drawnFor: "light" | "dar
       classes = [];
       return names;
     },
+    /** How to change a color: with `"auto"`, for the theme it was drawn for and for the other */
+    versions: [
+      ...(theme === undefined || theme === "auto" || theme === drawnFor ? [asDrawn] : []),
+      ...(theme === "auto" || theme === other ? [(color: string) => colorIn(other, color)] : []),
+    ],
+    /** Shows an element in one of the themes only. Without CSS, it is the one it was drawn for */
+    onlyIn(isOther: boolean, one: Element): void {
+      const name = `p2d-only-${isOther ? other : drawnFor}`;
+      rules.set(name, `.${name}{display:${isOther ? "inline" : "none"}}`);
+      withClass(one, name);
+      if (isOther) one.setAttribute("display", "none");
+    },
     css: () =>
       rules.size ? `@media (prefers-color-scheme:${other}){${[...rules.values()].join("")}}` : "",
   };
@@ -69,6 +83,12 @@ type Animations = readonly Element[];
 
 /** Each `<filter>` with what puts it on, the first one first */
 type Filters = readonly { readonly filter: Element; readonly animations: Animations }[];
+
+interface Morphing {
+  /** At rest. Without a `fill` and a `stroke`, its colors do not change */
+  readonly attributes: Readonly<Record<string, string>>;
+  readonly animations: Animations;
+}
 
 export interface SVGMotions {
   readonly css: string;
@@ -90,21 +110,25 @@ export interface SVGMotions {
     | { readonly markup: readonly Element[]; readonly fill: string; readonly line: string }
     | undefined;
   /**
-   * What animates the `d` of the shape, and its `d` built as those of the animations: WebKit draws a
-   * broken path when the `d` under a frozen animation has another number of curves.
+   * What animates the form of the shape and, with its colors changed by `recolor`, its look. The `d`
+   * of its attributes is built as those of the animations: WebKit draws a broken path when the `d`
+   * under a frozen animation has another number of curves.
    */
-  morphOf(shape: Shape): { readonly d: string; readonly animations: Animations } | undefined;
+  morphOf(shape: Shape): ((recolor: (css: string) => string) => Morphing) | undefined;
 }
 
-/** The path as it is, which its animations change, and hidden beside it the path at rest. */
+const withClass = (one: Element, name: string): void =>
+  one.setAttribute("class", [one.getAttribute("class"), name].filter(Boolean).join(" "));
+
+/** The path which the animations change, and hidden beside it the path at rest. */
 function morphing(
+  atRest: Element,
   path: Element,
-  { d, animations }: NonNullable<ReturnType<SVGMotions["morphOf"]>>,
-): Element[] {
-  const atRest = path.cloneNode(true) as Element;
-  const withClass = (one: Element, name: string) =>
-    one.setAttribute("class", [one.getAttribute("class"), name].filter(Boolean).join(" "));
-  path.setAttribute("d", d);
+  { attributes, animations }: Morphing,
+): [path: Element, atRest: Element] {
+  // An animation goes before the class that has the color of the other theme
+  if (attributes.fill ?? attributes.stroke) path.removeAttribute("class");
+  for (const [name, value] of Object.entries(attributes)) path.setAttribute(name, value);
   withClass(path, MORPHING);
   for (const animation of animations) path.appendChild(animation);
   withClass(atRest, AT_REST_CLASS);
@@ -200,7 +224,7 @@ export function renderToSVG(
     throw new TypeError('theme must be "light", "dark" or "auto"');
   }
   if (typeof background !== "boolean") throw new TypeError("background must be true or false");
-  const { paint, classNames, css } = painterFor(theme, themeOf(scene.background));
+  const { paint, classNames, css, versions, onlyIn } = painterFor(theme, themeOf(scene.background));
   const n = (v: number): string => {
     if (!Number.isFinite(v)) throw new RangeError(`non-finite number: ${v}`);
     return formatNumber(v, precision);
@@ -300,6 +324,28 @@ export function renderToSVG(
     attributes.class = classNames();
     return element("path", attributes);
   };
+  const morphsOf = (
+    shape: Shape,
+    style: ResolvedStyle,
+    morph: NonNullable<ReturnType<SVGMotions["morphOf"]>>,
+  ): Element[] => {
+    const pairs = versions.map((recolor) => {
+      const now = morph(recolor);
+      const { fill, stroke } = now.attributes;
+      // It has the attributes of a paint that only the other form has too
+      const all = resolveStyle({
+        ...shape.style,
+        ...(fill && !style.fill && { fillStyle: "none" }),
+        ...(stroke && !style.stroke && { strokeStyle: "none" }),
+      });
+      return morphing(elementOf(shape, style), elementOf(shape, all), now);
+    });
+    const [[path, atRest], other] = pairs as [(typeof pairs)[0], (typeof pairs)[0]?];
+    if (!other || path.isEqualNode(other[0])) return [path, atRest];
+    onlyIn(false, path);
+    onlyIn(true, other[0]);
+    return [path, other[0], atRest];
+  };
   for (const shape of shapes) {
     const style = resolveStyle(shape.style);
     const { fill, stroke } = style;
@@ -318,7 +364,7 @@ export function renderToSVG(
     const masks = motions?.masksOf(shape);
     const content: Element[] = [];
     const morph = motions?.morphOf(shape);
-    if (morph) content.push(...morphing(elementOf(shape, style), morph));
+    if (morph) content.push(...morphsOf(shape, style, morph));
     else if (!masks) content.push(elementOf(shape, style));
     else {
       const isLine = stroke && !text && !imageOf(shape);
