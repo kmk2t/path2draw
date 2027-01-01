@@ -710,6 +710,7 @@ describe("a motion", () => {
     { type: "fade", to: "in-out", duration: 2 },
     { type: "move", x: 1, y: 2, duration: 2, easing: "ease-out" },
     { type: "morph", d: "M0 0L9 9", duration: 2, repeat: "alternate" },
+    { type: "morph", d: "M0 0L9 9", to: "in-out", stay: 0, duration: 2 },
   ])("is read and written as it is: %j", (motion) => {
     const data = withMotion(motion);
     expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);

@@ -54,7 +54,7 @@ const MOTIONS = {
   fade: { type: "fade", to: "in-out", stay: 2, ...TIMES },
   blink: { type: "blink", ...TIMES },
   draw: { type: "draw", to: "out", stay: 2, order: "together", ...TIMES },
-  morph: { type: "morph", d: "M0 0L9 9", ...TIMES },
+  morph: { type: "morph", d: "M0 0L9 9", to: "in-out", stay: 1, ...TIMES },
 } as const satisfies { [Kind in ShapeMotion["type"]]: Extract<ShapeMotion, { type: Kind }> };
 const SHAPE = {
   id: "a",

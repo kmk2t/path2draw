@@ -121,8 +121,8 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
     if (own && morph) {
       const { from, to, lines } = morph;
       const stops = [
-        { at: 0, value: from },
-        { at: 1, value: to },
+        { at: 0, value: to },
+        { at: 1, value: from },
       ];
       const write = (numbers: readonly number[]) => formToPathData(numbers, lines);
       morphs.set(shape.id, animationsOf({ attribute: "d", stops, write }, own.motion, cycle));

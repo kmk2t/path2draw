@@ -1985,6 +1985,8 @@ type ShapeMotion = {
 } | {
   readonly type: "morph";
   readonly d: string;
+  readonly to?: "in" | "out" | "in-out";
+  readonly stay?: number;
 });
 ```
 
@@ -2014,7 +2016,10 @@ The kinds are:
  `delay`. With `to: "out"` all of this goes backwards: the shape is whole during its `delay`,
  and what was drawn last is taken away first. `to: "in-out"` draws it, leaves it for `stay`
  seconds, and takes it away.
-- `"morph"`: from the form of the shape to the form `d`. The lines of the two that are closest in
+- `"morph"`: from the form of the shape to the form `d`. With `to: "in"` the other way: the shape
+ has the form `d` during its `delay`, and ends as it is, so that it is the end that a PNG,
+ `toSVG` and a person who asked for less motion see. `to: "in-out"` comes from `d`, stays as it is
+ for `stay` seconds, and goes back to `d`. The lines of the two that are closest in
  place and size go together; a line or a hole that the other form does not have shrinks to a
  point, or grows from one. Only the form changes, not the colors or the line width. Not for a
  text, an image or a group, but for the shapes in a group: a `ValidationError` there.
