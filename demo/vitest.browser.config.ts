@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import { tracingCommands } from "./testing/block-tracing.ts";
@@ -55,6 +55,27 @@ const webkitOnly = testsOf([
   "app-own-tool",
 ]);
 
+// A test of speed measures, so its file runs alone, after the others
+type BrowserName = "chromium" | "webkit" | "firefox";
+const allFiles = globSync([top, "{examples,testing/pages}/**/*.browser.test.ts"], {
+  cwd: import.meta.dirname,
+});
+const speedFiles = allFiles.filter((file) =>
+  /testing\/speed\.ts"|\bbestTraceMs\b/.test(readFileSync(new URL(file, import.meta.url), "utf8")),
+);
+const otherFiles = allFiles.filter((file) => !speedFiles.includes(file));
+const speedFilesAlone = <T extends { browser: BrowserName }>(instance: T) => [
+  { ...instance, exclude: speedFiles },
+  {
+    ...instance,
+    name: `${instance.browser}, one at a time`,
+    exclude: otherFiles,
+    fileParallelism: false,
+  },
+];
+// The runners of CI have 4 CPUs: one is left for Vite and the browser's own process
+const PAGES_AT_ONCE = 3;
+
 // Chromium sends each input event of userEvent only after the next frame (60 per second); without the limit
 // the frames come as fast as the page draws them.
 // On a Mac, the GPU (Metal): headless Chromium draws with SwiftShader on the CPU otherwise
@@ -77,7 +98,7 @@ export default defineConfig({
     include: changedInclude ?? [top, "{examples,testing/pages}/**/*.browser.test.ts"],
     setupFiles: ["./testing/browser-setup.ts"],
     provide: { updateGolden: process.env.UPDATE_GOLDEN === "1" },
-    fileParallelism: false,
+    maxWorkers: PAGES_AT_ONCE,
     reporters: ["default", "./testing/e2e-limit-reporter.mjs"],
     browser: {
       enabled: true,
@@ -85,16 +106,17 @@ export default defineConfig({
       headless: true,
       viewport: { width: 1280, height: 800 },
       provider: playwright(),
-      instances: wsEndpoint
+      instances: (wsEndpoint
         ? [chromium]
         : pickBrowsers([
             chromium,
             {
-              browser: "webkit",
+              browser: "webkit" as const,
               include: changedInclude ?? [top, ...webkitAndFirefox, ...webkitOnly],
             },
-            { browser: "firefox", include: changedInclude ?? [top, ...webkitAndFirefox] },
-          ]),
+            { browser: "firefox" as const, include: changedInclude ?? [top, ...webkitAndFirefox] },
+          ])
+      ).flatMap(speedFilesAlone),
     },
   },
 });
