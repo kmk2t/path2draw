@@ -137,6 +137,27 @@ const scenes: Record<string, Moving> = {
   "a move that ends slowly, there and back": {
     motion: { type: "move", x: 30, y: -20, ...times, easing: "ease-out", repeat: "alternate" },
   },
+  "a star that turns into a heart": {
+    d: "M50 2L61 35L96 35L68 56L78 90L50 69L22 90L32 56L4 35L39 35Z",
+    style: { fillStyle: "#f08c00", strokeStyle: "#333", lineWidth: 4, lineJoin: "round" },
+    transform: [1, 0, 0, 1, 10, 15],
+    motion: {
+      type: "morph",
+      d: "M50 90C10 60 0 40 8 22C18 2 42 6 50 26C58 6 82 2 92 22C100 40 90 60 50 90Z",
+      ...times,
+    },
+  },
+  "a turned ring with a shadow that turns into a box, there and back": {
+    d: "M60 30A30 30 0 0 1 0 30A30 30 0 0 1 60 30ZM45 30A15 15 0 0 0 15 30A15 15 0 0 0 45 30Z",
+    style: { fillStyle: "#e4572e", ...SHADOW },
+    motion: { type: "morph", d: BOX, ...times, repeat: "alternate", easing: "linear" },
+  },
+  "a wave that turns into a circle": {
+    d: "M15 60C30 10 45 10 60 60S90 110 105 60",
+    style: { strokeStyle: "#1971c2", lineWidth: 6, lineCap: "round", lineJoin: "round" },
+    transform: [1, 0, 0, 1, 0, 0],
+    motion: { type: "morph", d: "M100 60A40 40 0 0 1 20 60A40 40 0 0 1 100 60Z", ...times },
+  },
   "a picture that turns": {
     d: "M0 0H60V40H0Z",
     image: { src, width: 60, height: 40, sepia: 0.5 },
@@ -308,6 +329,15 @@ const groupScenes: Record<string, DrawingData> = {
     ],
     { g: { type: "draw", to: "out", ...times } },
   ),
+  "a group that turns, with a shape in it that turns into another": groupScene(
+    [
+      part("a", LEFT, RED, "g", {
+        motion: { type: "morph", d: "M40 20L70 75H10Z", ...times, repeat: "loop" },
+      }),
+      part("b", RIGHT, BLUE, "g"),
+    ],
+    { g: turn },
+  ),
   "a group with one shape left": groupScene([part("a", LEFT, RED, "g", { motion: slide })], {
     g: turn,
   }),
@@ -467,6 +497,7 @@ describe("the SVG in a page", () => {
     "a scale": { type: "scale", scale: 1.6, ...still },
     "a fade in": { type: "fade", to: "in", ...still },
     "a drawing": { type: "draw", ...still },
+    "a morph": { type: "morph", d: "M0 0L60 15L0 30Z", ...still },
   };
 
   it.each(Object.entries(kinds))(
@@ -482,9 +513,10 @@ describe("the SVG in a page", () => {
         root.setCurrentTime(100);
         const moving = [...root.querySelectorAll(".p2d-moving")];
         return JSON.stringify([
-          [...root.querySelectorAll("path:not(mask *)")].map((path) => {
+          [...root.querySelectorAll("path:not(mask *)")].flatMap((path) => {
             const { x, y, width, height } = path.getBoundingClientRect();
-            return [x, y, width, height].map(Math.round);
+            const isShown = width > 0 || height > 0;
+            return isShown ? [[x, y, width, height].map(Math.round)] : [];
           }),
           moving.map((each) => Number(getComputedStyle(each).opacity)),
           moving.map((each) => Number.parseFloat(getComputedStyle(each).strokeDashoffset)),

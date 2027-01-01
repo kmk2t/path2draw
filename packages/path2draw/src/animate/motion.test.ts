@@ -130,6 +130,7 @@ describe("which shapes move, and for how long", () => {
     expect(movingOf(box(spin, { hidden: true }))).toBeUndefined();
     expect(movingOf(box(spin, { style: {} }))).toBeUndefined();
     expect(movingOf(box(spin))).toBeDefined();
+    expect(movingOf(box({ type: "morph", d: "M5 5", duration: 1 }))).toBeUndefined();
   });
 
   it("counts the motions that end, with their delay, and tells whether one goes on", () => {
@@ -164,6 +165,19 @@ describe("the box of a whole motion", () => {
     ["fade", { type: "fade", to: "in", duration }, [100, 50, 40, 20]],
   ])("%s", (_, motion, [x, y, width, height]) => {
     expect(boxOf(motion)).toEqual({ x, y, width, height });
+  });
+
+  it("morph: around both forms, each with its line and its transform", () => {
+    const d = "M-20 5H10V60Z";
+    const motion: Motion = { type: "morph", d, duration };
+    expect(boxOf(motion)).toEqual({ x: 80, y: 50, width: 60, height: 60 });
+    const lineJoin = "round";
+    expect(boxOf(motion, { style: { strokeStyle: "#000", lineWidth: 4, lineJoin } })).toEqual({
+      x: 78,
+      y: 48,
+      width: 64,
+      height: 64,
+    });
   });
 
   it("rotate: a circle around the middle, with the shadow beside it", () => {

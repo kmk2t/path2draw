@@ -70,6 +70,23 @@ describe("drawing.update with a motion", () => {
     drawing.destroy();
   });
 
+  it("a morph with bad path data is a ValidationError with its place, and writes nothing", () => {
+    const drawing = withMotion();
+    const before = drawing.shapes;
+    let error: unknown;
+    try {
+      drawing.update([{ id: "a", motion: { type: "morph", d: "M0 0L5", duration: 1 } }]);
+    } catch (thrown) {
+      error = thrown;
+    }
+    expect(isValidationError(error) && error.issues[0]).toMatchObject({
+      path: "motion.d",
+      code: "invalid_path",
+    });
+    expect(drawing.shapes).toBe(before);
+    drawing.destroy();
+  });
+
   it.each([["spin"], [false], [0], [[]]])("a motion of %j is a TypeError", (motion) => {
     const drawing = withMotion();
     expect(() => drawing.update([{ id: "a", motion: motion as never }])).toThrow(TypeError);

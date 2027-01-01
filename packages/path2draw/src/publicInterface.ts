@@ -382,6 +382,10 @@ export interface ShapeData {
  *   `delay`. With `to: "out"` all of this goes backwards: the shape is whole during its `delay`,
  *   and what was drawn last is taken away first. `to: "in-out"` draws it, leaves it for `stay`
  *   seconds, and takes it away.
+ * - `"morph"`: from the form of the shape to the form `d`. The lines of the two that are closest in
+ *   place and size go together; a line or a hole that the other form does not have shrinks to a
+ *   point, or grows from one. Only the form changes, not the colors or the line width. Not for a
+ *   text, an image or a group, but for the shapes in a group: a `ValidationError` there.
  *
  * The shadow of a shape moves with it and does not turn.
  *
@@ -390,7 +394,7 @@ export interface ShapeData {
  * what lies under a shape of the group does not show through it. Where another shape lies between
  * the shapes of a group, each side of it fades on its own. With `"draw"` its shapes are drawn one
  * after the other, from the bottom to the top, all in one `duration`: a letter whose strokes are
- * a group is written stroke by stroke. With `order: "together"` they are all drawn at the same time. A `"draw"` of a shape or a group in it does nothing then.
+ * a group is written stroke by stroke. With `order: "together"` they are all drawn at the same time. A `"draw"` or a `"morph"` of a shape in it, or a `"draw"` of a group in it, does nothing then.
  * The shapes and the groups in the group
  * keep their own motions, and move with the group on top of them. A shape that comes into the group
  * later moves with it too.
@@ -400,6 +404,7 @@ export interface ShapeData {
  *   { id: "sun", motion: { type: "rotate", turns: 1, duration: 4, repeat: "loop" } },
  *   { id: "title", motion: { type: "fade", to: "in", duration: 1, delay: 0.5 } },
  *   { id: "car", motion: { type: "move", x: 300, y: 0, duration: 2, repeat: "alternate" } },
+ *   { id: "box", motion: { type: "morph", d: "M50 0L100 100H0Z", duration: 1 } },
  * ]);
  * drawing.update([{ id: "sun", motion: null }]); // takes it away
  *
@@ -477,6 +482,15 @@ export type ShapeMotion = {
        * time. It changes nothing for a shape
        */
       readonly order?: "sequence" | "together";
+    }
+  | {
+      /** Turns the shape into another form. Not for a text, an image or a group */
+      readonly type: "morph";
+      /**
+       * The form it turns into, as SVG path data in the units of the shape: before its `transform`,
+       * as its own {@link ShapeData.d}
+       */
+      readonly d: string;
     }
 );
 /**
@@ -2421,6 +2435,8 @@ export interface Labels {
   readonly motionBlink: string;
   /** The choice of a motion that draws the shape as if by a pen, or takes it away so (`"draw"`), and the name of the choice between the two. */
   readonly motionDraw: string;
+  /** The kind of a motion that turns the shape into another form (`"morph"`). It is there only for a shape that has one, which your code gave it. */
+  readonly motionMorph: string;
   /** The name of the choice of the order in which the shapes of a group are drawn (`order` of `"draw"`). */
   readonly drawOrder: string;
   /** The choice that draws the shapes of a group one after the other (`"sequence"`). */

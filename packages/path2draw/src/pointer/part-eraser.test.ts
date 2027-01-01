@@ -175,6 +175,23 @@ describe("the part eraser on a line of a group", () => {
   });
 });
 
+it("the pieces of a line that turns into another do not all turn into it", () => {
+  const motion = { type: "morph", d: "M0 0L9 9", duration: 1 } as const;
+  const piecesAfter = (x: number) => {
+    const line = { type: "path", id: "a", z: "a", d: "M10 10L90 10", style: LINE, motion } as const;
+    const store = fakeStore([line as Shape]);
+    const hit = { test: () => true, pick: () => undefined };
+    toolOn(partEraserTool({ radius: 4 }), store, { hit })
+      .press(sample(x, 10))
+      ?.end?.(sample(x, 10));
+    return Object.values(store.getScene().shapes);
+  };
+  expect(piecesAfter(90)).toEqual([expect.objectContaining({ motion })]);
+  const pieces = piecesAfter(50);
+  expect(pieces).toHaveLength(2);
+  for (const piece of pieces) expect(piece).not.toHaveProperty("motion");
+});
+
 it("the pieces of a line keep moving with its group", () => {
   const groupMotions = { g: { type: "blink", duration: 1 } } as const;
   const line = { type: "path", id: "a", z: "a", d: "M10 10L90 10", style: LINE } as const;

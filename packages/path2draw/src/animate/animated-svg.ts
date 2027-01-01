@@ -5,9 +5,16 @@ import type { PathShape, Scene, Shape } from "../core/types.ts";
 import { isInfinite } from "../core/validate.ts";
 import { toolEnvOf } from "../pointer/internals.ts";
 import type { Drawing, ToAnimatedSVGOptions } from "../publicInterface.ts";
-import { MOVING, renderToSVG, type SVGMotions } from "../svg/render-svg.ts";
+import {
+  AT_REST_CLASS,
+  MORPHING,
+  MOVING,
+  renderToSVG,
+  type SVGMotions,
+} from "../svg/render-svg.ts";
 import { checkDrawing } from "./check-drawing.ts";
 import { animationsOf, type Change } from "./frames.ts";
+import { formToPathData, morphOf } from "./morph.ts";
 import {
   boundsOfMotion,
   isPainted,
@@ -24,6 +31,9 @@ import { drawnByThePen, isDraw, masksOf } from "./pen.ts";
  * before it. `scale(1)` and not `none`, with which WebKit would take the animated attribute.
  */
 const AT_REST = `@media (prefers-reduced-motion:reduce){.${MOVING}{transform:scale(1)!important;opacity:1!important;stroke-dashoffset:0!important}}`;
+
+/** CSS cannot put the `d` back in Safari, so the shape at rest is there too, and takes its place. */
+const AT_REST_OF_A_MORPH = `@media (prefers-reduced-motion:reduce){.${MORPHING}{display:none!important}.${AT_REST_CLASS}{display:inline!important}}`;
 
 const withoutDraw = <Key>(all: ReadonlyMap<Key, Moving>): Map<Key, Moving> =>
   new Map([...all].filter(([, moving]) => !isDraw(moving)));
@@ -60,6 +70,7 @@ function changesOf({ motion, middle: [x, y] }: Moving): Change[] {
         },
       ];
     case "draw":
+    case "morph":
       return [];
   }
 }
@@ -100,10 +111,22 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
   const isMovedShapeByShape = groupsMovedShapeByShape(scene, groups);
   const ofGroups = new Map([...groups].map(([path, moving]) => [path, animationOf(moving)]));
   const ofShapes = new Map<string, SVGMotion>();
+  const drawnByAPen = drawnByThePen(scene, all);
+  const morphs = new Map<string, Element[]>();
   const needed: Record<string, Shape> = { ...scene.shapes };
   for (const shape of Object.values(scene.shapes)) {
     if (!isPainted(shape)) continue;
     const own = motions.shapes.get(shape.id);
+    const morph = own && !drawnByAPen.has(shape.id) ? morphOf(shape) : undefined;
+    if (own && morph) {
+      const { from, to, lines } = morph;
+      const stops = [
+        { at: 0, value: from },
+        { at: 1, value: to },
+      ];
+      const write = (numbers: readonly number[]) => formToPathData(numbers, lines);
+      morphs.set(shape.id, animationsOf({ attribute: "d", stops, write }, own.motion, cycle));
+    }
     const innermost = own ? [own] : [];
     const around = movingAround(shape, motions);
     const paths = pathsOf(shape).filter((path) => groups.has(path) && isMovedShapeByShape(path));
@@ -113,7 +136,7 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
     if (!box || !wholeWay || !(own || around.length)) continue;
     needed[shape.id] = boxAsShape(shape, wholeWay);
     if (!own && !paths.length) continue;
-    const animation = own ? [animationOf(own)] : [];
+    const animation = own && !own.end ? [animationOf(own)] : [];
     const fades = own && isFade(own);
     ofShapes.set(shape.id, {
       around: fades ? animation : [],
@@ -125,7 +148,7 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
     });
   }
   const masks = new Map<string, ReturnType<typeof masksOf>>();
-  for (const [id, drawn] of drawnByThePen(scene, all)) {
+  for (const [id, drawn] of drawnByAPen) {
     masks.set(
       id,
       masksOf(scene.shapes[id] as Shape, drawn, (stops) =>
@@ -136,11 +159,12 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
   const isDrawn = [...masks.values()].some(({ markup }) => markup.length);
   if (!(ofGroups.size || ofShapes.size || isDrawn)) return undefined;
   return {
-    css: AT_REST,
+    css: AT_REST + (morphs.size ? AT_REST_OF_A_MORPH : ""),
     box: exportBox(isInfinite(scene) ? { ...scene, shapes: needed } : scene),
     ofGroup: (path) => (isMovedShapeByShape(path) ? undefined : ofGroups.get(path)),
     of: ({ id }) => ofShapes.get(id),
     masksOf: ({ id }) => masks.get(id),
+    morphOf: ({ id }) => morphs.get(id),
   };
 }
 

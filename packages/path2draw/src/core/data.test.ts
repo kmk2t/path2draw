@@ -709,6 +709,7 @@ describe("a motion", () => {
     { type: "draw", to: "in-out", stay: 0, duration: 2 },
     { type: "fade", to: "in-out", duration: 2 },
     { type: "move", x: 1, y: 2, duration: 2, easing: "ease-out" },
+    { type: "morph", d: "M0 0L9 9", duration: 2, repeat: "alternate" },
   ])("is read and written as it is: %j", (motion) => {
     const data = withMotion(motion);
     expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);
@@ -733,11 +734,30 @@ describe("a motion", () => {
     ["with an unknown easing", { type: "blink", duration: 1, easing: "bounce" }, [".easing"]],
     ["that is drawn nowhere", { type: "draw", to: "up", duration: 1 }, [".to"]],
     ["drawn in an unknown order", { type: "draw", order: "up", duration: 1 }, [".order"]],
+    ["that turns into nothing", { type: "morph", duration: 1 }, [".d"]],
+    ["that turns into no path data", { type: "morph", d: 5, duration: 1 }, [".d"]],
     ["with the amount of another", { type: "blink", x: 1, duration: 1 }, [".x"]],
   ])("%s is a ValidationError, with its place", (_, motion, places) => {
     expect(issuePaths(withMotion(motion)).sort()).toEqual(
       places.map((place) => `shapes.m.motion${place}`),
     );
+  });
+
+  it("is no morph for a text, an image or a group", () => {
+    const morph = { type: "morph", d: "M0 0L9 9", duration: 1 };
+    const withRest = (rest: object) => {
+      const data = withMotion(morph);
+      Object.assign(data.shapes.m, rest);
+      return issuePaths(data);
+    };
+    const src = "data:image/png;base64,AAAA";
+    expect(withRest({ text: { value: "a", size: 9, family: "serif" } })).toEqual([
+      "shapes.m.motion.type",
+    ]);
+    expect(withRest({ image: { src, width: 1, height: 1 } })).toEqual(["shapes.m.motion.type"]);
+    expect(withRest({ groups: ["g"], groupMotions: { g: morph } })).toEqual([
+      "shapes.m.groupMotions.g.type",
+    ]);
   });
 
   it("is not in schema 1: there motion is an unknown property", () => {

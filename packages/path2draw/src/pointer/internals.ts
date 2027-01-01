@@ -180,7 +180,8 @@ export function checkedShape(id: string, value: unknown): ShapeData | undefined 
   return validateShape(shape).ok &&
     shape.type === "path" &&
     shape.id === id &&
-    !parsePathData(shape.d).error
+    !parsePathData(shape.d).error &&
+    !(shape.motion?.type === "morph" && parsePathData(shape.motion.d).error)
     ? shape
     : undefined;
 }

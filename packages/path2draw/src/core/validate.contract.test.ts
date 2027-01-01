@@ -54,6 +54,7 @@ const MOTIONS = {
   fade: { type: "fade", to: "in-out", stay: 2, ...TIMES },
   blink: { type: "blink", ...TIMES },
   draw: { type: "draw", to: "out", stay: 2, order: "together", ...TIMES },
+  morph: { type: "morph", d: "M0 0L9 9", ...TIMES },
 } as const satisfies { [Kind in ShapeMotion["type"]]: Extract<ShapeMotion, { type: Kind }> };
 const SHAPE = {
   id: "a",
@@ -117,7 +118,8 @@ describe("what a drawing can contain", () => {
     );
     const { groupMotions: _groupMotions, motion: _motion, ...still } = PLAIN;
     for (const motion of Object.values(MOTIONS)) {
-      for (const moving of [{ motion }, { groupMotions: { g: motion } }]) {
+      const ofTheGroup = motion.type === "morph" ? [] : [{ groupMotions: { g: motion } }];
+      for (const moving of [{ motion }, ...ofTheGroup]) {
         expect(listTheValidatorLooksUp("duration", { ...still, ...moving }), TELL).toEqual(
           sorted(Object.keys(motion)),
         );

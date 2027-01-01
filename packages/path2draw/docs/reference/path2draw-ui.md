@@ -763,6 +763,7 @@ back to the base dictionary chosen by `lang`.
 | `motionEasing` | `string` | The name of the choice of how the pace of the motion changes (`easing` of [`ShapeMotion`](path2draw.md#shapemotion)). |
 | `motionFade` | `string` | The choice of a motion that fades the shape in or out (`"fade"`), and the name of the choice between the two. |
 | `motionKind` | `string` | The name of the choice of how the shape moves. [`Labels.none`](#labels) is its first choice. |
+| `motionMorph` | `string` | The kind of a motion that turns the shape into another form (`"morph"`). It is there only for a shape that has one, which your code gave it. |
 | `motionMove` | `string` | The choice of a motion that moves the shape (`"move"` of [`ShapeMotion`](path2draw.md#shapemotion)). |
 | `motionRepeat` | `string` | The name of the choice of how often the motion is played. |
 | `motionRotate` | `string` | The choice of a motion that turns the shape (`"rotate"`). |

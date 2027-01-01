@@ -60,6 +60,10 @@ function painterFor(theme: RenderToSVGOptions["theme"], drawnFor: "light" | "dar
 /** The class of each element with an animation in it, which stops it for those who asked for less motion */
 export const MOVING = "p2d-moving";
 
+/** The classes of a shape that turns into another, and of the same shape at rest, which is hidden */
+export const MORPHING = "p2d-morphing";
+export const AT_REST_CLASS = "p2d-at-rest";
+
 /** The elements that animate the element they are in: a copy of them goes into each */
 type Animations = readonly Element[];
 
@@ -80,6 +84,20 @@ export interface SVGMotions {
   ):
     | { readonly markup: readonly Element[]; readonly fill: string; readonly line: string }
     | undefined;
+  /** What animates the `d` of the shape */
+  morphOf(shape: Shape): Animations | undefined;
+}
+
+/** The path as it is, which its animations change, and hidden beside it the path at rest. */
+function morphing(path: Element, animations: Animations): Element[] {
+  const atRest = path.cloneNode(true) as Element;
+  const withClass = (one: Element, name: string) =>
+    one.setAttribute("class", [one.getAttribute("class"), name].filter(Boolean).join(" "));
+  withClass(path, MORPHING);
+  for (const animation of animations) path.appendChild(animation);
+  withClass(atRest, AT_REST_CLASS);
+  atRest.setAttribute("display", "none");
+  return [path, atRest];
 }
 
 const animated = (animations: Animations | undefined, content: readonly Element[]): Element =>
@@ -272,7 +290,9 @@ export function renderToSVG(
     const effects = effectsOf(shape, style, n, motion?.box);
     const masks = motions?.masksOf(shape);
     const content: Element[] = [];
-    if (!masks) content.push(elementOf(shape, style));
+    const morph = motions?.morphOf(shape);
+    if (morph) content.push(...morphing(elementOf(shape, style), morph));
+    else if (!masks) content.push(elementOf(shape, style));
     else {
       const isLine = stroke && !text && !imageOf(shape);
       content.push(...masks.markup);

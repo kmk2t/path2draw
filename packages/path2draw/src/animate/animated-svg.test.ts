@@ -180,6 +180,63 @@ describe("toAnimatedSVG", () => {
     expect(sizeOf(toAnimatedSVG(infinite))).toBe("84 34 372 52");
   });
 
+  describe("of a shape that turns into another", () => {
+    const morph: Motion = { type: "morph", d: "M0 0L40 10L0 20Z", duration: 2 };
+    const animationIn = (svg: string) =>
+      attributesOf(/<animate [^>]*attributeName="d"[^>]*>/.exec(svg)?.[0] ?? "");
+
+    it("animates the path from one form to the other, built alike", () => {
+      const { values = "", dur, fill, begin } = animationIn(toAnimatedSVG(drawingWith(morph)));
+      const forms = values.split(";");
+      expect(forms).toHaveLength(2);
+      expect(forms[0]?.replace(/[^MCZ]/g, "")).toBe(forms[1]?.replace(/[^MCZ]/g, ""));
+      expect({ dur, fill, begin }).toEqual({ dur: "2s", fill: "freeze", begin: undefined });
+      const late = toAnimatedSVG(drawingWith({ ...morph, delay: 1, repeat: "alternate" }));
+      expect(late).not.toContain("<set");
+      const back = animationIn(late);
+      expect(back).toMatchObject({ dur: "4s", begin: "1s", repeatCount: "indefinite" });
+      expect(back.values).toBe([...forms, forms[0]].join(";"));
+    });
+
+    it("has the shape at rest hidden beside it, which takes its place for less motion", () => {
+      const drawing = drawingWith(morph);
+      const svg = toAnimatedSVG(drawing);
+      const [moving, atRest] = svg.match(/<path [^>]*?(?:\/>|>.*?<\/path>)/g) as [string, string];
+      expect(moving).toMatch(/^<path [^>]*class="p2d-morphing"[^>]*><animate [^>]*\/><\/path>$/);
+      const shown = atRest.replace(/ class="p2d-at-rest"| display="none"/g, "");
+      expect(atRest.length).toBeGreaterThan(shown.length);
+      expect(drawing.toSVG()).toContain(shown);
+      expect(svg).toContain(
+        ".p2d-morphing{display:none!important}.p2d-at-rest{display:inline!important}",
+      );
+      expect(toAnimatedSVG(drawingWith({ type: "blink", duration: 1 }))).not.toContain("at-rest");
+    });
+
+    it("has room for both forms on an infinite canvas, and in the filter of a shadow", () => {
+      const style = { fillStyle: "#f00", shadowColor: "#000", shadowOffsetX: 5 };
+      const motion: Motion = { ...morph, d: "M0 0L340 10L0 20Z" };
+      const svg = toAnimatedSVG(
+        drawingWith(motion, { style }, { width: undefined, height: undefined, infinite: true }),
+      );
+      expect(/viewBox="([^"]*)"/.exec(svg)?.[1]).toBe("84 34 377 52");
+      expect(svg).toMatch(/<filter id="p2d-a"[^>]* x="100" y="50" width="345" height="20"/);
+    });
+
+    it("starts again with loop, and moves with its group", () => {
+      const drawing = drawingWith(morph, { groups: ["g"] });
+      drawing.update([{ id: "g", motion: { type: "move", x: 9, y: 0, duration: 5 } }]);
+      const svg = toAnimatedSVG(drawing, { loop: true });
+      expect(animationIn(svg)).toMatchObject({ dur: "5s", repeatCount: "indefinite" });
+      expect(svg).toMatch(/<g class="p2d-moving"[^>]*><animateTransform [^>]*\/><path /);
+    });
+
+    it("stays as it is while the pen of its group draws it", () => {
+      const drawing = drawingWith(morph, { groups: ["g"] });
+      drawing.update([{ id: "g", motion: { type: "draw", duration: 1 } }]);
+      expect(toAnimatedSVG(drawing)).not.toMatch(/attributeName="d"|at-rest/);
+    });
+  });
+
   describe("of a group that moves", () => {
     const spin = { type: "rotate", turns: 1, duration: 1 } as const;
     const fade: Motion = { type: "fade", to: "in", duration: 1 };
