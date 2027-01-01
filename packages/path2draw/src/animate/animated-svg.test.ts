@@ -215,6 +215,9 @@ describe("toAnimatedSVG", () => {
       expect(moving).toMatch(/^<path [^>]*class="p2d-morphing"[^>]*><animate [^>]*\/><\/path>$/);
       const shown = atRest.replace(/ class="p2d-at-rest"| display="none"/g, "");
       expect(atRest.length).toBeGreaterThan(shown.length);
+      // WebKit draws a broken path over a `d` of another build
+      const { values } = animationIn(svg);
+      expect(/ d="([^"]*)"/.exec(moving)?.[1]).toBe(values?.split(";")[0]);
       expect(drawing.toSVG()).toContain(shown);
       expect(svg).toContain(
         ".p2d-morphing{display:none!important}.p2d-at-rest{display:inline!important}",

@@ -112,7 +112,7 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
   const ofGroups = new Map([...groups].map(([path, moving]) => [path, animationOf(moving)]));
   const ofShapes = new Map<string, SVGMotion>();
   const drawnByAPen = drawnByThePen(scene, all);
-  const morphs = new Map<string, Element[]>();
+  const morphs = new Map<string, NonNullable<ReturnType<SVGMotions["morphOf"]>>>();
   const needed: Record<string, Shape> = { ...scene.shapes };
   for (const shape of Object.values(scene.shapes)) {
     if (!isPainted(shape)) continue;
@@ -125,7 +125,10 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
         { at: 1, value: from },
       ];
       const write = (numbers: readonly number[]) => formToPathData(numbers, lines);
-      morphs.set(shape.id, animationsOf({ attribute: "d", stops, write }, own.motion, cycle));
+      morphs.set(shape.id, {
+        d: write(from),
+        animations: animationsOf({ attribute: "d", stops, write }, own.motion, cycle),
+      });
     }
     const innermost = own ? [own] : [];
     const around = movingAround(shape, motions);
