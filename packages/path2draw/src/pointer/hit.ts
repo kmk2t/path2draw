@@ -13,7 +13,7 @@ export interface HitTesterOptions {
   /** Whether `pick` and `pickIn` may return the shape. The default is {@link touchable} */
   touchable?: (shape: Shape) => boolean;
   /** The shape as the canvas shows it now, when that is not as the scene has it: it is moving */
-  seen?: (shape: Shape) => Shape;
+  seen?: (shape: Shape) => Shape | undefined;
 }
 
 export interface HitTester {
@@ -194,6 +194,7 @@ export function createHitTester(
 
   function test(asInTheScene: Shape, x: number, y: number, tolerance = 0): boolean {
     const shape = seen(asInTheScene);
+    if (!shape) return false;
     let p = prepared.get(shape);
     if (!p) {
       p = prepare(shape);

@@ -111,13 +111,19 @@ const schema = {
           maxItems: 32,
           uniqueItems: true,
         },
-        motion: ref("motion"),
+        motion: {
+          ...ref("motion"),
+          not: { ...ref("aMorph"), not: { type: "object", required: ["d"] } },
+        },
         groupMotions: {
           description: "The motions of the groups, by the id of the group",
           type: "object",
           minProperties: 1,
           propertyNames: ref("id"),
-          additionalProperties: { ...ref("motion"), not: ref("aMorph") },
+          additionalProperties: {
+            ...ref("motion"),
+            not: { ...ref("aMorph"), type: "object", required: ["d"] },
+          },
         },
         filter: ref("filters"),
         groupFilters: {
@@ -198,7 +204,7 @@ const schema = {
       enum: ["in", "out", "in-out"],
     },
     aMorph: {
-      description: "Not for the motion of a text, an image or a group",
+      description: "Not for the motion of a text or an image",
       type: "object",
       required: ["type"],
       properties: { type: { const: "morph" } },
@@ -252,10 +258,15 @@ const schema = {
         ),
         motionKind(
           "morph",
-          { d: { description: "The other form, as SVG path data", type: "string" } },
+          {},
           {
+            d: {
+              description:
+                "The other form, as SVG path data. For the motion of a shape, which needs it. A group of two shapes turns the lower one into the upper one",
+              type: "string",
+            },
             to: {
-              description: "out (the default): from the shape to d, in: from d to the shape",
+              description: "out (the default): to the other form, in: from the other form",
               ...ref("to"),
             },
             stay: ref("zeroOrMore"),

@@ -809,7 +809,7 @@ describe("a motion", () => {
     );
   });
 
-  it("is no morph for a text, an image or a group", () => {
+  it("is no morph for a text or an image, and has a d for a shape but none for a group", () => {
     const morph = { type: "morph", d: "M0 0L9 9", duration: 1 };
     const withRest = (rest: object) => {
       const data = withMotion(morph);
@@ -822,8 +822,12 @@ describe("a motion", () => {
     ]);
     expect(withRest({ image: { src, width: 1, height: 1 } })).toEqual(["shapes.m.motion.type"]);
     expect(withRest({ groups: ["g"], groupMotions: { g: morph } })).toEqual([
-      "shapes.m.groupMotions.g.type",
+      "shapes.m.groupMotions.g.d",
     ]);
+    const { d: _d, ...ofAGroup } = morph;
+    const data = withMotion({ type: "blink", duration: 1 });
+    Object.assign(data.shapes.m, { groups: ["g"], groupMotions: { g: ofAGroup } });
+    expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);
   });
 
   it("is not in schema 1: there motion is an unknown property", () => {

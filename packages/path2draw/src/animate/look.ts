@@ -1,9 +1,17 @@
 import { formatNumber } from "../core/commands.ts";
 import { resolveStyle } from "../core/style.ts";
 import { type Rgba, rgbaOf } from "../core/theme.ts";
-import type { Shape, Style } from "../core/types.ts";
+import type { Shape, ShapeMotion, Style } from "../core/types.ts";
 import type { Change } from "./frames.ts";
 import { n } from "./lines.ts";
+
+/** The morph of a group as the motion of its lower shape. */
+export type MorphInPlace = Extract<ShapeMotion, { readonly type: "morph" }> & {
+  /** The style of the other form. Without it only the form changes */
+  readonly style?: Style;
+  /** The id of the group that has the morph */
+  readonly group?: string;
+};
 
 interface Look {
   /** Red, green, blue and opacity, each from 0 to 1. The opacity is that of the color and of the shape together */
@@ -62,7 +70,7 @@ function withThoseOf(look: Look, { fill, stroke }: Look): Look {
 /** `undefined` for a shape that keeps its colors and its line. `recolor` changes each color before the two are mixed. */
 export function looksOf(shape: Shape, recolor: Recolor = (css) => css): Looks | undefined {
   if (shape.type !== "path" || shape.motion?.type !== "morph") return undefined;
-  const { style } = shape.motion;
+  const { style } = shape.motion as MorphInPlace;
   if (!style) return undefined;
   const [from, to] = [lookOf(shape.style, recolor), lookOf(style, recolor)];
   return { from: withThoseOf(from, to), to: withThoseOf(to, from) };

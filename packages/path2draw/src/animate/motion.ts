@@ -15,6 +15,7 @@ import { resolveStyle } from "../core/style.ts";
 import type { Scene, Shape, ShapeFilter, ShapeMotion } from "../core/types.ts";
 import { shapeGeometry } from "../pointer/internals.ts";
 import { curveOf, ease } from "./easing.ts";
+import type { MorphInPlace } from "./look.ts";
 import { morphedShape, morphOf } from "./morph.ts";
 
 export interface Pose {
@@ -25,7 +26,8 @@ export interface Pose {
 export interface Moving {
   readonly motion: ShapeMotion;
   readonly middle: readonly [x: number, y: number];
-  /** The form that a morph ends with */
+  /** The shape that a morph starts with, and the form that it ends with */
+  readonly start?: Shape;
   readonly end?: Shape;
 }
 
@@ -51,7 +53,7 @@ export function movingOf(shape: Shape): Moving | undefined {
   const { motion } = shape;
   const middle = [box.x + box.width / 2, box.y + box.height / 2] as const;
   if (motion.type !== "morph") return { motion, middle };
-  return morphOf(shape) && { motion, middle, end: morphedShape(shape, 1) };
+  return morphOf(shape) && { motion, middle, start: shape, end: morphedShape(shape, 1) };
 }
 
 function movingGroupsOf(scene: Pick<Scene, "shapes">): Map<Path, Moving> {
@@ -112,11 +114,13 @@ export function motionsOf(scene: Pick<Scene, "shapes">, only?: string): Motions 
   if (only === undefined) return all;
   const isShape = Object.hasOwn(scene.shapes, only);
   const shape = <T>(of: ReadonlyMap<string, T>) => new Map([...of].filter(([id]) => id === only));
+  const { filters } = all;
   const group = <T>(of: ReadonlyMap<Path, T>) =>
     new Map([...of].filter(([path]) => !isShape && idOf(path) === only));
-  const { filters } = all;
   return {
-    shapes: shape(all.shapes),
+    shapes: new Map(
+      [...all.shapes].filter(([id, { motion }]) => ((motion as MorphInPlace).group ?? id) === only),
+    ),
     groups: group(all.groups),
     filters: { shapes: shape(filters.shapes), groups: group(filters.groups) },
   };

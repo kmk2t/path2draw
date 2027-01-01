@@ -7,6 +7,7 @@ import { commandsBounds } from "../core/bounds.ts";
 // colocation-ignore: reads the path data of a form
 import { parsePathData } from "../core/parse.ts";
 import type { PathShape } from "../core/types.ts";
+import type { MorphInPlace } from "./look.ts";
 import { formToPathData, morphBetween, morphedShape, morphOf } from "./morph.ts";
 
 const SQUARE = "M10 10H90V90H10Z";
@@ -244,9 +245,10 @@ describe("a shape with a morph", () => {
     expect({ ...half, d: SQUARE }).toEqual(shape);
   });
 
-  it("changes its colors, its line and its opacity with a style of the motion", () => {
+  it("changes its colors, its line and its opacity with the style of another shape", () => {
     const styleAt = (style: PathShape["style"], other: PathShape["style"], share: number) =>
-      morphedShape({ ...shape, style, motion: { ...aMorph, style: other } }, share).style;
+      morphedShape({ ...shape, style, motion: { ...aMorph, style: other } as MorphInPlace }, share)
+        .style;
     const line = { strokeStyle: "#000", lineWidth: 2, lineCap: "round" } as const;
     const other = { strokeStyle: "rgb(200 100 50 / 50%)", lineWidth: 6, globalAlpha: 0.5 };
     expect(styleAt(line, other, 0.5)).toEqual({
@@ -265,7 +267,8 @@ describe("a shape with a morph", () => {
     const filled = { fillStyle: "#f00" };
     const line = { strokeStyle: "#00f", lineWidth: 4 };
     const at = (style: object, other: object, share: number) =>
-      morphedShape({ ...shape, style, motion: { ...aMorph, style: other } }, share).style;
+      morphedShape({ ...shape, style, motion: { ...aMorph, style: other } as MorphInPlace }, share)
+        .style;
     expect(at(filled, line, 0.25)).toEqual({
       fillStyle: "rgba(255,0,0,0.75)",
       strokeStyle: "rgba(0,0,255,1)",

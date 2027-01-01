@@ -1,4 +1,5 @@
 import type { Patch, ShapeId } from "../core/index.ts";
+import { withOtherForms } from "../core/morph-pairs.ts";
 import type { EraserToolOptions } from "../publicInterface.ts";
 import { touchableFor } from "./hit.ts";
 import { partEraserTool } from "./part-eraser.ts";
@@ -46,9 +47,11 @@ function eraserFunction(options: EraserToolOptions): ToolFunction {
       }
       last = p;
       if (erased.size !== before) {
-        setDraft([...erased].map((id): Patch => ({ op: "delete", id })));
+        setDraft([...gone()].map((id): Patch => ({ op: "delete", id })));
       }
     };
+
+    const gone = (): ReadonlySet<ShapeId> => withOtherForms(store.getScene().shapes, erased);
 
     erase(first);
     return {
@@ -58,7 +61,7 @@ function eraserFunction(options: EraserToolOptions): ToolFunction {
       end(sample) {
         erase(sample);
         const scene = store.getScene();
-        const patches = [...erased]
+        const patches = [...gone()]
           .filter((id) => touchableFor(env, scene.shapes[id]))
           .map((id): Patch => ({ op: "delete", id }));
         if (patches.length > 0) {

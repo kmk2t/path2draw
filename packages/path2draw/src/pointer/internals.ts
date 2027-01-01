@@ -25,6 +25,7 @@ export {
   filtersOfGroup,
   type Groups,
   given,
+  grouped,
   groupsOf,
   idOf,
   levelAround,
@@ -33,6 +34,7 @@ export {
   partsOf,
   pathsOf,
 } from "../core/groups.ts";
+export { newShapeId } from "../core/id.ts";
 export { fromDOMMatrix2DInit, type Matrix, multiply } from "../core/matrix.ts";
 export { sameValues } from "../core/shape-changes.ts";
 export { type Theme, themeOf } from "../core/theme.ts";
@@ -189,7 +191,7 @@ export function checkedShape(id: string, value: unknown): ShapeData | undefined 
     shape.type === "path" &&
     shape.id === id &&
     !parsePathData(shape.d).error &&
-    !(shape.motion?.type === "morph" && parsePathData(shape.motion.d).error)
+    !(shape.motion?.type === "morph" && parsePathData(shape.motion.d ?? "").error)
     ? shape
     : undefined;
 }

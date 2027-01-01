@@ -5,6 +5,7 @@ import { boundsWithEffects, exportBox } from "../core/drawn-bounds.ts";
 import { groupsOf, pathsOf } from "../core/groups.ts";
 import { imageOf } from "../core/image.ts";
 import { IDENTITY } from "../core/matrix.ts";
+import { asSeen } from "../core/morph-pairs.ts";
 import { sortedShapes } from "../core/patch.ts";
 import { strokeToPathData } from "../core/stroke.ts";
 import { type ResolvedStyle, resolveStyle } from "../core/style.ts";
@@ -246,7 +247,7 @@ export function renderToSVG(
       }),
     );
   }
-  const shapes = sortedShapes(scene);
+  const shapes = sortedShapes(asSeen(scene));
   const groups = groupsOf(shapes);
   /** The groups that are open, from the outermost, each with what is in it so far */
   const open: { readonly path: string; readonly content: Element[] }[] = [];

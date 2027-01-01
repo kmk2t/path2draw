@@ -177,27 +177,6 @@ const scenes: Record<string, Moving> = {
       ...times,
     },
   },
-  "a shape that turns into another with other colors and another line": {
-    style: { fillStyle: "#ffd43b80", strokeStyle: "#333", lineWidth: 2 },
-    motion: {
-      type: "morph",
-      d: BOX,
-      style: { fillStyle: "rebeccapurple", strokeStyle: "#e03131", lineWidth: 9, globalAlpha: 0.7 },
-      ...times,
-      repeat: "alternate",
-    },
-  },
-  "a fill that comes from a line": {
-    // WebKit cuts a sharp miter of a canvas off, of a shape without a motion too
-    style: { fillStyle: "hsl(200 80% 40%)", lineJoin: "round", ...SHADOW },
-    motion: {
-      type: "morph",
-      to: "in",
-      d: "M0 0L60 15L0 30Z",
-      style: { strokeStyle: "#e03131", lineWidth: 8 },
-      ...times,
-    },
-  },
   "a picture that turns": {
     d: "M0 0H60V40H0Z",
     image: { src, width: 60, height: 40, sepia: 0.5 },
@@ -342,6 +321,33 @@ const groupScenes: Record<string, DrawingData> = {
   "a group with one shadow that turns": groupScene(
     [part("a", LEFT, RED, "g", { style: SHADOW }), part("b", RIGHT, BLUE, "g")],
     { g: turn },
+  ),
+  "a shape that turns into another one with other colors and another line": groupScene(
+    [
+      part("a", LEFT, RED, "g", {
+        style: { fillStyle: "#ffd43b80", strokeStyle: "#333", lineWidth: 2 },
+      }),
+      part("b", "M0 0H30V20H0Z", BLUE, "g", {
+        transform: [1.5, 0.5, -0.5, 1.5, 50, 40],
+        style: {
+          fillStyle: "rebeccapurple",
+          strokeStyle: "#e03131",
+          lineWidth: 5,
+          globalAlpha: 0.7,
+        },
+      }),
+    ],
+    { g: { type: "morph", ...times, repeat: "alternate" } },
+  ),
+  "a fill that comes from a line, in a group that turns": groupScene(
+    [
+      // WebKit cuts a sharp miter of a canvas off, of a shape without a motion too
+      part("a", LEFT, GREEN, "o/g", { style: { lineJoin: "round", ...SHADOW } }),
+      part("b", "M45 55L105 70L45 85Z", RED, "o/g", {
+        style: { fillStyle: undefined, strokeStyle: "#e03131", lineWidth: 8 },
+      }),
+    ],
+    { o: turn, g: { type: "morph", to: "in", ...times } },
   ),
   "a group that turns": groupScene([part("a", LEFT, RED, "g"), part("b", RIGHT, BLUE, "g")], {
     g: { ...turn, repeat: "alternate" },
