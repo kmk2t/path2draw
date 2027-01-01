@@ -46,14 +46,14 @@ const IMAGE = {
   brightness: 1.5,
   contrast: 0.5,
 } as const satisfies ShapeImage;
-const TIMES = { duration: 1, delay: 2, repeat: "loop" } as const;
+const TIMES = { duration: 1, delay: 2, repeat: "loop", easing: "ease-in" } as const;
 const MOTIONS = {
   move: { type: "move", x: 1, y: 2, ...TIMES },
   rotate: { type: "rotate", turns: 1, ...TIMES },
   scale: { type: "scale", scale: 2, ...TIMES },
-  fade: { type: "fade", to: "in", ...TIMES },
+  fade: { type: "fade", to: "in-out", stay: 2, ...TIMES },
   blink: { type: "blink", ...TIMES },
-  draw: { type: "draw", to: "out", order: "together", ...TIMES },
+  draw: { type: "draw", to: "out", stay: 2, order: "together", ...TIMES },
 } as const satisfies { [Kind in ShapeMotion["type"]]: Extract<ShapeMotion, { type: Kind }> };
 const SHAPE = {
   id: "a",

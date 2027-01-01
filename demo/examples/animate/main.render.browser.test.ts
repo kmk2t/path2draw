@@ -126,6 +126,17 @@ const scenes: Record<string, Moving> = {
     style: { fillStyle: "#e4572e", strokeStyle: "#333", lineWidth: 5 },
     motion: { type: "draw", to: "out", ...times },
   },
+  "a line with a fill that is drawn and taken away, with an easing": {
+    d: "M20 30H90V60H20Z",
+    style: { fillStyle: "#e4572e", strokeStyle: "#333", lineWidth: 5 },
+    motion: { type: "draw", to: "in-out", duration: 0.9, stay: 0.2, delay: 0.5, easing: "ease-in" },
+  },
+  "a box that fades in and out": {
+    motion: { type: "fade", to: "in-out", duration: 0.9, stay: 0.2, delay: 0.5, easing: "linear" },
+  },
+  "a move that ends slowly, there and back": {
+    motion: { type: "move", x: 30, y: -20, ...times, easing: "ease-out", repeat: "alternate" },
+  },
   "a picture that turns": {
     d: "M0 0H60V40H0Z",
     image: { src, width: 60, height: 40, sepia: 0.5 },
@@ -376,8 +387,8 @@ describe("with loop, the canvas looks as the <img> does also after everything ha
         motion: { type: "draw", duration: 0.6, repeat: "loop" },
       }),
       part("f", "M20 110H100", GREEN, "x", {
-        style: { ...PEN, strokeStyle: GREEN },
-        motion: { type: "draw", to: "out", ...once },
+        style: { ...PEN, strokeStyle: GREEN, lineWidth: 3 },
+        motion: { type: "draw", to: "in-out", duration: 0.5, stay: 0.3, easing: "ease-out" },
       }),
       part("e", "M10 10H40V30H10Z", BLUE, "x", {
         motion: { type: "blink", duration: 0.9, repeat: "loop" },

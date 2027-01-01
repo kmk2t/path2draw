@@ -28,9 +28,11 @@ const DRAWING_SCHEMA = drawingSchema as unknown as Fields & {
     text: Fields & { properties: { family: { enum: string[] } } };
     image: { properties: Record<string, unknown> & { src: { pattern: string } } };
     repeat: { enum: string[] };
+    easing: { enum: string[] };
+    to: { enum: string[] };
     id: { pattern: string; not: { enum: string[] } };
     motion: {
-      oneOf: (Fields & { properties: { type: { const: string }; to?: { enum: string[] } } })[];
+      oneOf: (Fields & { properties: { type: { const: string }; to?: { $ref: string } } })[];
     };
   };
 };
@@ -477,7 +479,7 @@ describe("the fields of the schema are those of the reader", () => {
   });
 
   it("allows the values of the reader", () => {
-    const { style, text, shape, repeat, motion, id } = $defs;
+    const { style, text, shape, repeat, easing, to, motion, id } = $defs;
     expect(style.properties.fillRule.enum).toEqual(VALUES.fillRule);
     expect(style.properties.lineCap.enum).toEqual(VALUES.lineCap);
     expect(style.properties.lineJoin.enum).toEqual(VALUES.lineJoin);
@@ -485,9 +487,11 @@ describe("the fields of the schema are those of the reader", () => {
     expect(repeat.enum).toEqual(VALUES.repeat);
     for (const type of ["fade", "draw"]) {
       expect(
-        motion.oneOf.find((kind) => kind.properties.type.const === type)?.properties.to?.enum,
-      ).toEqual(VALUES.to);
+        motion.oneOf.find((kind) => kind.properties.type.const === type)?.properties.to?.$ref,
+      ).toBe("#/$defs/to");
     }
+    expect(to.enum).toEqual(VALUES.to);
+    expect(easing.enum).toEqual(VALUES.easing);
     expect(shape.properties.groups.maxItems).toBe(VALUES.maxGroups);
     expect(id.not.enum).toEqual(VALUES.forbiddenIds);
     // `source` writes "/" as "\\/", which the pattern of a JSON Schema does not need

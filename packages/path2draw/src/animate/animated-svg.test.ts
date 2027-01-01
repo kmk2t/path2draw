@@ -5,8 +5,10 @@ import { ATTACKS, linksOf, outlineOf } from "../../testing/markup.ts";
 // colocation-ignore: a drawing to export
 import { attachDrawingToStore, draw } from "../pointer/attach.ts";
 import { toAnimatedSVG } from "./animated-svg.ts";
+// colocation-ignore: how the keySplines go
+import { type Curve, ease, LINEAR } from "./easing.ts";
 // colocation-ignore: the SVG has to move as the canvas does, which is drawn from these poses
-import { easeInOut, movingOf, poseAt } from "./motion.ts";
+import { movingOf, poseAt } from "./motion.ts";
 
 type Drawing = ReturnType<typeof draw>;
 type Motion = NonNullable<Drawing["shapes"][number]["motion"]>;
@@ -41,11 +43,13 @@ function valueAt(tag: string, seconds: number): number[] | undefined {
   const stops = values.split(";").map((value) => value.split(" ").map(Number));
   const times = keyTimes.split(";").map(Number);
   expect(times).toHaveLength(stops.length);
-  expect(keySplines?.split(";")).toEqual(Array(stops.length - 1).fill("0.42 0 0.58 1"));
+  const curves = keySplines?.split(";").map((spline) => spline.split(" ").map(Number));
+  if (curves) expect(curves).toHaveLength(stops.length - 1);
   const found = times.findIndex((time) => time > progress);
   const next = found < 0 ? times.length - 1 : found;
   const [from, to] = [times[next - 1] as number, times[next] as number];
-  const share = easeInOut((progress - from) / (to - from));
+  const curve = (curves?.[next - 1] ?? LINEAR) as unknown as Curve;
+  const share = ease(curve, (progress - from) / (to - from));
   return stops[next - 1]?.map((start, i) => start + ((stops[next]?.[i] as number) - start) * share);
 }
 
@@ -80,7 +84,11 @@ describe("toAnimatedSVG", () => {
     { type: "scale", scale: 1.3 },
     { type: "fade", to: "in" },
     { type: "fade", to: "out" },
+    { type: "fade", to: "in-out", stay: 0.5 },
     { type: "blink" },
+    { type: "move", x: 30, y: -12.5, easing: "ease-in" },
+    { type: "scale", scale: 1.3, easing: "linear" },
+    { type: "blink", easing: "ease-out" },
   ] as const;
   const cases = kinds.flatMap((kind) =>
     (["once", "loop", "alternate"] as const).map((repeat) => ({ ...kind, repeat })),
@@ -274,7 +282,7 @@ describe("toAnimatedSVG", () => {
           attributeName: "opacity",
           values: "0;0;1",
           keyTimes: "0;0.2;1",
-          keySplines: "0.42 0 0.58 1;0.42 0 0.58 1",
+          keySplines: "0 0 1 1;0.42 0 0.58 1",
         },
         expect.objectContaining({ ...cycle, type: "rotate" }),
       ]);

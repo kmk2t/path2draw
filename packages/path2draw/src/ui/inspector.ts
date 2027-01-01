@@ -789,12 +789,13 @@ function motionSection(env: Env, playback: Playback): Section {
   }
   kind.onchange = () => {
     if (!kind.value) return write(null);
-    const { duration, delay, repeat } = motionTargetOf(drawing)?.motion ?? {};
+    const { duration, delay, repeat, easing } = motionTargetOf(drawing)?.motion ?? {};
     write({
       ...NEW_MOTIONS[kind.value as MotionType],
       ...(duration !== undefined && { duration }),
       ...(delay !== undefined && { delay }),
       ...(repeat !== undefined && { repeat }),
+      ...(easing !== undefined && { easing }),
     });
   };
 
@@ -813,6 +814,7 @@ function motionSection(env: Env, playback: Playback): Section {
   const times = [
     number("duration", labels.motionDuration, (value) => value > 0, "0"),
     number("delay", labels.motionDelay, atLeast0, "0"),
+    number("stay", labels.motionStay, atLeast0, "0"),
   ];
   const pairOf = (cells: readonly { readonly cell: HTMLElement }[]) =>
     rowOf(
@@ -821,12 +823,13 @@ function motionSection(env: Env, playback: Playback): Section {
     );
   const amountsPair = pairOf(amounts);
   const inOrOut = (type: "fade" | "draw", name: string) =>
-    segments<"in" | "out">(
+    segments<"in" | "out" | "in-out">(
       `${id}-motion-${type}-to`,
       name,
       [
         ["in", labels.fadeIn],
         ["out", labels.fadeOut],
+        ["in-out", labels.fadeInOut],
       ],
       (to) => change({ to }),
     );
@@ -852,6 +855,18 @@ function motionSection(env: Env, playback: Playback): Section {
     (repeat) => change({ repeat }),
   );
 
+  const easing = el("select");
+  easing.id = `${id}-motion-easing`;
+  for (const [value, name] of [
+    ["linear", labels.easeLinear],
+    ["ease-in", labels.easeIn],
+    ["ease-out", labels.easeOut],
+    ["ease-in-out", labels.easeInOut],
+  ] as const) {
+    easing.append(new Option(name, value));
+  }
+  easing.onchange = () => change({ easing: easing.value });
+
   const button = (name: string, click: () => void) => {
     const b = el("button", "p2d-button", name);
     b.type = "button";
@@ -876,6 +891,7 @@ function motionSection(env: Env, playback: Playback): Section {
     draw.element,
     order.element,
     pairOf(times),
+    row(labelFor(labels.motionEasing, easing.id), easing),
     repeats.element,
     rowOf("p2d-inspector-actions", [preview, remove]),
   ]);
@@ -891,7 +907,11 @@ function motionSection(env: Env, playback: Playback): Section {
     kind.value = motion?.type ?? "";
     moving.hidden = !motion;
     if (!motion) return;
-    const values: Readonly<Record<string, unknown>> = { delay: 0, ...motion };
+    const values: Readonly<Record<string, unknown>> = {
+      delay: 0,
+      ...motion,
+      stay: "to" in motion && motion.to === "in-out" ? (motion.stay ?? 1) : undefined,
+    };
     for (const { key, cell, show } of [...amounts, ...times]) {
       const value = values[key];
       cell.hidden = typeof value !== "number";
@@ -904,6 +924,7 @@ function motionSection(env: Env, playback: Playback): Section {
     if (motion.type === "draw") draw.show(motion.to ?? "in");
     order.element.hidden = motion.type !== "draw" || !isGroup(target.id);
     if (motion.type === "draw") order.show(motion.order ?? "sequence");
+    easing.value = motion.easing ?? (motion.type === "draw" ? "linear" : "ease-in-out");
     repeats.show(motion.repeat ?? "once");
     preview.disabled = !playback.moves(target.id);
   };

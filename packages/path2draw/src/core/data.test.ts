@@ -706,6 +706,9 @@ describe("a motion", () => {
     { type: "draw", duration: 2, delay: 0.5 },
     { type: "draw", order: "together", duration: 2 },
     { type: "draw", to: "out", duration: 2 },
+    { type: "draw", to: "in-out", stay: 0, duration: 2 },
+    { type: "fade", to: "in-out", duration: 2 },
+    { type: "move", x: 1, y: 2, duration: 2, easing: "ease-out" },
   ])("is read and written as it is: %j", (motion) => {
     const data = withMotion(motion);
     expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);
@@ -725,6 +728,9 @@ describe("a motion", () => {
     ["with a negative scale", { type: "scale", scale: -1, duration: 1 }, [".scale"]],
     ["that fades nowhere", { type: "fade", to: "up", duration: 1 }, [".to"]],
     ["that fades without a direction", { type: "fade", duration: 1 }, [".to"]],
+    ["that stays less than 0", { type: "draw", stay: -1, duration: 1 }, [".stay"]],
+    ["that stays but does not appear", { type: "blink", stay: 1, duration: 1 }, [".stay"]],
+    ["with an unknown easing", { type: "blink", duration: 1, easing: "bounce" }, [".easing"]],
     ["that is drawn nowhere", { type: "draw", to: "up", duration: 1 }, [".to"]],
     ["drawn in an unknown order", { type: "draw", order: "up", duration: 1 }, [".order"]],
     ["with the amount of another", { type: "blink", x: 1, duration: 1 }, [".x"]],

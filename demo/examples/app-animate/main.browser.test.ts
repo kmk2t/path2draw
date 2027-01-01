@@ -275,7 +275,7 @@ describe("Motion", () => {
       [...motion().querySelectorAll<HTMLInputElement>(`input[value="${value}"]`)].find((radio) =>
         radio.checkVisibility(),
       ) as HTMLInputElement;
-    expect(shown()).toContain("DrawInOut");
+    expect(shown()).toContain("DrawInOutIn & out");
     expect(visible("in").checked).toBe(true);
     visible("out").click();
     expect(motionOf()).toEqual({ type: "draw", to: "out", duration: 2 });
@@ -283,6 +283,38 @@ describe("Motion", () => {
     drawing.undo();
     expect(motionOf()).toEqual({ type: "draw", duration: 2 });
     expect(visible("in").checked).toBe(true);
+  });
+
+  it("lets a shape appear, stay and go away, for as long as the field that comes with it says", () => {
+    const { open, field, choice, motionOf } = setup();
+    open({ type: "fade", to: "in", duration: 1 });
+    expect(field("stay").checkVisibility()).toBe(false);
+    choice("in-out").click();
+    expect(motionOf()).toEqual({ type: "fade", to: "in-out", duration: 1 });
+    expect([field("stay").checkVisibility(), field("stay").value]).toEqual([true, "1"]);
+    fire(field("stay"), "2.5", "change");
+    expect(motionOf()).toEqual({ type: "fade", to: "in-out", stay: 2.5, duration: 1 });
+    fire(field("stay"), "-1", "change");
+    expect(field("stay").value).toBe("2.5");
+    choice("out").click();
+    expect(field("stay").checkVisibility()).toBe(false);
+  });
+
+  it("shows the easing of each kind, and writes another as one undo step that the next kind keeps", () => {
+    const { drawing, open, motion, kind, motionOf } = setup();
+    const easing = () =>
+      motion().querySelector('select[id$="-motion-easing"]') as HTMLSelectElement;
+    open({ type: "draw", duration: 1 });
+    expect(easing().value).toBe("linear");
+    open({ type: "blink", duration: 1 });
+    expect(easing().value).toBe("ease-in-out");
+    fire(easing(), "ease-out", "change");
+    expect(motionOf()).toEqual({ type: "blink", duration: 1, easing: "ease-out" });
+    drawing.undo();
+    expect(easing().value).toBe("ease-in-out");
+    drawing.redo();
+    fire(kind(), "rotate", "change");
+    expect(motionOf()).toEqual({ type: "rotate", turns: 1, duration: 1, easing: "ease-out" });
   });
 
   it("writes each field as one undo step, and refuses what a motion cannot have", () => {

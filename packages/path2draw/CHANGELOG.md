@@ -11,10 +11,20 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - A `motion` of `"draw"` takes `to: "out"`: the lines, the fill, the text or the image are taken away from the end to the start. A group goes away shape by shape from the top, or all at the same time with `order: "together"`. Left out, or with `"in"`, it draws as before.
 - `path2draw/ui`: with **Draw** as the kind of a motion, **In** and **Out** choose between the two, as with **Fade**.
 
+### Added: a shape appears, stays and goes away
+
+- A `motion` of `"fade"` or `"draw"` takes `to: "in-out"`: the shape appears in `duration`, stays for `stay` seconds (1 when left out) and disappears in another `duration`.
+- `path2draw/ui`: **In & out** beside **In** and **Out**, and the field **Stay (s)**. `Labels` has `fadeInOut` and `motionStay`.
+
+### Added: the easing of a motion
+
+- Every `motion` takes `easing`: `"linear"`, `"ease-in"`, `"ease-out"` or `"ease-in-out"`, on the canvas and in the SVG. Left out, it moves as before.
+- `path2draw/ui`: **Easing** in the part **Motion**. `Labels` has `motionEasing`, `easeLinear`, `easeIn`, `easeOut` and `easeInOut`.
+
 ### Drawings can contain more
 
-- A `motion` and the `groupMotions` of the type `"draw"` can have a `to`, `"in"` or `"out"`. It is optional. A version before this one refuses a drawing that has one, so update the pages and servers that share drawings together.
-- [Receiving drawings in your own code](docs/receiving-drawings.md) has the new field.
+- A `motion` and the `groupMotions` of the type `"draw"` can have a `to`. The `to` of `"fade"` and `"draw"` can be `"in-out"`, with an optional `stay`, and a `motion` of every type can have an `easing`. A version before this one refuses a drawing that has one of these, so update the pages and servers that share drawings together.
+- [Receiving drawings in your own code](docs/receiving-drawings.md) has the new fields.
 
 ## [0.0.37] - 2026-12-31
 

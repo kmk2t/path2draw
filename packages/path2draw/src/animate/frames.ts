@@ -1,9 +1,14 @@
 import { formatNumber } from "../core/commands.ts";
 import type { ShapeMotion } from "../core/types.ts";
 import { type Attributes, element } from "../svg/markup.ts";
-import { inOneCycle, type Stop } from "./cycle.ts";
+import { backwards, inOneCycle, oneRound, type Stop } from "./cycle.ts";
+import { LINEAR } from "./easing.ts";
+import { roundOf } from "./motion.ts";
 
-/** What a motion changes: an attribute, or one part of the `transform`. */
+/**
+ * What a motion changes: an attribute, or one part of the `transform`. Its stops are at an even pace,
+ * and of a motion that has a `to`, they are how the shape appears.
+ */
 export type Change = { readonly stops: readonly Stop[] } & (
   | { readonly attribute: "opacity" | "stroke-dashoffset"; readonly transform?: undefined }
   | {
@@ -13,45 +18,38 @@ export type Change = { readonly stops: readonly Stop[] } & (
     }
 );
 
-const EASE_IN_OUT = "0.42 0 0.58 1";
 const n = (value: number): string => formatNumber(value, 6);
 const seconds = (value: number): string => `${n(value)}s`;
 const numbersOf = ({ value }: Stop): string => value.map(n).join(" ");
 
 function thereAndBack(stops: readonly Stop[]): Stop[] {
-  const there = stops.map(({ at, value }) => ({ at: at / 2, value }));
-  const back = there.slice(0, -1).map(({ at, value }) => ({ at: 1 - at, value }));
-  return [...there, ...back.reverse()];
+  const half = (all: readonly Stop[], from: number) =>
+    all.map((stop) => ({ ...stop, at: from + stop.at / 2 }));
+  return [...half(stops.slice(0, -1), 0), ...half(backwards(stops), 0.5)];
 }
+
+const EVEN = LINEAR.join(" ");
 
 /**
  * The elements that animate the element they are in. With `cycle`, the seconds of the whole drawing,
  * everything starts again at its end.
  */
-export function animationsOf(
-  change: Change,
-  motion: ShapeMotion,
-  cycle: number,
-  easing: "ease-in-out" | "linear" = "ease-in-out",
-): Element[] {
-  const { duration, delay = 0, repeat = "once" } = motion;
-  const again = cycle ? inOneCycle(change.stops, motion, cycle, easing) : undefined;
+export function animationsOf(change: Change, motion: ShapeMotion, cycle: number): Element[] {
+  const { delay = 0, repeat = "once" } = motion;
+  const round = oneRound(change.stops, motion);
+  const again = cycle ? inOneCycle(round, motion, cycle) : undefined;
   const turnsBack = !again && repeat === "alternate";
-  const stops = again ?? (turnsBack ? thereAndBack(change.stops) : change.stops);
+  const stops = again ?? (turnsBack ? thereAndBack(round) : round);
   const isEndless = !!again || repeat !== "once";
-  const eased = easing !== "linear";
+  const splines = stops.slice(0, -1).map(({ curve }) => (curve ?? LINEAR).map(n).join(" "));
+  const eased = splines.some((spline) => spline !== EVEN);
   const timing: Attributes = {
     values: stops.map(numbersOf).join(";"),
     keyTimes: stops.map(({ at }) => formatNumber(at, 8)).join(";"),
     calcMode: eased ? "spline" : undefined,
-    keySplines: eased
-      ? stops
-          .slice(0, -1)
-          .map(({ spline }) => spline ?? EASE_IN_OUT)
-          .join(";")
-      : undefined,
+    keySplines: eased ? splines.join(";") : undefined,
     begin: again || !delay ? undefined : seconds(delay),
-    dur: seconds(again ? cycle : duration * (turnsBack ? 2 : 1)),
+    dur: seconds(again ? cycle : roundOf(motion) * (turnsBack ? 2 : 1)),
     repeatCount: isEndless ? "indefinite" : undefined,
     fill: isEndless ? undefined : "freeze",
   };

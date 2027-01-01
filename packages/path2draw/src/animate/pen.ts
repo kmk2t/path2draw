@@ -12,8 +12,8 @@ import { lineHeightOf, textLines } from "../core/text.ts";
 import type { Scene, Shape, ShapeMotion, ShapeText } from "../core/types.ts";
 import { type Attributes, element, linkTo } from "../svg/markup.ts";
 import { MOVING } from "../svg/render-svg.ts";
-import { backwards, type Stop } from "./cycle.ts";
-import { isPainted, type Motions, type Moving, progressAt } from "./motion.ts";
+import type { Stop } from "./cycle.ts";
+import { isPainted, type Motions, type Moving, presenceAt } from "./motion.ts";
 
 type Segment = readonly number[];
 
@@ -173,8 +173,6 @@ function marksOf(shape: Shape): readonly Mark[] {
 
 export const isDraw = ({ motion }: Moving): boolean => motion.type === "draw";
 
-const isTakenAway = (motion: ShapeMotion): boolean => motion.type === "draw" && motion.to === "out";
-
 /** The shapes the pen draws, by their id: those of a group one after the other. */
 export function drawnByThePen(
   scene: Pick<Scene, "shapes">,
@@ -219,8 +217,7 @@ export function partAt(
   { motion, marks }: Drawn,
   seconds: number,
 ): { readonly d: string; readonly clip: readonly Bounds[] } | undefined {
-  const played = progressAt(motion, seconds);
-  const progress = isTakenAway(motion) ? 1 - played : played;
+  const progress = presenceAt(motion, seconds);
   if (progress >= 1) return undefined;
   let d = "";
   const clip: Bounds[] = [];
@@ -239,7 +236,7 @@ export function partAt(
  */
 export function masksOf(
   shape: Shape,
-  { motion, marks }: Drawn,
+  { marks }: Drawn,
   animationOf: (stops: readonly Stop[]) => Element[],
 ) {
   const { stroke } = resolveStyle(shape.style);
@@ -255,14 +252,13 @@ export function masksOf(
     const end = Math.min(mark.to, 0.9999);
     const start = Math.max(0, Math.min(mark.from, end - 0.00001));
     const stop = (at: number, offset: number): Stop => ({ at, value: [Number(n(offset))] });
-    const drawing = [
+    const animation = animationOf([
       ...(start ? [stop(0, dash + 1)] : []),
       stop(start, dash + 1),
       stop(end, dash - swept),
       ...(end < 0.9999 ? [stop(end + 0.0001, 0)] : []),
       stop(1, 0),
-    ];
-    const animation = animationOf(isTakenAway(motion) ? backwards(drawing) : drawing);
+    ]);
     return element(
       "path",
       {

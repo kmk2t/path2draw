@@ -114,7 +114,8 @@ export const VALUES = {
   lineCap: ["butt", "round", "square"],
   lineJoin: ["bevel", "round", "miter"],
   family: TEXT_FAMILIES,
-  to: ["in", "out"],
+  to: ["in", "out", "in-out"],
+  easing: ["linear", "ease-in", "ease-out", "ease-in-out"],
   repeat: ["once", "loop", "alternate"],
   order: ["sequence", "together"],
   maxGroups: MAX_GROUPS,
@@ -126,9 +127,9 @@ const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
   move: ["x", "y"],
   rotate: ["turns"],
   scale: ["scale"],
-  fade: ["to"],
+  fade: ["to", "stay"],
   blink: [],
-  draw: ["to", "order"],
+  draw: ["to", "stay", "order"],
 };
 
 const LEGACY_STROKE_KEYS = ["points", "pressures"];
@@ -162,7 +163,7 @@ export const KEYS = {
   motion: Object.fromEntries(
     Object.entries(MOTION_AMOUNTS).map(([type, amounts]) => [
       type,
-      ["type", "duration", "delay", "repeat", ...amounts],
+      ["type", "duration", "delay", "repeat", "easing", ...amounts],
     ]),
   ),
 } as const;
@@ -279,6 +280,10 @@ function checkMotion(v: unknown, path: string, issues: Issue[]): void {
         if (v.to !== undefined || v.type === "fade") oneOf(k, VALUES.to);
       } else if (k === "order") {
         if (v.order !== undefined) oneOf(k, VALUES.order);
+      } else if (k === "stay") {
+        if (v.stay !== undefined) {
+          checkNumVal(v.stay, join(path, k), (n) => n >= 0, AT_LEAST_0, issues);
+        }
       } else {
         const message = size ? AT_LEAST_0 : "a finite number";
         checkNumVal(v[k], join(path, k), (n) => !size || n >= 0, message, issues);
@@ -291,6 +296,7 @@ function checkMotion(v: unknown, path: string, issues: Issue[]): void {
     checkNumVal(v.delay, join(path, "delay"), (n) => n >= 0, AT_LEAST_0, issues);
   }
   if (v.repeat !== undefined) oneOf("repeat", VALUES.repeat);
+  if (v.easing !== undefined) oneOf("easing", VALUES.easing);
 }
 
 function checkGroupMotions(v: unknown, groups: unknown, path: string, issues: Issue[]): void {
