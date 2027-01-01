@@ -16,8 +16,7 @@ doctest = false
 [lints]
 workspace = true
 
-[dependencies]
-path2draw = { path = "../path2draw" }
-
+# Everywhere else the crate is empty
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+path2draw = { path = "../path2draw" }
 dlmalloc = { version = "0.2", features = ["global"] }

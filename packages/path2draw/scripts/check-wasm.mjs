@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { buildWasm } from "./build-wasm.mjs";
+import { checkStores } from "./check-wasm-store.mjs";
 
 const MOST_GZIP_BYTES = 110_000;
 const cases = resolve(import.meta.dirname, "../../../crates/path2draw/tests/cases");
@@ -25,7 +26,7 @@ function open() {
     new Uint8Array(memory.buffer, at, text.length).set(text);
     read_path(text.length);
     const [start, length] = new Uint32Array(memory.buffer, answer(), 2);
-    return Array.from(new Float64Array(memory.buffer, start, length / 8));
+    return Array.from(new Float64Array(memory.buffer.slice(start, start + length)));
   };
   return { memory, readPath };
 }
@@ -54,5 +55,7 @@ assert.equal(drawing.memory.buffer.byteLength, held, "The memory does not grow a
 const other = open();
 assert.ok(other.memory.buffer.byteLength < held);
 assert.deepEqual(other.readPath("M0 0H5V6"), [0, 0, 0, 0, 5, 6]);
+
+checkStores(module, Number(process.env.PATH2DRAW_RUNS ?? 1500));
 
 console.log(`OK path2draw.wasm: ${bytes.length} bytes, ${size} gzip`);
