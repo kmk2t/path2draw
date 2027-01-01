@@ -11,7 +11,7 @@ import { NAME_GLITCH, NAME_LINES, NAME_SECONDS, NAME_STEP } from "./name-lines.m
 const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const LINE_WIDTH = 9;
-// In seconds: how long the shapes stay before the first letter starts
+// In seconds: how long the print letters stay before the first one starts to change
 const WAIT = 1.1;
 const LOGOS = {
   "logo-light.svg": { ink: "#1f2328", blue: "#1c7ed6" },
@@ -51,7 +51,7 @@ try {
         id,
         d,
         strokeStyle: id === "two" ? blue : ink,
-        // `to: "in"`: who asked for less motion sees the name, not the shapes
+        // `to: "in"`: who asked for less motion sees the written name, not the print letters
         motion: {
           type: "morph",
           to: "in",
