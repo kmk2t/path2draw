@@ -347,7 +347,7 @@ describe("the size of a selected text on its bar", () => {
   });
 
   it.each([
-    ["one line on a phone", [390, 780], 1],
+    ["one line on a wide phone", [430, 780], 1],
     ["two lines on a narrow phone", NARROW_PHONE, 2],
   ] as const)("leaves the bar in %s, with 44px buttons", async (_, phone, lines) => {
     for (const lang of ["en", "ja"] as const) {

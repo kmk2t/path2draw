@@ -121,18 +121,18 @@ describe("Motion beside the selected shape", () => {
     }
   });
 
-  it("is there for two shapes, which can be a morph, and a group, but not for other shapes", async () => {
+  it("works for two shapes, which can be a morph, and a group, and is off for other shapes", async () => {
     const { drawing, button, part, select } = await setup("wide");
     await select("box", "line");
-    expect(button()?.checkVisibility()).toBe(true);
+    expect(button()?.disabled).toBe(false);
     await select("box", "photo");
     expect(part(".p2d-selection").checkVisibility()).toBe(true);
-    expect(button()?.checkVisibility()).toBe(false);
+    expect([button()?.checkVisibility(), button()?.disabled]).toEqual([true, true]);
     drawing.group(["box", "line"]);
     await select("box", "line");
-    expect(button()?.checkVisibility()).toBe(true);
+    expect(button()?.disabled).toBe(false);
     await select("box", "line", "photo");
-    expect(button()?.checkVisibility()).toBe(false);
+    expect([button()?.checkVisibility(), button()?.disabled]).toEqual([true, true]);
   });
 
   for (const options of [

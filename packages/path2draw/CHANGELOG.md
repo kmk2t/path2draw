@@ -10,6 +10,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 - `path2draw/ui`, with `animate`: where the settings of a shape have tabs, as on a phone, **Filter** is a tab of its own beside **Motion**, and no longer a part under it.
 
+### Changed: the same buttons and settings for one shape and for several
+
+- `path2draw/ui`: the bar beside the selected shapes and the details have the same buttons, tabs and parts however many shapes are selected. What does not work for that many is there, but disabled: **Align** and **Group** for one shape, **Points**, **Position & size** and **Shape data (SVG path)** for several. Before, they came and went with the selection. What is there still depends on the kind of shape: an image has no **Points**.
+- The bar has more buttons for one shape than before, so on a phone it can take two rows.
+- **Dashes and corners**, the size and the font of a text, and the colors of an image (grayscale, sepia, brightness, contrast) can now be changed for several shapes at once, as one undo step.
+
 ## [0.0.39] - 2027-01-01
 
 ### Added: a shape turns into another

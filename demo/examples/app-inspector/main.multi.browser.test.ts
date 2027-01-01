@@ -3,6 +3,13 @@ import { describe, expect, it } from "vitest";
 import { fire, setup as setupInspector, typeInto } from "../../testing/app-inspector-fields.ts";
 import { shapeOf } from "../../testing/shapes.ts";
 
+const WORDS = {
+  id: "words",
+  d: "M0 0H60V24H0Z",
+  text: { value: "abc", size: 20, family: "sans-serif" },
+  style: { fillStyle: "#333" },
+} as const;
+
 function setup(options: DrawingAppOptions = {}) {
   const parts = setupInspector(options);
   const { drawing, line, rect, part } = parts;
@@ -34,7 +41,7 @@ describe("the details of several selected shapes", () => {
     expect(legend()).toBe("2 個の図形を選択中");
   });
 
-  it("shows the line color, the fill, the width and the opacity, and hides the other parts", () => {
+  it("has the parts that one shape has, and what works for one alone is off", () => {
     const {
       drawing,
       both,
@@ -46,6 +53,9 @@ describe("the details of several selected shapes", () => {
       geometry,
       details,
       visible,
+      rect,
+      inspector,
+      textarea,
     } = setup();
     drawing.select(both);
     expect([target("stroke"), target("fill"), width(), opacity()].map(visible)).toEqual([
@@ -55,10 +65,61 @@ describe("the details of several selected shapes", () => {
       true,
     ]);
     expect(visible(none().closest("label") as HTMLElement)).toBe(true);
-    expect([styleDetails(), geometry(), details()].map(visible)).toEqual([false, false, false]);
-    expect(styleDetails().hidden).toBe(true);
-    expect(geometry().hidden).toBe(true);
-    expect(details().hidden).toBe(true);
+    expect([styleDetails(), geometry(), details()].map(visible)).toEqual([true, true, true]);
+    const fields = () =>
+      [...inspector().querySelectorAll<HTMLInputElement>("input, select, textarea, button")].filter(
+        (field) => !field.closest("[hidden], .p2d-points"),
+      );
+    const names = () => fields().map((field) => field.id || field.ariaLabel || field.type);
+    const ofTwo = names();
+    const offIn = (part: HTMLElement) =>
+      [...part.querySelectorAll<HTMLInputElement>("input, textarea")].map((f) => f.disabled);
+    expect(offIn(geometry())).toEqual([true, true, true, true, true, true]);
+    expect(offIn(details())).toEqual([true]);
+    expect(textarea().value).toBe("");
+    drawing.select([rect]);
+    expect(names()).toEqual(ofTwo);
+    expect(offIn(geometry())).toEqual([false, false, false, false, false, false]);
+    expect(textarea().disabled).toBe(false);
+  });
+
+  it("sets the dashes, the ends and the corners of every line with one Undo each", () => {
+    const { drawing, both, line, rect, dash, dashText, radio, checkedOf } = setup();
+    drawing.update([{ id: line, style: { strokeStyle: "#e03131", lineDash: [8, 4] } }]);
+    drawing.update([WORDS]);
+    drawing.select([...both, "words"]);
+    expect([dash().value, dashText().value, dashText().placeholder]).toEqual(["", "", "Mixed"]);
+    expect(checkedOf("lineCap")).toBe("butt");
+    fire(dash(), "dotted", "change");
+    const styles = () => [line, rect].map((id) => shapeOf(drawing, id)?.style);
+    expect(styles().map((style) => style?.lineDash)).toEqual([
+      [2, 4],
+      [2, 4],
+    ]);
+    expect(dash().value).toBe("dotted");
+    expect(shapeOf(drawing, "words")?.style.lineDash).toBeUndefined();
+    radio("lineCap", "round").click();
+    expect(styles().map((style) => style?.lineCap)).toEqual(["round", "round"]);
+    drawing.undo();
+    drawing.undo();
+    expect(styles().map((style) => style?.lineDash)).toEqual([[8, 4], undefined]);
+  });
+
+  it("sets the size and the font of every selected text", () => {
+    const { drawing, rect, inspector } = setup();
+    drawing.update([WORDS, { ...WORDS, id: "big", transform: [2, 0, 0, 2, 0, 100] }]);
+    drawing.select(["words", "big", rect]);
+    const size = inspector().querySelector<HTMLInputElement>('[id$="-text-size"]')!;
+    const font = inspector().querySelector<HTMLSelectElement>('[id$="-font"]')!;
+    expect([size.value, size.placeholder, font.value]).toEqual(["", "Mixed", "sans-serif"]);
+    fire(size, "60", "change");
+    fire(font, "serif", "change");
+    const texts = ["words", "big"].map((id) => shapeOf(drawing, id)?.text);
+    expect(texts).toMatchObject([
+      { size: 60, family: "serif" },
+      { size: 30, family: "serif" },
+    ]);
+    expect(size.value).toBe("60");
   });
 
   it("shows the other parts again when one shape is selected", () => {

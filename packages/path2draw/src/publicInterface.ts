@@ -2535,7 +2535,7 @@ export interface Labels {
   readonly motionDraw: string;
   /** The kind of a motion that turns the shape into another form (`"morph"`). It is there only for a shape that has one. */
   readonly motionMorph: string;
-  /** The name of the button that is there for two selected shapes: it gives the lower one a `"morph"` into the upper one, which leaves the paper. */
+  /** The name of the button that works for two selected shapes: it gives the lower one a `"morph"` into the upper one, which leaves the paper. */
   readonly makeMorph: string;
   /** The name of the button that takes a `"morph"` away and puts its other form on the paper as a shape. */
   readonly splitMorph: string;
@@ -2820,17 +2820,19 @@ export interface ExportedFile {
  * {@link ToolName}). What the toolbar (color, fill, width) and the keys do to the selected shape,
  * they do to every selected shape, as one step of Undo. While something is selected with `select`,
  * `move` or `edit`, a bar beside it (above it, or where there is room)
- * has buttons for it. Color, which is there unless only images are selected, opens the panel of the
+ * has buttons for it. They are the same for one shape and for several: one that does not work for
+ * as many as are selected is there, but disabled. Color, which is there unless only images are selected, opens the panel of the
  * colors and the widths next to the bar, at the fill of a shape that has one and at the line of
  * one that has none; the panel ends with a button that goes on to the details of the shape (with
  * `paintPopover: false` or `colors: false` there is no Color in the bar). With `select` and one
  * shape selected, Points shows the points of the shape, as a second press on it does, and stays
  * pressed until another press or Escape goes back to the whole shape; for a text, Edit text opens
- * the field where its words are typed. Neither is there for an image, a group or several shapes.
+ * the field where its words are typed. Neither is there for an image,
+ * and both are disabled for a group or several shapes.
  * Effects, for any selection, opens the list of shapes and the details under it, unfolds their part
  * **Effects** and puts the focus on its first control; closing them brings the focus back to the
  * button. It is not there with `layers: false` or `inspector: false`. With `animate`, Motion, for
- * one selected shape, text, image or group, does the same with the part **Motion**. In an app that is
+ * one selected shape, text, image or group, or two shapes that can be a morph, does the same with the part **Motion**. In an app that is
  * narrow, or low and wide, they open a sheet with only those settings, and tabs for the others (see
  * the layout below); the bar is out of sight while that sheet is open.
  * Select more, which `edit` does not have, stays pressed: while it is on, a
@@ -3155,12 +3157,12 @@ export interface DrawingAppOptions {
    * @remarks
    * Nothing selected: the details are not shown. Each change is one step of Undo.
    *
-   * Several shapes selected: a title says how many, and the details are the line color, the fill
-   * color, the width, the opacity and the effects. A number the shapes do not share shows as
+   * Several shapes selected: a title says how many, and the details have the same parts as for one.
+   * A number the shapes do not share shows as
    * **Mixed**, and no color or width is marked while they do not share it. A change is written to
-   * every selected shape it applies to, as one step of Undo. The other parts (Dashes and corners,
-   * Position & size, Shape data (SVG path)) show while one shape is selected, and Motion (with
-   * `animate`) while one shape or one whole group is.
+   * every selected shape it applies to, as one step of Undo. What works for one shape alone
+   * (Position & size, Shape data (SVG path)) is empty and disabled, and so are the kinds of Motion
+   * and Filter (with `animate`) unless one shape or one whole group is selected.
    *
    * - **Style** starts with the colors, then the width, the opacity and the dashes. The colors are a
    *   **Line / Fill** switch over round swatches: **None**, the `colors` of the app, and a picker for
@@ -3341,8 +3343,8 @@ export interface DrawingAppOptions {
    * nothing has a motion. Nothing plays until somebody presses it, or your code calls
    * `animate(app.drawing).play()`, which the button follows.
    *
-   * **Motion** is a closed part under **Effects** while one shape or one whole group is
-   * selected, which Motion beside it opens. **Kind** is None,
+   * **Motion** is a closed part under **Effects**, which Motion beside the selected shape opens. It
+   * can be set while one shape or one whole group is selected. **Kind** is None,
    * Move, Rotate, Scale, Fade, Blink or Draw, and the fields under it are those of the kind: **X** and
    * **Y** in drawing units, **Turns**, **Scale**, or **In** and **Out**, and **Order** for a group that is drawn. **Duration** and
    * **Delay** are in seconds, and **Repeat** is Once, Loop or Back & forth. Another kind starts

@@ -229,7 +229,7 @@ describe("Play", () => {
 });
 
 describe("Motion", () => {
-  it("is a closed part under Effects, for one selected shape or a morph of two", () => {
+  it("is a closed part under Effects, with the same fields for one shape and for several", () => {
     const { drawing, rect, line, motion, kind, button, part } = setup();
     drawing.select([rect]);
     expect(motion().open).toBe(false);
@@ -238,11 +238,17 @@ describe("Motion", () => {
     motion().open = true;
     expect(kind().checkVisibility()).toBe(true);
     drawing.select([rect, line]);
-    expect(kind().checkVisibility()).toBe(false);
-    expect(button("Morph the lower shape into the upper one").checkVisibility()).toBe(true);
+    const morph = button("Morph the lower shape into the upper one");
+    expect([kind(), morph].map((field) => field.checkVisibility())).toEqual([true, true]);
+    expect([kind().disabled, morph.disabled]).toEqual([true, false]);
     const third = drawing.update([{ d: "M0 0H9V9Z", style: { fillStyle: "#000" } }]);
     drawing.select([rect, line, ...third]);
-    expect(motion().checkVisibility()).toBe(false);
+    expect([kind(), morph].map((field) => field.checkVisibility())).toEqual([true, true]);
+    expect([kind().disabled, morph.disabled]).toEqual([true, true]);
+    expect(kind().selectedIndex).toBe(-1);
+    drawing.select([rect]);
+    expect([kind().disabled, morph.disabled]).toEqual([false, true]);
+    expect(kind().value).toBe("");
   });
 
   it("has the fields of each kind, and each kind is one undo step", () => {

@@ -154,7 +154,7 @@ describe("the effects of the selected shape", () => {
     expect(Number(field("blur").max)).toBeGreaterThanOrEqual(120.5);
   });
 
-  it("have the colors of a picture only while one image alone is selected", () => {
+  it("have the colors of a picture while an image is selected", () => {
     const { rect, open, field } = setup();
     const keys = ["grayscale", "sepia", "brightness", "contrast"];
     const shown = () => keys.map((key) => field(key).checkVisibility());
@@ -166,7 +166,9 @@ describe("the effects of the selected shape", () => {
       "100%",
       "100%",
     ]);
-    for (const ids of [[rect], ["words"], ["photo", rect]]) {
+    open("photo", rect);
+    expect(shown()).toEqual([true, true, true, true]);
+    for (const ids of [[rect], ["words"]]) {
       open(...ids);
       expect(shown()).toEqual([false, false, false, false]);
     }

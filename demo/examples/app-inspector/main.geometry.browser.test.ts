@@ -58,12 +58,12 @@ describe("position and size", () => {
   it("shows the box of the shape, and the radius only for a rectangle", () => {
     const { drawing, line, rect, values, field, geometry } = opened();
     expect(values()).toEqual(["200", "200", "100", "100"]);
-    expect(field("radius").closest("[hidden]")).toBeNull();
+    expect(field("radius").disabled).toBe(false);
     expect(field("radius").value).toBe("0");
     expect(geometry().querySelector(".p2d-lock")?.getAttribute("aria-pressed")).toBe("true");
     drawing.select([line]);
     expect(values()).toEqual(["10", "10", "90", "90"]);
-    expect(field("radius").closest("[hidden]")).not.toBeNull();
+    expect([field("radius").disabled, field("radius").value]).toEqual([true, ""]);
     drawing.select([rect]);
     expect(values()).toEqual(["200", "200", "100", "100"]);
   });
@@ -261,7 +261,7 @@ describe("position and size", () => {
       strokeStyle: "#000",
     });
     drawing.select([ellipse]);
-    expect(field("radius").closest("[hidden]")).not.toBeNull();
+    expect([field("radius").disabled, field("radius").value]).toEqual([true, ""]);
     expect(box()).toEqual([100, 100, 200, 100]);
     set("width", "400");
     expect(box()).toEqual([100, 100, 400, 200]);
@@ -362,7 +362,7 @@ describe("position and size", () => {
 
     it("rounds the corners of a rectangle", () => {
       const { set, field, letters, info } = turned();
-      expect(field("radius").closest("[hidden]")).toBeNull();
+      expect(field("radius").disabled).toBe(false);
       expect(field("radius").value).toBe("0");
       set("radius", "10");
       expect(letters()).toBe("MLALALALAZ");
@@ -498,12 +498,14 @@ describe("position and size", () => {
       expectTransform(info(), [flip, 0, 0, 1, 300, 150]);
     });
 
-    it("has a name in Japanese, is gone with several shapes, and passes axe-core", async () => {
+    it("has a name in Japanese, is off with several shapes, and passes axe-core", async () => {
       const { drawing, field, geometry, line, rect, container } = opened("ja");
       expect(field("angle").labels?.[0]?.textContent).toBe("角度");
       expect(await axeViolations(container)).toEqual([]);
       drawing.select([line, rect]);
-      expect(geometry().checkVisibility()).toBe(false);
+      expect(geometry().checkVisibility()).toBe(true);
+      expect([field("angle").disabled, field("angle").value]).toEqual([true, ""]);
+      expect(await axeViolations(container)).toEqual([]);
     });
   });
 
@@ -575,13 +577,15 @@ describe("position and size", () => {
     expect(values()).toEqual(["200", "200", "100", "100"]);
   });
 
-  it("is out of the way for a shape without a box, and disabled with the app", () => {
-    const { app, drawing, geometry, set, rect, box } = opened();
+  it("is off for a shape without a box, and disabled with the app", () => {
+    const { app, drawing, geometry, field, set, rect, box } = opened();
     const empty = addShape(drawing, "M10 10", { strokeStyle: "#000" });
     drawing.select([empty]);
-    expect(geometry().hidden).toBe(true);
+    const off = () =>
+      ["x", "y", "width", "height", "angle", "radius"].map((key) => field(key).disabled);
+    expect(off()).toEqual([true, true, true, true, true, true]);
     drawing.select([rect]);
-    expect(geometry().hidden).toBe(false);
+    expect(off()).toEqual([false, false, false, false, false, false]);
     app.disabled = true;
     expect(geometry().closest("fieldset")?.disabled).toBe(true);
     set("x", "5");

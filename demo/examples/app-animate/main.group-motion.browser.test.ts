@@ -216,15 +216,16 @@ describe("the motion of a group in the drawing app", () => {
     expect(shapeOf(drawing, "a")?.motion?.type).toBe("scale");
   });
 
-  it("is not there for a group and a shape beside it", async () => {
+  it("is off for a group and a shape beside it", async () => {
     const { inBar, motion, select } = await setup("wide", {}, [...PAIR, box("c", 400)]);
     await select("a", "b", "c");
     expect(inBar("Group")?.checkVisibility()).toBe(true);
-    expect(inBar("Motion")?.checkVisibility()).toBe(false);
-    expect(motion().hidden).toBe(true);
-    await select("a", "b");
     expect(inBar("Motion")?.checkVisibility()).toBe(true);
-    expect(motion().hidden).toBe(false);
+    expect(inBar("Motion")?.disabled).toBe(true);
+    expect(motion().querySelector("select")?.disabled).toBe(true);
+    await select("a", "b");
+    expect(inBar("Motion")?.disabled).toBe(false);
+    expect(motion().querySelector("select")?.disabled).toBe(false);
   });
 
   it("moves an image that was converted to shapes as one", async () => {

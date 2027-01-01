@@ -56,7 +56,7 @@ describe("a morph in the drawing app", () => {
     await select("box", "triangle");
     await userEvent.click(bar());
     await frames();
-    expect(motion().querySelector("select")?.checkVisibility()).toBe(false);
+    expect(motion().querySelector("select")?.disabled).toBe(true);
     expect(await axeViolations(root)).toEqual([]);
     await userEvent.click(button(MORPH));
     await frames();
@@ -89,14 +89,14 @@ describe("a morph in the drawing app", () => {
     expect(drawing.shapes).toHaveLength(2);
   });
 
-  it("has no button for a text or for three shapes", async () => {
+  it("cannot be made with a text or of three shapes", async () => {
     const { bar, select } = await setup(1000, 600);
     for (const ids of [
       ["box", "words"],
       ["box", "words", "triangle"],
     ]) {
       await select(...ids);
-      expect(bar().checkVisibility()).toBe(false);
+      expect([bar().checkVisibility(), bar().disabled]).toEqual([true, true]);
     }
   });
 });

@@ -277,19 +277,23 @@ describe("the settings sheet", () => {
     }
   });
 
-  it("has only the tabs that several shapes can use", async () => {
+  it("has the same tabs for one shape and for several", async () => {
     const t = await setup("phone");
     await t.openFromTheBar("Effects", "box", "line", "photo");
-    expect(names(t.tabs())).toEqual(["Style", "Effects"]);
+    const all = ["Style", "Effects", "Motion", "Filter", "Position"];
+    expect(names(t.tabs())).toEqual(all);
+    t.drawing.select(["box"]);
+    await frames();
+    expect(names(t.tabs())).toEqual(all);
   });
 
-  it("goes to Style when the selection cannot use the tab, and closes when nothing is selected", async () => {
+  it("keeps the tab when more shapes are selected, and closes when nothing is selected", async () => {
     const t = await setup("phone");
     await t.openFromTheBar("Motion", "box");
     t.drawing.select(["box", "line", "photo"]);
     await frames();
-    expect(document.activeElement).toBe(t.tab("Style"));
-    expect(t.tab("Style").getAttribute("aria-selected")).toBe("true");
+    expect(t.tab("Motion").getAttribute("aria-selected")).toBe("true");
+    expect(t.section("motion").checkVisibility()).toBe(true);
     t.drawing.select([]);
     await frames();
     expect(t.side().checkVisibility()).toBe(false);

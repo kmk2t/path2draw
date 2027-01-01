@@ -277,7 +277,7 @@ describe("the details of a selected text", () => {
     const { inspector, shown, labelled } = inspectorOf(mounted);
     expect(shown(labelled("Opacity"))).toBe(true);
     expect(shown(labelled("Width"))).toBe(true);
-    expect(shown(labelled("Size"))).toBe(false);
+    expect(shown(labelled("Size"))).toBe(true);
     const targets = [...inspector.querySelectorAll(".p2d-target")].filter(shown);
     expect(targets.map((target) => target.textContent)).toEqual(["Line", "Fill"]);
     const none = inspector.querySelector<HTMLInputElement>('input[value=""]');

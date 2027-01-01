@@ -86,7 +86,7 @@ describe("Align in the bar", () => {
   it("shows which of the eight ways can be used", async () => {
     const { drawing, inBar, ways, way, isOpen, select } = await mount();
     await select("a");
-    expect(inBar("Align").hidden).toBe(true);
+    expect([inBar("Align").hidden, inBar("Align").disabled]).toEqual([false, true]);
     await select("a", "b");
     inBar("Align").click();
     await eventually(() => expect(isOpen()).toBe(true));
@@ -105,7 +105,7 @@ describe("Align in the bar", () => {
     await select(pair, "c");
     expect(off()).toEqual(["Space evenly across", "Space evenly down"]);
     await select(pair);
-    expect(inBar("Align").hidden).toBe(true);
+    expect([inBar("Align").hidden, inBar("Align").disabled]).toEqual([false, true]);
     expect(isOpen()).toBe(false);
   });
 
