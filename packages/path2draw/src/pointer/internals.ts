@@ -22,6 +22,7 @@ export { createSurface, type Surface } from "../canvas/surface.ts";
 export { sceneFromData, withPathsOnly } from "../core/data.ts";
 export { zBetween } from "../core/fractional.ts";
 export {
+  filtersOfGroup,
   type Groups,
   given,
   groupsOf,

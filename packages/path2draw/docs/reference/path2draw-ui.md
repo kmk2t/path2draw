@@ -722,6 +722,15 @@ back to the base dictionary chosen by `lang`.
 | `fillEvenodd` | `string` | The fill rule that leaves a hole where the path crosses itself. |
 | `fillNonzero` | `string` | The fill rule that fills everything inside the path. |
 | `fillRule` | `string` | The name of the rule that decides which parts of a crossing path are filled. |
+| `filter` | `string` | The title of the part of the details with the filter of the selected shape or group ([`ShapeFilter`](path2draw.md#shapefilter)). It is there with `animate`. |
+| `filterAmount` | `string` | The name of the field for how strong the filter is (`amount`). |
+| `filterChange` | `string` | The name of the choice of how the strength changes (`to`). |
+| `filterGlitch` | `string` | The choice of a filter that breaks the picture up in bands (`"glitch"`). |
+| `filterMosaic` | `string` | The choice of a filter that puts the picture in squares (`"mosaic"`). |
+| `filterStay` | `string` | The name of the field for how long the shape is as it is, between a filter that gets weaker and then stronger again, in seconds. |
+| `filterSteady` | `string` | The choice of a strength that stays the same (without a `to`). |
+| `filterStronger` | `string` | The choice of a filter that gets stronger (`"out"`). |
+| `filterWeaker` | `string` | The choice of a filter that gets weaker, until the shape is as it is (`"in"`). |
 | `fitAll` | `string` | The name of the button that zooms and scrolls so that everything drawn is in view (the last of the zoom buttons, in an app on an infinite canvas). |
 | `font` | `string` | The name of the menu of the font of the selected text. |
 | `fontMonospace` | `string` | The font of the menu `font`: the monospace fonts of the device. |
@@ -798,6 +807,7 @@ back to the base dictionary chosen by `lang`.
 | `rect` | `string` | The name of the rectangle tool. |
 | `red` | `string` | The name of the default color red. |
 | `redo` | `string` | The name of the redo button. |
+| `removeFilter` | `string` | The name of the button that takes the filter of the selected shape or group away. |
 | `removeMotion` | `string` | The name of the button that takes the motion of the selected shape or group away. |
 | `repeatAlternate` | `string` | The choice of a motion that goes there and back (`"alternate"`). |
 | `repeatLoop` | `string` | The choice of a motion that starts again and again (`"loop"`). |

@@ -2,6 +2,7 @@ import {
   isValidationError,
   type PathStyle,
   type ShapeData,
+  type ShapeFilter,
   type ShapeImage,
   type ShapeMotion,
   type ShapeText,
@@ -11,7 +12,8 @@ import { createColorControl, el, errorLine } from "./color-control.ts";
 import { drawnPathData, reshaped, scaledByTransform, type Upright, uprightOf } from "./drawn.ts";
 import type { Editor } from "./editor.ts";
 import { focusAlsoInSafari } from "./focus.ts";
-import { groupActionOf, motionTargetOf } from "./groups.ts";
+import { filterTargetOf, groupActionOf, motionTargetOf } from "./groups.ts";
+import type { Labels } from "./labels.ts";
 import { morphPairOf, morphSelected, splitMorph } from "./morph.ts";
 import { createPalette } from "./palette.ts";
 import {
@@ -764,6 +766,77 @@ const NEW_MOTIONS: { readonly [T in NewMotionType]: Extract<ShapeMotion, { reado
   draw: { type: "draw", duration: 2 },
 };
 
+const atLeast0 = (value: number) => value >= 0;
+
+/** The fields that a motion and a filter have in common. `id` is what their own ids begin with. */
+function timing(labels: Labels, id: string, nameOfStay: string, change: (values: object) => void) {
+  const number = (key: string, name: string, valid: (value: number) => boolean, min?: string) => ({
+    key,
+    ...numberCell(`${id}-${key}`, name, valid, (value) => change({ [key]: value }), min),
+  });
+  const times = [
+    number("duration", labels.motionDuration, (value) => value > 0, "0"),
+    number("delay", labels.motionDelay, atLeast0, "0"),
+    number("stay", nameOfStay, atLeast0, "0"),
+  ];
+  const repeats = segments<NonNullable<ShapeMotion["repeat"]>>(
+    `${id}-repeat`,
+    labels.motionRepeat,
+    [
+      ["once", labels.repeatOnce],
+      ["loop", labels.repeatLoop],
+      ["alternate", labels.repeatAlternate],
+    ],
+    (repeat) => change({ repeat }),
+  );
+  const easing = el("select");
+  easing.id = `${id}-easing`;
+  for (const [value, name] of [
+    ["linear", labels.easeLinear],
+    ["ease-in", labels.easeIn],
+    ["ease-out", labels.easeOut],
+    ["ease-in-out", labels.easeInOut],
+  ] as const) {
+    easing.append(new Option(name, value));
+  }
+  easing.onchange = () => change({ easing: easing.value });
+  const easingCell = rowOf("p2d-inspector-cell", [
+    labelFor(labels.motionEasing, easing.id),
+    easing,
+  ]);
+  const timesPair = pairOf([...times, { cell: easingCell }]);
+  timesPair.classList.add("p2d-motion-times");
+  return { number, times, repeats, easing, easingCell, timesPair };
+}
+
+const pairOf = (cells: readonly { readonly cell: HTMLElement }[]) =>
+  rowOf(
+    "p2d-inspector-pair",
+    cells.map(({ cell }) => cell),
+  );
+
+/** Each number in its field. A field without one is hidden. */
+function showNumbers(
+  cells: readonly (ReturnType<typeof numberCell> & { readonly key: string })[],
+  values: Readonly<Record<string, unknown>>,
+): void {
+  for (const { key, cell, show } of cells) {
+    const value = values[key];
+    cell.hidden = typeof value !== "number";
+    if (typeof value === "number") show(value);
+  }
+}
+
+function actionButton(name: string, click: () => void): HTMLButtonElement {
+  const b = el("button", "p2d-button", name);
+  b.type = "button";
+  b.onclick = () => {
+    focusAlsoInSafari(b);
+    click();
+  };
+  return b;
+}
+
 function motionSection(env: Env, playback: Playback): Section {
   const { editor, id } = env;
   const { drawing, labels } = editor;
@@ -804,28 +877,19 @@ function motionSection(env: Env, playback: Playback): Section {
     });
   };
 
-  const number = (key: string, name: string, valid: (value: number) => boolean, min?: string) => ({
-    key,
-    ...numberCell(`${id}-motion-${key}`, name, valid, (value) => change({ [key]: value }), min),
-  });
+  const { number, times, repeats, easing, timesPair } = timing(
+    labels,
+    `${id}-motion`,
+    labels.motionStay,
+    change,
+  );
   const any = () => true;
-  const atLeast0 = (value: number) => value >= 0;
   const amounts = [
     number("x", "X", any),
     number("y", "Y", any),
     number("turns", labels.motionTurns, any),
     number("scale", labels.motionTimes, atLeast0, "0"),
   ];
-  const times = [
-    number("duration", labels.motionDuration, (value) => value > 0, "0"),
-    number("delay", labels.motionDelay, atLeast0, "0"),
-    number("stay", labels.motionStay, atLeast0, "0"),
-  ];
-  const pairOf = (cells: readonly { readonly cell: HTMLElement }[]) =>
-    rowOf(
-      "p2d-inspector-pair",
-      cells.map(({ cell }) => cell),
-    );
   const amountsPair = pairOf(amounts);
   const inOrOut = (type: "fade" | "draw", name: string) =>
     segments<"in" | "out" | "in-out">(
@@ -849,53 +913,16 @@ function motionSection(env: Env, playback: Playback): Section {
     ],
     (value) => change({ order: value }),
   );
-  const repeats = segments<NonNullable<ShapeMotion["repeat"]>>(
-    `${id}-motion-repeat`,
-    labels.motionRepeat,
-    [
-      ["once", labels.repeatOnce],
-      ["loop", labels.repeatLoop],
-      ["alternate", labels.repeatAlternate],
-    ],
-    (repeat) => change({ repeat }),
-  );
-
-  const easing = el("select");
-  easing.id = `${id}-motion-easing`;
-  for (const [value, name] of [
-    ["linear", labels.easeLinear],
-    ["ease-in", labels.easeIn],
-    ["ease-out", labels.easeOut],
-    ["ease-in-out", labels.easeInOut],
-  ] as const) {
-    easing.append(new Option(name, value));
-  }
-  easing.onchange = () => change({ easing: easing.value });
-  const timesPair = pairOf([
-    ...times,
-    { cell: rowOf("p2d-inspector-cell", [labelFor(labels.motionEasing, easing.id), easing]) },
-  ]);
-  timesPair.classList.add("p2d-motion-times");
-
-  const button = (name: string, click: () => void) => {
-    const b = el("button", "p2d-button", name);
-    b.type = "button";
-    b.onclick = () => {
-      focusAlsoInSafari(b);
-      click();
-    };
-    return b;
-  };
-  const preview = button(labels.previewMotion, () => {
+  const preview = actionButton(labels.previewMotion, () => {
     const target = motionTargetOf(drawing);
     if (target) playback.preview(target.id);
   });
-  const remove = button(labels.removeMotion, () => {
+  const remove = actionButton(labels.removeMotion, () => {
     write(null);
     kind.focus();
   });
 
-  const split = button(labels.splitMorph, () => {
+  const split = actionButton(labels.splitMorph, () => {
     if (!editor.disabled) splitMorph(drawing);
   });
 
@@ -912,7 +939,7 @@ function motionSection(env: Env, playback: Playback): Section {
   const body = el("div", "p2d-inspector-body");
   const kindRow = row(labelFor(labels.motionKind, kind.id), kind);
   const pair = rowOf("p2d-inspector-actions", [
-    button(labels.makeMorph, () => {
+    actionButton(labels.makeMorph, () => {
       if (!editor.disabled && morphSelected(drawing)) kind.focus();
     }),
   ]);
@@ -936,11 +963,7 @@ function motionSection(env: Env, playback: Playback): Section {
       ...motion,
       stay: "to" in motion && motion.to === "in-out" ? (motion.stay ?? 1) : undefined,
     };
-    for (const { key, cell, show } of [...amounts, ...times]) {
-      const value = values[key];
-      cell.hidden = typeof value !== "number";
-      if (typeof value === "number") show(value);
-    }
+    showNumbers([...amounts, ...times], values);
     amountsPair.hidden = amounts.every(({ cell }) => cell.hidden);
     fade.element.hidden = motion.type !== "fade";
     if (motion.type === "fade") fade.show(motion.to);
@@ -958,6 +981,101 @@ function motionSection(env: Env, playback: Playback): Section {
     fillMany: fill,
     fitsMany: () => !!(motionTargetOf(drawing) ?? morphPairOf(drawing)),
   };
+}
+
+const NEW_FILTERS: Readonly<Record<ShapeFilter["type"], ShapeFilter>> = {
+  glitch: { type: "glitch", amount: 12, duration: 2, repeat: "loop" },
+  mosaic: { type: "mosaic", amount: 32, to: "in", duration: 1.5 },
+};
+
+/** Shows the first filter. Others, which only code can give, stay after it. */
+function filterSection(env: Env, playback: Playback): Section {
+  const { editor, id } = env;
+  const { drawing, labels } = editor;
+
+  const write = (filter: ShapeFilter | undefined) => {
+    const target = filterTargetOf(drawing);
+    if (!target || editor.disabled) return;
+    const others = target.filters.slice(1).filter(({ type }) => type !== filter?.type);
+    drawing.update([{ id: target.id, filter: filter ? [filter, ...others] : others }]);
+  };
+  const change = (values: object) => {
+    const filter = filterTargetOf(drawing)?.filters[0];
+    if (filter) write({ ...filter, ...values });
+  };
+
+  const kind = el("select");
+  kind.id = `${id}-filter`;
+  kind.append(
+    new Option(labels.none, ""),
+    new Option(labels.filterGlitch, "glitch"),
+    new Option(labels.filterMosaic, "mosaic"),
+  );
+  kind.onchange = () => {
+    const type = kind.value as ShapeFilter["type"] | "";
+    if (!type) return write(undefined);
+    write({ ...(filterTargetOf(drawing)?.filters[0] ?? NEW_FILTERS[type]), type });
+  };
+
+  const { number, times, repeats, easing, easingCell, timesPair } = timing(
+    labels,
+    `${id}-filter`,
+    labels.filterStay,
+    change,
+  );
+  const amount = number("amount", labels.filterAmount, atLeast0, "0");
+  const to = el("select");
+  to.id = `${id}-filter-to`;
+  to.append(
+    new Option(labels.filterSteady, ""),
+    new Option(labels.filterWeaker, "in"),
+    new Option(labels.filterStronger, "out"),
+    new Option(labels.fadeInOut, "in-out"),
+  );
+  to.onchange = () => change({ to: to.value || undefined });
+  const toCell = rowOf("p2d-inspector-cell", [labelFor(labels.filterChange, to.id), to]);
+  const preview = actionButton(labels.previewMotion, () => {
+    const target = filterTargetOf(drawing);
+    if (target) playback.preview(target.id);
+  });
+  const remove = actionButton(labels.removeFilter, () => {
+    write(undefined);
+    kind.focus();
+  });
+  const settings = rowOf("p2d-inspector-group", [
+    pairOf([amount, { cell: toCell }]),
+    timesPair,
+    repeats.element,
+    rowOf("p2d-inspector-actions", [preview, remove]),
+  ]);
+
+  const element = details("filter");
+  const body = el("div", "p2d-inspector-body");
+  // The fields have the names of those of a motion
+  body.setAttribute("role", "group");
+  body.setAttribute("aria-label", labels.filter);
+  body.append(row(labelFor(labels.motionKind, kind.id), kind), settings);
+  element.append(el("summary", "", labels.filter), body);
+
+  const fill = () => {
+    const target = filterTargetOf(drawing);
+    const filter = target?.filters[0];
+    kind.value = filter?.type ?? "";
+    settings.hidden = !filter;
+    if (!filter) return;
+    showNumbers([amount, ...times], {
+      amount: 16,
+      delay: 0,
+      ...filter,
+      stay: filter.to === "in-out" ? (filter.stay ?? 1) : undefined,
+    });
+    to.value = filter.to ?? "";
+    easingCell.hidden = !filter.to;
+    easing.value = filter.easing ?? "ease-in-out";
+    repeats.show(filter.repeat ?? "once");
+    preview.disabled = !playback.moves(target.id);
+  };
+  return { element, fill, fillMany: fill, fitsMany: () => !!filterTargetOf(drawing) };
 }
 
 function openShape(env: Env) {
@@ -1429,6 +1547,7 @@ export function makeInspector(
   };
   const effects = effectsSection(env);
   const motion = playback && motionSection(env, playback);
+  const filter = playback && filterSection(env, playback);
   const geometry = geometrySection(env);
   const colors = colorsSection(env);
   const sectionsOf: Record<SettingsTab, readonly Section[]> = {
@@ -1440,7 +1559,7 @@ export function makeInspector(
       styleDetailsSection(env),
     ],
     effects: [effects],
-    motion: motion ? [motion] : [],
+    motion: [motion, filter].filter((section) => !!section),
     position: [geometry, pathSection(env)],
   };
   const sections = SETTINGS_TABS.flatMap((tab) => sectionsOf[tab]);
@@ -1477,13 +1596,13 @@ export function makeInspector(
       let key: string;
       let next: Shape | null = null;
       let heading = name;
-      const motionTarget = playback && motionTargetOf(drawing);
+      const targets = playback && [motionTargetOf(drawing), filterTargetOf(drawing)];
       if (shapes.length > 1) {
         heading =
           groupActionOf(drawing) === "ungroup"
             ? editor.labels.group
             : editor.labels.shapesSelected.replace("{count}", String(shapes.length));
-        key = JSON.stringify([shapes.map((on) => [on.id, on.style]), motionTarget]);
+        key = JSON.stringify([shapes.map((on) => [on.id, on.style]), targets]);
       } else {
         const [now] = shapes;
         if (!now) {
@@ -1506,7 +1625,7 @@ export function makeInspector(
           now.text,
           adjustmentsOf(now.image),
           playback && now.hidden,
-          motionTarget,
+          targets,
         ]);
         next = { data: now, style, d, transform, bounds };
       }

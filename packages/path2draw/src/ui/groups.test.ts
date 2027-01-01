@@ -3,6 +3,7 @@ import type { Drawing, ShapeData } from "../index.ts";
 // colocation-ignore: frozen shapes are read through the internals of the drawing, which a fake has to have
 import { internals } from "../pointer/internals.ts";
 import {
+  filterTargetOf,
   groupActionOf,
   motionTargetOf,
   selectionWithHiddenAndLocked,
@@ -58,6 +59,18 @@ describe("whose motion the details show", () => {
   it("is of none while nothing, or more than one part, is selected", () => {
     expect(targetOf(eyesInFace())).toBeUndefined();
     expect(targetOf(eyesInFace(), "head", "left")).toBeUndefined();
+  });
+
+  it("is, for a filter, the group that has one", () => {
+    const filter = [{ type: "glitch", duration: 1 }] as const;
+    const own = { groupMotions: { in: spin }, groupFilters: { out: filter } };
+    const drawing = fakeDrawing([shape("a", ["out", "in"], own)], ["a"]);
+    expect(filterTargetOf(drawing)).toEqual({ id: "out", filters: filter });
+    expect(motionTargetOf(drawing)).toEqual({ id: "in", motion: spin });
+    expect(filterTargetOf(fakeDrawing(eyesInFace(), ["left"]))).toEqual({
+      id: "left",
+      filters: [],
+    });
   });
 
   it("is that of a group when its other shapes are hidden or locked", () => {

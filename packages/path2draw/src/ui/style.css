@@ -1478,7 +1478,7 @@
     grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
   }
 
-  .p2d-motion-times select {
+  .p2d-inspector-cell select {
     width: 100%;
   }
 

@@ -33,6 +33,7 @@ drawing.update([
     style: { fillStyle: "#1864ab" },
     transform: [1, 0, 0, 1, 60, 60],
     motion: { type: "draw", duration: 1.5, delay: 0.5 },
+    filter: [{ type: "glitch", amount: 10, duration: 2, delay: 2, repeat: "loop" }],
   },
   {
     id: "car",
@@ -56,6 +57,7 @@ drawing.update([
     d: "M400 330C360 295 330 275 330 245C330 205 385 200 400 240C415 200 470 205 470 245C470 275 440 295 400 330Z",
     style: { fillStyle: "#e64980" },
     motion: { type: "scale", scale: 1.3, duration: 0.6, repeat: "alternate" },
+    filter: [{ type: "mosaic", amount: 32, to: "in", duration: 2 }],
   },
 ]);
 

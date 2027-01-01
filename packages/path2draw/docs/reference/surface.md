@@ -229,6 +229,15 @@ path2draw/ui:Labels.fill property readonly: string
 path2draw/ui:Labels.fillEvenodd property readonly: string
 path2draw/ui:Labels.fillNonzero property readonly: string
 path2draw/ui:Labels.fillRule property readonly: string
+path2draw/ui:Labels.filter property readonly: string
+path2draw/ui:Labels.filterAmount property readonly: string
+path2draw/ui:Labels.filterChange property readonly: string
+path2draw/ui:Labels.filterGlitch property readonly: string
+path2draw/ui:Labels.filterMosaic property readonly: string
+path2draw/ui:Labels.filterStay property readonly: string
+path2draw/ui:Labels.filterSteady property readonly: string
+path2draw/ui:Labels.filterStronger property readonly: string
+path2draw/ui:Labels.filterWeaker property readonly: string
 path2draw/ui:Labels.fitAll property readonly: string
 path2draw/ui:Labels.font property readonly: string
 path2draw/ui:Labels.fontMonospace property readonly: string
@@ -305,6 +314,7 @@ path2draw/ui:Labels.recentColors property readonly: string
 path2draw/ui:Labels.rect property readonly: string
 path2draw/ui:Labels.red property readonly: string
 path2draw/ui:Labels.redo property readonly: string
+path2draw/ui:Labels.removeFilter property readonly: string
 path2draw/ui:Labels.removeMotion property readonly: string
 path2draw/ui:Labels.repeatAlternate property readonly: string
 path2draw/ui:Labels.repeatLoop property readonly: string
