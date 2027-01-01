@@ -19,6 +19,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - Every `type` has the same fields. `amount` is how strong it is. With `to: "in"` it gets weaker until the shape is as it is, with `"out"` stronger, and with `"in-out"` weaker and then stronger again; left out, it stays the same. `duration`, `delay`, `repeat`, `easing` and `stay` are those of a `motion`.
 - It plays on the canvas with `animate` and in the SVG of `toAnimatedSVG`, where a person who asked for less motion sees no filter. A glitch breaks the picture up at most three times in a second.
 - With the id of a group, `drawing.update([{ id: group, filter }])` gives one to the group as a single picture. It is in the `groupFilters` of each shape of the group, by the id of the group, and the shapes can have their own `filter` too.
+- `path2draw/ui`, with `animate`: the details of a shape or a group have a part **Filter**, under **Motion**, to choose one, set it, preview it and take it away. `Labels` has `filter`, `filterGlitch`, `filterMosaic`, `filterAmount`, `filterChange`, `filterSteady`, `filterWeaker`, `filterStronger`, `filterStay` and `removeFilter`.
 
 ### Drawings can contain more
 

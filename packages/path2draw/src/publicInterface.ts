@@ -2583,6 +2583,26 @@ export interface Labels {
   readonly previewMotion: string;
   /** The name of the button that takes the motion of the selected shape or group away. */
   readonly removeMotion: string;
+  /** The title of the part of the details with the filter of the selected shape or group ({@link ShapeFilter}). It is there with `animate`. */
+  readonly filter: string;
+  /** The choice of a filter that breaks the picture up in bands (`"glitch"`). */
+  readonly filterGlitch: string;
+  /** The choice of a filter that puts the picture in squares (`"mosaic"`). */
+  readonly filterMosaic: string;
+  /** The name of the field for how strong the filter is (`amount`). */
+  readonly filterAmount: string;
+  /** The name of the choice of how the strength changes (`to`). */
+  readonly filterChange: string;
+  /** The choice of a strength that stays the same (without a `to`). */
+  readonly filterSteady: string;
+  /** The choice of a filter that gets weaker, until the shape is as it is (`"in"`). */
+  readonly filterWeaker: string;
+  /** The choice of a filter that gets stronger (`"out"`). */
+  readonly filterStronger: string;
+  /** The name of the field for how long the shape is as it is, between a filter that gets weaker and then stronger again, in seconds. */
+  readonly filterStay: string;
+  /** The name of the button that takes the filter of the selected shape or group away. */
+  readonly removeFilter: string;
   /** The title of the section with the position and the size of the selected shape. */
   readonly positionAndSize: string;
   /** The name of the button that keeps the width and the height in proportion. */

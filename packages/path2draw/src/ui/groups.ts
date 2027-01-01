@@ -1,5 +1,6 @@
-import type { Drawing, ShapeData, ShapeMotion } from "../index.ts";
+import type { Drawing, ShapeData, ShapeFilter, ShapeMotion } from "../index.ts";
 import {
+  filtersOfGroup,
   frozenShapes,
   given,
   groupsOf,
@@ -25,9 +26,12 @@ export function groupActionOf(drawing: Drawing): "group" | "ungroup" | undefined
   return (parts[0]?.length ?? 0) > 1 ? "ungroup" : undefined;
 }
 
-export function motionTargetOf(
+/** The selected shape or group, and what it has of this: of groups with the same shapes, the one that has some */
+function targetOf<T>(
   drawing: Drawing,
-): { readonly id: string; readonly motion: ShapeMotion | undefined } | undefined {
+  ofShape: (shape: ShapeData) => T | undefined,
+  ofGroup: (members: readonly ShapeData[], id: string) => T | undefined,
+): { readonly id: string; readonly has: T | undefined } | undefined {
   const selected = committedSelection(drawing);
   const [first] = selected;
   const groups = groupsOf(drawing.shapes);
@@ -39,12 +43,26 @@ export function motionTargetOf(
       selectable.length === selected.length &&
       selected.every((shape) => selectable.includes(shape));
     const id = idOf(path);
-    return isSelected ? [{ id, motion: motionOfGroup(members, id) }] : [];
+    return isSelected ? [{ id, has: ofGroup(members, id) }] : [];
   });
   return (
-    wholeGroups.find(({ motion }) => motion) ??
-    (selected.length === 1 ? { id: first.id, motion: first.motion } : wholeGroups[0])
+    wholeGroups.find(({ has }) => has) ??
+    (selected.length === 1 ? { id: first.id, has: ofShape(first) } : wholeGroups[0])
   );
+}
+
+export function motionTargetOf(
+  drawing: Drawing,
+): { readonly id: string; readonly motion: ShapeMotion | undefined } | undefined {
+  const target = targetOf(drawing, ({ motion }) => motion, motionOfGroup);
+  return target && { id: target.id, motion: target.has };
+}
+
+export function filterTargetOf(
+  drawing: Drawing,
+): { readonly id: string; readonly filters: readonly ShapeFilter[] } | undefined {
+  const target = targetOf(drawing, ({ filter }) => filter, filtersOfGroup);
+  return target && { id: target.id, filters: target.has ?? [] };
 }
 
 export function selectOuterGroup(drawing: Drawing): boolean {

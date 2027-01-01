@@ -120,7 +120,7 @@ describe("the settings sheet", () => {
       expect(document.activeElement).toBe(kind);
       expect(t.section("motion").checkVisibility()).toBe(true);
       expect(t.seen(".p2d-layer-row")).toEqual([]);
-      expect(t.seen(".p2d-inspector summary")).toEqual([]);
+      expect(names(t.seen(".p2d-inspector summary"))).toEqual(["Filter"]);
       for (const other of ["style", "effects", "geometry", "path"]) {
         expect(t.section(other).checkVisibility()).toBe(false);
       }
@@ -250,7 +250,7 @@ describe("the settings sheet", () => {
     const t = await setup("phone", { lang: "ja" });
     t.drawing.update([{ id: "box", motion: { type: "move", x: 80, y: 0, duration: 1.5 } }]);
     await t.openFromTheBar("動き", "box");
-    const actions = [...t.section("motion").querySelectorAll(".p2d-inspector-actions button")];
+    const actions = t.seen('[data-section="motion"] .p2d-inspector-actions button');
     expect(names(actions)).toEqual(["試しに再生", "動きを外す"]);
     expect(actions.every(isInSight)).toBe(true);
     expect(getComputedStyle(t.part(".p2d-app-scrim")!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
@@ -279,14 +279,14 @@ describe("the settings sheet", () => {
 
   it("has only the tabs that several shapes can use", async () => {
     const t = await setup("phone");
-    await t.openFromTheBar("Effects", "box", "line");
+    await t.openFromTheBar("Effects", "box", "line", "photo");
     expect(names(t.tabs())).toEqual(["Style", "Effects"]);
   });
 
   it("goes to Style when the selection cannot use the tab, and closes when nothing is selected", async () => {
     const t = await setup("phone");
     await t.openFromTheBar("Motion", "box");
-    t.drawing.select(["box", "line"]);
+    t.drawing.select(["box", "line", "photo"]);
     await frames();
     expect(document.activeElement).toBe(t.tab("Style"));
     expect(t.tab("Style").getAttribute("aria-selected")).toBe("true");
