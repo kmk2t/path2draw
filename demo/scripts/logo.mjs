@@ -18,7 +18,7 @@ const LOGOS = {
   "logo-dark.svg": { ink: "#e6edf3", blue: "#4dabf7" },
 };
 
-async function logoSVG({ lines, lineWidth, modules }) {
+async function logoSVG({ lines, glitch, lineWidth, modules }) {
   const { draw } = await import(modules.draw);
   const { toAnimatedSVG } = await import(modules.animate);
   const canvas = document.createElement("canvas");
@@ -26,15 +26,16 @@ async function logoSVG({ lines, lineWidth, modules }) {
   // Without a background the logo lies on the page. An infinite canvas is as large as its shapes
   const drawing = draw(canvas);
   drawing.update(
-    lines.map(({ id, d, strokeStyle, motion, filter }) => ({
+    lines.map(({ id, d, strokeStyle, motion }) => ({
       id,
       d,
       style: { strokeStyle, lineWidth, lineCap: "round", lineJoin: "round" },
       motion,
-      filter,
       groups: ["logo"],
     })),
   );
+  // On the group, so that the name breaks up as one picture
+  drawing.update([{ id: "logo", filter: [glitch] }]);
   return toAnimatedSVG(drawing);
 }
 
@@ -58,8 +59,8 @@ try {
           duration: NAME_SECONDS,
           delay: Number((WAIT + step * NAME_STEP).toFixed(2)),
         },
-        filter: [{ ...NAME_GLITCH, delay: Number((WAIT + NAME_GLITCH.delay).toFixed(2)) }],
       })),
+      glitch: { ...NAME_GLITCH, delay: Number((WAIT + NAME_GLITCH.delay).toFixed(2)) },
       lineWidth: LINE_WIDTH,
       modules: { draw: "/@id/path2draw", animate: "/@id/path2draw/animate" },
     });

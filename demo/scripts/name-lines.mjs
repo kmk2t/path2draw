@@ -71,8 +71,8 @@ export const NAME_STEP = 0.09;
 export const NAME_SECONDS = 0.85;
 
 /**
- * The glitch of every line, with the same times, so that the whole name breaks up at once: first the
- * shapes, just before the first letter starts to change, and then in the middle of the change. `delay`
- * counts from when the first letter starts, and `amount` is in the units of NAME_LINES.
+ * The glitch of the name, for the group of its lines: first the shapes break up, just before the first
+ * letter starts to change, and then the name in the middle of the change. `delay` counts from when the
+ * first letter starts, and `amount` is in the units of NAME_LINES.
  */
 export const NAME_GLITCH = { type: "glitch", amount: 18, delay: -0.35, duration: 1.7 };
