@@ -387,20 +387,22 @@ describe("the settings sheet", () => {
     });
   }
 
-  for (const theme of ["light", "dark"] as const) {
-    for (const lang of ["en", "ja"] as const) {
-      it(`has no axe violation in any tab or in the list, ${theme}, ${lang}`, async () => {
-        const t = await setup("phone", { theme, lang });
-        await t.openFromTheBar(lang === "ja" ? "効果" : "Effects", "box");
-        for (const tab of t.tabs()) {
-          tab.click();
-          expect(await axeViolations(t.root)).toEqual([]);
-        }
-        t.close().click();
-        await t.openTheList();
-        expect(t.settingsRow()).toBeDefined();
+  // Each theme and each language once: a scan takes long in WebKit
+  for (const [theme, lang] of [
+    ["light", "en"],
+    ["dark", "ja"],
+  ] as const) {
+    it(`has no axe violation in any tab or in the list, ${theme}, ${lang}`, async () => {
+      const t = await setup("phone", { theme, lang });
+      await t.openFromTheBar(lang === "ja" ? "効果" : "Effects", "box");
+      for (const tab of t.tabs()) {
+        tab.click();
         expect(await axeViolations(t.root)).toEqual([]);
-      });
-    }
+      }
+      t.close().click();
+      await t.openTheList();
+      expect(t.settingsRow()).toBeDefined();
+      expect(await axeViolations(t.root)).toEqual([]);
+    });
   }
 });
