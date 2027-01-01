@@ -188,7 +188,8 @@ const scenes: Record<string, Moving> = {
     },
   },
   "a fill that comes from a line": {
-    style: { fillStyle: "hsl(200 80% 40%)", ...SHADOW },
+    // WebKit cuts a sharp miter of a canvas off, of a shape without a motion too
+    style: { fillStyle: "hsl(200 80% 40%)", lineJoin: "round", ...SHADOW },
     motion: {
       type: "morph",
       to: "in",
