@@ -429,4 +429,3 @@ describe("draw with width and height", () => {
     expect(b.drawing.shapes).toHaveLength(0);
   });
 });
-// 時間を測るための一時的な行

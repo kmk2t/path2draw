@@ -289,4 +289,3 @@ describe("the groups in the list of shapes", () => {
     expect(await axeViolations(layers)).toEqual([]);
   });
 });
-// 時間を測るための一時的な行

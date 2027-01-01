@@ -312,4 +312,3 @@ describe("editTool: shapes that get and lose no points", () => {
     sameD(b, "M100 100l200 0M100 200l240 20l-40 80");
   });
 });
-// 時間を測るための一時的な行

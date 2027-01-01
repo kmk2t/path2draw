@@ -409,4 +409,3 @@ describe("editTool and two fingers", () => {
     drawing.destroy();
   });
 });
-// 時間を測るための一時的な行

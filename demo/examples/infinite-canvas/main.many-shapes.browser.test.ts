@@ -165,4 +165,3 @@ describe("a drawing with many shapes looks as if every shape were painted on eac
     }
   });
 });
-// 時間を測るための一時的な行

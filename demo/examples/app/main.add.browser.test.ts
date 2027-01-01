@@ -204,4 +204,3 @@ it.each(["light", "dark"] as const)("axe-core finds no violation in Add, %s", as
   expect(root.querySelector('.p2d-selection [aria-pressed="true"]')).not.toBeNull();
   expect(await axeViolations(root)).toEqual([]);
 });
-// 時間を測るための一時的な行

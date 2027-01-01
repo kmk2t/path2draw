@@ -335,4 +335,3 @@ describe("after destroy", () => {
     expect(pasted.defaultPrevented).toBe(false);
   });
 });
-// 時間を測るための一時的な行

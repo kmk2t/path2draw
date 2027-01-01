@@ -429,4 +429,3 @@ describe("editTool: a shape that is moved or rotated", () => {
     expect(IDENTITY).not.toEqual(b.matrix());
   });
 });
-// 時間を測るための一時的な行

@@ -709,4 +709,3 @@ describe("the end of a drawing that plays", () => {
     expect(rasterOf(canvas).data).toEqual(rest);
   });
 });
-// 時間を測るための一時的な行

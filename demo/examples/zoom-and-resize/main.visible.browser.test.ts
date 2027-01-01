@@ -121,4 +121,3 @@ describe("a redraw draws only the shapes in view", () => {
     expect(seen.some((value, i) => i % 4 === 0 && value < 255)).toBe(true);
   });
 });
-// 時間を測るための一時的な行

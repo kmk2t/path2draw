@@ -138,4 +138,3 @@ describe("Effects beside the selected shapes", () => {
     });
   }
 });
-// 時間を測るための一時的な行

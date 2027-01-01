@@ -170,4 +170,3 @@ describe("the keys while several shapes are selected", () => {
     });
   });
 });
-// 時間を測るための一時的な行

@@ -24,4 +24,3 @@ describe("the page zoom-and-resize", () => {
     expect(isDark(canvas, 144 + 400 / 1.5625, 108 + 400 / 1.5625)).toBe(true);
   });
 });
-// 時間を測るための一時的な行

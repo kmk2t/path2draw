@@ -224,4 +224,3 @@ describe("mountDrawingApp", () => {
     }
   });
 });
-// 時間を測るための一時的な行

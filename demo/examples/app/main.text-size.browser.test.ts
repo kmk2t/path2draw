@@ -382,4 +382,3 @@ describe("the steps of the size, and axe-core", () => {
     }
   }
 });
-// 時間を測るための一時的な行

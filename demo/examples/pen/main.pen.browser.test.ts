@@ -74,4 +74,3 @@ describe("penTool: a tap", () => {
     expect(inkAt(canvas, 300, 200, 20)).toBeGreaterThan(0);
   });
 });
-// 時間を測るための一時的な行

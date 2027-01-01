@@ -187,4 +187,3 @@ describe("axe-core finds no violation in the zoom bar", () => {
     }
   }
 });
-// 時間を測るための一時的な行

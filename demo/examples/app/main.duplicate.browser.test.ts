@@ -336,4 +336,3 @@ it.each(["light", "dark"] as const)("axe-core finds no violation in the bar, %s"
   expect(barOf(root).shows()).toBe(true);
   expect(await axeViolations(root)).toEqual([]);
 });
-// 時間を測るための一時的な行

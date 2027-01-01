@@ -352,4 +352,3 @@ describe("editTool: the radius handle of a rounded rectangle", () => {
     }
   });
 });
-// 時間を測るための一時的な行

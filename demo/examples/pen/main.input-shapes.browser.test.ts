@@ -544,4 +544,3 @@ describe("saved drawings", () => {
     expect(saved(b.drawing)).toEqual({ ...only, schema: 2 });
   });
 });
-// 時間を測るための一時的な行

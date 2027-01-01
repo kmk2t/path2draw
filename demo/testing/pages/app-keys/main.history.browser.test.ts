@@ -165,4 +165,3 @@ describe("the history buttons of the app", () => {
     }
   });
 });
-// 時間を測るための一時的な行

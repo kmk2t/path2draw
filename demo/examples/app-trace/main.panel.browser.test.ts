@@ -314,4 +314,3 @@ describe("the keyboard and screen readers", () => {
     expect(dialog.open).toBe(true);
   });
 });
-// 時間を測るための一時的な行

@@ -53,4 +53,3 @@ describe("the handle that rotates, in the Select tool of the app", () => {
     expect(t.shape("r").transform).toBeUndefined();
   });
 });
-// 時間を測るための一時的な行

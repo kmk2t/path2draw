@@ -52,4 +52,3 @@ describe("the page infinite-canvas", () => {
     expect([image.width, image.height]).toEqual([(200 + 4 + 32) * 2, (4 + 32) * 2]);
   });
 });
-// 時間を測るための一時的な行

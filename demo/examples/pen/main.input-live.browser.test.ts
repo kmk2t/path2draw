@@ -331,4 +331,3 @@ describe("onChange while a tool is pressed, in a room", () => {
     expect(b.drawing.shapes.map((shape) => shape.id)).toContain("remote");
   });
 });
-// 時間を測るための一時的な行

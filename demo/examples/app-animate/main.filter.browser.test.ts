@@ -116,4 +116,3 @@ describe("the filter of a shape in the drawing app", () => {
     expect(shapeOf(drawing, "a")?.filter).toEqual([GLITCH]);
   });
 });
-// 時間を測るための一時的な行

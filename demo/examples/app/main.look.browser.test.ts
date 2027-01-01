@@ -540,4 +540,3 @@ describe("the color and the width of a selected shape", () => {
     }
   });
 });
-// 時間を測るための一時的な行

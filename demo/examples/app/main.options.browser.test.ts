@@ -459,4 +459,3 @@ describe("customLineWidth of mountDrawingApp", () => {
     ).toBe("Any width");
   });
 });
-// 時間を測るための一時的な行

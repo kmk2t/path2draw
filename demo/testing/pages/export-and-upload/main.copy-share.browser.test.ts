@@ -240,4 +240,3 @@ it.each(["light", "dark"] as const)(
     expect(await axeViolations(part)).toEqual([]);
   },
 );
-// 時間を測るための一時的な行

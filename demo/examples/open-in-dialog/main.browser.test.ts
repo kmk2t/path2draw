@@ -38,4 +38,3 @@ describe("the page open-in-dialog", () => {
     expect(preview.src).toBe(shown);
   });
 });
-// 時間を測るための一時的な行

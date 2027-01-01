@@ -40,4 +40,3 @@ describe("the page export-and-upload", () => {
     }
   });
 });
-// 時間を測るための一時的な行

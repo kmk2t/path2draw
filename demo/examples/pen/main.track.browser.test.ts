@@ -135,4 +135,3 @@ describe("the pointer on a drawing", () => {
     expect(drawing.shapes).toHaveLength(0);
   });
 });
-// 時間を測るための一時的な行

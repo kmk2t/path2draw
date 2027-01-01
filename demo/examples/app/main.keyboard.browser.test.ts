@@ -84,4 +84,3 @@ describe("typing in the app on a phone with its keyboard open", () => {
     expect(endOfText(field).bottom).toBeLessThanOrEqual(KEYBOARD_TOP);
   });
 });
-// 時間を測るための一時的な行

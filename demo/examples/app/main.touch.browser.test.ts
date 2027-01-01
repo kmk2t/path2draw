@@ -241,4 +241,3 @@ describe.runIf(server.browser === "chromium")("fingers of a touch screen on the 
     );
   });
 });
-// 時間を測るための一時的な行

@@ -57,4 +57,3 @@ describe("the page images", () => {
     expect($("#status").textContent).toMatch(/could not be placed/);
   });
 });
-// 時間を測るための一時的な行

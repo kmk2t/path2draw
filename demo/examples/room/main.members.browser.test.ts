@@ -387,4 +387,3 @@ describe("two rooms joined by send and receive", () => {
     expect(isRed(arrow(two.b, 500, 400))).toBe(true);
   });
 });
-// 時間を測るための一時的な行

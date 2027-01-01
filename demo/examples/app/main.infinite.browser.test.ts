@@ -504,4 +504,3 @@ describe('PageUp, PageDown and Home with shortcuts: "window"', () => {
     }
   });
 });
-// 時間を測るための一時的な行

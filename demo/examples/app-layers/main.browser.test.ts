@@ -624,4 +624,3 @@ describe("the page app-layers", () => {
     expect($(".p2d-app").querySelector(".p2d-layers-title")?.textContent).toBe("Layers");
   });
 });
-// 時間を測るための一時的な行

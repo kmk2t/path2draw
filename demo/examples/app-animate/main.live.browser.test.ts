@@ -134,4 +134,3 @@ describe("the drawing while it is edited", () => {
     await isAt(WHERE_IT_IS_SEEN);
   });
 });
-// 時間を測るための一時的な行

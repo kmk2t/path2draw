@@ -316,4 +316,3 @@ describe("the keyboard", () => {
     expect(drawing.shapes).toHaveLength(7);
   });
 });
-// 時間を測るための一時的な行

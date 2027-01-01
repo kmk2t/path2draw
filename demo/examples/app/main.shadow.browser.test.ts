@@ -216,4 +216,3 @@ describe("Shadow DOM focus and keyboard handling", () => {
     }
   });
 });
-// 時間を測るための一時的な行
