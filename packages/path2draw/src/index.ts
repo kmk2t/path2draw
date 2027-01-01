@@ -66,6 +66,7 @@ export type {
   ShapeChanges,
   ShapeData,
   ShapeDraft,
+  ShapeFilter,
   ShapeImage,
   ShapeMotion,
   ShapeProps,

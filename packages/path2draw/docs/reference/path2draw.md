@@ -71,6 +71,7 @@ import { … } from "path2draw";
 | [`ShapeChanges`](#shapechanges) | Shapes by id, to carry changes between copies of a drawing. |
 | [`ShapeData`](#shapedata) | One shape, as plain JSON. |
 | [`ShapeDraft`](#shapedraft) | A shape with no `id`. |
+| [`ShapeFilter`](#shapefilter) | One thing that is done to a shape after it is drawn ([`ShapeData.filter`](#shapedata)), with its shadow and its blur, while the drawing plays. |
 | [`ShapeImage`](#shapeimage) | The picture of an image shape ([`ShapeData.image`](#shapedata)), kept in the shape as a `data:` URL, so that the saved drawing, `toSVG` and `toBlob` need no file or request of their own. |
 | [`ShapeMotion`](#shapemotion) | How a shape ([`ShapeData.motion`](#shapedata)) or a group ([`ShapeData.groupMotions`](#shapedata)) moves. |
 | [`ShapeProps`](#shapeprops) | The properties of a [`ShapeData`](#shapedata) that [`Drawing.update`](#drawingupdate) writes. |
@@ -1891,6 +1892,7 @@ stays the same object until the shape changes, so `===` tells what changed.
 | Member | Type | |
 | --- | --- | --- |
 | `d` | `string` | The SVG path data, before `transform` (a move or a resize is not in its numbers). `new Path2D(d)` draws or hit-tests it on a context of your own, after `transform` |
+| `filter?` | `readonly ShapeFilter[]` | What is done to the drawn shape while `animate` of `path2draw/animate` plays it and in the SVG of `toAnimatedSVG`, the first one first; left out, and never empty, for a shape with no filter. Everywhere else the shape is drawn as it is. See [`ShapeFilter`](#shapefilter) |
 | `groupMotions?` | `Readonly<Record<string, ShapeMotion>>` | How the groups of the shape move, by the id of the group: only groups that are in [`ShapeData.groups`](#shapedata); left out when none of them moves. Never empty. Every shape of the group has the same motion of it, and the group moves as one ([`ShapeMotion`](#shapemotion)). Write it with the id of the group: `drawing.update([{ id: group, motion }])` |
 | `groups?` | `readonly string[]` | The ids of the groups the shape is in, the outermost first; left out for a shape in no group. Never empty. Two shapes are in the same group when their lists start the same way down to it. [`Drawing.group`](#drawinggroup) makes a group, and its id stands for its shapes in the methods that take ids of shapes. A group with one shape left counts as that shape |
 | `hidden?` | `true` | `true` while the shape is hidden: not drawn, exported, hit or selected. Never `false` |
@@ -1917,6 +1919,56 @@ and an item of [`Drawing.update`](#drawingupdate) that adds a new shape with an 
 | Member | Type | |
 | --- | --- | --- |
 | `d` | `string \| ((path: CanvasPath) => void)` | The path data to draw, or a function that draws it (see [`ShapeProps.d`](#shapeprops)) |
+
+### `ShapeFilter`
+
+```ts
+type ShapeFilter = {
+  readonly type: "glitch" | "mosaic";
+  readonly amount?: number;
+  readonly to?: "in" | "out" | "in-out";
+  readonly stay?: number;
+  readonly duration: number;
+  readonly delay?: number;
+  readonly repeat?: "once" | "loop" | "alternate";
+  readonly easing?: "linear" | "ease-in" | "ease-out" | "ease-in-out";
+};
+```
+
+One thing that is done to a shape after it is drawn ([`ShapeData.filter`](#shapedata)), with its shadow
+and its blur, while the drawing plays. At rest, in `toSVG` and in `toBlob` the shape is as it is.
+
+Every `type` takes the same fields, and the times mean what they do in a [`ShapeMotion`](#shapemotion).
+A filter goes with any motion: the motion says where and in which form the shape is drawn, and the
+filter works on that picture. Of several filters, each works on the picture that the one before
+leaves; each `type` can be there once. The bands of a glitch and the squares of a mosaic stay level
+when the shape turns.
+
+A filter shows 12 pictures in a second, and the same ones each time it plays. A glitch breaks the
+picture up in short bursts, never more than three in a second. A person who asked for less motion
+sees the SVG of `toAnimatedSVG` with no filter.
+
+#### Example
+
+```ts
+import { draw } from "path2draw";
+import { animate } from "path2draw/animate";
+
+const drawing = draw(canvas, { width: 800, height: 600 });
+drawing.update([{ id: "logo", d: "M100 100H300V200H100Z", style: { fillStyle: "#e33" } }]);
+
+// Comes out of coarse squares
+drawing.update([
+  { id: "logo", filter: [{ type: "mosaic", amount: 32, to: "in", duration: 1.5 }] },
+]);
+animate(drawing).play();
+
+// Breaks up again and again
+drawing.update([
+  { id: "logo", filter: [{ type: "glitch", amount: 12, duration: 2, repeat: "loop" }] },
+]);
+drawing.update([{ id: "logo", filter: null }]); // takes it away
+```
 
 ### `ShapeImage`
 
@@ -2061,6 +2113,7 @@ write than the one a [`ShapeData`](#shapedata) has.
 | Member | Type | |
 | --- | --- | --- |
 | `d?` | `string \| ((path: CanvasPath) => void)` | New path data, before `transform` (the shape keeps its transform unless the item gives one too). Or a function that draws on the `CanvasPath` it is given (`moveTo`, `arc`, `bezierCurveTo`, …), called once: the shape gets the path data of what it drew. Not a `Path2D` |
+| `filter?` | `readonly ShapeFilter[] \| null` | What is done to the drawn shape while it is played ([`ShapeFilter`](#shapefilter)), in place of all its filters. `null` or `[]` takes them away. Not for a group. [`Drawing.preview`](#drawingpreview) does not use it |
 | `groupMotions?` | `Readonly<Record<string, ShapeMotion>>` | The motions of the groups the shape is in, by the id of the group, in place of those it has: for a shape read elsewhere. To give a group a motion, or to take it away, write `motion` with the id of the group. A shape that leaves a group with `groups` loses the motion of that group, also one given here. [`Drawing.preview`](#drawingpreview) does not use it |
 | `groups?` | `readonly string[]` | The groups the shape is in, the outermost first, in place of those it has; `[]` takes it out of all. At most 32 ids, none twice, each 1 to 64 letters, digits, `_` or `-`. [`Drawing.group`](#drawinggroup) and [`Drawing.ungroup`](#drawingungroup) write it for you. [`Drawing.preview`](#drawingpreview) does not use it |
 | `hidden?` | `boolean` | Hide (`true`) or show (`false`) the shape |

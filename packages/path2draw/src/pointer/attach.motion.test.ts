@@ -358,3 +358,57 @@ describe("the motion of a group when the groups change", () => {
     drawing.destroy();
   });
 });
+
+describe("drawing.update with a filter", () => {
+  const FILTER = [
+    { type: "mosaic", duration: 1 },
+    { type: "glitch", duration: 1 },
+  ] as const;
+  const filterIn = (drawing: ReturnType<typeof withMotion>) => drawing.getByIds(["a"])[0]?.filter;
+  const withFilter = () => {
+    const drawing = withMotion();
+    drawing.update([{ id: "a", filter: FILTER }]);
+    return drawing;
+  };
+
+  it("gives it to the shape, frozen, next to its motion, and keeps it", () => {
+    const drawing = withFilter();
+    drawing.update([{ id: "a", style: { fillStyle: "#00f" } }]);
+    expect(filterIn(drawing)).toEqual(FILTER);
+    expect(motionIn(drawing)).toEqual(SPIN);
+    expect(Object.isFrozen(filterIn(drawing)) && Object.isFrozen(filterIn(drawing)?.[0])).toBe(
+      true,
+    );
+    drawing.destroy();
+  });
+
+  it.each([[null], [[]]])("takes all away with %j, in one undo step", (none) => {
+    const drawing = withFilter();
+    drawing.update([{ id: "a", filter: none }]);
+    expect(drawing.shapes[0]).not.toHaveProperty("filter");
+    drawing.undo();
+    expect(filterIn(drawing)).toEqual(FILTER);
+    drawing.destroy();
+  });
+
+  it("writes nothing when the filters are the same", () => {
+    const drawing = withFilter();
+    const before = drawing.shapes;
+    drawing.update([{ id: "a", filter: FILTER.map((one) => ({ ...one })) }]);
+    expect(drawing.shapes).toBe(before);
+    drawing.destroy();
+  });
+
+  it("refuses what is no array, a wrong filter, and one for a group", () => {
+    const drawing = withFilter();
+    drawing.update([{ id: "b", d: BOX }]);
+    const group = drawing.group(["a", "b"]) as string;
+    const before = drawing.shapes;
+    const update = (id: string, filter: unknown) => () => drawing.update([{ id, filter } as never]);
+    expect(update("a", { type: "glitch" })).toThrow(TypeError);
+    expect(update("a", [{ type: "glitch", duration: 0 }])).toThrow("duration");
+    expect(update(group, FILTER)).toThrow("is a group");
+    expect(drawing.shapes).toBe(before);
+    drawing.destroy();
+  });
+});

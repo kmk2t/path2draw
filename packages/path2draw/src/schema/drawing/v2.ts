@@ -119,6 +119,18 @@ const schema = {
           propertyNames: ref("id"),
           additionalProperties: { ...ref("motion"), not: ref("aMorph") },
         },
+        filter: {
+          description:
+            "What is done to the drawn shape while the drawing plays, in this order. Each type at most once",
+          type: "array",
+          items: ref("filter"),
+          minItems: 1,
+          allOf: ["glitch", "mosaic"].map((type) => ({
+            contains: { type: "object", required: ["type"], properties: { type: { const: type } } },
+            minContains: 0,
+            maxContains: 1,
+          })),
+        },
       },
       additionalProperties: false,
       dependentRequired: { groupMotions: ["groups"] },
@@ -194,6 +206,28 @@ const schema = {
       type: "object",
       required: ["type"],
       properties: { type: { const: "morph" } },
+    },
+    filter: {
+      description: "Every type has the same fields. duration, delay and stay are in seconds",
+      type: "object",
+      required: ["type", "duration"],
+      properties: {
+        type: { enum: ["glitch", "mosaic"] },
+        amount: {
+          description: "How strong it is, in drawing units; 0 leaves the picture as it is",
+          ...ref("zeroOrMore"),
+        },
+        to: {
+          description: "in: towards the picture as it is. Left out, it stays as strong as it is",
+          ...ref("to"),
+        },
+        stay: ref("zeroOrMore"),
+        duration: ref("seconds"),
+        delay: ref("zeroOrMore"),
+        repeat: ref("repeat"),
+        easing: ref("easing"),
+      },
+      additionalProperties: false,
     },
     motion: {
       description: "One of seven kinds. duration, delay and stay are in seconds",

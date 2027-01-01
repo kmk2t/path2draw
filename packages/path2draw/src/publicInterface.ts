@@ -353,7 +353,77 @@ export interface ShapeData {
    * with the id of the group: `drawing.update([{ id: group, motion }])`
    */
   readonly groupMotions?: Readonly<Record<string, ShapeMotion>>;
+  /**
+   * What is done to the drawn shape while `animate` of `path2draw/animate` plays it and in the SVG of
+   * `toAnimatedSVG`, the first one first; left out, and never empty, for a shape with no filter.
+   * Everywhere else the shape is drawn as it is. See {@link ShapeFilter}
+   */
+  readonly filter?: readonly ShapeFilter[];
 }
+/**
+ * One thing that is done to a shape after it is drawn ({@link ShapeData.filter}), with its shadow
+ * and its blur, while the drawing plays. At rest, in `toSVG` and in `toBlob` the shape is as it is.
+ *
+ * @remarks
+ * Every `type` takes the same fields, and the times mean what they do in a {@link ShapeMotion}.
+ * A filter goes with any motion: the motion says where and in which form the shape is drawn, and the
+ * filter works on that picture. Of several filters, each works on the picture that the one before
+ * leaves; each `type` can be there once. The bands of a glitch and the squares of a mosaic stay level
+ * when the shape turns.
+ *
+ * A filter shows 12 pictures in a second, and the same ones each time it plays. A glitch breaks the
+ * picture up in short bursts, never more than three in a second. A person who asked for less motion
+ * sees the SVG of `toAnimatedSVG` with no filter.
+ *
+ * @example
+ * ```ts
+ * import { draw } from "path2draw";
+ * import { animate } from "path2draw/animate";
+ *
+ * const drawing = draw(canvas, { width: 800, height: 600 });
+ * drawing.update([{ id: "logo", d: "M100 100H300V200H100Z", style: { fillStyle: "#e33" } }]);
+ *
+ * // Comes out of coarse squares
+ * drawing.update([
+ *   { id: "logo", filter: [{ type: "mosaic", amount: 32, to: "in", duration: 1.5 }] },
+ * ]);
+ * animate(drawing).play();
+ *
+ * // Breaks up again and again
+ * drawing.update([
+ *   { id: "logo", filter: [{ type: "glitch", amount: 12, duration: 2, repeat: "loop" }] },
+ * ]);
+ * drawing.update([{ id: "logo", filter: null }]); // takes it away
+ * ```
+ */
+export type ShapeFilter = {
+  /**
+   * What it does: `"glitch"` lets the shape slip sideways in bands, with its shadows in two colors, and
+   * `"mosaic"` puts it in squares of one color
+   */
+  readonly type: "glitch" | "mosaic";
+  /**
+   * How strong it is, in drawing units, 0 or more: about how far a glitch slips, and how wide the
+   * squares of a mosaic are. With 0 the shape is as it is. Default 16
+   */
+  readonly amount?: number;
+  /**
+   * `"in"` goes from the whole `amount` to the shape as it is, `"out"` from the shape to the whole
+   * `amount`, `"in-out"` to the shape and back. Left out, the `amount` is the same for all the
+   * `duration`, and the shape is as it is before and after it
+   */
+  readonly to?: "in" | "out" | "in-out";
+  /** With `to: "in-out"`, how long the shape is as it is between the two, in seconds, 0 or more. Default 1 */
+  readonly stay?: number;
+  /** How long it takes once, in seconds; a finite number greater than 0. With `to: "in-out"`, each of the two ways */
+  readonly duration: number;
+  /** How long it waits before it starts, in seconds, 0 or more. Default 0 */
+  readonly delay?: number;
+  /** `"once"` (the default), `"loop"` again and again, or `"alternate"` there and back again and again */
+  readonly repeat?: "once" | "loop" | "alternate";
+  /** How the pace changes with which the `amount` goes `to`. Default `"ease-in-out"` */
+  readonly easing?: "linear" | "ease-in" | "ease-out" | "ease-in-out";
+};
 /**
  * How a shape ({@link ShapeData.motion}) or a group ({@link ShapeData.groupMotions}) moves: one kind
  * of motion, how much, and when.
@@ -641,6 +711,11 @@ export interface ShapeProps {
    * one given here. {@link Drawing.preview} does not use it
    */
   readonly groupMotions?: Readonly<Record<string, ShapeMotion>>;
+  /**
+   * What is done to the drawn shape while it is played ({@link ShapeFilter}), in place of all its
+   * filters. `null` or `[]` takes them away. Not for a group. {@link Drawing.preview} does not use it
+   */
+  readonly filter?: readonly ShapeFilter[] | null;
 }
 /**
  * An item of {@link Drawing.update}: the shape with this `id`, merged into the shape that has it,
@@ -4310,8 +4385,8 @@ export interface DrawingPlayer {
   /**
    * Plays every shape from its start, also when the drawing is playing already. When every motion
    * has ended, it stops by itself and the shapes are back at rest; with a motion that goes on for
-   * ever (`"loop"`, `"alternate"`) it plays until {@link DrawingPlayer.stop}. It does nothing when
-   * nothing has a motion, and when the drawing is destroyed.
+   * ever (`"loop"`, `"alternate"`) it plays until {@link DrawingPlayer.stop}. A filter counts as a
+   * motion. It does nothing when nothing has a motion or a filter, and when the drawing is destroyed.
    *
    * @param options `loop` starts the whole drawing again after {@link DrawingPlayer.duration}
    * seconds, the shapes that go on for ever too. Default `false`
@@ -4324,13 +4399,13 @@ export interface DrawingPlayer {
   readonly playing: boolean;
   /**
    * Seconds until the last motion that ends has ended, its `delay` included: the motions with a
-   * `repeat` of `"once"`, of shapes and of groups. 0 when there is none. Hidden shapes do not count
+   * `repeat` of `"once"`, of shapes and of groups, and the filters. 0 when there is none. Hidden shapes do not count
    */
   readonly duration: number;
 }
 /**
  * Plays the motions of the shapes ({@link ShapeData.motion}) and of the groups
- * ({@link ShapeData.groupMotions}) on the canvas of the drawing.
+ * ({@link ShapeData.groupMotions}), and the filters ({@link ShapeData.filter}), on the canvas of the drawing.
  *
  * @remarks
  * ```ts

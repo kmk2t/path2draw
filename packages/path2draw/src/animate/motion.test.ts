@@ -152,6 +152,27 @@ describe("which shapes move, and for how long", () => {
   });
 });
 
+describe("the seconds of a drawing with filters", () => {
+  const of = (motion: Motion, filter: object, rest: object = {}) =>
+    lengthOf({ shapes: { a: box(motion, { filter: [filter], ...rest } as Partial<Shape>) } });
+  const mosaic = { type: "mosaic", duration: 2, delay: 0.5 } as const;
+
+  it("count a filter as a motion with the same times", () => {
+    expect(of(undefined, mosaic)).toEqual({ seconds: 2.5, endless: false });
+    expect(of(undefined, { ...mosaic, to: "in-out" })).toEqual({ seconds: 5.5, endless: false });
+    expect(of({ type: "blink", duration: 4 }, { ...mosaic, repeat: "loop" })).toEqual({
+      seconds: 4,
+      endless: true,
+    });
+  });
+
+  it("are 0 when nothing of the shape is drawn", () => {
+    for (const rest of [{ hidden: true }, { style: {} }]) {
+      expect(of(undefined, mosaic, rest)).toEqual({ seconds: 0, endless: false });
+    }
+  });
+});
+
 describe("how far a morph is from the form of its shape", () => {
   const at = (motion: object, ...times: number[]) =>
     times.map((seconds) =>

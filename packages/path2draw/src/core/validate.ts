@@ -2,7 +2,7 @@ import { isValidZ } from "./fractional.ts";
 import { isImageSrc } from "./image.ts";
 import type { Issue, Result } from "./result.ts";
 import { isTextFamily, TEXT_FAMILIES } from "./text.ts";
-import type { Patch, Scene, SceneData, Shape, Style } from "./types.ts";
+import type { Patch, Scene, SceneData, Shape, ShapeFilter, Style } from "./types.ts";
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 /** Names that are dangerous to use as object keys. They are not allowed as IDs. */
@@ -109,7 +109,11 @@ const AT_LEAST_0 = "a finite number of at least 0";
 
 const MAX_GROUPS = 32;
 
+/** Every type has the same fields */
+const FILTER_TYPES: Readonly<Record<ShapeFilter["type"], true>> = { glitch: true, mosaic: true };
+
 export const VALUES = {
+  filter: Object.keys(FILTER_TYPES),
   fillRule: ["nonzero", "evenodd"],
   lineCap: ["butt", "round", "square"],
   lineJoin: ["bevel", "round", "miter"],
@@ -141,7 +145,7 @@ const DRAWING_V1 = ["schema", "width", "height", "background", "shapes"];
 
 export const KEYS = {
   drawing: [...DRAWING_V1, "infinite"],
-  shape: [...SHAPE_V1, "d", "text", "image", "groups", "motion", "groupMotions"],
+  shape: [...SHAPE_V1, "d", "text", "image", "groups", "motion", "groupMotions", "filter"],
   style: [
     "fillStyle",
     "fillRule",
@@ -161,6 +165,7 @@ export const KEYS = {
   ],
   text: ["value", "size", "family"],
   image: ["src", "width", "height", "grayscale", "sepia", "brightness", "contrast"],
+  filter: ["type", "amount", "to", "stay", "duration", "delay", "repeat", "easing"],
   motion: Object.fromEntries(
     Object.entries(MOTION_AMOUNTS).map(([type, amounts]) => [
       type,
@@ -307,6 +312,42 @@ function checkMotion(v: unknown, path: string, issues: Issue[], notAMorph?: stri
   if (v.easing !== undefined) oneOf("easing", VALUES.easing);
 }
 
+function checkFilters(v: unknown, path: string, issues: Issue[]): void {
+  if (!Array.isArray(v)) {
+    pushIssue(issues, path, "invalid_type", "filter must be an array: [{ type, … }]");
+    return;
+  }
+  if (!v.length) pushIssue(issues, path, "out_of_range", "1 filter or more, or no filter");
+  const seen = new Set<unknown>();
+  v.forEach((one: unknown, i) => {
+    const at = `${path}[${i}]`;
+    if (!isObj(one)) {
+      pushIssue(issues, at, "invalid_type", "a filter must be an object: { type, … }");
+      return;
+    }
+    const oneOf = (key: "type" | "to" | "repeat" | "easing", values: readonly string[]) => {
+      if (values.includes(one[key] as string) || (key !== "type" && one[key] === undefined)) return;
+      pushIssue(issues, join(at, key), "invalid_value", `one of ${values.join(" / ")}`);
+    };
+    rejectUnknown(one, KEYS.filter, at, issues);
+    oneOf("type", VALUES.filter);
+    if (seen.has(one.type)) {
+      pushIssue(issues, join(at, "type"), "invalid_value", "a filter of this type is there twice");
+    }
+    seen.add(one.type);
+    const above0 = "a finite number greater than 0";
+    checkNumVal(one.duration, join(at, "duration"), (n) => n > 0, above0, issues);
+    for (const key of ["amount", "stay", "delay"]) {
+      if (one[key] !== undefined) {
+        checkNumVal(one[key], join(at, key), (n) => n >= 0, AT_LEAST_0, issues);
+      }
+    }
+    oneOf("to", VALUES.to);
+    oneOf("repeat", VALUES.repeat);
+    oneOf("easing", VALUES.easing);
+  });
+}
+
 function checkGroupMotions(v: unknown, groups: unknown, path: string, issues: Issue[]): void {
   if (!isObj(v)) {
     pushIssue(issues, path, "invalid_type", "groupMotions must be an object (group id to motion)");
@@ -357,6 +398,7 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema: number): 
       const notAMorph = notAPath ? "the motion of a text or an image" : undefined;
       checkMotion(v.motion, join(path, "motion"), issues, notAMorph);
     }
+    if (schema > 1 && v.filter !== undefined) checkFilters(v.filter, join(path, "filter"), issues);
     if (schema > 1 && v.groupMotions !== undefined) {
       checkGroupMotions(v.groupMotions, v.groups, join(path, "groupMotions"), issues);
     }

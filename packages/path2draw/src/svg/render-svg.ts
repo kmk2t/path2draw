@@ -75,6 +75,8 @@ export interface SVGMotions {
     | {
         readonly around: readonly Animations[];
         readonly insideTheFilter: readonly Animations[];
+        /** Each `<filter>` with what puts it on, the first one first */
+        readonly filters: readonly { readonly filter: Element; readonly animations: Animations }[];
         readonly box: Bounds;
       }
     | undefined;
@@ -311,7 +313,11 @@ export function renderToSVG(
     const withEffects = effects
       ? [effects, element("g", { filter: linkTo(`p2d-${shape.id}`) }, drawn)]
       : drawn;
-    inside().push(...moving(withEffects, motion?.around));
+    const filtered = (motion?.filters ?? []).reduce<readonly Element[]>(
+      (picture, { filter, animations }) => [filter, animated(animations, picture)],
+      withEffects,
+    );
+    inside().push(...moving(filtered, motion?.around));
   }
   goInto([]);
   const styles = (motions?.css ?? "") + css();

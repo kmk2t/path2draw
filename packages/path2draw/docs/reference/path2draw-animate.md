@@ -7,7 +7,8 @@ exports it as an SVG that moves.
 
 The `motion` of a shape says how it moves (`drawing.update([{ id, motion }])` of `path2draw`):
 it moves, turns, grows, fades, blinks or is drawn as if by a pen, once or again and again. It is part of the shape, so it
-is saved, undone and sent with it. `animate(drawing).play()` plays it, and nothing plays before.
+is saved, undone and sent with it. A `filter` changes the picture of a shape while it plays, as a
+glitch or a mosaic. `animate(drawing).play()` plays it, and nothing plays before.
 
 It is an entry of the same package as `path2draw`, so there is nothing more to install, and a
 page that does not import it carries none of it.
@@ -18,7 +19,7 @@ import { … } from "path2draw/animate";
 
 | Functions | |
 | --- | --- |
-| [`animate`](#animate) | Plays the motions of the shapes ([`ShapeData.motion`](path2draw.md#shapedata)) and of the groups ([`ShapeData.groupMotions`](path2draw.md#shapedata)) on the canvas of the drawing. |
+| [`animate`](#animate) | Plays the motions of the shapes ([`ShapeData.motion`](path2draw.md#shapedata)) and of the groups ([`ShapeData.groupMotions`](path2draw.md#shapedata)), and the filters ([`ShapeData.filter`](path2draw.md#shapedata)), on the canvas of the drawing. |
 | [`toAnimatedSVG`](#toanimatedsvg) | The drawing as an SVG that moves. |
 
 | Types | |
@@ -38,7 +39,7 @@ function animate(drawing: Drawing): DrawingPlayer;
 **Examples:** [animate](https://kmk2t.github.io/path2draw/examples/animate/) ([source](../../../../demo/examples/animate/main.ts)), [app-animate](https://kmk2t.github.io/path2draw/examples/app-animate/) ([source](../../../../demo/examples/app-animate/main.ts))
 
 Plays the motions of the shapes ([`ShapeData.motion`](path2draw.md#shapedata)) and of the groups
-([`ShapeData.groupMotions`](path2draw.md#shapedata)) on the canvas of the drawing.
+([`ShapeData.groupMotions`](path2draw.md#shapedata)), and the filters ([`ShapeData.filter`](path2draw.md#shapedata)), on the canvas of the drawing.
 
 ```ts
 import { draw } from "path2draw";
@@ -141,7 +142,7 @@ readonly duration: number;
 ```
 
 Seconds until the last motion that ends has ended, its `delay` included: the motions with a
-`repeat` of `"once"`, of shapes and of groups. 0 when there is none. Hidden shapes do not count
+`repeat` of `"once"`, of shapes and of groups, and the filters. 0 when there is none. Hidden shapes do not count
 
 #### `DrawingPlayer.play`
 
@@ -153,8 +154,8 @@ play(options?: {
 
 Plays every shape from its start, also when the drawing is playing already. When every motion
 has ended, it stops by itself and the shapes are back at rest; with a motion that goes on for
-ever (`"loop"`, `"alternate"`) it plays until [`DrawingPlayer.stop`](#drawingplayerstop). It does nothing when
-nothing has a motion, and when the drawing is destroyed.
+ever (`"loop"`, `"alternate"`) it plays until [`DrawingPlayer.stop`](#drawingplayerstop). A filter counts as a
+motion. It does nothing when nothing has a motion or a filter, and when the drawing is destroyed.
 
 | Parameter | |
 | --- | --- |

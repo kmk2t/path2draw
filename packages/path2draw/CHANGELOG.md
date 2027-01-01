@@ -13,11 +13,19 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - A text, an image and a group cannot be a morph: that is a `ValidationError`. The shapes in a group can.
 - `path2draw/ui`, with `animate`: for two selected shapes, **Motion** has a button that makes the lower one turn into the upper one, which leaves the paper. **Split into two shapes** takes that back later. Each is one undo step. A text, an image and a group have no such button. `Labels` has `motionMorph`, `makeMorph` and `splitMorph`.
 
+### Added: a glitch and a mosaic
+
+- A shape takes a `filter`, which changes its picture while the drawing plays and goes with any `motion`: `drawing.update([{ id, filter: [{ type: "mosaic", amount: 32, to: "in", duration: 1.5 }] }])`. `"mosaic"` puts the shape in squares of one color, and `"glitch"` lets it slip sideways in bands with shadows in two colors. At rest, in a PNG and in `toSVG` the shape is as it is.
+- Every `type` has the same fields. `amount` is how strong it is. With `to: "in"` it gets weaker until the shape is as it is, with `"out"` stronger, and with `"in-out"` weaker and then stronger again; left out, it stays the same. `duration`, `delay`, `repeat`, `easing` and `stay` are those of a `motion`.
+- It plays on the canvas with `animate` and in the SVG of `toAnimatedSVG`, where a person who asked for less motion sees no filter. A glitch breaks the picture up at most three times in a second.
+- A group cannot have a `filter` yet. The shapes in it can.
+
 ### Drawings can contain more
 
+- A shape can have a `filter`. A version before this one refuses such a drawing with a `ValidationError`, so update the pages and servers that share drawings together.
 - The `type` of a `motion` can be `"morph"`, with a `d` and an optional `to` and `stay`. A version before this one refuses such a drawing with a `ValidationError`, so update the pages and servers that share drawings together.
-- `drawing.toSVG` does not change with it. In the SVG of `toAnimatedSVG`, a shape that is a morph is two `<path>`s, one with an `<animate>` of its `d` and one that is hidden.
-- [Receiving drawings in your own code](docs/receiving-drawings.md) has the new kind and the elements.
+- `drawing.toSVG` does not change with it. In the SVG of `toAnimatedSVG`, a shape that is a morph is two `<path>`s, one with an `<animate>` of its `d` and one that is hidden, and a shape with a `filter` has a `<filter>` and a `<g>` more for each.
+- [Receiving drawings in your own code](docs/receiving-drawings.md) has the new kind, the new field and the elements.
 
 ## [0.0.38] - 2027-01-01
 
