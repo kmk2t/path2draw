@@ -203,7 +203,7 @@ export function checkIds(member: string, ids: unknown): readonly string[] {
 }
 
 /** The path data of `d`: a string, or what a function draws on a `CanvasPath`. */
-function pathOf(d: unknown, member: string): { d: string; box: Bounds | null } {
+function pathOf(d: unknown, member: string, path = "d"): { d: string; box: Bounds | null } {
   let data: string;
   if (typeof d === "string") data = d;
   else {
@@ -223,8 +223,8 @@ function pathOf(d: unknown, member: string): { d: string; box: Bounds | null } {
         ? `at character ${error.index + 1} of ${data.length}`
         : "at the end of the path data";
     throw new ValidationError(
-      [{ path: "d", code: "invalid_path", offset: error.index, message: error.message }],
-      `${member}: d: ${error.message} (${at})`,
+      [{ path, code: "invalid_path", offset: error.index, message: error.message }],
+      `${member}: ${path}: ${error.message} (${at})`,
     );
   }
   return { d: data, box };
@@ -284,6 +284,7 @@ function motionOf(value: unknown, member: string): ShapeMotion {
   if (!isObj(value)) {
     throw new TypeError(`${member}.motion: pass an object, such as { type, duration }, or null`);
   }
+  if (typeof value.d === "string") pathOf(value.d, member, "motion.d");
   return { ...value } as unknown as ShapeMotion;
 }
 
@@ -383,7 +384,8 @@ function shapeToWrite(id: ShapeId, value: unknown): PathShape | undefined {
   return validateShape(shape).ok &&
     shape.type === "path" &&
     shape.id === id &&
-    !parsePathData(shape.d).error
+    !parsePathData(shape.d).error &&
+    !(shape.motion?.type === "morph" && parsePathData(shape.motion.d).error)
     ? shape
     : undefined;
 }

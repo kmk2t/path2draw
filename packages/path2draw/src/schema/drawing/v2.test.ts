@@ -352,6 +352,7 @@ const POOL: readonly unknown[] = [
   "fade",
   "blink",
   "draw",
+  "morph",
   "in",
   "loop",
   "serif",
@@ -369,6 +370,7 @@ const POOL: readonly unknown[] = [
   {},
   { type: "blink", duration: 1 },
   { type: "draw", duration: 1 },
+  { type: "morph", d: "M0 0", duration: 1 },
   { value: "x", size: 1, family: "serif" },
   { src: PICTURE, width: 1, height: 1 },
 ];

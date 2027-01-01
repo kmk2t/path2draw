@@ -18,10 +18,10 @@ function twoSides() {
   createRoom(a, { id: "A", send: (message) => sent.push(message) });
   const roomOfB = createRoom(b, { id: "B", send: () => {} });
   const frame = stubFrames();
-  const deliver = () => {
+  const deliver = (onTheWay = (text: string) => text, isTaken = true) => {
     frame();
     for (const message of sent.splice(0)) {
-      expect(roomOfB.receive(JSON.parse(JSON.stringify(message)))).toBe(true);
+      expect(roomOfB.receive(JSON.parse(onTheWay(JSON.stringify(message))))).toBe(isTaken);
     }
   };
 
@@ -50,4 +50,16 @@ it("the motion of a group comes over to every shape of it, and is taken away on 
   deliver();
   expect(b.shapes).toEqual(a.shapes);
   for (const shape of b.shapes) expect(shape).not.toHaveProperty("groupMotions");
+});
+
+it("a morph comes over, but not one with bad path data", () => {
+  const { a, b, deliver } = twoSides();
+  const morph = { type: "morph", d: "M0 0L9 9", duration: 1 } as const;
+  a.update([{ ...square("s", 0), motion: morph }]);
+  deliver();
+  expect(b.getByIds(["s"])[0]?.motion).toEqual(morph);
+
+  a.update([{ id: "s", motion: { ...morph, d: "M0 0L20 20" } }]);
+  deliver((text) => text.replaceAll("L20 20", "L20"), false);
+  expect(b.getByIds(["s"])[0]?.motion).toEqual(morph);
 });

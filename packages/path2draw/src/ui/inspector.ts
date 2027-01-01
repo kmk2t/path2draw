@@ -751,7 +751,10 @@ function effectsSection(env: Env): Section {
 
 type MotionType = ShapeMotion["type"];
 
-const NEW_MOTIONS: { readonly [T in MotionType]: Extract<ShapeMotion, { readonly type: T }> } = {
+/** A morph needs another form to turn into, so it is not chosen here */
+type NewMotionType = Exclude<MotionType, "morph">;
+
+const NEW_MOTIONS: { readonly [T in NewMotionType]: Extract<ShapeMotion, { readonly type: T }> } = {
   move: { type: "move", x: 100, y: 0, duration: 1 },
   rotate: { type: "rotate", turns: 1, duration: 1 },
   scale: { type: "scale", scale: 1.5, duration: 1 },
@@ -787,11 +790,12 @@ function motionSection(env: Env, playback: Playback): Section {
   ] as const) {
     kind.append(new Option(name, value));
   }
+  const morph = new Option(labels.motionMorph, "morph");
   kind.onchange = () => {
     if (!kind.value) return write(null);
     const { duration, delay, repeat, easing } = motionTargetOf(drawing)?.motion ?? {};
     write({
-      ...NEW_MOTIONS[kind.value as MotionType],
+      ...NEW_MOTIONS[kind.value as NewMotionType],
       ...(duration !== undefined && { duration }),
       ...(delay !== undefined && { delay }),
       ...(repeat !== undefined && { repeat }),
@@ -908,6 +912,8 @@ function motionSection(env: Env, playback: Playback): Section {
   const fill = () => {
     const target = motionTargetOf(drawing);
     const motion = target?.motion;
+    if (motion?.type === "morph") kind.append(morph);
+    else morph.remove();
     kind.value = motion?.type ?? "";
     moving.hidden = !motion;
     if (!motion) return;
@@ -1014,7 +1020,7 @@ function geometrySection(env: Env): Section {
     const next = box
       ? buildBoxPath(box.kind, bounds.x, bounds.y, width, height, box.radius)
       : scalePath(commands, bounds.x, bounds.y, sx, sy);
-    drawing.update([reshaped(data, serializePath(next), upright.turn)]);
+    drawing.update([reshaped(data, serializePath(next), upright)]);
   };
   const round = (value: number) => {
     const found = openUpright();
@@ -1023,7 +1029,7 @@ function geometrySection(env: Env): Section {
     const { x, y, width, height } = box;
     const kind = value > 0 ? "roundRect" : "rect";
     const next = serializePath(buildBoxPath(kind, x, y, width, height, value));
-    drawing.update([reshaped(found.data, next, found.upright.turn)]);
+    drawing.update([reshaped(found.data, next, found.upright)]);
   };
 
   const rotate = (degrees: number) => {

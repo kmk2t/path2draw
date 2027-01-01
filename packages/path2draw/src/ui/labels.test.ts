@@ -136,6 +136,7 @@ const PLAIN_WORDS = [
   ["repeatOnce", "Once", "1 回"],
   ["repeatLoop", "Loop", "ずっと"],
   ["motionDraw", "Draw", "描く"],
+  ["motionMorph", "Morph", "モーフ"],
   ["drawOrder", "Order", "描く順番"],
   ["drawInSequence", "One by one", "順番に"],
   ["drawTogether", "Together", "同時に"],

@@ -6,6 +6,18 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: a shape turns into another
+
+- A `motion` takes the type `"morph"`: the shape turns into the form `d`, which is path data. `drawing.update([{ id, motion: { type: "morph", d: "M50 0L100 100H0Z", duration: 1 } }])` is enough: the two forms can have any number of points, curves, lines and holes. Only the form changes, not the colors. It plays on the canvas with `animate` and in the SVG of `toAnimatedSVG`.
+- A text, an image and a group cannot be a morph: that is a `ValidationError`. The shapes in a group can.
+- `path2draw/ui`: a shape with a morph, which your code gave it, shows **Morph** as the kind of its motion, with its duration, delay, repeat and easing. The app cannot make one yet. `Labels` has `motionMorph`.
+
+### Drawings can contain more
+
+- The `type` of a `motion` can be `"morph"`, with a `d`. A version before this one refuses such a drawing with a `ValidationError`, so update the pages and servers that share drawings together.
+- `drawing.toSVG` does not change with it. In the SVG of `toAnimatedSVG`, a shape that is a morph is two `<path>`s, one with an `<animate>` of its `d` and one that is hidden.
+- [Receiving drawings in your own code](docs/receiving-drawings.md) has the new kind and the elements.
+
 ## [0.0.38] - 2027-01-01
 
 ### Added: a shape can go away as if drawn backwards

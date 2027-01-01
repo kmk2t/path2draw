@@ -69,14 +69,28 @@ const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 /**
  * The item of `drawing.update` that gives a shape new path data in the form the canvas shows it
  * (as {@link drawnPathData} gives it): only `turn` stays of the transform, and the widths of the
- * line take its scale, so the line looks as wide as before.
+ * line take its scale, so the line looks as wide as before. The form of a morph takes what `d` takes.
  */
-export function reshaped(shape: ShapeData, d: string, turn: Matrix = IDENTITY): ShapeUpdate {
-  const { id, transform } = shape;
+export function reshaped(
+  shape: ShapeData,
+  d: string,
+  { turn, rest }: Pick<Upright, "turn" | "rest"> = {
+    turn: IDENTITY,
+    rest: shape.transform ?? IDENTITY,
+  },
+): ShapeUpdate {
+  const { id, transform, motion } = shape;
   if (!transform) return { id, d };
   const [a, b, c, e] = transform;
   const scale = Math.sqrt(Math.abs(a * e - b * c));
-  return { id, d, transform: turn, style: styleAtScale(shape.style, scale) };
+  const end = motion?.type === "morph" && drawnPathData({ ...shape, d: motion.d, transform: rest });
+  return {
+    id,
+    d,
+    transform: turn,
+    style: styleAtScale(shape.style, scale),
+    ...(end && { motion: { ...motion, d: end } }),
+  };
 }
 
 /** A shape before its turn: its transform is `turn` × `rest`, and `d` and `bounds` have only `rest` applied */

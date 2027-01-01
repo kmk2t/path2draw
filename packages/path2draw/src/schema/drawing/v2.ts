@@ -117,12 +117,21 @@ const schema = {
           type: "object",
           minProperties: 1,
           propertyNames: ref("id"),
-          additionalProperties: ref("motion"),
+          additionalProperties: { ...ref("motion"), not: ref("aMorph") },
         },
       },
       additionalProperties: false,
       dependentRequired: { groupMotions: ["groups"] },
-      not: { required: ["text", "image"] },
+      not: {
+        anyOf: [
+          { required: ["text", "image"] },
+          {
+            required: ["motion"],
+            properties: { motion: ref("aMorph") },
+            anyOf: [{ required: ["text"] }, { required: ["image"] }],
+          },
+        ],
+      },
     },
     style: {
       type: "object",
@@ -180,8 +189,14 @@ const schema = {
       description: "Appears, disappears, or appears, stays and disappears",
       enum: ["in", "out", "in-out"],
     },
+    aMorph: {
+      description: "Not for the motion of a text, an image or a group",
+      type: "object",
+      required: ["type"],
+      properties: { type: { const: "morph" } },
+    },
     motion: {
-      description: "One of six kinds. duration, delay and stay are in seconds",
+      description: "One of seven kinds. duration, delay and stay are in seconds",
       oneOf: [
         motionKind("move", { x: { type: "number" }, y: { type: "number" } }),
         motionKind("rotate", { turns: { type: "number" } }),
@@ -193,6 +208,9 @@ const schema = {
           {},
           { to: ref("to"), stay: ref("zeroOrMore"), order: { enum: ["sequence", "together"] } },
         ),
+        motionKind("morph", {
+          d: { description: "The form it turns into, as SVG path data", type: "string" },
+        }),
       ],
     },
   },

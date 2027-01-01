@@ -315,6 +315,12 @@ function patchesThatLeave(chains: Chain[], shape: Shape, shapes: readonly Shape[
   const geometries = chains.flatMap((chain) => geometryOf(chain, shape.type === "stroke") ?? []);
   const [first, ...others] = geometries;
   const { pressures, ...shapeWithoutPressures } = shape as Shape & { pressures?: number[] };
+  // Each piece would turn into the whole of the other form
+  const aMorph = shape.type === "path" && shape.motion?.type === "morph";
+  const { motion: _motion, ...still } = shapeWithoutPressures as typeof shapeWithoutPressures & {
+    motion?: unknown;
+  };
+  const kept = aMorph ? still : shapeWithoutPressures;
   let z = shape.z;
   let nextZAbove: string | null = null;
   for (const s of shapes)
@@ -323,7 +329,13 @@ function patchesThatLeave(chains: Chain[], shape: Shape, shapes: readonly Shape[
     z = zBetween(z, nextZAbove);
     return {
       op: "put",
-      shape: { ...shapeWithoutPressures, ...geometry, style, id: newShapeId(), z } as Shape,
+      shape: {
+        ...kept,
+        ...geometry,
+        style,
+        id: newShapeId(),
+        z,
+      } as Shape,
     };
   };
   if (shape.style.fillStyle !== undefined && !fillCoversNothing(shape)) {
@@ -338,7 +350,11 @@ function patchesThatLeave(chains: Chain[], shape: Shape, shapes: readonly Shape[
     {
       op: "update",
       id: shape.id,
-      props: { ...first, ...(pressures && { pressures: null }) },
+      props: {
+        ...first,
+        ...(pressures && { pressures: null }),
+        ...(aMorph && others.length && { motion: null }),
+      },
     },
     ...others.map((geometry) => put(geometry)),
   ];

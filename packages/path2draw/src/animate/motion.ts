@@ -8,6 +8,7 @@ import { resolveStyle } from "../core/style.ts";
 import type { Scene, Shape, ShapeMotion } from "../core/types.ts";
 import { shapeGeometry } from "../pointer/internals.ts";
 import { curveOf, ease } from "./easing.ts";
+import { morphedShape, morphOf } from "./morph.ts";
 
 export interface Pose {
   readonly matrix: Matrix;
@@ -17,6 +18,8 @@ export interface Pose {
 export interface Moving {
   readonly motion: ShapeMotion;
   readonly middle: readonly [x: number, y: number];
+  /** The form that a morph ends with */
+  readonly end?: Shape;
 }
 
 export interface Motions {
@@ -34,7 +37,10 @@ export function movingOf(shape: Shape): Moving | undefined {
   if (shape.type !== "path" || !shape.motion || !isPainted(shape)) return undefined;
   const box = shapeGeometry(shape)?.bounds;
   if (!box) return undefined;
-  return { motion: shape.motion, middle: [box.x + box.width / 2, box.y + box.height / 2] };
+  const { motion } = shape;
+  const middle = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  if (motion.type !== "morph") return { motion, middle };
+  return morphOf(shape) && { motion, middle, end: morphedShape(shape, 1) };
 }
 
 function movingGroupsOf(scene: Pick<Scene, "shapes">): Map<Path, Moving> {
@@ -131,6 +137,10 @@ export function presenceAt(motion: ShapeMotion, seconds: number): number {
   return 1 - ease(curve, Math.max(0, progress - 1 + way) / way);
 }
 
+/** How far (0 to 1) a morph has come. */
+export const morphedAt = (motion: ShapeMotion, seconds: number): number =>
+  ease(curveOf(motion), progressAt(motion, seconds));
+
 const aroundPoint = ([x, y]: Moving["middle"], [a, b, c, d]: Matrix): Matrix => [
   a,
   b,
@@ -159,6 +169,7 @@ export function poseAt({ motion, middle }: Moving, seconds: number): Pose {
     case "fade":
       return { matrix: IDENTITY, opacity: presenceAt(motion, seconds) };
     case "draw":
+    case "morph":
       return { matrix: IDENTITY, opacity: 1 };
     case "blink":
       return {
@@ -185,8 +196,18 @@ function around(boxes: readonly Bounds[]): Sides | undefined {
 
 function sidesOfTheWholeWay(
   [left, top, right, bottom]: Sides,
-  { motion, middle: [middleX, middleY] }: Moving,
+  { motion, middle: [middleX, middleY], end }: Moving,
 ): Sides {
+  const drawnAtTheEnd = end && drawnBounds(end);
+  if (drawnAtTheEnd) {
+    const [endLeft, endTop, endRight, endBottom] = sidesOf(drawnAtTheEnd);
+    return [
+      Math.min(left, endLeft),
+      Math.min(top, endTop),
+      Math.max(right, endRight),
+      Math.max(bottom, endBottom),
+    ];
+  }
   if (motion.type === "move") {
     return [
       left + Math.min(0, motion.x),

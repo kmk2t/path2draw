@@ -317,6 +317,19 @@ describe("Motion", () => {
     expect(motionOf()).toEqual({ type: "rotate", turns: 1, duration: 1, easing: "ease-out" });
   });
 
+  it("names a morph that the page gave the shape, and has no choice of one for another shape", () => {
+    const { kind, open, field, motionOf, shown } = setup();
+    const names = () => [...kind().options].map((option) => option.textContent);
+    open({ type: "morph", d: "M0 0L50 60H0Z", duration: 2 });
+    expect(kind().selectedOptions[0]?.textContent).toBe("Morph");
+    expect(shown()).toContain("Duration (s)");
+    fire(field("duration"), "3", "change");
+    expect(motionOf()).toEqual({ type: "morph", d: "M0 0L50 60H0Z", duration: 3 });
+    fire(kind(), "blink", "change");
+    expect(motionOf()).toEqual({ type: "blink", duration: 3 });
+    expect(names()).not.toContain("Morph");
+  });
+
   it("writes each field as one undo step, and refuses what a motion cannot have", () => {
     const { drawing, open, field, choice, motionOf } = setup();
     open(LONG_MOVE);

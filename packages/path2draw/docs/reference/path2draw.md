@@ -1982,6 +1982,9 @@ type ShapeMotion = {
   readonly to?: "in" | "out" | "in-out";
   readonly stay?: number;
   readonly order?: "sequence" | "together";
+} | {
+  readonly type: "morph";
+  readonly d: string;
 });
 ```
 
@@ -2011,6 +2014,10 @@ The kinds are:
  `delay`. With `to: "out"` all of this goes backwards: the shape is whole during its `delay`,
  and what was drawn last is taken away first. `to: "in-out"` draws it, leaves it for `stay`
  seconds, and takes it away.
+- `"morph"`: from the form of the shape to the form `d`. The lines of the two that are closest in
+ place and size go together; a line or a hole that the other form does not have shrinks to a
+ point, or grows from one. Only the form changes, not the colors or the line width. Not for a
+ text, an image or a group, but for the shapes in a group: a `ValidationError` there.
 
 The shadow of a shape moves with it and does not turn.
 
@@ -2019,7 +2026,7 @@ all its shapes that are drawn (a hidden shape does not count), and it fades as o
 what lies under a shape of the group does not show through it. Where another shape lies between
 the shapes of a group, each side of it fades on its own. With `"draw"` its shapes are drawn one
 after the other, from the bottom to the top, all in one `duration`: a letter whose strokes are
-a group is written stroke by stroke. With `order: "together"` they are all drawn at the same time. A `"draw"` of a shape or a group in it does nothing then.
+a group is written stroke by stroke. With `order: "together"` they are all drawn at the same time. A `"draw"` or a `"morph"` of a shape in it, or a `"draw"` of a group in it, does nothing then.
 The shapes and the groups in the group
 keep their own motions, and move with the group on top of them. A shape that comes into the group
 later moves with it too.
@@ -2028,6 +2035,7 @@ drawing.update([
   { id: "sun", motion: { type: "rotate", turns: 1, duration: 4, repeat: "loop" } },
   { id: "title", motion: { type: "fade", to: "in", duration: 1, delay: 0.5 } },
   { id: "car", motion: { type: "move", x: 300, y: 0, duration: 2, repeat: "alternate" } },
+  { id: "box", motion: { type: "morph", d: "M50 0L100 100H0Z", duration: 1 } },
 ]);
 drawing.update([{ id: "sun", motion: null }]); // takes it away
 

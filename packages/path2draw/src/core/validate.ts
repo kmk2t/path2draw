@@ -130,6 +130,7 @@ const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
   fade: ["to", "stay"],
   blink: [],
   draw: ["to", "stay", "order"],
+  morph: ["d"],
 };
 
 const LEGACY_STROKE_KEYS = ["points", "pressures"];
@@ -261,7 +262,7 @@ function checkImage(v: unknown, path: string, issues: Issue[]): void {
   }
 }
 
-function checkMotion(v: unknown, path: string, issues: Issue[]): void {
+function checkMotion(v: unknown, path: string, issues: Issue[], notAMorph?: string): void {
   if (!isObj(v)) {
     pushIssue(issues, path, "invalid_type", "motion must be an object: { type, duration, … }");
     return;
@@ -274,10 +275,17 @@ function checkMotion(v: unknown, path: string, issues: Issue[]): void {
   if (oneOf("type", Object.keys(MOTION_AMOUNTS))) {
     const amounts = MOTION_AMOUNTS[v.type as string] as readonly string[];
     rejectUnknown(v, KEYS.motion[v.type as string] as readonly string[], path, issues);
+    if (v.type === "morph" && notAMorph) {
+      pushIssue(issues, join(path, "type"), "invalid_value", `${notAMorph} cannot be a morph`);
+    }
     for (const k of amounts) {
       const size = k === "scale";
       if (k === "to") {
         if (v.to !== undefined || v.type === "fade") oneOf(k, VALUES.to);
+      } else if (k === "d") {
+        if (typeof v.d !== "string") {
+          pushIssue(issues, join(path, k), "invalid_type", "d must be a string");
+        }
       } else if (k === "order") {
         if (v.order !== undefined) oneOf(k, VALUES.order);
       } else if (k === "stay") {
@@ -307,8 +315,9 @@ function checkGroupMotions(v: unknown, groups: unknown, path: string, issues: Is
   const ids = Object.keys(v);
   if (!ids.length) pushIssue(issues, path, "out_of_range", "1 motion or more, or no groupMotions");
   for (const id of ids) {
-    if (Array.isArray(groups) && groups.includes(id)) checkMotion(v[id], join(path, id), issues);
-    else
+    if (Array.isArray(groups) && groups.includes(id)) {
+      checkMotion(v[id], join(path, id), issues, "the motion of a group");
+    } else
       pushIssue(issues, join(path, id), "invalid_value", "the shape is in no group with this id");
   }
 }
@@ -343,7 +352,11 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema: number): 
     }
     if (schema > 1 && v.text !== undefined) checkText(v.text, join(path, "text"), issues);
     if (schema > 1 && v.groups !== undefined) checkGroups(v.groups, join(path, "groups"), issues);
-    if (schema > 1 && v.motion !== undefined) checkMotion(v.motion, join(path, "motion"), issues);
+    if (schema > 1 && v.motion !== undefined) {
+      const notAPath = v.text !== undefined || v.image !== undefined;
+      const notAMorph = notAPath ? "the motion of a text or an image" : undefined;
+      checkMotion(v.motion, join(path, "motion"), issues, notAMorph);
+    }
     if (schema > 1 && v.groupMotions !== undefined) {
       checkGroupMotions(v.groupMotions, v.groups, join(path, "groupMotions"), issues);
     }

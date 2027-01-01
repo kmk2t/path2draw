@@ -12,6 +12,12 @@ import { roundOf } from "./motion.ts";
 export type Change = { readonly stops: readonly Stop[] } & (
   | { readonly attribute: "opacity" | "stroke-dashoffset"; readonly transform?: undefined }
   | {
+      readonly attribute: "d";
+      readonly transform?: undefined;
+      /** The path data of the numbers of a stop */
+      readonly write: (numbers: readonly number[]) => string;
+    }
+  | {
       readonly transform: "translate" | "rotate" | "scale";
       /** Goes on from the transform of the animation before it, and does not replace it */
       readonly adds?: boolean;
@@ -43,8 +49,9 @@ export function animationsOf(change: Change, motion: ShapeMotion, cycle: number)
   const isEndless = !!again || repeat !== "once";
   const splines = stops.slice(0, -1).map(({ curve }) => (curve ?? LINEAR).map(n).join(" "));
   const eased = splines.some((spline) => spline !== EVEN);
+  const write = "write" in change ? change.write : undefined;
   const timing: Attributes = {
-    values: stops.map(numbersOf).join(";"),
+    values: stops.map((stop) => (write ? write(stop.value) : numbersOf(stop))).join(";"),
     keyTimes: stops.map(({ at }) => formatNumber(at, 8)).join(";"),
     calcMode: eased ? "spline" : undefined,
     keySplines: eased ? splines.join(";") : undefined,
@@ -65,6 +72,7 @@ export function animationsOf(change: Change, motion: ShapeMotion, cycle: number)
   }
   const { attribute: attributeName } = change;
   const animation = element("animate", { attributeName, ...timing });
+  if (write) return [animation];
   const atRest = attributeName === "opacity" ? 1 : 0;
   const [first] = stops;
   if (!timing.begin || !first || first.value[0] === atRest) return [animation];

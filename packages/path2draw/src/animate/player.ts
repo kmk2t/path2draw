@@ -13,11 +13,13 @@ import {
 import type { Drawing, DrawingPlayer } from "../publicInterface.ts";
 import { animatedSVGOf } from "./animated-svg.ts";
 import { checkDrawing } from "./check-drawing.ts";
+import { morphedShape } from "./morph.ts";
 import {
   boundsAt,
   isPainted,
   lengthOf,
   type Moving,
+  morphedAt,
   motionsOf,
   movingAround,
   poseAt,
@@ -109,6 +111,7 @@ export function drawAt(
   only?: string,
 ) {
   const motions = motionsOf(scene, only);
+  const drawn = drawnByThePen(scene, motions);
   const placed = sortedShapes(scene)
     .filter(isPainted)
     .map((shape): Placed => {
@@ -117,13 +120,13 @@ export function drawAt(
         of: moving,
         ...poseAt(moving, seconds),
       }));
+      const morphs = own?.end && !drawn.has(shape.id);
       return {
-        shape,
+        shape: morphs ? morphedShape(shape, morphedAt(own.motion, seconds)) : shape,
         matrix: poses.reduce((matrix, pose) => multiply(matrix, pose.matrix), IDENTITY),
         fades: poses.filter(({ opacity }) => opacity < 1),
       };
     });
-  const drawn = drawnByThePen(scene, motions);
   const partOf = ({ id }: Shape) => {
     const byThePen = drawn.get(id);
     return byThePen && partAt(byThePen, seconds);
