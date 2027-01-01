@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.39] - 2027-01-01
+
 ### Added: a shape turns into another
 
 - A `motion` takes the type `"morph"`: the shape turns into the form `d`, which is path data. `drawing.update([{ id, motion: { type: "morph", d: "M50 0L100 100H0Z", duration: 1 } }])` is enough: the two forms can have any number of points, curves, lines and holes. Only the form changes, not the colors. It plays on the canvas with `animate` and in the SVG of `toAnimatedSVG`.
