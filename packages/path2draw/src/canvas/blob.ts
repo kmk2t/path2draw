@@ -1,4 +1,5 @@
 import { exportBox } from "../core/drawn-bounds.ts";
+import { asSeen } from "../core/morph-pairs.ts";
 import type { Scene } from "../core/types.ts";
 import { clearScene, drawShapes } from "./draw.ts";
 import { createImageStore } from "./images.ts";
@@ -67,7 +68,7 @@ export async function renderToBlob(scene: Scene, options: RenderToBlobOptions = 
     beforeDraw(surface.ctx);
     surface.ctx.restore();
   }
-  drawShapes(surface.ctx, scene, { images });
+  drawShapes(surface.ctx, asSeen(scene), { images });
   if (surface.kind === "offscreen") {
     return surface.canvas.convertToBlob({ type, quality });
   }

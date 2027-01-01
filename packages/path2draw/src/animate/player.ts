@@ -22,6 +22,7 @@ import { checkDrawing } from "./check-drawing.ts";
 import { momentAt } from "./filter-time.ts";
 import { placedFiltersOf } from "./filtered.ts";
 import { morphedShape } from "./morph.ts";
+import { heldInPlace, inPlace } from "./morph-pair.ts";
 import {
   boundsAt,
   isMoving,
@@ -159,9 +160,10 @@ function placeOf(
   for (const moving of [...movingAround(shape, motions), ...(own ? [own] : [])]) {
     matrix = multiply(matrix, poseAt(moving, clock(moving.motion).seconds).matrix);
   }
-  const morphs = own?.end && !isDrawnByThePen;
+  const start = isDrawnByThePen ? undefined : own?.start;
   return {
-    shape: morphs ? morphedShape(shape, morphedAt(own.motion, clock(own.motion).seconds)) : shape,
+    shape:
+      own && start ? morphedShape(start, morphedAt(own.motion, clock(own.motion).seconds)) : shape,
     matrix,
   };
 }
@@ -216,7 +218,9 @@ function liveMotionsOf(drawing: Drawing, redrawn: () => boolean) {
   const A_SECOND_PRESS_COMES_WITHIN_MS = 400;
   const NONE: readonly string[] = [];
   const env = toolEnvOf(drawing);
-  const sceneNow = () => env?.store.getScene() ?? NOTHING;
+  const withTheirMorphs = (ids: readonly string[]) =>
+    heldInPlace(env?.store.getScene() ?? NOTHING, ids);
+  const sceneNow = () => inPlace(env?.store.getScene() ?? NOTHING);
   const startedAt = performance.now();
   const secondsNow = () => (performance.now() - startedAt) / 1000;
   let shown = { scene: sceneNow(), seconds: 0 };
@@ -231,7 +235,8 @@ function liveMotionsOf(drawing: Drawing, redrawn: () => boolean) {
     }
     return held;
   };
-  const motionsNow = (scene: Pick<Scene, "shapes">) => motionsWithout(scene, heldNow());
+  const motionsNow = (scene: Pick<Scene, "shapes">) =>
+    motionsWithout(scene, withTheirMorphs(heldNow()));
   const clockAt =
     (scene: Pick<Scene, "shapes">, seconds: number): Clock =>
     ({ repeat = "once" }) => ({
@@ -248,7 +253,7 @@ function liveMotionsOf(drawing: Drawing, redrawn: () => boolean) {
 
   const release = env?.showLive?.({
     begin(scene) {
-      shown = { scene, seconds: secondsNow() };
+      shown = { scene: inPlace(scene), seconds: secondsNow() };
     },
     draw(ctx, shapes, options) {
       const { scene, seconds } = shown;
@@ -263,7 +268,7 @@ function liveMotionsOf(drawing: Drawing, redrawn: () => boolean) {
       let { seconds } = shown;
       // The first press of two stops the shape, and the second is meant for where it was
       if (!movesIn(shape, motions) && performance.now() < before.until) {
-        motions = motionsWithout(scene, before.held);
+        motions = motionsWithout(scene, withTheirMorphs(before.held));
         seconds = before.seconds;
       }
       if (!movesIn(shape, motions)) return shape;
@@ -313,7 +318,7 @@ function playerOf(drawing: Drawing): DrawingPlayer {
     for (const listener of [...listeners]) listener();
   };
 
-  const sceneNow = () => toolEnvOf(drawing)?.store.getScene() ?? NOTHING;
+  const sceneNow = () => inPlace(toolEnvOf(drawing)?.store.getScene() ?? NOTHING);
   const lengthNow = () =>
     only === undefined
       ? lengthOf(sceneNow())
@@ -323,7 +328,8 @@ function playerOf(drawing: Drawing): DrawingPlayer {
         };
   const secondsPlayed = () => (performance.now() - startedAt) / 1000;
 
-  const draw: typeof drawShapes = (ctx, scene, options) => {
+  const draw: typeof drawShapes = (ctx, drawn, options) => {
+    const scene = inPlace(drawn);
     const played = secondsPlayed();
     const cycle = loop ? lengthOf(scene).seconds : 0;
     const seconds = cycle ? played % cycle : played;

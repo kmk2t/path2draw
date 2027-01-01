@@ -1,6 +1,7 @@
 import { type Bounds, commandsBounds } from "./bounds.ts";
 import { imageOf } from "./image.ts";
 import { applyToPoint, IDENTITY } from "./matrix.ts";
+import { asSeen } from "./morph-pairs.ts";
 import { parsePathData } from "./parse.ts";
 import { pathBox } from "./path-box.ts";
 import { strokeToPathData } from "./stroke.ts";
@@ -79,7 +80,7 @@ export function exportBox(scene: Scene): Bounds {
   let top = Number.POSITIVE_INFINITY;
   let right = Number.NEGATIVE_INFINITY;
   let bottom = Number.NEGATIVE_INFINITY;
-  for (const shape of Object.values(scene.shapes)) {
+  for (const shape of Object.values(asSeen(scene).shapes)) {
     const { fill, stroke } = resolveStyle(shape.style);
     const box = !shape.hidden && (fill || stroke || imageOf(shape)) && boundsWithEffects(shape);
     if (!box) continue;

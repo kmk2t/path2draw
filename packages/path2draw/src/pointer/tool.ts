@@ -72,8 +72,11 @@ export interface ToolEnv {
    * working: what they pick is what is seen. A tool with `atRest` shows the shapes as they are.
    */
   showLive?(live: LiveShapes): () => void;
-  /** The shape as the canvas shows it now: another one than in the scene while it moves ({@link showLive}) */
-  seen?(shape: Shape): Shape;
+  /**
+   * The shape as the canvas shows it now: another one than in the scene while it moves
+   * ({@link showLive}), and `undefined` for the form of a morph that is not there
+   */
+  seen?(shape: Shape): Shape | undefined;
 }
 
 export interface LiveShapes {

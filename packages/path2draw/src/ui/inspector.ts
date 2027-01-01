@@ -14,7 +14,15 @@ import type { Editor } from "./editor.ts";
 import { focusAlsoInSafari } from "./focus.ts";
 import { filterTargetOf, groupActionOf, motionTargetOf } from "./groups.ts";
 import type { Labels } from "./labels.ts";
-import { morphPairOf, morphSelected, splitMorph } from "./morph.ts";
+import {
+  canMorph,
+  hasPathMorph,
+  morphPairOf,
+  morphSelected,
+  NEW_MORPH,
+  replacePathMorph,
+  splitMorph,
+} from "./morph.ts";
 import { createPalette } from "./palette.ts";
 import {
   buildBoxPath,
@@ -754,16 +762,14 @@ function effectsSection(env: Env): Section {
 
 type MotionType = ShapeMotion["type"];
 
-/** A morph needs another shape to turn into, so it is made of two selected shapes instead */
-type NewMotionType = Exclude<MotionType, "morph">;
-
-const NEW_MOTIONS: { readonly [T in NewMotionType]: Extract<ShapeMotion, { readonly type: T }> } = {
+const NEW_MOTIONS: { readonly [T in MotionType]: Extract<ShapeMotion, { readonly type: T }> } = {
   move: { type: "move", x: 100, y: 0, duration: 1 },
   rotate: { type: "rotate", turns: 1, duration: 1 },
   scale: { type: "scale", scale: 1.5, duration: 1 },
   fade: { type: "fade", to: "in", duration: 1 },
   blink: { type: "blink", duration: 1 },
   draw: { type: "draw", duration: 2 },
+  morph: NEW_MORPH,
 };
 
 const atLeast0 = (value: number) => value >= 0;
@@ -844,7 +850,9 @@ function motionSection(env: Env, playback: Playback): Section {
   const write = (motion: ShapeMotion | null) => {
     const target = motionTargetOf(drawing);
     if (!target || editor.disabled) return;
-    drawing.update([{ id: target.id, motion }]);
+    // The other form of it is in no shape, so it would be lost
+    if (motion?.type !== "morph" && hasPathMorph(drawing)) replacePathMorph(drawing, motion);
+    else drawing.update([{ id: target.id, motion }]);
   };
   const change = (values: object) => {
     const motion = motionTargetOf(drawing)?.motion;
@@ -869,7 +877,7 @@ function motionSection(env: Env, playback: Playback): Section {
     if (!kind.value) return write(null);
     const { duration, delay, repeat, easing } = motionTargetOf(drawing)?.motion ?? {};
     write({
-      ...NEW_MOTIONS[kind.value as NewMotionType],
+      ...NEW_MOTIONS[kind.value as MotionType],
       ...(duration !== undefined && { duration }),
       ...(delay !== undefined && { delay }),
       ...(repeat !== undefined && { repeat }),
@@ -952,8 +960,8 @@ function motionSection(env: Env, playback: Playback): Section {
     const motion = target?.motion;
     kindRow.hidden = !target;
     pair.hidden = !!target;
-    split.hidden = motion?.type !== "morph";
-    if (motion?.type === "morph") kind.append(morph);
+    split.hidden = !hasPathMorph(drawing);
+    if (target && (motion?.type === "morph" || canMorph(drawing, target.id))) kind.append(morph);
     else morph.remove();
     kind.value = motion?.type ?? "";
     moving.hidden = !motion;

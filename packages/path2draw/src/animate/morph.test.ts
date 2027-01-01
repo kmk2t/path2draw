@@ -7,6 +7,7 @@ import { commandsBounds } from "../core/bounds.ts";
 // colocation-ignore: reads the path data of a form
 import { parsePathData } from "../core/parse.ts";
 import type { PathShape } from "../core/types.ts";
+import type { MorphInPlace } from "./look.ts";
 import { formToPathData, morphBetween, morphedShape, morphOf } from "./morph.ts";
 
 const SQUARE = "M10 10H90V90H10Z";
@@ -234,6 +235,7 @@ describe("a shape with a morph", () => {
     style: { fillStyle: "#f00" },
     motion: { type: "morph", d: STAR, duration: 1 },
   };
+  const aMorph = { type: "morph", d: STAR, duration: 1 } as const;
 
   it("is itself at the start, has the path data of the motion at the end, and a form between", () => {
     expect(morphedShape(shape, 0)).toBe(shape);
@@ -241,6 +243,45 @@ describe("a shape with a morph", () => {
     const half = morphedShape(shape, 0.5) as PathShape;
     expect(half.d).not.toBe(SQUARE);
     expect({ ...half, d: SQUARE }).toEqual(shape);
+  });
+
+  it("changes its colors, its line and its opacity with the style of another shape", () => {
+    const styleAt = (style: PathShape["style"], other: PathShape["style"], share: number) =>
+      morphedShape({ ...shape, style, motion: { ...aMorph, style: other } as MorphInPlace }, share)
+        .style;
+    const line = { strokeStyle: "#000", lineWidth: 2, lineCap: "round" } as const;
+    const other = { strokeStyle: "rgb(200 100 50 / 50%)", lineWidth: 6, globalAlpha: 0.5 };
+    expect(styleAt(line, other, 0.5)).toEqual({
+      strokeStyle: "rgba(100,50,25,0.625)",
+      lineWidth: 4,
+      lineCap: "round",
+      globalAlpha: 1,
+    });
+    expect(styleAt(line, other, 1)).toMatchObject({
+      strokeStyle: "rgba(200,100,50,0.25)",
+      lineWidth: 6,
+    });
+  });
+
+  it("shows a fill that one form has little by little, and grows a line from no width", () => {
+    const filled = { fillStyle: "#f00" };
+    const line = { strokeStyle: "#00f", lineWidth: 4 };
+    const at = (style: object, other: object, share: number) =>
+      morphedShape({ ...shape, style, motion: { ...aMorph, style: other } as MorphInPlace }, share)
+        .style;
+    expect(at(filled, line, 0.25)).toEqual({
+      fillStyle: "rgba(255,0,0,0.75)",
+      strokeStyle: "rgba(0,0,255,1)",
+      lineWidth: 1,
+      globalAlpha: 1,
+    });
+    expect(at(line, filled, 0.25)).toEqual({
+      fillStyle: "rgba(255,0,0,0.25)",
+      strokeStyle: "rgba(0,0,255,1)",
+      lineWidth: 3,
+      globalAlpha: 1,
+    });
+    expect(at(line, filled, 1)).not.toHaveProperty("strokeStyle");
   });
 
   it("is worked out once for a shape", () => {

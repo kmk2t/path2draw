@@ -57,6 +57,17 @@ function parse(css: string): Rgb | undefined {
   return { rgb: rgb as [number, number, number], alpha };
 }
 
+export type Rgba = readonly [red: number, green: number, blue: number, alpha: number];
+
+/** The numbers (0 to 1) of a color, without a DOM; `undefined` for one that `parse` does not read. */
+export function rgbaOf(css: string): Rgba | undefined {
+  const color = parse(css);
+  if (!color) return undefined;
+  const { rgb, alpha } = color;
+  const share = alpha ? Number.parseFloat(alpha) / (alpha.endsWith("%") ? 100 : 1) : 1;
+  return [...rgb, Math.min(1, share)];
+}
+
 const linear = (value: number): number =>
   value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 

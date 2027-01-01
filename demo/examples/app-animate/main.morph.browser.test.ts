@@ -5,7 +5,7 @@ import { frames, setup as mount } from "../../testing/app-main-mount.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
 
 const MORPH = "Morph the lower shape into the upper one";
-const SPLIT = "Split into two shapes";
+const SPLIT = "Split into two shapes to edit";
 const BOX = {
   id: "box",
   d: "M0 0H50V50H0Z",
@@ -46,47 +46,107 @@ async function setup(width: number, height: number) {
   return { root, drawing, bar, motion, button, select };
 }
 
+const MORPH_MOTION = { type: "morph", duration: 1 } as const;
+/** Inside the triangle, and outside the box, which is from 100 100 to 200 200 */
+const IN_TRIANGLE = [320, 230] as const;
+const IN_BOX = [150, 150] as const;
+
 describe("a morph in the drawing app", () => {
   it.each([
     ["wide", 1000, 600],
     ["phone", 390, 844],
-  ])("is made of two shapes, and split into two again (%s)", async (_, width, height) => {
-    const { root, drawing, bar, motion, button, select } = await setup(width, height);
+  ])("is the motion of a group of two shapes, which stay as they are (%s)", async (_, w, h) => {
+    const { root, drawing, bar, motion, button, select } = await setup(w, h);
     const before = drawing.shapes;
     await select("box", "triangle");
     await userEvent.click(bar());
     await frames();
     expect(motion().querySelector("select")?.checkVisibility()).toBe(false);
-    expect(await axeViolations(root)).toEqual([]);
     await userEvent.click(button(MORPH));
     await frames();
 
-    expect(drawing.shapes.map(({ id }) => id)).toEqual(["box", "words"]);
-    // The corners 300 150, 400 250 and 300 250 in the units of the box, which is turned and doubled
-    expect(drawing.getByIds(["box"])[0]?.motion).toEqual({
-      type: "morph",
-      d: "M25 -50L75 -100L75 -50Z",
-      duration: 1,
-    });
+    const [box, triangle] = drawing.getByIds(["box", "triangle"]);
+    const group = box?.groups?.[0] as string;
+    expect(box).toMatchObject({ ...BOX, groupMotions: { [group]: MORPH_MOTION } });
+    expect(triangle).toMatchObject({ ...TRIANGLE, groups: [group] });
+    expect(drawing.selection.ids).toHaveLength(2);
     expect(motion().querySelector("select")?.value).toBe("morph");
-    expect(button(MORPH).checkVisibility()).toBe(false);
+    expect(button(SPLIT).hidden).toBe(true);
     expect(toAnimatedSVG(drawing)).toContain('<animate attributeName="d"');
     expect(await axeViolations(root)).toEqual([]);
 
     drawing.undo();
     expect(drawing.shapes).toEqual(before);
     drawing.redo();
-    await select("box");
-    await userEvent.click(button(SPLIT));
+    await select("box", "triangle");
+    button("Remove").click();
     await frames();
-    expect(drawing.shapes).toHaveLength(3);
-    expect(drawing.getByIds(["box"])[0]).not.toHaveProperty("motion");
-    expect(drawing.selection.ids).toHaveLength(2);
-    drawing.select(drawing.selection.ids.filter((id) => id !== "box"));
-    const { left, top, right, bottom } = drawing.selection.bounds as DOMRectReadOnly;
-    expect([left, top, right, bottom].map(Math.round)).toEqual([300, 150, 400, 250]);
+    expect(drawing.getByIds(["box"])[0]).toMatchObject({ ...BOX, groups: [group] });
+    expect(drawing.getByIds(["box"])[0]).not.toHaveProperty("groupMotions");
+    // A group of two shapes can take it back
+    const kind = motion().querySelector("select")!;
+    kind.value = "morph";
+    kind.dispatchEvent(new Event("change"));
+    expect(drawing.getByIds(["box"])[0]?.groupMotions).toEqual({ [group]: MORPH_MOTION });
+  });
+
+  it("shows the form that is selected, with the other one faint, and lets it be changed", async () => {
+    const { root, drawing, select } = await setup(1000, 600);
+    const group = drawing.group(["box", "triangle"]) as string;
+    drawing.update([{ id: group, motion: MORPH_MOTION }]);
+    root.querySelector<HTMLButtonElement>('.p2d-play button[aria-label="Stop"]')?.click();
+    const canvas = root.querySelector<HTMLCanvasElement>("canvas")!;
+    const pixels = canvas.getContext("2d")!;
+    const alphaAt = ([x, y]: readonly [number, number]) => {
+      const { left, top } = canvas.getBoundingClientRect();
+      const from = drawing.pointOf({ clientX: left, clientY: top });
+      const to = drawing.pointOf({ clientX: left + 1, clientY: top });
+      const perUnit = canvas.width / canvas.getBoundingClientRect().width / (to.x - from.x);
+      const at = [(x - from.x) * perUnit, (y - from.y) * perUnit] as const;
+      // How far it is from the white of the paper
+      return 255 - Math.min(...pixels.getImageData(...at, 1, 1).data.slice(0, 3));
+    };
+    const shown = async (...ids: string[]) => {
+      await select(...ids);
+      return [IN_BOX, IN_TRIANGLE].map(alphaAt) as [number, number];
+    };
+    const [box, none] = await shown();
+    expect([box > 100, none]).toEqual([true, 0]);
+    const [faintBox, triangle] = await shown("triangle");
+    expect([faintBox > 20 && faintBox < 80, triangle > 100]).toEqual([true, true]);
+    const [wholeBox, faintTriangle] = await shown("box");
+    expect([wholeBox, faintTriangle > 20 && faintTriangle < 80]).toEqual([box, true]);
+    expect((await shown("box", "triangle"))[1]).toBe(0);
+  });
+
+  it("of a shape alone is made the morph of a group, and gives its form back when it goes", async () => {
+    const { drawing, motion, button, select } = await setup(1000, 600);
+    const d = "M25 -50L75 -100L75 -50Z";
+    drawing.update([{ id: "box", motion: { type: "morph", d, duration: 2, to: "in" } }]);
+    await select("box");
+    button(SPLIT).click();
+    await frames();
+    const [box, other] = drawing.selection.shapes;
+    const group = box?.groups?.[0] as string;
+    expect(box).not.toHaveProperty("motion");
+    expect(box?.groupMotions).toEqual({ [group]: { type: "morph", duration: 2, to: "in" } });
+    expect(other).toMatchObject({ d, transform: BOX.transform, style: BOX.style });
     drawing.undo();
-    expect(drawing.shapes).toHaveLength(2);
+
+    const kind = () => motion().querySelector("select")!;
+    for (const [value, selected] of [
+      ["move", 1],
+      ["", 2],
+    ] as const) {
+      await select("box");
+      kind().value = value;
+      kind().dispatchEvent(new Event("change"));
+      await frames();
+      expect(drawing.shapes).toHaveLength(4);
+      expect(drawing.selection.ids).toHaveLength(selected);
+      expect(drawing.getByIds(["box"])[0]?.motion?.type).toBe(value || undefined);
+      drawing.undo();
+    }
   });
 
   it("has no button for a text or for three shapes", async () => {

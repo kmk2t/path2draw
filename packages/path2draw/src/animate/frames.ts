@@ -12,9 +12,15 @@ import { roundOf } from "./motion.ts";
 export type Change = { readonly stops: readonly Stop[] } & (
   | { readonly attribute: "opacity" | "stroke-dashoffset"; readonly transform?: undefined }
   | {
-      readonly attribute: "d";
+      readonly attribute:
+        | "d"
+        | "fill"
+        | "fill-opacity"
+        | "stroke"
+        | "stroke-opacity"
+        | "stroke-width";
       readonly transform?: undefined;
-      /** The path data of the numbers of a stop */
+      /** The text of the attribute for the numbers of a stop */
       readonly write: (numbers: readonly number[]) => string;
     }
   | {
