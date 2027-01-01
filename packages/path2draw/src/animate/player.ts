@@ -6,6 +6,7 @@ import type { Scene, Shape, ShapeFilter, ShapeMotion } from "../core/types.ts";
 import { drawThrough, type PlacedStage } from "../filter/draw.ts";
 import type { PlacedFilter } from "../filter/filters.ts";
 import {
+  canvasOf,
   createSurface,
   drawOrdered,
   drawShapes,
@@ -279,7 +280,9 @@ function liveMotionsOf(drawing: Drawing, redrawn: () => boolean) {
     frame = requestAnimationFrame(() => {
       frame = 0;
       if (isDestroyed(drawing) || !isGoing()) return;
-      if (!redrawn()) drawing.redraw();
+      // A page can take the app away without destroying it
+      const isShown = canvasOf(drawing)?.isConnected !== false;
+      if (isShown && !redrawn()) drawing.redraw();
       next();
     });
   };

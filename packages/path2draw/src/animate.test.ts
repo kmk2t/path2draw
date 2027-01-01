@@ -3,7 +3,7 @@ import { fakeCanvas } from "../testing/canvas.ts";
 import * as entry from "./animate.ts";
 import { draw } from "./index.ts";
 // colocation-ignore: the drawing app previews one motion through these
-import { playerInternals } from "./pointer/internals.ts";
+import { canvasOf, playerInternals } from "./pointer/internals.ts";
 
 const { animate } = entry;
 
@@ -246,6 +246,18 @@ describe("the player of a drawing", () => {
       player.stop();
       expect(places()).toEqual([0, 0]);
       expect(frames.size).toBe(0);
+    });
+
+    it("draws nothing while the canvas is not in the page, and goes on when it is back", () => {
+      const { drawing, places } = live(MOVE);
+      const canvas = canvasOf(drawing) as HTMLCanvasElement;
+      passSeconds(1);
+      Object.assign(canvas, { isConnected: false });
+      passSeconds(1);
+      expect(places()).toEqual(near(50));
+      Object.assign(canvas, { isConnected: true });
+      passSeconds(0);
+      expect(places()).toEqual(near(100));
     });
 
     it("keeps the selected shapes at rest while the others go on, and asks for no frame when nothing moves", () => {
