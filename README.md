@@ -1,7 +1,7 @@
 <h1 align="center">
   <a href="https://kmk2t.github.io/path2draw/"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="media/logo-dark.svg">
-    <img src="media/logo-light.svg" width="440" alt="path2draw">
+    <img src="media/logo-light.svg" width="474" alt="path2draw">
   </picture></a>
 </h1>
 

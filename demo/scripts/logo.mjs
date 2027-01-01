@@ -6,7 +6,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { createServer } from "vite";
-import { NAME_LINES, NAME_SECONDS, NAME_STEP } from "./name-lines.mjs";
+import { NAME_GLITCH, NAME_LINES, NAME_SECONDS, NAME_STEP } from "./name-lines.mjs";
 
 const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -26,11 +26,12 @@ async function logoSVG({ lines, lineWidth, modules }) {
   // Without a background the logo lies on the page. An infinite canvas is as large as its shapes
   const drawing = draw(canvas);
   drawing.update(
-    lines.map(({ id, d, strokeStyle, motion }) => ({
+    lines.map(({ id, d, strokeStyle, motion, filter }) => ({
       id,
       d,
       style: { strokeStyle, lineWidth, lineCap: "round", lineJoin: "round" },
       motion,
+      filter,
       groups: ["logo"],
     })),
   );
@@ -57,6 +58,7 @@ try {
           duration: NAME_SECONDS,
           delay: Number((WAIT + step * NAME_STEP).toFixed(2)),
         },
+        filter: [{ ...NAME_GLITCH, delay: Number((WAIT + NAME_GLITCH.delay).toFixed(2)) }],
       })),
       lineWidth: LINE_WIDTH,
       modules: { draw: "/@id/path2draw", animate: "/@id/path2draw/animate" },
