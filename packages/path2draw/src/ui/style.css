@@ -2621,8 +2621,8 @@
     }
 
     .p2d-settings-tab {
-      padding-inline: 2px;
-      font-size: 0.6875rem;
+      padding-inline: var(--_p2d-s2);
+      font-size: var(--_p2d-t-s);
     }
   }
 
