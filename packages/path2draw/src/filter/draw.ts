@@ -63,9 +63,20 @@ function drawCopies(to: Context, paint: Paint, { x, y, width, height }: Bounds, 
 /** How much the picture is blurred before a square takes the color in its middle, in sizes of the square. */
 export const BLUR_OF_A_SQUARE = 0.35;
 
-function drawBlocks(to: Context, paint: Paint, { x, y, width, height }: Bounds, size: number) {
+function drawBlocks(
+  to: Context,
+  paint: Paint,
+  { x, y, width, height }: Bounds,
+  size: number,
+  isFiltered: boolean,
+) {
   /** The pixels of a square while its color is worked out: an odd number, so that one is in the middle */
   const PIXELS = 5;
+  /**
+   * The blur: each time the mean of the picture a little to both sides, together as wide as
+   * `BLUR_OF_A_SQUARE`. With more copies, each fainter, the colors get pale, as a canvas rounds them.
+   */
+  const HALVES = [1, 1, 0.5, 0.5];
   const { a, d, e, f } = to.getTransform();
   const shown = (from: number, length: number, scale: number, offset: number, pixels: number) => {
     const first = Math.max(0, Math.floor((-offset / scale - from) / size));
@@ -84,15 +95,28 @@ function drawBlocks(to: Context, paint: Paint, { x, y, width, height }: Bounds, 
   let small = surface(...sizeWithEdge);
   const scale = PIXELS / size;
   small.ctx.setTransform(scale, 0, 0, scale, PIXELS - left * scale, PIXELS - top * scale);
-  paint(small.ctx);
+  if (!isFiltered) paint(small.ctx);
+  else {
+    // The pixels of `small` are too coarse for the bands and squares in the picture
+    const zoom = Math.max(a, scale);
+    const inFull = surface(
+      Math.ceil((sizeWithEdge[0] / scale) * zoom),
+      Math.ceil((sizeWithEdge[1] / scale) * zoom),
+    );
+    const edge = PIXELS / scale;
+    inFull.ctx.setTransform(zoom, 0, 0, zoom, (edge - left) * zoom, (edge - top) * zoom);
+    paint(inFull.ctx);
+    small.ctx.setTransform(scale / zoom, 0, 0, scale / zoom, 0, 0);
+    small.ctx.imageSmoothingQuality = "high";
+    small.ctx.drawImage(inFull.canvas, 0, 0);
+  }
   for (const axis of [1, 0]) {
-    const sharp = small.canvas;
-    small = surface(...sizeWithEdge);
-    small.ctx.globalCompositeOperation = "lighter";
-    for (let k = -6; k <= 6; k++) {
-      const by = (k * BLUR_OF_A_SQUARE * PIXELS) / 2;
-      small.ctx.globalAlpha = Math.exp((k * k) / -8) / 5;
-      small.ctx.drawImage(sharp, axis * by, (1 - axis) * by);
+    for (const by of HALVES) {
+      const sharp = small.canvas;
+      small = surface(...sizeWithEdge);
+      small.ctx.globalCompositeOperation = "lighter";
+      small.ctx.globalAlpha = 0.5;
+      for (const shift of [-by, by]) small.ctx.drawImage(sharp, axis * shift, (1 - axis) * shift);
     }
   }
   const squares = surface(columns, rows);
@@ -111,16 +135,24 @@ export interface PlacedStage {
   readonly box: Bounds;
 }
 
-/** Draws on `to` what `paint` draws, after all stages. The transform of `to` may move and scale, and not turn. */
-export function drawThrough(to: Context, stages: readonly PlacedStage[], paint: Paint): void {
+/**
+ * Draws on `to` what `paint` draws, after all stages. The transform of `to` may move and scale, and not
+ * turn. `isFiltered` says that there are stages in what `paint` draws too.
+ */
+export function drawThrough(
+  to: Context,
+  stages: readonly PlacedStage[],
+  paint: Paint,
+  isFiltered = false,
+): void {
   const last = stages.at(-1);
   if (!last) {
     paint(to);
     return;
   }
-  const before: Paint = (layer) => drawThrough(layer, stages.slice(0, -1), paint);
+  const before: Paint = (layer) => drawThrough(layer, stages.slice(0, -1), paint, isFiltered);
   const inUse = used;
   if ("copies" in last.stage) drawCopies(to, before, last.box, last.stage.copies);
-  else drawBlocks(to, before, last.box, last.stage.blocks);
+  else drawBlocks(to, before, last.box, last.stage.blocks, isFiltered || stages.length > 1);
   used = inUse;
 }

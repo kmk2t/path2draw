@@ -22,9 +22,9 @@ function placed({ type, amount = AMOUNT }: ShapeFilter, before: Bounds, heightAt
       return { box, stagesAt: glitch(amount, height, heightAtRest) };
     }
     case "mosaic": {
-      // Whole squares: the finer ones are never more in a row than the coarse ones are wide
-      const [most = 1] = squaresOf(amount);
-      const whole = (size: number) => Math.ceil(size / most) * most;
+      // Whole squares of the coarsest, with room for the finer one in which the picture ends
+      const [most = 1, finer = 0] = squaresOf(amount);
+      const whole = (size: number) => Math.ceil((size + finer) / most) * most;
       const box = { x, y, width: whole(width), height: whole(height) };
       return { box, stagesAt: mosaic(amount) };
     }

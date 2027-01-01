@@ -359,10 +359,17 @@ export interface ShapeData {
    * Everywhere else the shape is drawn as it is. See {@link ShapeFilter}
    */
   readonly filter?: readonly ShapeFilter[];
+  /**
+   * What is done to the groups of the shape, by the id of the group, as {@link ShapeData.groupMotions}:
+   * the shapes of the group are one picture. Write it with the id of the group:
+   * `drawing.update([{ id: group, filter }])`
+   */
+  readonly groupFilters?: Readonly<Record<string, readonly ShapeFilter[]>>;
 }
 /**
- * One thing that is done to a shape after it is drawn ({@link ShapeData.filter}), with its shadow
- * and its blur, while the drawing plays. At rest, in `toSVG` and in `toBlob` the shape is as it is.
+ * One thing that is done to a shape ({@link ShapeData.filter}) or a group
+ * ({@link ShapeData.groupFilters}) after it is drawn, with its shadow and its blur, while the
+ * drawing plays. At rest, in `toSVG` and in `toBlob` the shape is as it is.
  *
  * @remarks
  * Every `type` takes the same fields, and the times mean what they do in a {@link ShapeMotion}.
@@ -713,9 +720,15 @@ export interface ShapeProps {
   readonly groupMotions?: Readonly<Record<string, ShapeMotion>>;
   /**
    * What is done to the drawn shape while it is played ({@link ShapeFilter}), in place of all its
-   * filters. `null` or `[]` takes them away. Not for a group. {@link Drawing.preview} does not use it
+   * filters. `null` or `[]` takes them away. With the id of a group, it is done to the group as one
+   * picture. {@link Drawing.preview} does not use it
    */
   readonly filter?: readonly ShapeFilter[] | null;
+  /**
+   * The filters of the groups the shape is in, by the id of the group, in place of those it has: as
+   * {@link ShapeProps.groupMotions}, for a shape read elsewhere
+   */
+  readonly groupFilters?: Readonly<Record<string, readonly ShapeFilter[]>>;
 }
 /**
  * An item of {@link Drawing.update}: the shape with this `id`, merged into the shape that has it,

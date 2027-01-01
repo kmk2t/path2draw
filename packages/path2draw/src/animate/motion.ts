@@ -1,6 +1,13 @@
 import type { Bounds } from "../core/bounds.ts";
 import { boundsWithEffects, drawnBounds } from "../core/drawn-bounds.ts";
-import { groupsOf, idOf, motionOfGroup, type Path, pathsOf } from "../core/groups.ts";
+import {
+  filtersOfGroup,
+  groupsOf,
+  idOf,
+  motionOfGroup,
+  type Path,
+  pathsOf,
+} from "../core/groups.ts";
 import { imageOf } from "../core/image.ts";
 import { applyToPoint, IDENTITY, isIdentity, type Matrix } from "../core/matrix.ts";
 import { sortedShapes } from "../core/patch.ts";
@@ -25,6 +32,10 @@ export interface Moving {
 export interface Motions {
   readonly shapes: ReadonlyMap<string, Moving>;
   readonly groups: ReadonlyMap<Path, Moving>;
+  readonly filters: {
+    readonly shapes: ReadonlyMap<string, readonly ShapeFilter[]>;
+    readonly groups: ReadonlyMap<Path, readonly ShapeFilter[]>;
+  };
 }
 
 export function isPainted(shape: Shape): boolean {
@@ -67,9 +78,23 @@ export const asFade = ({ to = "out", ...times }: ShapeFilter): ShapeMotion => ({
   to,
 });
 
-/** The filters that have something to work on */
-export const filtersOf = (shape: Shape): readonly ShapeFilter[] =>
-  (shape.type === "path" && isPainted(shape) && shapeGeometry(shape)?.bounds && shape.filter) || [];
+const isDrawn = (shape: Shape): boolean => isPainted(shape) && !!shapeGeometry(shape)?.bounds;
+
+function filtersIn(scene: Pick<Scene, "shapes">): Motions["filters"] {
+  const shapes = new Map<string, readonly ShapeFilter[]>();
+  const groups = new Map<Path, readonly ShapeFilter[]>();
+  const all = sortedShapes(scene).filter((shape) => shape.type === "path");
+  for (const shape of all) {
+    if (shape.filter && isDrawn(shape)) shapes.set(shape.id, shape.filter);
+  }
+  if (all.some(({ groupFilters }) => groupFilters)) {
+    for (const [path, members] of groupsOf(all)) {
+      const filters = filtersOfGroup(members, idOf(path));
+      if (filters && members.some(isDrawn)) groups.set(path, filters);
+    }
+  }
+  return { shapes, groups };
+}
 
 const known = new WeakMap<Scene["shapes"], Motions>();
 
@@ -81,28 +106,37 @@ export function motionsOf(scene: Pick<Scene, "shapes">, only?: string): Motions 
       const moving = movingOf(shape);
       if (moving) shapes.set(id, moving);
     }
-    all = { shapes, groups: movingGroupsOf(scene) };
+    all = { shapes, groups: movingGroupsOf(scene), filters: filtersIn(scene) };
     known.set(scene.shapes, all);
   }
   if (only === undefined) return all;
   const isShape = Object.hasOwn(scene.shapes, only);
+  const shape = <T>(of: ReadonlyMap<string, T>) => new Map([...of].filter(([id]) => id === only));
+  const group = <T>(of: ReadonlyMap<Path, T>) =>
+    new Map([...of].filter(([path]) => !isShape && idOf(path) === only));
+  const { filters } = all;
   return {
-    shapes: new Map([...all.shapes].filter(([id]) => id === only)),
-    groups: new Map([...all.groups].filter(([path]) => !isShape && idOf(path) === only)),
+    shapes: shape(all.shapes),
+    groups: group(all.groups),
+    filters: { shapes: shape(filters.shapes), groups: group(filters.groups) },
   };
 }
 
 export const movingAround = (shape: Shape, { groups }: Motions): Moving[] =>
   pathsOf(shape).flatMap((path) => groups.get(path) ?? []);
 
-const each = ({ shapes, groups }: Motions): ShapeMotion[] =>
-  [...shapes.values(), ...groups.values()].map(({ motion }) => motion);
+const each = ({ shapes, groups, filters }: Motions): ShapeMotion[] => [
+  ...[...shapes.values(), ...groups.values()].map(({ motion }) => motion),
+  ...[...filters.shapes.values(), ...filters.groups.values()].flat().map(asFade),
+];
+
+/** Whether anything of a drawing changes while it plays. */
+export const isMoving = (motions: Motions): boolean => each(motions).length > 0;
 
 export function lengthOf(scene: Pick<Scene, "shapes">): { seconds: number; endless: boolean } {
   let seconds = 0;
   let endless = false;
-  const filters = Object.values(scene.shapes).flatMap(filtersOf).map(asFade);
-  for (const motion of [...each(motionsOf(scene)), ...filters]) {
+  for (const motion of each(motionsOf(scene))) {
     if ((motion.repeat ?? "once") === "once") {
       seconds = Math.max(seconds, (motion.delay ?? 0) + roundOf(motion));
     } else endless = true;
@@ -110,10 +144,10 @@ export function lengthOf(scene: Pick<Scene, "shapes">): { seconds: number; endle
   return { seconds, endless };
 }
 
-export function secondsOfOneRound(motions: Motions, filters: readonly ShapeFilter[] = []): number {
+export function secondsOfOneRound(motions: Motions): number {
   return Math.max(
     0,
-    ...[...each(motions), ...filters.map(asFade)].map(
+    ...each(motions).map(
       (motion) => (motion.delay ?? 0) + roundOf(motion) * (motion.repeat === "alternate" ? 2 : 1),
     ),
   );
@@ -199,7 +233,7 @@ type Sides = readonly [left: number, top: number, right: number, bottom: number]
 
 const sidesOf = ({ x, y, width, height }: Bounds): Sides => [x, y, x + width, y + height];
 
-function around(boxes: readonly Bounds[]): Sides | undefined {
+export function around(boxes: readonly Bounds[]): Sides | undefined {
   if (!boxes.length) return undefined;
   const sides = boxes.map(sidesOf);
   return [

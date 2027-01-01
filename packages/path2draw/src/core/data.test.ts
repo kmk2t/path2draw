@@ -733,6 +733,21 @@ describe("the filters of a shape", () => {
     );
   });
 
+  it("of a group are checked in the same way, and only of a group of the shape", () => {
+    const of = (groupFilters: unknown) => {
+      const data = withFilter([mosaic]);
+      Object.assign(data.shapes.m, { groups: ["g"], groupFilters });
+      return data;
+    };
+    const data = of({ g: [mosaic] });
+    expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);
+    const at = "shapes.m.groupFilters";
+    expect(issuePaths(of({ g: [{ type: "mosaic" }] }))).toEqual([`${at}.g[0].duration`]);
+    expect(issuePaths(of({ h: [mosaic] }))).toEqual([`${at}.h`]);
+    expect(issuePaths(of({}))).toEqual([at]);
+    expect(issuePaths(of([]))).toEqual([at]);
+  });
+
   it("are not in schema 1: there filter is an unknown property", () => {
     expect(issuePaths(withFilter([mosaic], 1))).toEqual(["shapes.m.filter"]);
   });

@@ -1,9 +1,10 @@
-import type { Bounds } from "../core/bounds.ts";
+import { pathsOf } from "../core/groups.ts";
 import { IDENTITY, isIdentity, type Matrix, multiply } from "../core/matrix.ts";
 import { sortedShapes } from "../core/patch.ts";
 import { resolveStyle } from "../core/style.ts";
 import type { Scene, Shape } from "../core/types.ts";
 import { drawThrough, type PlacedStage } from "../filter/draw.ts";
+import type { PlacedFilter } from "../filter/filters.ts";
 import {
   createSurface,
   drawShapes,
@@ -20,13 +21,12 @@ import { placedFiltersOf } from "./filtered.ts";
 import { morphedShape } from "./morph.ts";
 import {
   boundsAt,
-  filtersOf,
+  isMoving,
   isPainted,
   lengthOf,
   type Moving,
   morphedAt,
   motionsOf,
-  movingAround,
   poseAt,
   secondsOfOneRound,
 } from "./motion.ts";
@@ -37,26 +37,19 @@ type Options = Parameters<typeof drawShapes>[2];
 
 const alone = (shape: Shape): Pick<Scene, "shapes"> => ({ shapes: { [shape.id]: shape } });
 
+/** What is done to neighboring shapes as one picture: `of` is the same for all of them. */
+type Layer =
+  | { readonly of: object; readonly opacity: number; readonly stages?: undefined }
+  | { readonly of: object; readonly stages: readonly PlacedStage[] };
+
 interface Placed {
-  /** The filters at this time; `filtered` is the box of the shape after them */
-  readonly stages: readonly PlacedStage[];
-  readonly filtered: Bounds | undefined;
   readonly shape: Shape;
   readonly matrix: Matrix;
-  readonly fades: readonly { readonly of: Moving; readonly opacity: number }[];
+  /** From the outermost in */
+  readonly layers: readonly Layer[];
 }
 
-function drawPlaced(ctx: Context, placed: Placed, options: Options): void {
-  if (!placed.stages.length) {
-    drawMoved(ctx, placed, options);
-    return;
-  }
-  // What is outside the view can come into it
-  const { view: _view, ...anywhere } = options ?? {};
-  drawThrough(ctx, placed.stages, (layer) => drawMoved(layer, placed, anywhere));
-}
-
-function drawMoved(ctx: Context, { shape, matrix }: Placed, options: Options): void {
+function drawPlaced(ctx: Context, { shape, matrix }: Placed, options: Options): void {
   if (isIdentity(matrix)) {
     drawShapes(ctx, alone(shape), options);
     return;
@@ -74,18 +67,31 @@ function drawMoved(ctx: Context, { shape, matrix }: Placed, options: Options): v
   ctx.restore();
 }
 
-const layers: Surface[] = [];
+const surfaces: Surface[] = [];
 
 function drawAll(ctx: Context, all: readonly Placed[], options: Options, depth = 0): void {
   for (let i = 0; i < all.length; ) {
     const first = all[i] as Placed;
-    const fade = first.fades[depth];
+    const layer = first.layers[depth];
     let end = i + 1;
-    if (!fade) drawPlaced(ctx, first, options);
+    if (!layer) drawPlaced(ctx, first, options);
     else {
-      while (all[end]?.fades[depth]?.of === fade.of) end++;
-      if (fade.opacity > 0) {
-        drawFadedAsOne(ctx, all.slice(i, end), fade.opacity, options, depth);
+      while (all[end]?.layers[depth]?.of === layer.of) end++;
+      const together = all.slice(i, end);
+      if (layer.stages) {
+        // What is outside the view can come into it
+        const { view: _view, ...anywhere } = options ?? {};
+        const isFiltered = together.some((one) =>
+          one.layers.slice(depth + 1).some(({ stages }) => stages),
+        );
+        drawThrough(
+          ctx,
+          layer.stages,
+          (to) => drawAll(to, together, anywhere, depth + 1),
+          isFiltered,
+        );
+      } else if (layer.opacity > 0) {
+        drawFadedAsOne(ctx, together, layer.opacity, options, depth);
       }
     }
     i = end;
@@ -99,7 +105,12 @@ function drawFadedAsOne(
   options: Options,
   depth: number,
 ): void {
-  const box = boundsAt(placed);
+  const box = boundsAt(
+    placed.map((one) => {
+      const filter = one.layers.slice(depth + 1).find(({ stages }) => stages);
+      return { ...one, filtered: filter?.stages?.at(-1)?.box };
+    }),
+  );
   if (!box) return;
   const { a, d, e, f } = ctx.getTransform();
   const edge = 1;
@@ -108,8 +119,8 @@ function drawFadedAsOne(
   const width = Math.min(ctx.canvas.width, Math.ceil((box.x + box.width) * a + e) + edge) - left;
   const height = Math.min(ctx.canvas.height, Math.ceil((box.y + box.height) * d + f) + edge) - top;
   if (width <= 0 || height <= 0) return;
-  layers[depth] ??= createSurface(1, 1);
-  const layer = layers[depth] as Surface;
+  surfaces[depth] ??= createSurface(1, 1);
+  const layer = surfaces[depth] as Surface;
   layer.canvas.width = width;
   layer.canvas.height = height;
   layer.ctx.setTransform(a, 0, 0, d, e - left, f - top);
@@ -132,34 +143,42 @@ export function drawAt(
 ) {
   const motions = motionsOf(scene, only);
   const drawn = drawnByThePen(scene, motions);
-  const filters = placedFiltersOf(scene);
-  const placed = sortedShapes(scene)
+  const { filters } = motions;
+  const placed = placedFiltersOf(scene);
+  const all = sortedShapes(scene)
     .filter(isPainted)
     .map((shape): Placed => {
       const own = motions.shapes.get(shape.id);
-      const poses = [...movingAround(shape, motions), ...(own ? [own] : [])].map((moving) => ({
-        of: moving,
-        ...poseAt(moving, seconds),
-      }));
       const morphs = own?.end && !drawn.has(shape.id);
-      const ofShape = (only === undefined || only === shape.id) && filters.get(shape.id);
-      const stages = (ofShape || []).flatMap(({ filter, stagesAt, box }) => {
-        const moment = momentAt(filter, seconds, cycle);
-        return ((moment && stagesAt(moment)) ?? []).map((stage) => ({ stage, box }));
-      });
+      let matrix = IDENTITY;
+      const layers: Layer[] = [];
+      const add = (moving: Moving | undefined, placedFilters: readonly PlacedFilter[] = []) => {
+        if (moving) {
+          const pose = poseAt(moving, seconds);
+          matrix = multiply(matrix, pose.matrix);
+          if (pose.opacity < 1) layers.push({ of: moving, opacity: pose.opacity });
+        }
+        const stages = placedFilters.flatMap(({ filter, stagesAt, box }) => {
+          const moment = momentAt(filter, seconds, cycle);
+          return ((moment && stagesAt(moment)) ?? []).map((stage) => ({ stage, box }));
+        });
+        if (stages.length) layers.push({ of: placedFilters, stages });
+      };
+      for (const path of pathsOf(shape)) {
+        add(motions.groups.get(path), filters.groups.has(path) ? placed.groups.get(path) : []);
+      }
+      add(own, filters.shapes.has(shape.id) ? placed.shapes.get(shape.id) : []);
       return {
-        stages,
-        filtered: stages.at(-1)?.box,
         shape: morphs ? morphedShape(shape, morphedAt(own.motion, seconds)) : shape,
-        matrix: poses.reduce((matrix, pose) => multiply(matrix, pose.matrix), IDENTITY),
-        fades: poses.filter(({ opacity }) => opacity < 1),
+        matrix,
+        layers,
       };
     });
   const partOf = ({ id }: Shape) => {
     const byThePen = drawn.get(id);
     return byThePen && partAt(byThePen, seconds);
   };
-  drawAll(ctx, placed, drawn.size ? { ...options, partOf } : options);
+  drawAll(ctx, all, drawn.size ? { ...options, partOf } : options);
 }
 
 const NOTHING: Pick<Scene, "shapes"> = { shapes: {} };
@@ -176,15 +195,11 @@ function playerOf(drawing: Drawing): DrawingPlayer {
   };
 
   const sceneNow = () => toolEnvOf(drawing)?.store.getScene() ?? NOTHING;
-  const filtersOfShape = (id: string) => {
-    const { shapes } = sceneNow();
-    return Object.hasOwn(shapes, id) ? filtersOf(shapes[id] as Shape) : [];
-  };
   const lengthNow = () =>
     only === undefined
       ? lengthOf(sceneNow())
       : {
-          seconds: secondsOfOneRound(motionsOf(sceneNow(), only), filtersOfShape(only)),
+          seconds: secondsOfOneRound(motionsOf(sceneNow(), only)),
           endless: false,
         };
   const secondsPlayed = () => (performance.now() - startedAt) / 1000;
@@ -246,12 +261,7 @@ function playerOf(drawing: Drawing): DrawingPlayer {
     },
   };
   playerInternals.set(player, {
-    moves(id) {
-      const { shapes, groups } = motionsOf(sceneNow(), id);
-      const filtered =
-        id === undefined ? placedFiltersOf(sceneNow()).size : filtersOfShape(id).length;
-      return shapes.size + groups.size + filtered > 0;
-    },
+    moves: (id) => isMoving(motionsOf(sceneNow(), id)),
     get previewing() {
       return player.playing && only !== undefined;
     },

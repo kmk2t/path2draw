@@ -6,11 +6,12 @@ import type { Bounds } from "../core/bounds.ts";
 import { sceneFromData, sceneToData, strokeAsPath, withPathsOnly } from "../core/data.ts";
 import { exportBox } from "../core/drawn-bounds.ts";
 import {
+  type GroupFilters,
   type GroupMotions,
   given,
   grouped,
-  groupMotionsOnly,
   groupsOfCopies,
+  onlyOfGroups,
   shapeIdsOf,
   ungrouped,
 } from "../core/groups.ts";
@@ -305,6 +306,13 @@ function groupMotionsOf(value: unknown, member: string): GroupMotions {
   return { ...value } as GroupMotions;
 }
 
+function groupFiltersOf(value: unknown, member: string): GroupFilters {
+  if (!isObj(value)) {
+    throw new TypeError(`${member}.groupFilters: pass an object, such as { [group]: [filter] }`);
+  }
+  return { ...value } as GroupFilters;
+}
+
 function sameShape(a: PathShape, b: Shape): boolean {
   return (
     b.type === "path" &&
@@ -314,6 +322,7 @@ function sameShape(a: PathShape, b: Shape): boolean {
     sameProps(a.motion, b.motion) &&
     sameValues(a.groupMotions, b.groupMotions) &&
     sameValues(a.filter, b.filter) &&
+    sameValues(a.groupFilters, b.groupFilters) &&
     JSON.stringify(a.groups) === JSON.stringify(b.groups) &&
     a.z === b.z &&
     !a.hidden === !b.hidden &&
@@ -347,7 +356,7 @@ const NOT_OF_A_GROUP = [
   "text",
   "image",
   "groupMotions",
-  "filter",
+  "groupFilters",
 ] as const;
 
 /** `count` z values in order, all different, for when shapes share the z a shape has to go between. */
@@ -1185,26 +1194,29 @@ export function attachDrawingToStore(
       const wrong = shapes.length && NOT_OF_A_GROUP.find((name) => item[name] !== undefined);
       if (wrong) {
         throw new TypeError(
-          `${member}.${wrong}: "${id}" is a group, which takes transformBy, style, hidden, locked and motion; transformBy moves and resizes it`,
+          `${member}.${wrong}: "${id}" is a group, which takes transformBy, style, hidden, locked, motion and filter; transformBy moves and resizes it`,
         );
       }
-      const { motion: given, ...rest } = item;
+      const { motion: given, filter, ...rest } = item;
       const motion = given === undefined || given === null ? given : motionOf(given, member);
+      const filters = filter === undefined || filter === null ? filter : filtersOf(filter, member);
+      const withOwn = <T>(all: Readonly<Record<string, T>> = {}, own: T | null | undefined) => {
+        const others = onlyOfGroups(all, (group) => group !== id);
+        return own ? { ...others, [id]: own } : others;
+      };
       for (const shape of shapes) {
-        const { groupMotions = {} } = shape as PathShape;
-        const others = groupMotionsOnly(groupMotions, (group) => group !== id);
-        writeItem(
-          { ...rest, id: shape.id },
-          member,
-          motion !== undefined && { groupMotions: motion ? { ...others, [id]: motion } : others },
-        );
+        const { groupMotions, groupFilters } = shape as PathShape;
+        writeItem({ ...rest, id: shape.id }, member, {
+          groupMotions: motion === undefined ? groupMotions : withOwn(groupMotions, motion),
+          groupFilters: filter === undefined ? groupFilters : withOwn(groupFilters, filters),
+        });
       }
       return shapes.length > 0;
     };
     const writeItem = (
       item: ShapeUpdate | ShapeDraft,
       member: string,
-      inTheGroup: { groupMotions: GroupMotions | undefined } | false = false,
+      inTheGroup?: Pick<PathShape, "groupMotions" | "groupFilters">,
     ): string => {
       if (typeof item !== "object" || item === null) {
         throw new TypeError(`${member}: pass an object`);
@@ -1255,13 +1267,20 @@ export function attachDrawingToStore(
             : filtersOf(item.filter, member);
       const groups =
         item.groups === undefined ? old?.groups : checkIds(`${member}.groups`, item.groups);
-      let groupMotions =
+      const ofItsGroups = <T>(all: Readonly<Record<string, T>> | undefined) =>
+        item.groups && all && Object.keys(all).length > 0
+          ? onlyOfGroups(all, (group) => !!groups?.includes(group))
+          : all;
+      const groupMotions = ofItsGroups(
         item.groupMotions === undefined
-          ? (inTheGroup || old)?.groupMotions
-          : groupMotionsOf(item.groupMotions, member);
-      if (item.groups && groupMotions && Object.keys(groupMotions).length > 0) {
-        groupMotions = groupMotionsOnly(groupMotions, (group) => !!groups?.includes(group));
-      }
+          ? (inTheGroup ?? old)?.groupMotions
+          : groupMotionsOf(item.groupMotions, member),
+      );
+      const groupFilters = ofItsGroups(
+        item.groupFilters === undefined
+          ? (inTheGroup ?? old)?.groupFilters
+          : groupFiltersOf(item.groupFilters, member),
+      );
 
       let z: string | undefined;
       const place = item.z;
@@ -1323,6 +1342,7 @@ export function attachDrawingToStore(
         ...(motion && { motion }),
         ...(groupMotions && { groupMotions }),
         ...(filter && { filter }),
+        ...(groupFilters && { groupFilters }),
       };
       if (path) setPathBox(shape, path.box);
       else passPathBox(old, shape);

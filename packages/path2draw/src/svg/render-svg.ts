@@ -67,16 +67,19 @@ export const AT_REST_CLASS = "p2d-at-rest";
 /** The elements that animate the element they are in: a copy of them goes into each */
 type Animations = readonly Element[];
 
+/** Each `<filter>` with what puts it on, the first one first */
+type Filters = readonly { readonly filter: Element; readonly animations: Animations }[];
+
 export interface SVGMotions {
   readonly css: string;
   readonly box: Bounds;
   ofGroup(path: string): Animations | undefined;
+  filtersOfGroup(path: string): Filters | undefined;
   of(shape: Shape):
     | {
         readonly around: readonly Animations[];
         readonly insideTheFilter: readonly Animations[];
-        /** Each `<filter>` with what puts it on, the first one first */
-        readonly filters: readonly { readonly filter: Element; readonly animations: Animations }[];
+        readonly filters: Filters;
         readonly box: Bounds;
       }
     | undefined;
@@ -117,6 +120,16 @@ const animated = (animations: Animations | undefined, content: readonly Element[
 
 const moving = (content: readonly Element[], motions: readonly Animations[] = []) =>
   motions.reduceRight((inside, animations) => [animated(animations, inside)], content);
+
+/** The picture with the filters on it. Each `<filter>` is there once, also when its group is in parts. */
+const filteredBy = (filters: Filters = [], picture: readonly Element[]): readonly Element[] =>
+  filters.reduce<readonly Element[]>(
+    (inside, { filter, animations }) => [
+      ...(filter.parentNode ? [] : [filter]),
+      animated(animations, inside),
+    ],
+    picture,
+  );
 
 /** The `d` of a shape (for a stroke, built from the point list). */
 export function shapeD(shape: Shape): string {
@@ -219,7 +232,9 @@ export function renderToSVG(
     const kept = differs < 0 ? open.length : differs;
     while (open.length > kept) {
       const { path, content } = open.pop() as (typeof open)[number];
-      inside().push(animated(motions?.ofGroup(path), content));
+      inside().push(
+        animated(motions?.ofGroup(path), filteredBy(motions?.filtersOfGroup(path), content)),
+      );
     }
     for (const path of paths.slice(kept)) open.push({ path, content: [] });
   };
@@ -292,7 +307,10 @@ export function renderToSVG(
     if (shape.hidden || (!imageOf(shape) && !fill && (text || !stroke))) continue;
     goInto(
       pathsOf(shape).filter(
-        (path) => (groups.get(path)?.length ?? 0) > 1 || motions?.ofGroup(path) !== undefined,
+        (path) =>
+          (groups.get(path)?.length ?? 0) > 1 ||
+          motions?.ofGroup(path) !== undefined ||
+          motions?.filtersOfGroup(path) !== undefined,
       ),
     );
     const motion = motions?.of(shape);
@@ -313,10 +331,7 @@ export function renderToSVG(
     const withEffects = effects
       ? [effects, element("g", { filter: linkTo(`p2d-${shape.id}`) }, drawn)]
       : drawn;
-    const filtered = (motion?.filters ?? []).reduce<readonly Element[]>(
-      (picture, { filter, animations }) => [filter, animated(animations, picture)],
-      withEffects,
-    );
+    const filtered = filteredBy(motion?.filters, withEffects);
     inside().push(...moving(filtered, motion?.around));
   }
   goInto([]);

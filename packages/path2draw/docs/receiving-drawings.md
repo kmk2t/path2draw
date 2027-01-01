@@ -25,12 +25,13 @@ Each change of these lists is in the [changelog](../CHANGELOG.md) under **Drawin
 | `motion`       | 0.0.19            | nothing                                 | no `animate`                    |
 | `groupMotions` | 0.0.23            | nothing                                 | no `animate`                    |
 | `filter`       | 0.0.39            | nothing                                 | none                            |
+| `groupFilters` | 0.0.39            | nothing                                 | none                            |
 
 [`ShapeText`](reference/path2draw.md#shapetext) is `value`, `size` and `family` (0.0.11), and [`ShapeImage`](reference/path2draw.md#shapeimage) is `src`, `width` and `height` (0.0.12) and `grayscale`, `sepia`, `brightness` and `contrast` (0.0.19; each a `<feColorMatrix>` in the `<filter>` of the shape).
 
 [`ShapeMotion`](reference/path2draw.md#shapemotion) is `type`, `duration`, `delay` and `repeat`, and the amounts of its `type`: `x` and `y` of `"move"`, `turns` of `"rotate"`, `scale` of `"scale"`, `to` of `"fade"`, and none of `"blink"` (all 0.0.19) and `"draw"` (0.0.33), which can have an `order`. Since 0.0.38, `"draw"` can have a `to` too, the `to` of both can be `"in-out"`, with an optional `stay`, and every kind can have an `easing`. Since 0.0.39 there is `"morph"`, whose `d` is the form the shape turns into, or comes from when its `to` is `"in"` or `"in-out"`, as path data in the same units as the `d` of the shape: code that changes the `d` of a shape changes this one too. `groupMotions` is an object with a `ShapeMotion` for the id of each group that moves; every id is also in the `groups` of the shape. Code that takes a shape out of a group, or gives the group a new id, changes both fields.
 
-[`ShapeFilter`](reference/path2draw.md#shapefilter) (0.0.39) has the same fields for every `type` (`"glitch"` and `"mosaic"`): `amount`, `to`, `stay`, `duration`, `delay`, `repeat` and `easing`. `filter` is an array with at least one of them, and each `type` at most once.
+[`ShapeFilter`](reference/path2draw.md#shapefilter) (0.0.39) has the same fields for every `type` (`"glitch"` and `"mosaic"`): `amount`, `to`, `stay`, `duration`, `delay`, `repeat` and `easing`. `filter` is an array with at least one of them, and each `type` at most once. `groupFilters` has such an array by the id of each group of the shape that has filters, the same one in every shape of the group.
 
 The options are those of [`DrawingAppOptions`](reference/path2draw-ui.md#drawingappoptions). They stop what a person can do on the screen, not what code can write: `drawing.update`, `data` and a room take every field.
 
@@ -86,7 +87,7 @@ With `theme: "auto"`, also what **Save as SVG** of the drawing app writes when t
 - for a shape that is drawn as if by a pen (the `motion` `"draw"`, of the shape or of a group it is in, 0.0.33) no such `<g>`, but a `<mask>` before it for its fill, text or image, and one for its line, with a `<g>` and `<path>`s with the class `p2d-moving` in it, each with an `<animate>` of the `stroke-dashoffset`: one for each line of its path and each line of its text. The shape has the attribute `mask`, and is two `<path>`s when it has a fill and a line.
 - for a shape that turns into another (the `motion` `"morph"`, 0.0.39) no such `<g>`, but two `<path>`s: one with the class `p2d-morphing` and an `<animate>` of the `d` in it (with a `<set>` before it when it begins later from the other form), and the shape as it is, with the class `p2d-at-rest` and `display="none"`. The `<style>` shows the second in place of the first for a person who asked for less motion.
 
-- for a shape with a `filter` (0.0.39), a `<filter>` for each, and after it a `<g class="p2d-moving">` with an `<animate>` of the attribute `filter`, which puts it on and takes it off, and sometimes a `<set>` after it. The ids are `p2d-glitch-` and `p2d-mosaic-` with the id of the shape. In the `<filter>` are `<feFlood>`, `<feComposite>`, `<feOffset>`, `<feMerge>` with `<feMergeNode>`, `<feGaussianBlur>`, `<feTile>`, `<feComponentTransfer>` with `<feFuncA>`, and `<feMorphology>`, some of them with an `<animate>` or a `<set>`. A second `@media (prefers-reduced-motion:reduce)` in the `<style>` takes the filters off.
+- for a shape or group with a `filter` (0.0.39), a `<filter>` for each, and after it a `<g class="p2d-moving">` with an `<animate>` of the attribute `filter`, which puts it on and takes it off, and sometimes a `<set>` after it. The ids are `p2d-glitch-` and `p2d-mosaic-` with the id of the shape, or with `group-` and the ids of the groups from the outermost to that one, with `-` between them. A group that has a shape of another group between its shapes is in several parts, and its `<filter>` is only in the first. In the `<filter>` are `<feFlood>`, `<feComposite>`, `<feOffset>`, `<feMerge>` with `<feMergeNode>`, `<feGaussianBlur>`, `<feTile>`, `<feComponentTransfer>` with `<feFuncA>`, and `<feMorphology>`, some of them with an `<animate>` or a `<set>`. A second `@media (prefers-reduced-motion:reduce)` in the `<style>` takes the filters off.
 
 The attributes of the elements that move something are `attributeName`, `type`, `additive`, `values`, `keyTimes`, `calcMode`, `keySplines`, `begin`, `dur`, `repeatCount`, `fill` and `to`. Up to 0.0.36 the motions were CSS `@keyframes` instead.
 
@@ -119,6 +120,7 @@ export const HANDLED = {
   motion: "kept", // not in the SVG of toSVG
   groupMotions: "kept", // not in the SVG of toSVG
   filter: "kept", // not in the SVG of toSVG
+  groupFilters: "kept", // not in the SVG of toSVG
 } as const satisfies Record<keyof ShapeData, Handling>;
 ```
 
