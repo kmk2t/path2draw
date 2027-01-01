@@ -16,21 +16,16 @@ export type Stage =
   /** Squares of one color, this wide: an odd number */
   | { readonly blocks: number };
 
-/** From `from` seconds to the next frame the picture goes through `stages`; without them it is as it is. */
-export interface Frame {
-  readonly from: number;
-  readonly stages?: readonly Stage[];
+/** All a kind of filter knows of the time. */
+export interface Moment {
+  /** How much of the `amount` there is: above 0, up to 1 */
+  readonly strength: number;
+  /** The frames since its clock started, and after how many it starts again; no clock where it stands still */
+  readonly clock?: { readonly frame: number; readonly frames: number };
 }
 
-/** One round of a filter. All frames with stages have stages of the same build, so an SVG can change only the numbers. */
-export interface Round {
-  readonly frames: readonly Frame[];
-  readonly seconds: number;
-  /** Goes on again and again while the drawing plays, without an end of its own */
-  readonly repeats: boolean;
-}
-
-export const stagesAt = ({ frames, seconds, repeats }: Round, time: number) =>
-  !repeats && time >= seconds
-    ? undefined
-    : frames.findLast(({ from }) => from <= time % seconds)?.stages;
+/**
+ * The stages at a moment, and none when the picture is as it is. All that a filter ever gives have the same
+ * build, so that an SVG changes only the numbers.
+ */
+export type Kind = (moment: Moment) => readonly Stage[] | undefined;

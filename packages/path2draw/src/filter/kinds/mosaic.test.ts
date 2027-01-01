@@ -2,17 +2,14 @@ import { expect, it } from "vitest";
 import { mosaic, squaresOf } from "./mosaic.ts";
 
 it("has squares of odd widths, each about half of the one before", () => {
-  expect(squaresOf({ type: "mosaic", duration: 1 })).toEqual([33, 17, 9, 5, 3]);
-  expect(squaresOf({ type: "mosaic", duration: 1, size: 3 })).toEqual([3]);
-  expect(squaresOf({ type: "mosaic", duration: 1, size: 20.5 })).toEqual([21, 11, 5, 3]);
+  expect(squaresOf(32)).toEqual([33, 17, 9, 5]);
+  expect(squaresOf(20.5)).toEqual([21, 11, 5]);
+  expect(squaresOf(3)).toEqual([3]);
+  expect(squaresOf(1)).toEqual([]);
 });
 
-it("keeps the first squares for the delay, and gives each of the others the same time", () => {
-  const { frames, ...rest } = mosaic({ type: "mosaic", size: 9, duration: 3, delay: 1 });
-  expect(rest).toEqual({ seconds: 4, repeats: false });
-  expect(frames).toEqual([
-    { from: 0, stages: [{ blocks: 9 }] },
-    { from: 2, stages: [{ blocks: 5 }] },
-    { from: 3, stages: [{ blocks: 3 }] },
-  ]);
+it("has finer squares with less strength, and none without an amount", () => {
+  const blocks = [1, 0.6, 0.5, 0.1].map((strength) => mosaic(9)({ strength }));
+  expect(blocks).toEqual([9, 9, 5, 5].map((size) => [{ blocks: size }]));
+  expect(mosaic(0)({ strength: 1 })).toBeUndefined();
 });

@@ -739,7 +739,7 @@
                       "path2draw/*",
                       "node:*"
                     ],
-                    "message": "path2draw/animate uses only the public interface (../publicInterface.ts), the core (../core/), the SVG export (../svg/) and the internals of a drawing that no entry exports (../pointer/internals.ts): no other layer, no entry and no Node module, so that a page with it carries no tool of the canvas, no app and no room"
+                    "message": "path2draw/animate uses only the public interface (../publicInterface.ts), the core (../core/), the SVG export (../svg/), the filters (../filter/) and the internals of a drawing that no entry exports (../pointer/internals.ts): no other layer, no entry and no Node module, so that a page with it carries no tool of the canvas, no app and no room"
                   }
                 ]
               }

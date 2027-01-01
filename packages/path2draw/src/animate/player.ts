@@ -4,7 +4,6 @@ import { sortedShapes } from "../core/patch.ts";
 import { resolveStyle } from "../core/style.ts";
 import type { Scene, Shape } from "../core/types.ts";
 import { drawThrough, type PlacedStage } from "../filter/draw.ts";
-import { stagesAt } from "../filter/stages.ts";
 import {
   createSurface,
   drawShapes,
@@ -16,6 +15,7 @@ import {
 import type { Drawing, DrawingPlayer } from "../publicInterface.ts";
 import { animatedSVGOf } from "./animated-svg.ts";
 import { checkDrawing } from "./check-drawing.ts";
+import { momentAt } from "./filter-time.ts";
 import { placedFiltersOf } from "./filtered.ts";
 import { morphedShape } from "./morph.ts";
 import {
@@ -127,8 +127,8 @@ export function drawAt(
   scene: Pick<Scene, "shapes">,
   options: Options,
   only?: string,
-  /** The seconds since the start, also when `loop` starts the motions again: a glitch goes on */
-  played = seconds,
+  /** The seconds after which everything starts again */
+  cycle = 0,
 ) {
   const motions = motionsOf(scene, only);
   const drawn = drawnByThePen(scene, motions);
@@ -143,9 +143,10 @@ export function drawAt(
       }));
       const morphs = own?.end && !drawn.has(shape.id);
       const ofShape = (only === undefined || only === shape.id) && filters.get(shape.id);
-      const stages = (ofShape || []).flatMap(({ round, box }) =>
-        (stagesAt(round, round.repeats ? played : seconds) ?? []).map((stage) => ({ stage, box })),
-      );
+      const stages = (ofShape || []).flatMap(({ filter, stagesAt, box }) => {
+        const moment = momentAt(filter, seconds, cycle);
+        return ((moment && stagesAt(moment)) ?? []).map((stage) => ({ stage, box }));
+      });
       return {
         stages,
         filtered: stages.at(-1)?.box,
@@ -191,7 +192,7 @@ function playerOf(drawing: Drawing): DrawingPlayer {
   const draw: typeof drawShapes = (ctx, scene, options) => {
     const seconds = secondsPlayed();
     const whole = loop ? lengthOf(scene).seconds : 0;
-    drawAt(whole ? seconds % whole : seconds, ctx, scene, options, only, seconds);
+    drawAt(whole ? seconds % whole : seconds, ctx, scene, options, only, whole);
   };
 
   const halt = (): boolean => {

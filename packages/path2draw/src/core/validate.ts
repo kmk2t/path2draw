@@ -109,7 +109,11 @@ const AT_LEAST_0 = "a finite number of at least 0";
 
 const MAX_GROUPS = 32;
 
+/** Every type has the same fields */
+const FILTER_TYPES: Readonly<Record<ShapeFilter["type"], true>> = { glitch: true, mosaic: true };
+
 export const VALUES = {
+  filter: Object.keys(FILTER_TYPES),
   fillRule: ["nonzero", "evenodd"],
   lineCap: ["butt", "round", "square"],
   lineJoin: ["bevel", "round", "miter"],
@@ -131,11 +135,6 @@ const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
   blink: [],
   draw: ["to", "stay", "order"],
   morph: ["d", "to", "stay"],
-};
-
-const FILTER_KEYS: Readonly<Record<ShapeFilter["type"], readonly string[]>> = {
-  glitch: ["type", "amount", "speed"],
-  mosaic: ["type", "size", "duration", "delay"],
 };
 
 const LEGACY_STROKE_KEYS = ["points", "pressures"];
@@ -166,7 +165,7 @@ export const KEYS = {
   ],
   text: ["value", "size", "family"],
   image: ["src", "width", "height", "grayscale", "sepia", "brightness", "contrast"],
-  filter: FILTER_KEYS,
+  filter: ["type", "amount", "to", "stay", "duration", "delay", "repeat", "easing"],
   motion: Object.fromEntries(
     Object.entries(MOTION_AMOUNTS).map(([type, amounts]) => [
       type,
@@ -318,7 +317,6 @@ function checkFilters(v: unknown, path: string, issues: Issue[]): void {
     pushIssue(issues, path, "invalid_type", "filter must be an array: [{ type, … }]");
     return;
   }
-  const types = Object.keys(FILTER_KEYS);
   if (!v.length) pushIssue(issues, path, "out_of_range", "1 filter or more, or no filter");
   const seen = new Set<unknown>();
   v.forEach((one: unknown, i) => {
@@ -327,29 +325,26 @@ function checkFilters(v: unknown, path: string, issues: Issue[]): void {
       pushIssue(issues, at, "invalid_type", "a filter must be an object: { type, … }");
       return;
     }
-    const { type } = one;
-    if (!types.includes(type as string)) {
-      pushIssue(issues, join(at, "type"), "invalid_value", `one of ${types.join(" / ")}`);
-      return;
-    }
-    if (seen.has(type)) {
+    const oneOf = (key: "type" | "to" | "repeat" | "easing", values: readonly string[]) => {
+      if (values.includes(one[key] as string) || (key !== "type" && one[key] === undefined)) return;
+      pushIssue(issues, join(at, key), "invalid_value", `one of ${values.join(" / ")}`);
+    };
+    rejectUnknown(one, KEYS.filter, at, issues);
+    oneOf("type", VALUES.filter);
+    if (seen.has(one.type)) {
       pushIssue(issues, join(at, "type"), "invalid_value", "a filter of this type is there twice");
     }
-    seen.add(type);
-    rejectUnknown(one, FILTER_KEYS[type as ShapeFilter["type"]], at, issues);
-    const check = (key: string, valid: (n: number) => boolean, message: string) => {
-      if (one[key] !== undefined || key === "duration") {
-        checkNumVal(one[key], join(at, key), valid, message, issues);
+    seen.add(one.type);
+    const above0 = "a finite number greater than 0";
+    checkNumVal(one.duration, join(at, "duration"), (n) => n > 0, above0, issues);
+    for (const key of ["amount", "stay", "delay"]) {
+      if (one[key] !== undefined) {
+        checkNumVal(one[key], join(at, key), (n) => n >= 0, AT_LEAST_0, issues);
       }
-    };
-    if (type === "glitch") {
-      check("amount", (n) => n >= 0, AT_LEAST_0);
-      check("speed", (n) => n > 0 && n <= 3, "a number greater than 0, up to 3");
-    } else {
-      check("size", (n) => n >= 3, "a finite number of 3 or more");
-      check("duration", (n) => n > 0, "a finite number greater than 0");
-      check("delay", (n) => n >= 0, AT_LEAST_0);
     }
+    oneOf("to", VALUES.to);
+    oneOf("repeat", VALUES.repeat);
+    oneOf("easing", VALUES.easing);
   });
 }
 

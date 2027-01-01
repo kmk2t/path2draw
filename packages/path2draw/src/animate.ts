@@ -5,7 +5,8 @@
  * @remarks
  * The `motion` of a shape says how it moves (`drawing.update([{ id, motion }])` of `path2draw`):
  * it moves, turns, grows, fades, blinks or is drawn as if by a pen, once or again and again. It is part of the shape, so it
- * is saved, undone and sent with it. `animate(drawing).play()` plays it, and nothing plays before.
+ * is saved, undone and sent with it. A `filter` changes the picture of a shape while it plays, as a
+ * glitch or a mosaic. `animate(drawing).play()` plays it, and nothing plays before.
  *
  * It is an entry of the same package as `path2draw`, so there is nothing more to install, and a
  * page that does not import it carries none of it.

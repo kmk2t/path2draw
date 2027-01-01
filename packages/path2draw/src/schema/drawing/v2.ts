@@ -208,31 +208,26 @@ const schema = {
       properties: { type: { const: "morph" } },
     },
     filter: {
-      oneOf: [
-        {
-          description: "The picture slips sideways in bands, with its shadows in two colors",
-          type: "object",
-          required: ["type"],
-          properties: {
-            type: { const: "glitch" },
-            amount: ref("zeroOrMore"),
-            speed: { type: "number", exclusiveMinimum: 0, maximum: 3 },
-          },
-          additionalProperties: false,
+      description: "Every type has the same fields. duration, delay and stay are in seconds",
+      type: "object",
+      required: ["type", "duration"],
+      properties: {
+        type: { enum: ["glitch", "mosaic"] },
+        amount: {
+          description: "How strong it is, in drawing units; 0 leaves the picture as it is",
+          ...ref("zeroOrMore"),
         },
-        {
-          description: "The picture comes out of coarse squares, which get finer",
-          type: "object",
-          required: ["type", "duration"],
-          properties: {
-            type: { const: "mosaic" },
-            size: { type: "number", minimum: 3 },
-            duration: ref("seconds"),
-            delay: ref("zeroOrMore"),
-          },
-          additionalProperties: false,
+        to: {
+          description: "in: towards the picture as it is. Left out, it stays as strong as it is",
+          ...ref("to"),
         },
-      ],
+        stay: ref("zeroOrMore"),
+        duration: ref("seconds"),
+        delay: ref("zeroOrMore"),
+        repeat: ref("repeat"),
+        easing: ref("easing"),
+      },
+      additionalProperties: false,
     },
     motion: {
       description: "One of seven kinds. duration, delay and stay are in seconds",

@@ -698,9 +698,14 @@ describe("the filters of a shape", () => {
   const mosaic = { type: "mosaic", duration: 1 };
 
   it.each([
-    [[{ type: "glitch" }]],
-    [[{ type: "glitch", amount: 0, speed: 3 }]],
-    [[{ ...mosaic, size: 3, delay: 0 }, { type: "glitch" }]],
+    [[{ type: "glitch", duration: 2, repeat: "loop" }]],
+    [[{ type: "glitch", amount: 0, duration: 1, easing: "linear" }]],
+    [
+      [
+        { ...mosaic, to: "in-out", stay: 0, delay: 0 },
+        { type: "glitch", duration: 1, to: "in" },
+      ],
+    ],
   ])("are read and written as they are: %j", (filter) => {
     const data = withFilter(filter);
     expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);
@@ -711,16 +716,17 @@ describe("the filters of a shape", () => {
     ["of null", null, [""]],
     ["of none", [], [""]],
     ["with one that is no object", ["glitch"], ["[0]"]],
-    ["of a type it does not know", [mosaic, { type: "constructor" }], ["[1].type"]],
-    ["with the same type twice", [mosaic, { ...mosaic, size: 9 }], ["[1].type"]],
-    ["with a negative amount", [{ type: "glitch", amount: -1 }], ["[0].amount"]],
-    ["that stand still", [{ type: "glitch", speed: 0 }], ["[0].speed"]],
-    ["that flash too often", [{ type: "glitch", speed: 3.1 }], ["[0].speed"]],
+    ["of a type it does not know", [mosaic, { ...mosaic, type: "constructor" }], ["[1].type"]],
+    ["with the same type twice", [mosaic, { ...mosaic, amount: 9 }], ["[1].type"]],
     ["without a duration", [{ type: "mosaic" }], ["[0].duration"]],
     ["with a duration of 0", [{ ...mosaic, duration: 0 }], ["[0].duration"]],
-    ["with squares that are too small", [{ ...mosaic, size: 2.9 }], ["[0].size"]],
+    ["with a negative amount", [{ ...mosaic, amount: -1 }], ["[0].amount"]],
     ["with a negative delay", [{ ...mosaic, delay: -1 }], ["[0].delay"]],
-    ["with the amount of another", [{ type: "glitch", size: 9 }], ["[0].size"]],
+    ["that stay less than 0", [{ ...mosaic, stay: -1 }], ["[0].stay"]],
+    ["that go nowhere", [{ ...mosaic, to: "up" }], ["[0].to"]],
+    ["with an unknown repeat", [{ ...mosaic, repeat: 3 }], ["[0].repeat"]],
+    ["with an unknown easing", [{ ...mosaic, easing: "bounce" }], ["[0].easing"]],
+    ["with another field", [{ ...mosaic, size: 9 }], ["[0].size"]],
   ])("%s are a ValidationError, with its place", (_, filter, places) => {
     expect(issuePaths(withFilter(filter))).toEqual(
       places.map((place) => `shapes.m.filter${place}`),

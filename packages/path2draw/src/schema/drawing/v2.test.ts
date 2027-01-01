@@ -31,7 +31,7 @@ const DRAWING_SCHEMA = drawingSchema as unknown as Fields & {
     easing: { enum: string[] };
     to: { enum: string[] };
     id: { pattern: string; not: { enum: string[] } };
-    filter: { oneOf: (Fields & { properties: { type: { const: string } } })[] };
+    filter: Fields & { properties: { type: { enum: string[] } } };
     motion: {
       oneOf: (Fields & { properties: { type: { const: string }; to?: { $ref: string } } })[];
     };
@@ -77,8 +77,8 @@ function written(size: { width: number; height: number } | { infinite: true }): 
       locked: true,
       motion: { type: "move", x: 40, y: -1, duration: 2, delay: 0, repeat: "alternate" },
       filter: [
-        { type: "mosaic", duration: 1, size: 3, delay: 0 },
-        { type: "glitch", amount: 0, speed: 3 },
+        { type: "mosaic", duration: 1, amount: 3, delay: 0, to: "in-out", stay: 0 },
+        { type: "glitch", duration: 2, repeat: "loop", easing: "linear" },
       ],
     },
     {
@@ -373,9 +373,9 @@ const POOL: readonly unknown[] = [
   ["a", "a"],
   [1, 0, 0, 1, 0, 0],
   {},
-  [{ type: "glitch" }],
-  { type: "glitch", speed: 3 },
-  { type: "mosaic", duration: 1, size: 3 },
+  [{ type: "glitch", duration: 1 }],
+  { type: "glitch", duration: 1 },
+  { type: "mosaic", duration: 1, to: "in" },
   "glitch",
   "mosaic",
   { type: "blink", duration: 1 },
@@ -386,9 +386,9 @@ const POOL: readonly unknown[] = [
   { src: PICTURE, width: 1, height: 1 },
 ];
 
-const { motion, filter, ...flat } = KEYS;
+const { motion, ...flat } = KEYS;
 const NAMES = [
-  ...new Set(["points", "pressures", ...Object.values({ ...flat, ...motion, ...filter }).flat()]),
+  ...new Set(["points", "pressures", ...Object.values({ ...flat, ...motion }).flat()]),
 ];
 
 const change = fc.record({
@@ -482,12 +482,9 @@ describe("the fields of the schema are those of the reader", () => {
     expect(names($defs.image)).toEqual(sorted(KEYS.image));
   });
 
-  it("of every type of filter", () => {
-    const types = Object.fromEntries(
-      $defs.filter.oneOf.map((type) => [type.properties.type.const, names(type)]),
-    );
-    const known = Object.entries(KEYS.filter).map(([type, keys]) => [type, sorted(keys)]);
-    expect(types).toEqual(Object.fromEntries(known));
+  it("of a filter", () => {
+    expect(names($defs.filter)).toEqual(sorted(KEYS.filter));
+    expect($defs.filter.properties.type.enum).toEqual(VALUES.filter);
   });
 
   it("of every kind of motion", () => {

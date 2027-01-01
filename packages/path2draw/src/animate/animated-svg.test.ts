@@ -461,47 +461,64 @@ describe("toAnimatedSVG of values that no check has stopped", () => {
 });
 
 describe("toAnimatedSVG with filters", () => {
-  const mosaic = { type: "mosaic", size: 9, duration: 2, delay: 1 } as const;
-  const glitch = { type: "glitch" } as const;
+  const mosaic = { type: "mosaic", amount: 9, to: "in", duration: 2, delay: 1 } as const;
+  const glitch = { type: "glitch", duration: 2, repeat: "loop" } as const;
   const putsOn = (svg: string) =>
-    [...svg.matchAll(/<animate attributeName="filter"[^>]*>/g)].map(([tag]) => tag);
-  const attributes = (tag = "") =>
-    Object.fromEntries([...tag.matchAll(/ (\w+)="([^"]*)"/g)].map(([, name, v]) => [name, v]));
+    [...svg.matchAll(/<(?:set|animate) attributeName="filter"[^>]*>/g)].map(([tag]) =>
+      attributesOf(tag),
+    );
+  const ofFilter = (filter: object, motion?: Motion, options = {}) =>
+    putsOn(toAnimatedSVG(drawingWith(motion, { filter: [filter] }), options));
+  const TURNS = "none;url(#p2d-glitch-a);none;url(#p2d-glitch-a);none";
+  const always = { attributeName: "filter", calcMode: "discrete" };
 
   it("puts a mosaic on until its end, without an attribute that stays", () => {
     const svg = toAnimatedSVG(drawingWith(undefined, { filter: [mosaic] }));
-    expect(attributes(putsOn(svg)[0])).toEqual({
-      attributeName: "filter",
-      values: "url(#p2d-mosaic-a)",
-      calcMode: "discrete",
-      dur: "3s",
-    });
+    expect(putsOn(svg)).toEqual([{ ...always, values: "url(#p2d-mosaic-a)", dur: "3s" }]);
     expect(svg).toContain('<filter id="p2d-mosaic-a"');
     expect(svg).not.toContain(' filter="');
     expect(svg).toContain(".p2d-moving{filter:none!important}");
   });
 
-  it("takes the mosaic off until everything starts again with loop", () => {
-    const motion = { type: "blink", duration: 6 } as const;
-    const svg = toAnimatedSVG(drawingWith(motion, { filter: [mosaic] }), { loop: true });
-    expect(attributes(putsOn(svg)[0])).toMatchObject({
-      values: "url(#p2d-mosaic-a);none",
-      keyTimes: "0;0.5",
-      dur: "6s",
-      repeatCount: "indefinite",
-    });
+  it("keeps on what ends with its whole amount", () => {
+    const [on, stays, ...more] = ofFilter({ ...mosaic, to: "out" });
+    expect(on).toMatchObject({ dur: "3s", values: "none;url(#p2d-mosaic-a)" });
+    expect(stays).toEqual({ attributeName: "filter", to: "url(#p2d-mosaic-a)", begin: "3s" });
+    expect(more).toEqual([]);
   });
 
-  it("goes on with a glitch as long as the rest plays, or without an end", () => {
-    const of = (motion?: Motion, options = {}) =>
-      attributes(putsOn(toAnimatedSVG(drawingWith(motion, { filter: [glitch] }), options))[0]);
-    const values = "none;url(#p2d-glitch-a);none;url(#p2d-glitch-a);none";
-    expect(of()).toMatchObject({ values, dur: "2s", repeatCount: "indefinite" });
-    expect(of()).not.toHaveProperty("repeatDur");
-    const blink = { type: "blink", duration: 5 } as const;
-    expect(of(blink)).toMatchObject({ dur: "2s", repeatDur: "5s" });
-    expect(of(blink, { loop: true })).not.toHaveProperty("repeatDur");
-    expect(of({ ...blink, repeat: "loop" })).not.toHaveProperty("repeatDur");
+  it("takes the mosaic off until everything starts again with loop", () => {
+    const motion = { type: "blink", duration: 6 } as const;
+    expect(ofFilter(mosaic, motion, { loop: true })).toEqual([
+      {
+        ...always,
+        values: "url(#p2d-mosaic-a);none",
+        keyTimes: "0;0.5",
+        dur: "6s",
+        repeatCount: "indefinite",
+      },
+    ]);
+  });
+
+  it("repeats a glitch without an end, after its delay", () => {
+    expect(ofFilter({ ...glitch, duration: 9, delay: 1 })).toEqual([
+      expect.objectContaining({
+        values: TURNS,
+        begin: "1s",
+        dur: "2s",
+        repeatCount: "indefinite",
+      }),
+    ]);
+    const calms = ofFilter({ ...glitch, to: "in", delay: 1.5 });
+    expect(calms.map(({ begin, dur }) => [begin, dur])).toEqual([
+      [undefined, "1.5s"],
+      ["1.5s", "2s"],
+    ]);
+  });
+
+  it("writes nothing for an amount of 0", () => {
+    const svg = toAnimatedSVG(drawingWith(undefined, { filter: [{ ...mosaic, amount: 0 }] }));
+    expect(svg).not.toContain("<filter");
   });
 
   it("puts the first filter inside the second, and a fade around both", () => {
@@ -514,7 +531,7 @@ describe("toAnimatedSVG with filters", () => {
   });
 
   it("is not cut off on an infinite canvas where a glitch goes", () => {
-    const filter = [{ type: "glitch", amount: 40 }];
+    const filter = [{ ...glitch, amount: 40 }];
     const drawing = drawingWith(
       undefined,
       { filter },

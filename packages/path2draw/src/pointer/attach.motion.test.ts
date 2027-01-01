@@ -360,7 +360,10 @@ describe("the motion of a group when the groups change", () => {
 });
 
 describe("drawing.update with a filter", () => {
-  const FILTER = [{ type: "mosaic", duration: 1 }, { type: "glitch" }] as const;
+  const FILTER = [
+    { type: "mosaic", duration: 1 },
+    { type: "glitch", duration: 1 },
+  ] as const;
   const filterIn = (drawing: ReturnType<typeof withMotion>) => drawing.getByIds(["a"])[0]?.filter;
   const withFilter = () => {
     const drawing = withMotion();
@@ -403,7 +406,7 @@ describe("drawing.update with a filter", () => {
     const before = drawing.shapes;
     const update = (id: string, filter: unknown) => () => drawing.update([{ id, filter } as never]);
     expect(update("a", { type: "glitch" })).toThrow(TypeError);
-    expect(update("a", [{ type: "glitch", speed: 9 }])).toThrow("speed");
+    expect(update("a", [{ type: "glitch", duration: 0 }])).toThrow("duration");
     expect(update(group, FILTER)).toThrow("is a group");
     expect(drawing.shapes).toBe(before);
     drawing.destroy();

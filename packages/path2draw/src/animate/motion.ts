@@ -6,7 +6,6 @@ import { applyToPoint, IDENTITY, isIdentity, type Matrix } from "../core/matrix.
 import { sortedShapes } from "../core/patch.ts";
 import { resolveStyle } from "../core/style.ts";
 import type { Scene, Shape, ShapeFilter, ShapeMotion } from "../core/types.ts";
-import { endOf, secondsOf } from "../filter/filters.ts";
 import { shapeGeometry } from "../pointer/internals.ts";
 import { curveOf, ease } from "./easing.ts";
 import { morphedShape, morphOf } from "./morph.ts";
@@ -61,6 +60,13 @@ function movingGroupsOf(scene: Pick<Scene, "shapes">): Map<Path, Moving> {
   return moving;
 }
 
+/** The times of a filter are those of a motion: it takes the shape as it is away, as a fade takes the shape. */
+export const asFade = ({ to = "out", ...times }: ShapeFilter): ShapeMotion => ({
+  ...times,
+  type: "fade",
+  to,
+});
+
 /** The filters that have something to work on */
 export const filtersOf = (shape: Shape): readonly ShapeFilter[] =>
   (shape.type === "path" && isPainted(shape) && shapeGeometry(shape)?.bounds && shape.filter) || [];
@@ -95,21 +101,19 @@ const each = ({ shapes, groups }: Motions): ShapeMotion[] =>
 export function lengthOf(scene: Pick<Scene, "shapes">): { seconds: number; endless: boolean } {
   let seconds = 0;
   let endless = false;
-  for (const motion of each(motionsOf(scene))) {
+  const filters = Object.values(scene.shapes).flatMap(filtersOf).map(asFade);
+  for (const motion of [...each(motionsOf(scene)), ...filters]) {
     if ((motion.repeat ?? "once") === "once") {
       seconds = Math.max(seconds, (motion.delay ?? 0) + roundOf(motion));
     } else endless = true;
   }
-  const filters = Object.values(scene.shapes).flatMap(filtersOf);
-  for (const filter of filters) seconds = Math.max(seconds, endOf(filter) ?? 0);
-  return { seconds, endless: endless || (!seconds && filters.length > 0) };
+  return { seconds, endless };
 }
 
 export function secondsOfOneRound(motions: Motions, filters: readonly ShapeFilter[] = []): number {
   return Math.max(
     0,
-    ...filters.map(secondsOf),
-    ...each(motions).map(
+    ...[...each(motions), ...filters.map(asFade)].map(
       (motion) => (motion.delay ?? 0) + roundOf(motion) * (motion.repeat === "alternate" ? 2 : 1),
     ),
   );

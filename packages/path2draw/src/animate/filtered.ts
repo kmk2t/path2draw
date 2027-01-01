@@ -1,4 +1,4 @@
-import type { Scene, Shape } from "../core/types.ts";
+import type { Scene } from "../core/types.ts";
 import { type PlacedFilter, placeFilters } from "../filter/filters.ts";
 import { boundsOfMotion, filtersOf, motionsOf, movingAround } from "./motion.ts";
 
@@ -14,9 +14,10 @@ export function placedFiltersOf(
   let all = known.get(scene.shapes);
   if (!all) {
     const motions = motionsOf(scene);
-    const placed = (shape: Shape): PlacedFilter[] => {
+    const placed = new Map<string, readonly PlacedFilter[]>();
+    for (const shape of Object.values(scene.shapes)) {
       const filters = filtersOf(shape);
-      if (!filters.length) return [];
+      if (!filters.length) continue;
       const own = motions.shapes.get(shape.id);
       const atRest = boundsOfMotion(shape);
       const wholeWay = boundsOfMotion(
@@ -24,14 +25,9 @@ export function placedFiltersOf(
         ...movingAround(shape, motions),
         ...(own ? [own] : []),
       );
-      return atRest && wholeWay ? placeFilters(filters, wholeWay, atRest.height) : [];
-    };
-    all = new Map(
-      Object.values(scene.shapes).flatMap((shape) => {
-        const filters = placed(shape);
-        return filters.length ? [[shape.id, filters] as const] : [];
-      }),
-    );
+      if (atRest && wholeWay) placed.set(shape.id, placeFilters(filters, wholeWay, atRest.height));
+    }
+    all = placed;
     known.set(scene.shapes, all);
   }
   return all;

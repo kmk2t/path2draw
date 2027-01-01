@@ -14,6 +14,7 @@ import {
   type SVGMotions,
 } from "../svg/render-svg.ts";
 import { checkDrawing } from "./check-drawing.ts";
+import { partsOf } from "./filter-time.ts";
 import { placedFiltersOf } from "./filtered.ts";
 import { animationsOf, type Change } from "./frames.ts";
 import { formToPathData, morphOf } from "./morph.ts";
@@ -108,8 +109,7 @@ function groupsMovedShapeByShape(scene: Scene, groups: Motions["groups"]) {
 }
 
 function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
-  const { seconds, endless } = lengthOf(scene);
-  const cycle = loop ? seconds : 0;
+  const cycle = loop ? lengthOf(scene).seconds : 0;
   const allFilters = placedFiltersOf(scene);
   const all = motionsOf(scene);
   const motions: Motions = { shapes: withoutDraw(all.shapes), groups: withoutDraw(all.groups) };
@@ -157,11 +157,10 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
         ...paths.map((path) => ofGroups.get(path) as Element[]),
         ...(fades ? [] : animation),
       ],
-      filters: filters.map((placed) =>
-        filterMarkup(placed, `p2d-${placed.type}-${shape.id}`, {
-          cycle,
-          end: endless ? undefined : seconds,
-        }),
+      filters: filters.flatMap(
+        ({ filter, stagesAt, box }) =>
+          filterMarkup(partsOf(filter, stagesAt, cycle), box, `p2d-${filter.type}-${shape.id}`) ??
+          [],
       ),
       box,
     });

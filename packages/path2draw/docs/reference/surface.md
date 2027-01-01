@@ -524,6 +524,7 @@ path2draw:ShapeAlignment type: "left" | "center" | "right" | "top" | "middle" | 
 path2draw:ShapeChanges type: Readonly<Record<string, ShapeData | null>>
 path2draw:ShapeData interface
 path2draw:ShapeData.d property readonly: string
+path2draw:ShapeData.filter property readonly?: readonly ShapeFilter[]
 path2draw:ShapeData.groupMotions property readonly?: Readonly<Record<string, ShapeMotion>>
 path2draw:ShapeData.groups property readonly?: readonly string[]
 path2draw:ShapeData.hidden property readonly?: true
@@ -538,6 +539,7 @@ path2draw:ShapeData.z property readonly: string
 path2draw:ShapeDraft interface
 path2draw:ShapeDraft.d property readonly: string | ((path: CanvasPath) => void)
 path2draw:ShapeDraft[extends] extends: ShapeProps
+path2draw:ShapeFilter type: { readonly type: "glitch" | "mosaic"; readonly amount?: number; readonly to?: "in" | "out" | "in-out"; readonly stay?: number; readonly duration: number; readonly delay?: number; readonly repeat?: "once" | "loop" | "alternate"; readonly easing?: "linear" | "ease-in" | "ease-out" | "ease-in-out"; }
 path2draw:ShapeImage interface
 path2draw:ShapeImage.brightness property readonly?: number
 path2draw:ShapeImage.contrast property readonly?: number
@@ -549,6 +551,7 @@ path2draw:ShapeImage.width property readonly: number
 path2draw:ShapeMotion type: { readonly duration: number; readonly delay?: number; readonly repeat?: "once" | "loop" | "alternate"; readonly easing?: "linear" | "ease-in" | "ease-out" | "ease-in-out"; } & ({ readonly type: "move"; readonly x: number; readonly y: number; } | { readonly type: "rotate"; readonly turns: number; } | { readonly type: "scale"; readonly scale: number; } | { readonly type: "fade"; readonly to: "in" | "out" | "in-out"; readonly stay?: number; } | { readonly type: "blink"; } | { readonly type: "draw"; readonly to?: "in" | "out" | "in-out"; readonly stay?: number; readonly order?: "sequence" | "together"; } | { readonly type: "morph"; readonly d: string; readonly to?: "in" | "out" | "in-out"; readonly stay?: number; })
 path2draw:ShapeProps interface
 path2draw:ShapeProps.d property readonly?: string | ((path: CanvasPath) => void)
+path2draw:ShapeProps.filter property readonly?: readonly ShapeFilter[] | null
 path2draw:ShapeProps.groupMotions property readonly?: Readonly<Record<string, ShapeMotion>>
 path2draw:ShapeProps.groups property readonly?: readonly string[]
 path2draw:ShapeProps.hidden property readonly?: boolean
