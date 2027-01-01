@@ -199,10 +199,10 @@ export async function bestRoundMs(
   name: string,
   limitMs: number,
   round: (n: number) => Promise<TimedRound>,
+  rounds = 3,
 ): Promise<number> {
-  const ROUNDS = 3;
   let best = Infinity;
-  for (let n = 0; n < ROUNDS && best >= limitMs; n++) {
+  for (let n = 0; n < rounds && best >= limitMs; n++) {
     const { ms, machine } = await round(n);
     best = Math.min(best, ms / machine.slowness);
     console.info(`${name}: ${ms.toFixed(1)}ms on ${describeMachine(machine)}`);
