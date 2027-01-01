@@ -148,6 +148,27 @@ describe("StillLayers", () => {
     expect(draw(moved(2))).toMatchObject({ screen: [], kept: [id] });
   });
 
+  it("lets the caller paint the shapes that move, and every shape when many are between them", () => {
+    const layers = new StillLayers();
+    const screen = new FakeContext({ width: SIZE, height: SIZE });
+    const shapes = many();
+    const painted = (live: string[]) => {
+      const calls: string[][] = [];
+      layers.draw(
+        screen as unknown as CanvasRenderingContext2D,
+        sceneOf(shapes),
+        { view: { x: 0, y: 0, width: SIZE, height: SIZE } },
+        (shape) => live.includes(shape.id),
+        false,
+        (_ctx, some) => calls.push(some.map(({ id }) => id)),
+      );
+      return calls;
+    };
+    expect(painted([name(3), name(5)])).toEqual([[name(3), name(4), name(5)]]);
+    expect(painted([])).toEqual([]);
+    expect(painted([name(0), name(COUNT - 1)])).toEqual([shapes.map(({ id }) => id)]);
+  });
+
   it("paints only the shapes around one that changed or is gone", () => {
     const { draw } = board();
     const shapes = many();

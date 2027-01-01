@@ -1135,12 +1135,12 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
         if (!(event instanceof KeyboardEvent) || event.key !== "Escape") return;
         if (event.isComposing || !(playback.playing || playback.previewing)) return;
         event.preventDefault();
-        playback.stop();
+        playback.end();
       };
       const CLICK_AFTER_PRESS_MS = 500;
       const endThePreviewAndKeepThePressFromTheUnseenSheet = (event: Event) => {
         if (!playback.previewing) return;
-        playback.stop();
+        playback.end();
         if (!sheet) return;
         event.preventDefault();
         event.stopPropagation();
@@ -1273,7 +1273,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       },
       set disabled(value: boolean) {
         disabledByThePage = Boolean(value);
-        if (disabledByThePage) playback?.stop();
+        playback?.pause(disabledByThePage);
         followPlayback();
       },
       get theme() {

@@ -108,7 +108,7 @@ function touchedBy(env: ToolEnv, [a, b]: Marquee): ShapeId[] {
   return shapes.flatMap((shape) => {
     const outermost = shape.groups?.[0];
     if (outermost && seen.has(outermost)) return [];
-    const box = touchableFor(env, shape) && curveBounds(shape);
+    const box = touchableFor(env, shape) && curveBounds(env.seen?.(shape) ?? shape);
     const isTouched =
       box &&
       box.x <= Math.max(a.x, b.x) &&
