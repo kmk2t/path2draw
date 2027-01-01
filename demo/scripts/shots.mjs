@@ -1,7 +1,7 @@
 // Takes pictures by drawing on the demo with Playwright.
 //   node scripts/shots.mjs [<folder>]                  the pictures of the README (demo.webp, demo.png on a phone)
 //   node scripts/shots.mjs --top <folder> [<URL>]      the demo, mountDrawingApp: every control, the layers, and a reload
-//                                                      (top-390x844-first.png and top-1280x800-first.png: the first visit, with the hello selected
+//                                                      (top-390x844-first.png and top-1280x800-first.png: the first visit, with the p selected
 //                                                      in -selected; top-390x844.png, top-390x844-layers.png with a finger, top-1280x800-empty.png,
 //                                                      top-1280x800.png, top-1280x800-from-phone.png: the drawing of the phone on a wide screen)
 // Without a URL (such as https://kmk2t.github.io/path2draw/) it serves demo/ with Vite.
@@ -425,26 +425,15 @@ function doodleOf(layout) {
   return { doodle, area, ids: Object.keys(doodle.shapes) };
 }
 
-function nodesOfRelativePath(d) {
-  const [start, ...curves] = d.split(/(?=[Mc])/);
-  const [x0, y0] = start
-    .slice(1)
-    .trim()
-    .split(/[\s,]+/)
-    .map(Number);
-  const nodes = [[x0, y0]];
-  for (const curve of curves) {
-    const numbers = curve
-      .slice(1)
-      .trim()
-      .split(/[\s,]+/)
-      .map(Number);
-    for (let i = 0; i + 5 < numbers.length; i += 6) {
-      const [x, y] = nodes[nodes.length - 1];
-      nodes.push([x + numbers[i + 4], y + numbers[i + 5]]);
-    }
-  }
-  return nodes;
+/** The ends of the lines and curves of path data of absolute M, L and C */
+function nodesOfPath(d) {
+  return d.match(/[MLC][^MLC]*/g).flatMap((command) => {
+    const numbers = command.slice(1).trim().split(/\s+/).map(Number);
+    const step = command[0] === "C" ? 6 : 2;
+    const nodes = [];
+    for (let i = step; i <= numbers.length; i += step) nodes.push(numbers.slice(i - 2, i));
+    return nodes;
+  });
 }
 
 /** An arrow that follows the mouse: a screenshot does not show the real pointer */
@@ -756,17 +745,20 @@ async function shootTop(browser, url, { viewport, touch }) {
     "a first drawing on an infinite canvas (the zoom has the button that fits everything drawn)",
     () => document.querySelectorAll(".p2d-zoom-button").length === 4,
   );
-  const helloNodes = nodesOfRelativePath(doodle.shapes.hello.d);
-  const onHello = (i) => [
-    board.x + (helloNodes[i][0] / area.width) * board.width,
-    board.y + (helloNodes[i][1] / area.height) * board.height,
-  ];
+  const onLetter = (id, i) => {
+    const [x, y] = nodesOfPath(doodle.shapes[id].d).at(i);
+    return [board.x + (x / area.width) * board.width, board.y + (y / area.height) * board.height];
+  };
   const dark = (rgb) => Math.max(...rgb) < 110;
-  for (const i of [0, Math.floor(helloNodes.length / 2), helloNodes.length - 1]) {
+  for (const [id, isIt] of [
+    ["p", dark],
+    ["two", blue],
+    ["w", dark],
+  ]) {
     await expectColor(
-      `the hello of the first drawing in the middle of the canvas (point ${i})`,
-      onHello(i),
-      dark,
+      `the letter ${id} of the first drawing in the middle of the canvas`,
+      onLetter(id, -1),
+      isIt,
     );
   }
   // What the font of the machine does is not what this checks (a word is wider in one font than in
@@ -799,19 +791,19 @@ async function shootTop(browser, url, { viewport, touch }) {
   });
   shots.push(["-first", await page.screenshot()]);
   await pick("tool", "select");
-  await pressTwice(onHello(Math.floor(helloNodes.length / 2)));
+  await pressTwice(onLetter("p", 2));
   await expect(
-    "selecting the hello of the first drawing with the select tool",
+    "selecting the p of the first drawing with the select tool",
     (want) => {
       const current = document.querySelector('.p2d-layer-row[aria-current="true"]');
       return current !== null && current === document.querySelector(want);
     },
-    row(ids.indexOf("hello") + 1),
+    row(ids.indexOf("p") + 1),
   );
-  const [cornerX, cornerY] = onHello(0);
+  const [cornerX, cornerY] = onLetter("p", 0);
   const around = { x: cornerX - 14, y: cornerY - 14, width: 28, height: 28 };
   const handlePixels = await handlePixelsIn(browser, await page.screenshot({ clip: around }));
-  if (handlePixels < 10) throw new Error("The select tool shows no handle on the end of the hello");
+  if (handlePixels < 10) throw new Error("The select tool shows no handle on the end of the p");
   shots.push(["-selected", await page.screenshot()]);
   await pick("tool", "pen");
   await tap(button("New page"));

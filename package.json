@@ -29,7 +29,7 @@
     "demo:shots": "bun run --filter path2draw-demo demo:shots",
     "demo:logo": "bun run --filter path2draw-demo demo:logo",
     "shots": "bun run --filter path2draw-demo shots",
-    "demo:sample": "bun run --filter path2draw demo:sample"
+    "demo:sample": "bun run --filter path2draw-demo demo:sample"
   },
   "devEngines": {
     "runtime": {
