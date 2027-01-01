@@ -1499,7 +1499,8 @@
     border-inline-start: 2px solid var(--_p2d-border);
   }
 
-  .p2d-inspector-group [hidden] {
+  .p2d-inspector-group [hidden],
+  .p2d-inspector-body > .p2d-inspector-row[hidden] {
     display: none;
   }
 

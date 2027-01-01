@@ -12,6 +12,7 @@ import { drawnPathData, reshaped, scaledByTransform, type Upright, uprightOf } f
 import type { Editor } from "./editor.ts";
 import { focusAlsoInSafari } from "./focus.ts";
 import { groupActionOf, motionTargetOf } from "./groups.ts";
+import { morphPairOf, morphSelected, splitMorph } from "./morph.ts";
 import { createPalette } from "./palette.ts";
 import {
   buildBoxPath,
@@ -751,7 +752,7 @@ function effectsSection(env: Env): Section {
 
 type MotionType = ShapeMotion["type"];
 
-/** A morph needs another form to turn into, so it is not chosen here */
+/** A morph needs another shape to turn into, so it is made of two selected shapes instead */
 type NewMotionType = Exclude<MotionType, "morph">;
 
 const NEW_MOTIONS: { readonly [T in NewMotionType]: Extract<ShapeMotion, { readonly type: T }> } = {
@@ -894,6 +895,10 @@ function motionSection(env: Env, playback: Playback): Section {
     kind.focus();
   });
 
+  const split = button(labels.splitMorph, () => {
+    if (!editor.disabled) splitMorph(drawing);
+  });
+
   const moving = rowOf("p2d-inspector-group", [
     amountsPair,
     fade.element,
@@ -901,17 +906,26 @@ function motionSection(env: Env, playback: Playback): Section {
     order.element,
     timesPair,
     repeats.element,
-    rowOf("p2d-inspector-actions", [preview, remove]),
+    rowOf("p2d-inspector-actions", [preview, split, remove]),
   ]);
   const element = details("motion");
   const body = el("div", "p2d-inspector-body");
-  body.append(row(labelFor(labels.motionKind, kind.id), kind), moving);
+  const kindRow = row(labelFor(labels.motionKind, kind.id), kind);
+  const pair = rowOf("p2d-inspector-actions", [
+    button(labels.makeMorph, () => {
+      if (!editor.disabled && morphSelected(drawing)) kind.focus();
+    }),
+  ]);
+  body.append(kindRow, moving, pair);
   element.append(el("summary", "", labels.motion), body);
 
   const isGroup = (target: string) => !drawing.shapes.some((shape) => shape.id === target);
   const fill = () => {
     const target = motionTargetOf(drawing);
     const motion = target?.motion;
+    kindRow.hidden = !target;
+    pair.hidden = !!target;
+    split.hidden = motion?.type !== "morph";
     if (motion?.type === "morph") kind.append(morph);
     else morph.remove();
     kind.value = motion?.type ?? "";
@@ -938,7 +952,12 @@ function motionSection(env: Env, playback: Playback): Section {
     repeats.show(motion.repeat ?? "once");
     preview.disabled = !playback.moves(target.id);
   };
-  return { element, fill, fillMany: fill, fitsMany: () => !!motionTargetOf(drawing) };
+  return {
+    element,
+    fill,
+    fillMany: fill,
+    fitsMany: () => !!(motionTargetOf(drawing) ?? morphPairOf(drawing)),
+  };
 }
 
 function openShape(env: Env) {

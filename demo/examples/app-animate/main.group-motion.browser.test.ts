@@ -71,7 +71,6 @@ describe("the motion of a group in the drawing app", () => {
         box("b", 250),
       ]);
       await select("a", "b");
-      expect(inBar("Motion")?.checkVisibility()).toBe(false);
       await userEvent.click(inBar("Group")!);
       const group = drawing.shapes[0]?.groups?.[0] ?? "";
       await userEvent.click(inBar("Motion")!);
@@ -185,8 +184,6 @@ describe("the motion of a group in the drawing app", () => {
     await select("a", "b");
     await userEvent.click(inBar("Ungroup")!);
     expect(groupMotions()).toEqual([undefined, undefined]);
-    await frames();
-    expect(inBar("Motion")?.checkVisibility()).toBe(false);
     drawing.undo();
     expect(groupMotions()).toEqual([{ g: SPIN }, { g: SPIN }]);
   });

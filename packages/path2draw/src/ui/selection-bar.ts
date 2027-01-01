@@ -5,6 +5,7 @@ import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import { focusAlsoInSafari, focusOnce } from "./focus.ts";
 import { groupActionOf, motionTargetOf, selectedPartsOf } from "./groups.ts";
+import { morphPairOf } from "./morph.ts";
 import type { PaintButton } from "./paint.ts";
 import type { Palette } from "./palette.ts";
 import { activeElementOf } from "./popup.ts";
@@ -176,7 +177,7 @@ export function mountSelectionBar(
                 createSvgIcon("M21 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0zM3 7h6M2 12h5M3 17h6"),
               text: labels.motion,
               disabled: () => false,
-              hidden: () => !motionTargetOf(drawing),
+              hidden: () => !motionTargetOf(drawing) && !morphPairOf(drawing),
               click: (button: HTMLButtonElement) => {
                 focusAlsoInSafari(button);
                 openMotion(button);
