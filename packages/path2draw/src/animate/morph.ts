@@ -1,6 +1,7 @@
 import { quadToCubic, split } from "../core/bezier.ts";
 import type { PathShape, Shape } from "../core/types.ts";
 import { type Line, linesOf, n } from "./lines.ts";
+import { type Looks, looksOf, type MorphInPlace, styleBetween } from "./look.ts";
 
 type Cubic = readonly number[];
 type Point = readonly [x: number, y: number];
@@ -305,13 +306,16 @@ export function formToPathData(numbers: readonly number[], lines: Morph["lines"]
 }
 
 const morphs = new WeakMap<Shape, Morph | undefined>();
+const looks = new WeakMap<Shape, Looks | undefined>();
 
 /** How the shape turns into the path data of its motion; `undefined` for a shape that does not. */
 export function morphOf(shape: Shape): Morph | undefined {
   if (shape.type !== "path" || shape.motion?.type !== "morph") return undefined;
+  const { d, style: other } = shape.motion as MorphInPlace;
+  if (d === undefined) return undefined;
   if (!morphs.has(shape)) {
-    const filled = shape.style.fillStyle !== undefined;
-    morphs.set(shape, morphBetween(shape.d, shape.motion.d, filled));
+    const filled = (shape.style.fillStyle ?? other?.fillStyle) !== undefined;
+    morphs.set(shape, morphBetween(shape.d, d, filled));
   }
   return morphs.get(shape);
 }
@@ -322,6 +326,12 @@ export function morphedShape(shape: Shape, share: number): Shape {
   if (!morph || shape.type !== "path" || shape.motion?.type !== "morph") return shape;
   const { from, to, lines } = morph;
   const now = from.map((number, i) => number + ((to[i] as number) - number) * share);
-  const d = share === 1 ? shape.motion.d : formToPathData(now, lines);
-  return { ...(shape as PathShape), d };
+  const d = (share === 1 && shape.motion.d) || formToPathData(now, lines);
+  if (!looks.has(shape)) looks.set(shape, looksOf(shape));
+  const look = looks.get(shape);
+  return {
+    ...(shape as PathShape),
+    d,
+    ...(look && { style: styleBetween(shape.style, look, share) }),
+  };
 }

@@ -2,6 +2,7 @@ import type { Bounds } from "../core/bounds.ts";
 import { BLUR_REACH_IN_SIGMAS, boundsWithEffects, overlaps } from "../core/drawn-bounds.ts";
 import { imageOf } from "../core/image.ts";
 import { IDENTITY } from "../core/matrix.ts";
+import { asSeen } from "../core/morph-pairs.ts";
 import { sortedShapes } from "../core/patch.ts";
 import { traceStroke } from "../core/stroke.ts";
 import { resolveStyle } from "../core/style.ts";
@@ -41,7 +42,7 @@ export function drawScene(
   options: DrawSceneOptions = {},
 ): void {
   clearScene(ctx, scene);
-  drawShapes(ctx, scene, options);
+  drawShapes(ctx, asSeen(scene), options);
 }
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;

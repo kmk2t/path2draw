@@ -83,7 +83,10 @@ export function reshaped(
   if (!transform) return { id, d };
   const [a, b, c, e] = transform;
   const scale = Math.sqrt(Math.abs(a * e - b * c));
-  const end = motion?.type === "morph" && drawnPathData({ ...shape, d: motion.d, transform: rest });
+  const end =
+    motion?.type === "morph" &&
+    motion.d !== undefined &&
+    drawnPathData({ ...shape, d: motion.d, transform: rest });
   return {
     id,
     d,

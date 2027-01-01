@@ -18,7 +18,9 @@ import { checkDrawing } from "./check-drawing.ts";
 import { partsOf } from "./filter-time.ts";
 import { placedFiltersOf } from "./filtered.ts";
 import { animationsOf, type Change } from "./frames.ts";
+import { lookChanges, looksOf } from "./look.ts";
 import { formToPathData, morphOf } from "./morph.ts";
+import { inPlace } from "./morph-pair.ts";
 import {
   boundsOfMotion,
   isPainted,
@@ -150,9 +152,14 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
         { at: 1, value: from },
       ];
       const write = (numbers: readonly number[]) => formToPathData(numbers, lines);
-      morphs.set(shape.id, {
-        d: write(from),
-        animations: animationsOf({ attribute: "d", stops, write }, own.motion, cycle),
+      morphs.set(shape.id, (recolor) => {
+        const looks = looksOf(shape, recolor);
+        const look = looks && lookChanges(looks);
+        const changes: Change[] = [{ attribute: "d", stops, write }, ...(look?.changes ?? [])];
+        return {
+          attributes: { d: write(from), ...look?.atRest },
+          animations: changes.flatMap((change) => animationsOf(change, own.motion, cycle)),
+        };
       });
     }
     const innermost = own ? [own] : [];
@@ -208,7 +215,8 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
 export function animatedSVGOf(drawing: Drawing, options: ToAnimatedSVGOptions = {}): string {
   const { loop = false, ...rest } = options;
   if (typeof loop !== "boolean") throw new TypeError("toAnimatedSVG: loop: pass true or false");
-  const scene = toolEnvOf(drawing)?.store.getScene();
+  const atRest = toolEnvOf(drawing)?.store.getScene();
+  const scene = atRest && inPlace(atRest);
   const motions = scene && svgMotionsOf(scene, loop);
   return motions ? renderToSVG(scene, rest, motions) : drawing.toSVG(rest);
 }

@@ -2038,7 +2038,7 @@ type ShapeMotion = {
   readonly order?: "sequence" | "together";
 } | {
   readonly type: "morph";
-  readonly d: string;
+  readonly d?: string;
   readonly to?: "in" | "out" | "in-out";
   readonly stay?: number;
 });
@@ -2070,13 +2070,20 @@ The kinds are:
  `delay`. With `to: "out"` all of this goes backwards: the shape is whole during its `delay`,
  and what was drawn last is taken away first. `to: "in-out"` draws it, leaves it for `stay`
  seconds, and takes it away.
-- `"morph"`: from the form of the shape to the form `d`. With `to: "in"` the other way: the shape
+- `"morph"`: one form turns into another. For a group of two shapes, the lower one turns into the
+ upper one: its form and place, its colors, line width and opacity. A fill that only one of them has
+ comes into sight or fades away, and a line that only one of them has grows from no width or shrinks
+ to none; the rest of the style is that of the lower one. Both stay shapes of the drawing, which can be changed as any other. While nothing
+ plays, only the lower one is drawn (also by `toSVG` and `toBlob`) and can be pressed, and while one
+ of the two alone is selected, the canvas shows that one, and the other one faintly. Without the
+ motion both are drawn again. The motions of the two themselves do not play. A group that has not exactly two shapes, or has a text, an image or a
+ hidden shape in it, is drawn as without the motion. For a shape alone: from its form to the form `d`. With `to: "in"` the other way: the shape
  has the form `d` during its `delay`, and ends as it is, so that it is the end that a PNG,
  `toSVG` and a person who asked for less motion see. `to: "in-out"` comes from `d`, stays as it is
  for `stay` seconds, and goes back to `d`. The lines of the two that are closest in
  place and size go together; a line or a hole that the other form does not have shrinks to a
- point, or grows from one. Only the form changes, not the colors or the line width. Not for a
- text, an image or a group, but for the shapes in a group: a `ValidationError` there.
+ point, or grows from one. With a `d` only the form changes, not the colors or the line width. Not for a
+ text or an image: a `ValidationError` there.
 
 The shadow of a shape moves with it and does not turn.
 
@@ -2097,6 +2104,9 @@ drawing.update([
   { id: "box", motion: { type: "morph", d: "M50 0L100 100H0Z", duration: 1 } },
 ]);
 drawing.update([{ id: "sun", motion: null }]); // takes it away
+
+const pair = drawing.group(["star", "heart"]);
+if (pair) drawing.update([{ id: pair, motion: { type: "morph", duration: 1 } }]); // the star turns into the heart
 
 const group = drawing.group(["body", "wheel"]);
 if (group) drawing.update([{ id: group, motion: { type: "move", x: 300, y: 0, duration: 2 } }]);

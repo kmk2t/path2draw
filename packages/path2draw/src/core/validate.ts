@@ -277,7 +277,10 @@ function checkImage(v: unknown, path: string, issues: Issue[]): void {
   }
 }
 
-function checkMotion(v: unknown, path: string, issues: Issue[], notAMorph?: string): void {
+/** What has the motion: a group has both forms of a morph, a shape one and the `d` of the other. */
+type MotionOf = "shape" | "group" | "text or image";
+
+function checkMotion(v: unknown, path: string, issues: Issue[], of: MotionOf): void {
   if (!isObj(v)) {
     pushIssue(issues, path, "invalid_type", "motion must be an object: { type, duration, … }");
     return;
@@ -290,15 +293,21 @@ function checkMotion(v: unknown, path: string, issues: Issue[], notAMorph?: stri
   if (oneOf("type", Object.keys(MOTION_AMOUNTS))) {
     const amounts = MOTION_AMOUNTS[v.type as string] as readonly string[];
     rejectUnknown(v, KEYS.motion[v.type as string] as readonly string[], path, issues);
-    if (v.type === "morph" && notAMorph) {
-      pushIssue(issues, join(path, "type"), "invalid_value", `${notAMorph} cannot be a morph`);
+    if (v.type === "morph" && of === "text or image") {
+      const message = "the motion of a text or an image cannot be a morph";
+      pushIssue(issues, join(path, "type"), "invalid_value", message);
     }
     for (const k of amounts) {
       const size = k === "scale";
       if (k === "to") {
         if (v.to !== undefined || v.type === "fade") oneOf(k, VALUES.to);
       } else if (k === "d") {
-        if (typeof v.d !== "string") {
+        if (of === "group") {
+          if (v.d !== undefined) {
+            const message = "a group has no d: its two shapes are the two forms";
+            pushIssue(issues, join(path, k), "invalid_value", message);
+          }
+        } else if (typeof v.d !== "string") {
           pushIssue(issues, join(path, k), "invalid_type", "d must be a string");
         }
       } else if (k === "order") {
@@ -412,14 +421,13 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema: number): 
     if (schema > 1 && v.groups !== undefined) checkGroups(v.groups, join(path, "groups"), issues);
     if (schema > 1 && v.motion !== undefined) {
       const notAPath = v.text !== undefined || v.image !== undefined;
-      const notAMorph = notAPath ? "the motion of a text or an image" : undefined;
-      checkMotion(v.motion, join(path, "motion"), issues, notAMorph);
+      checkMotion(v.motion, join(path, "motion"), issues, notAPath ? "text or image" : "shape");
     }
     if (schema > 1 && v.filter !== undefined) checkFilters(v.filter, join(path, "filter"), issues);
     if (schema > 1 && v.groupMotions !== undefined) {
       const at = { path: join(path, "groupMotions"), name: "groupMotions", what: "motion" };
       checkOfGroups(v.groupMotions, v.groups, at, issues, (motion, place) =>
-        checkMotion(motion, place, issues, "the motion of a group"),
+        checkMotion(motion, place, issues, "group"),
       );
     }
     if (schema > 1 && v.groupFilters !== undefined) {

@@ -44,6 +44,7 @@ import {
   multiply,
 } from "../core/matrix.ts";
 import { createSceneStore } from "../core/memory-store.ts";
+import { asSeen, unseenIds } from "../core/morph-pairs.ts";
 import { parsePathData } from "../core/parse.ts";
 import { passPathBox, readPath, setPathBox } from "../core/path-box.ts";
 import { setShownArea } from "../core/placing-area.ts";
@@ -420,7 +421,7 @@ function shapeToWrite(id: ShapeId, value: unknown): PathShape | undefined {
     shape.type === "path" &&
     shape.id === id &&
     !parsePathData(shape.d).error &&
-    !(shape.motion?.type === "morph" && parsePathData(shape.motion.d).error)
+    !(shape.motion?.type === "morph" && parsePathData(shape.motion.d ?? "").error)
     ? shape
     : undefined;
 }
@@ -536,7 +537,10 @@ export function attachDrawingToStore(
   const canTouch = (shape: Shape): boolean => touchable(shape) && !held(shape);
   let live: LiveShapes | null = null;
   const liveNow = (): LiveShapes | null => (tool && toolFunction(tool).atRest ? null : live);
-  const seen = (shape: Shape): Shape => liveNow()?.seen(shape) ?? shape;
+  const seen = (shape: Shape): Shape | undefined =>
+    unseenIds(store.getScene().shapes, selectedIds).has(shape.id)
+      ? undefined
+      : (liveNow()?.seen(shape) ?? shape);
   const hit = createHitTester(createHitContext(), { cache, touchable: canTouch, seen });
   let tool: Tool | null = options.tool ?? null;
   let draft: readonly Patch[] = [];
@@ -901,7 +905,7 @@ export function attachDrawingToStore(
         const isChanging = isLive(scene);
         const scaled = layers.draw(
           ctx,
-          scene,
+          asSeen(scene, selectedIds),
           { cache, images, view },
           moving ? (shape) => moving.moves(shape) || isChanging(shape) : isChanging,
           zoomRests,

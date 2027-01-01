@@ -762,7 +762,7 @@ back to the base dictionary chosen by `lang`.
 | `lineJoin` | `string` | The name of the shape of the corners of a line. |
 | `lock` | `string` | The name of the button that locks a shape (pressed while the shape is locked). |
 | `lockAspect` | `string` | The name of the button that keeps the width and the height in proportion. |
-| `makeMorph` | `string` | The name of the button that works for two selected shapes: it gives the lower one a `"morph"` into the upper one, which leaves the paper. |
+| `makeMorph` | `string` | The name of the button that works for two selected shapes: it makes a group of them with a `"morph"`. |
 | `medium` | `string` | The name of the default width 5. |
 | `miterLimit` | `string` | The name of the limit on how long a sharp corner can get. |
 | `mixed` | `string` | What the width and the opacity of the details show while the selected shapes do not share the value. |
@@ -775,7 +775,7 @@ back to the base dictionary chosen by `lang`.
 | `motionEasing` | `string` | The name of the choice of how the pace of the motion changes (`easing` of [`ShapeMotion`](path2draw.md#shapemotion)). |
 | `motionFade` | `string` | The choice of a motion that fades the shape in or out (`"fade"`), and the name of the choice between the two. |
 | `motionKind` | `string` | The name of the choice of how the shape moves. [`Labels.none`](#labels) is its first choice. |
-| `motionMorph` | `string` | The kind of a motion that turns the shape into another form (`"morph"`). It is there only for a shape that has one. |
+| `motionMorph` | `string` | The kind of a motion that turns the shape into another form (`"morph"`). It can be chosen only for a group of two shapes, and for a shape that has one. |
 | `motionMove` | `string` | The choice of a motion that moves the shape (`"move"` of [`ShapeMotion`](path2draw.md#shapemotion)). |
 | `motionRepeat` | `string` | The name of the choice of how often the motion is played. |
 | `motionRotate` | `string` | The choice of a motion that turns the shape (`"rotate"`). |
@@ -840,7 +840,7 @@ back to the base dictionary chosen by `lang`.
 | `smallerText` | `string` | The name of the button that makes the text smaller, while it is typed or selected. |
 | `spaceHorizontally` | `string` | The name of the button that makes the gaps between the selected shapes equal, from left to right. |
 | `spaceVertically` | `string` | The name of the button that makes the gaps between the selected shapes equal, from top to bottom. |
-| `splitMorph` | `string` | The name of the button that takes a `"morph"` away and puts its other form on the paper as a shape. |
+| `splitMorph` | `string` | The name of the button that is there for a shape alone with a `"morph"`: it makes a shape of the other form, and a group of the two with the morph. |
 | `stop` | `string` | The name of that button while the motions play, as they do from the start: it stops them. |
 | `styleDetails` | `string` | The summary of the closed details that hold the dash, the line ends and corners, and the fill rule. |
 | `styleTab` | `string` | The tab with the colors, the width, the opacity, the text, the dashes and the corners. The other tabs are [`Labels.effects`](#labels), [`Labels.motion`](#labels), [`Labels.filter`](#labels) and [`Labels.positionTab`](#labels). |

@@ -225,6 +225,93 @@ describe("toAnimatedSVG", () => {
       expect(toAnimatedSVG(drawingWith({ type: "blink", duration: 1 }))).not.toContain("at-rest");
     });
 
+    describe("as the group of two shapes", () => {
+      const style = { strokeStyle: "#0000ff80", lineWidth: 6 };
+      const { d, ...turns } = morph;
+      const pairWith = (upper: object, more: object = {}, lower: object = {}) => {
+        const drawing = drawingWith(undefined, { ...lower, groups: ["g"] });
+        drawing.update([
+          { id: "b", d, transform: BOX.transform, style: upper, groups: ["g"] },
+          { id: "g", motion: { ...turns, ...more } },
+        ]);
+        return drawing;
+      };
+      const looks = (upper: object, more?: object, options: object = {}, lower?: object) => {
+        const svg = toAnimatedSVG(pairWith(upper, more, lower), options);
+        const paths = svg.match(/<path [^>]*p2d-morphing.*?<\/path>/g) ?? [];
+        return paths.map((path) => ({
+          path: path.slice(0, path.indexOf(">")),
+          values: Object.fromEntries(
+            [...path.matchAll(/<animate attributeName="(?!d")([^"]+)" values="([^"]*)"/g)].map(
+              ([, name, values]) => [name, values],
+            ),
+          ),
+          sets: [...path.matchAll(/<set attributeName="(?!d")([^"]+)" to="([^"]*)"/g)].map(
+            (set) => [...set.slice(1)],
+          ),
+        }));
+      };
+
+      it("animates what differs: a fill goes, and a line grows", () => {
+        const [only, more] = looks(style);
+        expect(more).toBeUndefined();
+        expect(only?.values).toEqual({ "fill-opacity": "1;0", "stroke-width": "0;6" });
+        expect(only?.path).toContain('stroke="rgb(0,0,255)" stroke-width="0"');
+        expect(only?.path).toContain('stroke-miterlimit="10"');
+        expect(only?.path).toContain('stroke-opacity="0.502"');
+      });
+
+      it("has the look of the other form during its delay with to", () => {
+        const [only] = looks(style, { to: "in", delay: 1 });
+        expect(only?.sets).toEqual([
+          ["fill-opacity", "0"],
+          ["stroke-width", "6"],
+        ]);
+      });
+
+      it("moves as the morph of a shape alone, in the units of the lower shape", () => {
+        const alone = animationIn(toAnimatedSVG(drawingWith(morph)));
+        expect(animationIn(toAnimatedSVG(pairWith(BOX.style)))).toEqual(alone);
+        const drawing = pairWith({ strokeStyle: "#00f", lineWidth: 2 });
+        drawing.update([{ id: "b", d: "M0 0L10 2.5L0 5Z", transform: [4, 0, 0, 4, 100, 50] }]);
+        const svg = toAnimatedSVG(drawing);
+        expect(animationIn(svg)).toEqual(alone);
+        expect(svg).toContain('attributeName="stroke-width" values="0;8"');
+      });
+
+      it("is drawn as the lower shape at rest, and as both without the motion", () => {
+        const drawing = pairWith(style);
+        const pathsIn = () => drawing.toSVG().match(/<path /g)?.length;
+        expect(pathsIn()).toBe(1);
+        expect(drawing.toSVG()).toContain('fill="#f00"');
+        drawing.update([{ id: "g", motion: null }]);
+        expect(pathsIn()).toBe(2);
+      });
+
+      it("keeps the motion of a group around it", () => {
+        const drawing = pairWith(style);
+        drawing.update(["a", "b"].map((id) => ({ id, groups: ["o", "g"] })));
+        drawing.update([{ id: "o", motion: { type: "move", x: 9, y: 0, duration: 5 } }]);
+        expect(toAnimatedSVG(drawing)).toMatch(
+          /<g class="p2d-moving"[^>]*><animateTransform [^>]*\/><path [^>]*p2d-morphing/,
+        );
+      });
+
+      it("has the colors of both themes, one path for each", () => {
+        const white = { fillStyle: "#fff" };
+        const rest = { style: { fillStyle: "#000" } };
+        const light = { fill: "rgb(0,0,0);rgb(255,255,255)" };
+        const [dark] = looks(white, {}, { theme: "dark" }, rest);
+        expect(dark?.values.fill).not.toBe(light.fill);
+        const both = looks(white, {}, { theme: "auto" }, rest);
+        expect(both.map(({ values }) => values)).toEqual([light, dark?.values]);
+        expect(both.map(({ path }) => path.includes('display="none"'))).toEqual([false, true]);
+        expect(toAnimatedSVG(pairWith(white, {}, rest), { theme: "auto" })).toContain(
+          ".p2d-only-light{display:none}.p2d-only-dark{display:inline}",
+        );
+      });
+    });
+
     it("has room for both forms on an infinite canvas, and in the filter of a shadow", () => {
       const style = { fillStyle: "#f00", shadowColor: "#000", shadowOffsetX: 5 };
       const motion: Motion = { ...morph, d: "M0 0L340 10L0 20Z" };
