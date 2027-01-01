@@ -65,7 +65,8 @@ It draws the frames and changes no shape: while it plays, `drawing.shapes`, `toJ
 progress is cancelled, and an open text field is ended as when another tool is taken. The view can
 still be moved and zoomed. A change made by code or by someone in a room shows at once.
 
-Nothing plays until `play()` is called. A page that calls it on its own, such as when it loads,
+Nothing plays until `play()` is called, but the app of `path2draw/ui` shows the motions from the start
+([`DrawingAppOptions.animate`](path2draw-ui.md#drawingappoptions)). A page that calls it on its own, such as when it loads,
 should leave it to the person who asked for less motion:
 ```ts
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) player.play({ loop: true });
@@ -169,7 +170,7 @@ motion. It does nothing when nothing has a motion or a filter, and when the draw
 readonly playing: boolean;
 ```
 
-`true` while it plays
+`true` while it plays. What moves in the app of `path2draw/ui` while the drawing is edited does not count
 
 #### `DrawingPlayer.stop`
 
@@ -177,7 +178,7 @@ readonly playing: boolean;
 stop(): void;
 ```
 
-Stops playing: the shapes are drawn where they are, and can be edited again. Nothing happens when it does not play
+Stops playing: the shapes are drawn where they are, and can be edited again. In the app of `path2draw/ui`, it also stops what moves while the drawing is edited. Nothing happens when nothing moves
 
 ### `ToAnimatedSVGOptions`
 

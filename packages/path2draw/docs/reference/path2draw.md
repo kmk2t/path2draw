@@ -2039,7 +2039,6 @@ type ShapeMotion = {
 } | {
   readonly type: "morph";
   readonly d: string;
-  readonly style?: Readonly<Pick<PathStyle, "fillStyle" | "strokeStyle" | "lineWidth" | "globalAlpha">>;
   readonly to?: "in" | "out" | "in-out";
   readonly stay?: number;
 });
@@ -2076,9 +2075,7 @@ The kinds are:
  `toSVG` and a person who asked for less motion see. `to: "in-out"` comes from `d`, stays as it is
  for `stay` seconds, and goes back to `d`. The lines of the two that are closest in
  place and size go together; a line or a hole that the other form does not have shrinks to a
- point, or grows from one. With a `style`, the colors, the line width and the opacity change too: a
- fill that only one of the two has comes into sight or fades away, and a line that only one of
- them has grows from no width or shrinks to none. Not for a
+ point, or grows from one. Only the form changes, not the colors or the line width. Not for a
  text, an image or a group, but for the shapes in a group: a `ValidationError` there.
 
 The shadow of a shape moves with it and does not turn.

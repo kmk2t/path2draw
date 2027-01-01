@@ -6,12 +6,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
-### Added: a morph changes its colors and its line too
+### Changed: the app shows the motions while you edit
 
-- The motion `"morph"` takes a `style`, the look of the form `d`: `fillStyle`, `strokeStyle`, `lineWidth` and `globalAlpha`. The colors, the line width and the opacity change together with the form, on the canvas and in `toAnimatedSVG`. A fill that only one of the two has comes into sight or fades away, and a line that only one of them has grows from no width or shrinks to none. Without a `style` only the form changes, as before.
-- `path2draw/ui`, with `animate`: the button that makes the lower of two shapes turn into the upper one keeps the colors, the line width and the opacity of the upper one too, and **Split into two shapes** gives them back.
-- `path2draw/ui`, with `animate`: the upper shape also comes back when another kind of motion, or none, is chosen for a morph. **Split into two shapes** takes the place of **Remove** there.
-- **Saved drawings**: a `motion` of the type `"morph"` can have a `style`. Version 0.0.39 refuses such a drawing with a `ValidationError`, so update the pages and servers that share drawings together.
+- `path2draw/ui`, with `animate`: what has a motion or a filter moves on the canvas from the start, and the tools go on working. Selected shapes, and the groups they are in, stand still so that they can be edited, and the others go on. A press selects a moving shape where it is seen. Motions that play once play again and again, with a second between.
+- The **Play** button is now **Stop** from the start, and stops everything. Play starts it again, and no longer disables the tools. For a person who asked for less motion (`prefers-reduced-motion`), nothing moves until Play is pressed.
+- `animate(app.drawing).stop()` stops this too. `play()` plays the drawing with the tools disabled, as before.
 
 ### Changed: the filter has its own tab
 

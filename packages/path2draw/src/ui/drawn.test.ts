@@ -26,11 +26,6 @@ describe("reshaped", () => {
     expect(turned.motion).toEqual({ ...morph, d: "M0 0L30 40" });
     const flat = reshaped(shape, drawnPathData(shape) as string);
     expect(flat.motion).toEqual({ ...morph, d: "M50 60L10 90" });
-    const style = { strokeStyle: "#f00", lineWidth: 2 };
-    const thick = { ...LINE, transform: [3, 0, 0, 3, 0, 0], motion: { ...morph, style } } as const;
-    expect(reshaped(thick, drawnPathData(thick) as string).motion).toMatchObject({
-      style: { strokeStyle: "#f00", lineWidth: 6 },
-    });
   });
 
   it("writes no motion when there is no morph or no transform", () => {

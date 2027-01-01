@@ -340,16 +340,8 @@ function patchesThatLeave(chains: Chain[], shape: Shape, shapes: readonly Shape[
   };
   if (shape.style.fillStyle !== undefined && !fillCoversNothing(shape)) {
     const outline = outlineOnly(shape.style);
-    const style = fillOnly(shape.style);
-    const ends = shape.type === "path" && shape.motion?.type === "morph" ? shape.motion : undefined;
     return [
-      ends?.style
-        ? // Or the line would come back with the other form
-          {
-            op: "put",
-            shape: { ...shape, style, motion: { ...ends, style: fillOnly(ends.style) } } as Shape,
-          }
-        : { op: "update", id: shape.id, props: { style } },
+      { op: "update", id: shape.id, props: { style: fillOnly(shape.style) } },
       ...geometries.map((geometry) => put(geometry, outline)),
     ];
   }
@@ -378,7 +370,7 @@ function patchesThatLeave(chains: Chain[], shape: Shape, shapes: readonly Shape[
  */
 export function partEraserTool(options: EraserToolOptions = {}): Tool {
   checkOptionalNumberOrFunction("eraserTool", "radius", options.radius, true);
-  return defineTool(partEraserFunction(options));
+  return defineTool(partEraserFunction(options), { atRest: true });
 }
 
 function partEraserFunction(options: EraserToolOptions): ToolFunction {

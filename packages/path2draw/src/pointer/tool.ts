@@ -1,4 +1,4 @@
-import type { drawShapes } from "../canvas/draw.ts";
+import type { drawOrdered, drawShapes } from "../canvas/draw.ts";
 import type { Patch, Scene, Shape, ShapeId } from "../core/index.ts";
 import type { Matrix } from "../core/matrix.ts";
 import type { SceneStore } from "../core/store.ts";
@@ -67,6 +67,21 @@ export interface ToolEnv {
    * cancelled, and what a tool holds open (a text field) is ended.
    */
   playFrames?(draw: typeof drawShapes): () => void;
+  /**
+   * Shows the shapes as `live` has them, until the returned function is called, while the tools go on
+   * working: what they pick is what is seen. A tool with `atRest` shows the shapes as they are.
+   */
+  showLive?(live: LiveShapes): () => void;
+  /** The shape as the canvas shows it now: another one than in the scene while it moves ({@link showLive}) */
+  seen?(shape: Shape): Shape;
+}
+
+export interface LiveShapes {
+  draw: typeof drawOrdered;
+  /** Called before each redraw with the scene that it shows */
+  begin(scene: Scene): void;
+  moves(shape: Shape): boolean;
+  seen(shape: Shape): Shape;
 }
 
 export type ToolEnvBetweenPresses = Omit<ToolEnv, "setDraft">;
@@ -99,6 +114,8 @@ export interface ToolParts {
   finish?(): boolean | undefined;
   cursor?(sample: PointerSample, env: ToolEnvBetweenPresses): string | undefined;
   adding?: boolean;
+  /** The shapes do not move while it is the current tool, because it changes them where they are ({@link ToolEnv.showLive}) */
+  atRest?: boolean;
   /** The last press, for a tool that acts on the second of two in the same place */
   firstPress?: PointerSample | undefined;
 }

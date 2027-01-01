@@ -134,7 +134,7 @@ const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
   fade: ["to", "stay"],
   blink: [],
   draw: ["to", "stay", "order"],
-  morph: ["d", "style", "to", "stay"],
+  morph: ["d", "to", "stay"],
 };
 
 const LEGACY_STROKE_KEYS = ["points", "pressures"];
@@ -173,7 +173,6 @@ export const KEYS = {
     "shadowOffsetY",
     "blur",
   ],
-  look: ["fillStyle", "strokeStyle", "lineWidth", "globalAlpha"],
   text: ["value", "size", "family"],
   image: ["src", "width", "height", "grayscale", "sepia", "brightness", "contrast"],
   filter: ["type", "amount", "to", "stay", "duration", "delay", "repeat", "easing"],
@@ -185,17 +184,12 @@ export const KEYS = {
   ),
 } as const;
 
-function checkStyle(
-  v: unknown,
-  path: string,
-  issues: Issue[],
-  keys: readonly string[] = KEYS.style,
-): void {
+function checkStyle(v: unknown, path: string, issues: Issue[]): void {
   if (!isObj(v)) {
     pushIssue(issues, path, "invalid_type", "style must be an object");
     return;
   }
-  rejectUnknown(v, keys, path, issues);
+  rejectUnknown(v, KEYS.style, path, issues);
   const oneOf = (k: string, values: readonly string[]) => {
     const val = v[k];
     if (val !== undefined && !(typeof val === "string" && values.includes(val))) {
@@ -307,8 +301,6 @@ function checkMotion(v: unknown, path: string, issues: Issue[], notAMorph?: stri
         if (typeof v.d !== "string") {
           pushIssue(issues, join(path, k), "invalid_type", "d must be a string");
         }
-      } else if (k === "style") {
-        if (v.style !== undefined) checkStyle(v.style, join(path, k), issues, KEYS.look);
       } else if (k === "order") {
         if (v.order !== undefined) oneOf(k, VALUES.order);
       } else if (k === "stay") {

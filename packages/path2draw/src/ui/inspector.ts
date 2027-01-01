@@ -844,10 +844,6 @@ function motionSection(env: Env, playback: Playback): Section {
   const write = (motion: ShapeMotion | null) => {
     const target = motionTargetOf(drawing);
     if (!target || editor.disabled) return;
-    // Its other form is nowhere else, so it would be lost
-    if (target.motion?.type === "morph" && motion?.type !== "morph") {
-      return splitMorph(drawing, motion);
-    }
     drawing.update([{ id: target.id, motion }]);
   };
   const change = (values: object) => {
@@ -926,7 +922,9 @@ function motionSection(env: Env, playback: Playback): Section {
     kind.focus();
   });
 
-  const split = actionButton(labels.splitMorph, () => write(null));
+  const split = actionButton(labels.splitMorph, () => {
+    if (!editor.disabled) splitMorph(drawing);
+  });
 
   const moving = rowOf("p2d-inspector-group", [
     amountsPair,
@@ -955,7 +953,6 @@ function motionSection(env: Env, playback: Playback): Section {
     kindRow.hidden = !target;
     pair.hidden = !!target;
     split.hidden = motion?.type !== "morph";
-    remove.hidden = !split.hidden;
     if (motion?.type === "morph") kind.append(morph);
     else morph.remove();
     kind.value = motion?.type ?? "";

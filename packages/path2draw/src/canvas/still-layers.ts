@@ -50,6 +50,14 @@ function isHeavy(shapes: Iterable<Shape>): boolean {
   return false;
 }
 
+/** Whether the shapes between the lowest and the topmost `live` one are few enough to paint on each redraw */
+function canStayBetween(ordered: readonly Shape[], live: (shape: Shape) => boolean): boolean {
+  const first = ordered.findIndex(live);
+  if (first < 0) return true;
+  const range = ordered.slice(first, ordered.findLastIndex(live) + 1);
+  return !isHeavy(range.filter((shape) => !live(shape)));
+}
+
 /** Repainting more than this share of the bitmap in parts is no cheaper than painting all of it */
 const MOST_IN_PARTS = 0.5;
 const MOST_PARTS = 64;
@@ -121,6 +129,7 @@ export class StillLayers {
 
   /**
    * @param ctx Its transform is the view: a scale and a translation
+   * @param paint Draws the shapes that are painted on each redraw. Without it, `drawOrdered`
    * @returns Whether the shapes are shown scaled, and so not sharp
    */
   draw(
@@ -129,11 +138,16 @@ export class StillLayers {
     options: DrawSceneOptions & { view: Bounds },
     live: (shape: Shape) => boolean,
     sharp = false,
+    paint: typeof drawOrdered = drawOrdered,
   ): boolean {
     const ordered = sortedShapes(scene);
     if (!isHeavy(ordered)) {
       this.clear();
-      drawOrdered(ctx, ordered, options);
+      paint(ctx, ordered, options);
+      return false;
+    }
+    if (paint !== drawOrdered && !canStayBetween(ordered, live)) {
+      paint(ctx, ordered, options);
       return false;
     }
     const { a, d, e, f } = ctx.getTransform();
@@ -175,7 +189,7 @@ export class StillLayers {
       const { sx, sy, tx, ty } = this.#at;
       ctx.save();
       ctx.setTransform(sx, 0, 0, sy, tx, ty);
-      drawOrdered(ctx, moving, options);
+      paint(ctx, moving, options);
       ctx.restore();
     }
     if (this.#over) this.#blit(ctx, this.#over);

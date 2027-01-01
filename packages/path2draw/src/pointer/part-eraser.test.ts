@@ -195,24 +195,6 @@ it("the pieces of a line that turns into another do not all turn into it", () =>
   for (const piece of pieces) expect(piece).not.toHaveProperty("motion");
 });
 
-it("a line that is erased does not come back with the form its shape turns into", () => {
-  const style = { fillStyle: "#f00", ...LINE };
-  const motion = { type: "morph", d: "M0 0L9 9L0 9Z", style, duration: 1 } as const;
-  const box = { type: "path", id: "a", z: "a", d: "M10 10H90V90H10Z", style, motion } as const;
-  const store = createSceneStore({ schema: 2, width: 100, height: 100, shapes: { a: box } });
-  const hit = { test: () => true, pick: () => undefined };
-  toolOn(partEraserTool({ radius: 4 }), store as unknown as FakeStore, { hit })
-    .press(sample(50, 10))
-    ?.end?.(sample(50, 10));
-  const fill = { fillStyle: "#f00" };
-  expect(store.getScene().shapes.a).toMatchObject({ style: fill, motion: { style: fill } });
-  expect(store.getScene().shapes.a?.style).toEqual(fill);
-  expect((store.getScene().shapes.a as { motion?: object }).motion).toEqual({
-    ...motion,
-    style: fill,
-  });
-});
-
 it("the pieces of a line keep moving with its group", () => {
   const groupMotions = { g: { type: "blink", duration: 1 } } as const;
   const line = { type: "path", id: "a", z: "a", d: "M10 10L90 10", style: LINE } as const;

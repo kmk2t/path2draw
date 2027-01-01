@@ -161,6 +161,7 @@ export const PREVIEWS = {
   "app-animate": {
     ...APP,
     async prepare(page) {
+      await click(page, "#app .p2d-play button");
       await click(page, '#app .p2d-selection > button[aria-label="Motion"]');
       await page.locator('#app details[data-section="motion"] select').selectOption("scale");
     },

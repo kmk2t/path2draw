@@ -776,13 +776,6 @@ describe("a motion", () => {
     { type: "move", x: 1, y: 2, duration: 2, easing: "ease-out" },
     { type: "morph", d: "M0 0L9 9", duration: 2, repeat: "alternate" },
     { type: "morph", d: "M0 0L9 9", to: "in-out", stay: 0, duration: 2 },
-    { type: "morph", d: "M0 0L9 9", style: {}, duration: 2 },
-    {
-      type: "morph",
-      d: "M0 0L9 9",
-      style: { fillStyle: "#f00", strokeStyle: "#00f", lineWidth: 2, globalAlpha: 0.5 },
-      duration: 2,
-    },
   ])("is read and written as it is: %j", (motion) => {
     const data = withMotion(motion);
     expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);
@@ -809,12 +802,6 @@ describe("a motion", () => {
     ["drawn in an unknown order", { type: "draw", order: "up", duration: 1 }, [".order"]],
     ["that turns into nothing", { type: "morph", duration: 1 }, [".d"]],
     ["that turns into no path data", { type: "morph", d: 5, duration: 1 }, [".d"]],
-    [
-      "that takes more than a look",
-      { type: "morph", d: "M0 0", style: { blur: 1, lineWidth: 0 }, duration: 1 },
-      [".style.blur", ".style.lineWidth"],
-    ],
-    ["with no look", { type: "morph", d: "M0 0", style: "#f00", duration: 1 }, [".style"]],
     ["with the amount of another", { type: "blink", x: 1, duration: 1 }, [".x"]],
   ])("%s is a ValidationError, with its place", (_, motion, places) => {
     expect(issuePaths(withMotion(motion)).sort()).toEqual(
