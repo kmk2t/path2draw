@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   boundsOfMotion,
-  easeInOut,
   lengthOf,
   type Moving,
   motionsOf,
@@ -46,23 +45,10 @@ const close = (value: object) =>
     typeof v === "number" ? expect.closeTo(v, 6) : v,
   );
 
-describe("easeInOut", () => {
-  it("is cubic-bezier(0.42, 0, 0.58, 1)", () => {
-    for (let i = 0; i <= 100; i++) {
-      const x = i / 100;
-      let [low, high] = [0, 1];
-      for (let k = 0; k < 50; k++) {
-        const t = (low + high) / 2;
-        const reached = 3 * (1 - t) ** 2 * t * 0.42 + 3 * (1 - t) * t ** 2 * 0.58 + t ** 3;
-        if (reached < x) low = t;
-        else high = t;
-      }
-      expect(easeInOut(x)).toBeCloseTo(3 * low ** 2 - 2 * low ** 3, 9);
-    }
-  });
-});
+/** `ease-in-out` of CSS at a quarter of its time */
+const QUARTER = 0.129161931;
 
-const QUARTER = easeInOut(0.25);
+const IN_OUT: Motion = { type: "fade", to: "in-out", duration: 2, delay: 1, stay: 3 };
 
 describe("how a shape is shown at a time", () => {
   it.each<[string, Motion, number, Partial<typeof REST>]>([
@@ -98,6 +84,17 @@ describe("how a shape is shown at a time", () => {
     ["fade in, after", { type: "fade", to: "in", duration: 2 }, 3, { opacity: 1 }],
     ["fade out, before", { type: "fade", to: "out", duration: 2, delay: 1 }, 0, { opacity: 1 }],
     ["fade out, after", { type: "fade", to: "out", duration: 2 }, 3, { opacity: 0 }],
+    ["fade in and out, on its way in", IN_OUT, 1.5, { opacity: QUARTER }],
+    ["fade in and out, there", IN_OUT, 4, { opacity: 1 }],
+    ["fade in and out, on its way out", IN_OUT, 6.5, { opacity: 1 - QUARTER }],
+    ["fade in and out, after", IN_OUT, 9, { opacity: 0 }],
+    [
+      "an even fade",
+      { type: "fade", to: "out", duration: 2, easing: "linear" },
+      0.5,
+      { opacity: 0.75 },
+    ],
+    ["an even blink", { type: "blink", duration: 2, easing: "linear" }, 0.75, { opacity: 0.25 }],
     ["blink, on its way out", { type: "blink", duration: 2 }, 0.5, { opacity: 0.5 }],
     ["blink, gone", { type: "blink", duration: 2 }, 1, { opacity: 0 }],
     ["blink, on its way back", { type: "blink", duration: 2 }, 1.5, { opacity: 0.5 }],
@@ -147,6 +144,8 @@ describe("which shapes move, and for how long", () => {
       seconds: 4,
       endless: true,
     });
+    expect(of(IN_OUT)).toEqual({ seconds: 8, endless: false });
+    expect(of({ type: "draw", to: "in-out", duration: 2 })).toEqual({ seconds: 5, endless: false });
     expect(of({ ...spin, repeat: "alternate" })).toEqual({ seconds: 0, endless: true });
   });
 });

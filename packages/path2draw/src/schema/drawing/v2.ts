@@ -26,6 +26,7 @@ const motionKind = <Type extends string, Amounts extends Record<string, object>>
       duration: ref("seconds"),
       delay: ref("zeroOrMore"),
       repeat: ref("repeat"),
+      easing: ref("easing"),
     },
     additionalProperties: false,
   }) as const;
@@ -174,18 +175,23 @@ const schema = {
     },
     seconds: { description: "In seconds", ...ref("aboveZero") },
     repeat: { enum: ["once", "loop", "alternate"] },
+    easing: { enum: ["linear", "ease-in", "ease-out", "ease-in-out"] },
+    to: {
+      description: "Appears, disappears, or appears, stays and disappears",
+      enum: ["in", "out", "in-out"],
+    },
     motion: {
-      description: "One of six kinds. duration and delay are in seconds",
+      description: "One of six kinds. duration, delay and stay are in seconds",
       oneOf: [
         motionKind("move", { x: { type: "number" }, y: { type: "number" } }),
         motionKind("rotate", { turns: { type: "number" } }),
         motionKind("scale", { scale: ref("zeroOrMore") }),
-        motionKind("fade", { to: { enum: ["in", "out"] } }),
+        motionKind("fade", { to: ref("to") }, { stay: ref("zeroOrMore") }),
         motionKind("blink", {}),
         motionKind(
           "draw",
           {},
-          { to: { enum: ["in", "out"] }, order: { enum: ["sequence", "together"] } },
+          { to: ref("to"), stay: ref("zeroOrMore"), order: { enum: ["sequence", "together"] } },
         ),
       ],
     },

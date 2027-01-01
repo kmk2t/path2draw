@@ -364,7 +364,8 @@ export interface ShapeData {
  * `toAnimatedSVG`), so a page that does not import it carries none of it. A shape has one motion at
  * most, and so has a group. A wrong value is a `ValidationError`.
  *
- * The motion starts slowly and ends slowly (`ease-in-out` of CSS); `"draw"` keeps an even pace.
+ * The motion starts slowly and ends slowly (`ease-in-out` of CSS), and `"draw"` keeps an even pace;
+ * `easing` changes that.
  * The kinds are:
  *
  * - `"move"`: from where the shape is, by `x` and `y` in drawing units.
@@ -372,13 +373,15 @@ export interface ShapeData {
  *   way when it is negative. Half a turn is `0.5`.
  * - `"scale"`: from its size to `scale` times its size (0 or more), around the middle of its box.
  * - `"fade"`: `to: "in"` from invisible to how it is, `to: "out"` the other way. A shape that
- *   fades in is invisible during its `delay`.
+ *   fades in is invisible during its `delay`. `to: "in-out"` makes it appear, stay for `stay` seconds
+ *   and disappear.
  * - `"blink"`: away and back once in each `duration`.
  * - `"draw"`: drawn as if by a pen. A line grows from its start to its end, one line of the path
  *   after the other, and then its fill comes into sight from left to right. A text comes into sight
  *   from left to right, line by line, and so does an image. The shape is invisible during its
  *   `delay`. With `to: "out"` all of this goes backwards: the shape is whole during its `delay`,
- *   and what was drawn last is taken away first.
+ *   and what was drawn last is taken away first. `to: "in-out"` draws it, leaves it for `stay`
+ *   seconds, and takes it away.
  *
  * The shadow of a shape moves with it and does not turn.
  *
@@ -405,7 +408,10 @@ export interface ShapeData {
  * ```
  */
 export type ShapeMotion = {
-  /** How long the motion takes once, in seconds; a finite number greater than 0 */
+  /**
+   * How long the motion takes once, in seconds; a finite number greater than 0. With `to: "in-out"`,
+   * how long the shape takes to appear, and again to disappear
+   */
   readonly duration: number;
   /** How long the shape waits before the motion starts, in seconds, 0 or more. Default 0 */
   readonly delay?: number;
@@ -415,6 +421,13 @@ export type ShapeMotion = {
    * one `duration`
    */
   readonly repeat?: "once" | "loop" | "alternate";
+  /**
+   * How its pace changes, as the keywords of CSS with the same names do: `"linear"` keeps it even,
+   * `"ease-in"` starts slowly, `"ease-out"` ends slowly, and `"ease-in-out"` does both. The default is
+   * `"linear"` for `"draw"`, and `"ease-in-out"` for the others. A `"blink"` eases each half of its
+   * way, and `to: "in-out"` each of its two ways
+   */
+  readonly easing?: "linear" | "ease-in" | "ease-out" | "ease-in-out";
 } & (
   | {
       /** Moves the shape */
@@ -439,8 +452,10 @@ export type ShapeMotion = {
   | {
       /** Makes the shape appear or disappear */
       readonly type: "fade";
-      /** `"in"` to appear, `"out"` to disappear */
-      readonly to: "in" | "out";
+      /** `"in"` to appear, `"out"` to disappear, `"in-out"` to appear and disappear again */
+      readonly to: "in" | "out" | "in-out";
+      /** With `to: "in-out"`, how long the shape stays between the two, in seconds, 0 or more. Default 1 */
+      readonly stay?: number;
     }
   | {
       /** Makes the shape disappear and come back */
@@ -449,8 +464,13 @@ export type ShapeMotion = {
   | {
       /** Draws the shape as if by a pen: its lines from start to end, a text from left to right */
       readonly type: "draw";
-      /** `"in"` (the default) to draw the shape, `"out"` to take it away, as if drawn backwards */
-      readonly to?: "in" | "out";
+      /**
+       * `"in"` (the default) to draw the shape, `"out"` to take it away, as if drawn backwards,
+       * `"in-out"` to draw it and take it away again
+       */
+      readonly to?: "in" | "out" | "in-out";
+      /** With `to: "in-out"`, how long the shape stays between the two, in seconds, 0 or more. Default 1 */
+      readonly stay?: number;
       /**
        * For a group: `"sequence"` (the default) draws its shapes one after the other, from the
        * bottom to the top, all in one `duration`, and `"together"` draws all of them at the same
@@ -2415,10 +2435,24 @@ export interface Labels {
   readonly fadeIn: string;
   /** The choice that makes the shape disappear, of a fade and of `"draw"`. */
   readonly fadeOut: string;
+  /** The choice that makes the shape appear, stay and disappear, of a fade and of `"draw"` (`"in-out"`). */
+  readonly fadeInOut: string;
   /** The name of the field for how long the motion takes, in seconds. */
   readonly motionDuration: string;
   /** The name of the field for how long the motion waits before it starts, in seconds. */
   readonly motionDelay: string;
+  /** The name of the field for how long a shape that appears and disappears stays in between, in seconds. */
+  readonly motionStay: string;
+  /** The name of the choice of how the pace of the motion changes (`easing` of {@link ShapeMotion}). */
+  readonly motionEasing: string;
+  /** The choice of an even pace (`"linear"`). */
+  readonly easeLinear: string;
+  /** The choice of a motion that starts slowly (`"ease-in"`). */
+  readonly easeIn: string;
+  /** The choice of a motion that ends slowly (`"ease-out"`). */
+  readonly easeOut: string;
+  /** The choice of a motion that starts and ends slowly (`"ease-in-out"`). */
+  readonly easeInOut: string;
   /** The name of the choice of how often the motion is played. */
   readonly motionRepeat: string;
   /** The choice of a motion that is played once (`"once"`). */

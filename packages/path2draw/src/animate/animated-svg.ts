@@ -47,9 +47,7 @@ function changesOf({ motion, middle: [x, y] }: Moving): Change[] {
       ];
     }
     case "fade":
-      return [
-        { attribute: "opacity", stops: motion.to === "in" ? fromTo([0], [1]) : fromTo([1], [0]) },
-      ];
+      return [{ attribute: "opacity", stops: fromTo([0], [1]) }];
     case "blink":
       return [
         {
@@ -131,7 +129,7 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
     masks.set(
       id,
       masksOf(scene.shapes[id] as Shape, drawn, (stops) =>
-        animationsOf({ attribute: "stroke-dashoffset", stops }, drawn.motion, cycle, "linear"),
+        animationsOf({ attribute: "stroke-dashoffset", stops }, drawn.motion, cycle),
       ),
     );
   }

@@ -64,8 +64,8 @@ Constants: [`drawingSchema`](path2draw-schema-drawing-v2.md#drawingschema)
 | ----------------------------------------------------------- | -------- | ------ |
 | `draw`, `penTool`, `eraserTool`                             | 89 kB    | 34 kB  |
 | All seven tools                                             | 114 kB   | 44 kB  |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 335 kB   | 113 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 343 kB   | 115 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 336 kB   | 114 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 344 kB   | 116 kB |
 | **Convert to shapes** of the app, loaded when it is pressed | 57 kB    | +23 kB |
 
 <!-- /generated:size-pages -->
@@ -84,9 +84,9 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | `createRoom` of `path2draw/room`                     | the pen and the eraser                          | +2.7 kB |
 | `registerDrawingTools` of `path2draw/agent`          | the pen and the eraser                          | +7.9 kB |
 | `traceImage` of `path2draw/trace`                    | the pen and the eraser                          | +18 kB  |
-| `animate` and `toAnimatedSVG` of `path2draw/animate` | the pen and the eraser                          | +5.8 kB |
+| `animate` and `toAnimatedSVG` of `path2draw/animate` | the pen and the eraser                          | +6.2 kB |
 | `editTool`                                           | the pen, the eraser, `moveTool` and `shapeTool` | +5.1 kB |
 
 <!-- /generated:size-tools -->
 
-The app of `path2draw/ui` adds <!-- generated:size-app-added -->69 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->70 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.

@@ -53,6 +53,14 @@ describe("a line that is drawn", () => {
     expect(lineAt(2.5, "M0 0H100", { ...draw, to: "in" })).toBe("M0 0L25 0");
   });
 
+  it("is drawn, stays and is taken away with to in-out", () => {
+    const inOut: ShapeMotion = { ...draw, to: "in-out", stay: 4 };
+    expect(lineAt(2.5, "M0 0H100", inOut)).toBe("M0 0L25 0");
+    expect(lineAt(12, "M0 0H100", inOut)).toBeUndefined();
+    expect(lineAt(16.5, "M0 0H100", inOut)).toBe("M0 0L75 0");
+    expect(lineAt(24, "M0 0H100", inOut)).toBe("");
+  });
+
   it("goes along every kind of segment, and closes at the end of a closed line", () => {
     expect(lineAt(5, "M0 0L40 0L40 40L0 40Z")).toBe("M0 0L40 0L40 40");
     expect(lineAt(8.75, "M0 0L40 0L40 40L0 40Z")).toBe("M0 0L40 0L40 40L0 40L0 20");
@@ -200,27 +208,6 @@ describe("masksOf", () => {
         { at: 0.5, value: [104] },
         { at: 0.9999, value: [3] },
         { at: 1, value: [0] },
-      ],
-    ]);
-  });
-
-  it("covers each line in the opposite order with to out", () => {
-    const { frames } = masks(shape("a", "M0 0H100M0 9H100", { motion: { ...draw, to: "out" } }));
-    const rounded = frames.map((stops) =>
-      stops.map(({ at, value }) => [Number(at.toFixed(6)), ...value]),
-    );
-    expect(rounded).toEqual([
-      [
-        [0, 0],
-        [0.4999, 0],
-        [0.5, 3],
-        [1, 104],
-      ],
-      [
-        [0, 0],
-        [0.0001, 3],
-        [0.5, 104],
-        [1, 104],
       ],
     ]);
   });

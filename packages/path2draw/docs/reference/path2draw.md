@@ -1960,6 +1960,7 @@ type ShapeMotion = {
   readonly duration: number;
   readonly delay?: number;
   readonly repeat?: "once" | "loop" | "alternate";
+  readonly easing?: "linear" | "ease-in" | "ease-out" | "ease-in-out";
 } & ({
   readonly type: "move";
   readonly x: number;
@@ -1972,12 +1973,14 @@ type ShapeMotion = {
   readonly scale: number;
 } | {
   readonly type: "fade";
-  readonly to: "in" | "out";
+  readonly to: "in" | "out" | "in-out";
+  readonly stay?: number;
 } | {
   readonly type: "blink";
 } | {
   readonly type: "draw";
-  readonly to?: "in" | "out";
+  readonly to?: "in" | "out" | "in-out";
+  readonly stay?: number;
   readonly order?: "sequence" | "together";
 });
 ```
@@ -1990,7 +1993,8 @@ of motion, how much, and when.
 `toAnimatedSVG`), so a page that does not import it carries none of it. A shape has one motion at
 most, and so has a group. A wrong value is a `ValidationError`.
 
-The motion starts slowly and ends slowly (`ease-in-out` of CSS); `"draw"` keeps an even pace.
+The motion starts slowly and ends slowly (`ease-in-out` of CSS), and `"draw"` keeps an even pace;
+`easing` changes that.
 The kinds are:
 
 - `"move"`: from where the shape is, by `x` and `y` in drawing units.
@@ -1998,13 +2002,15 @@ The kinds are:
  way when it is negative. Half a turn is `0.5`.
 - `"scale"`: from its size to `scale` times its size (0 or more), around the middle of its box.
 - `"fade"`: `to: "in"` from invisible to how it is, `to: "out"` the other way. A shape that
- fades in is invisible during its `delay`.
+ fades in is invisible during its `delay`. `to: "in-out"` makes it appear, stay for `stay` seconds
+ and disappear.
 - `"blink"`: away and back once in each `duration`.
 - `"draw"`: drawn as if by a pen. A line grows from its start to its end, one line of the path
  after the other, and then its fill comes into sight from left to right. A text comes into sight
  from left to right, line by line, and so does an image. The shape is invisible during its
  `delay`. With `to: "out"` all of this goes backwards: the shape is whole during its `delay`,
- and what was drawn last is taken away first.
+ and what was drawn last is taken away first. `to: "in-out"` draws it, leaves it for `stay`
+ seconds, and takes it away.
 
 The shadow of a shape moves with it and does not turn.
 

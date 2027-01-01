@@ -210,6 +210,10 @@ path2draw/ui:Labels.drawOrder property readonly: string
 path2draw/ui:Labels.drawTogether property readonly: string
 path2draw/ui:Labels.drawing property readonly: string
 path2draw/ui:Labels.duplicate property readonly: string
+path2draw/ui:Labels.easeIn property readonly: string
+path2draw/ui:Labels.easeInOut property readonly: string
+path2draw/ui:Labels.easeLinear property readonly: string
+path2draw/ui:Labels.easeOut property readonly: string
 path2draw/ui:Labels.edit property readonly: string
 path2draw/ui:Labels.editPoints property readonly: string
 path2draw/ui:Labels.editText property readonly: string
@@ -219,6 +223,7 @@ path2draw/ui:Labels.eraser property readonly: string
 path2draw/ui:Labels.erasers property readonly: string
 path2draw/ui:Labels.expand property readonly: string
 path2draw/ui:Labels.fadeIn property readonly: string
+path2draw/ui:Labels.fadeInOut property readonly: string
 path2draw/ui:Labels.fadeOut property readonly: string
 path2draw/ui:Labels.fill property readonly: string
 path2draw/ui:Labels.fillEvenodd property readonly: string
@@ -262,12 +267,14 @@ path2draw/ui:Labels.motionBlink property readonly: string
 path2draw/ui:Labels.motionDelay property readonly: string
 path2draw/ui:Labels.motionDraw property readonly: string
 path2draw/ui:Labels.motionDuration property readonly: string
+path2draw/ui:Labels.motionEasing property readonly: string
 path2draw/ui:Labels.motionFade property readonly: string
 path2draw/ui:Labels.motionKind property readonly: string
 path2draw/ui:Labels.motionMove property readonly: string
 path2draw/ui:Labels.motionRepeat property readonly: string
 path2draw/ui:Labels.motionRotate property readonly: string
 path2draw/ui:Labels.motionScale property readonly: string
+path2draw/ui:Labels.motionStay property readonly: string
 path2draw/ui:Labels.motionTimes property readonly: string
 path2draw/ui:Labels.motionTurns property readonly: string
 path2draw/ui:Labels.move property readonly: string
@@ -536,7 +543,7 @@ path2draw:ShapeImage.height property readonly: number
 path2draw:ShapeImage.sepia property readonly?: number
 path2draw:ShapeImage.src property readonly: string
 path2draw:ShapeImage.width property readonly: number
-path2draw:ShapeMotion type: { readonly duration: number; readonly delay?: number; readonly repeat?: "once" | "loop" | "alternate"; } & ({ readonly type: "move"; readonly x: number; readonly y: number; } | { readonly type: "rotate"; readonly turns: number; } | { readonly type: "scale"; readonly scale: number; } | { readonly type: "fade"; readonly to: "in" | "out"; } | { readonly type: "blink"; } | { readonly type: "draw"; readonly to?: "in" | "out"; readonly order?: "sequence" | "together"; })
+path2draw:ShapeMotion type: { readonly duration: number; readonly delay?: number; readonly repeat?: "once" | "loop" | "alternate"; readonly easing?: "linear" | "ease-in" | "ease-out" | "ease-in-out"; } & ({ readonly type: "move"; readonly x: number; readonly y: number; } | { readonly type: "rotate"; readonly turns: number; } | { readonly type: "scale"; readonly scale: number; } | { readonly type: "fade"; readonly to: "in" | "out" | "in-out"; readonly stay?: number; } | { readonly type: "blink"; } | { readonly type: "draw"; readonly to?: "in" | "out" | "in-out"; readonly stay?: number; readonly order?: "sequence" | "together"; })
 path2draw:ShapeProps interface
 path2draw:ShapeProps.d property readonly?: string | ((path: CanvasPath) => void)
 path2draw:ShapeProps.groupMotions property readonly?: Readonly<Record<string, ShapeMotion>>

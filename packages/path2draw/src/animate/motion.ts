@@ -1,5 +1,4 @@
 import type { Bounds } from "../core/bounds.ts";
-import { formatNumber } from "../core/commands.ts";
 import { boundsWithEffects, drawnBounds } from "../core/drawn-bounds.ts";
 import { groupsOf, idOf, motionOfGroup, type Path, pathsOf } from "../core/groups.ts";
 import { imageOf } from "../core/image.ts";
@@ -8,6 +7,7 @@ import { sortedShapes } from "../core/patch.ts";
 import { resolveStyle } from "../core/style.ts";
 import type { Scene, Shape, ShapeMotion } from "../core/types.ts";
 import { shapeGeometry } from "../pointer/internals.ts";
+import { curveOf, ease } from "./easing.ts";
 
 export interface Pose {
   readonly matrix: Matrix;
@@ -86,7 +86,7 @@ export function lengthOf(scene: Pick<Scene, "shapes">): { seconds: number; endle
   let endless = false;
   for (const motion of each(motionsOf(scene))) {
     if ((motion.repeat ?? "once") === "once") {
-      seconds = Math.max(seconds, (motion.delay ?? 0) + motion.duration);
+      seconds = Math.max(seconds, (motion.delay ?? 0) + roundOf(motion));
     } else endless = true;
   }
   return { seconds, endless };
@@ -96,44 +96,39 @@ export function secondsOfOneRound(motions: Motions): number {
   return Math.max(
     0,
     ...each(motions).map(
-      ({ delay = 0, duration, repeat }) => delay + duration * (repeat === "alternate" ? 2 : 1),
+      (motion) => (motion.delay ?? 0) + roundOf(motion) * (motion.repeat === "alternate" ? 2 : 1),
     ),
   );
 }
 
-/** Where on the curve of `ease-in-out` of CSS, `cubic-bezier(0.42, 0, 0.58, 1)`, `x` is. */
-function placeOnTheCurve(x: number): number {
-  let t = x;
-  for (let i = 0; i < 8; i++) {
-    const left = 1 - t;
-    const reached = 1.26 * t * left * left + 1.74 * t * t * left + t * t * t;
-    const slope = 1.26 * left * left + 0.96 * t * left + 1.26 * t * t;
-    t -= (reached - x) / slope;
-  }
-  return t;
-}
+export const STAY_SECONDS = 1;
 
-const heightAt = (t: number): number => t * t * (3 - 2 * t);
+const stayOf = (motion: ShapeMotion): number =>
+  "to" in motion && motion.to === "in-out" ? (motion.stay ?? STAY_SECONDS) : 0;
 
-/** `ease-in-out` of CSS. */
-export const easeInOut = (x: number): number => heightAt(placeOnTheCurve(x));
+/** The seconds of a motion from its start to its end, once. */
+export const roundOf = (motion: ShapeMotion): number =>
+  "to" in motion && motion.to === "in-out" ? 2 * motion.duration + stayOf(motion) : motion.duration;
 
-/** The part of `ease-in-out` from 0 to `x` (more than 0): how far it comes, and the `keySplines` for it alone. */
-export function easingUntil(x: number): { readonly reached: number; readonly spline: string } {
-  const t = placeOnTheCurve(x);
-  const secondX = 2 * (1 - t) * t * 0.42 + t * t * 0.58;
-  const curve = [(0.42 * t) / x, 0, secondX / x, 1 / (3 - 2 * t)];
-  return {
-    reached: heightAt(t),
-    spline: curve.map((value) => formatNumber(value, 6)).join(" "),
-  };
-}
-
-export function progressAt({ duration, delay = 0, repeat }: ShapeMotion, seconds: number): number {
-  const rounds = Math.max(0, seconds - delay) / duration;
+/** The part (0 to 1) of its round a motion is in, in time. */
+export function progressAt(motion: ShapeMotion, seconds: number): number {
+  const { delay = 0, repeat } = motion;
+  const rounds = Math.max(0, seconds - delay) / roundOf(motion);
   if (repeat === "loop") return rounds % 1;
   if (repeat === "alternate") return 1 - Math.abs(1 - (rounds % 2));
   return Math.min(1, rounds);
+}
+
+/** How much (0 to 1) there is of a shape that appears or disappears. */
+export function presenceAt(motion: ShapeMotion, seconds: number): number {
+  const progress = progressAt(motion, seconds);
+  const curve = curveOf(motion);
+  const to = "to" in motion ? motion.to : undefined;
+  if (to === "out") return 1 - ease(curve, progress);
+  if (to !== "in-out") return ease(curve, progress);
+  const way = motion.duration / roundOf(motion);
+  if (progress < way) return ease(curve, progress / way);
+  return 1 - ease(curve, Math.max(0, progress - 1 + way) / way);
 }
 
 const aroundPoint = ([x, y]: Moving["middle"], [a, b, c, d]: Matrix): Matrix => [
@@ -147,7 +142,8 @@ const aroundPoint = ([x, y]: Moving["middle"], [a, b, c, d]: Matrix): Matrix => 
 
 export function poseAt({ motion, middle }: Moving, seconds: number): Pose {
   const progress = progressAt(motion, seconds);
-  const eased = easeInOut(progress);
+  const curve = curveOf(motion);
+  const eased = ease(curve, progress);
   switch (motion.type) {
     case "move":
       return { matrix: [1, 0, 0, 1, motion.x * eased, motion.y * eased], opacity: 1 };
@@ -161,13 +157,13 @@ export function poseAt({ motion, middle }: Moving, seconds: number): Pose {
       return { matrix: aroundPoint(middle, [scale, 0, 0, scale, 0, 0]), opacity: 1 };
     }
     case "fade":
-      return { matrix: IDENTITY, opacity: motion.to === "in" ? eased : 1 - eased };
+      return { matrix: IDENTITY, opacity: presenceAt(motion, seconds) };
     case "draw":
       return { matrix: IDENTITY, opacity: 1 };
     case "blink":
       return {
         matrix: IDENTITY,
-        opacity: progress < 0.5 ? 1 - easeInOut(2 * progress) : easeInOut(2 * progress - 1),
+        opacity: progress < 0.5 ? 1 - ease(curve, 2 * progress) : ease(curve, 2 * progress - 1),
       };
   }
 }

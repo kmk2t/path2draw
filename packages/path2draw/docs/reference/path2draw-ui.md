@@ -703,6 +703,10 @@ back to the base dictionary chosen by `lang`.
 | `drawOrder` | `string` | The name of the choice of the order in which the shapes of a group are drawn (`order` of `"draw"`). |
 | `drawTogether` | `string` | The choice that draws the shapes of a group at the same time (`"together"`). |
 | `duplicate` | `string` | The name of the button that adds a copy of the selected shapes. |
+| `easeIn` | `string` | The choice of a motion that starts slowly (`"ease-in"`). |
+| `easeInOut` | `string` | The choice of a motion that starts and ends slowly (`"ease-in-out"`). |
+| `easeLinear` | `string` | The choice of an even pace (`"linear"`). |
+| `easeOut` | `string` | The choice of a motion that ends slowly (`"ease-out"`). |
 | `edit` | `string` | The name of the edit tool, which moves the points of a shape. |
 | `editPoints` | `string` | The name of the button that shows the points of the shape on the canvas, to drag them there. |
 | `editText` | `string` | The name of the button beside the selected text that opens the field where its words are typed. |
@@ -712,6 +716,7 @@ back to the base dictionary chosen by `lang`.
 | `erasers` | `string` | The name of the group of the erasers (the eraser and the part eraser): the caption of their button, also with one eraser only, the first half of what screen readers read on it, and the name of its ▾ button and menu. |
 | `expand` | `string` | The name of the button on the closed row of a group in the list of shapes, which shows the shapes in it. |
 | `fadeIn` | `string` | The choice that makes the shape appear, of a fade and of `"draw"`. |
+| `fadeInOut` | `string` | The choice that makes the shape appear, stay and disappear, of a fade and of `"draw"` (`"in-out"`). |
 | `fadeOut` | `string` | The choice that makes the shape disappear, of a fade and of `"draw"`. |
 | `fill` | `string` | The name of the fill color of the selected shape. |
 | `fillEvenodd` | `string` | The fill rule that leaves a hole where the path crosses itself. |
@@ -755,12 +760,14 @@ back to the base dictionary chosen by `lang`.
 | `motionDelay` | `string` | The name of the field for how long the motion waits before it starts, in seconds. |
 | `motionDraw` | `string` | The choice of a motion that draws the shape as if by a pen, or takes it away so (`"draw"`), and the name of the choice between the two. |
 | `motionDuration` | `string` | The name of the field for how long the motion takes, in seconds. |
+| `motionEasing` | `string` | The name of the choice of how the pace of the motion changes (`easing` of [`ShapeMotion`](path2draw.md#shapemotion)). |
 | `motionFade` | `string` | The choice of a motion that fades the shape in or out (`"fade"`), and the name of the choice between the two. |
 | `motionKind` | `string` | The name of the choice of how the shape moves. [`Labels.none`](#labels) is its first choice. |
 | `motionMove` | `string` | The choice of a motion that moves the shape (`"move"` of [`ShapeMotion`](path2draw.md#shapemotion)). |
 | `motionRepeat` | `string` | The name of the choice of how often the motion is played. |
 | `motionRotate` | `string` | The choice of a motion that turns the shape (`"rotate"`). |
 | `motionScale` | `string` | The choice of a motion that makes the shape larger or smaller (`"scale"`). |
+| `motionStay` | `string` | The name of the field for how long a shape that appears and disappears stays in between, in seconds. |
 | `motionTimes` | `string` | The name of the field for how many times as large the shape gets. |
 | `motionTurns` | `string` | The name of the field for how many times the shape turns. |
 | `move` | `string` | The name of the move tool. |
