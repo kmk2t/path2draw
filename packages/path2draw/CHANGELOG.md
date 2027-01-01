@@ -6,13 +6,15 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.40] - 2027-01-01
+
 ### Changed: a morph is made of two shapes, and changes their colors too
 
 - A group of two shapes takes the motion `"morph"`, without a `d`: `drawing.update([{ id: group, motion: { type: "morph", duration: 1 } }])`. The lower shape turns into the upper one: its form and place, its colors, line width and opacity. A fill that only one of them has comes into sight or fades away, and a line that only one of them has grows from no width or shrinks to none.
 - Both stay shapes of the drawing. At rest, in a PNG and in `toSVG` only the lower one is drawn. While one of the two alone is selected, the canvas shows that one, and the other one faintly. Without the motion, or the group, both are there as they were.
-- `path2draw/ui`, with `animate`: the button that makes the lower of two shapes turn into the upper one now makes such a group, so both are in the layers and can be changed there, and **Remove** shows both again. A group of two shapes also has **Morph** among the kinds of motion.
+- `path2draw/ui`, with `animate`: the button that makes the lower of two shapes turn into the upper one now makes such a group, so both are in the layers and can be changed there, and **Remove** shows both again. **Morph** among the kinds of motion can be chosen for a group of two shapes.
 - The morph of a shape alone, with a `d`, plays as before, and changes only the form. In the app, **Split into two shapes to edit** makes a group of it, and its other form comes back as a shape when its motion is taken away or replaced.
-- **Types**: the `d` of a `ShapeMotion` of the type `"morph"` is optional, since that of a group has none.
+- **Breaking** (types only): the `d` of a `ShapeMotion` of the type `"morph"` is optional, since that of a group has none.
 - **Saved drawings**: version 0.0.39 refuses a drawing with the morph of a group with a `ValidationError`, so update the pages and servers that share drawings together.
 
 ### Changed: the app shows the motions while you edit
