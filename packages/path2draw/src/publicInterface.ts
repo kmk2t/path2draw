@@ -2513,9 +2513,9 @@ export interface Labels {
   readonly contrast: string;
   /** The name of the button that takes every effect of the selected shapes away. */
   readonly resetEffects: string;
-  /** The name of the button that plays the motions of the drawing, and the word on it. The button is there with `animate`. */
+  /** The name of the button that lets the motions of the drawing play while they are stopped, and the word on it. The button is there with `animate`. */
   readonly play: string;
-  /** The name of the button that plays the motions while they play: it stops them. */
+  /** The name of that button while the motions play, as they do from the start: it stops them. */
   readonly stop: string;
   /** The title of the part of the details with the motion of the selected shape or group, the name of the button beside it that opens it, and the name of the group of the Play button. */
   readonly motion: string;
@@ -3335,13 +3335,21 @@ export interface DrawingAppOptions {
    * ```
    *
    * @remarks
-   * **Play** (between Insert image and Save) plays the whole drawing, and is **Stop**
-   * meanwhile. Each motion plays as often as its **Repeat** says: when every one plays once, the
-   * drawing stops by itself after the last, and else it goes on until Stop. Escape stops too, and so does setting {@link DrawingApp.disabled} to true.
-   * While it plays, the tools, the details and the other buttons are disabled, as with `disabled`
-   * (which stays `false`); the wheel and two fingers still zoom and scroll. Play is disabled while
-   * nothing has a motion. Nothing plays until somebody presses it, or your code calls
-   * `animate(app.drawing).play()`, which the button follows.
+   * What has a motion or a filter moves on the canvas from the start, while the drawing is edited. The
+   * selected shapes, and the groups they are in, stand still where they are in the drawing, and move on
+   * when they are no longer selected. A press selects a shape where it is seen. The motions that
+   * play once play again and again, all together, one second after the last has ended. While the tool
+   * that erases a part of a shape is on, nothing moves.
+   *
+   * **Stop** (between Insert image and Save) stops all of it, and is **Play** then, which starts it
+   * again. It is disabled while nothing has a motion or a filter. For a person who asked for less motion
+   * (`prefers-reduced-motion`) nothing moves until Play is pressed. `animate(app.drawing).stop()` stops it from
+   * code, and nothing moves while {@link DrawingApp.disabled} is true.
+   *
+   * When your code calls `animate(app.drawing).play()`, the whole drawing plays as often as each **Repeat**
+   * says. Meanwhile the tools, the details and the other buttons are disabled, as with `disabled`
+   * (which stays `false`); the wheel and two fingers still zoom and scroll. Stop ends it, and so does Escape,
+   * after which the drawing moves as before.
    *
    * **Motion** is a closed part under **Effects**, which Motion beside the selected shape opens. It
    * can be set while one shape or one whole group is selected. **Kind** is None,
@@ -3352,10 +3360,10 @@ export interface DrawingAppOptions {
    * step of Undo, and writes the {@link ShapeData.motion} of the shape, or the motion of the
    * group ({@link ShapeData.groupMotions}); the motions of the shapes in it stay. While a shape is the
    * only one left in a group that moves, they show the motion of the group, until it is taken away.
-   * **Preview** plays that motion alone once, there and back when it goes back and forth; Escape or a press ends
+   * **Preview** plays the motion of the selected shape or group once, there and back when it goes back and forth; Escape or a press ends
    * it, and nothing is disabled meanwhile. On a narrow app the sheet of the settings is out
    * of sight while it plays. **Remove** takes the motion away. With `inspector: false` or
-   * `layers: false` there is no Motion part, and Play plays the motions that your code gives.
+   * `layers: false` there is no Motion part, and the motions that your code gives are shown.
    *
    * With `animate`, **Save as SVG** and `svg` of {@link DrawingAppDialogResult} are the SVG that
    * moves ({@link toAnimatedSVG}) when a shape or a group has a motion, unless the person chooses the SVG
@@ -4428,9 +4436,9 @@ export interface DrawingPlayer {
    * @throws `TypeError` if `loop` is not `true` or `false`
    */
   play(options?: { readonly loop?: boolean }): void;
-  /** Stops playing: the shapes are drawn where they are, and can be edited again. Nothing happens when it does not play */
+  /** Stops playing: the shapes are drawn where they are, and can be edited again. In the app of `path2draw/ui`, it also stops what moves while the drawing is edited. Nothing happens when nothing moves */
   stop(): void;
-  /** `true` while it plays */
+  /** `true` while it plays. What moves in the app of `path2draw/ui` while the drawing is edited does not count */
   readonly playing: boolean;
   /**
    * Seconds until the last motion that ends has ended, its `delay` included: the motions with a
@@ -4467,7 +4475,8 @@ export interface DrawingPlayer {
  * progress is cancelled, and an open text field is ended as when another tool is taken. The view can
  * still be moved and zoomed. A change made by code or by someone in a room shows at once.
  *
- * Nothing plays until `play()` is called. A page that calls it on its own, such as when it loads,
+ * Nothing plays until `play()` is called, but the app of `path2draw/ui` shows the motions from the start
+ * ({@link DrawingAppOptions.animate}). A page that calls it on its own, such as when it loads,
  * should leave it to the person who asked for less motion:
  *
  * ```ts

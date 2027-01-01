@@ -2,13 +2,16 @@ import { pathsOf } from "../core/groups.ts";
 import { IDENTITY, isIdentity, type Matrix, multiply } from "../core/matrix.ts";
 import { sortedShapes } from "../core/patch.ts";
 import { resolveStyle } from "../core/style.ts";
-import type { Scene, Shape } from "../core/types.ts";
+import type { Scene, Shape, ShapeFilter, ShapeMotion } from "../core/types.ts";
 import { drawThrough, type PlacedStage } from "../filter/draw.ts";
 import type { PlacedFilter } from "../filter/filters.ts";
 import {
+  canvasOf,
   createSurface,
+  drawOrdered,
   drawShapes,
   isDestroyed,
+  onWrite,
   playerInternals,
   type Surface,
   toolEnvOf,
@@ -24,11 +27,17 @@ import {
   isMoving,
   isPainted,
   lengthOf,
+  type Motions,
   type Moving,
   morphedAt,
   motionsOf,
+  motionsWithout,
+  movesIn,
+  movingAround,
   poseAt,
   secondsOfOneRound,
+  timed,
+  together,
 } from "./motion.ts";
 import { drawnByThePen, partAt } from "./pen.ts";
 
@@ -132,56 +141,165 @@ function drawFadedAsOne(
   ctx.restore();
 }
 
-export function drawAt(
-  seconds: number,
+/** Where a motion or a filter is in its time: `cycle` is the seconds after which everything starts again, or 0. */
+type Clock = (of: ShapeMotion | ShapeFilter) => {
+  readonly seconds: number;
+  readonly cycle: number;
+};
+
+/** The shape as it is at a time, before `matrix`. The pen draws a part of it instead of a morph. */
+function placeOf(
+  shape: Shape,
+  motions: Motions,
+  clock: Clock,
+  isDrawnByThePen = false,
+): Pick<Placed, "shape" | "matrix"> {
+  const own = motions.shapes.get(shape.id);
+  let matrix = IDENTITY;
+  for (const moving of [...movingAround(shape, motions), ...(own ? [own] : [])]) {
+    matrix = multiply(matrix, poseAt(moving, clock(moving.motion).seconds).matrix);
+  }
+  const morphs = own?.end && !isDrawnByThePen;
+  return {
+    shape: morphs ? morphedShape(shape, morphedAt(own.motion, clock(own.motion).seconds)) : shape,
+    matrix,
+  };
+}
+
+function drawAt(
   ctx: Context,
   scene: Pick<Scene, "shapes">,
+  /** From bottom to top */
+  ordered: readonly Shape[],
   options: Options,
-  only?: string,
-  /** The seconds after which everything starts again */
-  cycle = 0,
-) {
-  const motions = motionsOf(scene, only);
+  motions: Motions,
+  clock: Clock,
+): void {
   const drawn = drawnByThePen(scene, motions);
   const { filters } = motions;
   const placed = placedFiltersOf(scene);
-  const all = sortedShapes(scene)
-    .filter(isPainted)
-    .map((shape): Placed => {
-      const own = motions.shapes.get(shape.id);
-      const morphs = own?.end && !drawn.has(shape.id);
-      let matrix = IDENTITY;
-      const layers: Layer[] = [];
-      const add = (moving: Moving | undefined, placedFilters: readonly PlacedFilter[] = []) => {
-        if (moving) {
-          const pose = poseAt(moving, seconds);
-          matrix = multiply(matrix, pose.matrix);
-          if (pose.opacity < 1) layers.push({ of: moving, opacity: pose.opacity });
-        }
-        const stages = placedFilters.flatMap(({ filter, stagesAt, box }) => {
-          const moment = momentAt(filter, seconds, cycle);
-          return ((moment && stagesAt(moment)) ?? []).map((stage) => ({ stage, box }));
-        });
-        if (stages.length) layers.push({ of: placedFilters, stages });
-      };
-      for (const path of pathsOf(shape)) {
-        add(motions.groups.get(path), filters.groups.has(path) ? placed.groups.get(path) : []);
+  const all = ordered.filter(isPainted).map((shape): Placed => {
+    const layers: Layer[] = [];
+    const add = (moving: Moving | undefined, placedFilters: readonly PlacedFilter[] = []) => {
+      if (moving) {
+        const { opacity } = poseAt(moving, clock(moving.motion).seconds);
+        if (opacity < 1) layers.push({ of: moving, opacity });
       }
-      add(own, filters.shapes.has(shape.id) ? placed.shapes.get(shape.id) : []);
-      return {
-        shape: morphs ? morphedShape(shape, morphedAt(own.motion, seconds)) : shape,
-        matrix,
-        layers,
-      };
-    });
+      const stages = placedFilters.flatMap(({ filter, stagesAt, box }) => {
+        const { seconds, cycle } = clock(filter);
+        const moment = momentAt(filter, seconds, cycle);
+        return ((moment && stagesAt(moment)) ?? []).map((stage) => ({ stage, box }));
+      });
+      if (stages.length) layers.push({ of: placedFilters, stages });
+    };
+    for (const path of pathsOf(shape)) {
+      add(motions.groups.get(path), filters.groups.has(path) ? placed.groups.get(path) : []);
+    }
+    add(
+      motions.shapes.get(shape.id),
+      filters.shapes.has(shape.id) ? placed.shapes.get(shape.id) : [],
+    );
+    return { ...placeOf(shape, motions, clock, drawn.has(shape.id)), layers };
+  });
   const partOf = ({ id }: Shape) => {
     const byThePen = drawn.get(id);
-    return byThePen && partAt(byThePen, seconds);
+    return byThePen && partAt(byThePen, clock(byThePen.motion).seconds);
   };
   drawAll(ctx, all, drawn.size ? { ...options, partOf } : options);
 }
 
 const NOTHING: Pick<Scene, "shapes"> = { shapes: {} };
+
+/** The motions of a drawing that is edited: those that play once play again and again, together. */
+function liveMotionsOf(drawing: Drawing, redrawn: () => boolean) {
+  const REST_BEFORE_THE_NEXT_ROUND_SECONDS = 1;
+  const A_SECOND_PRESS_COMES_WITHIN_MS = 400;
+  const NONE: readonly string[] = [];
+  const env = toolEnvOf(drawing);
+  const sceneNow = () => env?.store.getScene() ?? NOTHING;
+  const startedAt = performance.now();
+  const secondsNow = () => (performance.now() - startedAt) / 1000;
+  let shown = { scene: sceneNow(), seconds: 0 };
+  let held = env?.selection?.() ?? NONE;
+  let before = { held, seconds: 0, until: 0 };
+  const heldNow = (): readonly string[] => {
+    const selected = env?.selection?.() ?? NONE;
+    if (selected !== held) {
+      const until = performance.now() + A_SECOND_PRESS_COMES_WITHIN_MS;
+      before = { held, seconds: shown.seconds, until };
+      held = selected;
+    }
+    return held;
+  };
+  const motionsNow = (scene: Pick<Scene, "shapes">) => motionsWithout(scene, heldNow());
+  const clockAt =
+    (scene: Pick<Scene, "shapes">, seconds: number): Clock =>
+    ({ repeat = "once" }) => ({
+      seconds:
+        repeat === "once"
+          ? seconds % (lengthOf(scene).seconds + REST_BEFORE_THE_NEXT_ROUND_SECONDS)
+          : seconds,
+      cycle: 0,
+    });
+  const now = (scene: Pick<Scene, "shapes">) => ({
+    motions: motionsNow(scene),
+    clock: clockAt(scene, secondsNow()),
+  });
+
+  const release = env?.showLive?.({
+    begin(scene) {
+      shown = { scene, seconds: secondsNow() };
+    },
+    draw(ctx, shapes, options) {
+      const { scene, seconds } = shown;
+      const motions = motionsNow(scene);
+      if (!shapes.some((shape) => movesIn(shape, motions))) drawOrdered(ctx, shapes, options);
+      else drawAt(ctx, scene, shapes, options, motions, clockAt(scene, seconds));
+    },
+    moves: (shape) => movesIn(shape, motionsNow(shown.scene)),
+    seen(shape) {
+      const scene = sceneNow();
+      let motions = motionsNow(scene);
+      let { seconds } = shown;
+      // The first press of two stops the shape, and the second is meant for where it was
+      if (!movesIn(shape, motions) && performance.now() < before.until) {
+        motions = motionsWithout(scene, before.held);
+        seconds = before.seconds;
+      }
+      if (!movesIn(shape, motions)) return shape;
+      const place = placeOf(shape, motions, clockAt(scene, seconds));
+      if (isIdentity(place.matrix)) return place.shape;
+      const transform = multiply(place.matrix, place.shape.transform ?? IDENTITY);
+      return { ...place.shape, transform };
+    },
+  });
+
+  let frame = 0;
+  const isGoing = () => isMoving(motionsNow(sceneNow()));
+  const next = (): void => {
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (isDestroyed(drawing) || !isGoing()) return;
+      // A page can take the app away without destroying it
+      const isShown = canvasOf(drawing)?.isConnected !== false;
+      if (isShown && !redrawn()) drawing.redraw();
+      next();
+    });
+  };
+  const goOn = (): void => {
+    if (!frame && isGoing()) next();
+  };
+  const stops = [drawing.onChange(goOn), onWrite(drawing, goOn)];
+  goOn();
+  return {
+    now,
+    stop() {
+      cancelAnimationFrame(frame);
+      for (const stop of stops) stop();
+      release?.();
+    },
+  };
+}
 
 function playerOf(drawing: Drawing): DrawingPlayer {
   let startedAt = 0;
@@ -189,6 +307,7 @@ function playerOf(drawing: Drawing): DrawingPlayer {
   let only: string | undefined;
   let frame = 0;
   let release: (() => void) | undefined;
+  let live: ReturnType<typeof liveMotionsOf> | undefined;
   const listeners = new Set<() => void>();
   const tell = (): void => {
     for (const listener of [...listeners]) listener();
@@ -205,9 +324,17 @@ function playerOf(drawing: Drawing): DrawingPlayer {
   const secondsPlayed = () => (performance.now() - startedAt) / 1000;
 
   const draw: typeof drawShapes = (ctx, scene, options) => {
-    const seconds = secondsPlayed();
-    const whole = loop ? lengthOf(scene).seconds : 0;
-    drawAt(whole ? seconds % whole : seconds, ctx, scene, options, only, whole);
+    const played = secondsPlayed();
+    const cycle = loop ? lengthOf(scene).seconds : 0;
+    const seconds = cycle ? played % cycle : played;
+    const playing = motionsOf(scene, only);
+    const others = only === undefined ? undefined : live?.now(scene);
+    const ofOthers = new Set(others && timed(others.motions));
+    const motions = others ? together(others.motions, playing) : playing;
+    for (const motion of timed(playing)) ofOthers.delete(motion);
+    drawAt(ctx, scene, sortedShapes(scene), options, motions, (motion) =>
+      others && ofOthers.has(motion) ? others.clock(motion) : { seconds, cycle },
+    );
   };
 
   const halt = (): boolean => {
@@ -218,15 +345,22 @@ function playerOf(drawing: Drawing): DrawingPlayer {
     return played;
   };
 
-  const stop = (): void => {
+  const end = (): void => {
     if (halt()) tell();
+  };
+
+  const setLive = (goes: boolean): boolean => {
+    if (goes === !!live || (goes && isDestroyed(drawing))) return false;
+    live?.stop();
+    live = goes ? liveMotionsOf(drawing, () => !!release) : undefined;
+    return true;
   };
 
   const next = (): void => {
     frame = requestAnimationFrame(() => {
       const { seconds, endless } = lengthNow();
       const goesOn = endless || (loop ? seconds > 0 : secondsPlayed() < seconds);
-      if (!goesOn || isDestroyed(drawing)) return stop();
+      if (!goesOn || isDestroyed(drawing)) return end();
       drawing.redraw();
       next();
     });
@@ -252,7 +386,10 @@ function playerOf(drawing: Drawing): DrawingPlayer {
       }
       start(options.loop ?? false);
     },
-    stop,
+    stop() {
+      const wasLive = setLive(false);
+      if (halt() || wasLive) tell();
+    },
     get playing() {
       return !!release && !isDestroyed(drawing);
     },
@@ -266,6 +403,13 @@ function playerOf(drawing: Drawing): DrawingPlayer {
       return player.playing && only !== undefined;
     },
     preview: (id) => start(false, id),
+    end,
+    get live() {
+      return !!live;
+    },
+    set live(goes) {
+      if (setLive(goes)) tell();
+    },
     toSVG: (options) => animatedSVGOf(drawing, options),
     onChange(listener) {
       listeners.add(listener);
