@@ -199,3 +199,4 @@ describe("draw without width and height: an infinite canvas", () => {
     expect(again.pointAt(clientOf(0, 0))).toMatchObject(near(-316, -216));
   });
 });
+// 時間を測るための一時的な行

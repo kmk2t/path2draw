@@ -251,3 +251,4 @@ describe("Send while drawing", () => {
     expect(isWhite(bo, 650, 520)).toBe(true);
   });
 });
+// 時間を測るための一時的な行

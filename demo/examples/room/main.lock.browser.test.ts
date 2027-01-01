@@ -387,3 +387,4 @@ describe("the drawing app with a room, and a shape that someone else has selecte
     expect(await axeViolations(container)).toEqual([]);
   });
 });
+// 時間を測るための一時的な行

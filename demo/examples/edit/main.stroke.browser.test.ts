@@ -178,3 +178,4 @@ describe("editTool: a short pen line that was saved as points", () => {
     expect(b.matrix()).toEqual([...rotated]);
   });
 });
+// 時間を測るための一時的な行

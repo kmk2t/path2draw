@@ -173,3 +173,4 @@ describe("Align in the bar", () => {
     expect(new Set(drawing.shapes.map(({ transform }) => transform?.[4])).size).toBe(1);
   });
 });
+// 時間を測るための一時的な行

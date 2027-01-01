@@ -167,3 +167,4 @@ describe("Clear without a question", () => {
     expect(await axeViolations(root)).toEqual([]);
   });
 });
+// 時間を測るための一時的な行

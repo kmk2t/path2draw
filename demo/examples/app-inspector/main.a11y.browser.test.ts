@@ -140,3 +140,4 @@ describe.runIf(server.browser === "chromium")("in forced colors (Windows high co
     expect(getComputedStyle(opacity()).outlineStyle).not.toBe("none");
   });
 });
+// 時間を測るための一時的な行

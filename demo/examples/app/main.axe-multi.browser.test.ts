@@ -30,3 +30,4 @@ describe("the app with several shapes selected", () => {
     }
   }
 });
+// 時間を測るための一時的な行

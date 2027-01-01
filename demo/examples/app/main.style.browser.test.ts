@@ -114,3 +114,4 @@ describe("the default colors of the app meet WCAG AA", () => {
     ]);
   });
 });
+// 時間を測るための一時的な行

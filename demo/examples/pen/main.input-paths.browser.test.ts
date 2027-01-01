@@ -629,3 +629,4 @@ describe("shape.transform and shape.style", () => {
     expect(b.pixel([150, 150])).toEqual(NOTHING);
   });
 });
+// 時間を測るための一時的な行

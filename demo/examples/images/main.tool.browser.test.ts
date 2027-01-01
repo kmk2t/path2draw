@@ -208,3 +208,4 @@ describe("an image shape in a browser", () => {
     later(() => {});
   });
 });
+// 時間を測るための一時的な行

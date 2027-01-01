@@ -78,3 +78,4 @@ describe("the page room", () => {
     expect(name("bo-eraser")).toBe("Eraser Bo");
   });
 });
+// 時間を測るための一時的な行

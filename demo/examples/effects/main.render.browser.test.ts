@@ -104,3 +104,4 @@ describe("where a shape with effects is hit", () => {
     }
   });
 });
+// 時間を測るための一時的な行

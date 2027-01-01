@@ -456,3 +456,4 @@ describe("editTool: a part of a line of straight parts bends like a part of a cu
     sameD(b, "M450 300c33.33 66.67 66.67 66.67 100 0l-50 80z");
   });
 });
+// 時間を測るための一時的な行

@@ -104,3 +104,4 @@ describe("imageShape in a browser", () => {
     expect(drawing.shapes).toEqual([]);
   });
 });
+// 時間を測るための一時的な行

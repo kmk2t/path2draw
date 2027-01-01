@@ -174,3 +174,4 @@ describe("drawing.fill", () => {
     expect(drawing.fill).toBe("#36c");
   });
 });
+// 時間を測るための一時的な行

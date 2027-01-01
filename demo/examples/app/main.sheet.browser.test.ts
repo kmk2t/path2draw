@@ -369,3 +369,4 @@ describe("the slot of the shapes in the app", () => {
     expect(more.getBoundingClientRect().width).toBeGreaterThanOrEqual(24);
   });
 });
+// 時間を測るための一時的な行

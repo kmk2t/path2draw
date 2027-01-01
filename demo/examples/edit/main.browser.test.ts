@@ -70,3 +70,4 @@ describe("the page edit", () => {
     expect(status.textContent).toBe("");
   });
 });
+// 時間を測るための一時的な行

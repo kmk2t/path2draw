@@ -316,3 +316,4 @@ describe("Style, the one place for the color and the width of a selected shape",
     expect(shapeOf(drawing, "line")?.style.strokeStyle).toBe(BLUE);
   });
 });
+// 時間を測るための一時的な行

@@ -224,3 +224,4 @@ describe("a shape someone is drawing looks as it will once it is in the drawing"
     );
   });
 });
+// 時間を測るための一時的な行

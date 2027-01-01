@@ -101,3 +101,4 @@ describe("the bitmap of the canvas follows the box the browser shows", () => {
     expect(isWhite(canvas, 400, 100)).toBe(true);
   });
 });
+// 時間を測るための一時的な行

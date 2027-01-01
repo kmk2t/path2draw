@@ -194,3 +194,4 @@ describe("the arrow keys with nothing selected", () => {
     expect(press(target, "ArrowDown").defaultPrevented).toBe(false);
   });
 });
+// 時間を測るための一時的な行

@@ -275,3 +275,4 @@ describe("panMargin", () => {
     expect(alphaAt(850, 300)).toBe(0);
   });
 });
+// 時間を測るための一時的な行

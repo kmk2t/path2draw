@@ -380,3 +380,4 @@ describe("the page app-inspector", () => {
     expect(inspector.querySelector("legend")?.textContent).toBe("Pen");
   });
 });
+// 時間を測るための一時的な行

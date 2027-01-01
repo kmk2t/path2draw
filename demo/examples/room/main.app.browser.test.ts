@@ -128,3 +128,4 @@ describe("the history buttons of the app, after an undo that changes nothing", (
     expect(buttons()).toEqual(history());
   });
 });
+// 時間を測るための一時的な行

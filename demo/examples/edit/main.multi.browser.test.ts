@@ -27,3 +27,4 @@ describe("editTool: several shapes selected", () => {
     expect(b.dashedFrameAround({ left: 330, top: 270, right: 790, bottom: 590 })).toBe(false);
   });
 });
+// 時間を測るための一時的な行

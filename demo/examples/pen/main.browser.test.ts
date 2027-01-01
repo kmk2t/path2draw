@@ -76,3 +76,4 @@ describe("the page pen", () => {
     expect([(r ?? 0) > 180, (g ?? 255) < 100, (b ?? 255) < 100]).toEqual([true, true, true]);
   });
 });
+// 時間を測るための一時的な行

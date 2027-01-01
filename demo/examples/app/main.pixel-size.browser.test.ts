@@ -31,3 +31,4 @@ describe("mountDrawingApp sizes the bitmap of its canvas to the box the browser 
     expect(bitmapOf(canvas)).toEqual(await expectedBitmap(canvas));
   });
 });
+// 時間を測るための一時的な行

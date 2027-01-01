@@ -209,3 +209,4 @@ describe("the dots of the line widths", () => {
     ).toEqual(["細い", "ふつう", "太い"]);
   });
 });
+// 時間を測るための一時的な行

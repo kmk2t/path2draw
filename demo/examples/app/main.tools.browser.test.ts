@@ -580,3 +580,4 @@ describe("a tool that the app made with its reach", () => {
     expect(reach(new PointerEvent("pointerdown", { pointerType: "pen" }))).toBe(8);
   });
 });
+// 時間を測るための一時的な行

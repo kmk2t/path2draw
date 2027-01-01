@@ -459,3 +459,4 @@ describe("editTool on a text in a browser", () => {
     expect(drawing.shapes).toHaveLength(0);
   });
 });
+// 時間を測るための一時的な行

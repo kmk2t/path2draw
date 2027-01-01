@@ -348,3 +348,4 @@ describe("points, closing and the edit tool", () => {
     expect(details().textContent).toContain("点を編集");
   });
 });
+// 時間を測るための一時的な行

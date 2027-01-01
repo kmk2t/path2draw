@@ -254,3 +254,4 @@ describe("the colors and the widths of the app, behind one button", () => {
     }
   });
 });
+// 時間を測るための一時的な行

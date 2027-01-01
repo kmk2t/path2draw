@@ -702,3 +702,4 @@ describe.skipIf(server.browser === "webkit")("the Tab key", () => {
     expect(seen.filter((name) => order.includes(name))).toEqual(order);
   });
 });
+// 時間を測るための一時的な行

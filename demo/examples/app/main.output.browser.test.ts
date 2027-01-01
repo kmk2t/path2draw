@@ -370,3 +370,4 @@ describe("what the app gives back", () => {
     });
   });
 });
+// 時間を測るための一時的な行

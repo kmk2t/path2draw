@@ -167,3 +167,4 @@ describe("Save as SVG in an app without animate", () => {
     expect(await files[0]?.blob.text()).toBe(drawing.toSVG({ precision: 2 }));
   });
 });
+// 時間を測るための一時的な行

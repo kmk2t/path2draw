@@ -22,3 +22,4 @@ it("without an option, the panel and the tracing load at the first press and not
   await convertIn(root);
   expectOneGroupThatUndoTurnsIntoTheImage(drawing, id);
 });
+// 時間を測るための一時的な行

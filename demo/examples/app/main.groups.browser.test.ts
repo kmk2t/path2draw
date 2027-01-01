@@ -454,3 +454,4 @@ describe("the hidden and locked shapes of a group come along", () => {
     expect(t.drawing.shapes).toEqual([]);
   });
 });
+// 時間を測るための一時的な行

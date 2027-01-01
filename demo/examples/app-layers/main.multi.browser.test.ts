@@ -181,3 +181,4 @@ describe("selecting several shapes in the list", () => {
     });
   });
 });
+// 時間を測るための一時的な行

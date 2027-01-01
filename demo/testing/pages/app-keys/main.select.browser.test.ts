@@ -291,3 +291,4 @@ describe("the points that the select tool shows", () => {
     expect(t.marks()).toMatchObject({ dots: 8, corners: 0, framed: true });
   });
 });
+// 時間を測るための一時的な行

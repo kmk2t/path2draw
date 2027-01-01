@@ -554,3 +554,4 @@ it("axe-core finds no violation in Style opened from the bar", async () => {
   await eventually(() => expect(side().checkVisibility()).toBe(true));
   expect(await axeViolations(root)).toEqual([]);
 });
+// 時間を測るための一時的な行

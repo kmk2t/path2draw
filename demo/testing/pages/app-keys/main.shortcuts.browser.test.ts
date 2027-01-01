@@ -269,3 +269,4 @@ describe("the focus after a press on the canvas", () => {
     expect(drawing.getByIds([id])[0]?.transform?.[4]).toBe(1);
   });
 });
+// 時間を測るための一時的な行

@@ -124,3 +124,4 @@ describe("the caret of the text field and the keyboard of a phone", () => {
     expect(placeOf(canvas, drawing)).toEqual(before);
   });
 });
+// 時間を測るための一時的な行

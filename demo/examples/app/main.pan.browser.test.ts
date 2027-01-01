@@ -499,3 +499,4 @@ describe("panning the paper in the room", () => {
     expect(await axeViolations(root)).toEqual([]);
   });
 });
+// 時間を測るための一時的な行

@@ -267,3 +267,4 @@ describe("the motion of a group in the drawing app", () => {
     expect((await result)?.svg).toMatch(/<g class="p2d-moving"><animateTransform /);
   });
 });
+// 時間を測るための一時的な行

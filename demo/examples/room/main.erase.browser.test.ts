@@ -51,3 +51,4 @@ describe("the eraser of the page room", () => {
     expect(isBlue(ann, 200, 150)).toBe(true);
   });
 });
+// 時間を測るための一時的な行

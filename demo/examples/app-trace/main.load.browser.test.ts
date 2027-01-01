@@ -185,3 +185,4 @@ describe("the first press of Convert to shapes", () => {
     expect(svg).not.toContain("<image");
   });
 });
+// 時間を測るための一時的な行

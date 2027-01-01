@@ -309,3 +309,4 @@ describe("the effects and axe-core", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 });
+// 時間を測るための一時的な行

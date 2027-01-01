@@ -56,3 +56,4 @@ function redAt(canvas: HTMLCanvasElement, x: number): boolean {
   const [red, green] = pixel(canvas, x / 800, 460 / 600);
   return red > 200 && green < 80;
 }
+// 時間を測るための一時的な行

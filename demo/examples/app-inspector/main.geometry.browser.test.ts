@@ -592,3 +592,4 @@ describe("position and size", () => {
     expect(box()).toEqual([200, 200, 100, 100]);
   });
 });
+// 時間を測るための一時的な行

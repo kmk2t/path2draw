@@ -322,3 +322,4 @@ describe("the app with a text, and axe-core", () => {
     });
   }
 });
+// 時間を測るための一時的な行

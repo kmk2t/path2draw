@@ -474,3 +474,4 @@ describe("the schema 1 sample", () => {
     expect(shapeAt(drawing.shapes, ...onTap)).toBe(tap);
   });
 });
+// 時間を測るための一時的な行

@@ -300,3 +300,4 @@ describe("zoomGestures: two fingers on the selected shape", () => {
     expect(drawing.shapes).toHaveLength(0);
   });
 });
+// 時間を測るための一時的な行

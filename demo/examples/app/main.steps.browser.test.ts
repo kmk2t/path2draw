@@ -251,3 +251,4 @@ describe("the variables of the look", () => {
     expect(await opacities({ "--p2d-row-actions": "1" })).toEqual(new Set(["1"]));
   });
 });
+// 時間を測るための一時的な行

@@ -974,3 +974,4 @@ describe("drawing.update({ z })", () => {
     expect(idsOf(drawing)).toEqual([a, b, c]);
   });
 });
+// 時間を測るための一時的な行

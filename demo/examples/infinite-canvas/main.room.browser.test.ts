@@ -77,3 +77,4 @@ describe("a room on an infinite canvas", () => {
     expect(bo.drawing.toSVG()).toMatch(/viewBox="-499\d\d/);
   });
 });
+// 時間を測るための一時的な行

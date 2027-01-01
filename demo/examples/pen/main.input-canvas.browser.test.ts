@@ -390,3 +390,4 @@ describe("beforeDraw", () => {
     expect(rgbAt(150, 150)).toEqual(BLACK);
   });
 });
+// 時間を測るための一時的な行

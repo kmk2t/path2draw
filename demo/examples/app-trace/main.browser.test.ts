@@ -89,3 +89,4 @@ describe.runIf(server.browser === "chromium")("the speed", () => {
     expect(median).toBeLessThan(100);
   });
 });
+// 時間を測るための一時的な行

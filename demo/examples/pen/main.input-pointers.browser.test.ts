@@ -305,3 +305,4 @@ describe("destroy", () => {
     expect(changes).toHaveBeenCalledTimes(settled);
   });
 });
+// 時間を測るための一時的な行

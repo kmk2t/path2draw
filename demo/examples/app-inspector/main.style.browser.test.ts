@@ -207,3 +207,4 @@ describe("the style details of the selected shape", () => {
     expect(styleDetails().closest("fieldset")?.disabled).toBe(true);
   });
 });
+// 時間を測るための一時的な行

@@ -396,3 +396,4 @@ describe("what happens to the image while the panel is open", () => {
     expect(Object.keys(got)).toHaveLength(1 + AT_FIRST);
   });
 });
+// 時間を測るための一時的な行

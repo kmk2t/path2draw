@@ -393,3 +393,4 @@ describe("two fingers on a group with the select tool", () => {
     expect(b).toEqual(a);
   });
 });
+// 時間を測るための一時的な行
