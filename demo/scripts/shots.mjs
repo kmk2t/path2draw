@@ -746,6 +746,13 @@ async function shootTop(browser, url, { viewport, touch }) {
     "a first drawing on an infinite canvas (the zoom has the button that fits everything drawn)",
     () => document.querySelectorAll(".p2d-zoom-button").length === 4,
   );
+  // The letters play from the start, and only at rest are they where the data says
+  await tap(button("Stop"));
+  await expect(
+    "stopping the motions of the first drawing",
+    (play) => document.querySelector(play),
+    button("Play"),
+  );
   const onLetter = (id, i) => {
     const [x, y] = nodesOfPath(doodle.shapes[id].d).at(i);
     return [board.x + (x / area.width) * board.width, board.y + (y / area.height) * board.height];
