@@ -1,11 +1,11 @@
 /** A shape ID. A string that never collides (created with `newShapeId()`). */
 export type ShapeId = string;
 
-import type { ShapeMotion } from "../publicInterface.ts";
+import type { ShapeFilter, ShapeMotion } from "../publicInterface.ts";
 import type { Matrix } from "./matrix.ts";
 
 /** Same layout as DOMMatrix2DInit (a, b, c, d, e, f). Defined in matrix.ts (L2). */
-export type { Matrix, ShapeMotion };
+export type { Matrix, ShapeFilter, ShapeMotion };
 
 /** Appearance, named after the properties of CanvasRenderingContext2D. */
 export interface Style {
@@ -64,6 +64,8 @@ export interface PathShape extends ShapeBase {
   groups?: readonly string[];
   motion?: ShapeMotion;
   groupMotions?: Readonly<Record<string, ShapeMotion>>;
+  /** Never empty */
+  filter?: readonly ShapeFilter[];
 }
 
 /** Freehand. A flat array of x, y values. Converted to `d` with `strokeToPathData` when drawn. */

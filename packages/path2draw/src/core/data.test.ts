@@ -688,6 +688,50 @@ describe("an image shape", () => {
   });
 });
 
+describe("the filters of a shape", () => {
+  const withFilter = (filter: unknown, schema = 2) => {
+    const data = JSON.parse(JSON.stringify(sceneToData(sampleScene())));
+    data.schema = schema;
+    data.shapes = { m: { type: "path", id: "m", z: "V", d: "M0 0H9V9Z", style: {}, filter } };
+    return data;
+  };
+  const mosaic = { type: "mosaic", duration: 1 };
+
+  it.each([
+    [[{ type: "glitch" }]],
+    [[{ type: "glitch", amount: 0, speed: 3 }]],
+    [[{ ...mosaic, size: 3, delay: 0 }, { type: "glitch" }]],
+  ])("are read and written as they are: %j", (filter) => {
+    const data = withFilter(filter);
+    expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);
+  });
+
+  it.each([
+    ["that are no array", { type: "glitch" }, [""]],
+    ["of null", null, [""]],
+    ["of none", [], [""]],
+    ["with one that is no object", ["glitch"], ["[0]"]],
+    ["of a type it does not know", [mosaic, { type: "constructor" }], ["[1].type"]],
+    ["with the same type twice", [mosaic, { ...mosaic, size: 9 }], ["[1].type"]],
+    ["with a negative amount", [{ type: "glitch", amount: -1 }], ["[0].amount"]],
+    ["that stand still", [{ type: "glitch", speed: 0 }], ["[0].speed"]],
+    ["that flash too often", [{ type: "glitch", speed: 3.1 }], ["[0].speed"]],
+    ["without a duration", [{ type: "mosaic" }], ["[0].duration"]],
+    ["with a duration of 0", [{ ...mosaic, duration: 0 }], ["[0].duration"]],
+    ["with squares that are too small", [{ ...mosaic, size: 2.9 }], ["[0].size"]],
+    ["with a negative delay", [{ ...mosaic, delay: -1 }], ["[0].delay"]],
+    ["with the amount of another", [{ type: "glitch", size: 9 }], ["[0].size"]],
+  ])("%s are a ValidationError, with its place", (_, filter, places) => {
+    expect(issuePaths(withFilter(filter))).toEqual(
+      places.map((place) => `shapes.m.filter${place}`),
+    );
+  });
+
+  it("are not in schema 1: there filter is an unknown property", () => {
+    expect(issuePaths(withFilter([mosaic], 1))).toEqual(["shapes.m.filter"]);
+  });
+});
+
 describe("a motion", () => {
   const withMotion = (motion: unknown, schema = 2) => {
     const data = JSON.parse(JSON.stringify(sceneToData(sampleScene())));

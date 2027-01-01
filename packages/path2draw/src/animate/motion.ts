@@ -5,7 +5,8 @@ import { imageOf } from "../core/image.ts";
 import { applyToPoint, IDENTITY, isIdentity, type Matrix } from "../core/matrix.ts";
 import { sortedShapes } from "../core/patch.ts";
 import { resolveStyle } from "../core/style.ts";
-import type { Scene, Shape, ShapeMotion } from "../core/types.ts";
+import type { Scene, Shape, ShapeFilter, ShapeMotion } from "../core/types.ts";
+import { endOf, secondsOf } from "../filter/filters.ts";
 import { shapeGeometry } from "../pointer/internals.ts";
 import { curveOf, ease } from "./easing.ts";
 import { morphedShape, morphOf } from "./morph.ts";
@@ -60,6 +61,10 @@ function movingGroupsOf(scene: Pick<Scene, "shapes">): Map<Path, Moving> {
   return moving;
 }
 
+/** The filters that have something to work on */
+export const filtersOf = (shape: Shape): readonly ShapeFilter[] =>
+  (shape.type === "path" && isPainted(shape) && shapeGeometry(shape)?.bounds && shape.filter) || [];
+
 const known = new WeakMap<Scene["shapes"], Motions>();
 
 export function motionsOf(scene: Pick<Scene, "shapes">, only?: string): Motions {
@@ -95,12 +100,15 @@ export function lengthOf(scene: Pick<Scene, "shapes">): { seconds: number; endle
       seconds = Math.max(seconds, (motion.delay ?? 0) + roundOf(motion));
     } else endless = true;
   }
-  return { seconds, endless };
+  const filters = Object.values(scene.shapes).flatMap(filtersOf);
+  for (const filter of filters) seconds = Math.max(seconds, endOf(filter) ?? 0);
+  return { seconds, endless: endless || (!seconds && filters.length > 0) };
 }
 
-export function secondsOfOneRound(motions: Motions): number {
+export function secondsOfOneRound(motions: Motions, filters: readonly ShapeFilter[] = []): number {
   return Math.max(
     0,
+    ...filters.map(secondsOf),
     ...each(motions).map(
       (motion) => (motion.delay ?? 0) + roundOf(motion) * (motion.repeat === "alternate" ? 2 : 1),
     ),
@@ -260,10 +268,16 @@ export function boundsOfMotion(shape: Shape, ...outermostFirst: readonly Moving[
 }
 
 export function boundsAt(
-  placed: readonly { readonly shape: Shape; readonly matrix: Matrix }[],
+  placed: readonly {
+    readonly shape: Shape;
+    readonly matrix: Matrix;
+    /** The box of the shape after its filters */
+    readonly filtered?: Bounds | undefined;
+  }[],
 ): Bounds | undefined {
   const sides = around(
-    placed.flatMap(({ shape, matrix }) => {
+    placed.flatMap(({ shape, matrix, filtered }) => {
+      if (filtered) return filtered;
       const drawn = drawnBounds(shape);
       if (!drawn || isIdentity(matrix)) return boundsWithEffects(shape) ?? [];
       const [a, b, c, d] = matrix;

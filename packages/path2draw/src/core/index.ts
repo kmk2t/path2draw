@@ -30,6 +30,7 @@ export type {
   Scene,
   Shape,
   ShapeBase,
+  ShapeFilter,
   ShapeId,
   ShapeImage,
   ShapeMotion,

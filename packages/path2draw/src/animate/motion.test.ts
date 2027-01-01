@@ -152,6 +152,30 @@ describe("which shapes move, and for how long", () => {
   });
 });
 
+describe("the seconds of a drawing with filters", () => {
+  const glitch = { type: "glitch" } as const;
+  const mosaic = { type: "mosaic", duration: 2, delay: 0.5 } as const;
+  const of = (motion: Motion, filter: object[], rest: object = {}) =>
+    lengthOf({ shapes: { a: box(motion, { filter, ...rest } as Partial<Shape>) } });
+
+  it("count a mosaic as a motion that plays once", () => {
+    expect(of(undefined, [mosaic])).toEqual({ seconds: 2.5, endless: false });
+    expect(of({ type: "blink", duration: 4 }, [mosaic])).toEqual({ seconds: 4, endless: false });
+  });
+
+  it("have no end with only a glitch, which otherwise ends with the rest", () => {
+    expect(of(undefined, [glitch])).toEqual({ seconds: 0, endless: true });
+    expect(of(undefined, [glitch, mosaic])).toEqual({ seconds: 2.5, endless: false });
+    expect(of({ type: "blink", duration: 4 }, [glitch])).toEqual({ seconds: 4, endless: false });
+  });
+
+  it("are 0 when nothing of the shape is drawn", () => {
+    for (const rest of [{ hidden: true }, { style: {} }]) {
+      expect(of(undefined, [glitch, mosaic], rest)).toEqual({ seconds: 0, endless: false });
+    }
+  });
+});
+
 describe("how far a morph is from the form of its shape", () => {
   const at = (motion: object, ...times: number[]) =>
     times.map((seconds) =>

@@ -2,7 +2,7 @@ import { isValidZ } from "./fractional.ts";
 import { isImageSrc } from "./image.ts";
 import type { Issue, Result } from "./result.ts";
 import { isTextFamily, TEXT_FAMILIES } from "./text.ts";
-import type { Patch, Scene, SceneData, Shape, Style } from "./types.ts";
+import type { Patch, Scene, SceneData, Shape, ShapeFilter, Style } from "./types.ts";
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 /** Names that are dangerous to use as object keys. They are not allowed as IDs. */
@@ -133,6 +133,11 @@ const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
   morph: ["d", "to", "stay"],
 };
 
+const FILTER_KEYS: Readonly<Record<ShapeFilter["type"], readonly string[]>> = {
+  glitch: ["type", "amount", "speed"],
+  mosaic: ["type", "size", "duration", "delay"],
+};
+
 const LEGACY_STROKE_KEYS = ["points", "pressures"];
 
 const SHAPE_V1 = ["id", "z", "transform", "style", "hidden", "locked", "type"];
@@ -141,7 +146,7 @@ const DRAWING_V1 = ["schema", "width", "height", "background", "shapes"];
 
 export const KEYS = {
   drawing: [...DRAWING_V1, "infinite"],
-  shape: [...SHAPE_V1, "d", "text", "image", "groups", "motion", "groupMotions"],
+  shape: [...SHAPE_V1, "d", "text", "image", "groups", "motion", "groupMotions", "filter"],
   style: [
     "fillStyle",
     "fillRule",
@@ -161,6 +166,7 @@ export const KEYS = {
   ],
   text: ["value", "size", "family"],
   image: ["src", "width", "height", "grayscale", "sepia", "brightness", "contrast"],
+  filter: FILTER_KEYS,
   motion: Object.fromEntries(
     Object.entries(MOTION_AMOUNTS).map(([type, amounts]) => [
       type,
@@ -307,6 +313,46 @@ function checkMotion(v: unknown, path: string, issues: Issue[], notAMorph?: stri
   if (v.easing !== undefined) oneOf("easing", VALUES.easing);
 }
 
+function checkFilters(v: unknown, path: string, issues: Issue[]): void {
+  if (!Array.isArray(v)) {
+    pushIssue(issues, path, "invalid_type", "filter must be an array: [{ type, … }]");
+    return;
+  }
+  const types = Object.keys(FILTER_KEYS);
+  if (!v.length) pushIssue(issues, path, "out_of_range", "1 filter or more, or no filter");
+  const seen = new Set<unknown>();
+  v.forEach((one: unknown, i) => {
+    const at = `${path}[${i}]`;
+    if (!isObj(one)) {
+      pushIssue(issues, at, "invalid_type", "a filter must be an object: { type, … }");
+      return;
+    }
+    const { type } = one;
+    if (!types.includes(type as string)) {
+      pushIssue(issues, join(at, "type"), "invalid_value", `one of ${types.join(" / ")}`);
+      return;
+    }
+    if (seen.has(type)) {
+      pushIssue(issues, join(at, "type"), "invalid_value", "a filter of this type is there twice");
+    }
+    seen.add(type);
+    rejectUnknown(one, FILTER_KEYS[type as ShapeFilter["type"]], at, issues);
+    const check = (key: string, valid: (n: number) => boolean, message: string) => {
+      if (one[key] !== undefined || key === "duration") {
+        checkNumVal(one[key], join(at, key), valid, message, issues);
+      }
+    };
+    if (type === "glitch") {
+      check("amount", (n) => n >= 0, AT_LEAST_0);
+      check("speed", (n) => n > 0 && n <= 3, "a number greater than 0, up to 3");
+    } else {
+      check("size", (n) => n >= 3, "a finite number of 3 or more");
+      check("duration", (n) => n > 0, "a finite number greater than 0");
+      check("delay", (n) => n >= 0, AT_LEAST_0);
+    }
+  });
+}
+
 function checkGroupMotions(v: unknown, groups: unknown, path: string, issues: Issue[]): void {
   if (!isObj(v)) {
     pushIssue(issues, path, "invalid_type", "groupMotions must be an object (group id to motion)");
@@ -357,6 +403,7 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema: number): 
       const notAMorph = notAPath ? "the motion of a text or an image" : undefined;
       checkMotion(v.motion, join(path, "motion"), issues, notAMorph);
     }
+    if (schema > 1 && v.filter !== undefined) checkFilters(v.filter, join(path, "filter"), issues);
     if (schema > 1 && v.groupMotions !== undefined) {
       checkGroupMotions(v.groupMotions, v.groups, join(path, "groupMotions"), issues);
     }

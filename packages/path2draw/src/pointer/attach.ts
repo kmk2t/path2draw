@@ -22,6 +22,7 @@ import {
   type PathShape,
   type Scene,
   type Shape,
+  type ShapeFilter,
   type ShapeId,
   type ShapeImage,
   type ShapeMotion,
@@ -288,6 +289,15 @@ function motionOf(value: unknown, member: string): ShapeMotion {
   return { ...value } as unknown as ShapeMotion;
 }
 
+function filtersOf(value: unknown, member: string): readonly ShapeFilter[] | undefined {
+  if (!Array.isArray(value)) {
+    throw new TypeError(`${member}.filter: pass an array, such as [{ type: "glitch" }], or null`);
+  }
+  return value.length
+    ? value.map((one: unknown) => (isObj(one) ? { ...one } : one) as ShapeFilter)
+    : undefined;
+}
+
 function groupMotionsOf(value: unknown, member: string): GroupMotions {
   if (!isObj(value)) {
     throw new TypeError(`${member}.groupMotions: pass an object, such as { [group]: motion }`);
@@ -303,6 +313,7 @@ function sameShape(a: PathShape, b: Shape): boolean {
     sameProps(a.image, b.image) &&
     sameProps(a.motion, b.motion) &&
     sameValues(a.groupMotions, b.groupMotions) &&
+    sameValues(a.filter, b.filter) &&
     JSON.stringify(a.groups) === JSON.stringify(b.groups) &&
     a.z === b.z &&
     !a.hidden === !b.hidden &&
@@ -328,7 +339,16 @@ function idsNotIn(scene: () => Scene, groupIds: ReadonlySet<string>): () => stri
 }
 
 /** What `drawing.update` does not take for the id of a group. */
-const NOT_OF_A_GROUP = ["d", "transform", "z", "groups", "text", "image", "groupMotions"] as const;
+const NOT_OF_A_GROUP = [
+  "d",
+  "transform",
+  "z",
+  "groups",
+  "text",
+  "image",
+  "groupMotions",
+  "filter",
+] as const;
 
 /** `count` z values in order, all different, for when shapes share the z a shape has to go between. */
 function zInOrder(count: number): string[] {
@@ -1227,6 +1247,12 @@ export function attachDrawingToStore(
           : item.motion === null
             ? undefined
             : motionOf(item.motion, member);
+      const filter =
+        item.filter === undefined
+          ? old?.filter
+          : item.filter === null
+            ? undefined
+            : filtersOf(item.filter, member);
       const groups =
         item.groups === undefined ? old?.groups : checkIds(`${member}.groups`, item.groups);
       let groupMotions =
@@ -1296,6 +1322,7 @@ export function attachDrawingToStore(
         ...(groups?.length && { groups: [...groups] }),
         ...(motion && { motion }),
         ...(groupMotions && { groupMotions }),
+        ...(filter && { filter }),
       };
       if (path) setPathBox(shape, path.box);
       else passPathBox(old, shape);

@@ -1,4 +1,11 @@
-import type { DrawingData, PathStyle, ShapeImage, ShapeMotion, ShapeText } from "path2draw";
+import type {
+  DrawingData,
+  PathStyle,
+  ShapeFilter,
+  ShapeImage,
+  ShapeMotion,
+  ShapeText,
+} from "path2draw";
 import { animate, toAnimatedSVG } from "path2draw/animate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands } from "vitest/browser";
@@ -29,7 +36,8 @@ interface Moving {
   transform?: number[];
   image?: ShapeImage;
   text?: ShapeText;
-  motion: ShapeMotion;
+  motion?: ShapeMotion;
+  filter?: ShapeFilter[];
 }
 
 const sceneOf = (shape: Moving): DrawingData =>
@@ -178,6 +186,37 @@ const scenes: Record<string, Moving> = {
   },
 };
 
+const mosaic = { type: "mosaic", size: 16, duration: 2.1 } as const;
+const filterScenes: Record<string, Moving> = {
+  "a glitch": { filter: [{ type: "glitch" }] },
+  "a glitch of a text with a shadow that turns": {
+    d: "M0 0H76V29H0Z",
+    text: { value: "Hello", size: 24, family: "sans-serif" },
+    style: { fillStyle: "#1864ab", ...SHADOW },
+    motion: { type: "rotate", turns: 0.5, ...times },
+    filter: [{ type: "glitch", amount: 20 }],
+  },
+  "a mosaic": { filter: [mosaic] },
+  "a mosaic of a picture that fades in": {
+    d: "M0 0H60V40H0Z",
+    image: { src, width: 60, height: 40, sepia: 0.5 },
+    style: {},
+    motion: { type: "fade", to: "in", ...times },
+    filter: [{ ...mosaic, size: 9 }],
+  },
+  "a star that turns into a box, in a mosaic with a glitch": {
+    d: "M50 2L61 35L96 35L68 56L78 90L50 69L22 90L32 56L4 35L39 35Z",
+    style: { fillStyle: "#f08c00" },
+    transform: [1, 0, 0, 1, 10, 15],
+    motion: { type: "morph", d: BOX, ...times },
+    filter: [mosaic, { type: "glitch" }],
+  },
+  "a shape past the edge with a glitch and a mosaic": {
+    transform: [1, 0, 0, 1, -20, 100],
+    filter: [{ type: "glitch" }, mosaic],
+  },
+};
+
 const START = 5000;
 beforeEach(() => {
   vi.useFakeTimers({
@@ -204,6 +243,8 @@ function svgPausedAt(svg: string, seconds: number): string {
     const time = (name: string) => Number.parseFloat(animation.getAttribute(name) ?? "0");
     animation.setAttribute("begin", `${(time("begin") - seconds) * SLOWER}s`);
     animation.setAttribute("dur", `${time("dur") * SLOWER}s`);
+    const until = time("repeatDur");
+    if (until) animation.setAttribute("repeatDur", `${until * SLOWER}s`);
   }
   return new XMLSerializer().serializeToString(root);
 }
@@ -349,6 +390,17 @@ const groupScenes: Record<string, DrawingData> = {
     ],
     { g: turn },
   ),
+  "a group that turns, with a mosaic in it": groupScene(
+    [part("a", LEFT, RED, "g", { filter: [mosaic] }), part("b", RIGHT, BLUE, "g")],
+    { g: turn },
+  ),
+  "a group that fades out, with a glitch in it": groupScene(
+    [
+      part("a", LEFT, RED, "g", { filter: [{ type: "glitch", amount: 24 }] }),
+      part("b", RIGHT, BLUE, "g"),
+    ],
+    { g: fadeOut },
+  ),
   "a group with one shape left": groupScene([part("a", LEFT, RED, "g", { motion: slide })], {
     g: turn,
   }),
@@ -365,7 +417,9 @@ const groupScenes: Record<string, DrawingData> = {
 };
 
 const allScenes = {
-  ...Object.fromEntries(Object.entries(scenes).map(([name, shape]) => [name, sceneOf(shape)])),
+  ...Object.fromEntries(
+    Object.entries({ ...scenes, ...filterScenes }).map(([name, shape]) => [name, sceneOf(shape)]),
+  ),
   ...groupScenes,
 };
 
@@ -502,6 +556,23 @@ describe("the SVG in a page", () => {
   afterEach(() => commands.reduceMotion(false));
 
   const still = { duration: 100, delay: 50 } as const;
+  it("has no filter for less motion", async () => {
+    const { drawing } = drawScene(
+      sceneOf({ filter: [{ ...mosaic, duration: 100 }, { type: "glitch" }] }),
+    );
+    const page = document.createElement("div");
+    document.body.append(page);
+    page.innerHTML = toAnimatedSVG(drawing);
+    const root = page.querySelector("svg") as SVGSVGElement;
+    root.pauseAnimations();
+    root.setCurrentTime(0.25);
+    const filters = () =>
+      [...root.querySelectorAll(".p2d-moving")].map((one) => getComputedStyle(one).filter);
+    expect(filters()).toEqual(['url("#p2d-glitch-a")', 'url("#p2d-mosaic-a")']);
+    await commands.reduceMotion(true);
+    expect(filters()).toEqual(["none", "none"]);
+  });
+
   const kinds: Record<string, ShapeMotion> = {
     "a move": { type: "move", x: 30, y: -20, ...still },
     "a turn": { type: "rotate", turns: 0.4, ...still },

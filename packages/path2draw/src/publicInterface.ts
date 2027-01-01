@@ -353,7 +353,62 @@ export interface ShapeData {
    * with the id of the group: `drawing.update([{ id: group, motion }])`
    */
   readonly groupMotions?: Readonly<Record<string, ShapeMotion>>;
+  /**
+   * What is done to the drawn shape while `animate` of `path2draw/animate` plays it and in the SVG of
+   * `toAnimatedSVG`, the first one first; left out, and never empty, for a shape with no filter.
+   * Everywhere else the shape is drawn as it is. See {@link ShapeFilter}
+   */
+  readonly filter?: readonly ShapeFilter[];
 }
+/**
+ * One thing that is done to a shape after it is drawn ({@link ShapeData.filter}), with its shadow
+ * and its blur, while the drawing plays. At rest, in `toSVG` and in `toBlob` the shape is as it is.
+ *
+ * @remarks
+ * A filter goes with any {@link ShapeMotion}: the motion says where and in which form the shape is
+ * drawn, and the filter works on that picture. Of several filters, each works on the picture that
+ * the one before leaves; each `type` can be there once. The bands of a glitch and the squares of a
+ * mosaic stay level when the shape turns.
+ *
+ * A mosaic takes its `delay` and `duration`, as a motion that plays once. A glitch has no end: it
+ * goes on as long as something else plays, or, when nothing else does, until `stop()`. It is the
+ * same each time it plays. It breaks the picture up at most three times in a second, and a person
+ * who asked for less motion sees the SVG of `toAnimatedSVG` with no filter.
+ *
+ * @example
+ * ```ts
+ * import { createDrawing } from "path2draw";
+ * import { animate } from "path2draw/animate";
+ *
+ * const drawing = createDrawing({ width: 800, height: 600 });
+ * drawing.add({ id: "logo", d: "M100 100H300V200H100Z", fillStyle: "#e33" });
+ * drawing.update([
+ *   { id: "logo", filter: [{ type: "mosaic", duration: 1.5 }, { type: "glitch", amount: 16 }] },
+ * ]);
+ * animate(drawing).play();
+ *
+ * drawing.update([{ id: "logo", filter: null }]); // takes them away
+ * ```
+ */
+export type ShapeFilter =
+  | {
+      /** The shape slips sideways in bands, with its shadows in two colors, in short bursts */
+      readonly type: "glitch";
+      /** How far it slips, in drawing units, 0 or more. Default 12 */
+      readonly amount?: number;
+      /** How fast it goes on, greater than 0 and up to 3. Default 1 */
+      readonly speed?: number;
+    }
+  | {
+      /** The shape comes out of coarse squares of one color, which get finer and finer */
+      readonly type: "mosaic";
+      /** How wide the first squares are, in drawing units, 3 or more. Default 32 */
+      readonly size?: number;
+      /** How long it takes until the shape is as it is, in seconds; a finite number greater than 0 */
+      readonly duration: number;
+      /** How long the first squares stay before they get finer, in seconds, 0 or more. Default 0 */
+      readonly delay?: number;
+    };
 /**
  * How a shape ({@link ShapeData.motion}) or a group ({@link ShapeData.groupMotions}) moves: one kind
  * of motion, how much, and when.
@@ -641,6 +696,11 @@ export interface ShapeProps {
    * one given here. {@link Drawing.preview} does not use it
    */
   readonly groupMotions?: Readonly<Record<string, ShapeMotion>>;
+  /**
+   * What is done to the drawn shape while it is played ({@link ShapeFilter}), in place of all its
+   * filters. `null` or `[]` takes them away. Not for a group. {@link Drawing.preview} does not use it
+   */
+  readonly filter?: readonly ShapeFilter[] | null;
 }
 /**
  * An item of {@link Drawing.update}: the shape with this `id`, merged into the shape that has it,
