@@ -128,7 +128,7 @@ const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
   scale: ["scale"],
   fade: ["to"],
   blink: [],
-  draw: ["order"],
+  draw: ["to", "order"],
 };
 
 const LEGACY_STROKE_KEYS = ["points", "pressures"];
@@ -275,8 +275,9 @@ function checkMotion(v: unknown, path: string, issues: Issue[]): void {
     rejectUnknown(v, KEYS.motion[v.type as string] as readonly string[], path, issues);
     for (const k of amounts) {
       const size = k === "scale";
-      if (k === "to") oneOf(k, VALUES.to);
-      else if (k === "order") {
+      if (k === "to") {
+        if (v.to !== undefined || v.type === "fade") oneOf(k, VALUES.to);
+      } else if (k === "order") {
         if (v.order !== undefined) oneOf(k, VALUES.order);
       } else {
         const message = size ? AT_LEAST_0 : "a finite number";

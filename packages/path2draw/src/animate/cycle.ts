@@ -11,6 +11,9 @@ export interface Stop {
 
 const MOST_ROUNDS = 200;
 
+export const backwards = (stops: readonly Stop[]): Stop[] =>
+  stops.map(({ at, value }) => ({ at: 1 - at, value })).reverse();
+
 const isSame = (a: readonly number[], b: readonly number[]): boolean =>
   a.every((value, i) => value === b[i]);
 
@@ -27,7 +30,7 @@ export function inOneCycle(
   easing: "ease-in-out" | "linear",
 ): Stop[] | undefined {
   if (repeat !== "once" && (cycle - delay) / duration > MOST_ROUNDS) return undefined;
-  const back = there.map(({ at, value }) => ({ at: 1 - at, value })).reverse();
+  const back = backwards(there);
   /** With `at` in seconds */
   const stops: Stop[] = [{ at: 0, value: there[0]?.value ?? [] }];
   for (let round = 0; round === 0 || repeat !== "once"; round++) {

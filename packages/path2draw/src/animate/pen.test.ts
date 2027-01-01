@@ -44,6 +44,15 @@ describe("a line that is drawn", () => {
     expect(lineAt(12.5, "M0 0H100", { ...draw, repeat: "alternate" })).toBe("M0 0L75 0");
   });
 
+  it("is taken away from its end with to out, whole during the delay and gone at the end", () => {
+    const out: ShapeMotion = { ...draw, to: "out" };
+    expect(lineAt(3, "M0 0H100", { ...out, delay: 4 })).toBeUndefined();
+    expect(lineAt(2.5, "M0 0H100", out)).toBe("M0 0L75 0");
+    expect(lineAt(10, "M0 0H100", out)).toBe("");
+    expect(lineAt(12.5, "M0 0H100", { ...out, repeat: "alternate" })).toBe("M0 0L25 0");
+    expect(lineAt(2.5, "M0 0H100", { ...draw, to: "in" })).toBe("M0 0L25 0");
+  });
+
   it("goes along every kind of segment, and closes at the end of a closed line", () => {
     expect(lineAt(5, "M0 0L40 0L40 40L0 40Z")).toBe("M0 0L40 0L40 40");
     expect(lineAt(8.75, "M0 0L40 0L40 40L0 40Z")).toBe("M0 0L40 0L40 40L0 40L0 20");
@@ -116,6 +125,13 @@ describe("a group that is drawn", () => {
     });
   });
 
+  it("takes its shapes away one after the other, from the top, with to out", () => {
+    const g = { g: { ...draw, to: "out" } };
+    const parts = partsAt(2.5, member("a", ["g"], g), member("b", ["g"], g));
+    expect(parts.a?.d).toBe("M0 0L100 0");
+    expect(parts.b?.d).toBe("M0 0L50 0");
+  });
+
   it("draws a line, a fill and a text in it one after the other", () => {
     const text = { value: "ab", size: 10, family: "serif" } as const;
     const scene = sceneOf(
@@ -184,6 +200,27 @@ describe("masksOf", () => {
         { at: 0.5, value: [104] },
         { at: 0.9999, value: [3] },
         { at: 1, value: [0] },
+      ],
+    ]);
+  });
+
+  it("covers each line in the opposite order with to out", () => {
+    const { frames } = masks(shape("a", "M0 0H100M0 9H100", { motion: { ...draw, to: "out" } }));
+    const rounded = frames.map((stops) =>
+      stops.map(({ at, value }) => [Number(at.toFixed(6)), ...value]),
+    );
+    expect(rounded).toEqual([
+      [
+        [0, 0],
+        [0.4999, 0],
+        [0.5, 3],
+        [1, 104],
+      ],
+      [
+        [0, 0],
+        [0.0001, 3],
+        [0.5, 104],
+        [1, 104],
       ],
     ]);
   });

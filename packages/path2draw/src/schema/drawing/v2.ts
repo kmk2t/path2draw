@@ -182,7 +182,11 @@ const schema = {
         motionKind("scale", { scale: ref("zeroOrMore") }),
         motionKind("fade", { to: { enum: ["in", "out"] } }),
         motionKind("blink", {}),
-        motionKind("draw", {}, { order: { enum: ["sequence", "together"] } }),
+        motionKind(
+          "draw",
+          {},
+          { to: { enum: ["in", "out"] }, order: { enum: ["sequence", "together"] } },
+        ),
       ],
     },
   },

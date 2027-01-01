@@ -711,8 +711,8 @@ back to the base dictionary chosen by `lang`.
 | `eraser` | `string` | The name of the eraser, which removes every shape it touches. |
 | `erasers` | `string` | The name of the group of the erasers (the eraser and the part eraser): the caption of their button, also with one eraser only, the first half of what screen readers read on it, and the name of its ▾ button and menu. |
 | `expand` | `string` | The name of the button on the closed row of a group in the list of shapes, which shows the shapes in it. |
-| `fadeIn` | `string` | The choice of a fade that makes the shape appear. |
-| `fadeOut` | `string` | The choice of a fade that makes the shape disappear. |
+| `fadeIn` | `string` | The choice that makes the shape appear, of a fade and of `"draw"`. |
+| `fadeOut` | `string` | The choice that makes the shape disappear, of a fade and of `"draw"`. |
 | `fill` | `string` | The name of the fill color of the selected shape. |
 | `fillEvenodd` | `string` | The fill rule that leaves a hole where the path crosses itself. |
 | `fillNonzero` | `string` | The fill rule that fills everything inside the path. |
@@ -753,7 +753,7 @@ back to the base dictionary chosen by `lang`.
 | `motion` | `string` | The title of the part of the details with the motion of the selected shape or group, the name of the button beside it that opens it, and the name of the group of the Play button. |
 | `motionBlink` | `string` | The choice of a motion that hides the shape and shows it again (`"blink"`). |
 | `motionDelay` | `string` | The name of the field for how long the motion waits before it starts, in seconds. |
-| `motionDraw` | `string` | The choice of a motion that draws the shape as if by a pen (`"draw"`). |
+| `motionDraw` | `string` | The choice of a motion that draws the shape as if by a pen, or takes it away so (`"draw"`), and the name of the choice between the two. |
 | `motionDuration` | `string` | The name of the field for how long the motion takes, in seconds. |
 | `motionFade` | `string` | The choice of a motion that fades the shape in or out (`"fade"`), and the name of the choice between the two. |
 | `motionKind` | `string` | The name of the choice of how the shape moves. [`Labels.none`](#labels) is its first choice. |

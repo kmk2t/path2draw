@@ -268,6 +268,23 @@ describe("Motion", () => {
     }
   });
 
+  it("lets a shape that is drawn go away instead, as one undo step", () => {
+    const { drawing, open, motion, motionOf, shown } = setup();
+    open({ type: "draw", duration: 2 });
+    const visible = (value: string) =>
+      [...motion().querySelectorAll<HTMLInputElement>(`input[value="${value}"]`)].find((radio) =>
+        radio.checkVisibility(),
+      ) as HTMLInputElement;
+    expect(shown()).toContain("DrawInOut");
+    expect(visible("in").checked).toBe(true);
+    visible("out").click();
+    expect(motionOf()).toEqual({ type: "draw", to: "out", duration: 2 });
+    expect(visible("out").checked).toBe(true);
+    drawing.undo();
+    expect(motionOf()).toEqual({ type: "draw", duration: 2 });
+    expect(visible("in").checked).toBe(true);
+  });
+
   it("writes each field as one undo step, and refuses what a motion cannot have", () => {
     const { drawing, open, field, choice, motionOf } = setup();
     open(LONG_MOVE);
