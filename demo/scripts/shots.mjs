@@ -422,7 +422,7 @@ async function startBlank(page) {
 function doodleOf(layout) {
   const doodle = JSON.parse(readFileSync(resolve(demo, `sample/doodle-${layout}.json`), "utf8"));
   const area = JSON.parse(readFileSync(resolve(demo, "sample/doodle-area.json"), "utf8"))[layout];
-  return { doodle, area, ids: Object.keys(doodle.shapes) };
+  return { doodle, area };
 }
 
 /** The ends of the lines and curves of path data of absolute M, L and C */
@@ -638,7 +638,7 @@ async function shootTop(browser, url, { viewport, touch }) {
   });
   const shots = [];
   const input = touch ? await touchInput(page) : mouseInput(page, async () => {});
-  const { doodle, area, ids } = doodleOf(touch ? "tall" : "wide");
+  const { doodle, area } = doodleOf(touch ? "tall" : "wide");
   // The first drawing is on an infinite canvas, its area as large as the canvas lets it be, in the middle
   const room = await page.locator(".p2d-app-canvas").boundingBox();
   const scale = Math.min(room.width / area.width, room.height / area.height);
@@ -736,7 +736,8 @@ async function shootTop(browser, url, { viewport, touch }) {
   const red = ([r, g, b]) => r > 150 && g < 110 && b < 110;
   const blue = ([r, , b]) => b > 150 && r < 110;
 
-  await shapes(ids.length);
+  // The underline, and the group of the letters
+  await shapes(2);
   await expect(
     "hiding the hint on the first drawing",
     () => document.querySelector(".p2d-app-hint")?.hidden,
@@ -791,6 +792,8 @@ async function shootTop(browser, url, { viewport, touch }) {
   });
   shots.push(["-first", await page.screenshot()]);
   await pick("tool", "select");
+  // Once more than a shape of its own needs: the first two go into the group, to the letter
+  await pressTwice(onLetter("p", 2));
   await pressTwice(onLetter("p", 2));
   await expect(
     "selecting the p of the first drawing with the select tool",
@@ -798,7 +801,7 @@ async function shootTop(browser, url, { viewport, touch }) {
       const current = document.querySelector('.p2d-layer-row[aria-current="true"]');
       return current !== null && current === document.querySelector(want);
     },
-    row(ids.indexOf("p") + 1),
+    `.p2d-layer-children > ${row(1)}`,
   );
   const [cornerX, cornerY] = onLetter("p", 0);
   const around = { x: cornerX - 14, y: cornerY - 14, width: 28, height: 28 };

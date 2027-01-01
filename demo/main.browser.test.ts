@@ -142,7 +142,7 @@ describe("the header of the top page", () => {
 });
 
 describe("the first drawing of the top page", () => {
-  it("has the lines of the name and the line under it in the list of layers", async () => {
+  it("has the name as one group and the line under it in the list of layers", async () => {
     localStorage.clear();
     await page.viewport(1280, 800);
     openPage(html);
@@ -150,7 +150,7 @@ describe("the first drawing of the top page", () => {
     await import(/* @vite-ignore */ main);
     const root = $(".p2d-app");
     openLayers(root);
-    await until(() => root.querySelectorAll(".p2d-layer-row").length === 11);
+    await until(() => root.querySelectorAll(".p2d-layer-row").length === 2);
     localStorage.clear();
   });
 });

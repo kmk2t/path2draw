@@ -1,16 +1,17 @@
 // Writes the first drawing of the demo, sample/doodle-wide.json and sample/doodle-tall.json:
 //   node scripts/sample.mjs
 // It is the name of the library in the lines of the logo, with a line under it. With Play, each letter
-// comes from a shape, and then the line is drawn.
+// comes from a shape while the whole name breaks up in a glitch, and then the line is drawn.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { NAME_LINES, NAME_SECONDS, NAME_STEP } from "./name-lines.mjs";
+import { NAME_GLITCH, NAME_LINES, NAME_SECONDS, NAME_STEP } from "./name-lines.mjs";
 
 const INK = "#1f2328";
 const BLUE = "#1c7ed6";
 // How long the shapes stay as they are, in seconds
 const WAIT = 0.5;
 
+const NAME = "name";
 const UNDERLINE = "M0 7C32 -5 64 15 98 4C122 -4 144 0 162 5";
 const UNDERLINE_WIDTH = 162;
 const STEP_OF_THE_TWO = NAME_LINES.find(({ id }) => id === "two").step;
@@ -55,6 +56,14 @@ function doodleOf(area, { nameWidth, lineWidth, box, path, twoDraw, underline })
   const stretch = underline.width / UNDERLINE_WIDTH;
   const lastStep = Math.max(...NAME_LINES.map(({ step }) => step));
   const style = { strokeStyle: INK, lineWidth, lineCap: "round", lineJoin: "round" };
+  // On the group, so that the whole name breaks up as one picture
+  const filter = [
+    {
+      ...NAME_GLITCH,
+      amount: round(NAME_GLITCH.amount * scale),
+      delay: seconds(WAIT + NAME_GLITCH.delay),
+    },
+  ];
   // From the back to the front, as a drawing keeps its shapes
   const shapes = [
     {
@@ -81,6 +90,8 @@ function doodleOf(area, { nameWidth, lineWidth, box, path, twoDraw, underline })
           duration: NAME_SECONDS,
           delay: seconds(WAIT + step * NAME_STEP),
         },
+        groups: [NAME],
+        groupFilters: { [NAME]: filter },
         d: placed(d, there),
       };
     }),
