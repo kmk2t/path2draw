@@ -705,6 +705,7 @@ describe("a motion", () => {
     { type: "blink", duration: 1, repeat: "alternate" },
     { type: "draw", duration: 2, delay: 0.5 },
     { type: "draw", order: "together", duration: 2 },
+    { type: "draw", to: "out", duration: 2 },
   ])("is read and written as it is: %j", (motion) => {
     const data = withMotion(motion);
     expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);
@@ -723,6 +724,8 @@ describe("a motion", () => {
     ["with endless turns", { type: "rotate", turns: 1 / 0, duration: 1 }, [".turns"]],
     ["with a negative scale", { type: "scale", scale: -1, duration: 1 }, [".scale"]],
     ["that fades nowhere", { type: "fade", to: "up", duration: 1 }, [".to"]],
+    ["that fades without a direction", { type: "fade", duration: 1 }, [".to"]],
+    ["that is drawn nowhere", { type: "draw", to: "up", duration: 1 }, [".to"]],
     ["drawn in an unknown order", { type: "draw", order: "up", duration: 1 }, [".order"]],
     ["with the amount of another", { type: "blink", x: 1, duration: 1 }, [".x"]],
   ])("%s is a ValidationError, with its place", (_, motion, places) => {

@@ -820,15 +820,18 @@ function motionSection(env: Env, playback: Playback): Section {
       cells.map(({ cell }) => cell),
     );
   const amountsPair = pairOf(amounts);
-  const fade = segments(
-    `${id}-motion-to`,
-    labels.motionFade,
-    [
-      ["in", labels.fadeIn],
-      ["out", labels.fadeOut],
-    ],
-    (to) => change({ to }),
-  );
+  const inOrOut = (type: "fade" | "draw", name: string) =>
+    segments<"in" | "out">(
+      `${id}-motion-${type}-to`,
+      name,
+      [
+        ["in", labels.fadeIn],
+        ["out", labels.fadeOut],
+      ],
+      (to) => change({ to }),
+    );
+  const fade = inOrOut("fade", labels.motionFade);
+  const draw = inOrOut("draw", labels.motionDraw);
   const order = segments<NonNullable<Extract<ShapeMotion, { readonly type: "draw" }>["order"]>>(
     `${id}-motion-order`,
     labels.drawOrder,
@@ -870,6 +873,7 @@ function motionSection(env: Env, playback: Playback): Section {
   const moving = rowOf("p2d-inspector-group", [
     amountsPair,
     fade.element,
+    draw.element,
     order.element,
     pairOf(times),
     repeats.element,
@@ -896,6 +900,8 @@ function motionSection(env: Env, playback: Playback): Section {
     amountsPair.hidden = amounts.every(({ cell }) => cell.hidden);
     fade.element.hidden = motion.type !== "fade";
     if (motion.type === "fade") fade.show(motion.to);
+    draw.element.hidden = motion.type !== "draw";
+    if (motion.type === "draw") draw.show(motion.to ?? "in");
     order.element.hidden = motion.type !== "draw" || !isGroup(target.id);
     if (motion.type === "draw") order.show(motion.order ?? "sequence");
     repeats.show(motion.repeat ?? "once");

@@ -1977,6 +1977,7 @@ type ShapeMotion = {
   readonly type: "blink";
 } | {
   readonly type: "draw";
+  readonly to?: "in" | "out";
   readonly order?: "sequence" | "together";
 });
 ```
@@ -2002,7 +2003,8 @@ The kinds are:
 - `"draw"`: drawn as if by a pen. A line grows from its start to its end, one line of the path
  after the other, and then its fill comes into sight from left to right. A text comes into sight
  from left to right, line by line, and so does an image. The shape is invisible during its
- `delay`.
+ `delay`. With `to: "out"` all of this goes backwards: the shape is whole during its `delay`,
+ and what was drawn last is taken away first.
 
 The shadow of a shape moves with it and does not turn.
 

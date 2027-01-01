@@ -377,7 +377,8 @@ export interface ShapeData {
  * - `"draw"`: drawn as if by a pen. A line grows from its start to its end, one line of the path
  *   after the other, and then its fill comes into sight from left to right. A text comes into sight
  *   from left to right, line by line, and so does an image. The shape is invisible during its
- *   `delay`.
+ *   `delay`. With `to: "out"` all of this goes backwards: the shape is whole during its `delay`,
+ *   and what was drawn last is taken away first.
  *
  * The shadow of a shape moves with it and does not turn.
  *
@@ -448,6 +449,8 @@ export type ShapeMotion = {
   | {
       /** Draws the shape as if by a pen: its lines from start to end, a text from left to right */
       readonly type: "draw";
+      /** `"in"` (the default) to draw the shape, `"out"` to take it away, as if drawn backwards */
+      readonly to?: "in" | "out";
       /**
        * For a group: `"sequence"` (the default) draws its shapes one after the other, from the
        * bottom to the top, all in one `duration`, and `"together"` draws all of them at the same
@@ -2396,7 +2399,7 @@ export interface Labels {
   readonly motionFade: string;
   /** The choice of a motion that hides the shape and shows it again (`"blink"`). */
   readonly motionBlink: string;
-  /** The choice of a motion that draws the shape as if by a pen (`"draw"`). */
+  /** The choice of a motion that draws the shape as if by a pen, or takes it away so (`"draw"`), and the name of the choice between the two. */
   readonly motionDraw: string;
   /** The name of the choice of the order in which the shapes of a group are drawn (`order` of `"draw"`). */
   readonly drawOrder: string;
@@ -2408,9 +2411,9 @@ export interface Labels {
   readonly motionTurns: string;
   /** The name of the field for how many times as large the shape gets. */
   readonly motionTimes: string;
-  /** The choice of a fade that makes the shape appear. */
+  /** The choice that makes the shape appear, of a fade and of `"draw"`. */
   readonly fadeIn: string;
-  /** The choice of a fade that makes the shape disappear. */
+  /** The choice that makes the shape disappear, of a fade and of `"draw"`. */
   readonly fadeOut: string;
   /** The name of the field for how long the motion takes, in seconds. */
   readonly motionDuration: string;

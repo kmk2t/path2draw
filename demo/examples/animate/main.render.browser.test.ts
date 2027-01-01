@@ -121,6 +121,11 @@ const scenes: Record<string, Moving> = {
     style: { ...SHADOW },
     motion: { type: "draw", ...times },
   },
+  "a box with a line that is taken away": {
+    d: "M20 30H90V60H20Z",
+    style: { fillStyle: "#e4572e", strokeStyle: "#333", lineWidth: 5 },
+    motion: { type: "draw", to: "out", ...times },
+  },
   "a picture that turns": {
     d: "M0 0H60V40H0Z",
     image: { src, width: 60, height: 40, sepia: 0.5 },
@@ -281,6 +286,17 @@ const groupScenes: Record<string, DrawingData> = {
     ],
     { g: { type: "draw", order: "together", ...times } },
   ),
+  "a group whose shapes are taken away one after the other": groupScene(
+    [
+      part("a", "M20 30H100", RED, "g", { style: PEN }),
+      part("b", RIGHT, BLUE, "g"),
+      part("c", "M0 0H40V24H0Z", GREEN, "g", {
+        text: { value: "abc", size: 20, family: "sans-serif" },
+        transform: [1, 0, 0, 1, 10, 85],
+      }),
+    ],
+    { g: { type: "draw", to: "out", ...times } },
+  ),
   "a group with one shape left": groupScene([part("a", LEFT, RED, "g", { motion: slide })], {
     g: turn,
   }),
@@ -358,6 +374,10 @@ describe("with loop, the canvas looks as the <img> does also after everything ha
       part("c", "M20 100H100", RED, "x", { style: PEN, motion: { type: "draw", ...once } }),
       part("d", "M70 10H100V35H70Z", GREEN, "x", {
         motion: { type: "draw", duration: 0.6, repeat: "loop" },
+      }),
+      part("f", "M20 110H100", GREEN, "x", {
+        style: { ...PEN, strokeStyle: GREEN },
+        motion: { type: "draw", to: "out", ...once },
       }),
       part("e", "M10 10H40V30H10Z", BLUE, "x", {
         motion: { type: "blink", duration: 0.9, repeat: "loop" },

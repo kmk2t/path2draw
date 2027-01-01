@@ -483,9 +483,11 @@ describe("the fields of the schema are those of the reader", () => {
     expect(style.properties.lineJoin.enum).toEqual(VALUES.lineJoin);
     expect(text.properties.family.enum).toEqual(VALUES.family);
     expect(repeat.enum).toEqual(VALUES.repeat);
-    expect(
-      motion.oneOf.find((kind) => kind.properties.type.const === "fade")?.properties.to?.enum,
-    ).toEqual(VALUES.to);
+    for (const type of ["fade", "draw"]) {
+      expect(
+        motion.oneOf.find((kind) => kind.properties.type.const === type)?.properties.to?.enum,
+      ).toEqual(VALUES.to);
+    }
     expect(shape.properties.groups.maxItems).toBe(VALUES.maxGroups);
     expect(id.not.enum).toEqual(VALUES.forbiddenIds);
     // `source` writes "/" as "\\/", which the pattern of a JSON Schema does not need

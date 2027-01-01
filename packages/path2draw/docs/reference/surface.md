@@ -536,7 +536,7 @@ path2draw:ShapeImage.height property readonly: number
 path2draw:ShapeImage.sepia property readonly?: number
 path2draw:ShapeImage.src property readonly: string
 path2draw:ShapeImage.width property readonly: number
-path2draw:ShapeMotion type: { readonly duration: number; readonly delay?: number; readonly repeat?: "once" | "loop" | "alternate"; } & ({ readonly type: "move"; readonly x: number; readonly y: number; } | { readonly type: "rotate"; readonly turns: number; } | { readonly type: "scale"; readonly scale: number; } | { readonly type: "fade"; readonly to: "in" | "out"; } | { readonly type: "blink"; } | { readonly type: "draw"; readonly order?: "sequence" | "together"; })
+path2draw:ShapeMotion type: { readonly duration: number; readonly delay?: number; readonly repeat?: "once" | "loop" | "alternate"; } & ({ readonly type: "move"; readonly x: number; readonly y: number; } | { readonly type: "rotate"; readonly turns: number; } | { readonly type: "scale"; readonly scale: number; } | { readonly type: "fade"; readonly to: "in" | "out"; } | { readonly type: "blink"; } | { readonly type: "draw"; readonly to?: "in" | "out"; readonly order?: "sequence" | "together"; })
 path2draw:ShapeProps interface
 path2draw:ShapeProps.d property readonly?: string | ((path: CanvasPath) => void)
 path2draw:ShapeProps.groupMotions property readonly?: Readonly<Record<string, ShapeMotion>>

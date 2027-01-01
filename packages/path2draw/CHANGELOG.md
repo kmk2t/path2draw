@@ -6,6 +6,16 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: a shape can go away as if drawn backwards
+
+- A `motion` of `"draw"` takes `to: "out"`: the lines, the fill, the text or the image are taken away from the end to the start. A group goes away shape by shape from the top, or all at the same time with `order: "together"`. Left out, or with `"in"`, it draws as before.
+- `path2draw/ui`: with **Draw** as the kind of a motion, **In** and **Out** choose between the two, as with **Fade**.
+
+### Drawings can contain more
+
+- A `motion` and the `groupMotions` of the type `"draw"` can have a `to`, `"in"` or `"out"`. It is optional. A version before this one refuses a drawing that has one, so update the pages and servers that share drawings together.
+- [Receiving drawings in your own code](docs/receiving-drawings.md) has the new field.
+
 ## [0.0.37] - 2026-12-31
 
 ### Added: an SVG for a light or a dark page, without a background, or that starts again
