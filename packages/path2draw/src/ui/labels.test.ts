@@ -137,6 +137,8 @@ const PLAIN_WORDS = [
   ["repeatLoop", "Loop", "ずっと"],
   ["motionDraw", "Draw", "描く"],
   ["motionMorph", "Morph", "モーフ"],
+  ["makeMorph", "Morph the lower shape into the upper one", "下の図形を上の図形に変える"],
+  ["splitMorph", "Split into two shapes", "2つの図形に戻す"],
   ["drawOrder", "Order", "描く順番"],
   ["drawInSequence", "One by one", "順番に"],
   ["drawTogether", "Together", "同時に"],

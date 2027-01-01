@@ -2445,8 +2445,12 @@ export interface Labels {
   readonly motionBlink: string;
   /** The choice of a motion that draws the shape as if by a pen, or takes it away so (`"draw"`), and the name of the choice between the two. */
   readonly motionDraw: string;
-  /** The kind of a motion that turns the shape into another form (`"morph"`). It is there only for a shape that has one, which your code gave it. */
+  /** The kind of a motion that turns the shape into another form (`"morph"`). It is there only for a shape that has one. */
   readonly motionMorph: string;
+  /** The name of the button that is there for two selected shapes: it gives the lower one a `"morph"` into the upper one, which leaves the paper. */
+  readonly makeMorph: string;
+  /** The name of the button that takes a `"morph"` away and puts its other form on the paper as a shape. */
+  readonly splitMorph: string;
   /** The name of the choice of the order in which the shapes of a group are drawn (`order` of `"draw"`). */
   readonly drawOrder: string;
   /** The choice that draws the shapes of a group one after the other (`"sequence"`). */

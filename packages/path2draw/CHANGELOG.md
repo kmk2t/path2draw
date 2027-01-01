@@ -11,7 +11,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 - A `motion` takes the type `"morph"`: the shape turns into the form `d`, which is path data. `drawing.update([{ id, motion: { type: "morph", d: "M50 0L100 100H0Z", duration: 1 } }])` is enough: the two forms can have any number of points, curves, lines and holes. Only the form changes, not the colors. It plays on the canvas with `animate` and in the SVG of `toAnimatedSVG`.
 - With `to: "in"` the shape comes from the form `d` and ends as it is, so a PNG, `toSVG` and a person who asked for less motion see the end. `to: "in-out"` comes from `d`, stays for `stay` seconds and goes back.
 - A text, an image and a group cannot be a morph: that is a `ValidationError`. The shapes in a group can.
-- `path2draw/ui`: a shape with a morph, which your code gave it, shows **Morph** as the kind of its motion, with its duration, delay, repeat and easing. The app cannot make one yet. `Labels` has `motionMorph`.
+- `path2draw/ui`, with `animate`: for two selected shapes, **Motion** has a button that makes the lower one turn into the upper one, which leaves the paper. **Split into two shapes** takes that back later. Each is one undo step. A text, an image and a group have no such button. `Labels` has `motionMorph`, `makeMorph` and `splitMorph`.
 
 ### Drawings can contain more
 

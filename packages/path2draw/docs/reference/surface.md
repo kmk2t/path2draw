@@ -258,6 +258,7 @@ path2draw/ui:Labels.lineColor property readonly: string
 path2draw/ui:Labels.lineJoin property readonly: string
 path2draw/ui:Labels.lock property readonly: string
 path2draw/ui:Labels.lockAspect property readonly: string
+path2draw/ui:Labels.makeMorph property readonly: string
 path2draw/ui:Labels.medium property readonly: string
 path2draw/ui:Labels.miterLimit property readonly: string
 path2draw/ui:Labels.mixed property readonly: string
@@ -334,6 +335,7 @@ path2draw/ui:Labels.showAllPoints property readonly: string
 path2draw/ui:Labels.smallerText property readonly: string
 path2draw/ui:Labels.spaceHorizontally property readonly: string
 path2draw/ui:Labels.spaceVertically property readonly: string
+path2draw/ui:Labels.splitMorph property readonly: string
 path2draw/ui:Labels.stop property readonly: string
 path2draw/ui:Labels.styleDetails property readonly: string
 path2draw/ui:Labels.styleTab property readonly: string
