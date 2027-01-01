@@ -122,13 +122,61 @@ export function motionsOf(scene: Pick<Scene, "shapes">, only?: string): Motions 
   };
 }
 
+const withoutThem = new WeakMap<Scene["shapes"], { held: readonly string[]; motions: Motions }>();
+
+/** The motions without those of the shapes `held`, and of the groups they are in. */
+export function motionsWithout(scene: Pick<Scene, "shapes">, held: readonly string[]): Motions {
+  const all = motionsOf(scene);
+  if (!held.length) return all;
+  const found = withoutThem.get(scene.shapes);
+  if (found?.held === held) return found.motions;
+  const ids = new Set(held);
+  const paths = new Set(
+    held.flatMap((id) =>
+      Object.hasOwn(scene.shapes, id) ? pathsOf(scene.shapes[id] as Shape) : [],
+    ),
+  );
+  const rest = <K, T>(of: ReadonlyMap<K, T>, without: ReadonlySet<K>) =>
+    new Map([...of].filter(([key]) => !without.has(key)));
+  const motions: Motions = {
+    shapes: rest(all.shapes, ids),
+    groups: rest(all.groups, paths),
+    filters: { shapes: rest(all.filters.shapes, ids), groups: rest(all.filters.groups, paths) },
+  };
+  withoutThem.set(scene.shapes, { held, motions });
+  return motions;
+}
+
+export const together = (a: Motions, b: Motions): Motions => ({
+  shapes: new Map([...a.shapes, ...b.shapes]),
+  groups: new Map([...a.groups, ...b.groups]),
+  filters: {
+    shapes: new Map([...a.filters.shapes, ...b.filters.shapes]),
+    groups: new Map([...a.filters.groups, ...b.filters.groups]),
+  },
+});
+
+/** Whether anything changes how the shape looks while the motions play. */
+export const movesIn = (shape: Shape, { shapes, groups, filters }: Motions): boolean =>
+  shapes.has(shape.id) ||
+  filters.shapes.has(shape.id) ||
+  ((groups.size > 0 || filters.groups.size > 0) &&
+    pathsOf(shape).some((path) => groups.has(path) || filters.groups.has(path)));
+
+/** What has times of its own: the motions, and the filters as they are. */
+export const timed = ({ shapes, groups, filters }: Motions): (ShapeMotion | ShapeFilter)[] => [
+  ...[...shapes.values(), ...groups.values()].map(({ motion }) => motion),
+  ...[...filters.shapes.values(), ...filters.groups.values()].flat(),
+];
+
 export const movingAround = (shape: Shape, { groups }: Motions): Moving[] =>
   pathsOf(shape).flatMap((path) => groups.get(path) ?? []);
 
-const each = ({ shapes, groups, filters }: Motions): ShapeMotion[] => [
-  ...[...shapes.values(), ...groups.values()].map(({ motion }) => motion),
-  ...[...filters.shapes.values(), ...filters.groups.values()].flat().map(asFade),
-];
+const isFilter = (of: ShapeMotion | ShapeFilter): of is ShapeFilter =>
+  of.type === "glitch" || of.type === "mosaic";
+
+const each = (motions: Motions): ShapeMotion[] =>
+  timed(motions).map((of) => (isFilter(of) ? asFade(of) : of));
 
 /** Whether anything of a drawing changes while it plays. */
 export const isMoving = (motions: Motions): boolean => each(motions).length > 0;

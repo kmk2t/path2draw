@@ -6,6 +6,12 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: the app shows the motions while you edit
+
+- `path2draw/ui`, with `animate`: what has a motion or a filter moves on the canvas from the start, and the tools go on working. Selected shapes, and the groups they are in, stand still so that they can be edited, and the others go on. A press selects a moving shape where it is seen. Motions that play once play again and again, with a second between.
+- The **Play** button is now **Stop** from the start, and stops everything. Play starts it again, and no longer disables the tools. For a person who asked for less motion (`prefers-reduced-motion`), nothing moves until Play is pressed.
+- `animate(app.drawing).stop()` stops this too. `play()` plays the drawing with the tools disabled, as before.
+
 ### Changed: the filter has its own tab
 
 - `path2draw/ui`, with `animate`: where the settings of a shape have tabs, as on a phone, **Filter** is a tab of its own beside **Motion**, and no longer a part under it.

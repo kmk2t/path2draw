@@ -17,7 +17,7 @@ import { shapeFromData } from "./shape-data.ts";
 import type { ToolEnvBetweenPresses } from "./tool.ts";
 
 /** How the canvas draws, for the shapes path2draw/room draws while someone else moves them, and the texts of the layers. */
-export { drawShapes, fillTextLines } from "../canvas/draw.ts";
+export { drawOrdered, drawShapes, fillTextLines } from "../canvas/draw.ts";
 export { createSurface, type Surface } from "../canvas/surface.ts";
 export { sceneFromData, withPathsOnly } from "../core/data.ts";
 export { zBetween } from "../core/fractional.ts";
@@ -81,6 +81,13 @@ export interface PlayerInternals {
   moves(id?: string): boolean;
   readonly previewing: boolean;
   preview(id: string): void;
+  /** Ends `play` and `preview`. What is live goes on. */
+  end(): void;
+  /**
+   * Shows the motions while the drawing is edited, again and again, until `stop` or `false`: all but
+   * those of the selected shapes, which are at rest.
+   */
+  live: boolean;
   toSVG(options?: ToAnimatedSVGOptions): string;
   onChange(listener: () => void): () => void;
 }

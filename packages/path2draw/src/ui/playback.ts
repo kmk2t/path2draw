@@ -14,10 +14,18 @@ const STOP_ICON = () => createSvgIcon("M6 6h12v12H6z");
 export interface Playback {
   readonly playing: boolean;
   readonly previewing: boolean;
+  /** Something moves on the canvas, also while it is edited. */
+  readonly isOn: boolean;
   moves(id?: string): boolean;
-  play(): void;
+  /** Lets everything move while the drawing is edited. */
+  start(): void;
   preview(id: string): void;
+  /** Ends a preview, or what the page plays. What moves while the drawing is edited goes on. */
+  end(): void;
+  /** Stops everything. */
   stop(): void;
+  /** Stops everything while the page disables the app. */
+  pause(isPaused: boolean): void;
   onChange(listener: () => void): void;
 }
 
@@ -45,7 +53,11 @@ export function createPlayback(animate: Animate) {
   let player: DrawingPlayer | undefined;
   let inner: PlayerInternals | undefined;
   let stopListening = () => {};
+  let goesOnAfterThePause = false;
   const listeners = new Set<() => void>();
+  const setLive = (live: boolean) => {
+    if (inner) inner.live = live;
+  };
   const playback: Playback = {
     get playing() {
       return !!player?.playing && !inner?.previewing;
@@ -53,10 +65,23 @@ export function createPlayback(animate: Animate) {
     get previewing() {
       return !!inner?.previewing;
     },
+    get isOn() {
+      return !!player?.playing || (!!inner?.live && inner.moves());
+    },
     moves: (id) => !!inner?.moves(id),
-    play: () => player?.play(),
+    start: () => setLive(true),
     preview: (id) => inner?.preview(id),
+    end: () => inner?.end(),
     stop: () => player?.stop(),
+    pause(isPaused) {
+      if (isPaused) {
+        goesOnAfterThePause ||= !!inner?.live;
+        player?.stop();
+      } else if (goesOnAfterThePause) {
+        goesOnAfterThePause = false;
+        setLive(true);
+      }
+    },
     onChange(listener) {
       listeners.add(listener);
     },
@@ -70,6 +95,7 @@ export function createPlayback(animate: Animate) {
       player = animate(drawing);
       inner = internalsOf(player);
       stopListening = inner.onChange(tell);
+      setLive(!matchMedia("(prefers-reduced-motion: reduce)").matches);
       tell();
     },
     destroy() {
@@ -95,9 +121,9 @@ export function mountPlay(
       {
         ...play,
         worksInADisabledEditor: true,
-        currentFace: () => (playback.playing ? stop : play),
-        disabled: () => isDisabledByThePage() || !(playback.playing || playback.moves()),
-        click: () => (playback.playing ? playback.stop() : playback.play()),
+        currentFace: () => (playback.isOn ? stop : play),
+        disabled: () => isDisabledByThePage() || !(playback.isOn || playback.moves()),
+        click: () => (playback.isOn ? playback.stop() : playback.start()),
       },
     ],
   });

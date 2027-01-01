@@ -75,11 +75,10 @@ describe("the page app-animate", () => {
     motion.open = true;
     fire($<HTMLSelectElement>("select", motion), "scale", "change");
     expect(await axeViolations(document.body)).toEqual([]);
+    expect(nameOf(play)).toBe("Stop");
     play.click();
-    expect(root.dataset.p2dMotion).toBe("play");
+    expect(nameOf(play)).toBe("Play");
     expect(await axeViolations(document.body)).toEqual([]);
-    play.click();
-    expect(root.dataset.p2dMotion).toBeUndefined();
   });
 });
 
@@ -124,31 +123,32 @@ describe("Play", () => {
     expect(play().disabled).toBe(true);
     drawing.update([{ id: rect, motion: LONG_MOVE }]);
     expect(play().disabled).toBe(false);
+    expect(nameOf(play())).toBe("Stop");
     drawing.update([{ id: rect, hidden: true }]);
+    expect(nameOf(play())).toBe("Play");
     expect(play().disabled).toBe(true);
   });
 
   it.each(["move", "draw"] as const)(
-    "plays a motion set to once one time, and stops by itself: %s",
+    "is disabled with the app while the page plays a motion set to once one time: %s",
     async (type) => {
-      const { open, play, playing, inspector, root } = setup();
+      const { drawing, open, playing, inspector, root } = setup();
       const states: (string | undefined)[] = [];
       const observer = new MutationObserver(() => states.push(playing()));
       observer.observe(root, { attributeFilter: ["data-p2d-motion"] });
       open(type === "move" ? SHORT_MOVE : { type, duration: 0.2 });
-      play().click();
+      animate(drawing).play();
       await until(() => states.length === 2);
       expect(states).toEqual(["play", undefined]);
-      expect(nameOf(play())).toBe("Play");
       expect(inspector().disabled).toBe(false);
       observer.disconnect();
     },
   );
 
-  it("plays a loop again and again as Stop, with the tools and the details disabled, and Stop ends it", async () => {
+  it("is Stop while the page plays a loop again and again, with the tools and the details disabled, and Stop ends it", async () => {
     const { app, open, play, playing, inspector, root, drawing, canvas } = setup();
     open({ ...SHORT_MOVE, repeat: "loop" });
-    play().click();
+    animate(drawing).play();
     expect(nameOf(play())).toBe("Stop");
     expect(play().disabled).toBe(false);
     expect(play().getAttribute("aria-pressed")).toBeNull();
@@ -170,28 +170,34 @@ describe("Play", () => {
     expect(tools.some((b) => b.matches(":disabled"))).toBe(false);
   });
 
-  it("stops on Escape, which does nothing else, also without the shortcuts and in the open sheet", () => {
+  it("lets Escape end what the page plays, which does nothing else, also without the shortcuts and in the open sheet", () => {
     for (const options of [{}, { shortcuts: false }] as const) {
       const { open, play, playing, drawing, rect, root } = setup(options);
       open(LONG_MOVE);
-      play().click();
+      animate(drawing).play();
       expect(press(root, "Escape").defaultPrevented).toBe(true);
       expect(playing()).toBeUndefined();
+      expect(nameOf(play())).toBe("Stop");
       expect(drawing.selection.ids).toEqual([rect]);
     }
   });
 
   it("stops when the page disables the app, and cannot be pressed then", () => {
-    const { app, open, play, playing, inspector } = setup();
+    const { app, open, play, inspector } = setup();
     open(LONG_MOVE);
-    play().click();
     app.disabled = true;
-    expect(playing()).toBeUndefined();
+    app.disabled = true;
+    expect(nameOf(play())).toBe("Play");
     expect(play().disabled).toBe(true);
     expect(inspector().disabled).toBe(true);
     app.disabled = false;
     expect(play().disabled).toBe(false);
+    expect(nameOf(play())).toBe("Stop");
     expect(inspector().disabled).toBe(false);
+    play().click();
+    app.disabled = true;
+    app.disabled = false;
+    expect(nameOf(play())).toBe("Play");
   });
 
   it("follows the player of the drawing that the page plays itself", () => {
@@ -216,14 +222,14 @@ describe("Play", () => {
   });
 
   it("keeps the details where they were scrolled to", async () => {
-    const { open, play, inspector } = setup();
+    const { drawing, open, inspector } = setup();
     open(LONG_MOVE);
     await laidOut();
     inspector().scrollTop = 120;
     const { scrollTop } = inspector();
     expect(scrollTop).toBeGreaterThan(0);
-    play().click();
-    play().click();
+    animate(drawing).play();
+    animate(drawing).stop();
     expect(inspector().scrollTop).toBe(scrollTop);
   });
 });
@@ -385,7 +391,7 @@ describe("Motion", () => {
     open({ ...SHORT_MOVE, repeat: "loop" });
     button("Preview").click();
     expect(playing()).toBe("preview");
-    expect(nameOf(play())).toBe("Play");
+    expect(nameOf(play())).toBe("Stop");
     expect(inspector().disabled).toBe(false);
     await until(() => playing() === undefined);
     open(LONG_MOVE);
@@ -463,12 +469,12 @@ describe("the keyboard alone", () => {
     await userEvent.keyboard("{Escape}");
     expect(playing()).toBeUndefined();
     play().focus();
+    expect(nameOf(play())).toBe("Stop");
     await userEvent.keyboard("{Enter}");
-    expect(playing()).toBe("play");
+    expect(nameOf(play())).toBe("Play");
     expect(document.activeElement).toBe(play());
-    await userEvent.keyboard("{Escape}");
-    expect(playing()).toBeUndefined();
-    expect(document.activeElement).toBe(play());
+    await userEvent.keyboard("{Enter}");
+    expect(nameOf(play())).toBe("Stop");
   });
 });
 
@@ -509,7 +515,7 @@ describe("the files", () => {
     $<HTMLButtonElement>('.p2d-tool[data-tool="select"] .p2d-tool-face', dialog).click();
     press(dialog.querySelector(".p2d-app") as HTMLElement, "a", { ctrlKey: true });
     fire($<HTMLSelectElement>('details[data-section="motion"] select', dialog), "blink", "change");
-    $<HTMLButtonElement>(".p2d-play button", dialog).click();
+    $<HTMLButtonElement>(".p2d-inspector-actions button", dialog).click();
     press($(".p2d-play button", dialog), "Escape");
     expect(dialog.open).toBe(true);
     $<HTMLButtonElement>(".p2d-dialog-done", dialog).click();
@@ -519,8 +525,8 @@ describe("the files", () => {
 
 describe("Motion, Play and axe-core", () => {
   for (const [name, lang, words] of [
-    ["light", "en", ["Play", "Motion", "Kind"]],
-    ["dark", "ja", ["再生", "動き", "種類"]],
+    ["light", "en", ["Stop", "Motion", "Kind"]],
+    ["dark", "ja", ["停止", "動き", "種類"]],
   ] as const) {
     it(`has no accessibility problems: ${name}, ${lang}`, async () => {
       const { container, open, kind, play, motion, shown } = setup({ theme: name, lang });

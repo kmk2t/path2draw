@@ -222,4 +222,75 @@ describe("the player of a drawing", () => {
     expect(inner?.moves(group)).toBe(false);
     expect(inner?.moves()).toBe(true);
   });
+
+  describe("live, while the drawing is edited", () => {
+    const near = (...xs: number[]) => xs.map((x) => expect.closeTo(x, 6));
+    function live(...motions: object[]) {
+      const made = moving(...motions);
+      const inner = playerInternals.get(made.player) as NonNullable<
+        ReturnType<typeof playerInternals.get>
+      >;
+      inner.live = true;
+      return { ...made, inner };
+    }
+
+    it("plays what plays once again a second after the last has ended, and is not playing", () => {
+      const { player, places } = live(MOVE, { ...MOVE, duration: 1 });
+      expect(player.playing).toBe(false);
+      passSeconds(1);
+      expect(places()).toEqual(near(50, 100));
+      passSeconds(1.5);
+      expect(places()).toEqual(near(100, 100));
+      passSeconds(1.5);
+      expect(places()).toEqual(near(50, 100));
+      player.stop();
+      expect(places()).toEqual([0, 0]);
+      expect(frames.size).toBe(0);
+    });
+
+    it("keeps the selected shapes at rest while the others go on, and asks for no frame when nothing moves", () => {
+      const { drawing, places } = live(MOVE, MOVE);
+      passSeconds(1);
+      drawing.select(["s0"]);
+      passSeconds(0);
+      expect(places()).toEqual(near(0, 50));
+      drawing.select(["s0", "s1"]);
+      passSeconds(0);
+      passSeconds(0);
+      expect(places()).toEqual([0, 0]);
+      expect(frames.size).toBe(0);
+      drawing.select([]);
+      passSeconds(0);
+      expect(places()).toEqual(near(50, 50));
+      expect(frames.size).toBe(1);
+    });
+
+    it("keeps the group of a selected shape at rest, but not the motions of the others in it", () => {
+      const { drawing, places } = live(MOVE, { ...MOVE, x: 10 });
+      const group = drawing.group(["s0", "s1"]) as string;
+      drawing.update([{ id: group, motion: { ...MOVE, x: 40 } }]);
+      passSeconds(1);
+      expect(places()).toEqual(near(70, 25));
+      drawing.select(["s0"]);
+      passSeconds(0);
+      expect(places()).toEqual(near(0, 5));
+    });
+
+    it("previews the selected shape from its start while the others go on", () => {
+      const { drawing, player, places, inner } = live(MOVE, { ...MOVE, repeat: "alternate" });
+      drawing.select(["s0"]);
+      passSeconds(1);
+      inner.preview("s0");
+      passSeconds(0.5);
+      const quarter = places()[0] as number;
+      expect(quarter).toBeGreaterThan(0);
+      expect(quarter).toBeLessThan(50);
+      expect(places()[1]).toBeCloseTo(100 - quarter, 6);
+      passSeconds(1.6);
+      expect(player.playing).toBe(false);
+      expect(inner.live).toBe(true);
+      expect(places()[0]).toBe(0);
+      expect(places()[1]).toBeGreaterThan(0);
+    });
+  });
 });

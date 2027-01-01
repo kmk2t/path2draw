@@ -73,7 +73,13 @@ import { type Inset, internals, type Painter } from "./internals.ts";
 import { curveBounds } from "./shape-d.ts";
 import { shapeDataOf, shapeFromData } from "./shape-data.ts";
 import { ShapePaths } from "./shape-paths.ts";
-import { MAX_COLOR_LENGTH, type Tool, type ToolEnv, toolFunction } from "./tool.ts";
+import {
+  type LiveShapes,
+  MAX_COLOR_LENGTH,
+  type Tool,
+  type ToolEnv,
+  toolFunction,
+} from "./tool.ts";
 import {
   contentBox,
   contentSize,
@@ -528,7 +534,10 @@ export function attachDrawingToStore(
   let frozen: ReadonlySet<ShapeId> = new Set();
   const held = (shape: Shape): boolean => frozen.has(shape.id);
   const canTouch = (shape: Shape): boolean => touchable(shape) && !held(shape);
-  const hit = createHitTester(createHitContext(), { cache, touchable: canTouch });
+  let live: LiveShapes | null = null;
+  const liveNow = (): LiveShapes | null => (tool && toolFunction(tool).atRest ? null : live);
+  const seen = (shape: Shape): Shape => liveNow()?.seen(shape) ?? shape;
+  const hit = createHitTester(createHitContext(), { cache, touchable: canTouch, seen });
   let tool: Tool | null = options.tool ?? null;
   let draft: readonly Patch[] = [];
   let goingAlong: readonly ShapeId[] = [];
@@ -887,7 +896,17 @@ export function attachDrawingToStore(
           drawFrame(ctx, scene, { cache, images, view });
           return;
         }
-        const scaled = layers.draw(ctx, scene, { cache, images, view }, isLive(scene), zoomRests);
+        const moving = liveNow();
+        moving?.begin(scene);
+        const isChanging = isLive(scene);
+        const scaled = layers.draw(
+          ctx,
+          scene,
+          { cache, images, view },
+          moving ? (shape) => moving.moves(shape) || isChanging(shape) : isChanging,
+          zoomRests,
+          moving?.draw,
+        );
         zoomRests = false;
         clearTimeout(sharpTimer);
         if (!scaled) return;
@@ -976,6 +995,16 @@ export function attachDrawingToStore(
         drawNow();
       };
     },
+    showLive(shapes: LiveShapes): () => void {
+      if (destroyed) return () => {};
+      live = shapes;
+      drawNow();
+      return () => {
+        live = null;
+        drawNow();
+      };
+    },
+    seen,
   } satisfies Omit<ToolEnv, "setDraft">;
 
   let pinned: { width: string; height: string } | null = null;

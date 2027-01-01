@@ -370,7 +370,7 @@ function patchesThatLeave(chains: Chain[], shape: Shape, shapes: readonly Shape[
  */
 export function partEraserTool(options: EraserToolOptions = {}): Tool {
   checkOptionalNumberOrFunction("eraserTool", "radius", options.radius, true);
-  return defineTool(partEraserFunction(options));
+  return defineTool(partEraserFunction(options), { atRest: true });
 }
 
 function partEraserFunction(options: EraserToolOptions): ToolFunction {
