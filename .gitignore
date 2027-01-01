@@ -14,3 +14,6 @@ playwright-report
 .mutator
 *.tgz
 .claude/settings.local.json
+
+# Rust
+/target

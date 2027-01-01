@@ -18,6 +18,7 @@
         "*/**/*",
         "!.claude/**",
         "!.github/**",
+        "!crates/**",
         "!demo/**",
         "!lint/**",
         "!packages/**",
