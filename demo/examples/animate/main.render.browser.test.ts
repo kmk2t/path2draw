@@ -1,4 +1,11 @@
-import type { DrawingData, PathStyle, ShapeImage, ShapeMotion, ShapeText } from "path2draw";
+import type {
+  DrawingData,
+  PathStyle,
+  ShapeFilter,
+  ShapeImage,
+  ShapeMotion,
+  ShapeText,
+} from "path2draw";
 import { animate, toAnimatedSVG } from "path2draw/animate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands } from "vitest/browser";
@@ -29,7 +36,8 @@ interface Moving {
   transform?: number[];
   image?: ShapeImage;
   text?: ShapeText;
-  motion: ShapeMotion;
+  motion?: ShapeMotion;
+  filter?: ShapeFilter[];
 }
 
 const sceneOf = (shape: Moving): DrawingData =>
@@ -178,6 +186,45 @@ const scenes: Record<string, Moving> = {
   },
 };
 
+const mosaic = { type: "mosaic", amount: 16, to: "in", duration: 2.3, easing: "linear" } as const;
+const glitch = { type: "glitch", amount: 12, duration: 2, repeat: "loop" } as const;
+const filterScenes: Record<string, Moving> = {
+  "a glitch again and again": { filter: [glitch] },
+  "a glitch of a text with a shadow that turns, and gets calm": {
+    d: "M0 0H76V29H0Z",
+    text: { value: "Hello", size: 24, family: "sans-serif" },
+    style: { fillStyle: "#1864ab", ...SHADOW },
+    motion: { type: "rotate", turns: 0.5, ...times },
+    filter: [{ type: "glitch", amount: 24, to: "in", duration: 2.5 }],
+  },
+  "a mosaic that gets finer": { filter: [mosaic] },
+  "a mosaic that gets coarse and stays, after a delay": {
+    filter: [{ ...mosaic, to: "out", delay: 0.5, duration: 0.9 }],
+    motion: { type: "scale", scale: 1.5, ...times },
+  },
+  "a mosaic that comes and goes, after a delay": {
+    filter: [{ ...mosaic, duration: 0.7, delay: 0.45, repeat: "alternate" }],
+  },
+  "a mosaic of a picture that fades in": {
+    d: "M0 0H60V40H0Z",
+    image: { src, width: 60, height: 40, sepia: 0.5 },
+    style: {},
+    motion: { type: "fade", to: "in", ...times },
+    filter: [{ ...mosaic, amount: 9 }],
+  },
+  "a star that turns into a box, in a mosaic with a glitch": {
+    d: "M50 2L61 35L96 35L68 56L78 90L50 69L22 90L32 56L4 35L39 35Z",
+    style: { fillStyle: "#f08c00" },
+    transform: [1, 0, 0, 1, 10, 15],
+    motion: { type: "morph", d: BOX, ...times },
+    filter: [mosaic, glitch],
+  },
+  "a shape past the edge with a glitch and a mosaic": {
+    transform: [1, 0, 0, 1, -20, 100],
+    filter: [glitch, mosaic],
+  },
+};
+
 const START = 5000;
 beforeEach(() => {
   vi.useFakeTimers({
@@ -199,7 +246,12 @@ const rasterOf = (canvas: HTMLCanvasElement) =>
 function svgPausedAt(svg: string, seconds: number): string {
   const SLOWER = 10_000;
   const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
-  for (const set of root.querySelectorAll("set")) set.setAttribute("begin", `${-100 * SLOWER}s`);
+  for (const set of root.querySelectorAll("set")) {
+    const begin = set.hasAttribute("begin")
+      ? Number.parseFloat(set.getAttribute("begin") ?? "")
+      : -100;
+    set.setAttribute("begin", `${(begin - seconds) * SLOWER}s`);
+  }
   for (const animation of root.querySelectorAll("animate, animateTransform")) {
     const time = (name: string) => Number.parseFloat(animation.getAttribute(name) ?? "0");
     animation.setAttribute("begin", `${(time("begin") - seconds) * SLOWER}s`);
@@ -349,6 +401,17 @@ const groupScenes: Record<string, DrawingData> = {
     ],
     { g: turn },
   ),
+  "a group that turns, with a mosaic in it": groupScene(
+    [part("a", LEFT, RED, "g", { filter: [mosaic] }), part("b", RIGHT, BLUE, "g")],
+    { g: turn },
+  ),
+  "a group that fades out, with a glitch in it": groupScene(
+    [
+      part("a", LEFT, RED, "g", { filter: [{ ...glitch, amount: 24 }] }),
+      part("b", RIGHT, BLUE, "g"),
+    ],
+    { g: fadeOut },
+  ),
   "a group with one shape left": groupScene([part("a", LEFT, RED, "g", { motion: slide })], {
     g: turn,
   }),
@@ -365,7 +428,9 @@ const groupScenes: Record<string, DrawingData> = {
 };
 
 const allScenes = {
-  ...Object.fromEntries(Object.entries(scenes).map(([name, shape]) => [name, sceneOf(shape)])),
+  ...Object.fromEntries(
+    Object.entries({ ...scenes, ...filterScenes }).map(([name, shape]) => [name, sceneOf(shape)]),
+  ),
   ...groupScenes,
 };
 
@@ -433,6 +498,9 @@ describe("with loop, the canvas looks as the <img> does also after everything ha
       }),
       part("e", "M10 10H40V30H10Z", BLUE, "x", {
         motion: { type: "blink", duration: 0.9, repeat: "loop" },
+      }),
+      part("h", "M70 50H110V80H70Z", GREEN, "x", {
+        filter: [{ ...mosaic, duration: 1 }, glitch],
       }),
     ],
     { g: { ...slide, duration: 1, delay: 0.3 } },
@@ -502,6 +570,21 @@ describe("the SVG in a page", () => {
   afterEach(() => commands.reduceMotion(false));
 
   const still = { duration: 100, delay: 50 } as const;
+  it("has no filter for less motion", async () => {
+    const { drawing } = drawScene(sceneOf({ filter: [{ ...mosaic, duration: 100 }, glitch] }));
+    const page = document.createElement("div");
+    document.body.append(page);
+    page.innerHTML = toAnimatedSVG(drawing);
+    const root = page.querySelector("svg") as SVGSVGElement;
+    root.pauseAnimations();
+    root.setCurrentTime(0.25);
+    const filters = () =>
+      [...root.querySelectorAll(".p2d-moving")].map((one) => getComputedStyle(one).filter);
+    expect(filters()).toEqual(['url("#p2d-glitch-a")', 'url("#p2d-mosaic-a")']);
+    await commands.reduceMotion(true);
+    expect(filters()).toEqual(["none", "none"]);
+  });
+
   const kinds: Record<string, ShapeMotion> = {
     "a move": { type: "move", x: 30, y: -20, ...still },
     "a turn": { type: "rotate", turns: 0.4, ...still },

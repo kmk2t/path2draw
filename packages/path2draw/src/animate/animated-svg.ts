@@ -3,6 +3,7 @@ import { pathsOf } from "../core/groups.ts";
 import { resolveStyle } from "../core/style.ts";
 import type { PathShape, Scene, Shape } from "../core/types.ts";
 import { isInfinite } from "../core/validate.ts";
+import { filterMarkup } from "../filter/svg.ts";
 import { toolEnvOf } from "../pointer/internals.ts";
 import type { Drawing, ToAnimatedSVGOptions } from "../publicInterface.ts";
 import {
@@ -13,10 +14,13 @@ import {
   type SVGMotions,
 } from "../svg/render-svg.ts";
 import { checkDrawing } from "./check-drawing.ts";
+import { partsOf } from "./filter-time.ts";
+import { placedFiltersOf } from "./filtered.ts";
 import { animationsOf, type Change } from "./frames.ts";
 import { formToPathData, morphOf } from "./morph.ts";
 import {
   boundsOfMotion,
+  filtersOf,
   isPainted,
   lengthOf,
   type Motions,
@@ -34,6 +38,9 @@ const AT_REST = `@media (prefers-reduced-motion:reduce){.${MOVING}{transform:sca
 
 /** CSS cannot put the `d` back in Safari, so the shape at rest is there too, and takes its place. */
 const AT_REST_OF_A_MORPH = `@media (prefers-reduced-motion:reduce){.${MORPHING}{display:none!important}.${AT_REST_CLASS}{display:inline!important}}`;
+
+/** An animation that puts a filter on gives way to this */
+const AT_REST_OF_A_FILTER = `@media (prefers-reduced-motion:reduce){.${MOVING}{filter:none!important}}`;
 
 const withoutDraw = <Key>(all: ReadonlyMap<Key, Moving>): Map<Key, Moving> =>
   new Map([...all].filter(([, moving]) => !isDraw(moving)));
@@ -88,7 +95,7 @@ function groupsMovedShapeByShape(scene: Scene, groups: Motions["groups"]) {
   const withEffects = new Set<string>();
   for (const shape of Object.values(scene.shapes)) {
     const { shadow, blur } = resolveStyle(shape.style);
-    if (!isPainted(shape) || !(shadow || blur)) continue;
+    if (!isPainted(shape) || !(shadow || blur || filtersOf(shape).length)) continue;
     for (const path of pathsOf(shape)) withEffects.add(path);
   }
   const turns = (path: string): boolean => {
@@ -103,6 +110,7 @@ function groupsMovedShapeByShape(scene: Scene, groups: Motions["groups"]) {
 
 function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
   const cycle = loop ? lengthOf(scene).seconds : 0;
+  const allFilters = placedFiltersOf(scene);
   const all = motionsOf(scene);
   const motions: Motions = { shapes: withoutDraw(all.shapes), groups: withoutDraw(all.groups) };
   const { groups } = motions;
@@ -136,9 +144,11 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
     const inside = paths.map((path) => groups.get(path) as Moving);
     const wholeWay = boundsOfMotion(shape, ...around, ...innermost);
     const box = boundsOfMotion(shape, ...inside, ...innermost);
-    if (!box || !wholeWay || !(own || around.length)) continue;
-    needed[shape.id] = boxAsShape(shape, wholeWay);
-    if (!own && !paths.length) continue;
+    if (!box || !wholeWay) continue;
+    const filters = allFilters.get(shape.id) ?? [];
+    if (!(own || around.length || filters.length)) continue;
+    needed[shape.id] = boxAsShape(shape, filters.at(-1)?.box ?? wholeWay);
+    if (!(own || paths.length || filters.length)) continue;
     const animation = own && !own.end ? [animationOf(own)] : [];
     const fades = own && isFade(own);
     ofShapes.set(shape.id, {
@@ -147,6 +157,11 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
         ...paths.map((path) => ofGroups.get(path) as Element[]),
         ...(fades ? [] : animation),
       ],
+      filters: filters.flatMap(
+        ({ filter, stagesAt, box }) =>
+          filterMarkup(partsOf(filter, stagesAt, cycle), box, `p2d-${filter.type}-${shape.id}`) ??
+          [],
+      ),
       box,
     });
   }
@@ -162,7 +177,9 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
   const isDrawn = [...masks.values()].some(({ markup }) => markup.length);
   if (!(ofGroups.size || ofShapes.size || isDrawn)) return undefined;
   return {
-    css: AT_REST + (morphs.size ? AT_REST_OF_A_MORPH : ""),
+    css: [AT_REST, morphs.size && AT_REST_OF_A_MORPH, allFilters.size && AT_REST_OF_A_FILTER]
+      .filter(Boolean)
+      .join(""),
     box: exportBox(isInfinite(scene) ? { ...scene, shapes: needed } : scene),
     ofGroup: (path) => (isMovedShapeByShape(path) ? undefined : ofGroups.get(path)),
     of: ({ id }) => ofShapes.get(id),

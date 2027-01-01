@@ -34,6 +34,9 @@ export function shapeDataOf(shape: Shape, straight = false): ShapeData {
     ...(path.image && { image: Object.freeze({ ...path.image }) }),
     ...(path.groups && { groups: Object.freeze([...path.groups]) }),
     ...(path.motion && { motion: Object.freeze({ ...path.motion }) }),
+    ...(path.filter && {
+      filter: Object.freeze(path.filter.map((one) => Object.freeze({ ...one }))),
+    }),
     ...(path.groupMotions && {
       groupMotions: Object.freeze(
         Object.fromEntries(
@@ -68,6 +71,7 @@ export function shapeFromData(data: ShapeData): Shape {
     ...(data.groups && { groups: data.groups }),
     ...(data.motion && { motion: data.motion }),
     ...(data.groupMotions && { groupMotions: data.groupMotions }),
+    ...(data.filter && { filter: data.filter }),
   };
   shapeOf.set(data, shape);
   return shape;

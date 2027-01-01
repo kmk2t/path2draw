@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type {
   PathStyle,
   ShapeData,
+  ShapeFilter,
   ShapeImage,
   ShapeMotion,
   ShapeText,
@@ -56,6 +57,13 @@ const MOTIONS = {
   draw: { type: "draw", to: "out", stay: 2, order: "together", ...TIMES },
   morph: { type: "morph", d: "M0 0L9 9", to: "in-out", stay: 1, ...TIMES },
 } as const satisfies { [Kind in ShapeMotion["type"]]: Extract<ShapeMotion, { type: Kind }> };
+const FILTER = {
+  type: "glitch",
+  amount: 8,
+  to: "in-out",
+  stay: 3,
+  ...TIMES,
+} as const satisfies ShapeFilter;
 const SHAPE = {
   id: "a",
   z: "G",
@@ -69,6 +77,7 @@ const SHAPE = {
   groups: ["g"],
   motion: MOTIONS.move,
   groupMotions: { g: MOTIONS.rotate },
+  filter: [FILTER],
 } as const satisfies ShapeData;
 
 type Listed<Public, Here> =
@@ -87,7 +96,8 @@ const EVERY_FIELD_IS_LISTED: [
   Listed<ShapeText, typeof TEXT>,
   Listed<ShapeImage, typeof IMAGE>,
   MotionsListed,
-] = [true, true, true, true, true];
+  Listed<ShapeFilter, typeof FILTER>,
+] = [true, true, true, true, true, true];
 
 const { text: _text, image: _image, ...PLAIN } = SHAPE;
 
@@ -116,7 +126,7 @@ describe("what a drawing can contain", () => {
     expect(listTheValidatorLooksUp("src", { ...PLAIN, image: IMAGE }), TELL).toEqual(
       sorted(Object.keys(IMAGE)),
     );
-    const { groupMotions: _groupMotions, motion: _motion, ...still } = PLAIN;
+    const { groupMotions: _groupMotions, motion: _motion, filter: _filter, ...still } = PLAIN;
     for (const motion of Object.values(MOTIONS)) {
       const ofTheGroup = motion.type === "morph" ? [] : [{ groupMotions: { g: motion } }];
       for (const moving of [{ motion }, ...ofTheGroup]) {
@@ -124,6 +134,12 @@ describe("what a drawing can contain", () => {
           sorted(Object.keys(motion)),
         );
       }
+    }
+    for (const type of ["glitch", "mosaic"] satisfies ShapeFilter["type"][]) {
+      const filter = [{ ...FILTER, type }];
+      expect(listTheValidatorLooksUp("amount", { ...still, filter }), TELL).toEqual(
+        sorted(Object.keys(FILTER)),
+      );
     }
   });
 

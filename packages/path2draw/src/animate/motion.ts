@@ -5,7 +5,7 @@ import { imageOf } from "../core/image.ts";
 import { applyToPoint, IDENTITY, isIdentity, type Matrix } from "../core/matrix.ts";
 import { sortedShapes } from "../core/patch.ts";
 import { resolveStyle } from "../core/style.ts";
-import type { Scene, Shape, ShapeMotion } from "../core/types.ts";
+import type { Scene, Shape, ShapeFilter, ShapeMotion } from "../core/types.ts";
 import { shapeGeometry } from "../pointer/internals.ts";
 import { curveOf, ease } from "./easing.ts";
 import { morphedShape, morphOf } from "./morph.ts";
@@ -60,6 +60,17 @@ function movingGroupsOf(scene: Pick<Scene, "shapes">): Map<Path, Moving> {
   return moving;
 }
 
+/** The times of a filter are those of a motion: it takes the shape as it is away, as a fade takes the shape. */
+export const asFade = ({ to = "out", ...times }: ShapeFilter): ShapeMotion => ({
+  ...times,
+  type: "fade",
+  to,
+});
+
+/** The filters that have something to work on */
+export const filtersOf = (shape: Shape): readonly ShapeFilter[] =>
+  (shape.type === "path" && isPainted(shape) && shapeGeometry(shape)?.bounds && shape.filter) || [];
+
 const known = new WeakMap<Scene["shapes"], Motions>();
 
 export function motionsOf(scene: Pick<Scene, "shapes">, only?: string): Motions {
@@ -90,7 +101,8 @@ const each = ({ shapes, groups }: Motions): ShapeMotion[] =>
 export function lengthOf(scene: Pick<Scene, "shapes">): { seconds: number; endless: boolean } {
   let seconds = 0;
   let endless = false;
-  for (const motion of each(motionsOf(scene))) {
+  const filters = Object.values(scene.shapes).flatMap(filtersOf).map(asFade);
+  for (const motion of [...each(motionsOf(scene)), ...filters]) {
     if ((motion.repeat ?? "once") === "once") {
       seconds = Math.max(seconds, (motion.delay ?? 0) + roundOf(motion));
     } else endless = true;
@@ -98,10 +110,10 @@ export function lengthOf(scene: Pick<Scene, "shapes">): { seconds: number; endle
   return { seconds, endless };
 }
 
-export function secondsOfOneRound(motions: Motions): number {
+export function secondsOfOneRound(motions: Motions, filters: readonly ShapeFilter[] = []): number {
   return Math.max(
     0,
-    ...each(motions).map(
+    ...[...each(motions), ...filters.map(asFade)].map(
       (motion) => (motion.delay ?? 0) + roundOf(motion) * (motion.repeat === "alternate" ? 2 : 1),
     ),
   );
@@ -260,10 +272,16 @@ export function boundsOfMotion(shape: Shape, ...outermostFirst: readonly Moving[
 }
 
 export function boundsAt(
-  placed: readonly { readonly shape: Shape; readonly matrix: Matrix }[],
+  placed: readonly {
+    readonly shape: Shape;
+    readonly matrix: Matrix;
+    /** The box of the shape after its filters */
+    readonly filtered?: Bounds | undefined;
+  }[],
 ): Bounds | undefined {
   const sides = around(
-    placed.flatMap(({ shape, matrix }) => {
+    placed.flatMap(({ shape, matrix, filtered }) => {
+      if (filtered) return filtered;
       const drawn = drawnBounds(shape);
       if (!drawn || isIdentity(matrix)) return boundsWithEffects(shape) ?? [];
       const [a, b, c, d] = matrix;

@@ -31,6 +31,7 @@ const DRAWING_SCHEMA = drawingSchema as unknown as Fields & {
     easing: { enum: string[] };
     to: { enum: string[] };
     id: { pattern: string; not: { enum: string[] } };
+    filter: Fields & { properties: { type: { enum: string[] } } };
     motion: {
       oneOf: (Fields & { properties: { type: { const: string }; to?: { $ref: string } } })[];
     };
@@ -75,6 +76,10 @@ function written(size: { width: number; height: number } | { infinite: true }): 
       transform: [1, 0, 0, 1, 5, 6],
       locked: true,
       motion: { type: "move", x: 40, y: -1, duration: 2, delay: 0, repeat: "alternate" },
+      filter: [
+        { type: "mosaic", duration: 1, amount: 3, delay: 0, to: "in-out", stay: 0 },
+        { type: "glitch", duration: 2, repeat: "loop", easing: "linear" },
+      ],
     },
     {
       id: "word",
@@ -368,6 +373,11 @@ const POOL: readonly unknown[] = [
   ["a", "a"],
   [1, 0, 0, 1, 0, 0],
   {},
+  [{ type: "glitch", duration: 1 }],
+  { type: "glitch", duration: 1 },
+  { type: "mosaic", duration: 1, to: "in" },
+  "glitch",
+  "mosaic",
   { type: "blink", duration: 1 },
   { type: "draw", duration: 1 },
   { type: "morph", d: "M0 0", duration: 1 },
@@ -470,6 +480,11 @@ describe("the fields of the schema are those of the reader", () => {
     expect(names($defs.style)).toEqual(sorted(KEYS.style));
     expect(names($defs.text)).toEqual(sorted(KEYS.text));
     expect(names($defs.image)).toEqual(sorted(KEYS.image));
+  });
+
+  it("of a filter", () => {
+    expect(names($defs.filter)).toEqual(sorted(KEYS.filter));
+    expect($defs.filter.properties.type.enum).toEqual(VALUES.filter);
   });
 
   it("of every kind of motion", () => {
