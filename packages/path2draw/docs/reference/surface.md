@@ -525,6 +525,7 @@ path2draw:ShapeChanges type: Readonly<Record<string, ShapeData | null>>
 path2draw:ShapeData interface
 path2draw:ShapeData.d property readonly: string
 path2draw:ShapeData.filter property readonly?: readonly ShapeFilter[]
+path2draw:ShapeData.groupFilters property readonly?: Readonly<Record<string, readonly ShapeFilter[]>>
 path2draw:ShapeData.groupMotions property readonly?: Readonly<Record<string, ShapeMotion>>
 path2draw:ShapeData.groups property readonly?: readonly string[]
 path2draw:ShapeData.hidden property readonly?: true
@@ -552,6 +553,7 @@ path2draw:ShapeMotion type: { readonly duration: number; readonly delay?: number
 path2draw:ShapeProps interface
 path2draw:ShapeProps.d property readonly?: string | ((path: CanvasPath) => void)
 path2draw:ShapeProps.filter property readonly?: readonly ShapeFilter[] | null
+path2draw:ShapeProps.groupFilters property readonly?: Readonly<Record<string, readonly ShapeFilter[]>>
 path2draw:ShapeProps.groupMotions property readonly?: Readonly<Record<string, ShapeMotion>>
 path2draw:ShapeProps.groups property readonly?: readonly string[]
 path2draw:ShapeProps.hidden property readonly?: boolean

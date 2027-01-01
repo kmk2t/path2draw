@@ -35,7 +35,7 @@ const schema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   title: "path2draw drawing",
   description:
-    "A drawing saved by path2draw: JSON.stringify(drawing). Two rules are not in this schema: the key of a shape is its id, and the keys of groupMotions are in the groups of the shape. The 200 characters of a color are counted here as code points, and by path2draw as UTF-16 code units.",
+    "A drawing saved by path2draw: JSON.stringify(drawing). Two rules are not in this schema: the key of a shape is its id, and the keys of groupMotions and groupFilters are in the groups of the shape. The 200 characters of a color are counted here as code points, and by path2draw as UTF-16 code units.",
   type: "object",
   required: ["schema", "shapes"],
   properties: {
@@ -119,21 +119,17 @@ const schema = {
           propertyNames: ref("id"),
           additionalProperties: { ...ref("motion"), not: ref("aMorph") },
         },
-        filter: {
-          description:
-            "What is done to the drawn shape while the drawing plays, in this order. Each type at most once",
-          type: "array",
-          items: ref("filter"),
-          minItems: 1,
-          allOf: ["glitch", "mosaic"].map((type) => ({
-            contains: { type: "object", required: ["type"], properties: { type: { const: type } } },
-            minContains: 0,
-            maxContains: 1,
-          })),
+        filter: ref("filters"),
+        groupFilters: {
+          description: "The filters of the groups, by the id of the group",
+          type: "object",
+          minProperties: 1,
+          propertyNames: ref("id"),
+          additionalProperties: ref("filters"),
         },
       },
       additionalProperties: false,
-      dependentRequired: { groupMotions: ["groups"] },
+      dependentRequired: { groupMotions: ["groups"], groupFilters: ["groups"] },
       not: {
         anyOf: [
           { required: ["text", "image"] },
@@ -207,6 +203,18 @@ const schema = {
       required: ["type"],
       properties: { type: { const: "morph" } },
     },
+    filters: {
+      description:
+        "What is done to the drawn picture while the drawing plays, in this order. Each type at most once",
+      type: "array",
+      items: ref("filter"),
+      minItems: 1,
+      allOf: ["glitch", "mosaic"].map((type) => ({
+        contains: { type: "object", required: ["type"], properties: { type: { const: type } } },
+        minContains: 0,
+        maxContains: 1,
+      })),
+    },
     filter: {
       description: "Every type has the same fields. duration, delay and stay are in seconds",
       type: "object",
@@ -264,6 +272,6 @@ const schema = {
  * @remarks
  * It describes `JSON.stringify(drawing)` with `schema: 2`. Give it to a validator that reads that
  * draft, and check two rules in your own code: the key of a shape in `shapes` is its `id`, and the
- * keys of `groupMotions` are in the `groups` of the shape.
+ * keys of `groupMotions` and `groupFilters` are in the `groups` of the shape.
  */
 export const drawingSchema: Readonly<Record<string, unknown>> = schema;

@@ -66,6 +66,7 @@ export interface PathShape extends ShapeBase {
   groupMotions?: Readonly<Record<string, ShapeMotion>>;
   /** Never empty */
   filter?: readonly ShapeFilter[];
+  groupFilters?: Readonly<Record<string, readonly ShapeFilter[]>>;
 }
 
 /** Freehand. A flat array of x, y values. Converted to `d` with `strokeToPathData` when drawn. */

@@ -1,5 +1,5 @@
 import { strokeAsPath } from "../core/data.ts";
-import type { Matrix, PathShape, Shape, Style } from "../core/types.ts";
+import type { Matrix, PathShape, Shape, ShapeFilter, Style } from "../core/types.ts";
 import type { PathStyle, ShapeData } from "../publicInterface.ts";
 
 const dataOf = new WeakMap<Shape, ShapeData>();
@@ -13,6 +13,12 @@ function frozenStyle(style: Style): PathStyle {
   }
   return Object.freeze(copy) as PathStyle;
 }
+
+const frozenFilters = (filters: readonly ShapeFilter[]): readonly ShapeFilter[] =>
+  Object.freeze(filters.map((one) => Object.freeze({ ...one })));
+
+const frozenOfGroups = <T>(all: Readonly<Record<string, T>>, frozen: (one: T) => T) =>
+  Object.freeze(Object.fromEntries(Object.entries(all).map(([id, one]) => [id, frozen(one)])));
 
 /** The frozen `ShapeData` of a shape of the scene: the same object for as long as the shape object is the same. */
 export function shapeDataOf(shape: Shape, straight = false): ShapeData {
@@ -34,19 +40,11 @@ export function shapeDataOf(shape: Shape, straight = false): ShapeData {
     ...(path.image && { image: Object.freeze({ ...path.image }) }),
     ...(path.groups && { groups: Object.freeze([...path.groups]) }),
     ...(path.motion && { motion: Object.freeze({ ...path.motion }) }),
-    ...(path.filter && {
-      filter: Object.freeze(path.filter.map((one) => Object.freeze({ ...one }))),
-    }),
+    ...(path.filter && { filter: frozenFilters(path.filter) }),
     ...(path.groupMotions && {
-      groupMotions: Object.freeze(
-        Object.fromEntries(
-          Object.entries(path.groupMotions).map(([id, motion]) => [
-            id,
-            Object.freeze({ ...motion }),
-          ]),
-        ),
-      ),
+      groupMotions: frozenOfGroups(path.groupMotions, (motion) => Object.freeze({ ...motion })),
     }),
+    ...(path.groupFilters && { groupFilters: frozenOfGroups(path.groupFilters, frozenFilters) }),
   });
   cache.set(shape, data);
   shapeOf.set(data, path);
@@ -72,6 +70,7 @@ export function shapeFromData(data: ShapeData): Shape {
     ...(data.motion && { motion: data.motion }),
     ...(data.groupMotions && { groupMotions: data.groupMotions }),
     ...(data.filter && { filter: data.filter }),
+    ...(data.groupFilters && { groupFilters: data.groupFilters }),
   };
   shapeOf.set(data, shape);
   return shape;

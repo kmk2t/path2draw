@@ -78,6 +78,7 @@ const SHAPE = {
   motion: MOTIONS.move,
   groupMotions: { g: MOTIONS.rotate },
   filter: [FILTER],
+  groupFilters: { g: [FILTER] },
 } as const satisfies ShapeData;
 
 type Listed<Public, Here> =
@@ -126,7 +127,13 @@ describe("what a drawing can contain", () => {
     expect(listTheValidatorLooksUp("src", { ...PLAIN, image: IMAGE }), TELL).toEqual(
       sorted(Object.keys(IMAGE)),
     );
-    const { groupMotions: _groupMotions, motion: _motion, filter: _filter, ...still } = PLAIN;
+    const {
+      groupMotions: _groupMotions,
+      motion: _motion,
+      filter: _filter,
+      groupFilters: _groupFilters,
+      ...still
+    } = PLAIN;
     for (const motion of Object.values(MOTIONS)) {
       const ofTheGroup = motion.type === "morph" ? [] : [{ groupMotions: { g: motion } }];
       for (const moving of [{ motion }, ...ofTheGroup]) {
@@ -137,9 +144,11 @@ describe("what a drawing can contain", () => {
     }
     for (const type of ["glitch", "mosaic"] satisfies ShapeFilter["type"][]) {
       const filter = [{ ...FILTER, type }];
-      expect(listTheValidatorLooksUp("amount", { ...still, filter }), TELL).toEqual(
-        sorted(Object.keys(FILTER)),
-      );
+      for (const filtered of [{ filter }, { groupFilters: { g: filter } }]) {
+        expect(listTheValidatorLooksUp("amount", { ...still, ...filtered }), TELL).toEqual(
+          sorted(Object.keys(FILTER)),
+        );
+      }
     }
   });
 

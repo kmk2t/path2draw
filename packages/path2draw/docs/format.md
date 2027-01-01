@@ -57,7 +57,7 @@ import { drawingSchema } from "path2draw/schema/drawing/v2";
 const MAX_LENGTH = 10_000_000; // your own limit
 const passesSchema = new Ajv2020().compile(drawingSchema);
 
-type Shape = { id: string; groups?: string[]; groupMotions?: object };
+type Shape = { id: string; groups?: string[]; groupMotions?: object; groupFilters?: object };
 
 export function isDrawing(text: string): boolean {
   if (text.length > MAX_LENGTH) return false;
@@ -73,7 +73,9 @@ export function isDrawing(text: string): boolean {
   return Object.entries(shapes).every(
     ([key, shape]) =>
       key === shape.id &&
-      Object.keys(shape.groupMotions ?? {}).every((id) => shape.groups?.includes(id)),
+      Object.keys({ ...shape.groupMotions, ...shape.groupFilters }).every((id) =>
+        shape.groups?.includes(id),
+      ),
   );
 }
 ```
@@ -85,7 +87,7 @@ The check changes nothing in the data, and its error messages are those of the v
 Two rules that `draw` checks cannot be said in JSON Schema, so add them yourself, as the example does:
 
 1. The key of a shape in `shapes` is the `id` of the shape.
-2. The keys of `groupMotions` are in the `groups` of the same shape.
+2. The keys of `groupMotions` and of `groupFilters` are in the `groups` of the same shape.
 
 It also counts the 200 characters of a color as code points, where path2draw counts UTF-16 code units, so it passes some strings of emoji that `draw` refuses. Neither the schema nor `draw` checks that `d` is valid SVG path data.
 

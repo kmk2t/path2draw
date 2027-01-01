@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   boundsOfMotion,
+  isMoving,
   lengthOf,
   type Moving,
   morphedAt,
@@ -149,6 +150,21 @@ describe("which shapes move, and for how long", () => {
     expect(of(IN_OUT)).toEqual({ seconds: 8, endless: false });
     expect(of({ type: "draw", to: "in-out", duration: 2 })).toEqual({ seconds: 5, endless: false });
     expect(of({ ...spin, repeat: "alternate" })).toEqual({ seconds: 0, endless: true });
+  });
+});
+
+describe("the filter of a group", () => {
+  const filter = [{ type: "mosaic", duration: 2 }] as const;
+  const a = box(undefined, { groups: ["g"], groupFilters: { g: filter } });
+  const motions = (...rest: Parameters<typeof motionsOf>) => motionsOf(...rest).filters;
+
+  it("counts as a motion, and is played alone with the id of the group", () => {
+    const scene = { shapes: { a } };
+    expect(lengthOf(scene)).toEqual({ seconds: 2, endless: false });
+    expect([...motions(scene, "g").groups.keys()]).toEqual(["g"]);
+    expect(motions(scene, "a").groups.size).toBe(0);
+    expect(secondsOfOneRound(motionsOf(scene, "g"))).toBe(2);
+    expect(isMoving(motionsOf(scene, "a"))).toBe(false);
   });
 });
 

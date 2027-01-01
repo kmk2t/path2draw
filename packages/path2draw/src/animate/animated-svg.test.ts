@@ -452,7 +452,13 @@ describe("toAnimatedSVG of values that no check has stopped", () => {
 
   it("adds no markup from the id of a group", () => {
     const motion = { type: "move", x: 9, y: 9, duration: 1 };
-    const svgWith = (id: string) => svgOf(motion, { groups: [id], groupMotions: { [id]: motion } });
+    const filter = [{ type: "mosaic", duration: 2 }] as const;
+    const svgWith = (id: string) =>
+      svgOf(motion, {
+        groups: [id],
+        groupMotions: { [id]: motion },
+        groupFilters: { [id]: filter },
+      });
     for (const attack of ATTACKS) {
       const id = attack.replaceAll("/", "|");
       expect(outlineOf(svgWith(id)), id).toBe(outlineOf(svgWith("g")));
@@ -485,6 +491,13 @@ describe("toAnimatedSVG with filters", () => {
     expect(on).toMatchObject({ dur: "3s", values: "none;url(#p2d-mosaic-a)" });
     expect(stays).toEqual({ attributeName: "filter", to: "url(#p2d-mosaic-a)", begin: "3s" });
     expect(more).toEqual([]);
+  });
+
+  it("has room for the whole of a finer square in which the shape ends", () => {
+    // Squares of 17, then of 9: those end at 18, 27 …
+    const box = { d: "M0 0H17V11H0Z", filter: [{ ...mosaic, amount: 16 }] };
+    const svg = toAnimatedSVG(drawingWith(undefined, box));
+    expect(svg).toMatch(/<filter id="p2d-mosaic-a"[^>]* x="95" y="45" width="44" height="44"/);
   });
 
   it("takes the mosaic off until everything starts again with loop", () => {
@@ -538,6 +551,35 @@ describe("toAnimatedSVG with filters", () => {
       { width: undefined, height: undefined, infinite: true },
     );
     expect(toAnimatedSVG(drawing)).toContain('viewBox="34 34 172 52"');
+  });
+
+  it("puts the filter of a group around its shapes, which move inside it", () => {
+    const drawing = drawingWith({ type: "blink", duration: 1 });
+    drawing.update([{ ...BOX, id: "b" }]);
+    const group = drawing.group(["a", "b"]) as string;
+    const motion = { type: "rotate", turns: 1, duration: 1 } as const;
+    drawing.update([{ id: group, motion, filter: [mosaic] }]);
+    const svg = toAnimatedSVG(drawing);
+    const id = `p2d-mosaic-group-${group}`;
+    expect(svg.split(`<filter id="${id}"`)).toHaveLength(2);
+    expect(putsOn(svg)).toEqual([{ ...always, values: `url(#${id})`, dur: "3s" }]);
+    const inside = svg.slice(svg.indexOf('attributeName="filter"'));
+    expect(inside.match(/type="rotate"/g)).toHaveLength(2);
+    expect(svg.match(/type="rotate"/g)).toHaveLength(2);
+  });
+
+  it("writes the filter of a group in two parts once", () => {
+    const drawing = drawingWith();
+    drawing.update([
+      { ...BOX, id: "between" },
+      { ...BOX, id: "b" },
+    ]);
+    const group = drawing.group(["a", "b"]) as string;
+    drawing.update([{ id: group, filter: [mosaic] }]);
+    drawing.update([{ id: "between", z: { above: "a" } }]);
+    const svg = toAnimatedSVG(drawing);
+    expect(svg.match(/<filter /g)).toHaveLength(1);
+    expect(putsOn(svg)).toHaveLength(2);
   });
 
   it("leaves toSVG as it is without filters", () => {
