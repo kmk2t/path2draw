@@ -84,15 +84,22 @@ export interface SVGMotions {
   ):
     | { readonly markup: readonly Element[]; readonly fill: string; readonly line: string }
     | undefined;
-  /** What animates the `d` of the shape */
-  morphOf(shape: Shape): Animations | undefined;
+  /**
+   * What animates the `d` of the shape, and its `d` built as those of the animations: WebKit draws a
+   * broken path when the `d` under a frozen animation has another number of curves.
+   */
+  morphOf(shape: Shape): { readonly d: string; readonly animations: Animations } | undefined;
 }
 
 /** The path as it is, which its animations change, and hidden beside it the path at rest. */
-function morphing(path: Element, animations: Animations): Element[] {
+function morphing(
+  path: Element,
+  { d, animations }: NonNullable<ReturnType<SVGMotions["morphOf"]>>,
+): Element[] {
   const atRest = path.cloneNode(true) as Element;
   const withClass = (one: Element, name: string) =>
     one.setAttribute("class", [one.getAttribute("class"), name].filter(Boolean).join(" "));
+  path.setAttribute("d", d);
   withClass(path, MORPHING);
   for (const animation of animations) path.appendChild(animation);
   withClass(atRest, AT_REST_CLASS);

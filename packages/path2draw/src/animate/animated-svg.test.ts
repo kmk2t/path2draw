@@ -198,6 +198,16 @@ describe("toAnimatedSVG", () => {
       expect(back.values).toBe([...forms, forms[0]].join(";"));
     });
 
+    it("comes from the other form with to, which it has during its delay", () => {
+      const away = animationIn(toAnimatedSVG(drawingWith(morph))).values?.split(";");
+      const late = toAnimatedSVG(drawingWith({ ...morph, to: "in", delay: 1 }));
+      expect(animationIn(late).values).toBe([...(away ?? [])].reverse().join(";"));
+      expect(late).toContain(`<set attributeName="d" to="${away?.[1]}"/><animate `);
+      expect(toAnimatedSVG(drawingWith({ ...morph, to: "in" }))).not.toContain("<set");
+      const back = animationIn(toAnimatedSVG(drawingWith({ ...morph, to: "in-out", stay: 1 })));
+      expect(back).toMatchObject({ dur: "5s", keyTimes: "0;0.4;0.6;1" });
+    });
+
     it("has the shape at rest hidden beside it, which takes its place for less motion", () => {
       const drawing = drawingWith(morph);
       const svg = toAnimatedSVG(drawing);
@@ -205,6 +215,9 @@ describe("toAnimatedSVG", () => {
       expect(moving).toMatch(/^<path [^>]*class="p2d-morphing"[^>]*><animate [^>]*\/><\/path>$/);
       const shown = atRest.replace(/ class="p2d-at-rest"| display="none"/g, "");
       expect(atRest.length).toBeGreaterThan(shown.length);
+      // WebKit draws a broken path over a `d` of another build
+      const { values } = animationIn(svg);
+      expect(/ d="([^"]*)"/.exec(moving)?.[1]).toBe(values?.split(";")[0]);
       expect(drawing.toSVG()).toContain(shown);
       expect(svg).toContain(
         ".p2d-morphing{display:none!important}.p2d-at-rest{display:inline!important}",

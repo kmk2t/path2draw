@@ -208,9 +208,17 @@ const schema = {
           {},
           { to: ref("to"), stay: ref("zeroOrMore"), order: { enum: ["sequence", "together"] } },
         ),
-        motionKind("morph", {
-          d: { description: "The form it turns into, as SVG path data", type: "string" },
-        }),
+        motionKind(
+          "morph",
+          { d: { description: "The other form, as SVG path data", type: "string" } },
+          {
+            to: {
+              description: "out (the default): from the shape to d, in: from d to the shape",
+              ...ref("to"),
+            },
+            stay: ref("zeroOrMore"),
+          },
+        ),
       ],
     },
   },

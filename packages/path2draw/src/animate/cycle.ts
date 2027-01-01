@@ -1,6 +1,6 @@
 import type { ShapeMotion } from "../core/types.ts";
 import { type Curve, curveOf, ease, LINEAR, mirrored, pieceOf, timeOf } from "./easing.ts";
-import { roundOf } from "./motion.ts";
+import { roundOf, toOf } from "./motion.ts";
 
 export interface Stop {
   /** The part (0 to 1) of the round, or of the cycle */
@@ -40,7 +40,7 @@ function eased(stops: readonly Stop[], curve: Curve): Stop[] {
 export function oneRound(stops: readonly Stop[], motion: ShapeMotion): Stop[] {
   const curve = curveOf(motion);
   if (motion.type === "blink") return stops.map((stop) => ({ ...stop, curve }));
-  const to = "to" in motion ? motion.to : undefined;
+  const to = toOf(motion);
   if (to === "out") return eased(backwards(stops), curve);
   const appears = eased(stops, curve);
   if (to !== "in-out") return appears;

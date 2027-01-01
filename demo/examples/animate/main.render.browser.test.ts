@@ -158,6 +158,17 @@ const scenes: Record<string, Moving> = {
     transform: [1, 0, 0, 1, 0, 0],
     motion: { type: "morph", d: "M100 60A40 40 0 0 1 20 60A40 40 0 0 1 100 60Z", ...times },
   },
+  "a heart that comes from a star": {
+    d: "M50 90C10 60 0 40 8 22C18 2 42 6 50 26C58 6 82 2 92 22C100 40 90 60 50 90Z",
+    style: { fillStyle: "#f08c00" },
+    transform: [1, 0, 0, 1, 10, 15],
+    motion: {
+      type: "morph",
+      to: "in",
+      d: "M50 2L61 35L96 35L68 56L78 90L50 69L22 90L32 56L4 35L39 35Z",
+      ...times,
+    },
+  },
   "a picture that turns": {
     d: "M0 0H60V40H0Z",
     image: { src, width: 60, height: 40, sepia: 0.5 },
@@ -497,6 +508,7 @@ describe("the SVG in a page", () => {
     "a scale": { type: "scale", scale: 1.6, ...still },
     "a fade in": { type: "fade", to: "in", ...still },
     "a drawing": { type: "draw", ...still },
+    "a morph from another form": { type: "morph", d: "M0 0L60 15L0 30Z", to: "in", ...still },
     "a morph": { type: "morph", d: "M0 0L60 15L0 30Z", ...still },
   };
 

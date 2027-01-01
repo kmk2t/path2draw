@@ -125,11 +125,15 @@ export function progressAt(motion: ShapeMotion, seconds: number): number {
   return Math.min(1, rounds);
 }
 
+/** Without a `to`, a shape appears, and a morph goes away from the form of the shape. */
+export const toOf = (motion: ShapeMotion): "in" | "out" | "in-out" =>
+  ("to" in motion && motion.to) || (motion.type === "morph" ? "out" : "in");
+
 /** How much (0 to 1) there is of a shape that appears or disappears. */
 export function presenceAt(motion: ShapeMotion, seconds: number): number {
   const progress = progressAt(motion, seconds);
   const curve = curveOf(motion);
-  const to = "to" in motion ? motion.to : undefined;
+  const to = toOf(motion);
   if (to === "out") return 1 - ease(curve, progress);
   if (to !== "in-out") return ease(curve, progress);
   const way = motion.duration / roundOf(motion);
@@ -137,9 +141,9 @@ export function presenceAt(motion: ShapeMotion, seconds: number): number {
   return 1 - ease(curve, Math.max(0, progress - 1 + way) / way);
 }
 
-/** How far (0 to 1) a morph has come. */
+/** How far (0 to 1) a morph is from the form of its shape. */
 export const morphedAt = (motion: ShapeMotion, seconds: number): number =>
-  ease(curveOf(motion), progressAt(motion, seconds));
+  1 - presenceAt(motion, seconds);
 
 const aroundPoint = ([x, y]: Moving["middle"], [a, b, c, d]: Matrix): Matrix => [
   a,

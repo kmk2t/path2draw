@@ -347,15 +347,13 @@ function patchesThatLeave(chains: Chain[], shape: Shape, shapes: readonly Shape[
   }
   if (!first) return [{ op: "delete", id: shape.id }];
   return [
-    {
-      op: "update",
-      id: shape.id,
-      props: {
-        ...first,
-        ...(pressures && { pressures: null }),
-        ...(aMorph && others.length && { motion: null }),
-      },
-    },
+    aMorph && others.length
+      ? { op: "put", shape: { ...kept, ...first } as Shape }
+      : {
+          op: "update",
+          id: shape.id,
+          props: { ...first, ...(pressures && { pressures: null }) },
+        },
     ...others.map((geometry) => put(geometry)),
   ];
 }

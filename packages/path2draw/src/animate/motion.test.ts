@@ -3,6 +3,7 @@ import {
   boundsOfMotion,
   lengthOf,
   type Moving,
+  morphedAt,
   motionsOf,
   movingAround,
   movingOf,
@@ -148,6 +149,29 @@ describe("which shapes move, and for how long", () => {
     expect(of(IN_OUT)).toEqual({ seconds: 8, endless: false });
     expect(of({ type: "draw", to: "in-out", duration: 2 })).toEqual({ seconds: 5, endless: false });
     expect(of({ ...spin, repeat: "alternate" })).toEqual({ seconds: 0, endless: true });
+  });
+});
+
+describe("how far a morph is from the form of its shape", () => {
+  const at = (motion: object, ...times: number[]) =>
+    times.map((seconds) =>
+      morphedAt(
+        { type: "morph", d: "M0 0L9 9", duration: 2, easing: "linear", ...motion } as ShapeMotion,
+        seconds,
+      ),
+    );
+
+  it("goes away from it, comes from the other form, or comes, stays and goes back", () => {
+    expect(at({}, 0, 0.5, 2, 9)).toEqual([0, 0.25, 1, 1]);
+    expect(at({ to: "in", delay: 1 }, 0, 1, 1.5, 3, 9)).toEqual([1, 1, 0.75, 0, 0]);
+    expect(at({ to: "in-out", stay: 3 }, 0, 1, 2, 5, 6, 7)).toEqual([
+      1,
+      0.5,
+      0,
+      0,
+      expect.closeTo(0.5),
+      1,
+    ]);
   });
 });
 

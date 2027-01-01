@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { fakeStore, type Shape } from "../../testing/fake-store.ts";
+import { type FakeStore, fakeStore, type Shape } from "../../testing/fake-store.ts";
 import { sample, toolOn } from "../../testing/tool.ts";
+// colocation-ignore: the patches have to be ones that a store takes
+import { createSceneStore } from "../core/memory-store.ts";
 import { partEraserTool } from "./part-eraser.ts";
 
 const LINE = { strokeStyle: "#1f2328", lineWidth: 2 };
@@ -179,9 +181,10 @@ it("the pieces of a line that turns into another do not all turn into it", () =>
   const motion = { type: "morph", d: "M0 0L9 9", duration: 1 } as const;
   const piecesAfter = (x: number) => {
     const line = { type: "path", id: "a", z: "a", d: "M10 10L90 10", style: LINE, motion } as const;
-    const store = fakeStore([line as Shape]);
+    // Not the fake one, which takes patches that a store refuses
+    const store = createSceneStore({ schema: 2, width: 100, height: 100, shapes: { a: line } });
     const hit = { test: () => true, pick: () => undefined };
-    toolOn(partEraserTool({ radius: 4 }), store, { hit })
+    toolOn(partEraserTool({ radius: 4 }), store as unknown as FakeStore, { hit })
       .press(sample(x, 10))
       ?.end?.(sample(x, 10));
     return Object.values(store.getScene().shapes);

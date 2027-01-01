@@ -382,7 +382,10 @@ export interface ShapeData {
  *   `delay`. With `to: "out"` all of this goes backwards: the shape is whole during its `delay`,
  *   and what was drawn last is taken away first. `to: "in-out"` draws it, leaves it for `stay`
  *   seconds, and takes it away.
- * - `"morph"`: from the form of the shape to the form `d`. The lines of the two that are closest in
+ * - `"morph"`: from the form of the shape to the form `d`. With `to: "in"` the other way: the shape
+ *   has the form `d` during its `delay`, and ends as it is, so that it is the end that a PNG,
+ *   `toSVG` and a person who asked for less motion see. `to: "in-out"` comes from `d`, stays as it is
+ *   for `stay` seconds, and goes back to `d`. The lines of the two that are closest in
  *   place and size go together; a line or a hole that the other form does not have shrinks to a
  *   point, or grows from one. Only the form changes, not the colors or the line width. Not for a
  *   text, an image or a group, but for the shapes in a group: a `ValidationError` there.
@@ -487,10 +490,17 @@ export type ShapeMotion = {
       /** Turns the shape into another form. Not for a text, an image or a group */
       readonly type: "morph";
       /**
-       * The form it turns into, as SVG path data in the units of the shape: before its `transform`,
+       * The form it turns into, or comes from with `to: "in"`, as SVG path data in the units of the shape: before its `transform`,
        * as its own {@link ShapeData.d}
        */
       readonly d: string;
+      /**
+       * `"out"` (the default) from the form of the shape to `d`, `"in"` from `d` to the form of the
+       * shape, `"in-out"` from `d` to the form of the shape and back
+       */
+      readonly to?: "in" | "out" | "in-out";
+      /** With `to: "in-out"`, how long the shape stays as it is between the two, in seconds, 0 or more. Default 1 */
+      readonly stay?: number;
     }
 );
 /**

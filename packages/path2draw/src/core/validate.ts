@@ -130,7 +130,7 @@ const MOTION_AMOUNTS: Readonly<Record<string, readonly string[]>> = {
   fade: ["to", "stay"],
   blink: [],
   draw: ["to", "stay", "order"],
-  morph: ["d"],
+  morph: ["d", "to", "stay"],
 };
 
 const LEGACY_STROKE_KEYS = ["points", "pressures"];
