@@ -95,6 +95,11 @@ pub fn trace(xy: &[f64], how: &Smoothing) -> Vec<f64> {
     path.list
 }
 
+/// How far the saved line may be from the drawn one, for its width and the size of a pixel
+pub fn tolerance(line_width: f64, pixel: f64) -> f64 {
+    (line_width / 4.0).min(pixel).max(0.5 * pixel)
+}
+
 /// The path data that the pen saves when it leaves the paper
 pub fn fitted(xy: &[f64], tolerance: f64) -> String {
     let traced = trace(xy, &Smoothing::default());

@@ -1,0 +1,440 @@
+//! A drawing with its history. A change makes a whole new state beside the one there is, and then
+//! takes its place at once: when a change stops halfway, nothing of it is there.
+
+use super::SCHEMA;
+use super::check::{Issue, check_scene};
+use super::patch::{Edit, Names};
+use super::table::{Shape, Table, Written};
+use super::value::{Object, Text, Value, key};
+use crate::geometry::{num, pen};
+use alloc::sync::Arc;
+use alloc::vec;
+use alloc::vec::Vec;
+
+type Version = Arc<Table>;
+
+#[derive(Clone)]
+struct Step {
+    number: u32,
+    before: Version,
+}
+
+#[derive(Clone)]
+struct State {
+    now: Version,
+    undone: Arc<Vec<Version>>,
+    redone: Arc<Vec<Version>>,
+    step: Option<Step>,
+}
+
+impl State {
+    fn record(&mut self, before: Version, limit: usize) {
+        let undone = Arc::make_mut(&mut self.undone);
+        undone.push(before);
+        if undone.len() > limit {
+            undone.remove(0);
+        }
+        self.redone = Arc::default();
+    }
+
+    fn versions(&self) -> impl Iterator<Item = &Version> {
+        let before = self.step.iter().map(|step| &step.before);
+        [&self.now]
+            .into_iter()
+            .chain(before)
+            .chain(self.undone.iter())
+            .chain(self.redone.iter())
+    }
+}
+
+/// A shape from outside, to write into every version
+pub enum Given {
+    /// One that the store made, by its serial
+    Known(u64),
+    New(Object),
+}
+
+/// Whether the drawing changed, or what is wrong with the change
+pub type Outcome = Result<bool, Vec<Issue>>;
+
+pub struct Store {
+    names: Names,
+    state: State,
+    limit: usize,
+    steps: u32,
+}
+
+impl Store {
+    /// From a drawing as it is saved, which has to be valid
+    pub fn new(data: &Value, limit: usize) -> Result<Self, Vec<Issue>> {
+        check_scene(data)?;
+        Ok(Self::from_checked(data, limit, |shape| shape))
+    }
+
+    /// As `new`, for a file that an earlier or a later version may have written. A line that the pen
+    /// of an earlier version left as points becomes a path, as the pen writes it now.
+    pub fn open(data: &Value, limit: usize) -> Result<Self, Vec<Issue>> {
+        let fault = |path: &[u8], code, message| {
+            Err(vec![Issue {
+                path: path.to_vec(),
+                code,
+                message,
+            }])
+        };
+        let Some(scene) = data.object() else {
+            let message = b"the data must be an object, as returned by toJSON()";
+            return fault(b"", "invalid_type", message.to_vec());
+        };
+        if let Value::Number(schema) = scene.get(&key::SCHEMA)
+            && num::floor(*schema) == *schema
+            && schema.is_finite()
+            && *schema > SCHEMA as f64
+        {
+            let mut message = b"schema ".to_vec();
+            num::write(&mut message, *schema, 0);
+            message.extend_from_slice(b" is newer than this version of path2draw reads (up to ");
+            num::write(&mut message, SCHEMA as f64, 0);
+            message.push(b')');
+            return fault(b"schema", "unsupported_schema", message);
+        }
+        check_scene(data)?;
+        Ok(Self::from_checked(data, limit, |shape| {
+            if shape.get(&key::TYPE).is("stroke") {
+                stroke_as_path(&shape)
+            } else {
+                shape
+            }
+        }))
+    }
+
+    fn from_checked(data: &Value, limit: usize, read: impl Fn(Object) -> Object) -> Self {
+        let empty = Object::default();
+        let scene = data.object().unwrap_or(&empty);
+        let [width, height] = [key::WIDTH, key::HEIGHT].map(|side| scene.get(&side).number());
+        let size = width.zip(height).map(|(width, height)| [width, height]);
+        let mut names = Names::default();
+        let mut table = Table::new(size, scene.get(&key::BACKGROUND).clone());
+        let shapes = scene.get(&key::SHAPES).object().unwrap_or(&empty);
+        for (_, shape) in shapes.properties() {
+            let shape = shape.object().and_then(|shape| {
+                let number = names.ids.find_or_add(shape.get(&key::ID).text()?);
+                Some((number, names.shape(read(shape.clone()), None)))
+            });
+            if let Some((number, shape)) = shape {
+                table.set(number, Some(shape));
+            }
+        }
+        Store {
+            names,
+            state: State {
+                now: Arc::new(table),
+                undone: Arc::default(),
+                redone: Arc::default(),
+                step: None,
+            },
+            limit,
+            steps: 0,
+        }
+    }
+
+    /// The drawing as it is now, with what an open step has written
+    pub fn now(&self) -> &Version {
+        &self.state.now
+    }
+
+    /// The drawing before the open step, or as it is now without one
+    pub fn settled(&self) -> &Version {
+        let step = self.state.step.as_ref();
+        step.map_or(&self.state.now, |step| &step.before)
+    }
+
+    pub fn find(&self, id: &[u8]) -> Option<&Arc<Shape>> {
+        self.state.now.find(&self.names.ids, id)
+    }
+
+    fn sweep(&mut self) {
+        if self.names.ids.wants_sweep() {
+            let state = &self.state;
+            self.names
+                .ids
+                .sweep(|number| state.versions().any(|version| version.at(number).is_some()));
+        }
+    }
+
+    fn commit(&mut self, next: State) {
+        // What was there is dropped only after the new state is in its place
+        drop(core::mem::replace(&mut self.state, next));
+    }
+
+    /// Writes all patches, or none when one is not valid. Under an open step they are a part of it;
+    /// without one they are one step to undo.
+    pub fn apply(&mut self, patches: &[Value]) -> Outcome {
+        self.sweep();
+        let mut edit = Edit::new(&mut self.names, &self.state.now);
+        for patch in patches {
+            edit.apply(patch, None)?;
+        }
+        let Some(table) = edit.done() else {
+            return Ok(false);
+        };
+        let mut next = self.state.clone();
+        let before = core::mem::replace(&mut next.now, Arc::new(table));
+        if next.step.is_none() {
+            next.record(before, self.limit);
+        }
+        self.commit(next);
+        Ok(true)
+    }
+
+    /// As `apply`, but always as one step to undo: under an open step the patches are written below
+    /// it too, so that they stay when the step is cancelled or undone.
+    pub fn apply_as_own_step(&mut self, patches: &[Value]) -> Outcome {
+        let Some(step) = self.state.step.clone() else {
+            return self.apply(patches);
+        };
+        self.sweep();
+        let mut edit = Edit::new(&mut self.names, &self.state.now);
+        let mut put = Vec::with_capacity(patches.len());
+        for patch in patches {
+            put.push(edit.apply(patch, None)?);
+        }
+        let Some(table) = edit.done() else {
+            return Ok(false);
+        };
+        let mut below = Edit::new(&mut self.names, &step.before);
+        for (patch, shape) in patches.iter().zip(&put) {
+            // A patch that only what the step wrote made valid is not written below it
+            let _ = below.apply(patch, shape.as_ref());
+        }
+        let mut next = self.state.clone();
+        next.now = Arc::new(table);
+        if let Some(below) = below.done() {
+            next.record(step.before, self.limit);
+            next.step = Some(Step {
+                number: step.number,
+                before: Arc::new(below),
+            });
+        }
+        self.commit(next);
+        Ok(true)
+    }
+
+    /// Adds points to a line that is being drawn. `false` when there is no such line any more
+    pub fn append_points(
+        &mut self,
+        id: &[u8],
+        points: &[f64],
+        pressures: Option<&[f64]>,
+    ) -> Outcome {
+        let Some(stroke) = self.find(id).filter(|shape| shape.is_stroke()) else {
+            return Ok(false);
+        };
+        let now = [key::POINTS, key::PRESSURES].map(|key| stroke.value.get(&key).numbers());
+        check_points(now[1].is_some(), points, pressures)?;
+        let longer = |now: Option<&[f64]>, more: &[f64]| {
+            Value::Numbers([now.unwrap_or_default(), more].concat().into())
+        };
+        let mut props = vec![(key::POINTS, longer(now[0], points))];
+        if let Some(pressures) = pressures {
+            props.push((key::PRESSURES, longer(now[1], pressures)));
+        }
+        let patch = Object::new(vec![
+            (key::OP, Value::Text(Text::from("update"))),
+            (key::ID, Value::Text(Text::new(id))),
+            (key::PROPS, Value::Object(Object::new(props))),
+        ]);
+        self.apply(&[Value::Object(patch)])
+    }
+
+    /// Opens a step: all that is written until `commit_step` is undone at once. `None` when one is
+    /// open already.
+    pub fn begin_step(&mut self) -> Option<u32> {
+        if self.state.step.is_some() {
+            return None;
+        }
+        self.steps += 1;
+        self.state.step = Some(Step {
+            number: self.steps,
+            before: self.state.now.clone(),
+        });
+        Some(self.steps)
+    }
+
+    fn close_step(&mut self, number: u32, end: impl Fn(&mut State, Version, usize)) -> bool {
+        let Some(step) = self.state.step.clone().filter(|step| step.number == number) else {
+            return false;
+        };
+        let mut next = self.state.clone();
+        next.step = None;
+        let is_changed = !Arc::ptr_eq(&step.before, &next.now);
+        if is_changed {
+            end(&mut next, step.before, self.limit);
+        }
+        self.commit(next);
+        is_changed
+    }
+
+    /// Whether the step changed something. A step that is closed already changes nothing
+    pub fn commit_step(&mut self, number: u32) -> bool {
+        self.close_step(number, State::record)
+    }
+
+    /// Takes back what the step wrote, and leaves nothing of it in the history
+    pub fn cancel_step(&mut self, number: u32) -> bool {
+        self.close_step(number, |state, before, _| state.now = before)
+    }
+
+    /// Writes shapes (`None` removes one) into every version, as if they had always been there. The
+    /// shapes have to be valid. Whether the drawing as it is now changed.
+    pub fn write_outside_history(&mut self, changes: Vec<(Text, Option<Given>)>) -> bool {
+        self.sweep();
+        let mut next = self.state.clone();
+        for (id, given) in changes {
+            let shape = match given {
+                None => None,
+                Some(Given::New(value)) => {
+                    let old = self.names.ids.find(id.bytes()).and_then(|n| next.now.at(n));
+                    let old = old.cloned();
+                    Some(self.names.shape(value, old.as_deref()))
+                }
+                Some(Given::Known(serial)) => {
+                    let number = self.names.ids.find(id.bytes());
+                    let mut versions = next.versions();
+                    let shape = versions.find_map(|version| {
+                        version.at(number?).filter(|shape| shape.serial == serial)
+                    });
+                    let Some(shape) = shape else { continue };
+                    Some(shape.clone())
+                }
+            };
+            if shape.is_none() && self.names.ids.find(id.bytes()).is_none() {
+                continue;
+            }
+            let number = self.names.ids.find_or_add(&id);
+            write_in_all(&mut next, number, shape.as_ref());
+        }
+        let is_changed = !Arc::ptr_eq(&next.now, &self.state.now);
+        self.commit(next);
+        is_changed
+    }
+
+    pub fn can_undo(&self) -> bool {
+        self.state.step.is_none() && !self.state.undone.is_empty()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.state.step.is_none() && !self.state.redone.is_empty()
+    }
+
+    pub fn undo(&mut self) -> bool {
+        self.travel(|state| (&mut state.undone, &mut state.redone))
+    }
+
+    pub fn redo(&mut self) -> bool {
+        self.travel(|state| (&mut state.redone, &mut state.undone))
+    }
+
+    fn travel(
+        &mut self,
+        ways: impl Fn(&mut State) -> (&mut Arc<Vec<Version>>, &mut Arc<Vec<Version>>),
+    ) -> bool {
+        if self.state.step.is_some() {
+            return false;
+        }
+        let mut next = self.state.clone();
+        let now = next.now.clone();
+        let (from, to) = ways(&mut next);
+        let Some(version) = Arc::make_mut(from).pop() else {
+            return false;
+        };
+        Arc::make_mut(to).push(now);
+        next.now = version;
+        self.commit(next);
+        true
+    }
+}
+
+fn write_in_all(state: &mut State, number: u32, shape: Option<&Arc<Shape>>) {
+    let mut written = Written::new();
+    let mut write = |version: &mut Version| {
+        let is_same = version.at(number).map(Arc::as_ptr) == shape.map(Arc::as_ptr);
+        if !is_same {
+            Arc::make_mut(version).set_in_all(number, shape.cloned(), &mut written);
+        }
+    };
+    // A step that has changed nothing yet still has not
+    let is_step_empty = state
+        .step
+        .as_ref()
+        .is_some_and(|step| Arc::ptr_eq(&step.before, &state.now));
+    for list in [&mut state.undone, &mut state.redone] {
+        Arc::make_mut(list).iter_mut().for_each(&mut write);
+    }
+    write(&mut state.now);
+    if let Some(step) = &mut state.step {
+        if is_step_empty {
+            step.before = state.now.clone();
+        } else {
+            write(&mut step.before);
+        }
+    }
+}
+
+fn check_points(
+    has_pressures: bool,
+    points: &[f64],
+    pressures: Option<&[f64]>,
+) -> Result<(), Vec<Issue>> {
+    let mut issues = Vec::new();
+    let mut fault = |path: &[u8], message: &[u8]| {
+        issues.push(Issue {
+            path: path.to_vec(),
+            code: "invalid_value",
+            message: message.to_vec(),
+        });
+    };
+    let are_finite = |list: &[f64]| list.iter().all(|n| n.is_finite());
+    if points.is_empty() || !points.len().is_multiple_of(2) || !are_finite(points) {
+        fault(b"points", b"must be a non-empty list of finite x, y pairs");
+    }
+    match pressures {
+        None if has_pressures => fault(
+            b"pressures",
+            b"the stroke has pressures, so they must be given",
+        ),
+        Some(_) if !has_pressures => fault(
+            b"pressures",
+            b"the stroke has no pressures, so they must not be given",
+        ),
+        Some(list) if list.len() * 2 != points.len() || !are_finite(list) => {
+            fault(b"pressures", b"must be finite numbers, one for each point")
+        }
+        _ => {}
+    }
+    if issues.is_empty() {
+        Ok(())
+    } else {
+        Err(issues)
+    }
+}
+
+/// A line that the pen of an earlier version left as points, as the pen writes it now: the same
+/// width, and no pressures
+fn stroke_as_path(stroke: &Object) -> Object {
+    let points = stroke.get(&key::POINTS).numbers().unwrap_or_default();
+    let width = stroke.get(&key::STYLE).object();
+    let width = width.and_then(|style| style.get(&key::LINE_WIDTH).number());
+    let tolerance = pen::tolerance(width.unwrap_or(1.0), 1.0);
+    let d = if points.len() == 2 {
+        pen::fitted(&[points, points].concat(), tolerance)
+    } else {
+        pen::fitted(points, tolerance)
+    };
+    let mut path = stroke.clone();
+    for key in [key::TYPE, key::POINTS, key::PRESSURES] {
+        path.remove(&key);
+    }
+    path.set(key::TYPE, Value::Text(Text::from("path")));
+    path.set(key::D, Value::Text(Text::from(d.as_str())));
+    path
+}

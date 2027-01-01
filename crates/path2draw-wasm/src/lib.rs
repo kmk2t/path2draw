@@ -10,8 +10,11 @@
 extern crate alloc;
 
 mod buffers;
+mod codec;
+mod drawing;
+mod once;
 
-use buffers::{answer_with, input};
+use buffers::{with_answer, with_input};
 use path2draw::geometry::path;
 
 #[global_allocator]
@@ -25,9 +28,13 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 /// Reads path data of `bytes` bytes. Answers with 6 numbers: the code of the fault (0 without one),
 /// the index of its byte, and the box as x, y, width and height (NaN without one).
 #[unsafe(no_mangle)]
-pub extern "C" fn read_path(bytes: usize) {
-    let (read, fault) = path::parse(input(bytes));
+extern "C" fn read_path(bytes: usize) {
+    let (read, fault) = with_input(bytes, path::parse);
     let [x, y, width, height] = path::bounds(&read.list).unwrap_or([f64::NAN; 4]);
     let (code, index) = fault.map_or((0, 0), |fault| (fault.code, fault.index));
-    answer_with(&[code as f64, index as f64, x, y, width, height]);
+    with_answer(|out| {
+        for n in [code as f64, index as f64, x, y, width, height] {
+            codec::write_number(out, n);
+        }
+    });
 }
