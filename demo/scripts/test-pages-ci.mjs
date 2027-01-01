@@ -5,9 +5,6 @@ const secondsPerTest = new Map([
   ["webkit", "0.24"],
   ["firefox", "0.21"],
 ]);
-// The files that a pull request changed can all be of the app, whose tests take longer than most:
-// the 17 files of one took 0.10 s for each test on a cloud machine of 4 CPUs, before and after it
-if (process.env.PATH2DRAW_BROWSER_TEST_FILES) secondsPerTest.set("chromium", "0.15");
 const browsers = process.env.PATH2DRAW_BROWSERS?.split(",") ?? [...secondsPerTest.keys()];
 
 for (const browser of browsers) {
