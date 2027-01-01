@@ -229,13 +229,19 @@ describe("Play", () => {
 });
 
 describe("Motion", () => {
-  it("is a closed part under Effects, for one selected shape", () => {
-    const { drawing, rect, line, motion, part } = setup();
+  it("is a closed part under Effects, for one selected shape or a morph of two", () => {
+    const { drawing, rect, line, motion, kind, button, part } = setup();
     drawing.select([rect]);
     expect(motion().open).toBe(false);
     expect(motion().querySelector("summary")?.textContent).toBe("Motion");
     expect(motion().previousElementSibling).toBe(part('details[data-section="effects"]'));
+    motion().open = true;
+    expect(kind().checkVisibility()).toBe(true);
     drawing.select([rect, line]);
+    expect(kind().checkVisibility()).toBe(false);
+    expect(button("Morph the lower shape into the upper one").checkVisibility()).toBe(true);
+    const third = drawing.update([{ d: "M0 0H9V9Z", style: { fillStyle: "#000" } }]);
+    drawing.select([rect, line, ...third]);
     expect(motion().checkVisibility()).toBe(false);
   });
 
