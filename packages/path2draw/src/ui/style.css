@@ -1473,6 +1473,15 @@
     gap: var(--_p2d-gap);
   }
 
+  /* Two in a row in the narrow details, three in the sheet of a phone */
+  .p2d-motion-times {
+    grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  }
+
+  .p2d-motion-times select {
+    width: 100%;
+  }
+
   .p2d-inspector-group,
   .p2d-inspector-nested {
     display: flex;
