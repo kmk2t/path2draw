@@ -1,0 +1,14 @@
+[package]
+name = "path2draw"
+description = "The drawing of path2draw: shapes, their paths and what the tools do to them, without a screen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+libm = "0.2"

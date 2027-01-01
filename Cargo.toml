@@ -1,0 +1,23 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/kmk2t/path2draw"
+# No crate is on crates.io yet
+publish = false
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+
+# The module for JavaScript. A crate for an app keeps the profile "release", where a panic unwinds
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

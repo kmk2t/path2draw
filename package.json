@@ -11,6 +11,7 @@
     "format": "biome check --write .",
     "typecheck": "tsc -p tsconfig.json && bun run --filter './packages/*' --filter path2draw-demo typecheck && node scripts/check-doc-code.mjs",
     "test": "vitest run && bun run --filter './packages/*' --filter path2draw-demo test",
+    "rust:check": "cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked && bun run --filter path2draw wasm:check",
     "mutation": "bun run --filter path2draw mutation",
     "test:browser": "bun run --filter path2draw-demo test:browser",
     "build": "bun run --filter path2draw build",

@@ -82,6 +82,7 @@
     "format": "biome check --write .",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "wasm:check": "node scripts/check-wasm.mjs",
     "mutation": "mutator --since origin/main",
     "mutation:all": "mutator",
     "pack:check": "node scripts/pack-check.mjs"
@@ -92,6 +93,7 @@
     "@types/node": "26.6.12",
     "@xmldom/xmldom": "0.9.12",
     "ajv": "8.20.0",
+    "binaryen": "134.0.0",
     "fast-check": "4.11.0",
     "tsdown": "0.23.10",
     "typescript": "7.1.2",
