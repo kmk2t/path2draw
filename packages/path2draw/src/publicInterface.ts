@@ -2336,7 +2336,7 @@ export interface Labels {
   readonly layers: string;
   /** The button under the list of shapes that opens the settings of the selected shapes, in an app that is narrow, or low and wide, and the name of the tabs of those settings. */
   readonly selectionSettings: string;
-  /** The tab with the colors, the width, the opacity, the text, the dashes and the corners. The other tabs are {@link Labels.effects}, {@link Labels.motion} and {@link Labels.positionTab}. */
+  /** The tab with the colors, the width, the opacity, the text, the dashes and the corners. The other tabs are {@link Labels.effects}, {@link Labels.motion}, {@link Labels.filter} and {@link Labels.positionTab}. */
   readonly styleTab: string;
   /** The tab with the position, the size, the points and the path data. */
   readonly positionTab: string;
@@ -2583,7 +2583,7 @@ export interface Labels {
   readonly previewMotion: string;
   /** The name of the button that takes the motion of the selected shape or group away. */
   readonly removeMotion: string;
-  /** The title of the part of the details with the filter of the selected shape or group ({@link ShapeFilter}). It is there with `animate`. */
+  /** The title of the part of the details with the filter of the selected shape or group ({@link ShapeFilter}), and the name of its tab in the settings of a narrow app. It is there with `animate`. */
   readonly filter: string;
   /** The choice of a filter that breaks the picture up in bands (`"glitch"`). */
   readonly filterGlitch: string;
@@ -3608,7 +3608,7 @@ export interface DrawingApp {
  *   zoomed in between.
  * - Where the list opens as a sheet, the settings of the selected shapes are a sheet of their own,
  *   with the tabs **Style** (colors, width, opacity, text, dashes and corners), **Effects**,
- *   **Motion** (with `animate`) and **Position** (position, size, points and path data); a tab that
+ *   **Motion** and **Filter** (with `animate`), and **Position** (position, size, points and path data); a tab that
  *   what is selected cannot use is not there. The drawing stays bright behind it, and moves up (or to
  *   the left of a sheet at the right) while the sheet would cover the selected shapes. Only the view
  *   on the screen moves: nothing is saved, and it is not a step of Undo. A press on the drawing closes

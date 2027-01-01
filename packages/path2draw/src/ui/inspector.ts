@@ -42,7 +42,7 @@ interface Shape {
   readonly bounds: DOMRectReadOnly | null;
 }
 
-export const SETTINGS_TABS = ["style", "effects", "motion", "position"] as const;
+export const SETTINGS_TABS = ["style", "effects", "motion", "filter", "position"] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 interface Section {
@@ -1559,12 +1559,13 @@ export function makeInspector(
       styleDetailsSection(env),
     ],
     effects: [effects],
-    motion: [motion, filter].filter((section) => !!section),
+    motion: motion ? [motion] : [],
+    filter: filter ? [filter] : [],
     position: [geometry, pathSection(env)],
   };
   const sections = SETTINGS_TABS.flatMap((tab) => sectionsOf[tab]);
   for (const section of sections) element.append(section.element);
-  const namedByTheTab = { style: undefined, effects, motion, position: geometry };
+  const namedByTheTab = { style: undefined, effects, motion, filter, position: geometry };
 
   return {
     element,

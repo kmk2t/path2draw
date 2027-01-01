@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: the filter has its own tab
+
+- `path2draw/ui`, with `animate`: where the settings of a shape have tabs, as on a phone, **Filter** is a tab of its own beside **Motion**, and no longer a part under it.
+
 ## [0.0.39] - 2027-01-01
 
 ### Added: a shape turns into another
