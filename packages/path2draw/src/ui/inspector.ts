@@ -866,6 +866,11 @@ function motionSection(env: Env, playback: Playback): Section {
     easing.append(new Option(name, value));
   }
   easing.onchange = () => change({ easing: easing.value });
+  const timesPair = pairOf([
+    ...times,
+    { cell: rowOf("p2d-inspector-cell", [labelFor(labels.motionEasing, easing.id), easing]) },
+  ]);
+  timesPair.classList.add("p2d-motion-times");
 
   const button = (name: string, click: () => void) => {
     const b = el("button", "p2d-button", name);
@@ -890,8 +895,7 @@ function motionSection(env: Env, playback: Playback): Section {
     fade.element,
     draw.element,
     order.element,
-    pairOf(times),
-    row(labelFor(labels.motionEasing, easing.id), easing),
+    timesPair,
     repeats.element,
     rowOf("p2d-inspector-actions", [preview, remove]),
   ]);
