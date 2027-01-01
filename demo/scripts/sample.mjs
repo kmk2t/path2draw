@@ -1,14 +1,14 @@
 // Writes the first drawing of the demo, sample/doodle-wide.json and sample/doodle-tall.json:
 //   node scripts/sample.mjs
 // It is the name of the library in the lines of the logo, with a line under it. With Play, each letter
-// comes from a shape while the whole name breaks up in a glitch, and then the line is drawn.
+// comes from a print letter while the whole name breaks up in a glitch, and then the line is drawn.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { NAME_GLITCH, NAME_LINES, NAME_SECONDS, NAME_STEP } from "./name-lines.mjs";
 
 const INK = "#1f2328";
 const BLUE = "#1c7ed6";
-// How long the shapes stay as they are, in seconds
+// How long the print letters stay as they are, in seconds
 const WAIT = 0.5;
 
 const NAME = "name";
@@ -82,7 +82,7 @@ function doodleOf(area, { nameWidth, lineWidth, box, path, twoDraw, underline })
       return {
         id,
         style: id === "two" ? { ...style, strokeStyle: BLUE } : style,
-        // `to: "in"`: the drawing at rest is the name, not the shapes
+        // `to: "in"`: the drawing at rest is the written name, not the print letters
         motion: {
           type: "morph",
           to: "in",
