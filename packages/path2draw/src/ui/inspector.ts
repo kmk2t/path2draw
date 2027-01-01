@@ -55,11 +55,10 @@ export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 interface Section {
   readonly element: HTMLElement;
-  fitsKindOf?(shape: Shape): boolean;
-  fill?(shape: Shape): void;
-  /** Shows the values of several selected shapes. A section without it is hidden meanwhile */
-  fillMany?(shapes: readonly ShapeData[]): void;
-  fitsMany?(shapes: readonly ShapeData[]): boolean;
+  /** The section is there when it fits one of the selected shapes, however many they are */
+  fits?(shape: ShapeData): boolean;
+  /** `alone` is the shape while one alone is selected. What only works for one is off without it */
+  fill?(shapes: readonly ShapeData[], alone: Shape | null): void;
   reset?(): void;
   stop?(): void;
 }
@@ -179,10 +178,8 @@ function numberSection(
   };
   return {
     element: beside ? part(name, beside, input) : row(name, input),
-    fitsKindOf: ({ data }) => takesWidth(data),
-    fitsMany: (shapes) => shapes.some(takesWidth),
-    fill: ({ style }) => show([style]),
-    fillMany: (shapes) => show(shapes.filter(takesWidth).map((shape) => shape.style)),
+    fits: takesWidth,
+    fill: (shapes) => show(shapes.filter(takesWidth).map((shape) => shape.style)),
   };
 }
 
@@ -199,9 +196,7 @@ function colorsSection(env: Env) {
   return {
     element,
     retargetToSelection: palette.retargetToSelection,
-    fitsKindOf: ({ data }: Shape) => takesColor(data),
-    fitsMany: (shapes: readonly ShapeData[]) => shapes.some(takesColor),
-    fillMany() {},
+    fits: takesColor,
     stop: palette.destroy,
   };
 }
@@ -255,7 +250,6 @@ function dashSection(env: Env): Section {
   for (const [value, text] of choices) select.append(new Option(text, value));
   const { field: text, line, say } = textField("input", `${env.id}-dash-error`);
   text.setAttribute("aria-label", `${labels.dash}: ${labels.dashCustom}`);
-  text.placeholder = "8, 4";
 
   let current: readonly number[] = [];
   const setDash = (dash: readonly number[]) =>
@@ -292,12 +286,16 @@ function dashSection(env: Env): Section {
   wrap.append(row(name, select, text), line);
   return {
     element: wrap,
-    fill({ style }) {
-      current = style.lineDash ?? [];
-      const preset = Object.entries(PRESETS).find(([, dash]) => same(dash, current));
-      select.value = preset?.[0] ?? "custom";
+    fill(shapes) {
+      const styles = shapes.map((shape) => shape.style);
+      const [first = [], ...rest] = styles.map((style) => style.lineDash ?? []);
+      const shared = rest.every((dash) => same(dash, first));
+      current = shared ? first : [];
+      const preset = Object.entries(PRESETS).find(([, dash]) => same(dash, first));
+      select.value = shared ? (preset?.[0] ?? "custom") : "";
+      text.placeholder = shared ? "8, 4" : labels.mixed;
       revert();
-      select.disabled = text.disabled = strokeOff(style);
+      select.disabled = text.disabled = styles.every(strokeOff);
     },
   };
 }
@@ -339,11 +337,28 @@ function segmentSection(
   const { element, show } = segments(`${env.id}-${key}`, label, choices, (value) =>
     env.restyle({ [key]: value === standard ? undefined : value } as PathStyle),
   );
-  return { element, fill: ({ style }) => show(style[key] ?? standard, off(style)) };
+  return {
+    element,
+    fill(shapes) {
+      const styles = shapes.map((shape) => shape.style);
+      const [first, ...rest] = styles.map((style) => style[key] ?? standard);
+      const shared = rest.every((value) => value === first);
+      show(shared ? first : undefined, styles.every(off));
+    },
+  };
 }
 
-function styleDetailsSection(env: Env): Section {
-  const { labels } = env.editor;
+function styleDetailsSection(envOfAll: Env): Section {
+  const { labels } = envOfAll.editor;
+  // A text or an image that is selected too has no line
+  const env: Env = {
+    ...envOfAll,
+    restyle: (style) =>
+      envOfAll.restyle((shape) => {
+        if (!takesWidth(shape)) return {};
+        return typeof style === "function" ? style(shape) : style;
+      }),
+  };
   const element = details("style");
   const body = el("div", "p2d-inspector-body");
   const sections: Section[] = [
@@ -397,9 +412,10 @@ function styleDetailsSection(env: Env): Section {
   element.append(el("summary", "", labels.styleDetails), body);
   return {
     element,
-    fitsKindOf: ({ data }) => !data.text && !data.image,
-    fill(shape) {
-      for (const section of sections) section.fill?.(shape);
+    fits: takesWidth,
+    fill(shapes, alone) {
+      const withALine = shapes.filter(takesWidth);
+      for (const section of sections) section.fill?.(withALine, alone);
     },
   };
 }
@@ -468,22 +484,27 @@ function opacitySection(env: Env): Section {
   const percentOf = ({ globalAlpha = 1 }: PathStyle) => Math.round(globalAlpha * 100);
   return {
     element,
-    fill: ({ style }) => show([percentOf(style)]),
-    fillMany: (shapes) => show(shapes.map((shape) => percentOf(shape.style))),
+    fill: (shapes) => show(shapes.map((shape) => percentOf(shape.style))),
   };
 }
 
-const scaleOf = ({ a, b, c, d }: DOMMatrix) => Math.sqrt(Math.abs(a * d - b * c));
+const scaleOf = ({ transform }: ShapeData) => {
+  const [a, b, c, d] = transform ?? [1, 0, 0, 1];
+  return Math.sqrt(Math.abs(a * d - b * c)) || 1;
+};
 
 function textSection(env: Env): Section {
   const { editor, id } = env;
   const { drawing, labels } = editor;
-  const write = (change: Partial<ShapeText>) => {
-    const on = env.shape();
-    if (!on?.data.text || editor.disabled) return;
-    const text = { ...on.data.text, ...change };
+  const write = (change: (shape: ShapeData) => Partial<ShapeText>) => {
+    if (editor.disabled) return;
+    const changes = drawing.selection.shapes.flatMap((shape) => {
+      if (!shape.text) return [];
+      const text = { ...shape.text, ...change(shape) };
+      return [{ id: shape.id, text, d: textBox(text) }];
+    });
     try {
-      drawing.update([{ id: on.data.id, text, d: textBox(text) }]);
+      drawing.update(changes);
     } catch (e) {
       if (!isValidationError(e)) throw e;
     }
@@ -494,12 +515,13 @@ function textSection(env: Env): Section {
   size.min = "0";
   size.step = "any";
   size.id = `${id}-text-size`;
-  let transformScale = 1;
   const commit = () => {
     const text = size.value;
     if (text === size.defaultValue) return;
-    const next = +(Number(text) / transformScale).toPrecision(12);
-    if (text.trim() !== "" && next > 0 && next < Infinity) write({ size: next });
+    const next = Number(text);
+    if (text.trim() !== "" && next > 0 && next < Infinity) {
+      write((shape) => ({ size: +(next / scaleOf(shape)).toPrecision(12) }));
+    }
     size.value = size.defaultValue;
   };
   size.onchange = commit;
@@ -516,7 +538,7 @@ function textSection(env: Env): Section {
   ] as const) {
     font.append(new Option(name, value));
   }
-  font.onchange = () => write({ family: font.value as ShapeText["family"] });
+  font.onchange = () => write(() => ({ family: font.value as ShapeText["family"] }));
 
   const element = el("div", "p2d-inspector-part p2d-inspector-fields");
   element.append(
@@ -525,13 +547,17 @@ function textSection(env: Env): Section {
   );
   return {
     element,
-    fitsKindOf: ({ data }) => !!data.text,
-    fill({ data, transform }) {
-      if (!data.text) return;
-      transformScale = scaleOf(transform) || 1;
-      size.defaultValue = String(round2(data.text.size * transformScale));
+    fits: ({ text }) => !!text,
+    fill(shapes) {
+      const texts = shapes.flatMap((shape) =>
+        shape.text ? [{ ...shape.text, size: round2(shape.text.size * scaleOf(shape)) }] : [],
+      );
+      const shared = sharedOf(texts.map((text) => text.size));
+      size.defaultValue = shared === null ? "" : String(shared);
       size.value = size.defaultValue;
-      font.value = data.text.family;
+      size.placeholder = shared === null ? labels.mixed : "";
+      const [first, ...rest] = texts.map((text) => text.family);
+      font.value = (rest.every((family) => family === first) && first) || "";
     },
   };
 }
@@ -678,10 +704,12 @@ function effectsSection(env: Env): Section {
       unit: "%",
       mixed: labels.mixed,
       onCommit(percent) {
-        const [shape] = drawing.selection.shapes;
-        if (!shape?.image || editor.disabled) return;
-        const image = adjusted(shape.image, { [key]: percent / 100 });
-        drawing.update([{ id: shape.id, image }]);
+        if (editor.disabled) return;
+        drawing.update(
+          drawing.selection.shapes.flatMap(({ id: shape, image }) =>
+            image ? [{ id: shape, image: adjusted(image, { [key]: percent / 100 }) }] : [],
+          ),
+        );
       },
     }),
   );
@@ -744,17 +772,13 @@ function effectsSection(env: Env): Section {
   };
   return {
     element,
-    fill({ data }) {
-      show([data]);
-      const values = adjustmentsOf(data.image);
-      pictures.hidden = !values;
-      values?.forEach((value, i) => {
-        adjust[i]?.show([Math.round(value * 100)]);
-      });
-    },
-    fillMany(shapes) {
+    fill(shapes) {
       show(shapes);
-      pictures.hidden = true;
+      const images = shapes.flatMap(({ image }) => (image ? [image] : []));
+      pictures.hidden = images.length === 0;
+      ADJUSTMENTS.forEach((key, i) => {
+        adjust[i]?.show(images.map((image) => Math.round((image[key] ?? UNADJUSTED[key]) * 100)));
+      });
     },
     stop: color.destroy,
   };
@@ -873,6 +897,7 @@ function motionSection(env: Env, playback: Playback): Section {
     kind.append(new Option(name, value));
   }
   const morph = new Option(labels.motionMorph, "morph");
+  kind.append(morph);
   kind.onchange = () => {
     if (!kind.value) return write(null);
     const { duration, delay, repeat, easing } = motionTargetOf(drawing)?.motion ?? {};
@@ -945,25 +970,25 @@ function motionSection(env: Env, playback: Playback): Section {
   ]);
   const element = details("motion");
   const body = el("div", "p2d-inspector-body");
-  const kindRow = row(labelFor(labels.motionKind, kind.id), kind);
-  const pair = rowOf("p2d-inspector-actions", [
-    actionButton(labels.makeMorph, () => {
-      if (!editor.disabled && morphSelected(drawing)) kind.focus();
-    }),
-  ]);
-  body.append(kindRow, moving, pair);
+  const make = actionButton(labels.makeMorph, () => {
+    if (!editor.disabled && morphSelected(drawing)) kind.focus();
+  });
+  const pair = rowOf("p2d-inspector-actions", [make]);
+  body.append(row(labelFor(labels.motionKind, kind.id), kind), moving, pair);
   element.append(el("summary", "", labels.motion), body);
 
   const isGroup = (target: string) => !drawing.shapes.some((shape) => shape.id === target);
   const fill = () => {
     const target = motionTargetOf(drawing);
     const motion = target?.motion;
-    kindRow.hidden = !target;
-    pair.hidden = !!target;
+    kind.disabled = !target;
+    pair.hidden = !!motion;
+    make.disabled = !morphPairOf(drawing);
     split.hidden = !hasPathMorph(drawing);
-    if (target && (motion?.type === "morph" || canMorph(drawing, target.id))) kind.append(morph);
-    else morph.remove();
+    morph.disabled = !target || (motion?.type !== "morph" && !canMorph(drawing, target.id));
     kind.value = motion?.type ?? "";
+    // Each of several shapes can have its own, so none is named
+    if (!target) kind.selectedIndex = -1;
     moving.hidden = !motion;
     if (!motion) return;
     const values: Readonly<Record<string, unknown>> = {
@@ -983,12 +1008,7 @@ function motionSection(env: Env, playback: Playback): Section {
     repeats.show(motion.repeat ?? "once");
     preview.disabled = !playback.moves(target.id);
   };
-  return {
-    element,
-    fill,
-    fillMany: fill,
-    fitsMany: () => !!(motionTargetOf(drawing) ?? morphPairOf(drawing)),
-  };
+  return { element, fill };
 }
 
 const NEW_FILTERS: Readonly<Record<ShapeFilter["type"], ShapeFilter>> = {
@@ -1068,7 +1088,9 @@ function filterSection(env: Env, playback: Playback): Section {
   const fill = () => {
     const target = filterTargetOf(drawing);
     const filter = target?.filters[0];
+    kind.disabled = !target;
     kind.value = filter?.type ?? "";
+    if (!target) kind.selectedIndex = -1;
     settings.hidden = !filter;
     if (!filter) return;
     showNumbers([amount, ...times], {
@@ -1083,7 +1105,7 @@ function filterSection(env: Env, playback: Playback): Section {
     repeats.show(filter.repeat ?? "once");
     preview.disabled = !playback.moves(target.id);
   };
-  return { element, fill, fillMany: fill, fitsMany: () => !!filterTargetOf(drawing) };
+  return { element, fill };
 }
 
 function openShape(env: Env) {
@@ -1108,7 +1130,7 @@ function geometrySection(env: Env): Section {
 
   const fields = {} as Record<GeometryKey, HTMLInputElement>;
   const cells = {} as Record<GeometryKey, HTMLElement>;
-  const shows = {} as Record<GeometryKey, (value: number) => void>;
+  const shows = {} as Record<GeometryKey, (value: number | null) => void>;
   const lock = el("button", "p2d-button p2d-lock");
   lock.type = "button";
   lock.setAttribute("aria-pressed", "true");
@@ -1227,30 +1249,27 @@ function geometrySection(env: Env): Section {
     ),
   );
 
-  const show = (key: GeometryKey, value: number) => shows[key](value);
+  const show = (key: GeometryKey, value: number | null, off = value === null) => {
+    shows[key](value);
+    fields[key].disabled = off;
+  };
   return {
     element,
-    fitsKindOf: ({ bounds }) => bounds !== null,
-    fill({ bounds, data }) {
-      if (!bounds) return;
-      const upright = uprightOf(data);
-      const { width, height } = upright?.bounds ?? bounds;
-      sizes.hidden = !!data.text;
-      show("x", bounds.x);
-      show("y", bounds.y);
-      show("width", width);
-      show("height", height);
-      fields.width.disabled = width <= 0;
-      fields.height.disabled = height <= 0;
-      lock.disabled = fields.width.disabled || fields.height.disabled;
-      cells.angle.hidden = !upright?.bounds;
-      if (upright) show("angle", degreesOf(upright));
-      const commands = upright && parsePath(upright.d);
+    fill(shapes, alone) {
+      sizes.hidden = shapes.every(({ text }) => text);
+      cells.radius.hidden = !shapes.some(takesWidth);
+      const bounds = alone?.bounds ?? null;
+      const upright = bounds && alone ? uprightOf(alone.data) : null;
+      const { width, height } = upright?.bounds ?? bounds ?? { width: null, height: null };
+      show("x", bounds?.x ?? null);
+      show("y", bounds?.y ?? null);
+      show("width", width, !width);
+      show("height", height, !height);
+      lock.disabled = !width || !height;
+      show("angle", upright?.bounds ? degreesOf(upright) : null);
+      const commands = upright && alone && takesWidth(alone.data) ? parsePath(upright.d) : null;
       const box = commands && detectBoxShape(commands);
-      const rounds =
-        !data.text && !data.image && (box?.kind === "rect" || box?.kind === "roundRect");
-      cells.radius.hidden = !rounds;
-      if (box && rounds) show("radius", box.radius);
+      show("radius", box && box.kind !== "ellipse" ? box.radius : null);
     },
   };
 }
@@ -1462,31 +1481,36 @@ function pathSection(env: Env): Section {
     else return;
     event.preventDefault();
   };
-  for (const [name, act] of [
-    [labels.apply, () => apply(true)],
-    [labels.revert, revert],
-  ] as const) {
+  const decisions = (
+    [
+      [labels.apply, () => apply(true)],
+      [labels.revert, revert],
+    ] as const
+  ).map(([name, act]) => {
     const b = el("button", "p2d-button", name);
     b.type = "button";
     b.onmousedown = (event) => event.preventDefault();
     b.onclick = act;
-    actions.append(b);
-  }
+    return b;
+  });
+  actions.append(...decisions);
 
   return {
     element,
-    fitsKindOf: ({ d, data }) => d !== undefined && !data.text && !data.image,
-    fill({ d }) {
+    fits: takesWidth,
+    fill(_, alone) {
+      const d = alone?.d;
+      for (const field of [text, ...decisions]) field.disabled = d === undefined;
       shown = d ?? "";
       revert();
       const commands = d === undefined ? null : parsePath(d);
       points.fill(commands ?? []);
-      points.element.hidden = !commands;
+      points.element.hidden = !!alone && !commands;
       const closable = commands !== null && canToggleClosed(commands);
-      toggle.hidden = !closable;
-      if (closable)
-        toggle.textContent = commands.at(-1)?.[0] === "Z" ? labels.openPath : labels.closePath;
-      quick.hidden = toggle.hidden && edit.hidden;
+      toggle.disabled = !closable;
+      edit.disabled = !alone;
+      const isClosed = closable && commands.at(-1)?.[0] === "Z";
+      toggle.textContent = isClosed ? labels.openPath : labels.closePath;
     },
     reset: points.reset,
     stop() {
@@ -1514,10 +1538,7 @@ export function makeInspector(
   let seen = "";
   let named = "";
   let onlyTab: SettingsTab | undefined;
-  const fits = (section: Section): boolean =>
-    shape
-      ? (section.fitsKindOf?.(shape) ?? true)
-      : !!section.fillMany && (section.fitsMany?.(many) ?? true);
+  const fits = ({ fits: fitsOne }: Section): boolean => !fitsOne || many.some(fitsOne);
   const hideWhatIsNotShown = () => {
     for (const tab of SETTINGS_TABS) {
       for (const section of sectionsOf[tab]) {
@@ -1528,9 +1549,7 @@ export function makeInspector(
   const showAll = () => {
     hideWhatIsNotShown();
     for (const section of sections) {
-      if (!fits(section)) continue;
-      if (shape) section.fill?.(shape);
-      else section.fillMany?.(many);
+      if (fits(section)) section.fill?.(many, shape);
     }
   };
   const env: Env = {
@@ -1611,7 +1630,16 @@ export function makeInspector(
           groupActionOf(drawing) === "ungroup"
             ? editor.labels.group
             : editor.labels.shapesSelected.replace("{count}", String(shapes.length));
-        key = JSON.stringify([shapes.map((on) => [on.id, on.style]), targets]);
+        key = JSON.stringify([
+          shapes.map((on) => [
+            on.id,
+            on.style,
+            on.groups,
+            adjustmentsOf(on.image),
+            on.text && [on.text, on.transform],
+          ]),
+          targets,
+        ]);
       } else {
         const [now] = shapes;
         if (!now) {

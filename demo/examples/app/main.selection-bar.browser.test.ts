@@ -242,16 +242,21 @@ describe("the bar on a narrow phone", () => {
     return { ...mounted, rows };
   }
 
-  it("gives the two rows of seven buttons four and three, not six and one", async () => {
+  it("gives the two rows of nine buttons five and four, for one shape and for two", async () => {
     const t = await narrow(320);
-    t.drawing.update([{ id: "line", d: SQUARE, style: LINE }]);
-    t.drawing.select(["line"]);
-    await frames();
-    expect(t.rows()).toEqual([4, 3]);
-    expectClearBar(t);
+    t.drawing.update([
+      { id: "line", d: SQUARE, style: LINE },
+      { id: "other", d: SQUARE, style: FILLED },
+    ]);
+    for (const ids of [["line"], ["line", "other"]]) {
+      t.drawing.select(ids);
+      await frames();
+      expect(t.rows()).toEqual([5, 4]);
+      expectClearBar(t);
+    }
   });
 
-  it("gives the two rows of the eight buttons of a text four each", async () => {
+  it("gives the two rows of the ten buttons of a text five each", async () => {
     const t = await narrow(320);
     t.drawing.update([
       {
@@ -263,16 +268,16 @@ describe("the bar on a narrow phone", () => {
     ]);
     t.drawing.select(["words"]);
     await frames();
-    expect(t.rows()).toEqual([4, 4]);
+    expect(t.rows()).toEqual([5, 5]);
     expectClearBar(t);
   });
 
   it("keeps one row where the buttons fit in it", async () => {
-    const t = await narrow(360);
+    const t = await narrow(480);
     t.drawing.update([{ id: "line", d: SQUARE, style: LINE }]);
     t.drawing.select(["line"]);
     await frames();
-    expect(t.rows()).toEqual([7]);
+    expect(t.rows()).toEqual([9]);
   });
 });
 
@@ -460,7 +465,7 @@ describe("Points and Edit text in the bar", () => {
     expect(document.activeElement).toBe(canvas);
   });
 
-  it("are there for one shape that has them, with the select tool", async () => {
+  it("are there for shapes that have them, with the select tool, and work for one alone", async () => {
     const mounted = await mount(1280, 800);
     const { app, drawing } = mounted;
     drawing.update([
@@ -478,8 +483,12 @@ describe("Points and Edit text in the bar", () => {
     expect(both(["t"])).toEqual(["Edit text"]);
     expect(shown(mounted).slice(0, 3)).toEqual(["Color", "Edit text", "Size"]);
     expect(both(["i"])).toEqual([]);
-    expect(both(["a", "b"])).toEqual([]);
-    expect(both([drawing.group(["a", "b"]) as string])).toEqual([]);
+    both(["a"]);
+    expect(mounted.inBar("Points").disabled).toBe(false);
+    for (const ids of [["a", "b"], [drawing.group(["a", "b"]) as string]]) {
+      expect(both(ids)).toEqual(["Points"]);
+      expect(mounted.inBar("Points").disabled).toBe(true);
+    }
     app.destroy();
     const apart = await mount(1280, 800, { tools: ["pen", "move", "edit"], tool: "move" });
     apart.drawing.update([{ id: "a", d: ELLIPSE, style: FILLED }]);
@@ -496,9 +505,9 @@ describe("Points and Edit text in the bar", () => {
     const { root, drawing, bar } = mounted;
     root.style.setProperty("--p2d-target", "44px");
     drawing.update([WORDS, { id: "a", d: ELLIPSE, style: FILLED }]);
-    // A text has seven buttons: seven of 44px do not fit in one row
+    // Seven buttons of 44px do not fit in one row
     for (const [id, rows] of [
-      ["a", 1],
+      ["a", 2],
       ["t", 2],
     ] as const) {
       drawing.select([id]);

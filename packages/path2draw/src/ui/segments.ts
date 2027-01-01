@@ -32,7 +32,7 @@ export function segments<V extends string>(
   element.setAttribute("aria-labelledby", id);
   return {
     element,
-    show(value: V, off = false) {
+    show(value: V | undefined, off = false) {
       for (const radio of radios) {
         radio.checked = radio.value === value;
         radio.disabled = off;

@@ -59,7 +59,16 @@ describe("the bar of the selected shapes", () => {
     expect(t.bar?.getAttribute("aria-label")).toBe("Selected shapes");
     expect(
       [...(t.bar?.querySelectorAll("button:not([hidden])") ?? [])].map((b) => b.textContent),
-    ).toEqual(["Color", "Points", "Effects", "Duplicate", "Delete", "Select more"]);
+    ).toEqual([
+      "Color",
+      "Points",
+      "Effects",
+      "Align",
+      "Group",
+      "Duplicate",
+      "Delete",
+      "Select more",
+    ]);
     t.press(NOWHERE);
     expect(t.shows()).toBe(false);
   });
@@ -203,7 +212,7 @@ describe("the bar of the selected shapes", () => {
     [390, 700],
     [640, 480],
     [1000, 640],
-  ])("fits in one line at %ipx, on no other part of the canvas", (width, height) => {
+  ])("fits at %ipx, in two lines at most, on no other part of the canvas", (width, height) => {
     for (const lang of ["en", "ja"] as const) {
       const { root, drawing } = mountApp({ tool: "select", lang }, width, height);
       if (width < 640) root.style.setProperty("--p2d-target", "44px");
@@ -221,7 +230,7 @@ describe("the bar of the selected shapes", () => {
         expect(overlap(at, zoom.getBoundingClientRect())).toBe(false);
         const buttons = [...(bar as HTMLElement).querySelectorAll("button:not([hidden])")];
         const boxes = buttons.map((button) => button.getBoundingClientRect());
-        expect(new Set(boxes.map((b) => b.top)).size).toBe(1);
+        expect(new Set(boxes.map((b) => b.top)).size).toBe(width < 360 ? 2 : 1);
         const target = Number.parseFloat(getComputedStyle(buttons[0] as Element).minHeight);
         expect(target).toBeGreaterThanOrEqual(width < 640 ? 44 : 32);
         for (const b of boxes) {

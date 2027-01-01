@@ -274,14 +274,14 @@ describe("points, closing and the edit tool", () => {
     expect(info()?.d).toBe(POLYLINE);
   });
 
-  it("has no Close path for a box, an arc, a line of one side or more than one line", () => {
+  it("has Close path off for a box, an arc, a line of one side or more than one line", () => {
     const { drawing, show, rect, line, quick } = opened();
     const paths = ["M0 0A5 5 0 0 1 10 0L20 20", "M0 0L10 0M20 20L30 30L40 20"].map((d) =>
       addShape(drawing, d, { strokeStyle: "#000" }),
     );
     for (const path of [rect, line, ...paths]) {
       show(path);
-      expect(quick("Close the line")).toBeUndefined();
+      expect(quick("Close the line")?.disabled).toBe(true);
       expect(quick("Open the line")).toBeUndefined();
     }
   });

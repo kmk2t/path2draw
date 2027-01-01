@@ -254,33 +254,33 @@ const left = { id: "a", d: "M100 100H200V200H100Z", style: FILLED };
 const right = { id: "b", d: "M300 100H400V200H300Z", style: FILLED };
 const below = { id: "c", d: "M100 300H200V400H100Z", style: FILLED };
 
+/** The same for one shape and for several */
+const ITEMS = [
+  "Color",
+  "Points",
+  "Effects",
+  "Align",
+  "Group",
+  "Duplicate",
+  "Delete",
+  "Select more",
+];
+
 describe("Group and Ungroup in the bar", () => {
   it("offers Group for two or more and Ungroup for one group, in one button", () => {
     const t = open([left, right]);
     t.press([150, 150]);
-    expect(t.shown()).toEqual(["Color", "Points", "Effects", "Duplicate", "Delete", "Select more"]);
+    expect(t.shown()).toEqual(ITEMS);
+    expect(t.button("Group").disabled).toBe(true);
     t.drawing.select(["a", "b"]);
-    expect(t.shown()).toEqual([
-      "Color",
-      "Effects",
-      "Align",
-      "Group",
-      "Duplicate",
-      "Delete",
-      "Select more",
-    ]);
+    expect(t.shown()).toEqual(ITEMS);
     const button = t.button("Group");
+    expect(button.disabled).toBe(false);
+    expect(t.button("Points").disabled).toBe(true);
     expect(button.title).toMatch(/^Group \((⌘G|Ctrl\+G)\)$/);
     button.focus();
     button.click();
-    expect(t.shown()).toEqual([
-      "Color",
-      "Effects",
-      "Ungroup",
-      "Duplicate",
-      "Delete",
-      "Select more",
-    ]);
+    expect(t.shown()).toEqual(ITEMS.map((name) => (name === "Group" ? "Ungroup" : name)));
     expect(t.button("Ungroup")).toBe(button);
     expect(button.title).toMatch(/^Ungroup \((⌘⇧G|Ctrl\+Shift\+G)\)$/);
     expect(document.activeElement).toBe(button);
@@ -292,11 +292,12 @@ describe("Group and Ungroup in the bar", () => {
     expect(document.activeElement).toBe(t.canvas);
   });
 
-  it("offers neither for one shape of a group", () => {
+  it("can do neither for one shape of a group", () => {
     const t = open([left, right]);
     t.drawing.group(["a", "b"]);
     t.drawing.select(["a"]);
-    expect(t.shown()).toEqual(["Color", "Points", "Effects", "Duplicate", "Delete", "Select more"]);
+    expect(t.shown()).toEqual(ITEMS);
+    expect(t.button("Group").disabled).toBe(true);
   });
 
   it("takes a group with one of its two shapes hidden for that shape", () => {
@@ -304,7 +305,8 @@ describe("Group and Ungroup in the bar", () => {
     t.drawing.group(["a", "b"]);
     t.drawing.update([{ id: "b", hidden: true }]);
     t.press([150, 150]);
-    expect(t.shown()).toEqual(["Color", "Points", "Effects", "Duplicate", "Delete", "Select more"]);
+    expect(t.shown()).toEqual(ITEMS);
+    expect(t.button("Group").disabled).toBe(true);
     t.pressTwice([150, 150]);
     expect(t.stage()).toBe("points");
   });
@@ -327,9 +329,10 @@ describe("Group and Ungroup in the bar", () => {
       const bar = t.root.querySelector<HTMLElement>(".p2d-selection") as HTMLElement;
       const group = t.drawing.group(["a", "b"]) as string;
       for (const [width, ids, buttons, lines] of [
-        [320, [group], 6, 1],
-        [320, ["a", "c"], 7, 2],
-        [360, ["a", "c"], 7, 1],
+        [320, ["a"], 8, 2],
+        [320, [group], 8, 2],
+        [320, ["a", "c"], 8, 2],
+        [390, ["a", "c"], 8, 1],
       ] as const) {
         container.style.width = `${width}px`;
         t.drawing.select([]);

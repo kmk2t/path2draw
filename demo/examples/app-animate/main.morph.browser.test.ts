@@ -61,7 +61,7 @@ describe("a morph in the drawing app", () => {
     await select("box", "triangle");
     await userEvent.click(bar());
     await frames();
-    expect(motion().querySelector("select")?.checkVisibility()).toBe(false);
+    expect(motion().querySelector("select")?.disabled).toBe(true);
     await userEvent.click(button(MORPH));
     await frames();
 
@@ -149,14 +149,26 @@ describe("a morph in the drawing app", () => {
     }
   });
 
-  it("has no button for a text or for three shapes", async () => {
+  it("is always among the kinds, and can be chosen only for a group of two shapes", async () => {
+    const { drawing, motion, select } = await setup(1000, 600);
+    const morph = () => motion().querySelector<HTMLOptionElement>('option[value="morph"]')!;
+    await select("box");
+    expect(morph().disabled).toBe(true);
+    const pair = drawing.group(["box", "triangle"]) as string;
+    await select(pair);
+    expect(morph().disabled).toBe(false);
+    await select("words");
+    expect(morph().disabled).toBe(true);
+  });
+
+  it("cannot be made with a text or of three shapes", async () => {
     const { bar, select } = await setup(1000, 600);
     for (const ids of [
       ["box", "words"],
       ["box", "words", "triangle"],
     ]) {
       await select(...ids);
-      expect(bar().checkVisibility()).toBe(false);
+      expect([bar().checkVisibility(), bar().disabled]).toEqual([true, true]);
     }
   });
 });

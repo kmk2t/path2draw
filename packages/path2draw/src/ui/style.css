@@ -1443,7 +1443,7 @@
     flex: 0 1 5rem;
   }
 
-  .p2d-inspector :is([type="number"], select, input:not([type])):disabled {
+  .p2d-inspector :is([type="number"], select, textarea, input:not([type])):disabled {
     opacity: var(--_p2d-disabled);
   }
 

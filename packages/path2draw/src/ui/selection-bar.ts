@@ -78,14 +78,14 @@ export function mountSelectionBar(
     name: labels.align,
     icon: () => createSvgIcon(ALIGN_ICON),
     text: labels.align,
-    disabled: () => false,
-    hidden: () => selectedPartsOf(drawing).length < 2,
+    disabled: () => selectedPartsOf(drawing).length < 2,
     click: () => {},
   };
   const part = mountButtons(stage, editor, {
     kind: "selection",
     legend: labels.selectionActions,
     focusedButtonHides: () => focusOnce(canvas),
+    focusedButtonTurnsOff: () => focusOnce(canvas),
     buttons: [
       ...(colors
         ? [
@@ -109,9 +109,10 @@ export function mountSelectionBar(
             "M5.5 16.5 10 8.5M13.5 8l5 6M6.5 18.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM13.5 6.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM21.5 15.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
           ),
         text: labels.shapePoints,
-        disabled: () => false,
+        disabled: () => editor.points?.enterShows !== "points",
         pressed: () => !!editor.points?.on,
-        hidden: () => editor.points?.enterShows !== "points",
+        hidden: () =>
+          !editor.points || drawing.selection.shapes.every(({ text, image }) => text || image),
         click: (button) => {
           focusAlsoInSafari(button);
           if (!editor.points?.leave()) editor.points?.enter();
@@ -121,8 +122,8 @@ export function mountSelectionBar(
         name: labels.editText,
         icon: () => createSvgIcon("M4 7V4h16v3M12 4v16M8.5 20h7"),
         text: labels.editText,
-        disabled: () => false,
-        hidden: () => editor.points?.enterShows !== "words",
+        disabled: () => editor.points?.enterShows !== "words",
+        hidden: () => !editor.points || textsIfOnlyTextsAreSelected(editor).length === 0,
         click: (button) => {
           const keepWhatWasTyped = () => focusAlsoInSafari(button);
           keepWhatWasTyped();
@@ -135,10 +136,10 @@ export function mountSelectionBar(
               name: labels.convertToShapes,
               icon: () => createSvgIcon("M4 4h9v9H4zM17 11a5 5 0 1 1-6 6M17 3v5M14.5 5.5h5"),
               caption: labels.convertToShapesCaption,
-              disabled: () => false,
+              disabled: () => drawing.selection.shapes.length !== 1,
               hidden: () => {
                 const { shapes } = drawing.selection;
-                return shapes.length !== 1 || !shapes[0]?.image;
+                return shapes.length === 0 || !shapes.every(({ image }) => image);
               },
               click: convert.open,
             },
@@ -176,8 +177,7 @@ export function mountSelectionBar(
               icon: () =>
                 createSvgIcon("M21 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0zM3 7h6M2 12h5M3 17h6"),
               text: labels.motion,
-              disabled: () => false,
-              hidden: () => !motionTargetOf(drawing) && !morphPairOf(drawing),
+              disabled: () => !motionTargetOf(drawing) && !morphPairOf(drawing),
               click: (button: HTMLButtonElement) => {
                 focusAlsoInSafari(button);
                 openMotion(button);
@@ -189,11 +189,9 @@ export function mountSelectionBar(
       {
         ...groupFaces.group,
         currentFace: () => {
-          const action = groupActionOf(drawing);
-          return action && groupFaces[action];
+          return groupFaces[groupActionOf(drawing) ?? "group"];
         },
-        disabled: () => false,
-        hidden: () => !groupActionOf(drawing),
+        disabled: () => !groupActionOf(drawing),
         click: () => {
           const action = groupActionOf(drawing);
           if (action) drawing[action](drawing.selection.ids);

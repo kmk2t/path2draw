@@ -57,6 +57,8 @@ The numbers are set by `demo/scripts/test-pages-ci.mjs`, about twice what the sl
 | the example pages, WebKit (1268 tests)   | 10 s  | 0.24 s   | 6 s      | 25 s     |
 | the example pages, Firefox (1019 tests)  | 10 s  | 0.21 s   | 6 s      | 25 s     |
 
+In Chromium, a run of only the files that a pull request changed gets 0.15 s per test: they can all be tests of the app, which take longer than the average of all the pages (0.10 s per test for 17 such files, where the whole run needs less than 0.07 s). The limits of one test and one file are the same there.
+
 The fixed part is for what does not grow with the tests. It was measured with the start in it (about 2 s in Chromium, 4 to 5 s in Firefox, and 3 to 9 s in WebKit, and once over 10 s), which has its own limit now. The rate per test differs by browser because a test is slower in WebKit and Firefox; the rates were measured when those two ran only the slower tests (the pointer, the layout and the app), so they are loose for the tests they run now. When a test is over a limit, make it faster (wait for the result rather than for a time, finish an animation instead of waiting for it, work out what a test compares once) before you raise a number, and write in the pull request why it has to be slower.
 
 A trace of a picture of 2000 px takes up to 3 s on a slow CI runner, so a test file draws and traces a sample once: `drawnOnce` and `tracedOnce` of `demo/testing/traced.ts` keep the picture and the shapes for the other tests of the file, and `bestTraceMs` judges the speed of that same trace first. The tests of the shapes in `demo/examples/trace/` are in several files (`main.areas`, `main.colors`, `main.lineart`, `lineart`, `cutout`), so that each stays well under the limit of one file.

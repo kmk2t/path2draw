@@ -51,7 +51,7 @@ function bring(how: "button" | "paste" | "drop", root: HTMLElement, file: File) 
 }
 
 describe("the button in the bar of the selected shapes", () => {
-  it("is there for one image alone, first in the bar", async () => {
+  it("is there for images, first in the bar, and works for one alone", async () => {
     const { drawing, bar, barButton } = await convertApp({ insertImage: false });
     expect(barButton()?.checkVisibility()).toBe(true);
     expect(barButton()?.textContent).toBe("To shapes");
@@ -60,13 +60,14 @@ describe("the button in the bar of the selected shapes", () => {
 
     drawing.update([imageData("other"), LINE]);
     for (const [ids, shows] of [
-      [["picture", "other"], false],
+      [["picture", "other"], true],
       [["picture", "line"], false],
       [["line"], false],
       [["other"], true],
     ] as const) {
       drawing.select(ids);
       expect(barButton()?.checkVisibility(), ids.join()).toBe(shows);
+      if (shows) expect(barButton()?.disabled, ids.join()).toBe(ids.length > 1);
     }
   });
 
