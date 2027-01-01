@@ -4,6 +4,7 @@ Issues are welcome. **Pull requests from outside contributors are not accepted**
 
 - For a bug, open an issue with the smallest code that shows it, the browser and its version, and the package version.
 - For an idea (a new feature, a change of the public API), open an issue that says what you want to do and why.
+- The template 設計 (Design) is for the maintainer, for a change to settle before it is built: the conclusion and what is left to decide come first, the evidence goes in an appendix.
 
 The rest of this page is how the repository is built, tested and released.
 
