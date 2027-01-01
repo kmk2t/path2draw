@@ -44,7 +44,7 @@ export function planReplacement(
   const shape = shapes[at];
   const store = toolEnvOf(drawing)?.store;
   if (!shape?.image || !store) return undefined;
-  const { image, groups: around = [], groupMotions, style } = shape;
+  const { image, groups: around = [], groupMotions, groupFilters, style } = shape;
 
   const scene = store.getScene().shapes;
   const next = shapes[at + 1];
@@ -81,6 +81,7 @@ export function planReplacement(
           : pixelsToDrawing,
         groups: fits ? [...around, ...inside] : around,
         ...(groupMotions && { groupMotions }),
+        ...(groupFilters && { groupFilters }),
         ...(style.globalAlpha !== undefined && {
           style: {
             ...draft.style,

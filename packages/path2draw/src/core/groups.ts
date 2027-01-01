@@ -1,12 +1,16 @@
-import type { ShapeMotion } from "./types.ts";
+import type { ShapeFilter, ShapeMotion } from "./types.ts";
 
-export type GroupMotions = Readonly<Record<string, ShapeMotion>>;
+/** What the groups of a shape have, by the id of the group. */
+type OfGroups<T> = Readonly<Record<string, T>>;
+export type GroupMotions = OfGroups<ShapeMotion>;
+export type GroupFilters = OfGroups<readonly ShapeFilter[]>;
 
 /** What the groups are worked out from: a `Shape` of the scene and a `ShapeData` both fit. */
 export interface Member {
   readonly id: string;
   readonly groups?: readonly string[] | undefined;
   readonly groupMotions?: GroupMotions | undefined;
+  readonly groupFilters?: GroupFilters | undefined;
   readonly hidden?: true;
   readonly locked?: true;
 }
@@ -17,10 +21,14 @@ export type Path = string;
 /** The shapes of each group, in the order of the shapes. A group comes before those inside it. */
 export type Groups<S extends Member> = ReadonlyMap<Path, readonly S[]>;
 
-type Write = {
+interface OwnOfGroups {
+  groupMotions?: GroupMotions;
+  groupFilters?: GroupFilters;
+}
+
+type Write = OwnOfGroups & {
   id: string;
   groups: string[];
-  groupMotions?: GroupMotions;
   z?: { below: string };
 };
 
@@ -47,31 +55,44 @@ export function groupsOf<S extends Member>(shapes: readonly S[]): Groups<S> {
 }
 
 export function motionOfGroup(members: readonly Member[], id: string): ShapeMotion | undefined {
-  return members.map((shape) => ownMotion(shape, id)).find((motion) => motion);
+  return members.map((shape) => ofGroup(shape.groupMotions, id)).find((motion) => motion);
 }
 
-const ownMotion = ({ groupMotions }: Member, id: string): ShapeMotion | undefined =>
-  groupMotions && Object.hasOwn(groupMotions, id) ? groupMotions[id] : undefined;
+export function filtersOfGroup(
+  members: readonly Member[],
+  id: string,
+): readonly ShapeFilter[] | undefined {
+  return members.map((shape) => ofGroup(shape.groupFilters, id)).find((filters) => filters);
+}
 
-export function groupMotionsOnly(
-  groupMotions: GroupMotions,
+const ofGroup = <T>(all: OfGroups<T> | undefined, id: string): T | undefined =>
+  all && Object.hasOwn(all, id) ? all[id] : undefined;
+
+export function onlyOfGroups<T>(
+  all: OfGroups<T>,
   keep: (id: string) => boolean,
-): GroupMotions | undefined {
-  const kept = Object.entries(groupMotions).filter(([id]) => keep(id));
+): OfGroups<T> | undefined {
+  const kept = Object.entries(all).filter(([id]) => keep(id));
   return kept.length ? Object.fromEntries(kept) : undefined;
 }
 
-function motionsIn(
-  shape: Member,
+/** The motions and the filters of the groups of a shape, after these `kept` became the last of `next`. */
+function ownIn(
+  { groupMotions, groupFilters }: Member,
   next: readonly string[],
   kept: readonly Path[],
-): { groupMotions?: GroupMotions } {
+): OwnOfGroups {
   const around = next.length - kept.length;
-  const motions = next.flatMap((id, i) => {
-    const motion = ownMotion(shape, i < around ? id : idOf(kept[i - around] as Path));
-    return motion ? [[id, motion] as const] : [];
-  });
-  return motions.length ? { groupMotions: Object.fromEntries(motions) } : {};
+  const moved = <T>(all: OfGroups<T> | undefined): OfGroups<T> | undefined => {
+    const own = next.flatMap((id, i) => {
+      const one = ofGroup(all, i < around ? id : idOf(kept[i - around] as Path));
+      return one ? [[id, one] as const] : [];
+    });
+    return own.length ? Object.fromEntries(own) : undefined;
+  };
+  const motions = moved(groupMotions);
+  const filters = moved(groupFilters);
+  return { ...(motions && { groupMotions: motions }), ...(filters && { groupFilters: filters }) };
 }
 
 /**
@@ -170,7 +191,7 @@ export function grouped(
     return {
       id: shape.id,
       groups: next,
-      ...motionsIn(shape, next, kept),
+      ...ownIn(shape, next, kept),
       ...(above && { z: { below: above.id } }),
     };
   });
@@ -193,7 +214,7 @@ export function ungrouped(
     for (const path of paths.filter(isUndone)) undone.add(idOf(path));
     const kept = paths.filter((path) => !isUndone(path));
     const next = regroup(kept);
-    return [{ id: shape.id, groups: next, ...motionsIn(shape, next, kept) }];
+    return [{ id: shape.id, groups: next, ...ownIn(shape, next, kept) }];
   });
   return { ids: [...undone], writes };
 }
@@ -201,7 +222,7 @@ export function ungrouped(
 /** Gives the groups of the copy of a shape: a group given whole, and those inside it, get a new id. */
 export function groupsOfCopies(whole: (path: Path) => boolean, newId: () => string) {
   const ids = new Map<Path, string>();
-  return (shape: Member): Pick<Write, "groups" | "groupMotions"> => {
+  return (shape: Member): Omit<Write, "id" | "z"> => {
     const paths = pathsOf(shape);
     const groups = paths.map((path) => {
       if (!whole(path)) return idOf(path);
@@ -209,7 +230,7 @@ export function groupsOfCopies(whole: (path: Path) => boolean, newId: () => stri
       ids.set(path, id);
       return id;
     });
-    return { groups, ...motionsIn(shape, groups, paths) };
+    return { groups, ...ownIn(shape, groups, paths) };
   };
 }
 

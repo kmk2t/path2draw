@@ -271,6 +271,16 @@ async function expectSame(
 }
 
 type GroupMotions = Record<string, ShapeMotion>;
+type GroupFilters = Record<string, ShapeFilter[]>;
+
+const ofGroups = (
+  all: GroupMotions | GroupFilters,
+  name: string,
+  groups: readonly string[] = [],
+) => {
+  const own = Object.entries(all).filter(([id]) => groups.includes(id));
+  return own.length ? { [name]: Object.fromEntries(own) } : {};
+};
 
 function part(id: string, d: string, fillStyle: string, groups: string, rest: object = {}) {
   const { style, ...others } = rest as { style?: PathStyle };
@@ -281,11 +291,14 @@ function groupScene(
   parts: readonly { id: string; groups?: readonly string[] }[],
   motions: GroupMotions,
   sheet: object = { width: SIZE, height: SIZE },
+  filters: GroupFilters = {},
 ): DrawingData {
   const shapes = parts.map((shape, i) => {
-    const own = Object.entries(motions).filter(([id]) => shape.groups?.includes(id));
-    const groupMotions = own.length ? { groupMotions: Object.fromEntries(own) } : {};
-    return [shape.id, { type: "path", z: `${i + 1}V`, ...shape, ...groupMotions }];
+    const own = {
+      ...ofGroups(motions, "groupMotions", shape.groups),
+      ...ofGroups(filters, "groupFilters", shape.groups),
+    };
+    return [shape.id, { type: "path", z: `${i + 1}V`, ...shape, ...own }];
   });
   return {
     schema: 2,
@@ -411,6 +424,23 @@ const groupScenes: Record<string, DrawingData> = {
       part("b", RIGHT, BLUE, "g"),
     ],
     { g: fadeOut },
+  ),
+  "a group that turns and fades out, in a mosaic": groupScene(
+    [part("a", LEFT, RED, "out/g"), part("b", RIGHT, BLUE, "out/g", { motion: slide })],
+    { out: fadeOut, g: turn },
+    undefined,
+    { g: [mosaic] },
+  ),
+  "a group with a mosaic in one with a glitch that moves, with a shape between": groupScene(
+    [
+      // Without a shadow: Chromium cuts one off in an SVG with a filter in a filter
+      part("a", LEFT, RED, "out/g"),
+      part("between", "M50 30H75V95H50Z", GREEN, "x"),
+      part("b", RIGHT, BLUE, "out/g", { filter: [glitch] }),
+    ],
+    { out: slide, g: grow },
+    undefined,
+    { g: [mosaic], out: [glitch] },
   ),
   "a group with one shape left": groupScene([part("a", LEFT, RED, "g", { motion: slide })], {
     g: turn,

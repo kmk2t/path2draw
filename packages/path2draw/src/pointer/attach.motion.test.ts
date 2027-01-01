@@ -399,16 +399,57 @@ describe("drawing.update with a filter", () => {
     drawing.destroy();
   });
 
-  it("refuses what is no array, a wrong filter, and one for a group", () => {
+  it("refuses what is no array, and a wrong filter", () => {
+    const drawing = withFilter();
+    const before = drawing.shapes;
+    const update = (filter: unknown) => () => drawing.update([{ id: "a", filter } as never]);
+    expect(update({ type: "glitch" })).toThrow(TypeError);
+    expect(update([{ type: "glitch", duration: 0 }])).toThrow("duration");
+    expect(drawing.shapes).toBe(before);
+    drawing.destroy();
+  });
+
+  it("gives a group a filter next to its motion, which its copy and no shape outside it has", () => {
     const drawing = withFilter();
     drawing.update([{ id: "b", d: BOX }]);
     const group = drawing.group(["a", "b"]) as string;
-    const before = drawing.shapes;
-    const update = (id: string, filter: unknown) => () => drawing.update([{ id, filter } as never]);
-    expect(update("a", { type: "glitch" })).toThrow(TypeError);
-    expect(update("a", [{ type: "glitch", duration: 0 }])).toThrow("duration");
-    expect(update(group, FILTER)).toThrow("is a group");
-    expect(drawing.shapes).toBe(before);
+    drawing.update([{ id: group, motion: SPIN, filter: FILTER }]);
+    const of = (id: string) => drawing.getByIds([id])[0];
+    expect(of("b")).toMatchObject({
+      groupMotions: { [group]: SPIN },
+      groupFilters: { [group]: FILTER },
+    });
+    expect(of("b")).not.toHaveProperty("filter");
+    expect(Object.isFrozen(of("b")?.groupFilters?.[group]?.[0])).toBe(true);
+
+    drawing.update([{ id: group, motion: null }]);
+    expect(of("a")).not.toHaveProperty("groupMotions");
+    expect(of("a")?.groupFilters).toEqual({ [group]: FILTER });
+
+    drawing.update([{ id: "a", groups: [] }]);
+    expect(of("a")).not.toHaveProperty("groupFilters");
+    expect(of("a")?.filter).toEqual(FILTER);
+
+    drawing.update([{ id: group, filter: null }]);
+    expect(of("b")).not.toHaveProperty("groupFilters");
+    drawing.destroy();
+  });
+
+  it("keeps the filter of a group inside one that is undone, and loses that of the undone one", () => {
+    const drawing = withFilter();
+    drawing.update([
+      { id: "b", d: BOX },
+      { id: "c", d: BOX },
+    ]);
+    const inner = drawing.group(["a", "b"]) as string;
+    const outer = drawing.group(["a", "b", "c"]) as string;
+    drawing.update([
+      { id: inner, filter: FILTER },
+      { id: outer, filter: [FILTER[1]] },
+    ]);
+    drawing.ungroup(["a", "b", "c"]);
+    expect(drawing.getByIds(["a"])[0]?.groupFilters).toEqual({ [inner]: FILTER });
+    expect(drawing.getByIds(["c"])[0]).not.toHaveProperty("groupFilters");
     drawing.destroy();
   });
 });

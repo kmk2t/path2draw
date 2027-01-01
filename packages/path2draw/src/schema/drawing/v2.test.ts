@@ -109,6 +109,7 @@ function written(size: { width: number; height: number } | { infinite: true }): 
   ]);
   const group = drawing.group(["a", "b"]) as string;
   drawing.update([{ id: group, motion: { type: "move", x: 1, y: 2, duration: 3 } }]);
+  drawing.update([{ id: group, filter: [{ type: "mosaic", duration: 1 }] }]);
   const data = throughJson(drawing.toJSON()) as unknown as Json;
   drawing.destroy();
   return data;
@@ -307,7 +308,7 @@ describe("where the schema and the reader differ", () => {
     const data = changed(sheet, "shapes.a.groups", ["other"]);
     expect(passesReader(data)).toBe(false);
     expect(passesSchema(data)).toBe(true);
-    expect(DRAWING_SCHEMA.description).toContain("keys of groupMotions");
+    expect(DRAWING_SCHEMA.description).toContain("keys of groupMotions and groupFilters");
   });
 
   it.each([
@@ -425,10 +426,12 @@ type Change = typeof change extends fc.Arbitrary<infer T> ? T : never;
 const rulesHold = (data: unknown): boolean => {
   const shapes = (data as Json).shapes;
   return Object.entries((shapes ?? {}) as Json).every(([key, shape]) => {
-    const { id, groups, groupMotions } = (shape ?? {}) as Json;
+    const { id, groups, groupMotions, groupFilters } = (shape ?? {}) as Json;
     return (
       id === key &&
-      Object.keys((groupMotions ?? {}) as Json).every((g) => (groups as unknown[])?.includes(g))
+      Object.keys({ ...(groupMotions as Json), ...(groupFilters as Json) }).every((g) =>
+        (groups as unknown[])?.includes(g),
+      )
     );
   });
 };

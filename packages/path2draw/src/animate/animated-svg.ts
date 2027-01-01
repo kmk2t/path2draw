@@ -3,6 +3,7 @@ import { pathsOf } from "../core/groups.ts";
 import { resolveStyle } from "../core/style.ts";
 import type { PathShape, Scene, Shape } from "../core/types.ts";
 import { isInfinite } from "../core/validate.ts";
+import type { PlacedFilter } from "../filter/filters.ts";
 import { filterMarkup } from "../filter/svg.ts";
 import { toolEnvOf } from "../pointer/internals.ts";
 import type { Drawing, ToAnimatedSVGOptions } from "../publicInterface.ts";
@@ -20,7 +21,6 @@ import { animationsOf, type Change } from "./frames.ts";
 import { formToPathData, morphOf } from "./morph.ts";
 import {
   boundsOfMotion,
-  filtersOf,
   isPainted,
   lengthOf,
   type Motions,
@@ -91,11 +91,13 @@ function boxAsShape({ id, z }: Shape, { x, y, width, height }: SVGMotion["box"])
 
 const isFade = ({ motion: { type } }: Moving): boolean => type === "fade" || type === "blink";
 
-function groupsMovedShapeByShape(scene: Scene, groups: Motions["groups"]) {
-  const withEffects = new Set<string>();
+function groupsMovedShapeByShape(scene: Scene, { groups, filters }: Motions) {
+  const withEffects = new Set(
+    [...filters.groups.keys()].flatMap((path) => pathsOf({ groups: path.split("/") })),
+  );
   for (const shape of Object.values(scene.shapes)) {
     const { shadow, blur } = resolveStyle(shape.style);
-    if (!isPainted(shape) || !(shadow || blur || filtersOf(shape).length)) continue;
+    if (!isPainted(shape) || !(shadow || blur || filters.shapes.has(shape.id))) continue;
     for (const path of pathsOf(shape)) withEffects.add(path);
   }
   const turns = (path: string): boolean => {
@@ -112,11 +114,26 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
   const cycle = loop ? lengthOf(scene).seconds : 0;
   const allFilters = placedFiltersOf(scene);
   const all = motionsOf(scene);
-  const motions: Motions = { shapes: withoutDraw(all.shapes), groups: withoutDraw(all.groups) };
+  const motions: Motions = {
+    shapes: withoutDraw(all.shapes),
+    groups: withoutDraw(all.groups),
+    filters: all.filters,
+  };
   const { groups } = motions;
   const animationOf = (moving: Moving) =>
     changesOf(moving).flatMap((change) => animationsOf(change, moving.motion, cycle));
-  const isMovedShapeByShape = groupsMovedShapeByShape(scene, groups);
+  const markupOf = (filters: readonly PlacedFilter[], id: string) =>
+    filters.flatMap(
+      ({ filter, stagesAt, box }) =>
+        filterMarkup(partsOf(filter, stagesAt, cycle), box, `p2d-${filter.type}-${id}`) ?? [],
+    );
+  const filtersOfGroups = new Map(
+    [...allFilters.groups].map(([path, filters]) => [
+      path,
+      markupOf(filters, `group-${path.replaceAll("/", "-")}`),
+    ]),
+  );
+  const isMovedShapeByShape = groupsMovedShapeByShape(scene, motions);
   const ofGroups = new Map([...groups].map(([path, moving]) => [path, animationOf(moving)]));
   const ofShapes = new Map<string, SVGMotion>();
   const drawnByAPen = drawnByThePen(scene, all);
@@ -145,9 +162,11 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
     const wholeWay = boundsOfMotion(shape, ...around, ...innermost);
     const box = boundsOfMotion(shape, ...inside, ...innermost);
     if (!box || !wholeWay) continue;
-    const filters = allFilters.get(shape.id) ?? [];
-    if (!(own || around.length || filters.length)) continue;
-    needed[shape.id] = boxAsShape(shape, filters.at(-1)?.box ?? wholeWay);
+    const filters = allFilters.shapes.get(shape.id) ?? [];
+    const outermost = pathsOf(shape).find((path) => allFilters.groups.has(path));
+    const filtered = (outermost ? allFilters.groups.get(outermost) : undefined) ?? filters;
+    if (!(own || around.length || filtered.length)) continue;
+    needed[shape.id] = boxAsShape(shape, filtered.at(-1)?.box ?? wholeWay);
     if (!(own || paths.length || filters.length)) continue;
     const animation = own && !own.end ? [animationOf(own)] : [];
     const fades = own && isFade(own);
@@ -157,11 +176,7 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
         ...paths.map((path) => ofGroups.get(path) as Element[]),
         ...(fades ? [] : animation),
       ],
-      filters: filters.flatMap(
-        ({ filter, stagesAt, box }) =>
-          filterMarkup(partsOf(filter, stagesAt, cycle), box, `p2d-${filter.type}-${shape.id}`) ??
-          [],
-      ),
+      filters: markupOf(filters, shape.id),
       box,
     });
   }
@@ -175,13 +190,15 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
     );
   }
   const isDrawn = [...masks.values()].some(({ markup }) => markup.length);
-  if (!(ofGroups.size || ofShapes.size || isDrawn)) return undefined;
+  const isFiltered = allFilters.shapes.size + allFilters.groups.size > 0;
+  if (!(ofGroups.size || ofShapes.size || isDrawn || isFiltered)) return undefined;
   return {
-    css: [AT_REST, morphs.size && AT_REST_OF_A_MORPH, allFilters.size && AT_REST_OF_A_FILTER]
+    css: [AT_REST, morphs.size && AT_REST_OF_A_MORPH, isFiltered && AT_REST_OF_A_FILTER]
       .filter(Boolean)
       .join(""),
     box: exportBox(isInfinite(scene) ? { ...scene, shapes: needed } : scene),
     ofGroup: (path) => (isMovedShapeByShape(path) ? undefined : ofGroups.get(path)),
+    filtersOfGroup: (path) => filtersOfGroups.get(path),
     of: ({ id }) => ofShapes.get(id),
     masksOf: ({ id }) => masks.get(id),
     morphOf: ({ id }) => morphs.get(id),

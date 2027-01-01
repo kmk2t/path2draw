@@ -28,4 +28,4 @@ The JSON Schema (draft 2020-12) of a saved drawing, as a plain object.
 
 It describes `JSON.stringify(drawing)` with `schema: 2`. Give it to a validator that reads that
 draft, and check two rules in your own code: the key of a shape in `shapes` is its `id`, and the
-keys of `groupMotions` are in the `groups` of the shape.
+keys of `groupMotions` and `groupFilters` are in the `groups` of the shape.

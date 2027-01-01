@@ -145,7 +145,17 @@ const DRAWING_V1 = ["schema", "width", "height", "background", "shapes"];
 
 export const KEYS = {
   drawing: [...DRAWING_V1, "infinite"],
-  shape: [...SHAPE_V1, "d", "text", "image", "groups", "motion", "groupMotions", "filter"],
+  shape: [
+    ...SHAPE_V1,
+    "d",
+    "text",
+    "image",
+    "groups",
+    "motion",
+    "groupMotions",
+    "filter",
+    "groupFilters",
+  ],
   style: [
     "fillStyle",
     "fillRule",
@@ -348,17 +358,24 @@ function checkFilters(v: unknown, path: string, issues: Issue[]): void {
   });
 }
 
-function checkGroupMotions(v: unknown, groups: unknown, path: string, issues: Issue[]): void {
+/** Checks an object with something for the id of each group. */
+function checkOfGroups(
+  v: unknown,
+  groups: unknown,
+  at: { readonly path: string; readonly name: string; readonly what: string },
+  issues: Issue[],
+  check: (one: unknown, path: string) => void,
+): void {
+  const { path, name, what } = at;
   if (!isObj(v)) {
-    pushIssue(issues, path, "invalid_type", "groupMotions must be an object (group id to motion)");
+    pushIssue(issues, path, "invalid_type", `${name} must be an object (group id to ${what})`);
     return;
   }
   const ids = Object.keys(v);
-  if (!ids.length) pushIssue(issues, path, "out_of_range", "1 motion or more, or no groupMotions");
+  if (!ids.length) pushIssue(issues, path, "out_of_range", `1 ${what} or more, or no ${name}`);
   for (const id of ids) {
-    if (Array.isArray(groups) && groups.includes(id)) {
-      checkMotion(v[id], join(path, id), issues, "the motion of a group");
-    } else
+    if (Array.isArray(groups) && groups.includes(id)) check(v[id], join(path, id));
+    else
       pushIssue(issues, join(path, id), "invalid_value", "the shape is in no group with this id");
   }
 }
@@ -400,7 +417,16 @@ function checkShape(v: unknown, path: string, issues: Issue[], schema: number): 
     }
     if (schema > 1 && v.filter !== undefined) checkFilters(v.filter, join(path, "filter"), issues);
     if (schema > 1 && v.groupMotions !== undefined) {
-      checkGroupMotions(v.groupMotions, v.groups, join(path, "groupMotions"), issues);
+      const at = { path: join(path, "groupMotions"), name: "groupMotions", what: "motion" };
+      checkOfGroups(v.groupMotions, v.groups, at, issues, (motion, place) =>
+        checkMotion(motion, place, issues, "the motion of a group"),
+      );
+    }
+    if (schema > 1 && v.groupFilters !== undefined) {
+      const at = { path: join(path, "groupFilters"), name: "groupFilters", what: "filter" };
+      checkOfGroups(v.groupFilters, v.groups, at, issues, (filter, place) =>
+        checkFilters(filter, place, issues),
+      );
     }
     if (schema > 1 && v.image !== undefined) {
       checkImage(v.image, join(path, "image"), issues);
