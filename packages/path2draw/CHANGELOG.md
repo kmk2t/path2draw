@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.38] - 2027-01-01
+
 ### Added: a shape can go away as if drawn backwards
 
 - A `motion` of `"draw"` takes `to: "out"`: the lines, the fill, the text or the image are taken away from the end to the start. A group goes away shape by shape from the top, or all at the same time with `order: "together"`. Left out, or with `"in"`, it draws as before.
