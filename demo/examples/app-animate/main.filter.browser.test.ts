@@ -36,7 +36,11 @@ async function setup(width = 1000, height = 600) {
     const motion = '.p2d-selection > button[aria-label="Motion"]';
     root.querySelector<HTMLButtonElement>(motion)!.click();
     await frames();
-    if (!filter().open) filter().querySelector("summary")!.click();
+    const tab = [...root.querySelectorAll<HTMLElement>(".p2d-settings-tab")]
+      .filter((e) => e.checkVisibility())
+      .find((e) => e.textContent === "Filter");
+    if (tab) tab.click();
+    else filter().querySelector("summary")!.click();
   };
   const ofA = () => shapeOf(drawing, "a")?.filter;
   return { root, drawing, filter, kind, field, to, button, select, ofA };
@@ -102,10 +106,11 @@ describe("the filter of a shape in the drawing app", () => {
     await eventually(() => expect(states).toEqual(["preview", undefined]));
   });
 
-  it("is under the motion in the settings of a phone, closed until it is asked for", async () => {
-    const { drawing, filter, kind, select } = await setup(390, 844);
-    expect(filter().open).toBe(false);
+  it("has a tab of its own in the settings of a phone", async () => {
+    const { root, drawing, filter, kind, select } = await setup(390, 844);
     await select("a");
+    expect(filter().querySelector("summary")!.checkVisibility()).toBe(false);
+    expect(root.querySelector('[data-section="motion"]')!.checkVisibility()).toBe(false);
     expect(kind().checkVisibility()).toBe(true);
     await userEvent.selectOptions(kind(), "glitch");
     expect(shapeOf(drawing, "a")?.filter).toEqual([GLITCH]);

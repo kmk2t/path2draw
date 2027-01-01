@@ -1863,7 +1863,12 @@
   }
 
   .p2d-inspector[data-p2d-tab]
-    > details:is([data-section="effects"], [data-section="motion"], [data-section="geometry"])
+    > details:is(
+      [data-section="effects"],
+      [data-section="motion"],
+      [data-section="filter"],
+      [data-section="geometry"]
+    )
     > summary {
     display: none;
   }
@@ -2606,6 +2611,18 @@
     [data-p2d-layout="standard"] .p2d-app-paint > .p2d-paint-button {
       min-width: 44px;
       padding-inline: 0;
+    }
+  }
+
+  /* Five tabs and the close button in one row */
+  @container p2d-app (width < 380px) {
+    .p2d-settings-head {
+      gap: 0;
+    }
+
+    .p2d-settings-tab {
+      padding-inline: var(--_p2d-s2);
+      font-size: var(--_p2d-t-s);
     }
   }
 

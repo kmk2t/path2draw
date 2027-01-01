@@ -88,7 +88,7 @@ fits a column of your page too:
  zoomed in between.
 - Where the list opens as a sheet, the settings of the selected shapes are a sheet of their own,
  with the tabs **Style** (colors, width, opacity, text, dashes and corners), **Effects**,
- **Motion** (with `animate`) and **Position** (position, size, points and path data); a tab that
+ **Motion** and **Filter** (with `animate`), and **Position** (position, size, points and path data); a tab that
  what is selected cannot use is not there. The drawing stays bright behind it, and moves up (or to
  the left of a sheet at the right) while the sheet would cover the selected shapes. Only the view
  on the screen moves: nothing is saved, and it is not a step of Undo. A press on the drawing closes
@@ -722,7 +722,7 @@ back to the base dictionary chosen by `lang`.
 | `fillEvenodd` | `string` | The fill rule that leaves a hole where the path crosses itself. |
 | `fillNonzero` | `string` | The fill rule that fills everything inside the path. |
 | `fillRule` | `string` | The name of the rule that decides which parts of a crossing path are filled. |
-| `filter` | `string` | The title of the part of the details with the filter of the selected shape or group ([`ShapeFilter`](path2draw.md#shapefilter)). It is there with `animate`. |
+| `filter` | `string` | The title of the part of the details with the filter of the selected shape or group ([`ShapeFilter`](path2draw.md#shapefilter)), and the name of its tab in the settings of a narrow app. It is there with `animate`. |
 | `filterAmount` | `string` | The name of the field for how strong the filter is (`amount`). |
 | `filterChange` | `string` | The name of the choice of how the strength changes (`to`). |
 | `filterGlitch` | `string` | The choice of a filter that breaks the picture up in bands (`"glitch"`). |
@@ -841,7 +841,7 @@ back to the base dictionary chosen by `lang`.
 | `splitMorph` | `string` | The name of the button that takes a `"morph"` away and puts its other form on the paper as a shape. |
 | `stop` | `string` | The name of the button that plays the motions while they play: it stops them. |
 | `styleDetails` | `string` | The summary of the closed details that hold the dash, the line ends and corners, and the fill rule. |
-| `styleTab` | `string` | The tab with the colors, the width, the opacity, the text, the dashes and the corners. The other tabs are [`Labels.effects`](#labels), [`Labels.motion`](#labels) and [`Labels.positionTab`](#labels). |
+| `styleTab` | `string` | The tab with the colors, the width, the opacity, the text, the dashes and the corners. The other tabs are [`Labels.effects`](#labels), [`Labels.motion`](#labels), [`Labels.filter`](#labels) and [`Labels.positionTab`](#labels). |
 | `svgBackground` | `string` | The name of the choice whether the SVG has the background. |
 | `svgBackgroundOff` | `string` | The SVG without the background. |
 | `svgBackgroundOn` | `string` | The SVG with the background. |

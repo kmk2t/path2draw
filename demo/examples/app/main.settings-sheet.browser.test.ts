@@ -120,11 +120,11 @@ describe("the settings sheet", () => {
       expect(document.activeElement).toBe(kind);
       expect(t.section("motion").checkVisibility()).toBe(true);
       expect(t.seen(".p2d-layer-row")).toEqual([]);
-      expect(names(t.seen(".p2d-inspector summary"))).toEqual(["Filter"]);
-      for (const other of ["style", "effects", "geometry", "path"]) {
+      expect(t.seen(".p2d-inspector summary")).toEqual([]);
+      for (const other of ["style", "effects", "filter", "geometry", "path"]) {
         expect(t.section(other).checkVisibility()).toBe(false);
       }
-      expect(names(t.tabs())).toEqual(["Style", "Effects", "Motion", "Position"]);
+      expect(names(t.tabs())).toEqual(["Style", "Effects", "Motion", "Filter", "Position"]);
       expect(t.tab("Motion").getAttribute("aria-selected")).toBe("true");
       expect(t.toggle().getAttribute("aria-expanded")).toBe("false");
     });
@@ -373,7 +373,7 @@ describe("the settings sheet", () => {
       const t = await setup("small", { lang });
       await t.openFromTheBar(lang === "ja" ? "動き" : "Motion", "box");
       const row = [...t.tabs(), t.close()];
-      expect(row).toHaveLength(5);
+      expect(row).toHaveLength(6);
       const boxes = row.map((e) => e.getBoundingClientRect());
       const middles = boxes.map((b) => Math.round(b.top + b.height / 2));
       expect(new Set(middles).size).toBe(1);

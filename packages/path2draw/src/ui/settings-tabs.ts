@@ -34,6 +34,7 @@ export function makeSettingsTabs(
     style: labels.styleTab,
     effects: labels.effects,
     motion: labels.motion,
+    filter: labels.filter,
     position: labels.positionTab,
   };
   const buttons = new Map<SettingsTab, HTMLButtonElement>();
