@@ -66,7 +66,7 @@ export const unseenIds = (shapes: Shapes, selected: readonly ShapeId[]): Readonl
 const FAINT = 0.25;
 const faintOnes = new WeakMap<Shape, Shape>();
 
-function faint(shape: PathShape): Shape {
+export function faint(shape: PathShape): Shape {
   let one = faintOnes.get(shape);
   if (!one) {
     const { style } = shape;

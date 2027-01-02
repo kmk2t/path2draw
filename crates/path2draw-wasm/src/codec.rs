@@ -13,6 +13,8 @@ const NUMBERS: u8 = 6;
 const LIST: u8 = 7;
 const OBJECT: u8 = 8;
 const OTHER: u8 = 9;
+/// The value that the object before had under this name
+const SAME: u8 = 10;
 /// In place of the number of a name, before a text
 const OTHER_NAME: u8 = 255;
 
@@ -128,6 +130,11 @@ pub fn write_value(out: &mut Vec<u8>, value: &Value) {
 }
 
 pub fn write_object(out: &mut Vec<u8>, object: &Object) {
+    write_object_after(out, object, &Object::default());
+}
+
+/// Leaves out the long values that the object shares with `before`, which JavaScript has
+pub fn write_object_after(out: &mut Vec<u8>, object: &Object, before: &Object) {
     write_count(out, object.properties().len());
     for (key, value) in object.properties() {
         match key {
@@ -137,7 +144,11 @@ pub fn write_object(out: &mut Vec<u8>, object: &Object) {
                 write_text(out, text.bytes());
             }
         }
-        write_value(out, value);
+        if value.is_shared_with(before.get(key)) {
+            out.push(SAME);
+        } else {
+            write_value(out, value);
+        }
     }
 }
 

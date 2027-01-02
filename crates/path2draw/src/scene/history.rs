@@ -25,6 +25,8 @@ struct State {
     undone: Arc<Vec<Version>>,
     redone: Arc<Vec<Version>>,
     step: Option<Step>,
+    /// The drawing that a press of a tool began on
+    pressed_on: Option<Version>,
 }
 
 impl State {
@@ -42,6 +44,7 @@ impl State {
         [&self.now]
             .into_iter()
             .chain(before)
+            .chain(&self.pressed_on)
             .chain(self.undone.iter())
             .chain(self.redone.iter())
     }
@@ -52,6 +55,12 @@ pub enum Given {
     /// One that the store made, by its serial
     Known(u64),
     New(Object),
+}
+
+/// A patch that is only shown. The shape it puts stays the same one while the drawing under it changes
+pub struct Shown {
+    pub patch: Value,
+    pub put: Option<Arc<Shape>>,
 }
 
 /// Whether the drawing changed, or what is wrong with the change
@@ -131,6 +140,7 @@ impl Store {
                 undone: Arc::default(),
                 redone: Arc::default(),
                 step: None,
+                pressed_on: None,
             },
             limit,
             steps: 0,
@@ -142,10 +152,40 @@ impl Store {
         &self.state.now
     }
 
-    /// The drawing before the open step, or as it is now without one
-    pub fn settled(&self) -> &Version {
-        let step = self.state.step.as_ref();
-        step.map_or(&self.state.now, |step| &step.before)
+    /// Keeps the drawing as it is now until `release`. What `apply_as_own_step` and
+    /// `write_outside_history` write is written into it too.
+    pub fn press(&mut self) {
+        self.state.pressed_on = Some(self.state.now.clone());
+    }
+
+    pub fn release(&mut self) {
+        self.state.pressed_on = None;
+    }
+
+    /// The drawing that the press began on, or as it is now without one
+    pub fn pressed_on(&self) -> &Version {
+        self.state.pressed_on.as_ref().unwrap_or(&self.state.now)
+    }
+
+    /// The drawing with patches that are only shown, and not written. Those that `may_change` refuses
+    /// and those that are not valid are left out.
+    pub fn with_draft(
+        &mut self,
+        draft: &mut [Shown],
+        may_change: impl Fn(&Object, Option<&Shape>) -> bool,
+    ) -> Version {
+        let mut edit = Edit::new(&mut self.names, &self.state.now);
+        for Shown { patch, put } in draft {
+            let Some(object) = patch.object() else {
+                continue;
+            };
+            let id = object.get(&key::ID).text();
+            let shape = id.and_then(|id| edit.find(id.bytes()));
+            if may_change(object, shape) {
+                *put = edit.apply(patch, put.as_ref()).unwrap_or_default();
+            }
+        }
+        edit.done().map_or_else(|| self.state.now.clone(), Arc::new)
     }
 
     pub fn find(&self, id: &[u8]) -> Option<&Arc<Shape>> {
@@ -189,9 +229,6 @@ impl Store {
     /// As `apply`, but always as one step to undo: under an open step the patches are written below
     /// it too, so that they stay when the step is cancelled or undone.
     pub fn apply_as_own_step(&mut self, patches: &[Value]) -> Outcome {
-        let Some(step) = self.state.step.clone() else {
-            return self.apply(patches);
-        };
         self.sweep();
         let mut edit = Edit::new(&mut self.names, &self.state.now);
         let mut put = Vec::with_capacity(patches.len());
@@ -201,19 +238,29 @@ impl Store {
         let Some(table) = edit.done() else {
             return Ok(false);
         };
-        let mut below = Edit::new(&mut self.names, &step.before);
-        for (patch, shape) in patches.iter().zip(&put) {
-            // A patch that only what the step wrote made valid is not written below it
-            let _ = below.apply(patch, shape.as_ref());
-        }
+        let mut below = |version: &Version| {
+            let mut edit = Edit::new(&mut self.names, version);
+            for (patch, shape) in patches.iter().zip(&put) {
+                // A patch that only what the step wrote made valid is not written below it
+                let _ = edit.apply(patch, shape.as_ref());
+            }
+            edit.done().map(Arc::new)
+        };
         let mut next = self.state.clone();
-        next.now = Arc::new(table);
-        if let Some(below) = below.done() {
-            next.record(step.before, self.limit);
-            next.step = Some(Step {
-                number: step.number,
-                before: Arc::new(below),
-            });
+        let before = core::mem::replace(&mut next.now, Arc::new(table));
+        if let Some(pressed_on) = &mut next.pressed_on
+            && let Some(below) = below(pressed_on)
+        {
+            *pressed_on = below;
+        }
+        match &mut next.step {
+            None => next.record(before, self.limit),
+            Some(step) => {
+                if let Some(below) = below(&step.before) {
+                    let before = core::mem::replace(&mut step.before, below);
+                    next.record(before, self.limit);
+                }
+            }
         }
         self.commit(next);
         Ok(true)
@@ -371,6 +418,7 @@ fn write_in_all(state: &mut State, number: u32, shape: Option<&Arc<Shape>>) {
         Arc::make_mut(list).iter_mut().for_each(&mut write);
     }
     write(&mut state.now);
+    state.pressed_on.iter_mut().for_each(&mut write);
     if let Some(step) = &mut state.step {
         if is_step_empty {
             step.before = state.now.clone();

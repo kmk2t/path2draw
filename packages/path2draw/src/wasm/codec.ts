@@ -9,6 +9,8 @@ const NUMBERS = 6;
 const LIST = 7;
 const OBJECT = 8;
 const OTHER = 9;
+/** The value that the object before had under this name */
+const SAME = 10;
 /** In place of the number of a name, before a text */
 const OTHER_NAME = 255;
 
@@ -248,12 +250,16 @@ export class Reader {
     }
   }
 
-  object(): Record<string, unknown> {
+  /** `before`: the object that its values can be left out for */
+  object(before?: object): Record<string, unknown> {
     const object: Record<string, unknown> = {};
     for (let i = this.count(); i > 0; i--) {
       const place = this.byte();
       const name = place === OTHER_NAME ? this.text() : (this.#names[place] as string);
-      object[name] = this.value();
+      if (this.#bytes[this.#at] === SAME) {
+        this.#at++;
+        object[name] = (before as Record<string, unknown>)[name];
+      } else object[name] = this.value();
     }
     return object;
   }

@@ -4,6 +4,9 @@
 use super::value::Text;
 use alloc::vec::Vec;
 
+/// With fewer numbers than this, none is looked for that could be used again
+const FEWEST: usize = 256;
+
 #[derive(Default)]
 pub struct Ids {
     texts: Vec<Option<Text>>,
@@ -39,12 +42,11 @@ impl Ids {
     }
 
     pub fn wants_sweep(&self) -> bool {
-        self.free.is_empty() && self.texts.len() >= self.sweep_at
+        self.free.is_empty() && self.texts.len() >= self.sweep_at.max(FEWEST)
     }
 
     /// Frees the numbers that `is_used` does not take
     pub fn sweep(&mut self, is_used: impl Fn(u32) -> bool) {
-        const FEWEST: usize = 256;
         let Ids {
             texts,
             sorted,
@@ -59,6 +61,6 @@ impl Ids {
             }
             used
         });
-        self.sweep_at = (self.sorted.len() * 2).max(FEWEST);
+        self.sweep_at = self.sorted.len() * 2;
     }
 }

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fc from "fast-check";
 import { sceneFromData, sceneToData, withPathsOnly } from "../src/core/data.ts";
 import { createSceneStore } from "../src/core/memory-store.ts";
+import { DrawingModule } from "../src/wasm/module.ts";
 import { createWasmStore } from "../src/wasm/store.ts";
 
 const IMAGE = "data:image/png;base64,iVBORw0KGgo=";
@@ -274,7 +275,7 @@ export function checkStores(module, numRuns) {
     fc.property(perhapsBad(drawing), (data) => {
       const open = [
         () => createSceneStore(withPathsOnly(sceneFromData(data))),
-        () => createWasmStore(module, data, {}, true),
+        () => createWasmStore(new DrawingModule(module), data, {}, true),
       ];
       const [js, wasm] = open.map((create) => outcomeOf(() => stateOf(create(), () => 0)));
       assert.deepStrictEqual(wasm, js);
@@ -290,7 +291,9 @@ export function checkStores(module, numRuns) {
         const open = outcomeOf(() => sceneFromData(data));
         if (open.throws) return;
         const js = createSceneStore(open.gives, { historyLimit });
-        const wasm = createWasmStore(module, sceneToData(open.gives), { historyLimit });
+        const wasm = createWasmStore(new DrawingModule(module), sceneToData(open.gives), {
+          historyLimit,
+        });
         const times = [told(js), told(wasm)];
         const steps = [[], []];
         let isOrderSame = true;
@@ -318,7 +321,7 @@ export function checkStores(module, numRuns) {
 /** Ids that come and go for long: the module uses their numbers again once no version has them */
 function checkManyIds(module) {
   const store = createWasmStore(
-    module,
+    new DrawingModule(module),
     { schema: 2, ...SIZES[0], shapes: {} },
     { historyLimit: 3 },
   );
@@ -327,10 +330,12 @@ function checkManyIds(module) {
     shape: { type: "path", id, z: "V", style: {}, d: "M0 0L9 9" },
   });
   store.apply(put("first"));
+  const ids = () => Object.keys(store.getScene().shapes);
   for (let i = 0; i < 3000; i++) {
     store.apply([put(`n${i}`), { op: "delete", id: `n${i - 2}` }]);
+    // JavaScript sees some of the versions, and so some of the ids that lose their number
+    if (i % 7 === 0) ids();
   }
-  const ids = () => Object.keys(store.getScene().shapes);
   assert.deepStrictEqual(ids(), ["first", "n2998", "n2999"]);
   for (let i = 0; i < 4; i++) store.undo();
   assert.deepStrictEqual(ids(), ["first", "n2996", "n2995"].sort());
