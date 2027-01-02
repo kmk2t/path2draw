@@ -272,6 +272,8 @@ path2draw/ui:Labels.medium property readonly: string
 path2draw/ui:Labels.miterLimit property readonly: string
 path2draw/ui:Labels.mixed property readonly: string
 path2draw/ui:Labels.moreStyles property readonly: string
+path2draw/ui:Labels.morphAfter property readonly: string
+path2draw/ui:Labels.morphBefore property readonly: string
 path2draw/ui:Labels.motion property readonly: string
 path2draw/ui:Labels.motionBlink property readonly: string
 path2draw/ui:Labels.motionDelay property readonly: string
