@@ -1,3 +1,3 @@
-/** The module of `crates/path2draw-wasm` as base64, which `scripts/wasm-plugin.mjs` puts here */
-declare const BASE64: string;
-export default BASE64;
+/** The module of `crates/path2draw-wasm` as text for `bytesOf`, which `scripts/wasm-plugin.mjs` puts here */
+declare const TEXT: string;
+export default TEXT;

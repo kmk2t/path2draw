@@ -49,6 +49,7 @@ for (const must of [
   "package/README.md",
   "package/LICENSE",
   "package/package.json",
+  "package/dist/THIRD-PARTY-LICENSES",
   ...["index", "ui", "room", "agent", "trace", "animate", "schema/drawing/v2"].flatMap((entry) => [
     `package/dist/${entry}.js`,
     `package/dist/${entry}.d.ts`,
@@ -58,12 +59,6 @@ for (const must of [
     ok = false;
     console.error(`NG ${must} is missing from the tarball`);
   }
-}
-if (files.includes("package/dist/THIRD-PARTY-LICENSES")) {
-  ok = false;
-  console.error(
-    "NG package/dist/THIRD-PARTY-LICENSES: the build of the library bundled another package (see the file)",
-  );
 }
 const stray = files.filter((p) => !allowed.test(p));
 if (stray.length > 0) {
@@ -102,6 +97,15 @@ for (const { path: p, bytes } of unpackedEntries) {
     ok = false;
     console.error(`NG ${p} ${isSchema ? "has no" : "has the"} JSON Schema of a drawing`);
   }
+}
+const bundled = [
+  ...readFileSync(resolve(unpacked, "package/dist/THIRD-PARTY-LICENSES"), "utf8").matchAll(
+    /^=+\n(.+)@.+\n=+$/gm,
+  ),
+].map(([, name]) => name);
+if (bundled.join() !== "cfg-if (Rust),core and alloc (Rust),dlmalloc (Rust),libm (Rust)") {
+  ok = false;
+  console.error(`NG the build of the library bundled other packages: ${bundled.join(", ")}`);
 }
 const packedPkg = JSON.parse(readFileSync(resolve(unpacked, "package/package.json"), "utf8"));
 for (const problem of [

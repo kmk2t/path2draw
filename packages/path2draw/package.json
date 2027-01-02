@@ -82,7 +82,7 @@
     "format": "biome check --write .",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "wasm:check": "node scripts/check-wasm.mjs && PATH2DRAW_WASM=1 vitest run",
+    "wasm:check": "node scripts/check-wasm.mjs",
     "mutation": "mutator --since origin/main",
     "mutation:all": "mutator",
     "pack:check": "node scripts/pack-check.mjs"

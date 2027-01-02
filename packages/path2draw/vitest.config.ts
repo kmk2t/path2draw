@@ -5,8 +5,7 @@ import { withWasm } from "./scripts/wasm-plugin.mjs";
 const src = (path: string) => fileURLToPath(new URL(`./src/${path}`, import.meta.url));
 
 export default defineConfig({
-  // The same tests with the drawing in the module, once `scripts/build-wasm.mjs` has made it
-  plugins: process.env.PATH2DRAW_WASM ? [withWasm()] : [],
+  plugins: [withWasm()],
   resolve: {
     // "path2draw" also matches "path2draw/…", so the longer names come first
     alias: {

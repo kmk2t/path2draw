@@ -7,5 +7,6 @@
     "unlisted",
     "binaries",
     "unresolved"
-  ]
+  ],
+  "ignoreUnresolved": ["./bytes.ts", "./trace-bytes.ts"]
 }

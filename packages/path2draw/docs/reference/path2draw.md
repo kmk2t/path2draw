@@ -19,8 +19,10 @@ the selection (`selection`, `select`), the view (`view`, `changeCanvas`), `onCha
 Browsers. The tests run in current Chromium, Firefox and WebKit (through Playwright) on every
 change: all of them in Chromium, and the tests of pointer input, the size of the canvas and the
 UI (focus, keyboard, CSS, accessibility) in Firefox and WebKit too. The oldest versions with
-everything the library needs are Chrome 98, Edge 98, Firefox 94 and Safari 15.4 (iOS 15.4), from
-MDN's compatibility data, not from tests on them. The package is ES2023 code, not transpiled for
+everything the library needs are Chrome 115, Edge 115, Firefox 94 and Safari 15.4 (iOS 15.4), from
+MDN's compatibility data and the source of Chromium, not from tests on them. What a drawing
+computes runs in WebAssembly, which is in the script: there is no other file to serve, but a page
+with a Content Security Policy needs `'wasm-unsafe-eval'` in its `script-src`. The package is ES2023 code, not transpiled for
 older browsers. Where the browser has them, `PointerEvent.getCoalescedEvents()` gives a line
 every point between two frames (Safari from 18.2), and `OffscreenCanvas` is used for `toBlob`
 and hit testing. The tests send pen and touch events in desktop browsers, so try your page on

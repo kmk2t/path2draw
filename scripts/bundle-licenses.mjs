@@ -40,6 +40,8 @@
 //   root          the folder of the package being built (default: process.cwd())
 //   fileName      the name of the license file in the output (default: "THIRD-PARTY-LICENSES")
 //   licenseFiles  { "<package name>": "<path of a file with its license>" } for a package that ships none
+//   packagesIn    the packages whose code is in a virtual module, by its id: name, version, license, source
+//                 and dir, the folder with the files of the license
 //   merge         true: add to the license file that an earlier build left in the same output folder
 //
 // It needs Node.js 22 or later, and nothing else. Run the build on every update of the dependencies too: a
@@ -320,6 +322,7 @@ export function bundleLicenses({
   fileName = LICENSE_FILE_NAME,
   licenseFiles = {},
   merge = false,
+  packagesIn = () => [],
 }) {
   if (allowlistOption === undefined) throw new Error("bundleLicenses needs the option allowlist");
   const { allowlist, label } = readAllowlist(allowlistOption);
@@ -335,7 +338,13 @@ export function bundleLicenses({
         if (output.type !== "chunk") continue;
         let hasThirdParty = false;
         for (const [id, module] of Object.entries(output.modules)) {
-          if (id.startsWith("\0")) continue;
+          if (id.startsWith("\0")) {
+            for (const pkg of packagesIn(id)) {
+              hasThirdParty = true;
+              packages.set(`${pkg.name}@${pkg.version}`, pkg);
+            }
+            continue;
+          }
           const file = id.split("?")[0];
           if (!isAbsolute(file)) continue;
           if (module.renderedLength === 0 && !STYLE_RE.test(file)) continue;
