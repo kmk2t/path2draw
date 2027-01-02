@@ -22,6 +22,8 @@ const DIRECT = 6;
 const SCALED = 7;
 const AROUND = 8;
 const MOVING = 9;
+const SWAP = 10;
+const SHOW_PARTS = 11;
 
 const FADED = 1;
 const FILTERED = 2;
@@ -30,8 +32,10 @@ const A_PLACE = 4;
 const A_FORM = 8;
 const A_PART = 16;
 
+// The places of the pictures
 const UNDER = 0;
 const OVER = 1;
+const TOGETHER = 2;
 
 /** x, y, width and height */
 type Box = [number, number, number, number];
@@ -76,7 +80,10 @@ const faintOnes = new WeakMap<PathShape, PathShape>();
 /** Does on the canvas what the module says: it knows what the canvas and the pictures show */
 export class WasmPainter {
   readonly #module: DrawingModule;
-  /** The pictures of the shapes under and over those that move, and one more to shift them */
+  /**
+   * The pictures of the shapes under and over those that move, and of those that move together, and
+   * one more to shift them
+   */
   #pictures: (Surface | undefined)[] = [];
   #spare: Surface | undefined;
 
@@ -245,10 +252,23 @@ export class WasmPainter {
       }
       case MERGE:
         this.#pictures[UNDER] ??= this.#newSurface(width, height);
-        this.#show(this.#pictures[UNDER].ctx, OVER);
+        this.#show(this.#pictures[UNDER].ctx, plan.byte());
         break;
+      case SWAP: {
+        const [under, , together] = this.#pictures;
+        this.#pictures[UNDER] = together;
+        this.#pictures[TOGETHER] = under;
+        break;
+      }
       case SHOW:
-        this.#show(ctx, plan.byte());
+        this.#show(ctx, plan.byte(), [plan.number(), plan.number()]);
+        break;
+      case SHOW_PARTS:
+        ctx.save();
+        ctx.resetTransform();
+        clipTo(ctx, this.#parts(plan));
+        this.#show(ctx, UNDER);
+        ctx.restore();
         break;
       case DIRECT:
         this.#paint(ctx, plan, options);
@@ -284,12 +304,12 @@ export class WasmPainter {
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   }
 
-  #show(ctx: Context, which: number): void {
+  #show(ctx: Context, which: number, by: readonly [number, number] = [0, 0]): void {
     const picture = this.#pictures[which];
     if (!picture) return;
     ctx.save();
     ctx.resetTransform();
-    ctx.drawImage(picture.canvas, 0, 0);
+    ctx.drawImage(picture.canvas, ...by);
     ctx.restore();
   }
 

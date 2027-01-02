@@ -183,8 +183,16 @@ fn write_step(out: &mut Vec<u8>, step: &Step, sent: &Sent) {
             out.extend([3, *which as u8]);
             write_numbers(out, &[*x, *y]);
         }
-        Step::Merge => out.push(4),
-        Step::Show(which) => out.extend([5, *which as u8]),
+        Step::Merge(which) => out.extend([4, *which as u8]),
+        Step::Show { which, x, y } => {
+            out.extend([5, *which as u8]);
+            write_numbers(out, &[*x, *y]);
+        }
+        Step::Swap => out.push(10),
+        Step::ShowParts(parts) => {
+            out.push(11);
+            write_parts(out, parts);
+        }
         Step::Direct { at, items } => {
             out.push(6);
             write_items(out, at, items, sent);

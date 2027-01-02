@@ -40,6 +40,9 @@ pub struct Groups<'a> {
 impl<'a> Groups<'a> {
     pub fn new(items: &'a [Item]) -> Self {
         let member = |(place, item): (usize, &Item)| {
+            if item.shape.value.get(&key::GROUPS).is_undefined() {
+                return None;
+            }
             let path = path_of(&item.shape);
             (!path.is_empty()).then_some(Member { path, place })
         };
@@ -98,6 +101,9 @@ impl<'a> Groups<'a> {
     /// The hidden and locked shapes that go along with the selected ones: those of each group whose
     /// other shapes are all selected
     pub fn going_along(&self, selected: &[usize]) -> Places {
+        if self.members.is_empty() {
+            return Places::new();
+        }
         let is_selected = self.marked(selected);
         let mut goes = self.marked(&[]);
         let mut before: &[Value] = &[];

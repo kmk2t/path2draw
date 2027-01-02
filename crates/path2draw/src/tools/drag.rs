@@ -7,7 +7,7 @@ use super::select::selected_in;
 use crate::geometry::fit::{Point, point};
 use crate::geometry::num::{PI, atan2, cos, floor, sin};
 use crate::paint::Painter;
-use crate::scene::history::Store;
+use crate::scene::history::{Moved, Store};
 use crate::scene::reach::{matrix_of, multiply};
 use crate::scene::table::Shape;
 use crate::scene::value::{Object, Text, Value, key};
@@ -51,8 +51,8 @@ enum Change {
 pub struct Drag {
     first: Point,
     way: Way,
-    /// As they were pressed: those that are selected, then those that go along
-    shapes: Vec<Arc<Shape>>,
+    /// As they were pressed, with their numbers: those that are selected, then those that go along
+    shapes: Vec<(u32, Arc<Shape>)>,
     selected: usize,
 }
 
@@ -84,7 +84,10 @@ impl Drag {
         let mut places = selected_in(items, ids);
         let selected = places.len();
         places.extend(Groups::new(items).going_along(&places));
-        let shapes = places.iter().map(|at| items[*at].shape.clone()).collect();
+        let shapes = places.iter().map(|at| &items[*at]);
+        let shapes = shapes
+            .map(|item| (item.number, item.shape.clone()))
+            .collect();
         Drag {
             first,
             way,
@@ -152,14 +155,6 @@ impl Drag {
         is_in.then(|| Drag::new(painter, ids, one, way))
     }
 
-    /// The ids of the hidden and locked shapes that go along
-    fn along(&self) -> Vec<Text> {
-        let along = self.shapes[self.selected..].iter();
-        along
-            .filter_map(|shape| shape.value.get(&key::ID).text().cloned())
-            .collect()
-    }
-
     /// The frame around several shapes, turned as they are
     pub fn turned(&self) -> Option<&Frame> {
         match &self.way {
@@ -180,7 +175,17 @@ impl Drag {
                 frame
             });
         }
-        painter.set_draft(self.patches(change, |_| true), self.along());
+        let change = change.as_ref();
+        let shapes = self.shapes.iter().enumerate();
+        let moved = shapes.filter_map(|(at, (number, shape))| {
+            Some(Moved {
+                number: *number,
+                matrix: change?.of(matrix_of(&shape.value), first),
+                shape: shape.clone(),
+                goes_along: at >= self.selected,
+            })
+        });
+        painter.set_dragged(moved.collect());
     }
 
     /// The patches to write. A shape that someone else removed, changed or froze since the press
@@ -192,7 +197,8 @@ impl Drag {
             now.is_some_and(|now| Arc::ptr_eq(now, shape)) && !painter.is_frozen(shape)
         };
         let outermost = |shape: &Shape| path_of(shape).first().cloned();
-        let changed: Vec<_> = self.shapes.iter().filter(|shape| !is_kept(shape)).collect();
+        let shapes = self.shapes.iter().map(|(_, shape)| shape);
+        let changed: Vec<_> = shapes.filter(|shape| !is_kept(shape)).collect();
         let groups: Vec<_> = changed.iter().filter_map(|one| outermost(one)).collect();
         self.patches(self.change(to, snaps), |shape| match outermost(shape) {
             _ if changed.is_empty() => true,
@@ -205,7 +211,8 @@ impl Drag {
         let Some(change) = change else {
             return Vec::new();
         };
-        let shapes = self.shapes.iter().filter(|shape| is_in(shape));
+        let shapes = self.shapes.iter().map(|(_, shape)| shape);
+        let shapes = shapes.filter(|shape| is_in(shape));
         let patch = |shape: &Arc<Shape>| {
             let matrix = change.of(matrix_of(&shape.value), self.first);
             let matrix = Value::Numbers(matrix.into());

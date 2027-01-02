@@ -3,6 +3,7 @@
 use super::outline::{Cap, Join, Pen, is_in_fill};
 use crate::geometry::fit::point;
 use crate::geometry::{num, path};
+use crate::paint::order::Item;
 use crate::scene::reach::{Reach, Style, line_reach, matrix_of, outline};
 use crate::scene::table::Shape;
 use crate::scene::value::{Object, key};
@@ -16,6 +17,11 @@ const TURN: f64 = PI / 8.0;
 pub enum Ends {
     OfStyle,
     Round,
+}
+
+/// As `hits`, for one of a list, where most are far from the point
+pub fn hits_item(item: &Item, ends: Ends, at: [f64; 2], tolerance: f64) -> bool {
+    !item.near.is_far(at, at, tolerance) && hits(&item.shape, ends, at, tolerance)
 }
 
 /// `tolerance` is how far from the shape is still a hit, in units of the drawing

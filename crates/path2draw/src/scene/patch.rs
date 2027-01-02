@@ -17,11 +17,24 @@ pub struct Names {
 
 impl Names {
     pub fn shape(&mut self, value: Object, before: Option<&Shape>) -> Arc<Shape> {
+        let reach = Reach::of(&value, before);
+        self.made(value, reach, before)
+    }
+
+    /// The same shape with another transform
+    fn placed(&mut self, shape: &Shape, matrix: [f64; 6]) -> Arc<Shape> {
+        let mut value = shape.value.clone();
+        value.set(key::TRANSFORM, Value::Numbers(Arc::new(matrix)));
+        let reach = shape.reach.placed(&value);
+        self.made(value, reach, Some(shape))
+    }
+
+    fn made(&mut self, value: Object, reach: Reach, before: Option<&Shape>) -> Arc<Shape> {
         self.last_serial += 1;
         Arc::new(Shape {
             serial: self.last_serial,
             born: before.map_or(self.last_serial, |before| before.born),
-            reach: Reach::of(&value, before),
+            reach,
             value,
         })
     }
@@ -96,6 +109,14 @@ impl<'a> Edit<'a> {
         let shape = self.names.shape(next, Some(&old));
         self.set(number, Some(shape));
         Ok(None)
+    }
+
+    /// As the update of a transform, which is right
+    pub fn place(&mut self, number: u32, matrix: [f64; 6]) {
+        if let Some(shape) = self.table.at(number) {
+            let placed = self.names.placed(shape, matrix);
+            self.set(number, Some(placed));
+        }
     }
 
     fn set(&mut self, number: u32, shape: Option<Arc<Shape>>) {

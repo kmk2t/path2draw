@@ -551,8 +551,8 @@ pub fn render(scene: Scene, options: &Options) -> Result<Option<Element>, f64> {
             (actors.map(|actor| actor.shape.clone()).collect(), Some(all))
         }
         None => {
-            let seen = ordered.seen(&[]).into_iter();
-            (seen.map(|item| item.shape).collect(), None)
+            let seen = ordered.seen(&[]);
+            (seen.iter().map(|item| item.shape.clone()).collect(), None)
         }
     };
     let all = all.as_ref();

@@ -62,8 +62,13 @@ impl Eraser {
         self.ordered.show(now);
         let mut is_changed = false;
         let seeing = painter.seeing();
+        let low = [from.x.min(to.x), from.y.min(to.y)];
+        let high = [from.x.max(to.x), from.y.max(to.y)];
         // In this order a shape is cut by all points at once, which comes to the same
         for item in self.ordered.pressable(&self.selected) {
+            if seeing.is_none() && item.near.is_far(low, high, self.radius) {
+                continue;
+            }
             let shape = &item.shape;
             let moved = seeing.as_ref().and_then(|seeing| seeing.shape(item.number));
             let seen = moved.as_ref().unwrap_or(shape);

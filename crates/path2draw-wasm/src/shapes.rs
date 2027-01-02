@@ -59,8 +59,8 @@ extern "C" fn look_at(bytes: usize) {
 #[unsafe(no_mangle)]
 extern "C" fn topmost_at(x: f64, y: f64, tolerance: f64) -> u32 {
     LOOKED.with(|looked| {
-        let is_hit = |Item { shape, .. }: &&Item| {
-            shape.is_touchable() && hit::hits(shape, hit::Ends::OfStyle, [x, y], tolerance)
+        let is_hit = |item: &&Item| {
+            hit::hits_item(item, hit::Ends::OfStyle, [x, y], tolerance) && item.shape.is_touchable()
         };
         let looked = looked.as_ref();
         let found = looked.and_then(|looked| looked.ordered.pressable(&[]).find(is_hit));
@@ -71,8 +71,11 @@ extern "C" fn topmost_at(x: f64, y: f64, tolerance: f64) -> u32 {
 /// The box that an export of the shapes shows
 #[unsafe(no_mangle)]
 extern "C" fn box_around() {
-    let items = LOOKED.with(|looked| looked.as_ref().map(|looked| looked.ordered.seen(&[])));
-    write_box(Some(svg::box_around(&items.unwrap_or_default())));
+    let around = LOOKED.with(|looked| {
+        let seen = looked.as_ref().map(|looked| looked.ordered.seen(&[]));
+        svg::box_around(&seen.unwrap_or_default())
+    });
+    write_box(Some(around));
 }
 
 fn write_box(one: Option<Box4>) {

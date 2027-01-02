@@ -12,6 +12,39 @@ pub(crate) const IDENTITY: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
 const WEIGHT_OF_A_SHAPE: usize = 100;
 const WEIGHT_OF_AN_EFFECT: usize = 5_000;
 
+/// A box around all that a shape draws, a little larger than it has to be. It is small, so that a
+/// list of them tells quickly which shapes are far from a place
+#[derive(Clone, Copy, Debug)]
+pub struct Near {
+    low: [f32; 2],
+    high: [f32; 2],
+    /// How much farther a tolerance can go than it says, where the transform makes the shape longer
+    stretch: f32,
+}
+
+impl Near {
+    fn new(drawn: Option<Box4>, [a, b, c, d, ..]: &[f64; 6]) -> Self {
+        const MORE: f64 = 1e-6;
+        // Without a box nothing is far from it
+        let [x, y, width, height] = drawn.unwrap_or([f64::NAN; 4]);
+        let longest = (a.abs() + c.abs()).max(b.abs() + d.abs());
+        Near {
+            low: [x, y].map(|n| ((n - MORE) as f32).next_down()),
+            high: [x + width, y + height].map(|n| ((n + MORE) as f32).next_up()),
+            stretch: ((longest / num::sqrt((a * d - b * c).abs())) as f32).next_up(),
+        }
+    }
+
+    /// Whether the shape is farther than `by` from the whole box between two corners
+    pub fn is_far(&self, low: [f64; 2], high: [f64; 2], by: f64) -> bool {
+        let by = by * self.stretch as f64;
+        self.low[0] as f64 > high[0] + by
+            || self.low[1] as f64 > high[1] + by
+            || (self.high[0] as f64) < low[0] - by
+            || (self.high[1] as f64) < low[1] - by
+    }
+}
+
 #[derive(Debug)]
 pub struct Reach {
     /// Of the path itself, before its transform
@@ -20,6 +53,7 @@ pub struct Reach {
     pub drawn: Option<Box4>,
     /// A letter can reach over the box of its font
     pub with_letters: Option<Box4>,
+    pub near: Near,
     /// About the characters of path data that take as long to draw
     pub weight: usize,
     /// Whether anything of the shape is drawn at all. A hidden one is not
@@ -60,20 +94,6 @@ impl Reach {
             d == before.get(&key::D) && points == before.get(&key::POINTS)
         });
         let path = same.map_or_else(|| path_box(d, points), |shape| shape.reach.path);
-        let matrix = matrix_of(value);
-        let line = if style.has(&key::STROKE_STYLE) && !has_image {
-            line_reach(&style)
-        } else {
-            0.0
-        };
-        let drawn = path.map(|path| with_effects(around(path, line, matrix), &style));
-        let size = value.get(&key::TEXT).object();
-        let size = size.and_then(|text| text.get(&key::SIZE).number());
-        let with_letters = drawn.map(|[x, y, width, height]| {
-            let over = size.unwrap_or(0.0) / 2.0 * scale_of(matrix);
-            let both = 2.0 * over;
-            [x - over, y - over, width + both, height + both]
-        });
         let length = d.text().map_or(0, |d| d.bytes().len())
             + points.numbers().map_or(0, |points| points.len() * 5);
         let has_effect = style.number(&key::BLUR, 0.0) != 0.0 || style.has(&key::SHADOW_COLOR);
@@ -81,11 +101,40 @@ impl Reach {
         let has_line = style.has(&key::STROKE_STYLE) && !has_text;
         Reach {
             path,
-            drawn,
-            with_letters,
+            drawn: None,
+            with_letters: None,
+            near: Near::new(None, &IDENTITY),
             weight: WEIGHT_OF_A_SHAPE + length + has_effect as usize * WEIGHT_OF_AN_EFFECT,
             is_hidden,
             is_seen: !is_hidden && (has_image || has_line || style.has(&key::FILL_STYLE)),
+        }
+        .placed(value)
+    }
+
+    /// Of the same shape after its transform has changed
+    pub(super) fn placed(&self, value: &Object) -> Self {
+        let style = Style::of(value);
+        let matrix = matrix_of(value);
+        let has_image = !value.get(&key::IMAGE).is_undefined();
+        let line = if style.has(&key::STROKE_STYLE) && !has_image {
+            line_reach(&style)
+        } else {
+            0.0
+        };
+        let around = |path| with_effects(around(path, line, matrix), &style);
+        let drawn = self.path.map(around);
+        let size = value.get(&key::TEXT).object();
+        let size = size.and_then(|text| text.get(&key::SIZE).number());
+        let with_letters = drawn.map(|[x, y, width, height]| {
+            let over = size.map_or(0.0, |size| size / 2.0 * scale_of(matrix));
+            let both = 2.0 * over;
+            [x - over, y - over, width + both, height + both]
+        });
+        Reach {
+            drawn,
+            with_letters,
+            near: Near::new(drawn, matrix),
+            ..*self
         }
     }
 }

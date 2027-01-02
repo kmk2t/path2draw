@@ -74,7 +74,7 @@ fn draw(painter: &mut Painter, store: &mut Store) -> Vec<String> {
             Step::Paint { items, .. } => ("paint", &items[..]),
             Step::Direct { items, .. } => ("direct", &items[..]),
             Step::Forget => ("forget", &[][..]),
-            Step::Show(_) => ("show", &[][..]),
+            Step::Show { .. } => ("show", &[][..]),
             _ => ("other", &[][..]),
         };
         let ids = items.iter().map(|item| str::from_utf8(item.shape.id()));

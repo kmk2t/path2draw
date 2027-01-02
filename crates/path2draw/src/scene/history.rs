@@ -70,6 +70,16 @@ impl Shown {
     }
 }
 
+/// A shape that is only shown at another place
+pub struct Moved {
+    pub number: u32,
+    /// As it was when the drag began: now it can be another one with the same id
+    pub shape: Arc<Shape>,
+    pub matrix: [f64; 6],
+    /// It goes along with others, also when it is hidden or locked
+    pub goes_along: bool,
+}
+
 /// Whether the drawing changed, or what is wrong with the change
 pub type Outcome = Result<bool, Vec<Issue>>;
 
@@ -186,6 +196,8 @@ impl Store {
         &mut self,
         drafts: [&mut [Shown]; 2],
         may_change: impl Fn(&Object, Option<&Shape>) -> bool,
+        moved: &[Moved],
+        may_move: impl Fn(&Moved, &Shape) -> bool,
     ) -> Version {
         let mut edit = Edit::new(&mut self.names, &self.state.now);
         for Shown { patch, put } in drafts.into_iter().flatten() {
@@ -196,6 +208,15 @@ impl Store {
             let shape = id.and_then(|id| edit.find(id.bytes()));
             if may_change(object, shape.map(|shape| &**shape)) {
                 *put = edit.apply(patch, put.as_ref()).unwrap_or_default();
+            }
+        }
+        for one in moved {
+            let shape = edit.table().at(one.number);
+            let is_it = |shape: &&Arc<Shape>| {
+                Arc::ptr_eq(shape, &one.shape) || shape.id() == one.shape.id()
+            };
+            if shape.filter(is_it).is_some_and(|shape| may_move(one, shape)) {
+                edit.place(one.number, one.matrix);
             }
         }
         edit.done().map_or_else(|| self.state.now.clone(), Arc::new)

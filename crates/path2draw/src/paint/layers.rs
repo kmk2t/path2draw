@@ -2,13 +2,18 @@
 //! drawing with many shapes paints only what changed. A shape that is being drawn or moved is
 //! painted on each redraw, between the picture of the shapes under it and the one of those over it.
 //!
+//! When many shapes are moved together, they are in a picture of their own, which is moved as long
+//! as they move by whole pixels: then it shows what painting them again would.
+//!
 //! A pan moves the pictures by whole pixels, so the shapes can be up to half a pixel from their
 //! place until the pictures are painted anew. A zoom scales them, until it rests.
 
 use super::order::Item;
 use crate::geometry::Box4;
 use crate::geometry::num::{ceil, floor};
-use crate::scene::reach::overlap;
+use crate::scene::reach::{matrix_of, overlap};
+use crate::scene::value::{Key, Object, Value, key};
+use alloc::sync::Arc;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -17,6 +22,9 @@ const HEAVY: usize = 40_000;
 /// Repainting more than this share of the canvas in parts is no cheaper than painting all of it
 const MOST_IN_PARTS: f64 = 0.5;
 const MOST_PARTS: usize = 64;
+/// A shape this close to a whole pixel looks the same there: no pixel changes by more than one step
+/// of its 256
+const SAME_PIXEL: f64 = 1.0 / 256.0;
 /// How much smaller and larger the pictures are shown while the zoom changes
 const SMALLEST_SCALE: f64 = 0.75;
 const LARGEST_SCALE: f64 = 1.75;
@@ -37,7 +45,11 @@ pub type Pixels = [f64; 4];
 pub enum Which {
     Under = 0,
     Over = 1,
+    /// Shapes between the two that move together
+    Moving = 2,
 }
+
+const ALL: [Which; 3] = [Which::Under, Which::Over, Which::Moving];
 
 /// What to do on the canvas and on the pictures, in this order
 pub enum Step {
@@ -55,10 +67,14 @@ pub enum Step {
     },
     /// Move a picture by whole pixels
     Shift { which: Which, x: f64, y: f64 },
-    /// Lay the picture `Over` on the picture `Under`
-    Merge,
-    /// Lay a picture on the canvas
-    Show(Which),
+    /// Lay a picture on the picture `Under`
+    Merge(Which),
+    /// `Under` and `Moving` change places
+    Swap,
+    /// Lay a picture on the canvas, this far from its place
+    Show { which: Which, x: f64, y: f64 },
+    /// Lay the picture `Under` on the canvas, in these parts only
+    ShowParts(Vec<Pixels>),
     /// Paint the shapes on the canvas
     Direct { at: Placement, items: Vec<Item> },
     /// Lay both pictures on the canvas in this box (x, y, width, height), in the part `inner` only
@@ -89,8 +105,10 @@ pub struct Frame {
 #[derive(Default)]
 pub struct Layers {
     /// What each picture shows, by `Which`
-    layers: [Option<Vec<Item>>; 2],
+    layers: [Option<Vec<Item>>; 3],
     at: Placement,
+    /// Where `Moving` was painted
+    moving_at: Placement,
     width: f64,
     height: f64,
 }
@@ -103,8 +121,65 @@ fn same(a: &[Item], b: &[Item]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.is(b))
 }
 
-/// What is left of the canvas around `inner`
-fn around([left, top, right, bottom]: Pixels, width: f64, height: f64) -> Vec<Pixels> {
+/// How the shapes of a picture have moved since it was painted
+enum Way {
+    /// All by this many whole pixels
+    Whole(f64, f64),
+    /// In another way
+    Other,
+    /// It is not of these shapes
+    OfOthers,
+}
+
+/// From `before`, painted at `from`, to `now` at `to`
+fn way(before: &[Item], now: &[Item], from: &Placement, to: &Placement) -> Way {
+    let is_same = |(a, b): (&Item, &Item)| a.number == b.number;
+    let (Some(first), Some(first_now)) = (before.first(), now.first()) else {
+        return Way::OfOthers;
+    };
+    if before.len() != now.len() || !before.iter().zip(now).all(is_same) {
+        return Way::OfOthers;
+    }
+    let by = |a: &Item, b: &Item| {
+        let [.., e, f] = *matrix_of(&a.shape.value);
+        let [.., to_e, to_f] = *matrix_of(&b.shape.value);
+        let x = (to_e - e) * to.sx + to.tx - from.tx;
+        [x, (to_f - f) * to.sy + to.ty - from.ty]
+    };
+    let [x, y] = by(first, first_now).map(round);
+    let is_near = |[by_x, by_y]: [f64; 2]| {
+        (by_x - x).abs() <= SAME_PIXEL && (by_y - y).abs() <= SAME_PIXEL
+    };
+    let is_moved = |(a, b): (&Item, &Item)| {
+        a.is_faint == b.is_faint && is_near(by(a, b)) && is_only_moved(a, b)
+    };
+    if before.iter().zip(now).all(is_moved) {
+        Way::Whole(x, y)
+    } else {
+        Way::Other
+    }
+}
+
+/// Whether the shapes are alike but for their places
+fn is_only_moved(a: &Item, b: &Item) -> bool {
+    if Arc::ptr_eq(&a.shape, &b.shape) {
+        return true;
+    }
+    let (a, b) = (&a.shape.value, &b.shape.value);
+    let count = |one: &Object| {
+        one.properties().len() - !one.get(&key::TRANSFORM).is_undefined() as usize
+    };
+    let is_there = |(key, own): &(Key, Value)| {
+        let other = b.get(key);
+        *key == key::TRANSFORM || own.is_shared_with(other) || own == other
+    };
+    matrix_of(a)[..4] == matrix_of(b)[..4]
+        && count(a) == count(b)
+        && a.properties().iter().all(is_there)
+}
+
+/// What is left of the canvas beside `inner`
+fn beside([left, top, right, bottom]: Pixels, width: f64, height: f64) -> Vec<Pixels> {
     let mut parts = vec![
         [0.0, 0.0, width, top],
         [0.0, bottom, width, height],
@@ -173,7 +248,7 @@ fn in_parts(items: &[Item], parts: &[Pixels], at: &Placement) -> Vec<Item> {
 impl Layers {
     /// The pictures are gone
     pub fn forget(&mut self) {
-        self.layers = [None, None];
+        self.layers = [None, None, None];
     }
 
     fn shapes(&self, which: Which) -> &[Item] {
@@ -210,7 +285,8 @@ impl Layers {
         }
         (self.width, self.height) = (frame.width, frame.height);
 
-        let (first, end) = self.split(items, is_live);
+        let live = live_range(items, is_live);
+        let (first, end) = self.split(items, live);
         let (under, rest) = items.split_at(first);
         let (moving, over) = rest.split_at(end - first);
         if self.layers[0].is_some() && (to.sx, to.sy) != (self.at.sx, self.at.sy) {
@@ -220,15 +296,24 @@ impl Layers {
             if !frame.is_sharp && is_as_painted && self.draw_scaled(steps, items, to) {
                 return true;
             }
-            self.empty(steps, Which::Under);
-            self.empty(steps, Which::Over);
+            for which in ALL {
+                self.empty(steps, which);
+            }
         }
         if self.layers[0].is_some() {
             self.pan(steps, to);
         }
-        if self.shapes(Which::Under).is_empty() && self.shapes(Which::Over).is_empty() {
+        if ALL.iter().all(|which| self.shapes(*which).is_empty()) {
             self.at = to;
         }
+        if live.is_none() {
+            self.put_down(steps, under);
+        } else if moves.is_none() && self.draw_beside(steps, items, is_live, frame) {
+            return false;
+        }
+        let is_carried = moves.is_none()
+            && is_heavy(moving.iter())
+            && self.pick_up(steps, moving, under.is_empty() && over.is_empty());
 
         let alone = under.len().checked_sub(self.shapes(Which::Over).len());
         let is_merged = over.is_empty() && !self.shapes(Which::Over).is_empty();
@@ -237,7 +322,7 @@ impl Layers {
             && same(&under[alone..], self.shapes(Which::Over))
         {
             self.update(steps, Which::Under, &under[..alone]);
-            steps.push(Step::Merge);
+            steps.push(Step::Merge(Which::Over));
             self.layers[0] = Some(under.to_vec());
         } else {
             self.update(steps, Which::Under, under);
@@ -249,28 +334,33 @@ impl Layers {
         }
 
         self.show(steps, Which::Under);
-        let moving = in_view(moving, &frame.view, moves);
-        if !moving.is_empty() {
-            steps.push(Step::Direct {
-                at: self.at,
-                items: moving,
-            });
+        if is_carried {
+            self.show_moving(steps, moving);
+        } else {
+            self.paint_directly(steps, in_view(moving, &frame.view, moves));
         }
         self.show(steps, Which::Over);
         false
     }
 
+    fn paint_directly(&self, steps: &mut Vec<Step>, items: Vec<Item>) {
+        if !items.is_empty() {
+            steps.push(Step::Direct { at: self.at, items });
+        }
+    }
+
     fn show(&self, steps: &mut Vec<Step>, which: Which) {
         if !self.shapes(which).is_empty() {
-            steps.push(Step::Show(which));
+            let (x, y) = (0.0, 0.0);
+            steps.push(Step::Show { which, x, y });
         }
     }
 
     /// Where the items that are painted on each redraw begin and end. The pictures are of those
     /// before and after them
-    fn split(&self, items: &[Item], is_live: &dyn Fn(&Item) -> bool) -> (usize, usize) {
+    fn split(&self, items: &[Item], live: Option<(usize, usize, bool)>) -> (usize, usize) {
         // With many shapes between those that move, only the places they move over are painted
-        if let Some((first, end, false)) = live_range(items, is_live) {
+        if let Some((first, end, false)) = live {
             return (first, end);
         }
         // The pictures stay split where they are, so that the next move of a shape is quick too
@@ -278,6 +368,144 @@ impl Layers {
         let at = lowest.map(|lowest| items.partition_point(|item| item.compare(lowest).is_lt()));
         let at = at.unwrap_or(items.len());
         (at, at)
+    }
+
+    /// Draws a few shapes that change with all others in one picture, so that nothing has to be
+    /// painted when a drag begins. Where others lie over them, all that is there is painted on the
+    /// canvas. `false` when that is too much: then the picture is split
+    fn draw_beside(
+        &mut self,
+        steps: &mut Vec<Step>,
+        items: &[Item],
+        is_live: &dyn Fn(&Item) -> bool,
+        frame: &Frame,
+    ) -> bool {
+        let is_split = [Which::Over, Which::Moving].map(|which| !self.shapes(which).is_empty());
+        let changing = || items.iter().filter(|item| is_live(item));
+        if is_split != [false; 2] || is_heavy(changing()) {
+            return false;
+        }
+        let mut around = [f64::INFINITY, f64::INFINITY, 0.0, 0.0];
+        for item in changing().filter(|item| item.shape.reach.is_seen) {
+            let Some(reach) = item.shape.reach.with_letters else {
+                return false;
+            };
+            let [left, top, right, bottom] = self.in_pixels(reach);
+            if right > left && bottom > top {
+                let [x, y, to_x, to_y] = around;
+                around = [x.min(left), y.min(top), to_x.max(right), to_y.max(bottom)];
+            }
+        }
+        let parts = vec![around];
+        let there = if around[0] < around[2] {
+            in_parts(items, &parts, &self.at)
+        } else {
+            Vec::new()
+        };
+        let first = there.iter().position(is_live).unwrap_or(there.len());
+        let is_covered = there[first..].iter().any(|item| !is_live(item));
+        if is_covered && is_heavy(there.iter().filter(|item| !is_live(item))) {
+            return false;
+        }
+        let before = self.shapes(Which::Under);
+        let mut others = items.iter().filter(|item| !is_live(item));
+        let is_same = before.iter().all(|a| others.next().is_some_and(|b| a.is(b)));
+        if !is_same || others.next().is_some() {
+            let others = items.iter().filter(|item| !is_live(item));
+            self.update(steps, Which::Under, &others.cloned().collect::<Vec<_>>());
+        }
+        if is_covered {
+            steps.push(Step::ShowParts(beside(around, self.width, self.height)));
+            steps.push(Step::Around {
+                parts,
+                at: self.at,
+                items: there,
+            });
+        } else {
+            self.show(steps, Which::Under);
+            let changing: Vec<_> = changing().cloned().collect();
+            self.paint_directly(steps, in_view(&changing, &frame.view, None));
+        }
+        true
+    }
+
+    /// Gets the picture of the shapes that move together ready. `false` when they do not move by
+    /// whole pixels, or change in another way: then they are painted. `is_all`: there are no others
+    fn pick_up(&mut self, steps: &mut Vec<Step>, moving: &[Item], is_all: bool) -> bool {
+        if is_all && self.shapes(Which::Moving).is_empty() {
+            let way = way(self.shapes(Which::Under), moving, &self.at, &self.at);
+            if let Way::Whole(..) = way {
+                steps.push(Step::Swap);
+                self.layers.swap(Which::Under as usize, Which::Moving as usize);
+                self.moving_at = self.at;
+                return true;
+            }
+        }
+        match way(self.shapes(Which::Moving), moving, &self.moving_at, &self.at) {
+            Way::Whole(..) => true,
+            Way::Other => false,
+            Way::OfOthers => {
+                self.layers[Which::Moving as usize] = Some(moving.to_vec());
+                self.moving_at = self.at;
+                self.repaint(steps, Which::Moving, vec![self.whole()]);
+                true
+            }
+        }
+    }
+
+    /// Shows the picture of the shapes that move where they are now
+    fn show_moving(&mut self, steps: &mut Vec<Step>, moving: &[Item]) {
+        let which = Which::Moving;
+        let Way::Whole(x, y) = way(self.shapes(which), moving, &self.moving_at, &self.at) else {
+            return;
+        };
+        let parts = beside(self.stays(x, y), self.width, self.height);
+        let items = in_parts(moving, &parts, &self.at);
+        if is_heavy(items.iter()) {
+            self.move_picture(steps, moving, x, y);
+            return self.show(steps, which);
+        }
+        steps.push(Step::Show { which, x, y });
+        if !items.is_empty() {
+            let at = self.at;
+            steps.push(Step::Around { parts, at, items });
+        }
+    }
+
+    /// Moves the picture `Moving` to where its shapes are now
+    fn move_picture(&mut self, steps: &mut Vec<Step>, moving: &[Item], x: f64, y: f64) {
+        let which = Which::Moving;
+        self.layers[which as usize] = Some(moving.to_vec());
+        self.moving_at = self.at;
+        if x != 0.0 || y != 0.0 {
+            steps.push(Step::Shift { which, x, y });
+            self.repaint(steps, which, beside(self.stays(x, y), self.width, self.height));
+        }
+    }
+
+    /// The shapes that were moved rest: their picture goes onto the one `Under`, whose shapes are to
+    /// be `under`
+    fn put_down(&mut self, steps: &mut Vec<Step>, under: &[Item]) {
+        let (below, moved) = [Which::Under, Which::Moving].map(|which| self.shapes(which)).into();
+        if moved.is_empty() {
+            return;
+        }
+        let is_below = under.len() == below.len() + moved.len();
+        let (below_now, now) = under.split_at(if is_below { below.len() } else { 0 });
+        let way = way(moved, now, &self.moving_at, &self.at);
+        if let Way::Whole(x, y) = way
+            && same(below, below_now)
+        {
+            self.move_picture(steps, now, x, y);
+            if below_now.is_empty() {
+                steps.push(Step::Swap);
+                self.layers.swap(Which::Under as usize, Which::Moving as usize);
+            } else {
+                steps.push(Step::Merge(Which::Moving));
+                self.layers[Which::Under as usize] = Some(under.to_vec());
+            }
+        }
+        self.empty(steps, Which::Moving);
     }
 
     fn empty(&mut self, steps: &mut Vec<Step>, which: Which) {
@@ -368,6 +596,17 @@ impl Layers {
         self.repaint(steps, which, parts);
     }
 
+    /// What a picture still shows of the canvas once it is moved
+    fn stays(&self, x: f64, y: f64) -> Pixels {
+        let (width, height) = (self.width, self.height);
+        [
+            x.max(0.0).min(width),
+            y.max(0.0).min(height),
+            (width + x).min(width).max(0.0),
+            (height + y).min(height).max(0.0),
+        ]
+    }
+
     /// Moves the pictures to `to`, which has the scale they have, by whole pixels
     fn pan(&mut self, steps: &mut Vec<Step>, to: Placement) {
         let (x, y) = (round(to.tx - self.at.tx), round(to.ty - self.at.ty));
@@ -375,12 +614,7 @@ impl Layers {
             return;
         }
         let (width, height) = (self.width, self.height);
-        let stays = [
-            x.max(0.0).min(width),
-            y.max(0.0).min(height),
-            (width + x).min(width).max(0.0),
-            (height + y).min(height).max(0.0),
-        ];
+        let stays = self.stays(x, y);
         let is_seen_before = area(&stays) >= (1.0 - MOST_IN_PARTS) * width * height;
         self.at = if is_seen_before {
             Placement {
@@ -397,7 +631,7 @@ impl Layers {
             }
             if is_seen_before {
                 steps.push(Step::Shift { which, x, y });
-                self.repaint(steps, which, around(stays, width, height));
+                self.repaint(steps, which, beside(stays, width, height));
             } else {
                 self.repaint(steps, which, vec![self.whole()]);
             }
@@ -430,7 +664,7 @@ impl Layers {
             inner,
             has: [Which::Under, Which::Over].map(|which| !self.shapes(which).is_empty()),
         });
-        let parts = around(inner, width, height);
+        let parts = beside(inner, width, height);
         if !parts.is_empty() {
             let items = in_parts(items, &parts, &to);
             steps.push(Step::Around {
