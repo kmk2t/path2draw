@@ -6,6 +6,7 @@
 mod check;
 pub mod history;
 pub(crate) mod ids;
+pub mod json;
 pub mod order;
 pub mod patch;
 pub mod reach;

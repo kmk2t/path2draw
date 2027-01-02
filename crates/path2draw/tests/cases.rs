@@ -2,6 +2,7 @@
 //! the files. `PATH2DRAW_CASES` names another folder of them, for a run with many more.
 
 use path2draw::geometry::{num, path, pen};
+use path2draw::scene::json;
 use std::{env, fs};
 
 /// `cos` and `sin` can differ in the last bit between two browsers, and do from here. The center of
@@ -104,5 +105,13 @@ fn numbers_as_javascript_reads_them() {
             num::read(text.as_bytes()).map(|(n, length)| (format!("{:x}", n.to_bits()), length));
         let read = read.as_ref().map(|(bits, length)| (bits.as_str(), *length));
         assert_eq!(read, expected, "{text}");
+    });
+}
+
+#[test]
+fn json_as_javascript_reads_and_writes_it() {
+    each_case("json.txt", |[text, again]| {
+        let ours = json::read(text).map_or(String::new(), |value| json::write(&value));
+        assert_eq!(ours, again, "{text}");
     });
 }
