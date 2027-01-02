@@ -4,6 +4,7 @@ import { defineConfig, type Rolldown, type UserConfig } from "tsdown";
 import { build } from "vite";
 import { bundleLicenses } from "../../scripts/bundle-licenses.mjs";
 import manifest from "./package.json" with { type: "json" };
+import { withWasm } from "./scripts/wasm-plugin.mjs";
 
 const INLINE = /\.css\?inline$/;
 const ENTRIES = Object.fromEntries(
@@ -85,6 +86,8 @@ export default defineConfig([
     dts: false,
     minify: { mangle: { reserved: EXPORT_NAMES_KEPT_BY_MINIFY } },
     plugins: [
+      // For trying it in a real browser: nothing that is published has the module
+      process.env.PATH2DRAW_WASM ? (withWasm() as unknown as Rolldown.Plugin) : undefined,
       bundleLicenses({
         allowlist: resolve(import.meta.dirname, "license-allowlist.json"),
         root: import.meta.dirname,

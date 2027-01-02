@@ -1,3 +1,4 @@
+import { checkedHistoryLimit } from "./history-limit.ts";
 import { applyPatch, applyPatches, editScene } from "./patch.ts";
 import { type Issue, unwrap, ValidationError } from "./result.ts";
 import { withChanges } from "./shape-changes.ts";
@@ -62,13 +63,7 @@ export function createSceneStore(
   initial: Scene | { width: number; height: number; background?: string },
   options: SceneStoreOptions = {},
 ): MemorySceneStore {
-  const limit = options.historyLimit ?? 200;
-  if (typeof limit !== "number") {
-    throw new TypeError("historyLimit: pass an integer of 0 or more");
-  }
-  if (!Number.isInteger(limit) || limit < 0) {
-    throw new RangeError("historyLimit: pass an integer of 0 or more");
-  }
+  const limit = checkedHistoryLimit(options.historyLimit);
   let scene: Scene = unwrap(
     validateScene(
       sceneAsData("shapes" in initial ? initial : { ...initial, schema: SCHEMA, shapes: {} }),

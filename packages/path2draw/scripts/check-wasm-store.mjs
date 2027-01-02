@@ -316,6 +316,15 @@ export async function checkStores(module, numRuns) {
     runs,
   );
   checkManyIds(module);
+  for (const historyLimit of [-1, Number.NaN, 0.5]) {
+    const open = () =>
+      createWasmStore(
+        new DrawingModule(module),
+        { schema: 2, infinite: true, shapes: {} },
+        { historyLimit },
+      );
+    assert.throws(open, RangeError);
+  }
   await checkRestart(module);
 }
 

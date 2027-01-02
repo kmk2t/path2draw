@@ -1,3 +1,4 @@
+import { checkedHistoryLimit } from "../core/history-limit.ts";
 import type { MemorySceneStore, SceneStoreOptions } from "../core/memory-store.ts";
 import { type Issue, ValidationError } from "../core/result.ts";
 import type { Patch, Scene, SceneData, Shape, ShapeId } from "../core/types.ts";
@@ -58,9 +59,10 @@ function cloned(data: unknown): unknown {
 export function createWasmStore(
   module: DrawingModule,
   data: SceneData | unknown,
-  { historyLimit = 200 }: SceneStoreOptions = {},
+  options: SceneStoreOptions = {},
   isFile = false,
 ): WasmStore {
+  const historyLimit = checkedHistoryLimit(options.historyLimit);
   const wasm = module.exports;
   const listeners = new Set<() => void>();
   const outcome = (code: number): boolean => {
