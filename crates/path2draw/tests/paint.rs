@@ -74,7 +74,13 @@ fn draw(painter: &mut Painter, store: &mut Store) -> Vec<String> {
             Step::Paint { items, .. } => ("paint", &items[..]),
             Step::Direct { items, .. } => ("direct", &items[..]),
             Step::Forget => ("forget", &[][..]),
-            Step::Show { .. } => ("show", &[][..]),
+            Step::Show { x: 0.0, y: 0.0, .. } => ("show", &[][..]),
+            Step::Show { x, y, .. } => return format!("show {x} {y} away"),
+            Step::ShowParts(..) => ("show parts", &[][..]),
+            Step::Around { items, .. } => ("around", &items[..]),
+            Step::Merge(..) => ("merge", &[][..]),
+            Step::Shift { x, y, .. } => return format!("shift {x} {y}"),
+            Step::Swap => ("swap", &[][..]),
             _ => ("other", &[][..]),
         };
         let ids = items.iter().map(|item| str::from_utf8(item.shape.id()));
@@ -128,4 +134,83 @@ fn a_draft_is_shown_and_not_written_and_leaves_frozen_shapes_alone() {
     assert!(std::sync::Arc::ptr_eq(&written, store.now()));
     painter.set_draft(vec![], vec![]);
     assert!(std::sync::Arc::ptr_eq(&painter.shown(&mut store), &written));
+}
+
+/// Squares as the store has them, this much farther to the right
+fn moved(squares: core::ops::Range<usize>, by: f64) -> Vec<Value> {
+    let squares = squares.map(|i| {
+        let to = Value::Numbers([1.0, 0.0, 0.0, 1.0, 10.0 * i as f64 + by, 0.0].into());
+        object([
+            ("op", text("update")),
+            ("id", text(&format!("s{i}"))),
+            ("props", object([("transform", to)])),
+        ])
+    });
+    squares.collect()
+}
+
+#[test]
+fn many_shapes_that_move_by_whole_pixels_are_painted_only_where_they_come_into_view() {
+    let (mut store, mut painter) = (store(10), Painter::default());
+    draw(&mut painter, &mut store);
+    store.press();
+    painter.set_draft(moved(0..10, -7.0), Vec::new());
+    let first = draw(&mut painter, &mut store);
+    assert_eq!(first, ["swap ", "show -7 0 away", "around s9"]);
+    painter.set_draft(moved(0..10, 4.0), Vec::new());
+    assert_eq!(
+        draw(&mut painter, &mut store),
+        ["show 4 0 away", "around s0"]
+    );
+
+    // By a part of a pixel they look another way
+    painter.set_draft(moved(0..10, 4.5), Vec::new());
+    let all = "direct s0 s1 s2 s3 s4 s5 s6 s7 s8 s9";
+    assert_eq!(draw(&mut painter, &mut store), [all]);
+
+    painter.set_draft(Vec::new(), Vec::new());
+    store.apply(&moved(0..10, 4.0)).unwrap();
+    store.release();
+    assert_eq!(
+        draw(&mut painter, &mut store),
+        ["shift 4 0", "paint s0", "swap ", "show "]
+    );
+    assert_eq!(draw(&mut painter, &mut store), ["show "]);
+}
+
+#[test]
+fn many_shapes_that_move_over_others_have_a_picture_of_their_own() {
+    let (mut store, mut painter) = (store(10), Painter::default());
+    store.apply(&[put(square("a", 0.0))]).unwrap();
+    draw(&mut painter, &mut store);
+    store.press();
+    painter.set_draft(moved(0..10, 3.0), Vec::new());
+    let first = draw(&mut painter, &mut store);
+    assert_eq!(first[first.len() - 2..], ["show ", "show "]);
+    painter.set_draft(moved(0..10, 5.0), Vec::new());
+    assert_eq!(
+        draw(&mut painter, &mut store)[..2],
+        ["show ", "show 2 0 away"]
+    );
+
+    painter.set_draft(Vec::new(), Vec::new());
+    store.apply(&moved(0..10, 5.0)).unwrap();
+    store.release();
+    let last = draw(&mut painter, &mut store);
+    assert!(last.contains(&"merge ".to_string()), "{last:?}");
+    assert_eq!(draw(&mut painter, &mut store), ["show "]);
+}
+
+#[test]
+fn a_shape_under_others_is_drawn_with_them_where_it_moves() {
+    let (mut store, mut painter) = (store(10), Painter::default());
+    draw(&mut painter, &mut store);
+    store.press();
+    painter.set_draft(moved(3..4, 2.0), Vec::new());
+    let first = draw(&mut painter, &mut store);
+    assert!(first[0].starts_with("paint "), "{first:?}");
+    assert_eq!(first[1], "show parts ");
+    assert!(first[2].starts_with("around ") && first[2].contains("s3 s4"));
+    painter.set_draft(moved(3..4, 3.0), Vec::new());
+    assert_eq!(draw(&mut painter, &mut store)[0], "show parts ");
 }

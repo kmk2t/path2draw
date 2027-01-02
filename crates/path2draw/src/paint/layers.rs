@@ -22,8 +22,7 @@ const HEAVY: usize = 40_000;
 /// Repainting more than this share of the canvas in parts is no cheaper than painting all of it
 const MOST_IN_PARTS: f64 = 0.5;
 const MOST_PARTS: usize = 64;
-/// A shape this close to a whole pixel looks the same there: no pixel changes by more than one step
-/// of its 256
+/// A shape this close to a whole pixel looks the same there: a browser has no finer edges
 const SAME_PIXEL: f64 = 1.0 / 256.0;
 /// How much smaller and larger the pictures are shown while the zoom changes
 const SMALLEST_SCALE: f64 = 0.75;
