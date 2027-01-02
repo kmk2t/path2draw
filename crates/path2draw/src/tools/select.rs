@@ -65,12 +65,18 @@ impl Selected {
     }
 
     fn find(&mut self, items: &[Item]) {
-        let ids = IdSet::new(self.ids.clone());
+        // Most often the ids are in the order of the shapes
+        let mut in_order = self.ids.iter().peekable();
+        let mut all = None;
         self.found.clear();
         self.count = 0;
         for Item { shape, number, .. } in items {
-            if !ids.has(shape.id()) {
-                continue;
+            let is_next = in_order.next_if(|id| id.bytes() == shape.id()).is_some();
+            if !is_next {
+                let ids = all.get_or_insert_with(|| IdSet::new(self.ids.clone()));
+                if !ids.has(shape.id()) {
+                    continue;
+                }
             }
             let number = *number as usize;
             if self.found.len() <= number {
