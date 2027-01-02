@@ -64,10 +64,9 @@ describe("the same storageKey in two tabs", () => {
   });
 
   it("removes every shape when the key is removed", () => {
-    const { ids, part } = openOn(drawingWith(A, B));
+    const { ids } = openOn(drawingWith(A, B));
     saveInAnotherTab(KEY, null);
     expect(ids()).toEqual([]);
-    expect(part(".p2d-app-hint")?.hidden).toBe(false);
   });
 
   it("removes every shape when the other tab clears localStorage", () => {

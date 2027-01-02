@@ -38,7 +38,6 @@ describe("the page app", () => {
     openPage(html);
     await import("./main.ts?second-visit");
     expect(document.querySelectorAll("#app .p2d-layer-row")).toHaveLength(1);
-    expect($<HTMLElement>("#app .p2d-app-hint").hidden).toBe(true);
   });
 });
 
@@ -101,7 +100,7 @@ describe("mountDrawingApp", () => {
   });
 
   it("starts with the tool, the color, the line width and the words it is given", () => {
-    const { app, root, canvas } = setup({
+    const { app, canvas } = setup({
       tools: ["pen"],
       colors: ["#123456", "#abcdef"],
       color: "#abcdef",
@@ -112,11 +111,17 @@ describe("mountDrawingApp", () => {
     const style = app.drawing.shapes[0]?.style;
     expect([style?.strokeStyle, style?.lineWidth]).toEqual(["#abcdef", 12]);
     expect(canvas.getAttribute("aria-label")).toBe("絵");
-    expect(root.querySelector(".p2d-app-hint")?.textContent).toBe("ここに描けます");
   });
 
-  it("shows the hint while the drawing is empty and no one is pressing on it", () => {
-    const { app, canvas, part } = setup();
+  it("shows no hint on an empty drawing unless the page gives its words", () => {
+    for (const lang of ["en", "ja"] as const) {
+      const { part } = setup({ lang });
+      expect(part(".p2d-app-hint")?.checkVisibility()).toBe(false);
+    }
+  });
+
+  it("shows the hint of the page while the drawing is empty and no one is pressing on it", () => {
+    const { app, canvas, part } = setup({ labels: { drawHere: "Draw here" } });
     const hint = part(".p2d-app-hint")!;
     expect(hint.textContent).toBe("Draw here");
     expect(hint.hidden).toBe(false);

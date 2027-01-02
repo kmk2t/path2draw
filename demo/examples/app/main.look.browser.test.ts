@@ -255,8 +255,8 @@ describe("small things that tell what the app can do", () => {
     for (const word of words) expect(word.getBoundingClientRect().width).toBeLessThanOrEqual(1);
   });
 
-  it("Draw here is a pill in the middle of the paper, with the icon of the pen before the words", async () => {
-    const { root, canvas, app } = setup({}, 1000, 640);
+  it("the hint of the page is a pill in the middle of the paper, with the icon of the pen before the words", async () => {
+    const { root, canvas, app } = setup({ labels: { drawHere: "Draw here" } }, 1000, 640);
     await frames();
     const hint = root.querySelector<HTMLElement>(".p2d-app-hint") as HTMLElement;
     const icon = hint.querySelector<HTMLElement>(".p2d-icon") as HTMLElement;
@@ -282,8 +282,12 @@ describe("small things that tell what the app can do", () => {
     expect(getComputedStyle(hint).display).toBe("none");
   });
 
-  it("Draw here goes away while the first text is typed, and comes back when nothing was typed", async () => {
-    const { root, canvas, app } = setup({ tool: "text" }, 1000, 640);
+  it("the hint of the page goes away while the first text is typed, and comes back when nothing was typed", async () => {
+    const { root, canvas, app } = setup(
+      { tool: "text", labels: { drawHere: "Draw here" } },
+      1000,
+      640,
+    );
     await frames();
     const hint = root.querySelector<HTMLElement>(".p2d-app-hint") as HTMLElement;
     expect(getComputedStyle(hint).visibility).toBe("visible");

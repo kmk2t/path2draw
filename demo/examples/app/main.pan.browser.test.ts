@@ -132,8 +132,8 @@ const sameBox = (a: DOMRect, b: DOMRect, tolerance: number) => {
 };
 
 describe("panning the paper in the room", () => {
-  it("the canvas fills the room, and the paper starts in its middle with its hint", async () => {
-    const { canvas, stage, room, paper } = await setup();
+  it("the canvas fills the room, and the paper starts in its middle with the hint of the page", async () => {
+    const { canvas, stage, room, paper } = await setup({ labels: { drawHere: "Draw here" } });
     sameBox(canvas.getBoundingClientRect(), room(), 0.5);
     centered(paper(), room());
     expect(paper().width / paper().height).toBeCloseTo(1280 / 960, 2);

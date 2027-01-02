@@ -99,8 +99,8 @@ describe("the default colors of the app meet WCAG AA", () => {
     });
   }
 
-  it(`the hint "Draw here" is ${TEXT}:1 or more on the white paper`, () => {
-    const { part } = setup();
+  it(`the hint of the page is ${TEXT}:1 or more on the white paper`, () => {
+    const { part } = setup({ labels: { drawHere: "Draw here" } });
     const hint = part(".p2d-app-hint") as HTMLElement;
     expect(hint.hidden).toBe(false);
     expect(wcag2ContrastRatio(getComputedStyle(hint).color, "#fff")).toBeGreaterThanOrEqual(TEXT);

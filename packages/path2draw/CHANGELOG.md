@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: an empty drawing no longer says "Draw here"
+
+- `path2draw/ui`: the pill "Draw here" ("ここに描けます" in Japanese) in the middle of an empty drawing is gone. A page that gives its own words in `labels.drawHere` still shows them there: `labels: { drawHere: "Draw here" }` brings it back. The default of `Labels.drawHere` is now empty.
+
 ### Changed: large drawings are faster
 
 - All shapes at once: with 10,000 lines selected, a move takes about 17 ms in place of 350 to 400 ms, and letting them go 15 ms in place of 380 ms. While a page listens to `onChange`, which gets every shape on each move, a move takes about 35 ms in place of 415 ms.

@@ -2207,7 +2207,7 @@ export interface Labels {
   readonly move: string;
   /** The name of the edit tool, which moves the points of a shape. */
   readonly edit: string;
-  /** The hint on an empty drawing. */
+  /** The hint on an empty drawing. It is empty in both languages, and then no hint shows; give words to show one. */
   readonly drawHere: string;
   /** The name of the canvas, which screen readers read. */
   readonly drawing: string;
@@ -3650,8 +3650,8 @@ export interface DrawingApp {
  *   list of shapes opens over the canvas from the right. The app marks this with `data-p2d-low` on its root.
  *
  * The canvas fills the room it has, and the paper keeps the aspect ratio of the drawing in the
- * middle of it, on a desk of another color; see `zoom` for how the paper moves. "Draw here" shows
- * while the drawing is empty.
+ * middle of it, on a desk of another color; see `zoom` for how the paper moves. An empty
+ * drawing shows no hint; give `labels.drawHere` to show one on it.
  *
  * Paper or infinite canvas. With `width` or `height`, or with a `backgroundImage`, the drawing is
  * a sheet of paper, as above. Without them, it is an infinite canvas: the canvas is the whole
