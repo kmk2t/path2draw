@@ -346,6 +346,14 @@ function boundsOf(shapes: readonly ShapeData[]): DOMRectReadOnly | null {
     : null;
 }
 
+const NO_NEWS: News = { gone: [], made: [] };
+
+/** Without a list of all names, which takes long for very many shapes */
+function hasProperties(object: object): boolean {
+  for (const _ in object) return true;
+  return false;
+}
+
 const NOTHING_SELECTED: ShapeSelection = Object.freeze({
   ids: Object.freeze([]),
   shapes: Object.freeze([]),
@@ -512,12 +520,16 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
 
   let selectedIds: readonly ShapeId[] = [];
   let selectionMemo: ShapeSelection = NOTHING_SELECTED;
+  let selectionMemoOf: { ids?: readonly ShapeId[]; list?: readonly ShapeData[] } = {};
   const currentSelection = (): ShapeSelection => {
     if (selectedIds.length === 0) {
+      selectionMemoOf = {};
       selectionMemo = NOTHING_SELECTED;
       return selectionMemo;
     }
     const { list, byId } = currentShapes();
+    if (selectionMemoOf.ids === selectedIds && selectionMemoOf.list === list) return selectionMemo;
+    selectionMemoOf = { ids: selectedIds, list };
     const wanted = new Set(selectedIds);
     const shapes =
       selectedIds.length < 2
@@ -536,7 +548,7 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
     selectedIds = [...new Set(ids)].filter((id) => touchableIn(scene, id));
   };
   const pruneSelection = (): void => {
-    if (selectedIds.length === 0) return;
+    if (selectedIds.length === 0 || inModule.areSelectable(selectedIds)) return;
     const scene = store.getScene();
     if (selectedIds.every((id) => touchableIn(scene, id))) return;
     selectedIds = selectedIds.filter((id) => touchableIn(scene, id));
@@ -547,13 +559,15 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
   };
 
   const listeners = new Set<(change: DrawingChange) => void>();
-  let publishedSelection = currentSelection();
+  /** `undefined` when nobody listened to the last change */
+  let publishedSelection: ShapeSelection | undefined;
   let viewChangedWhileEnding = false;
-  const told = ({ gone, made }: News, isLive = false): Record<string, ShapeData | null> =>
-    Object.fromEntries([
-      ...gone.map((id) => [id, null]),
-      ...made.map((shape) => [shape.id, shapeDataOf(shape, isLive)]),
-    ]);
+  const told = ({ gone, made }: News, isLive = false): Record<string, ShapeData | null> => {
+    const shapes: Record<string, ShapeData | null> = {};
+    for (const id of gone) shapes[id] = null;
+    for (const shape of made) shapes[shape.id] = shapeDataOf(shape, isLive);
+    return shapes;
+  };
   /** Calls the listeners of `onChange` with what changed since the last call. */
   const notify = (viewChanged = false, inFrame = false): void => {
     if (destroyed) return;
@@ -561,15 +575,22 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
       viewChangedWhileEnding ||= viewChanged;
       return;
     }
-    const shapes = inFrame
-      ? told(inModule.newsOfPress(previewId), true)
+    if (listeners.size === 0) {
+      if (!tracker.active) inModule.skipNews();
+      publishedSelection = undefined;
+      return;
+    }
+    const news = inFrame
+      ? inModule.newsOfPress(previewId)
       : tracker.active
-        ? {}
-        : told(inModule.news());
+        ? NO_NEWS
+        : inModule.news();
+    const hasShapes = news.gone.length + news.made.length > 0;
+    const shapes = told(news, inFrame);
     const selection = currentSelection();
     const selectionChanged = selection !== publishedSelection;
     publishedSelection = selection;
-    if (Object.keys(shapes).length === 0 && !selectionChanged && !viewChanged) return;
+    if (!hasShapes && !selectionChanged && !viewChanged) return;
     callAll(listeners, shapes, selectionChanged, viewChanged);
   };
   const callAll = (
@@ -579,7 +600,7 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
     view: boolean,
   ): void => {
     const change: DrawingChange = Object.freeze({ shapes: Object.freeze(shapes), selection, view });
-    const live = tracker.active && Object.keys(shapes).length > 0;
+    const live = tracker.active && hasProperties(shapes);
     for (const listener of [...to]) {
       if (!to.has(listener) || (live && !tracker.active)) continue;
       try {
@@ -704,8 +725,6 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
   const SHARP_AFTER_ZOOM_MS = 150;
   let sharpTimer: ReturnType<typeof setTimeout> | undefined;
   let zoomRests = false;
-  /** The scene whose paths and images are kept */
-  let keptFor: Scene | null = null;
 
   const drawNow = (): void => {
     if (frame) {
@@ -778,12 +797,9 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
         }, SHARP_AFTER_ZOOM_MS);
       });
       if (!tracker.active) {
-        const scene = shownScene();
-        if (scene !== keptFor) {
-          cache.prune((id) => !!shapeWithId(id, scene));
-          images.use(scene);
-          keptFor = scene;
-        }
+        const { gone, isImageChanged } = inModule.sinceKept();
+        cache.drop(gone);
+        if (isImageChanged) images.use(shownScene());
       }
       paintPart(frameAndHandlesCanBeGrabbedBeyondTheEdge, () => {
         const overlay = tool && !drawFrame && toolFunction(tool).overlay;
@@ -1085,8 +1101,8 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
   ];
 
   const shapeIds = (ids: readonly string[], onlySelectable = false): readonly string[] => {
-    const { byId } = currentShapes();
-    return ids.every((id) => byId.has(id)) ? ids : inModule.shapeIds(ids, onlySelectable);
+    const scene = settled();
+    return ids.every((id) => shapeWithId(id, scene)) ? ids : inModule.shapeIds(ids, onlySelectable);
   };
 
   const remove = (ids: readonly string[]): string[] => {
@@ -1116,9 +1132,13 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
   const select = (ids: readonly string[]): boolean => {
     checkIds("drawing.select", ids);
     if (destroyed) return false;
-    const { byId } = currentShapes();
+    const scene = settled();
     const asked = new Set(shapeIds(ids, true));
-    setSelectedIds([...asked].filter((id) => byId.has(id)));
+    const now = store.getScene();
+    selectedIds = [...asked].filter((id) => {
+      const shape = shapeWithId(id, scene);
+      return shape && (now === scene ? canTouch(shape) : touchableIn(now, id));
+    });
     schedule();
     notify();
     return selectedIds.length === asked.size;
@@ -1394,6 +1414,7 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
       }
       if (destroyed) return () => {};
       const own = (change: DrawingChange): void => listener(change);
+      publishedSelection ??= currentSelection();
       listeners.add(own);
       return () => {
         listeners.delete(own);

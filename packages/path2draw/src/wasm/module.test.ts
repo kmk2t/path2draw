@@ -33,7 +33,9 @@ test("a page without the parts shows, changes and exports a drawing in which som
   expect(inModule.pick(25, 12, 2, [])?.id).toBe("a");
   const erasing = inModule.erase(4, false, []);
   erasing.to(25, 12);
-  expect(erasing.end()).not.toHaveLength(0);
+  erasing.end();
+  expect(store.getScene().shapes.a).toBeUndefined();
+  store.undo();
   inModule.regroup("ungroup", ["g"]);
   expect(store.getScene().shapes.a?.groups).toBeUndefined();
   store.undo();

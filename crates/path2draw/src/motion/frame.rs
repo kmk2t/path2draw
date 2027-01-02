@@ -467,11 +467,7 @@ impl Motions {
             let marks = actor.marks.as_deref().map_or(&[][..], |marks| &marks[..]);
             Placed {
                 drawn: Drawn {
-                    item: Item {
-                        number: actor.number,
-                        shape: actor.shape.clone(),
-                        is_faint: false,
-                    },
+                    item: Item::new(actor.number, actor.shape.clone()),
                     matrix,
                     form,
                     part: pen.and_then(|pen| part_at(marks, &pen.parts, pen.come)),
@@ -557,6 +553,7 @@ impl<'a> Seeing<'a> {
         Some(Shape {
             serial: shape.serial,
             born: shape.born,
+            look: 0,
             reach: Reach::of(&value, Some(shape)),
             value,
         })

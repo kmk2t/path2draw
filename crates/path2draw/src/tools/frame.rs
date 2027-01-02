@@ -4,7 +4,7 @@ use super::groups::{Groups, Places, levels_around};
 use crate::geometry::fit::{Point, point};
 use crate::geometry::num::{hypot, sqrt};
 use crate::paint::order::Item;
-use crate::scene::reach::{IDENTITY, Style, matrix_of};
+use crate::scene::reach::IDENTITY;
 use crate::scene::table::Shape;
 use crate::scene::value::key;
 use alloc::vec::Vec;
@@ -37,23 +37,18 @@ fn middle(a: Point, b: Point) -> Point {
 impl Frame {
     /// Around a shape, in its own coordinates
     pub(super) fn of(shape: &Shape, units_per_css_px: f64) -> Option<Self> {
-        let (low, high) = match shape.value.get(&key::POINTS).numbers() {
-            None => {
-                let [x, y, width, height] = shape.reach.path?;
-                ([x, y], [x + width, y + height])
-            }
-            Some(points) => box_of(points.as_chunks::<2>().0.iter().copied())?,
+        let (low, high) = if shape.reach.has_points {
+            let points = shape.value.get(&key::POINTS).numbers()?;
+            box_of(points.as_chunks::<2>().0.iter().copied())?
+        } else {
+            let [x, y, width, height] = shape.reach.path?;
+            ([x, y], [x + width, y + height])
         };
-        let matrix = *matrix_of(&shape.value);
+        let matrix = shape.reach.matrix;
         let [a, b, c, d, ..] = matrix;
         let scale = sqrt((a * d - b * c).abs());
         let scale = if scale == 0.0 { 1.0 } else { scale };
-        let style = Style::of(&shape.value);
-        let half_line = if style.has(&key::STROKE_STYLE) {
-            style.number(&key::LINE_WIDTH, 1.0) / 2.0
-        } else {
-            0.0
-        };
+        let half_line = shape.reach.half_line;
         Some(Frame {
             matrix,
             scale,
@@ -71,6 +66,10 @@ impl Frame {
         let frames = places
             .iter()
             .filter_map(|at| Frame::of(&items[*at].shape, units_per_css_px));
+        Frame::around_all(frames, units_per_css_px)
+    }
+
+    fn around_all(frames: impl Iterator<Item = Self>, units_per_css_px: f64) -> Option<Self> {
         let corners = frames.flat_map(|frame| frame.corners(0.0));
         let (low, high) = box_of(corners.map(|corner| [corner.x, corner.y]))?;
         Some(Frame {
@@ -221,7 +220,7 @@ pub struct Frames {
 impl Frames {
     pub fn new(items: &[Item], selected: &Places, units_per_css_px: f64) -> Self {
         let mut frames = Frames {
-            all: Frame::around(items, selected, units_per_css_px),
+            all: None,
             around: None,
             parts: Vec::new(),
         };
@@ -233,6 +232,17 @@ impl Frames {
         let levels = groups.levels(*first);
         if let Some(around) = levels_around(&levels, selected).checked_sub(1) {
             frames.around = frame(&levels[around]);
+        }
+        if selected.len() == 1 {
+            frames.all = frame(selected);
+            return frames;
+        }
+        let own = |at: &usize| Frame::of(&items[*at].shape, units_per_css_px);
+        let own: Vec<Frame> = selected.iter().filter_map(own).collect();
+        frames.all = Frame::around_all(own.iter().cloned(), units_per_css_px);
+        if groups.is_empty() {
+            frames.parts = own;
+            return frames;
         }
         let parts = groups.parts(selected);
         if parts.len() > 1 {

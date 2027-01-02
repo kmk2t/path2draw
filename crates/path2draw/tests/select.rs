@@ -4,10 +4,12 @@
 use path2draw::geometry::fit::{Point, point};
 use path2draw::paint::Painter;
 use path2draw::scene::history::Store;
+use path2draw::scene::table::Shape;
 use path2draw::scene::value::{Key, Object, Text, Value};
 use path2draw::tools::drag::Drag;
 use path2draw::tools::frame::{Frame, Frames, Handles, ROTATE};
-use path2draw::tools::select::{Pressed, selected_in, touched};
+use path2draw::tools::select::{Pressed, Selected, touched};
+use std::sync::Arc;
 
 fn object<const N: usize>(properties: [(&str, Value); N]) -> Value {
     let properties = properties.map(|(name, value)| (Key::new(name.as_bytes()), value));
@@ -68,24 +70,44 @@ fn names(painter: &Painter, places: &[usize]) -> String {
     places.iter().map(name).collect::<Vec<_>>().join(" ")
 }
 
-/// What is written for each shape: its id, and how far it moved
-fn moves(patches: &[Value]) -> Vec<(String, f64)> {
-    let get = |value: &Value, name: &str| {
-        value
-            .object()
-            .unwrap()
-            .get(&Key::new(name.as_bytes()))
-            .clone()
+/// What a drag by 5 writes, and then takes back: the ids, and how far each shape moved
+fn moves(drag: &Drag, store: &mut Store, painter: &Painter) -> Vec<(String, f64)> {
+    drag.end(store, painter, point(5.0, 0.0), false).unwrap();
+    let of = |shape: &Arc<Shape>| {
+        let id = String::from_utf8(shape.id().to_vec()).unwrap();
+        (id, shape.reach.matrix[4])
     };
-    let of = |patch: &Value| {
-        let id = get(patch, "id").text().unwrap().bytes().to_vec();
-        let matrix = get(&get(patch, "props"), "transform");
-        (String::from_utf8(id).unwrap(), matrix.numbers().unwrap()[4])
-    };
-    patches.iter().map(of).collect()
+    let all = store.now().shapes().map(of);
+    let moved = all.filter(|(_, by)| *by != 0.0).collect();
+    store.undo();
+    moved
 }
 
 const FIRST: Point = Point { x: 0.0, y: 0.0 };
+
+fn places(painter: &Painter, selected: &[&str]) -> Vec<usize> {
+    Selected::new(ids(selected)).places(painter.ordered().items())
+}
+
+#[test]
+fn what_is_selected_is_found_again_when_it_is_gone_and_comes_back() {
+    let (mut store, mut painter) = drawing(&[("a", ""), ("b", ""), ("c", "")]);
+    let mut selected = Selected::new(ids(&["c", "a"]));
+    let mut names = |store: &mut Store, painter: &mut Painter| {
+        painter.order(store, false);
+        let items = painter.ordered().items();
+        names(painter, &selected.places(items))
+    };
+    assert_eq!(names(&mut store, &mut painter), "a c");
+    store
+        .apply(&[object([("op", text("delete")), ("id", text("a"))])])
+        .unwrap();
+    assert_eq!(names(&mut store, &mut painter), "c");
+    store.undo();
+    assert_eq!(names(&mut store, &mut painter), "a c");
+    change(&mut store, &mut painter, "c", "locked", Value::Bool(true));
+    assert_eq!(names(&mut store, &mut painter), "a");
+}
 
 #[test]
 fn a_press_selects_the_outermost_group_and_a_second_one_goes_into_it() {
@@ -96,7 +118,8 @@ fn a_press_selects_the_outermost_group_and_a_second_one_goes_into_it() {
         ("d", ""),
     ]);
     let press = |selected: &[&str], is_second| {
-        let Pressed { whole, further } = Pressed::new(&painter, &ids(selected), 0, is_second);
+        let Pressed { whole, further } =
+            Pressed::new(&painter, &places(&painter, selected), 0, is_second);
         let names = |places: Option<Vec<usize>>| names(&painter, &places.unwrap_or_default());
         (names(whole), names(further))
     };
@@ -121,9 +144,9 @@ fn a_box_selects_what_it_touches_with_its_group_unless_someone_holds_a_part_of_i
 fn hidden_shapes_go_along_with_a_whole_group_only() {
     let (mut store, mut painter) = drawing(&[("a", "g"), ("b", "g"), ("c", "g")]);
     change(&mut store, &mut painter, "c", "hidden", Value::Bool(true));
-    let moved = |selected: &[&str]| {
-        let drag = Drag::moving(&painter, &ids(selected), FIRST);
-        moves(&drag.end(&store, &painter, point(5.0, 0.0), false))
+    let mut moved = |selected: &[&str]| {
+        let drag = Drag::moving(&painter, places(&painter, selected), FIRST);
+        moves(&drag, &mut store, &painter)
     };
     let by_5 = |id: &str| (id.to_string(), 5.0);
     assert_eq!(moved(&["a", "b"]), [by_5("a"), by_5("b"), by_5("c")]);
@@ -133,11 +156,11 @@ fn hidden_shapes_go_along_with_a_whole_group_only() {
 #[test]
 fn a_group_does_not_come_apart_when_someone_changes_a_shape_of_it_during_a_drag() {
     let (mut store, mut painter) = drawing(&[("a", "g"), ("b", "g"), ("c", "")]);
-    let drag = Drag::moving(&painter, &ids(&["a", "b", "c"]), FIRST);
+    let drag = Drag::moving(&painter, places(&painter, &["a", "b", "c"]), FIRST);
     let blue = object([("fillStyle", text("blue"))]);
     change(&mut store, &mut painter, "a", "style", blue);
-    let patches = drag.end(&store, &painter, point(5.0, 0.0), false);
-    assert_eq!(moves(&patches), [("c".to_string(), 5.0)]);
+    let moved = moves(&drag, &mut store, &painter);
+    assert_eq!(moved, [("c".to_string(), 5.0)]);
 }
 
 #[test]
@@ -145,7 +168,7 @@ fn a_drag_is_shown_and_stays_beside_what_is_held() {
     let (mut store, mut painter) = drawing(&[("a", ""), ("b", "")]);
     let delete = object([("op", text("delete")), ("id", text("b"))]);
     painter.hold_draft(vec![delete]);
-    let mut drag = Drag::moving(&painter, &ids(&["a"]), FIRST);
+    let mut drag = Drag::moving(&painter, places(&painter, &["a"]), FIRST);
     drag.show(&mut painter, point(5.0, 0.0), false);
     let written = store.now().clone();
     let shown = painter.shown(&mut store);
@@ -161,7 +184,7 @@ fn a_drag_is_shown_and_stays_beside_what_is_held() {
 fn the_frame_is_around_all_and_around_each_part_and_has_handles() {
     let (_, painter) = drawing(&[("a", "g"), ("b", "g"), ("c", "")]);
     let items = painter.ordered().items();
-    let frames = |some: &[&str]| Frames::new(items, &selected_in(items, &ids(some)), 1.0);
+    let frames = |some: &[&str]| Frames::new(items, &places(&painter, some), 1.0);
     let sides = |frame: &Frame| (frame.low, frame.high);
     let Frames { all, around, parts } = frames(&["a", "b", "c"]);
     let all = all.unwrap();

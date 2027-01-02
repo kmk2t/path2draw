@@ -59,6 +59,8 @@ export interface DrawingInModule {
   erase(radius: number, isPart: boolean, selected: readonly ShapeId[]): Erasing;
   /** The topmost shape at a point that may be changed */
   pick(x: number, y: number, tolerance: number, selected: readonly ShapeId[]): Shape | undefined;
+  /** Whether the module knows that these are there and may all be changed */
+  areSelectable(selected: readonly ShapeId[]): boolean;
   arranger(selected: readonly ShapeId[]): Arranger;
   /** The boxes around the selected shapes as they are shown */
   frames(selected: readonly ShapeId[], unitsPerCssPx: number): Frames;
@@ -83,6 +85,10 @@ export interface DrawingInModule {
   /** The ids with those of groups replaced by those of their shapes */
   shapeIds(ids: readonly string[], onlySelectable: boolean): readonly ShapeId[];
   news(): News;
+  /** Nobody asks for the news up to now */
+  skipNews(): void;
+  /** For what is kept of the shapes that are shown: those that are gone since the last time, and whether an image is another one */
+  sinceKept(): { readonly gone: readonly ShapeId[]; readonly isImageChanged: boolean };
   /** As `news`, for what the press shows now, without the shape `hidden` */
   newsOfPress(hidden: ShapeId): News;
   /** As `news`, for these shapes only */
@@ -130,10 +136,44 @@ export interface WasmStore {
   readonly inModule: DrawingInModule;
 }
 
+/** What `plainCopy` gives of anything but plain data */
+const NOT_PLAIN = Symbol();
+/** As deep as no drawing is */
+const DEEPEST_COPIED = 16;
+
+/** A copy of what JSON can hold, which shares the texts. Much quicker than a clone by the browser */
+function plainCopy(value: unknown, depth = 0): unknown {
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return value;
+  }
+  if (value === null) return value;
+  if (typeof value !== "object" || depth === DEEPEST_COPIED) return NOT_PLAIN;
+  const proto = Object.getPrototypeOf(value);
+  if (Array.isArray(value)) {
+    if (proto !== Array.prototype) return NOT_PLAIN;
+    const list: unknown[] = [];
+    for (let i = 0; i < value.length; i++) {
+      const copy = plainCopy(value[i], depth + 1);
+      if (copy === NOT_PLAIN) return NOT_PLAIN;
+      list.push(copy);
+    }
+    return list;
+  }
+  if (proto !== Object.prototype && proto !== null) return NOT_PLAIN;
+  const object: Record<string, unknown> = {};
+  for (const name of Object.keys(value)) {
+    const copy = plainCopy((value as Record<string, unknown>)[name], depth + 1);
+    if (copy === NOT_PLAIN || name === "__proto__") return NOT_PLAIN;
+    object[name] = copy;
+  }
+  return object;
+}
+
 /** A function makes the whole of it no data, and an instance of a class becomes a plain object */
 function cloned(data: unknown): unknown {
   try {
-    return structuredClone(data);
+    const copy = plainCopy(data);
+    return copy === NOT_PLAIN ? structuredClone(data) : copy;
   } catch {
     return undefined;
   }
@@ -160,6 +200,9 @@ export function createWasmStore(
 
   let scene: Scene | null = null;
   const known = new Map<number, Known>();
+  /** The shapes of the last scene, and the last one that came into it */
+  let before: Scene["shapes"] = {};
+  let lastBorn = 0;
 
   const readSheet = (): DrawingInModule["sheet"] => {
     wasm.sheet();
@@ -175,17 +218,29 @@ export function createWasmStore(
   const sync = (): Scene => {
     wasm.changes();
     const changes = module.answer();
-    for (let i = changes.count(); i > 0; i--) known.delete(changes.count());
+    const shapes = { ...before };
     for (let i = changes.count(); i > 0; i--) {
-      const shape = module.readShape(changes);
-      known.set(shape.number, shape);
+      const number = changes.count();
+      delete shapes[(known.get(number) as Known).shape.id];
+      known.delete(number);
     }
-    const shapes = [...known.values()].sort((a, b) => a.born - b.born);
-    return {
-      schema: 2,
-      ...sheet,
-      shapes: Object.fromEntries(shapes.map(({ shape }) => [shape.id, shape])),
-    };
+    // The shapes are in the order in which they came. One that comes back was there before others
+    let isInOrder = true;
+    for (let i = changes.count(); i > 0; i--) {
+      const made = module.readShape(changes);
+      const old = known.get(made.number);
+      known.set(made.number, made);
+      if (old && (old.born !== made.born || old.shape.id !== made.shape.id)) isInOrder = false;
+      if (!old && made.born < lastBorn) isInOrder = false;
+      lastBorn = Math.max(lastBorn, made.born);
+      shapes[made.shape.id] = made.shape;
+    }
+    before = isInOrder ? shapes : inOrder();
+    return { schema: 2, ...sheet, shapes: before };
+  };
+  const inOrder = (): Scene["shapes"] => {
+    const all = [...known.values()].sort((a, b) => a.born - b.born);
+    return Object.fromEntries(all.map(({ shape }) => [shape.id, shape]));
   };
   const emitIf = (isChanged: boolean): void => {
     if (!isChanged) return;
@@ -208,7 +263,10 @@ export function createWasmStore(
   module.onRestart = (rescued) => {
     const shapes = Object.fromEntries(rescued.map((shape) => [shape.id, shape]));
     known.clear();
+    before = {};
+    lastBorn = 0;
     scene = null;
+    selectedNow = undefined;
     open(sceneAsData({ schema: 2, ...sheet, shapes }), false);
     inModule.freeze(frozen);
     inModule.painter.clear();
@@ -219,6 +277,13 @@ export function createWasmStore(
   const write = (patches: readonly unknown[], isOwnStep: boolean): void => {
     const bytes = module.send((to) => to.values(patches));
     emitIf(outcome(wasm.apply(bytes, isOwnStep)));
+  };
+  /** The ids that the module has as the selected ones */
+  let selectedNow: readonly ShapeId[] | undefined;
+  const select = (ids: readonly ShapeId[]): void => {
+    if (ids === selectedNow) return;
+    wasm.select(sendIds(ids));
+    selectedNow = ids;
   };
   const sendIds = (ids: readonly ShapeId[]): number => module.send((to) => to.texts(ids));
   const readNews = (): News => {
@@ -277,14 +342,12 @@ export function createWasmStore(
   const arranging = (isBegun: number): Arranging | undefined => {
     if (!isBegun) return undefined;
     return {
-      along: [],
       to(x, y, snaps) {
         wasm.drag_to(x, y, snaps);
         return "shown";
       },
       end(x, y, snaps) {
-        wasm.drag_end(x, y, snaps);
-        return readPatches();
+        emitIf(outcome(wasm.drag_end(x, y, snaps)));
       },
       cancel: () => wasm.drag_cancel(),
     };
@@ -305,9 +368,10 @@ export function createWasmStore(
   const inModule: DrawingInModule = {
     sheet,
     painter,
-    draw(...given) {
+    draw(ctx, frame, ...given) {
       followLive();
-      return painter.draw(...given);
+      select(frame.selected);
+      return painter.draw(ctx, frame, ...given);
     },
     motions: {
       times(only, held = []) {
@@ -359,7 +423,8 @@ export function createWasmStore(
     },
     isHit: (shape, x, y, tolerance) => module.isHit(shape, x, y, tolerance),
     erase(radius, isPart, selected) {
-      wasm.erase_begin(sendIds(selected), radius, isPart);
+      select(selected);
+      wasm.erase_begin(radius, isPart);
       return {
         to(x, y) {
           followLive();
@@ -369,26 +434,32 @@ export function createWasmStore(
           return "shown";
         },
         end() {
-          wasm.erase_end();
-          return readPatches();
+          emitIf(outcome(wasm.erase_end()));
         },
       };
     },
     pick(x, y, tolerance, selected) {
       followLive();
-      const picked = wasm.pick(sendIds(selected), x, y, tolerance);
+      select(selected);
+      const picked = wasm.pick(x, y, tolerance);
       if (!picked) return undefined;
       store.getScene();
       return module.shapeAt(picked - 1, false);
     },
+    areSelectable(selected) {
+      select(selected);
+      return wasm.are_selectable() !== 0;
+    },
     arranger: (selected) => ({
       grabbed({ x, y }, range, units, { resize, rotate }) {
-        const handle = wasm.grabbed(sendIds(selected), x, y, range, units, resize, rotate);
+        select(selected);
+        const handle = wasm.grabbed(x, y, range, units, resize, rotate);
         return handle ? handle - 1 : undefined;
       },
       pressed({ x, y }, tolerance, isSecond) {
         followLive();
-        wasm.press_at(sendIds(selected), x, y, tolerance, isSecond);
+        select(selected);
+        wasm.press_at(x, y, tolerance, isSecond);
         const from = module.answer();
         const [whole, further] = [readIds(from), readIds(from)];
         return { ...(whole.length && { whole }), ...(further.length && { further }) };
@@ -397,18 +468,28 @@ export function createWasmStore(
         const [left, right] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
         const [top, bottom] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
         followLive();
-        wasm.touched_by(sendIds(selected), left, top, right, bottom);
+        select(selected);
+        wasm.touched_by(left, top, right, bottom);
         return readIds();
       },
-      drag: (ids, { x, y }, units, handle = -1) =>
-        arranging(wasm.drag_begin(sendIds(ids), handle + 1, x, y, 0, 0, units)),
-      pinch: (ids, [a, b], units) =>
-        arranging(wasm.drag_begin(sendIds(ids), PINCHES, a.x, a.y, b.x, b.y, units)),
+      drag(ids, { x, y }, units, handle = -1) {
+        select(ids);
+        return arranging(wasm.drag_begin(handle + 1, x, y, 0, 0, units));
+      },
+      pinch(ids, [a, b], units) {
+        select(ids);
+        return arranging(wasm.drag_begin(PINCHES, a.x, a.y, b.x, b.y, units));
+      },
     }),
     frames(selected, unitsPerCssPx) {
-      wasm.frames(sendIds(selected), unitsPerCssPx);
+      select(selected);
+      wasm.frames(unitsPerCssPx);
       const from = module.answer();
-      const read = () => Array.from({ length: from.count() }, () => readFrame(from));
+      const read = () => {
+        const frames: SelectionBox[] = [];
+        for (let i = from.count(); i > 0; i--) frames.push(readFrame(from));
+        return frames;
+      };
       const [[all = null], [around = null], parts] = [read(), read(), read()];
       return { all, around, parts };
     },
@@ -432,6 +513,11 @@ export function createWasmStore(
     shapeIds(ids, onlySelectable) {
       wasm.shape_ids(sendIds(ids), onlySelectable);
       return readIds();
+    },
+    skipNews: () => wasm.skip_news(),
+    sinceKept() {
+      const isImageChanged = wasm.since_kept() !== 0;
+      return { gone: readIds(), isImageChanged };
     },
     news() {
       wasm.news();

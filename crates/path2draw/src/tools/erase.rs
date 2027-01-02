@@ -8,9 +8,9 @@ use crate::geometry::num::{ceil, hypot, sqrt};
 use crate::geometry::path::{self, C, L, M, Path, Z};
 use crate::paint::Painter;
 use crate::paint::order::Ordered;
-use crate::scene::history::Store;
+use crate::scene::history::{Outcome, Store};
 use crate::scene::order::z_between;
-use crate::scene::reach::{matrix_of, outline};
+use crate::scene::reach::outline;
 use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Key, Object, Text, Value, key};
 use alloc::sync::Arc;
@@ -62,8 +62,13 @@ impl Eraser {
         self.ordered.show(now);
         let mut is_changed = false;
         let seeing = painter.seeing();
+        let low = [from.x.min(to.x), from.y.min(to.y)];
+        let high = [from.x.max(to.x), from.y.max(to.y)];
         // In this order a shape is cut by all points at once, which comes to the same
         for item in self.ordered.pressable(&self.selected) {
+            if seeing.is_none() && item.near.is_far(low, high, self.radius) {
+                continue;
+            }
             let shape = &item.shape;
             let moved = seeing.as_ref().and_then(|seeing| seeing.shape(item.number));
             let seen = moved.as_ref().unwrap_or(shape);
@@ -85,12 +90,17 @@ impl Eraser {
             for i in 1..=steps as u32 {
                 let t = |from: f64, to: f64| from + (to - from) * i as f64 / steps;
                 let on = point(t(from.x, to.x), t(from.y, to.y));
+                let spot = [on.x, on.y];
+                // A fast move has many points, of which most are far from the shape
+                if seeing.is_none() && item.near.is_far(spot, spot, self.radius) {
+                    continue;
+                }
                 let target = match at {
                     Some(_) if is_whole => break,
                     Some(at) => &mut self.targets[at],
                     None => {
                         let ends = if is_whole { Ends::OfStyle } else { Ends::Round };
-                        if !hits(seen, ends, [on.x, on.y], self.radius) {
+                        if !hits(seen, ends, spot, self.radius) {
                             continue;
                         }
                         let left = if is_whole {
@@ -147,19 +157,22 @@ impl Eraser {
         painter.set_draft(self.patches_of(store.now(), |_| true), Vec::new());
     }
 
-    /// As `patches`, without the shapes that someone else holds since, or changed since a part of
-    /// them was erased
-    pub fn end(&mut self, store: &Store, painter: &Painter) -> Vec<Value> {
+    /// Writes what `show` showed last, without the shapes that someone else holds since, or changed
+    /// since a part of them was erased
+    pub fn end(&mut self, store: &mut Store, painter: &Painter) -> Outcome {
         let now = store.now();
         let is_part = self.is_part;
-        self.patches_of(now, |shape| {
+        let patches = self.patches_of(now, |shape| {
             let is_same = |now: &&Arc<Shape>| !is_part || core::ptr::eq(&***now, shape);
             let now = store.find(shape.id()).filter(is_same);
             now.is_some_and(|now| painter.is_free(now))
-        })
+        });
+        store.apply(&patches)
     }
 
-    fn patches_of(&mut self, now: &Table, is_in: impl Fn(&Shape) -> bool) -> Vec<Value> {
+    fn patches_of(&mut self, now: &Arc<Table>, is_in: impl Fn(&Shape) -> bool) -> Vec<Value> {
+        self.ordered.show(now);
+        let ordered = &self.ordered;
         let mut all = Vec::new();
         for Target {
             shape,
@@ -169,7 +182,7 @@ impl Eraser {
         } in &mut self.targets
         {
             if is_in(shape) {
-                let made = || patches_that_leave(left, shape, now);
+                let made = || patches_that_leave(left, shape, ordered.z_above(shape));
                 all.extend_from_slice(patches.get_or_insert_with(made));
             }
         }
@@ -204,7 +217,7 @@ impl Target {
             return false;
         }
         let value = &self.shape.value;
-        let [a, b, c, d, e, f] = *matrix_of(value);
+        let [a, b, c, d, e, f] = self.shape.reach.matrix;
         let size = a * d - b * c;
         let (x, y) = (on.x - e, on.y - f);
         let on = point((d * x - c * y) / size, (a * y - b * x) / size);
@@ -230,7 +243,7 @@ fn is_near(shape: &Shape, radius: f64, from: Point, to: Point) -> bool {
         return false;
     };
     // A tolerance goes farther in the direction in which the transform makes the shape longer
-    let [a, b, c, d, ..] = *matrix_of(&shape.value);
+    let [a, b, c, d, ..] = shape.reach.matrix;
     let most = sqrt(a * a + b * b + c * c + d * d) / sqrt((a * d - b * c).abs());
     let by = radius * most.max(1.0);
     !(from.x.max(to.x) + by < x
@@ -267,7 +280,7 @@ const OF_THE_LINE: [Key; 7] = [
     key::LINE_DASH_OFFSET,
 ];
 
-fn patches_that_leave(chains: &[Chain], shape: &Shape, now: &Table) -> Vec<Value> {
+fn patches_that_leave(chains: &[Chain], shape: &Shape, above: Option<&[u8]>) -> Vec<Value> {
     let value = &shape.value;
     let empty = Object::default();
     let style = value.get(&key::STYLE).object().unwrap_or(&empty);
@@ -282,8 +295,6 @@ fn patches_that_leave(chains: &[Chain], shape: &Shape, now: &Table) -> Vec<Value
     if is_morph {
         kept.remove(&key::MOTION);
     }
-    let above = now.shapes().map(|other| other.z());
-    let above = above.filter(|z| *z > shape.z()).min();
     let mut z = shape.z().to_vec();
     let mut one_more = |(key, line): (Key, Value), style: &Object| {
         if let Some(next) = z_between(Some(&z), above) {

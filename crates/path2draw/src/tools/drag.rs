@@ -1,16 +1,15 @@
 //! A drag that gives shapes another transform: it moves, resizes or turns them.
 
 use super::frame::{Frame, ROTATE};
-use super::groups::{Groups, path_of};
+use super::groups::{Groups, Places, path_of};
 use super::patch::update;
-use super::select::selected_in;
 use crate::geometry::fit::{Point, point};
 use crate::geometry::num::{PI, atan2, cos, floor, sin};
 use crate::paint::Painter;
-use crate::scene::history::Store;
-use crate::scene::reach::{matrix_of, multiply};
+use crate::scene::history::{Moved, Outcome, Store};
+use crate::scene::reach::multiply;
 use crate::scene::table::Shape;
-use crate::scene::value::{Object, Text, Value, key};
+use crate::scene::value::{Object, Value, key};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
@@ -51,8 +50,8 @@ enum Change {
 pub struct Drag {
     first: Point,
     way: Way,
-    /// As they were pressed: those that are selected, then those that go along
-    shapes: Vec<Arc<Shape>>,
+    /// As they were pressed, with their numbers: those that are selected, then those that go along
+    shapes: Vec<(u32, Arc<Shape>)>,
     selected: usize,
 }
 
@@ -79,12 +78,15 @@ impl Change {
 }
 
 impl Drag {
-    fn new(painter: &Painter, ids: &[Text], first: Point, way: Way) -> Self {
+    fn new(painter: &Painter, selected: Places, first: Point, way: Way) -> Self {
         let items = painter.ordered().items();
-        let mut places = selected_in(items, ids);
+        let mut places = selected;
         let selected = places.len();
         places.extend(Groups::new(items).going_along(&places));
-        let shapes = places.iter().map(|at| items[*at].shape.clone()).collect();
+        let shapes = places.iter().map(|at| &items[*at]);
+        let shapes = shapes
+            .map(|item| (item.number, item.shape.clone()))
+            .collect();
         Drag {
             first,
             way,
@@ -93,27 +95,26 @@ impl Drag {
         }
     }
 
-    pub fn moving(painter: &Painter, ids: &[Text], first: Point) -> Self {
-        Drag::new(painter, ids, first, Way::Move)
+    pub fn moving(painter: &Painter, selected: Places, first: Point) -> Self {
+        Drag::new(painter, selected, first, Way::Move)
     }
 
     /// The press is on a handle of the frame. `None` when the frame has no size
     pub fn by_handle(
         painter: &Painter,
-        ids: &[Text],
+        selected: Places,
         first: Point,
         handle: u32,
         units_per_css_px: f64,
     ) -> Option<Self> {
         let items = painter.ordered().items();
-        let places = selected_in(items, ids);
-        let frame = Frame::around(items, &places, units_per_css_px)?;
+        let frame = Frame::around(items, &selected, units_per_css_px)?;
         let way = if handle == ROTATE {
             let around = frame.middle();
             Way::Turn {
                 around,
                 handle_angle: angle(around, frame.rotate_handle(1.0)),
-                frame: (places.len() > 1).then_some(frame),
+                frame: (selected.len() > 1).then_some(frame),
                 turned: None,
             }
         } else {
@@ -131,33 +132,25 @@ impl Drag {
                 smallest: frame.smallest_factor(units_per_css_px),
             }
         };
-        Some(Drag::new(painter, ids, first, way))
+        Some(Drag::new(painter, selected, first, way))
     }
 
     /// Two fingers, which are both in the frame, or `None`
     pub fn by_pinch(
         painter: &Painter,
-        ids: &[Text],
+        selected: Places,
         fingers: [Point; 2],
         units_per_css_px: f64,
     ) -> Option<Self> {
         let items = painter.ordered().items();
-        let frame = Frame::around(items, &selected_in(items, ids), units_per_css_px)?;
+        let frame = Frame::around(items, &selected, units_per_css_px)?;
         let [one, two] = fingers;
         let way = Way::Pinch {
             around: point((one.x + two.x) / 2.0, (one.y + two.y) / 2.0),
             smallest: frame.smallest_factor(units_per_css_px),
         };
         let is_in = fingers.iter().all(|finger| frame.has(*finger));
-        is_in.then(|| Drag::new(painter, ids, one, way))
-    }
-
-    /// The ids of the hidden and locked shapes that go along
-    fn along(&self) -> Vec<Text> {
-        let along = self.shapes[self.selected..].iter();
-        along
-            .filter_map(|shape| shape.value.get(&key::ID).text().cloned())
-            .collect()
+        is_in.then(|| Drag::new(painter, selected, one, way))
     }
 
     /// The frame around several shapes, turned as they are
@@ -180,38 +173,47 @@ impl Drag {
                 frame
             });
         }
-        painter.set_draft(self.patches(change, |_| true), self.along());
+        let change = change.as_ref();
+        let shapes = self.shapes.iter().enumerate();
+        let moved = shapes.filter_map(|(at, (number, shape))| {
+            Some(Moved {
+                number: *number,
+                matrix: change?.of(&shape.reach.matrix, first),
+                shape: shape.clone(),
+                goes_along: at >= self.selected,
+            })
+        });
+        painter.set_dragged(moved.collect());
     }
 
-    /// The patches to write. A shape that someone else removed, changed or froze since the press
-    /// keeps what they wrote, and so do the others of its outermost group, so that a group never
-    /// comes apart
-    pub fn end(&self, store: &Store, painter: &Painter, to: Point, snaps: bool) -> Vec<Value> {
-        let is_kept = |shape: &Arc<Shape>| {
-            let now = store.find(shape.id());
+    /// Writes them. A shape that someone else removed, changed or froze since the press keeps what
+    /// they wrote, and so do the others of its outermost group, so that a group never comes apart
+    pub fn end(&self, store: &mut Store, painter: &Painter, to: Point, snaps: bool) -> Outcome {
+        let Some(change) = self.change(to, snaps) else {
+            return Ok(false);
+        };
+        let now = store.now();
+        let is_kept = |(number, shape): &(u32, Arc<Shape>)| {
+            let now = now.at(*number);
             now.is_some_and(|now| Arc::ptr_eq(now, shape)) && !painter.is_frozen(shape)
         };
         let outermost = |shape: &Shape| path_of(shape).first().cloned();
-        let changed: Vec<_> = self.shapes.iter().filter(|shape| !is_kept(shape)).collect();
-        let groups: Vec<_> = changed.iter().filter_map(|one| outermost(one)).collect();
-        self.patches(self.change(to, snaps), |shape| match outermost(shape) {
-            _ if changed.is_empty() => true,
+        let changed: Vec<_> = self.shapes.iter().filter(|one| !is_kept(one)).collect();
+        let groups = changed.iter().filter_map(|(_, one)| outermost(one));
+        let groups: Vec<_> = groups.collect();
+        let is_in = |one: &(u32, Arc<Shape>)| match outermost(&one.1) {
             Some(group) => !groups.contains(&group),
-            None => is_kept(shape),
-        })
-    }
-
-    fn patches(&self, change: Option<Change>, is_in: impl Fn(&Arc<Shape>) -> bool) -> Vec<Value> {
-        let Some(change) = change else {
-            return Vec::new();
+            None => is_kept(one),
         };
-        let shapes = self.shapes.iter().filter(|shape| is_in(shape));
-        let patch = |shape: &Arc<Shape>| {
-            let matrix = change.of(matrix_of(&shape.value), self.first);
+        let shapes = self.shapes.iter();
+        let shapes = shapes.filter(|one| changed.is_empty() || is_in(one));
+        let placed = shapes
+            .map(|(number, shape)| (*number, change.of(&shape.reach.matrix, self.first)))
+            .collect::<Vec<_>>();
+        store.place(&placed, |shape, matrix| {
             let matrix = Value::Numbers(matrix.into());
             update(shape, Object::new(Vec::from([(key::TRANSFORM, matrix)])))
-        };
-        shapes.map(patch).collect()
+        })
     }
 
     fn change(&self, to: Point, snaps: bool) -> Option<Change> {

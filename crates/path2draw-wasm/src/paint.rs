@@ -50,16 +50,16 @@ extern "C" fn forget_pictures() {
     with_drawing(|drawing| drawing.painter.forget_pictures());
 }
 
-/// The input is the size of the canvas, the placement, the view, whether the zoom rests, and the ids
-/// of the selected shapes. The answer is the shapes that JavaScript lacks, and the steps. Gives
+/// The input is the size of the canvas, the placement, the view, and whether the zoom rests. The
+/// answer is the shapes that JavaScript lacks, and the steps. Gives
 /// whether the shapes are shown scaled (1), or that colors are missing (2): then the answer is those,
 /// and nothing was done.
 #[unsafe(no_mangle)]
 extern "C" fn draw(bytes: usize) -> u32 {
-    let (frame, selected) = with_input(bytes, |input| {
+    let frame = with_input(bytes, |input| {
         let mut input = Reader(input);
         let mut number = || input.numbers(1).next().unwrap_or(0.0);
-        let frame = Frame {
+        Frame {
             width: number(),
             height: number(),
             to: Placement {
@@ -70,14 +70,14 @@ extern "C" fn draw(bytes: usize) -> u32 {
             },
             view: [number(), number(), number(), number()],
             is_sharp: number() != 0.0,
-        };
-        (frame, input.texts())
+        }
     });
     with_drawing(|drawing| {
         let Drawing {
             store,
             painter,
             sent,
+            selected,
             ..
         } = drawing;
         if painter.is_live() {
@@ -88,7 +88,7 @@ extern "C" fn draw(bytes: usize) -> u32 {
         }
         let mut steps = Vec::new();
         let now = store.now().clone();
-        let is_scaled = painter.draw(&mut steps, store, &selected, &frame);
+        let is_scaled = painter.draw(&mut steps, store, selected.ids(), &frame);
         // What moves is not as the drawing has it
         let frames = steps.iter().map(|step| match step {
             Step::Direct { items, .. } if painter.is_live() => Some(painter.live_frame(items)),
@@ -183,8 +183,16 @@ fn write_step(out: &mut Vec<u8>, step: &Step, sent: &Sent) {
             out.extend([3, *which as u8]);
             write_numbers(out, &[*x, *y]);
         }
-        Step::Merge => out.push(4),
-        Step::Show(which) => out.extend([5, *which as u8]),
+        Step::Merge(which) => out.extend([4, *which as u8]),
+        Step::Show { which, x, y } => {
+            out.extend([5, *which as u8]);
+            write_numbers(out, &[*x, *y]);
+        }
+        Step::Swap => out.push(10),
+        Step::ShowParts(parts) => {
+            out.push(11);
+            write_parts(out, parts);
+        }
         Step::Direct { at, items } => {
             out.push(6);
             write_items(out, at, items, sent);

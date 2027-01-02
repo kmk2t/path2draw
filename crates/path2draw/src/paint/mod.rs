@@ -9,15 +9,16 @@ use crate::geometry::Box4;
 use crate::motion::Motions;
 use crate::motion::frame::{Live, Node, Now, Seeing};
 use crate::motion::look::Colors;
-use crate::scene::history::{Shown, Store};
+use crate::scene::history::{Moved, Shown, Store};
 use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Object, Text, Value, key};
 use crate::sort::sort;
 use crate::svg::element::Element;
 use crate::svg::motions::{drawn_boxes, export_box};
 use crate::svg::render::{Options, Scene, render};
-use crate::tools::hit::{Ends, hits};
+use crate::tools::hit::{Ends, hits, hits_item};
 use alloc::sync::Arc;
+use alloc::vec;
 use alloc::vec::Vec;
 use layers::{Frame, Layers, Step};
 use order::{Item, Ordered};
@@ -32,6 +33,11 @@ impl IdSet {
         IdSet(ids)
     }
 
+    /// Whether the shape is one of them
+    pub fn names(&self, shape: &Shape) -> bool {
+        !self.0.is_empty() && self.has(shape.id())
+    }
+
     pub fn has(&self, id: &[u8]) -> bool {
         self.0.binary_search_by(|one| one.bytes().cmp(id)).is_ok()
     }
@@ -44,6 +50,8 @@ pub struct Painter {
     held: Vec<Shown>,
     draft: Vec<Shown>,
     going_along: IdSet,
+    /// What a drag moves, in the place of a draft
+    dragged: Vec<Moved>,
     frozen: IdSet,
     /// The drawing with the draft, and the one without it
     shown: Option<[Arc<Table>; 2]>,
@@ -64,7 +72,14 @@ impl Painter {
     pub fn set_draft(&mut self, draft: Vec<Value>, going_along: Vec<Text>) {
         self.draft = draft.into_iter().map(Shown::new).collect();
         self.going_along = IdSet::new(going_along);
+        self.dragged = Vec::new();
         self.shown = None;
+    }
+
+    /// As `set_draft`, for shapes that only get another transform
+    pub fn set_dragged(&mut self, dragged: Vec<Moved>) {
+        self.set_draft(Vec::new(), Vec::new());
+        self.dragged = dragged;
     }
 
     /// As `set_draft`, for patches that come before those of the draft, and stay when it changes
@@ -95,12 +110,15 @@ impl Painter {
             let Some(shape) = shape else {
                 return patch.get(&key::OP).is("put");
             };
-            let has = |key| !shape.value.get(&key).is_undefined();
-            let is_held = has(key::HIDDEN) || has(key::LOCKED);
             patch.get(&key::OP).is("put")
-                || !self.frozen.has(shape.id()) && (!is_held || self.going_along.has(shape.id()))
+                || !self.frozen.names(shape)
+                    && (shape.is_touchable() || self.going_along.names(shape))
         };
-        let shown = store.with_draft([&mut self.held, &mut self.draft], may_change);
+        let may_move = |moved: &Moved, shape: &Shape| {
+            (moved.goes_along || shape.is_touchable()) && !self.frozen.names(shape)
+        };
+        let drafts = [&mut self.held[..], &mut self.draft];
+        let shown = store.with_draft(drafts, may_change, &self.dragged, may_move);
         self.shown = Some([shown.clone(), store.now().clone()]);
         shown
     }
@@ -111,7 +129,7 @@ impl Painter {
     }
 
     pub fn is_frozen(&self, shape: &Shape) -> bool {
-        self.frozen.has(shape.id())
+        self.frozen.names(shape)
     }
 
     /// Gets `ordered` ready. `is_drafted`: with the draft
@@ -194,7 +212,7 @@ impl Painter {
     /// The drawing as its exports show it: the part of it, and the shapes from the lowest
     pub fn at_rest(&mut self, store: &mut Store) -> (Box4, Vec<Item>) {
         self.order(store, false);
-        let items = self.ordered.seen(&[]);
+        let items = self.ordered.seen(&[]).into_owned();
         (export_box(store.now(), drawn_boxes(&items)), items)
     }
 
@@ -222,10 +240,13 @@ impl Painter {
     ) -> Option<u32> {
         self.order_version(store.now());
         let seeing = self.seeing();
-        let is_hit = |Item { shape, number, .. }: &&Item| {
-            let moved = seeing.as_ref().and_then(|seeing| seeing.shape(*number));
-            let seen = moved.as_ref().unwrap_or(shape);
-            self.is_free(shape) && hits(seen, Ends::OfStyle, at, tolerance)
+        let is_hit = |item: &&Item| {
+            let moved = seeing.as_ref().and_then(|seeing| seeing.shape(item.number));
+            let is_hit = match moved {
+                Some(seen) => hits(&seen, Ends::OfStyle, at, tolerance),
+                None => hits_item(item, Ends::OfStyle, at, tolerance),
+            };
+            is_hit && self.is_free(&item.shape)
         };
         let item = self.ordered.pressable(selected).find(is_hit)?;
         Some(item.number)
@@ -256,12 +277,14 @@ impl Painter {
         let base = store.pressed_on();
         let is_as_written = Arc::ptr_eq(base, &shown);
         // What a press or a draft changes, it changes again on each move
+        let mut is_changed = vec![false; shown.end() as usize];
+        shown.changes(base, &mut |number, _, new| {
+            if new.is_some() {
+                is_changed[number as usize] = true;
+            }
+        });
         let is_live = |item: &Item| {
-            let written = base.at(item.number);
-            moves(item)
-                || !is_as_written
-                    && (item.is_faint
-                        || written.is_none_or(|shape| !Arc::ptr_eq(shape, &item.shape)))
+            is_changed[item.number as usize] || !is_as_written && item.is_faint || moves(item)
         };
         let items = self.ordered.seen(selected);
         let moves: Option<&dyn Fn(&Item) -> bool> = moving.as_ref().map(|_| &moves as _);

@@ -129,7 +129,7 @@ function erase(module, { shapes, isPart, radius, way }) {
   const shown = way.map(
     (place) => erasing.to(...place) && sorted(store.inModule.shown().shapes, known),
   );
-  store.apply(erasing.end());
+  erasing.end();
   return { shown, left: sorted(store.getScene().shapes, known) };
 }
 
@@ -186,7 +186,10 @@ function arrange(module, plan) {
   const shown = Object.values(inModule.shown().shapes).map(({ transform }) => transform ?? null);
   const framesOfDraft = inModule.frames(ids, units);
   store.apply(other);
-  return { ...found, shown, framesOfDraft, written: drag.end(...way) };
+  const before = store.getScene().shapes;
+  drag.end(...way);
+  const written = Object.values(store.getScene().shapes).filter((one) => before[one.id] !== one);
+  return { ...found, shown, framesOfDraft, written };
 }
 
 const paths = given((from) => {

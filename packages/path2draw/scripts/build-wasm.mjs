@@ -14,6 +14,8 @@ const root = resolve(import.meta.dirname, "../../..");
 const TARGET = "wasm32-unknown-unknown";
 // Chrome 75, Firefox 79 and Safari 15 have all three
 const RUST_FEATURES = "+bulk-memory,+nontrapping-fptoint,+sign-ext";
+/** Where in the code each panic is, which nothing reads: a panic only stops the module. 2 kB of gzip */
+const NO_LOCATIONS = "-Zlocation-detail=none";
 const STACK_BYTES = 65536;
 /** Where the code of the crates is, which is in the module and would differ between computers */
 const CRATES = resolve(process.env.CARGO_HOME ?? resolve(homedir(), ".cargo"), "registry/src");
@@ -30,13 +32,34 @@ export function buildWasm() {
   compile("path2draw-wasm");
   const whole = `${FILES.first}.${process.pid}.wat`;
   optimize(compiled("path2draw-wasm"), whole, [...keptApart, "-Oz", "--converge", "-g", "-S"]);
-  const texts = split(readFileSync(whole, "utf8"));
+  const texts = split(withInstructions(readFileSync(whole, "utf8")));
   const made = Object.entries(FILES).map(([name, file]) => {
     writeFileSync(whole, texts[name]);
     return [name, finished(whole, file)];
   });
   rmSync(whole);
   return Object.fromEntries(made);
+}
+
+/** The functions of libm that WebAssembly has an instruction for. Both give the same number, always */
+const INSTRUCTIONS = ["sqrt", "floor", "ceil"];
+
+/**
+ * Calls of those functions as the instruction, which takes a tenth of the time. Rust has it on this
+ * target only in `std`, which is not in the module. `text` has the names of the functions
+ */
+function withInstructions(text) {
+  return INSTRUCTIONS.reduce((text, name) => {
+    const named = new RegExp(`^ \\(func \\$_RNv\\S*4libm4math\\S*${name.length}${name} `, "gm");
+    const found = text.match(named)?.length;
+    if (found !== 1) throw new Error(`build-wasm: ${found ?? 0} functions are ${name}, not 1`);
+    const start = text.search(named);
+    const end = text.indexOf("\n )\n", start);
+    const head = /^ \(func \$\S+ \(param (\$\S+) f64\) \(result f64\)\n/.exec(text.slice(start));
+    if (!head) throw new Error(`build-wasm: ${name} does not take a number and give one`);
+    const body = `${head[0]}  (f64.${name} (local.get ${head[1]}))`;
+    return text.slice(0, start) + body + text.slice(end);
+  }, text);
 }
 
 /** The bytes of the module that traces a picture */
@@ -112,7 +135,9 @@ function compile(crate) {
       stdio: "inherit",
       env: {
         ...process.env,
-        RUSTFLAGS: `-Ctarget-feature=${RUST_FEATURES} -Clink-arg=-zstack-size=${STACK_BYTES} -Clink-arg=--export=__stack_pointer --remap-path-prefix=${CRATES}=`,
+        // The flag for the locations is not stable, and rust-toolchain.toml names one version
+        RUSTC_BOOTSTRAP: "1",
+        RUSTFLAGS: `${NO_LOCATIONS} -Ctarget-feature=${RUST_FEATURES} -Clink-arg=-zstack-size=${STACK_BYTES} -Clink-arg=--export=__stack_pointer --remap-path-prefix=${CRATES}=`,
       },
     },
   );

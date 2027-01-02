@@ -2,6 +2,7 @@
 //! is a list and not a map.
 
 use super::value::Text;
+use crate::sort::sort;
 use alloc::vec::Vec;
 
 /// With fewer numbers than this, none is looked for that could be used again
@@ -25,6 +26,18 @@ impl Ids {
 
     pub fn find(&self, id: &[u8]) -> Option<u32> {
         self.place(id).ok().map(|at| self.sorted[at])
+    }
+
+    /// Numbers for the ids of a new drawing, which are all different, in their order
+    pub fn of(ids: Vec<Text>) -> Self {
+        let mut sorted = (0..ids.len() as u32).collect();
+        let text = |at: &u32| ids[*at as usize].bytes();
+        sort(&mut sorted, |a, b| text(a).cmp(text(b)));
+        Ids {
+            texts: ids.into_iter().map(Some).collect(),
+            sorted,
+            ..Ids::default()
+        }
     }
 
     pub fn find_or_add(&mut self, id: &Text) -> u32 {

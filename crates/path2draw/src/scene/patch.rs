@@ -16,12 +16,41 @@ pub struct Names {
 }
 
 impl Names {
+    pub fn new(ids: Ids) -> Self {
+        Names {
+            ids,
+            ..Names::default()
+        }
+    }
+
     pub fn shape(&mut self, value: Object, before: Option<&Shape>) -> Arc<Shape> {
+        let reach = Reach::of(&value, before);
+        let born = before.map(|before| before.born);
+        self.made(value, reach, born, None)
+    }
+
+    /// The same shape with another transform
+    fn placed(&mut self, shape: &Shape, matrix: [f64; 6]) -> Arc<Shape> {
+        let mut reach = shape.reach.clone();
+        reach.place(&matrix);
+        let matrix = Value::Numbers(Arc::new(matrix));
+        let value = shape.value.with(&key::TRANSFORM, matrix);
+        self.made(value, reach, Some(shape.born), Some(shape.look))
+    }
+
+    fn made(
+        &mut self,
+        value: Object,
+        reach: Reach,
+        born: Option<u64>,
+        look: Option<u64>,
+    ) -> Arc<Shape> {
         self.last_serial += 1;
         Arc::new(Shape {
             serial: self.last_serial,
-            born: before.map_or(self.last_serial, |before| before.born),
-            reach: Reach::of(&value, before),
+            born: born.unwrap_or(self.last_serial),
+            look: look.unwrap_or(self.last_serial),
+            reach,
             value,
         })
     }
@@ -75,6 +104,13 @@ impl<'a> Edit<'a> {
             self.set(number, None);
             return Ok(None);
         };
+        if let [(key::TRANSFORM, matrix)] = props.properties()
+            && let Some(matrix) = matrix.numbers().and_then(|matrix| matrix.try_into().ok())
+        {
+            let shape = self.names.placed(&old, matrix);
+            self.set(number, Some(shape));
+            return Ok(None);
+        }
         let mut next = old.value.clone();
         for (key, value) in props.properties() {
             match value {
@@ -96,6 +132,14 @@ impl<'a> Edit<'a> {
         let shape = self.names.shape(next, Some(&old));
         self.set(number, Some(shape));
         Ok(None)
+    }
+
+    /// As the update of a transform, which is right
+    pub fn place(&mut self, number: u32, matrix: [f64; 6]) {
+        if let Some(shape) = self.table.at(number) {
+            let placed = self.names.placed(shape, matrix);
+            self.set(number, Some(placed));
+        }
     }
 
     fn set(&mut self, number: u32, shape: Option<Arc<Shape>>) {

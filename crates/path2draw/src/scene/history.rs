@@ -2,7 +2,8 @@
 //! takes its place at once: when a change stops halfway, nothing of it is there.
 
 use super::SCHEMA;
-use super::check::{Issue, check_scene};
+use super::check::{Issue, check_patch, check_scene};
+use super::ids::Ids;
 use super::patch::{Edit, Names};
 use super::table::{Shape, Table, Written};
 use super::update::Update;
@@ -70,6 +71,16 @@ impl Shown {
     }
 }
 
+/// A shape that is only shown at another place
+pub struct Moved {
+    pub number: u32,
+    /// As it was when the drag began: now it can be another one with the same id
+    pub shape: Arc<Shape>,
+    pub matrix: [f64; 6],
+    /// It goes along with others, also when it is hidden or locked
+    pub goes_along: bool,
+}
+
 /// Whether the drawing changed, or what is wrong with the change
 pub type Outcome = Result<bool, Vec<Issue>>;
 
@@ -128,17 +139,18 @@ impl Store {
         let scene = data.object().unwrap_or(&empty);
         let [width, height] = [key::WIDTH, key::HEIGHT].map(|side| scene.get(&side).number());
         let size = width.zip(height).map(|(width, height)| [width, height]);
-        let mut names = Names::default();
-        let mut table = Table::new(size, scene.get(&key::BACKGROUND).clone());
         let shapes = scene.get(&key::SHAPES).object().unwrap_or(&empty);
-        for (_, shape) in shapes.properties() {
-            let shape = shape.object().and_then(|shape| {
-                let number = names.ids.find_or_add(shape.get(&key::ID).text()?);
-                Some((number, names.shape(read(shape.clone()), None)))
-            });
-            if let Some((number, shape)) = shape {
-                table.set(number, Some(shape));
-            }
+        let shapes = shapes.properties().iter();
+        let shapes = shapes.filter_map(|(_, shape)| {
+            let shape = shape.object()?;
+            Some((shape.get(&key::ID).text()?.clone(), shape))
+        });
+        let (ids, shapes): (Vec<_>, Vec<_>) = shapes.unzip();
+        let mut names = Names::new(Ids::of(ids));
+        let mut table = Table::new(size, scene.get(&key::BACKGROUND).clone());
+        for (number, shape) in shapes.into_iter().enumerate() {
+            let shape = names.shape(read(shape.clone()), None);
+            table.set(number as u32, Some(shape));
         }
         Store {
             names,
@@ -186,6 +198,8 @@ impl Store {
         &mut self,
         drafts: [&mut [Shown]; 2],
         may_change: impl Fn(&Object, Option<&Shape>) -> bool,
+        moved: &[Moved],
+        may_move: impl Fn(&Moved, &Shape) -> bool,
     ) -> Version {
         let mut edit = Edit::new(&mut self.names, &self.state.now);
         for Shown { patch, put } in drafts.into_iter().flatten() {
@@ -196,6 +210,18 @@ impl Store {
             let shape = id.and_then(|id| edit.find(id.bytes()));
             if may_change(object, shape.map(|shape| &**shape)) {
                 *put = edit.apply(patch, put.as_ref()).unwrap_or_default();
+            }
+        }
+        for one in moved {
+            let shape = edit.table().at(one.number);
+            let is_it = |shape: &&Arc<Shape>| {
+                Arc::ptr_eq(shape, &one.shape) || shape.id() == one.shape.id()
+            };
+            if shape
+                .filter(is_it)
+                .is_some_and(|shape| may_move(one, shape))
+            {
+                edit.place(one.number, one.matrix);
             }
         }
         edit.done().map_or_else(|| self.state.now.clone(), Arc::new)
@@ -233,8 +259,13 @@ impl Store {
         for patch in patches {
             edit.apply(patch, None)?;
         }
-        let Some(table) = edit.done() else {
-            return Ok(false);
+        let table = edit.done();
+        Ok(self.write(table))
+    }
+
+    fn write(&mut self, table: Option<Table>) -> bool {
+        let Some(table) = table else {
+            return false;
         };
         let mut next = self.state.clone();
         let before = core::mem::replace(&mut next.now, Arc::new(table));
@@ -242,7 +273,28 @@ impl Store {
             next.record(before, self.limit);
         }
         self.commit(next);
-        Ok(true)
+        true
+    }
+
+    /// As `apply`, for shapes that only get another transform, by their numbers. What is wrong with
+    /// one of those is in a patch for it
+    pub fn place(
+        &mut self,
+        placed: &[(u32, [f64; 6])],
+        patch: impl Fn(&Shape, [f64; 6]) -> Value,
+    ) -> Outcome {
+        for (number, matrix) in placed {
+            let shape = self.state.now.at(*number);
+            if let Some(shape) = shape.filter(|_| !matrix.iter().all(|n| n.is_finite())) {
+                check_patch(&patch(shape, *matrix))?;
+            }
+        }
+        let mut edit = Edit::new(&mut self.names, &self.state.now);
+        for (number, matrix) in placed {
+            edit.place(*number, *matrix);
+        }
+        let table = edit.done();
+        Ok(self.write(table))
     }
 
     /// As `apply`, but always as one step to undo: under an open step the patches are written below

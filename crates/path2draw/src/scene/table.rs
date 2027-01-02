@@ -16,6 +16,8 @@ pub struct Shape {
     pub serial: u64,
     /// The serial that the shape had when its id came into the drawing: the order of the ids
     pub born: u64,
+    /// The serial of the first shape that is as this one but for the transform. 0 in no store
+    pub look: u64,
     pub value: Object,
     pub reach: Reach,
 }
@@ -26,6 +28,7 @@ impl Shape {
         Shape {
             serial: 0,
             born: 0,
+            look: 0,
             reach: Reach::of(&value, None),
             value,
         }
@@ -33,7 +36,7 @@ impl Shape {
 
     /// Whether a press can meet it: it is neither hidden nor locked
     pub fn is_touchable(&self) -> bool {
-        !self.reach.is_hidden && self.value.get(&key::LOCKED).is_undefined()
+        !self.reach.is_hidden && !self.reach.is_locked
     }
 
     fn text(&self, key: &super::value::Key) -> &[u8] {
@@ -81,6 +84,10 @@ pub struct Table {
 
 /// Parts that were written, as they were and as they are
 pub type Written = Vec<(Part, Part)>;
+
+/// Gets a number, the shape that there was and the one that there is. Not a type parameter, so that the
+/// search is in the module once and not for each use
+type OnChange<'a, 'b> = &'b mut dyn FnMut(u32, Option<&'a Arc<Shape>>, Option<&'a Arc<Shape>>);
 
 impl Table {
     pub fn new(size: Option<[f64; 2]>, background: Value) -> Self {
@@ -141,11 +148,7 @@ impl Table {
     }
 
     /// What is another shape here than in `before`: its number, the shape there and the one here
-    pub fn changes<'a>(
-        &'a self,
-        before: &'a Table,
-        mut each: impl FnMut(u32, Option<&'a Arc<Shape>>, Option<&'a Arc<Shape>>),
-    ) {
+    pub fn changes<'a>(&'a self, before: &'a Table, each: OnChange<'a, '_>) {
         for at in 0..self.parts.len().max(before.parts.len()) {
             let [old, new] = [before.parts.get(at), self.parts.get(at)];
             if let (Some(old), Some(new)) = (old, new)

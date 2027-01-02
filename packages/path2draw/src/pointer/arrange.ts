@@ -1,6 +1,5 @@
-import type { Patch, Shape, ShapeId } from "../core/types.ts";
+import type { Shape, ShapeId } from "../core/types.ts";
 import { cornersOf, type Point, type SelectionBox } from "./frame.ts";
-import type { ToolEnv } from "./tool.ts";
 
 /** A handle of the frame: the place of its corner, clockwise from the top left one, or this */
 export const ROTATE = 4;
@@ -30,14 +29,12 @@ export interface Frames {
 
 /** A drag that gives shapes another transform. It gives patches */
 export interface Arranging {
-  /** The hidden and locked shapes that go along with the others, for `setDraft` */
-  readonly along: readonly ShapeId[];
   /** The frame around several shapes, turned as they are */
   readonly turned?: SelectionBox | undefined;
-  /** What to show. Of a pinch `x` is the factor. `snaps`: it turns in steps */
-  to(x: number, y: number, snaps: boolean): Parameters<ToolEnv["setDraft"]>[0];
-  /** What to write, without what someone else changed since the press */
-  end(x: number, y: number, snaps: boolean): readonly Patch[];
+  /** The drawing shows it itself. Of a pinch `x` is the factor. `snaps`: it turns in steps */
+  to(x: number, y: number, snaps: boolean): "shown";
+  /** Writes it as one undo step, without what someone else changed since the press */
+  end(x: number, y: number, snaps: boolean): void;
   cancel(): void;
 }
 

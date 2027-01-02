@@ -6,6 +6,15 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: large drawings are faster
+
+- All shapes at once: with 10,000 lines selected, a move takes about 17 ms in place of 350 to 400 ms, and letting them go 15 ms in place of 380 ms. While a page listens to `onChange`, which gets every shape on each move, a move takes about 35 ms in place of 415 ms.
+- One shape: the first move of a drag takes about 2 ms in place of 300 ms.
+- The eraser: with 10,000 lines, a move takes about 1 ms in place of 3 to 5 ms, and letting go after a long fast stroke 2 to 4 ms in place of 25 to 55 ms.
+- `draw` with 10,000 lines spends about a third less time before the browser paints, and a tap on nothing no longer takes longer with more shapes.
+- A page loads about 4 kB of gzip more.
+- Shapes that are moved together by whole pixels are kept as a picture while they move, as shapes that stay already were. At the border of the canvas, the edge of a line can be a little lighter or darker than in a new painting until the next zoom, as it already was after scrolling.
+
 ### Added: both forms of a morph can be edited from the bar
 
 - `path2draw/ui`: a selected group with a `"morph"` has **Edit before** and **Edit after** ("変更前を編集" and "変更後を編集" in Japanese) beside it, in place of **Points**. Each shows the points of that form on the canvas, with the other form faint, and another press goes back to the group. The group and its motion stay. Before, the form it turns into could be reached only in the layers. `Labels` has `morphBefore` and `morphAfter`.

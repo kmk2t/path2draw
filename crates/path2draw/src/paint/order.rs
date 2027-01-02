@@ -1,21 +1,38 @@
 //! The shapes of a version from the lowest, which is drawn first, kept from one version to the next.
 
+use crate::scene::order::compare;
+use crate::scene::reach::Near;
 use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Object, Text, Value, key};
 use crate::sort::sort;
+use alloc::borrow::Cow;
 use alloc::sync::Arc;
+use alloc::vec;
 use alloc::vec::Vec;
 use core::cmp::Ordering;
 
 #[derive(Clone)]
 pub struct Item {
+    /// That of the shape, beside the others in the list: most questions end with it
+    pub near: Near,
     pub number: u32,
     pub shape: Arc<Shape>,
     /// The form of a morph that is not selected, while the other one is
     pub is_faint: bool,
+    pub is_in_groups: bool,
 }
 
 impl Item {
+    pub fn new(number: u32, shape: Arc<Shape>) -> Self {
+        Item {
+            near: shape.reach.near,
+            number,
+            is_faint: false,
+            is_in_groups: shape.reach.is_in_groups,
+            shape,
+        }
+    }
+
     /// Whether both are drawn alike. What a draft leaves as it was is another shape all the same
     pub fn is(&self, other: &Item) -> bool {
         let (own, its) = (&self.shape, &other.shape);
@@ -36,60 +53,72 @@ pub struct Morph {
     pub motion: Object,
 }
 
+/// The number of a shape, the one that there was and the one that there is
+type Change<'a> = (u32, Option<&'a Arc<Shape>>, Option<&'a Arc<Shape>>);
+
 #[derive(Default)]
 pub struct Ordered {
     version: Option<Arc<Table>>,
     items: Vec<Item>,
+    /// How many of them have motions of their groups: only those can make a morph
+    with_group_motions: usize,
     morphs: Vec<Morph>,
+}
+
+fn has_group_motions(shape: &Shape) -> usize {
+    !shape.value.get(&key::GROUP_MOTIONS).is_undefined() as usize
 }
 
 impl Ordered {
     /// These shapes from the lowest, which need not be those of a drawing. Their numbers are their places
     pub fn of(shapes: impl Iterator<Item = Arc<Shape>>) -> Self {
-        let item = |(number, shape): (usize, _)| Item {
-            number: number as u32,
-            shape,
-            is_faint: false,
-        };
-        let items = shapes.enumerate().map(item).collect();
+        let item = |(number, shape): (usize, _)| Item::new(number as u32, shape);
         let mut ordered = Ordered {
-            items,
+            items: shapes.enumerate().map(item).collect(),
             ..Ordered::default()
         };
+        ordered.count_group_motions();
         ordered.morphs = ordered.find_morphs();
         ordered
     }
 
     pub fn show(&mut self, version: &Arc<Table>) {
-        const MOST_MOVED_ONE_BY_ONE: usize = 32;
         let before = self.version.replace(version.clone());
-        if before.as_ref().is_some_and(|b| Arc::ptr_eq(b, version)) {
+        let before = before.unwrap_or_else(|| Arc::new(Table::new(None, Value::Undefined)));
+        if Arc::ptr_eq(&before, version) {
             return;
         }
-        let empty;
-        let before = match &before {
-            Some(before) => before,
-            None => {
-                empty = Table::new(None, Value::Undefined);
-                &empty
-            }
-        };
-        let item = |number, shape: &Arc<Shape>| Item {
-            number,
-            shape: shape.clone(),
-            is_faint: false,
-        };
+        let mut changes = Vec::new();
+        version.changes(&before, &mut |number, old, new| {
+            changes.push((number, old, new))
+        });
+        self.change(&changes);
+        self.morphs = self.find_morphs();
+    }
+
+    /// `changes`: in the order of their numbers
+    fn change(&mut self, changes: &[Change]) {
+        let count = changes.last().map_or(0, |(number, ..)| number + 1);
+        let mut by_number = vec![None; count as usize];
         // What is new, or has another place in the order
         let mut come = Vec::new();
+        for change @ (number, old, new) in changes {
+            by_number[*number as usize] = Some(change);
+            self.with_group_motions += new.map_or(0, |new| has_group_motions(new));
+            self.with_group_motions -= old.map_or(0, |old| has_group_motions(old));
+            if let (None, Some(new)) = (old, new) {
+                come.push(Item::new(*number, Arc::clone(new)));
+            }
+        }
         self.items.retain_mut(|known| {
-            let Some(shape) = version.at(known.number) else {
+            let Some(Some((number, _, new))) = by_number.get(known.number as usize) else {
+                return true;
+            };
+            let Some(new) = new else {
                 return false;
             };
-            if Arc::ptr_eq(shape, &known.shape) {
-                return true;
-            }
-            let next = item(known.number, shape);
-            let is_in_place = known.shape.has_place_of(shape);
+            let next = Item::new(*number, Arc::clone(new));
+            let is_in_place = known.shape.has_place_of(new);
             if is_in_place {
                 *known = next;
             } else {
@@ -97,34 +126,46 @@ impl Ordered {
             }
             is_in_place
         });
-        version.changes(before, |number, old, new| {
-            come.extend(new.filter(|_| old.is_none()).map(|new| item(number, new)));
-        });
-        if come.len() <= MOST_MOVED_ONE_BY_ONE {
+        sort(&mut come, Item::compare);
+        if let Some(lowest) = come.first() {
+            // All that is above the lowest one moves once, however many there are
+            let at = self
+                .items
+                .partition_point(|item| item.compare(lowest).is_lt());
+            let mut above = self.items.split_off(at).into_iter().peekable();
             for item in come {
-                let (Ok(at) | Err(at)) = self.place(&item.shape);
-                self.items.insert(at, item);
+                while let Some(below) = above.next_if(|other| other.compare(&item).is_lt()) {
+                    self.items.push(below);
+                }
+                self.items.push(item);
             }
-        } else {
-            self.items.append(&mut come);
-            sort(&mut self.items, Item::compare);
+            self.items.extend(above);
         }
-        self.morphs = self.find_morphs();
+    }
+
+    fn count_group_motions(&mut self) {
+        let all = self.items.iter();
+        self.with_group_motions = all.map(|item| has_group_motions(&item.shape)).sum();
     }
 
     pub fn version(&self) -> Option<&Arc<Table>> {
         self.version.as_ref()
     }
 
-    fn place(&self, shape: &Shape) -> Result<usize, usize> {
-        self.items
-            .binary_search_by(|item| item.shape.compare(shape))
+    /// The lowest `z` above that of the shape
+    pub fn z_above(&self, shape: &Shape) -> Option<&[u8]> {
+        let is_not_above = |item: &Item| compare(item.shape.z(), shape.z()).is_le();
+        let at = self.items.partition_point(is_not_above);
+        Some(self.items.get(at)?.shape.z())
     }
 
     /// A group with a morph and exactly two shapes, which are both paths that are not hidden. Any
     /// other group with one is drawn as if it had none.
     fn find_morphs(&self) -> Vec<Morph> {
         let mut morphs: Vec<Morph> = Vec::new();
+        if self.with_group_motions == 0 {
+            return morphs;
+        }
         for item in &self.items {
             let Some(motions) = item.shape.value.get(&key::GROUP_MOTIONS).object() else {
                 continue;
@@ -179,7 +220,10 @@ impl Ordered {
 
     /// The items as they are seen at rest: of each morph only the lower shape. While one of the two
     /// alone is selected, that one is there, and the other one is faint.
-    pub fn seen(&self, selected: &[Text]) -> Vec<Item> {
+    pub fn seen(&self, selected: &[Text]) -> Cow<'_, [Item]> {
+        if self.morphs.is_empty() {
+            return Cow::Borrowed(&self.items);
+        }
         let mut seen = self.items.clone();
         let mut unseen = Vec::new();
         for (other, is_faint) in self.other_forms(selected) {
@@ -194,7 +238,7 @@ impl Ordered {
             at += 1;
             !unseen.contains(&(at - 1))
         });
-        seen
+        Cow::Owned(seen)
     }
 
     /// The lower and the upper shape of each morph

@@ -13,21 +13,25 @@ use path2draw::scene::Issue;
 use path2draw::scene::history::{Given, Outcome, Store};
 use path2draw::scene::order::z_between;
 use path2draw::scene::table::{Shape, Table};
-use path2draw::scene::value::{Object, Text, key};
+use path2draw::scene::value::{Object, Text, Value, key};
 use path2draw::sort::sort;
 use path2draw::tools::drag::Drag;
 use path2draw::tools::erase::Eraser;
+use path2draw::tools::select::Selected;
 
 pub struct Drawing {
     pub store: Store,
     pub painter: Painter,
     pub eraser: Option<Eraser>,
     pub drag: Option<Drag>,
+    pub selected: Selected,
     /// The version that JavaScript knows
     known: Option<Arc<Table>>,
     pub sent: Sent,
     /// The version that the listeners of the changes know, and what they saw of a press since
     told: Arc<Table>,
+    /// The version of the last `since_kept`
+    kept: Option<Arc<Table>>,
     told_of_press: Option<Arc<Table>>,
 }
 
@@ -54,6 +58,16 @@ fn put(shapes: &mut Vec<Option<Arc<Shape>>>, number: u32, shape: &Arc<Shape>) {
 
 fn is_same(a: Option<&Arc<Shape>>, b: Option<&Arc<Shape>>) -> bool {
     a.map(Arc::as_ptr) == b.map(Arc::as_ptr)
+}
+
+/// Whether the number is that of another shape now, or of none
+fn is_gone(old: &Shape, new: Option<&Arc<Shape>>) -> bool {
+    new.is_none_or(|new| new.id() != old.id())
+}
+
+fn write_ids(out: &mut Vec<u8>, shapes: &[Arc<Shape>]) {
+    write_count(out, shapes.len());
+    shapes.iter().for_each(|shape| write_text(out, shape.id()));
 }
 
 impl Sent {
@@ -128,7 +142,7 @@ fn refuse(issues: &[Issue]) -> u32 {
     REFUSED
 }
 
-fn answer_to(outcome: Outcome) -> u32 {
+pub fn answer_to(outcome: Outcome) -> u32 {
     match outcome {
         Ok(false) => UNCHANGED,
         Ok(true) => CHANGED,
@@ -172,9 +186,11 @@ extern "C" fn open(bytes: usize, is_file: bool, limit: usize) -> u32 {
                 store,
                 told: now,
                 told_of_press: None,
+                kept: None,
                 painter: Painter::default(),
                 eraser: None,
                 drag: None,
+                selected: Selected::default(),
                 known: None,
                 sent,
             };
@@ -277,7 +293,7 @@ extern "C" fn changes() {
         let (mut gone, mut made) = (Vec::new(), Vec::new());
         let empty = Table::new(None, now.background.clone());
         let known = drawing.known.as_deref().unwrap_or(&empty);
-        now.changes(known, |number, _, new| match new {
+        now.changes(known, &mut |number, _, new| match new {
             Some(new) => made.push((number, new)),
             None => gone.push(number),
         });
@@ -311,13 +327,12 @@ extern "C" fn top_z() {
 extern "C" fn added_by_press() {
     with_store(|store| {
         let mut added = Vec::new();
-        store.now().changes(store.pressed_on(), |_, old, new| {
-            added.extend(new.filter(|_| old.is_none()).cloned());
+        store.now().changes(store.pressed_on(), &mut |_, old, new| {
+            if let (None, Some(new)) = (old, new) {
+                added.push(new.clone());
+            }
         });
-        with_answer(|out| {
-            write_count(out, added.len());
-            added.iter().for_each(|shape| write_text(out, shape.id()));
-        });
+        with_answer(|out| write_ids(out, &added));
     });
 }
 
@@ -337,7 +352,7 @@ impl News {
     }
 
     fn add(&mut self, number: u32, old: Option<&Arc<Shape>>, new: Option<&Arc<Shape>>) {
-        if let Some(old) = old.filter(|old| new.is_none_or(|new| new.id() != old.id())) {
+        if let Some(old) = old.filter(|old| is_gone(old, new)) {
             self.gone.push(old.clone());
         }
         if let Some(new) = new {
@@ -353,8 +368,7 @@ impl News {
 
     fn write(self, sent: &mut Sent, now: &Table) {
         with_answer(|out| {
-            write_count(out, self.gone.len());
-            self.gone.iter().for_each(|one| write_text(out, one.id()));
+            write_ids(out, &self.gone);
             write_count(out, self.made.len());
             for (number, shape) in &self.made {
                 sent.write(out, *number, shape, now);
@@ -370,8 +384,41 @@ extern "C" fn drafted() {
         let now = drawing.store.now().clone();
         let mut news = News::new();
         let shown = drawing.painter.shown(&mut drawing.store);
-        shown.changes(&now, |number, old, new| news.add(number, old, new));
+        shown.changes(&now, &mut |number, old, new| news.add(number, old, new));
         news.write(&mut drawing.sent, &now);
+    });
+}
+
+/// For what is kept of the shapes that are shown: the ids of those that are gone since the last time.
+/// Whether an image is another one
+#[unsafe(no_mangle)]
+extern "C" fn since_kept() -> bool {
+    with_drawing(|drawing| {
+        let shown = drawing.painter.shown(&mut drawing.store);
+        let empty = Table::new(None, Value::Undefined);
+        let kept = drawing.kept.as_deref().unwrap_or(&empty);
+        let mut is_image_changed = false;
+        let mut gone = Vec::new();
+        shown.changes(kept, &mut |_, old, new| {
+            let [was, is] = [old, new]
+                .map(|shape| shape.map_or(&Value::Undefined, |shape| shape.value.get(&key::IMAGE)));
+            is_image_changed |= was != is;
+            if let Some(old) = old.filter(|old| is_gone(old, new)) {
+                gone.push(old.clone());
+            }
+        });
+        with_answer(|out| write_ids(out, &gone));
+        drawing.kept = Some(shown);
+        is_image_changed
+    })
+}
+
+/// The listeners are told from now on
+#[unsafe(no_mangle)]
+extern "C" fn skip_news() {
+    with_drawing(|drawing| {
+        drawing.told = drawing.store.now().clone();
+        drawing.told_of_press = None;
     });
 }
 
@@ -381,10 +428,12 @@ extern "C" fn news() {
     with_drawing(|drawing| {
         let now = drawing.store.now().clone();
         let mut news = News::new();
-        now.changes(&drawing.told, |number, old, new| news.add(number, old, new));
+        now.changes(&drawing.told, &mut |number, old, new| {
+            news.add(number, old, new)
+        });
         // What was told of a press is told again as it is now, also when it is as it was before
         if let Some(seen) = drawing.told_of_press.take() {
-            seen.changes(&drawing.told, |number, old, seen| {
+            seen.changes(&drawing.told, &mut |number, old, seen| {
                 let now = now.at(number);
                 if is_same(old, now) {
                     news.add(number, seen, now);
@@ -406,7 +455,7 @@ extern "C" fn news_of_press(bytes: usize) {
         let before = drawing.told_of_press.as_ref().unwrap_or(&drawing.told);
         let mut news = News::new();
         let is_told = |shape: &&Arc<Shape>| shape.id() != hidden.bytes();
-        shown.changes(before, |number, old, new| {
+        shown.changes(before, &mut |number, old, new| {
             news.add(number, old.filter(is_told), new.filter(is_told));
         });
         news.sorted().write(&mut drawing.sent, &now);
@@ -426,7 +475,7 @@ extern "C" fn news_of(bytes: usize) {
         let mut news = News::new();
         let mut told = Table::clone(&drawing.told);
         let mut of_press = drawing.told_of_press.as_deref().cloned();
-        now.changes(&drawing.told, |number, old, new| {
+        now.changes(&drawing.told, &mut |number, old, new| {
             let is_asked = |shape: &Arc<Shape>| ids.iter().any(|id| id.bytes() == shape.id());
             if [old, new].into_iter().flatten().any(is_asked) {
                 news.add(number, old, new);

@@ -168,27 +168,26 @@ pub fn read(text: &[u8]) -> Option<(f64, usize)> {
     }
     let start = i;
     let mut mantissa = 0u64;
-    let mut digits = 0;
-    let mut power = 0i32;
     let mut exact = true;
-    let mut point = false;
-    loop {
-        let c = at(i);
-        if c.is_ascii_digit() {
-            digits += 1;
-            exact &= mantissa < MOST_EXACT;
-            if exact {
-                mantissa = mantissa * 10 + (c - b'0') as u64;
+    // The digits from `i`, which ends after them
+    let mut digits = |i: &mut usize| {
+        let from = *i;
+        while let digit @ 0..=9 = at(*i).wrapping_sub(b'0') {
+            if mantissa < MOST_EXACT {
+                mantissa = mantissa * 10 + digit as u64;
+            } else {
+                exact = false;
             }
-            power -= point as i32;
-        } else if c == b'.' && !point && (digits > 0 || at(i + 1).is_ascii_digit()) {
-            point = true;
-        } else {
-            break;
+            *i += 1;
         }
+        *i - from
+    };
+    let whole = digits(&mut i);
+    let mut power = 0i32;
+    if at(i) == b'.' && (whole > 0 || at(i + 1).is_ascii_digit()) {
         i += 1;
-    }
-    if digits == 0 {
+        power = -(digits(&mut i) as i32);
+    } else if whole == 0 {
         return None;
     }
     let end = i;

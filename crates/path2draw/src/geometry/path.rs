@@ -71,6 +71,8 @@ fn is_number_start(c: u8) -> bool {
 /// Reads SVG 1.1 path data. At a fault it stops, and gives what it read before, as a browser does.
 pub fn parse(d: &[u8]) -> (Path, Option<Fault>) {
     let mut path = Path::default();
+    // About as many numbers as path data of this length has
+    path.list.reserve(d.len() / 4 + 8);
     let code = parse_into(&mut path, d);
     (path, code.err())
 }

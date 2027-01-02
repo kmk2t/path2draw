@@ -16,8 +16,8 @@ import {
   type SelectionBox,
   selectedShapesIn,
   strokeBox,
+  strokeBoxes,
   strokeThinRect,
-  writeAsStep,
 } from "./frame.ts";
 import {
   checkOptionalBoolean,
@@ -88,7 +88,7 @@ export function moveTool(options: MoveToolOptions = {}): Tool {
           strokeBox(ctx, unitsPerCssPx, frame, around, around.gap);
           ctx.restore();
         }
-        for (const part of parts) strokeBox(ctx, unitsPerCssPx, frame, part, part.gap / 4, false);
+        strokeBoxes(ctx, unitsPerCssPx, frame, parts, 1 / 4);
         strokeBox(ctx, unitsPerCssPx, frame, box, box.gap);
       }
       const size = HANDLE_SIZE_CSS_PX * unitsPerCssPx;
@@ -189,22 +189,25 @@ function transformDrag(
   withoutDrag?: () => void,
 ): Drag {
   const cancel = (): void => {
-    arranging.cancel();
     env.setDraft([]);
+    arranging.cancel();
   };
   return {
     move(samples) {
       const { x, y, event } = samples.at(-1) ?? first;
-      env.setDraft(arranging.to(x, y, event.shiftKey), arranging.along);
+      env.setDraft(arranging.to(x, y, event.shiftKey));
     },
     end(sample) {
       const { x, y, event } = sample;
       const isClick = withoutDrag && !dragged(first, sample, env);
       const isMoved = !isClick && (x !== first.x || y !== first.y);
-      const patches = isMoved ? arranging.end(x, y, event.shiftKey) : [];
-      cancel();
-      if (isClick) withoutDrag();
-      else writeAsStep(env.store, patches);
+      if (!isMoved) {
+        cancel();
+        if (isClick) withoutDrag();
+        return;
+      }
+      env.setDraft([]);
+      arranging.end(x, y, event.shiftKey);
     },
     cancel,
   };

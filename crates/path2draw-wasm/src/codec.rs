@@ -80,7 +80,7 @@ impl<'a> Reader<'a> {
 
     pub fn object(&mut self) -> Object {
         let count = self.count();
-        Object::new((0..count).map(|_| (self.name(), self.value())).collect())
+        (0..count).map(|_| (self.name(), self.value())).collect()
     }
 
     pub fn values(&mut self) -> Vec<Value> {
