@@ -56,6 +56,7 @@ extern "C" fn erase_to(x: f64, y: f64) -> bool {
         let Some(eraser) = &mut drawing.eraser else {
             return false;
         };
+        drawing.painter.order(&mut drawing.store, false);
         let is_changed = eraser.go_to(&drawing.store, &drawing.painter, point(x, y));
         if is_changed {
             answer_patches(&eraser.patches(&drawing.store));

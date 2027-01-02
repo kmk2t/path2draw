@@ -1,9 +1,13 @@
 //! What to draw, in which order and in which part of the canvas. What draws it is outside: here are
 //! only lists of shapes and boxes.
 
+pub mod color;
 pub mod layers;
 pub mod order;
 
+use crate::motion::Motions;
+use crate::motion::frame::{Live, Node, Now, Seeing};
+use crate::motion::look::Colors;
 use crate::scene::history::{Shown, Store};
 use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Object, Text, Value, key};
@@ -41,6 +45,13 @@ pub struct Painter {
     shown: Option<[Arc<Table>; 2]>,
     ordered: Ordered,
     layers: Layers,
+    /// The motions, and the version they are of
+    motions: Motions,
+    moved: Option<Arc<Table>>,
+    colors: Colors,
+    /// What moves while the drawing is edited, and what did a moment ago, where a second press is
+    /// still meant for
+    live: Option<[Option<Live>; 2]>,
 }
 
 impl Painter {
@@ -107,7 +118,70 @@ impl Painter {
         } else {
             store.now().clone()
         };
-        self.ordered.show(&version);
+        self.order_version(&version);
+    }
+
+    fn order_version(&mut self, version: &Arc<Table>) {
+        self.ordered.show(version);
+        if self.live.is_some() {
+            self.get_motions_ready(version);
+        }
+    }
+
+    /// `ordered` is of this version
+    fn get_motions_ready(&mut self, version: &Arc<Table>) {
+        let is_ready = self.moved.as_ref();
+        if is_ready.is_some_and(|moved| Arc::ptr_eq(moved, version)) {
+            return;
+        }
+        self.motions = Motions::new(&self.ordered, &self.motions, &mut self.colors);
+        self.moved = Some(version.clone());
+    }
+
+    /// The motions of the drawing. `is_drafted`: with the draft
+    pub fn motions(&mut self, store: &mut Store, is_drafted: bool) -> &Motions {
+        self.order(store, is_drafted);
+        if let Some(version) = self.ordered.version().cloned() {
+            self.get_motions_ready(&version);
+        }
+        &self.motions
+    }
+
+    /// Lets the shapes move while the tools work: what they meet is what is seen
+    pub fn set_live(&mut self, live: Option<[Option<Live>; 2]>) {
+        self.live = live;
+    }
+
+    /// The shapes as the tools see them, after `order`. `None` while nothing moves
+    pub fn seeing(&self) -> Option<Seeing<'_>> {
+        let [now, before] = self.live.as_ref()?;
+        Some(Seeing::new(&self.motions, [now.as_ref(), before.as_ref()]))
+    }
+
+    /// The colors that only a browser reads, to `learn` before the next frame
+    pub fn missing_colors(&self) -> &[Text] {
+        &self.colors.missing
+    }
+
+    /// What the canvas shows at a time of the version that `motions` got ready
+    pub fn frame(&mut self, now: Now) -> Vec<Node> {
+        self.motions.frame(now, None)
+    }
+
+    /// These shapes where they are while the others are edited
+    pub fn live_frame(&mut self, items: &[Item]) -> Vec<Node> {
+        let live = self.live.as_ref().and_then(|[now, _]| now.as_ref());
+        self.motions.frame(Now { play: None, live }, Some(items))
+    }
+
+    pub fn learn(&mut self, colors: Vec<(Text, color::Rgba)>) {
+        self.colors.learn(colors);
+        self.motions = Motions::default();
+        self.moved = None;
+    }
+
+    pub fn is_live(&self) -> bool {
+        self.live.is_some()
     }
 
     pub fn ordered(&self) -> &Ordered {
@@ -122,9 +196,12 @@ impl Painter {
         at: [f64; 2],
         tolerance: f64,
     ) -> Option<u32> {
-        self.ordered.show(store.now());
-        let is_hit = |Item { shape, .. }: &&Item| {
-            self.is_free(shape) && hits(shape, Ends::OfStyle, at, tolerance)
+        self.order_version(store.now());
+        let seeing = self.seeing();
+        let is_hit = |Item { shape, number, .. }: &&Item| {
+            let moved = seeing.as_ref().and_then(|seeing| seeing.shape(*number));
+            let seen = moved.as_ref().unwrap_or(shape);
+            self.is_free(shape) && hits(seen, Ends::OfStyle, at, tolerance)
         };
         let item = self.ordered.pressable(selected).find(is_hit)?;
         Some(item.number)
@@ -140,16 +217,30 @@ impl Painter {
         frame: &Frame,
     ) -> bool {
         let shown = self.shown(store);
-        self.ordered.show(&shown);
+        self.order_version(&shown);
+        let live = self.live.as_ref().and_then(|[now, _]| now.as_ref());
+        let moving = live.map(|live| {
+            let live = Some(live);
+            self.motions.moving(Now { play: None, live })
+        });
+        let moves = |item: &Item| {
+            let place = self.motions.place_of(item);
+            place
+                .zip(moving.as_ref())
+                .is_some_and(|(at, moving)| moving[at])
+        };
         let base = store.pressed_on();
         let is_as_written = Arc::ptr_eq(base, &shown);
         // What a press or a draft changes, it changes again on each move
         let is_live = |item: &Item| {
             let written = base.at(item.number);
-            !is_as_written
-                && (item.is_faint || written.is_none_or(|shape| !Arc::ptr_eq(shape, &item.shape)))
+            moves(item)
+                || !is_as_written
+                    && (item.is_faint
+                        || written.is_none_or(|shape| !Arc::ptr_eq(shape, &item.shape)))
         };
         let items = self.ordered.seen(selected);
-        self.layers.draw(steps, &items, frame, &is_live)
+        let moves: Option<&dyn Fn(&Item) -> bool> = moving.as_ref().map(|_| &moves as _);
+        self.layers.draw(steps, &items, frame, &is_live, moves)
     }
 }

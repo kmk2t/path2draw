@@ -131,11 +131,23 @@ fn is_heavy<'a>(items: impl Iterator<Item = &'a Item>) -> bool {
     false
 }
 
+/// Where the live shapes begin and end, and whether the others between them are many
+fn live_range(items: &[Item], is_live: &dyn Fn(&Item) -> bool) -> Option<(usize, usize, bool)> {
+    let first = items.iter().position(is_live)?;
+    let end = items.iter().rposition(is_live).unwrap_or(first) + 1;
+    let others = items[first..end].iter().filter(|item| !is_live(item));
+    Some((first, end, is_heavy(others)))
+}
+
+/// Whether a shape is not where the drawing has it. Without one, all are
+type Moves<'a> = Option<&'a dyn Fn(&Item) -> bool>;
+
 /// Those that show in the view of the frame
-fn in_view(items: &[Item], view: &Box4) -> Vec<Item> {
+fn in_view(items: &[Item], view: &Box4, moves: Moves) -> Vec<Item> {
     let shows = |item: &&Item| {
         let reach = &item.shape.reach;
-        reach.is_seen && reach.drawn.is_none_or(|drawn| overlap(&drawn, view))
+        let is_near = || reach.drawn.is_none_or(|drawn| overlap(&drawn, view));
+        reach.is_seen && (is_near() || moves.is_some_and(|moves| moves(item)))
     };
     items.iter().filter(shows).cloned().collect()
 }
@@ -168,19 +180,27 @@ impl Layers {
         self.layers[which as usize].as_deref().unwrap_or_default()
     }
 
-    /// `is_live`: whether the shape is being drawn or moved. Adds to `steps` what to do to show `items`. Whether they are shown scaled, and so are not sharp
+    /// Adds to `steps` what to do to show `items`. Whether they are shown scaled, and so are not
+    /// sharp. `is_live`: whether the shape is being drawn or moved
     pub fn draw(
         &mut self,
         steps: &mut Vec<Step>,
         items: &[Item],
         frame: &Frame,
-        is_live: &impl Fn(&Item) -> bool,
+        is_live: &dyn Fn(&Item) -> bool,
+        moves: Moves,
     ) -> bool {
         let to = frame.to;
         if !is_heavy(items.iter()) {
             self.forget();
             steps.push(Step::Forget);
-            let items = in_view(items, &frame.view);
+            let items = in_view(items, &frame.view, moves);
+            steps.push(Step::Direct { at: to, items });
+            return false;
+        }
+        // Where a shape moves, the places it was over cannot be told from the drawing
+        if moves.is_some() && live_range(items, is_live).is_some_and(|(_, _, is_heavy)| is_heavy) {
+            let items = in_view(items, &frame.view, moves);
             steps.push(Step::Direct { at: to, items });
             return false;
         }
@@ -229,7 +249,7 @@ impl Layers {
         }
 
         self.show(steps, Which::Under);
-        let moving = in_view(moving, &frame.view);
+        let moving = in_view(moving, &frame.view, moves);
         if !moving.is_empty() {
             steps.push(Step::Direct {
                 at: self.at,
@@ -248,13 +268,10 @@ impl Layers {
 
     /// Where the items that are painted on each redraw begin and end. The pictures are of those
     /// before and after them
-    fn split(&self, items: &[Item], is_live: impl Fn(&Item) -> bool) -> (usize, usize) {
-        if let Some(first) = items.iter().position(&is_live) {
-            let end = items.iter().rposition(&is_live).unwrap_or(first) + 1;
-            // With many shapes between those that move, only the places they move over are painted
-            if !is_heavy(items[first..end].iter().filter(|item| !is_live(item))) {
-                return (first, end);
-            }
+    fn split(&self, items: &[Item], is_live: &dyn Fn(&Item) -> bool) -> (usize, usize) {
+        // With many shapes between those that move, only the places they move over are painted
+        if let Some((first, end, false)) = live_range(items, is_live) {
+            return (first, end);
         }
         // The pictures stay split where they are, so that the next move of a shape is quick too
         let lowest = self.shapes(Which::Over).first();

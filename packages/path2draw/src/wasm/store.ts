@@ -10,9 +10,10 @@ import type { SelectionBox } from "../pointer/frame.ts";
 import type { OutlineTest } from "../pointer/hit.ts";
 import type { Item, Refused, Rewritten } from "../pointer/item.ts";
 import type { PathMaker } from "../pointer/points.ts";
+import type { LiveMoment, MotionsOfDrawing } from "../pointer/tool.ts";
 import type { Reader, Writer } from "./codec.ts";
 import type { DrawingModule, Known } from "./module.ts";
-import { WasmPainter } from "./painter.ts";
+import { WasmPainter, writeMoment } from "./painter.ts";
 import { pathsIn } from "./paths.ts";
 
 const REFUSED = 2;
@@ -33,7 +34,11 @@ export interface News {
 /** What a canvas asks of a drawing in a module, so that it need not look at every shape itself */
 export interface DrawingInModule {
   readonly sheet: Pick<Scene, "width" | "height" | "background">;
-  readonly painter: WasmPainter;
+  readonly painter: Pick<WasmPainter, "clear">;
+  draw: WasmPainter["draw"];
+  readonly motions: MotionsOfDrawing;
+  /** Asks `moments` what moves each time before it draws, or looks for what is at a place */
+  follow(moments: () => readonly LiveMoment[]): void;
   /** A `z` above those of all shapes */
   topZ(): string;
   /** A tool is pressed, or it is let go */
@@ -175,6 +180,7 @@ export function createWasmStore(
     open(sceneAsData({ schema: 2, ...sheet, shapes }), false);
     inModule.freeze(frozen);
     inModule.painter.clear();
+    wasLive = false;
     queueMicrotask(() => emitIf(true));
   };
 
@@ -251,9 +257,43 @@ export function createWasmStore(
       cancel: () => wasm.drag_cancel(),
     };
   };
+  const painter = new WasmPainter(module);
+  let moments: () => readonly LiveMoment[] = () => [];
+  let wasLive = false;
+  const followLive = (): void => {
+    const [now, before] = moments();
+    if (!now && !wasLive) return;
+    wasLive = !!now;
+    const bytes = module.send((to) => {
+      writeMoment(to, now);
+      writeMoment(to, before);
+    });
+    wasm.set_live(bytes);
+  };
   const inModule: DrawingInModule = {
     sheet,
-    painter: new WasmPainter(module),
+    painter,
+    draw(...given) {
+      followLive();
+      return painter.draw(...given);
+    },
+    motions: {
+      times(only, held = []) {
+        const bytes = module.send((to) => {
+          to.byte(only === undefined ? 0 : 1);
+          if (only !== undefined) to.text(only);
+          to.texts(held);
+        });
+        wasm.motions(bytes);
+        const from = module.answer();
+        const [seconds, endless] = [from.number(), from.number() !== 0];
+        return { seconds, endless, round: from.number(), isMoving: from.number() !== 0 };
+      },
+      frame: (playing, live) => painter.frame(playing, live),
+    },
+    follow(next) {
+      moments = next;
+    },
     topZ() {
       wasm.top_z();
       return module.answer().text();
@@ -288,7 +328,10 @@ export function createWasmStore(
     erase(radius, isPart, selected) {
       wasm.erase_begin(sendIds(selected), radius, isPart);
       return {
-        to: (x, y) => (wasm.erase_to(x, y) ? readPatches() : undefined),
+        to(x, y) {
+          followLive();
+          return wasm.erase_to(x, y) ? readPatches() : undefined;
+        },
         end() {
           wasm.erase_end();
           return readPatches();
@@ -296,6 +339,7 @@ export function createWasmStore(
       };
     },
     pick(x, y, tolerance, selected) {
+      followLive();
       const picked = wasm.pick(sendIds(selected), x, y, tolerance);
       if (!picked) return undefined;
       store.getScene();
@@ -307,6 +351,7 @@ export function createWasmStore(
         return handle ? handle - 1 : undefined;
       },
       pressed({ x, y }, tolerance, isSecond) {
+        followLive();
         wasm.press_at(sendIds(selected), x, y, tolerance, isSecond);
         const from = module.answer();
         const [whole, further] = [readIds(from), readIds(from)];
@@ -315,6 +360,7 @@ export function createWasmStore(
       touchedBy(a, b) {
         const [left, right] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
         const [top, bottom] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+        followLive();
         wasm.touched_by(sendIds(selected), left, top, right, bottom);
         return readIds();
       },

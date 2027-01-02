@@ -1,3 +1,5 @@
+import type { Bounds } from "../core/bounds.ts";
+
 /** A copy of the picture so far: moved, in one color, or only a band of it. Lengths are in drawing units. */
 export interface Copy {
   /** To the right */
@@ -15,6 +17,12 @@ export type Stage =
   | { readonly copies: readonly Copy[] }
   /** Squares of one color, this wide: an odd number */
   | { readonly blocks: number };
+
+/** A stage, and the box in which the picture is after it */
+export interface PlacedStage {
+  readonly stage: Stage;
+  readonly box: Bounds;
+}
 
 /** All a kind of filter knows of the time. */
 export interface Moment {

@@ -2,11 +2,10 @@
 
 use super::outline::{Cap, Join, Pen, is_in_fill};
 use crate::geometry::fit::point;
-use crate::geometry::{num, path, pen};
-use crate::scene::reach::{Reach, Style, line_reach, matrix_of};
+use crate::geometry::{num, path};
+use crate::scene::reach::{Reach, Style, line_reach, matrix_of, outline};
 use crate::scene::table::Shape;
 use crate::scene::value::{Object, key};
-use alloc::vec::Vec;
 use core::f64::consts::PI;
 
 /// Small enough that a curve is the arc of a circle
@@ -71,14 +70,6 @@ fn is_hit(shape: &Object, reach: &Reach, ends: Ends, [x, y]: [f64; 2], tolerance
     is_filled && (is_in_fill(&list, p, is_even_odd) || tolerance > 0.0 && around.is_on(&list, p))
 }
 
-pub(super) fn outline(shape: &Object) -> Vec<f64> {
-    match (shape.get(&key::POINTS).numbers(), shape.get(&key::D).text()) {
-        (Some(points), _) => pen::trace(points, &pen::Smoothing::default()),
-        (None, Some(d)) => path::parse(d.bytes()).0.list,
-        _ => Vec::new(),
-    }
-}
-
 /// The line of the style, `more` wider on each side
 fn line_of(style: &Style, ends: Ends, more: f64) -> Pen {
     let (cap, join) = (style.get(&key::LINE_CAP), style.get(&key::LINE_JOIN));
@@ -106,6 +97,7 @@ mod tests {
     use super::*;
     use crate::scene::value::{Key, Value};
     use alloc::string::ToString;
+    use alloc::vec::Vec;
 
     fn shape(d: &str, style: &[(Key, Value)], transform: [f64; 6]) -> Object {
         Object::new(Vec::from([

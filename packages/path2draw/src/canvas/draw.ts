@@ -62,11 +62,17 @@ export function clearScene(
   ctx.restore();
 }
 
+/** The line along `d`, and of the fill, the text or the image what is in `clip` (both in the units of the shape before its `transform`) */
+export interface PartOfShape {
+  readonly d: string;
+  readonly clip: readonly Bounds[];
+}
+
 interface DrawShapesOptions extends DrawSceneOptions {
   /** In drawing units. The shapes whose drawn box (`boundsWithEffects`) is outside of it are not drawn */
   view?: Bounds;
-  /** Draws only a part of a shape: the line along `d`, and of the fill, the text or the image what is in `clip` (both in the units of the shape before its `transform`) */
-  partOf?(shape: Shape): { readonly d: string; readonly clip: readonly Bounds[] } | undefined;
+  /** Draws only a part of a shape */
+  partOf?(shape: Shape): PartOfShape | undefined;
 }
 
 export function fillTextLines(ctx: Context, { value, size, family }: Readonly<ShapeText>): void {

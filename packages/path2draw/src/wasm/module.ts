@@ -71,6 +71,10 @@ export interface Exports {
   path_of(bytes: number, kind: number, by: number): void;
   forget_pictures(): void;
   draw(bytes: number): number;
+  set_live(bytes: number): void;
+  motions(bytes: number): void;
+  play_frame(bytes: number): number;
+  learn_colors(bytes: number): void;
   top_z(): void;
   added_by_press(): void;
   drafted(): void;

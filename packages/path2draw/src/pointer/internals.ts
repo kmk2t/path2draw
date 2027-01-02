@@ -17,7 +17,8 @@ import { shapeFromData } from "./shape-data.ts";
 import type { ToolEnvBetweenPresses } from "./tool.ts";
 
 /** How the canvas draws, for the shapes path2draw/room draws while someone else moves them, and the texts of the layers. */
-export { drawOrdered, drawShapes, fillTextLines } from "../canvas/draw.ts";
+export { drawOrdered, drawShapes, fillTextLines, type PartOfShape } from "../canvas/draw.ts";
+export { paintedWith } from "../canvas/painted-with.ts";
 export { createSurface, type Surface } from "../canvas/surface.ts";
 export { sceneFromData, withPathsOnly } from "../core/data.ts";
 export { zBetween } from "../core/fractional.ts";
@@ -44,6 +45,7 @@ export { shapeGeometry } from "./shape-d.ts";
 export { shapeFromData } from "./shape-data.ts";
 export { textBox } from "./text-box.ts";
 export { type SizableField, textSizings } from "./text-sizing.ts";
+export type { DrawFrame, LiveMoment, MotionsOfDrawing, Playing } from "./tool.ts";
 
 /**
  * What the modules of this package reach in a drawing besides its public members. No entry of

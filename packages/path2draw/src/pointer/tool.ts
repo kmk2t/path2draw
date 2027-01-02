@@ -2,6 +2,7 @@ import type { drawOrdered, drawShapes } from "../canvas/draw.ts";
 import type { Patch, Scene, Shape, ShapeId } from "../core/index.ts";
 import type { Matrix } from "../core/matrix.ts";
 import type { SceneStore } from "../core/store.ts";
+import type { Node } from "../filter/nodes.ts";
 import type { Tool } from "../publicInterface.ts";
 import type { Arranger, Frames } from "./arrange.ts";
 import type { Erasing } from "./eraser.ts";
@@ -80,7 +81,9 @@ export interface ToolEnv {
    * Meanwhile a press starts no tool, and nothing the tool shows is drawn. A drag in progress is
    * cancelled, and what a tool holds open (a text field) is ended.
    */
-  playFrames?(draw: typeof drawShapes): () => void;
+  playFrames?(draw: DrawFrame): () => void;
+  /** What moves in the drawing, where the drawing works that out itself */
+  readonly motions?: MotionsOfDrawing | undefined;
   /**
    * Shows the shapes as `live` has them, until the returned function is called, while the tools go on
    * working: what they pick is what is seen. A tool with `atRest` shows the shapes as they are.
@@ -93,12 +96,57 @@ export interface ToolEnv {
   seen?(shape: Shape): Shape | undefined;
 }
 
+export type DrawFrame = (
+  ctx: Context,
+  /** What is to be drawn, with the draft of a tool */
+  scene: () => Pick<Scene, "shapes">,
+  options: Parameters<typeof drawShapes>[2],
+) => void;
+
+type Context = Parameters<typeof drawShapes>[0];
+
 export interface LiveShapes {
   draw: typeof drawOrdered;
   /** Called before each redraw with the scene that it shows */
-  begin(scene: Scene): void;
+  begin(scene: () => Scene): void;
   moves(shape: Shape): boolean;
   seen(shape: Shape): Shape;
+  /** What moves now, and what did a moment ago, where a second press is still meant for */
+  moments(): readonly LiveMoment[];
+  paint(ctx: Context, nodes: readonly Node[], options?: Parameters<typeof drawShapes>[2]): void;
+}
+
+export interface LiveMoment {
+  readonly seconds: number;
+  /** The shapes that are at rest */
+  readonly held: readonly ShapeId[];
+}
+
+export interface Playing {
+  /** Since the start */
+  readonly seconds: number;
+  /** Everything starts again at the end of all that plays once */
+  readonly loop: boolean;
+  /** The id of a shape or a group: nothing else plays */
+  readonly only?: string | undefined;
+}
+
+export interface MotionsOfDrawing {
+  /** `only`: the motion of this shape or group. `held`: the shapes that are at rest */
+  times(
+    only?: string,
+    held?: readonly ShapeId[],
+  ): {
+    /** Until all of the drawing that plays once has ended */
+    readonly seconds: number;
+    /** Something of the drawing goes on and on */
+    readonly endless: boolean;
+    /** The seconds of one round of what is asked for, and whether that moves */
+    readonly round: number;
+    readonly isMoving: boolean;
+  };
+  /** What is drawn at a time. `live`: what moves beside what is played */
+  frame(playing: Playing, live?: LiveMoment): readonly Node[];
 }
 
 export type ToolEnvBetweenPresses = Omit<ToolEnv, "setDraft">;
