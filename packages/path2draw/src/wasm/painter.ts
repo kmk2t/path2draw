@@ -66,16 +66,9 @@ export interface Frame {
 
 /** The form of a morph that is not selected, while the other one is */
 function faint(shape: PathShape): PathShape {
-  let one = faintOnes.get(shape);
-  if (!one) {
-    const { style } = shape;
-    one = { ...shape, style: { ...style, globalAlpha: (style.globalAlpha ?? 1) * 0.25 } };
-    // The same shape again, so that its `Path2D` is known
-    faintOnes.set(shape, one);
-  }
-  return one;
+  const { style } = shape;
+  return { ...shape, style: { ...style, globalAlpha: (style.globalAlpha ?? 1) * 0.25 } };
 }
-const faintOnes = new WeakMap<PathShape, PathShape>();
 
 /** Does on the canvas what the module says: it knows what the canvas and the pictures show */
 export class WasmPainter {
