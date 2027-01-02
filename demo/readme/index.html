@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>README heading maker: your drawing moves on GitHub</title>
+    <meta
+      name="description"
+      content="Draw a picture, and get a heading for your GitHub README in which a pen draws it and it drives away. Free, in the browser: SVG images, no GIF and no script."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../examples/page.css" />
+    <style>
+      h2 {
+        margin: 24px 0 8px;
+        font-size: 1.1rem;
+      }
+      .views {
+        display: grid;
+        gap: 12px;
+        margin-top: 16px;
+      }
+      figure {
+        margin: 0;
+        max-width: 100%;
+      }
+      .paper {
+        padding: 12px 16px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #fff;
+      }
+      .paper.dark,
+      .dark .paper {
+        background: #0d1117;
+      }
+      .paper img {
+        display: block;
+        max-width: 100%;
+      }
+      figcaption {
+        color: var(--muted);
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      #words {
+        min-height: 44px;
+        padding: 0 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+        color: var(--text);
+        font: inherit;
+        font-size: 1rem;
+      }
+      fieldset {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-width: 0;
+        margin: 0 0 12px;
+        padding: 0;
+        border: 0;
+      }
+      legend {
+        margin-bottom: 4px;
+        padding: 0;
+      }
+      fieldset label {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0 14px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+        cursor: pointer;
+      }
+      fieldset input {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+      }
+      fieldset label:has(:checked) {
+        border-color: var(--accent);
+        box-shadow: inset 0 0 0 1px var(--accent);
+      }
+      fieldset label:has(:focus-visible) {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      #colors label {
+        background: #fff;
+        padding: 0;
+      }
+      #colors span {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--ink);
+        box-shadow: 0 0 0 1px var(--line);
+      }
+      #board {
+        display: block;
+        width: 100%;
+        max-width: 480px;
+        aspect-ratio: 5 / 3;
+        margin-bottom: 8px;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--line);
+        background: #fff;
+      }
+      .save {
+        display: inline-block;
+        padding: 10px;
+      }
+      summary {
+        min-height: 44px;
+        padding: 10px 0;
+        cursor: pointer;
+      }
+      .credit {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+      }
+      .credit input {
+        width: 20px;
+        height: 20px;
+        margin: 0;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        margin: 0 0 8px;
+        padding: 12px;
+        border-radius: 10px;
+        background: var(--code);
+      }
+      /* High contrast takes the backgrounds and the shadows away */
+      @media (forced-colors: active) {
+        fieldset label:has(:checked) {
+          outline: 2px solid Highlight;
+        }
+        #colors span {
+          forced-color-adjust: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <h1>README heading maker</h1>
+        <p class="lead">
+          Draw a picture, and it moves in your README on GitHub. Free, and nothing is uploaded.
+        </p>
+      </header>
+      <main>
+        <div class="views">
+          <div class="paper"><img id="preview-light" alt="" /></div>
+          <div class="paper dark"><img id="preview-dark" alt="" /></div>
+        </div>
+        <h2>1. Your words and your picture</h2>
+        <div class="controls">
+          <label for="words">Heading</label>
+          <input id="words" value="Examples" maxlength="20" autocomplete="off" />
+        </div>
+        <fieldset id="colors">
+          <legend>Pen</legend>
+          <label style="--ink: #1f2328"><input type="radio" name="color" value="#1f2328" aria-label="Black" checked /><span></span></label>
+          <label style="--ink: #e03131"><input type="radio" name="color" value="#e03131" aria-label="Red" /><span></span></label>
+          <label style="--ink: #f08c00"><input type="radio" name="color" value="#f08c00" aria-label="Orange" /><span></span></label>
+          <label style="--ink: #2f9e44"><input type="radio" name="color" value="#2f9e44" aria-label="Green" /><span></span></label>
+          <label style="--ink: #1971c2"><input type="radio" name="color" value="#1971c2" aria-label="Blue" /><span></span></label>
+        </fieldset>
+        <canvas id="board"></canvas>
+        <div class="controls">
+          <button type="button" class="button" id="undo">Undo</button>
+          <button type="button" class="button" id="clear">Clear</button>
+          <span>Draw on the car, or clear it and draw your own.</span>
+        </div>
+        <h2>2. What it does</h2>
+        <fieldset id="plays">
+          <legend>After a pen has drawn it, the picture</legend>
+          <label><input type="radio" name="play" value="drive" checked />drives away</label>
+          <label><input type="radio" name="play" value="roll" />rolls away</label>
+          <label><input type="radio" name="play" value="hop" />hops</label>
+          <label><input type="radio" name="play" value="stay" />stands still</label>
+        </fieldset>
+        <p>
+          In the README it waits 3 seconds before the pen starts. It plays again and again, and stands
+          still for a reader whose device asks for less motion.
+        </p>
+        <h2>3. Put it in your README</h2>
+        <p>Save the images, and put the folder <code>media</code> of the zip in your repository.</p>
+        <button type="button" class="button primary" id="save">Save the images (zip)</button>
+        <label class="credit"><input type="checkbox" id="credit" checked /><span>Add a small link to this page below the heading</span></label>
+        <p>Then paste this where the heading goes:</p>
+        <pre><code id="code"></code></pre>
+        <button type="button" class="button" id="copy">Copy</button>
+        <span id="status" role="status"></span>
+        <details>
+          <summary>The four images, one by one</summary>
+          <p>GitHub shows the one that fits the screen and the theme of the reader.</p>
+          <div class="views">
+            <figure id="wide-light" class="light">
+              <div class="paper"><img alt="" /></div>
+              <figcaption>Computer, light <a class="save" href="#wide-light">Save</a></figcaption>
+            </figure>
+            <figure id="wide-dark" class="dark">
+              <div class="paper"><img alt="" /></div>
+              <figcaption>Computer, dark <a class="save" href="#wide-dark">Save</a></figcaption>
+            </figure>
+            <figure id="narrow-light" class="light">
+              <div class="paper"><img alt="" /></div>
+              <figcaption>Phone, light <a class="save" href="#narrow-light">Save</a></figcaption>
+            </figure>
+            <figure id="narrow-dark" class="dark">
+              <div class="paper"><img alt="" /></div>
+              <figcaption>Phone, dark <a class="save" href="#narrow-dark">Save</a></figcaption>
+            </figure>
+          </div>
+        </details>
+        <h2>How it works</h2>
+        <p>
+          Scripts do not run in a README, but an SVG in an image moves there. This page makes it with
+          <a href="../">path2draw</a>, a free library that puts a drawing app in your web page:
+          <a href="https://github.com/kmk2t/path2draw">path2draw on GitHub</a>,
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/readme">the source of this page</a>.
+        </p>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

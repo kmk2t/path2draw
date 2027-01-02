@@ -90,7 +90,7 @@ keep the `duration` of a `"blink"` well above 0.33.
 function toAnimatedSVG(drawing: Drawing, options?: ToAnimatedSVGOptions): string;
 ```
 
-**Examples:** [animate](https://kmk2t.github.io/path2draw/examples/animate/) ([source](../../../../demo/examples/animate/main.ts)), [readme-heading](https://kmk2t.github.io/path2draw/examples/readme-heading/) ([source](../../../../demo/examples/readme-heading/heading.ts))
+**Examples:** [animate](https://kmk2t.github.io/path2draw/examples/animate/) ([source](../../../../demo/examples/animate/main.ts))
 
 The drawing as an SVG that moves: [`Drawing.toSVG`](path2draw.md#drawingtosvg) with the motion of each shape
 ([`ShapeData.motion`](path2draw.md#shapedata)) and group ([`ShapeData.groupMotions`](path2draw.md#shapedata)) as `<animate>` and

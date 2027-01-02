@@ -6,12 +6,14 @@ import type { Plugin } from "vite";
 
 export const SITE = "https://kmk2t.github.io/path2draw/";
 const PICTURE = { path: "share.png", width: 1200, height: 630 };
+const README_PAGE = "readme/index.html";
 const PREVIEW = { width: 640, height: 400 };
 
 const demo = new URL("../", import.meta.url);
 const previewOf = (page: string) => page.replace(/index\.html$/, "preview.webp");
 const hasPreview = (page: string) =>
-  /^examples\/[^/]+\/index\.html$/.test(page) && existsSync(new URL(previewOf(page), demo));
+  /^(examples\/[^/]+|readme)\/index\.html$/.test(page) &&
+  existsSync(new URL(previewOf(page), demo));
 
 /** The address of a page of the site, from its path in demo/dist */
 export function addressOf(page: string): string {
@@ -63,14 +65,23 @@ export function sharePlugin(examplePages: string[], docsPages: () => string[]): 
         withShareTags(html, context.filename.replaceAll("\\", "/").replace(root, "")),
     },
     generateBundle() {
-      const pictures = [PICTURE.path, ...examples.filter(hasPreview).map(previewOf)];
+      const pictures = [
+        PICTURE.path,
+        ...[README_PAGE, ...examples].filter(hasPreview).map(previewOf),
+      ];
       for (const fileName of pictures) {
         this.emitFile({ type: "asset", fileName, source: readFileSync(new URL(fileName, demo)) });
       }
       this.emitFile({
         type: "asset",
         fileName: "sitemap.xml",
-        source: sitemap(["index.html", "examples/index.html", ...examples, ...docsPages()]),
+        source: sitemap([
+          "index.html",
+          README_PAGE,
+          "examples/index.html",
+          ...examples,
+          ...docsPages(),
+        ]),
       });
     },
   };

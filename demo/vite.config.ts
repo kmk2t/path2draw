@@ -23,12 +23,16 @@ export const movedPages: Record<string, string> = {
   "save-and-restore": "saving.md",
 };
 
+/** The examples that became a page of their own, with their new address */
+export const movedToPages: Record<string, string> = { "readme-heading": "readme/" };
+
 export const examplePages = readdirSync(examples, { withFileTypes: true })
   .filter(
     (entry) =>
       entry.isDirectory() &&
       existsSync(join(examples, entry.name, "index.html")) &&
-      !Object.hasOwn(movedPages, entry.name),
+      !Object.hasOwn(movedPages, entry.name) &&
+      !Object.hasOwn(movedToPages, entry.name),
   )
   .map((entry) => entry.name)
   .sort();
@@ -52,12 +56,12 @@ export default defineConfig({
       input: {
         index: join(root, "index.html"),
         examples: join(root, "examples.html"),
+        "readme/index": join(root, "readme", "index.html"),
         "examples/index": join(examples, "index.html"),
         ...Object.fromEntries(
-          [...examplePages, ...Object.keys(movedPages)].map((name) => [
-            `examples/${name}`,
-            join(examples, name, "index.html"),
-          ]),
+          [...examplePages, ...Object.keys(movedPages), ...Object.keys(movedToPages)].map(
+            (name) => [`examples/${name}`, join(examples, name, "index.html")],
+          ),
         ),
       },
     },

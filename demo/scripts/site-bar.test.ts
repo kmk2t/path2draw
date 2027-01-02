@@ -38,6 +38,18 @@ describe("the bar of the site", () => {
     expect(page).toContain('<a class="site-name" href="../">');
   });
 
+  it("is on the README heading maker, which the menu lists on every page", () => {
+    const maker = withSiteBar(read("../readme/index.html"), "/demo/readme/index.html", docsMenu);
+    expect(maker).toContain('<a class="site-name" href="../">');
+    expect(maker).toContain('<a href="../readme/" aria-current="page">README heading maker</a>');
+    const example = withSiteBar(
+      read("../examples/app/index.html"),
+      "/demo/examples/app/index.html",
+      docsMenu,
+    );
+    expect(example).toContain('<a href="../../readme/">README heading maker</a>');
+  });
+
   it("is not put on a page that only sends an old address on", () => {
     expect(
       withSiteBar(

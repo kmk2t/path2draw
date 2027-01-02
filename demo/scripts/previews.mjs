@@ -166,13 +166,14 @@ export const PREVIEWS = {
       await page.locator('#app details[data-section="motion"] select').selectOption("scale");
     },
   },
-  "readme-heading": {
+  "../readme": {
     viewport: { width: 672, height: 900 },
     style:
-      "main > :not(#board, .views), figcaption, figure[id^=narrow] { display: none; } #board { margin: 0 auto 16px; }",
+      "main { display: flex; flex-direction: column; align-items: center; } main > :not(#board, .views) { display: none; } .views { order: 1; width: 100%; margin: 0; } #board { margin: 0 0 12px; }",
     frame: "main",
     async prepare(page) {
-      await wait(page, 6300);
+      await page.locator("#words").evaluate((words) => words.dispatchEvent(new Event("input")));
+      await wait(page, 3500);
     },
   },
   "app-inspector": {

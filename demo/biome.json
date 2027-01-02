@@ -9,6 +9,7 @@
       "includes": [
         "*/**/*",
         "!examples/**",
+        "!readme/*",
         "!sample/**",
         "!scripts/**",
         "!testing/**",
@@ -17,11 +18,11 @@
       ]
     },
     { "path": "../lint/json-place.grit", "includes": ["tsconfig.*.json"] },
-    { "path": "../lint/wait-in-tests.grit", "includes": ["examples/**", "testing/**"] }
+    { "path": "../lint/wait-in-tests.grit", "includes": ["examples/**", "readme/**", "testing/**"] }
   ],
   "overrides": [
     {
-      "includes": ["examples/**", "testing/pages/**"],
+      "includes": ["examples/**", "readme/**", "testing/pages/**"],
       "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } }
     },
     {

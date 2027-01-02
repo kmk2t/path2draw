@@ -40,7 +40,12 @@ describe("the pages of the docs", () => {
 
   it("link only to what is there, headings included", () => {
     const read = (path: string) => {
-      if (path === "index.html" || /^examples\/([\w-]+\/)?index\.html$/.test(path)) return "";
+      if (
+        path === "index.html" ||
+        path === "readme/index.html" ||
+        /^examples\/([\w-]+\/)?index\.html$/.test(path)
+      )
+        return "";
       const file = files.get(path);
       if (file === undefined) return undefined;
       return path.endsWith(".html") ? String(file) : "";

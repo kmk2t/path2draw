@@ -26,7 +26,7 @@ export type SiteBarOptions = {
   /** The relative address of the demo from the page: `./`, `../` or `../../` */
   toSite: string;
   /** The part of the site the page is in */
-  current: "demo" | "docs" | "examples";
+  current: "demo" | "readme" | "docs" | "examples";
   /** More controls of the page, after the links (the colors of the demo) */
   extra?: string;
   /**
@@ -70,7 +70,7 @@ export function exampleLinks(): { name: string; title: string }[] {
 export type SiteMenuOptions = {
   /** The relative address of the demo from the page */
   toSite: string;
-  /** The page that is open: `demo`, `examples` (their list), or the folder of an example; none on the docs */
+  /** The page that is open: `demo`, `readme`, `examples` (their list), or the folder of an example; none on the docs */
   current?: string;
   /** The lists of the docs as HTML (`<h2>` and `<ul>` of links), with addresses that work from the page */
   docs: string;
@@ -91,7 +91,8 @@ export function siteMenu({ toSite, current, docs }: SiteMenuOptions): string {
   return (
     '<nav class="site-menu" id="site-menu" popover aria-label="Contents">' +
     `<div class="site-menu-head"><span>Contents</span><button type="button" popovertarget="site-menu" popovertargetaction="hide" aria-label="Close" title="Close">${CLOSE_ICON}</button></div>` +
-    `<ul><li><a href="${toSite}"${here("demo")}>Demo</a></li></ul>` +
+    `<ul><li><a href="${toSite}"${here("demo")}>Demo</a></li>` +
+    `<li><a href="${toSite}readme/"${here("readme")}>README heading maker</a></li></ul>` +
     `<h2>Examples</h2><ul><li><a href="${toSite}examples/"${here("examples")}>All examples</a></li>${examples}</ul>` +
     `${docs}</nav>`
   );
@@ -104,6 +105,7 @@ export const DEMO_EXTRA = '<button type="button" class="theme" hidden></button>'
 export const TEXT_SCALE = '<meta name="text-scale" content="scale" />';
 
 const EXAMPLE_PAGE = /\/examples\/(?:([^/]+)\/)?index\.html$/;
+const README_PAGE = /\/demo\/readme\/index\.html$/;
 const DEMO_PAGE = /\/demo\/index\.html$/;
 
 /**
@@ -121,11 +123,23 @@ export function withSiteBar(
     const menu = siteMenu({ toSite: "./", current: "demo", docs: docsMenu("./") });
     return html.replace(bar, `${bar}\n    ${menu}`);
   }
+  if (README_PAGE.test(path)) return withBar(html, "../", "readme", "readme", docsMenu);
   const page = EXAMPLE_PAGE.exec(path);
   // A page that only sends an old address on has no page to put a bar on
   if (!page || !html.includes('<div class="page">')) return undefined;
   const toSite = page[1] === undefined ? "../" : "../../";
-  const menu = siteMenu({ toSite, current: page[1] ?? "examples", docs: docsMenu(toSite) });
+  return withBar(html, toSite, "examples", page[1] ?? "examples", docsMenu);
+}
+
+/** `part` is the part of the site the page is in, and `current` its own name in the menu */
+function withBar(
+  html: string,
+  toSite: string,
+  part: SiteBarOptions["current"],
+  current: string,
+  docsMenu: (toSite: string) => string,
+): string {
+  const menu = siteMenu({ toSite, current, docs: docsMenu(toSite) });
   return html
     .replace(
       "</head>",
@@ -133,7 +147,7 @@ export function withSiteBar(
     )
     .replace(
       "<body>",
-      `<body>\n    ${siteBar({ toSite, current: "examples", banner: false })}\n    ${menu}`,
+      `<body>\n    ${siteBar({ toSite, current: part, banner: false })}\n    ${menu}`,
     );
 }
 

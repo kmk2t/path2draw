@@ -15,6 +15,12 @@ describe("changed browser tests", () => {
     ]);
   });
 
+  it("selects the test of the README heading maker", () => {
+    expect(changedBrowserTests("M\0demo/readme/main.browser.test.ts\0")).toEqual([
+      "readme/main.browser.test.ts",
+    ]);
+  });
+
   it("selects nothing when only other files change", () => {
     expect(
       changedBrowserTests(

@@ -7,7 +7,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, webkit } from "playwright";
 import { createServer } from "vite";
-import { examplePages, movedPages } from "../vite.config.ts";
+import { examplePages, movedPages, movedToPages } from "../vite.config.ts";
 import { withFixedFont } from "./fixed-font.ts";
 import { HELLO } from "./hello-path.mjs";
 import { PREVIEW_FILE, takePreview } from "./previews.mjs";
@@ -22,6 +22,8 @@ if (mode === "--shots" && !folder) {
   console.error("usage: node scripts/examples-check.mjs --shots <folder to write to>");
   process.exit(2);
 }
+/** The name of a page beside the examples, from its address in the site: ../readme */
+const pageOf = (address) => `../${address.replace(/\/$/, "")}`;
 const SIZES = [
   { name: "390x844", viewport: { width: 390, height: 844 }, touch: true, deviceScaleFactor: 2 },
   { name: "1280x800", viewport: { width: 1280, height: 800 }, touch: false, deviceScaleFactor: 1 },
@@ -463,7 +465,10 @@ async function checkList(page) {
     })),
   );
   const links = cards.map((card) => card.page);
-  const expected = examplePages.map((name) => `./${name}/`).sort();
+  const expected = [
+    ...examplePages.map((name) => `./${name}/`),
+    ...Object.values(movedToPages).map((address) => `../${address}`),
+  ].sort();
   if (links.toSorted().join() !== expected.join())
     throw new Error(`the list links to ${links.join(", ")}`);
   const wrong = cards.filter(({ page, picture }) => picture !== `${page}${PREVIEW_FILE}`);
@@ -480,6 +485,11 @@ async function checkDocuments(page) {
   const moved = Object.keys(movedPages).sort();
   if (kept.join() !== moved.join())
     throw new Error(`testing/pages has ${kept.join(", ")}; movedPages has ${moved.join(", ")}`);
+  for (const [name, to] of Object.entries(movedToPages)) {
+    const old = await (await fetch(new URL(`${name}/`, page.url()))).text();
+    if (!old.includes(`url=../../${to}"`))
+      throw new Error(`examples/${name}/ does not send the old address to ${to}`);
+  }
   const links = await page
     .locator(".more a")
     .evaluateAll((all) => all.map((link) => link.getAttribute("href")));
@@ -520,7 +530,7 @@ async function checkPage(browser, base, name, size) {
     if (logged.length > 0) throw new Error(`the console has:\n  ${logged.join("\n  ")}`);
     if (shotsDir && browser.browserType().name() === "chromium") {
       await page.evaluate(() => scrollTo(0, 0));
-      const file = resolve(shotsDir, `${name || "list"}-${size.name}.png`);
+      const file = resolve(shotsDir, `${name.replace("../", "") || "list"}-${size.name}.png`);
       // At 2×, the whole list is taller than Chromium on a GPU can capture
       writeFileSync(
         file,
@@ -557,6 +567,7 @@ const server = await createServer({
 });
 await server.listen();
 const base = new URL("examples/", server.resolvedUrls.local[0]).href;
+const pages = [...examplePages, ...Object.values(movedToPages).map(pageOf)];
 const only = process.env.PATH2DRAW_BROWSERS?.split(",");
 const engines = [chromium, webkit].filter((engine) => !only || only.includes(engine.name()));
 const failures = [];
@@ -575,14 +586,14 @@ try {
     try {
       if (mode === "--previews") {
         const wanted = folder?.split(",");
-        for (const name of examplePages.filter((name) => !wanted || wanted.includes(name))) {
+        for (const name of pages.filter((name) => !wanted || wanted.includes(name))) {
           const file = resolve(examples, name, PREVIEW_FILE);
           writeFileSync(file, await takePreview(browser, new URL(`${name}/`, base).href, name));
           console.log(file);
         }
         continue;
       }
-      for (const name of ["", ...examplePages]) {
+      for (const name of ["", ...pages]) {
         for (const size of SIZES.filter((s) => !s.only || s.only === engine.name())) {
           const label = `${engine.name()} ${size.name} examples/${name}`;
           try {

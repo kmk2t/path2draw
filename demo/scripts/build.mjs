@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "vite";
-import { examplePages, licensePlugin, movedPages } from "../vite.config.ts";
+import { examplePages, licensePlugin, movedPages, movedToPages } from "../vite.config.ts";
 import { brokenLinks, renderDocs } from "./docs.ts";
 
 const demo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -42,7 +42,10 @@ const PAGES = [
   "index.html",
   "examples.html",
   "examples/index.html",
-  ...[...examplePages, ...Object.keys(movedPages)].map((name) => `examples/${name}/index.html`),
+  "readme/index.html",
+  ...[...examplePages, ...Object.keys(movedPages), ...Object.keys(movedToPages)].map(
+    (name) => `examples/${name}/index.html`,
+  ),
   ...[...renderDocs().keys()].filter((path) => path.endsWith(".html")),
 ];
 
@@ -53,8 +56,16 @@ for (const page of PAGES) {
 if (!readFileSync(resolve(out, "examples.html"), "utf8").includes('url=./examples/"')) {
   problems.push("examples.html does not send the old address to examples/");
 }
-for (const [name, doc] of Object.entries(movedPages)) {
-  const page = `docs/${doc.replace(/\.md$/, ".html")}`;
+const newAddresses = {
+  ...Object.fromEntries(
+    Object.entries(movedPages).map(([name, doc]) => [
+      name,
+      `docs/${doc.replace(/\.md$/, ".html")}`,
+    ]),
+  ),
+  ...movedToPages,
+};
+for (const [name, page] of Object.entries(newAddresses)) {
   const old = readFileSync(resolve(out, `examples/${name}/index.html`), "utf8");
   if (!old.includes(`url=../../${page}"`)) {
     problems.push(`examples/${name}/ does not send the old address to ${page}`);

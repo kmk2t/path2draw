@@ -52,12 +52,12 @@ const webkitOnly = testsOf([
   "mobile",
   "accessibility",
   "app-own-tool",
-  "readme-heading",
 ]);
+const readme = "readme/*.browser.test.ts";
 
 // A test of speed measures, so its file runs alone, after the others
 type BrowserName = "chromium" | "webkit" | "firefox";
-const allFiles = globSync([top, "{examples,testing/pages}/**/*.browser.test.ts"], {
+const allFiles = globSync([top, "{examples,readme,testing/pages}/**/*.browser.test.ts"], {
   cwd: import.meta.dirname,
 });
 const speedFiles = allFiles.filter((file) =>
@@ -95,7 +95,7 @@ const chromium = {
 
 export default defineConfig({
   test: {
-    include: changedInclude ?? [top, "{examples,testing/pages}/**/*.browser.test.ts"],
+    include: changedInclude ?? [top, "{examples,readme,testing/pages}/**/*.browser.test.ts"],
     setupFiles: ["./testing/browser-setup.ts"],
     provide: { updateGolden: process.env.UPDATE_GOLDEN === "1" },
     maxWorkers: PAGES_AT_ONCE,
@@ -112,7 +112,7 @@ export default defineConfig({
             chromium,
             {
               browser: "webkit" as const,
-              include: changedInclude ?? [top, ...webkitAndFirefox, ...webkitOnly],
+              include: changedInclude ?? [top, ...webkitAndFirefox, ...webkitOnly, readme],
             },
             { browser: "firefox" as const, include: changedInclude ?? [top, ...webkitAndFirefox] },
           ])
