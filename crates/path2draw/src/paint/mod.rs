@@ -5,6 +5,7 @@ pub mod color;
 pub mod layers;
 pub mod order;
 
+use crate::geometry::Box4;
 use crate::motion::Motions;
 use crate::motion::frame::{Live, Node, Now, Seeing};
 use crate::motion::look::Colors;
@@ -13,6 +14,7 @@ use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Object, Text, Value, key};
 use crate::sort::sort;
 use crate::svg::element::Element;
+use crate::svg::motions::{export_box, is_counted};
 use crate::svg::render::{Options, Scene, render};
 use crate::tools::hit::{Ends, hits};
 use alloc::sync::Arc;
@@ -188,6 +190,15 @@ impl Painter {
             colors: &mut self.colors,
         };
         render(scene, options)
+    }
+
+    /// The drawing as its exports show it: the part of it, and the shapes from the lowest
+    pub fn at_rest(&mut self, store: &mut Store) -> (Box4, Vec<Item>) {
+        self.order(store, false);
+        let items = self.ordered.seen(&[]);
+        let counted = items.iter().filter(|item| is_counted(&item.shape));
+        let drawn = counted.filter_map(|item| item.shape.reach.drawn);
+        (export_box(store.now(), drawn), items)
     }
 
     pub fn learn(&mut self, colors: Vec<(Text, color::Rgba)>) {

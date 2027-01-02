@@ -113,6 +113,30 @@ extern "C" fn draw(bytes: usize) -> u32 {
     })
 }
 
+/// What an export shows: the part of the drawing, and with `has_shapes` the shapes that JavaScript
+/// lacks and then all of them from the lowest
+#[unsafe(no_mangle)]
+extern "C" fn at_rest(has_shapes: bool) {
+    with_drawing(
+        |Drawing {
+             store,
+             painter,
+             sent,
+             ..
+         }| {
+            let (area, items) = painter.at_rest(store);
+            with_answer(|out| {
+                write_numbers(out, &area);
+                if has_shapes {
+                    write_lacking(out, items.iter(), sent, store.now());
+                    write_count(out, items.len());
+                    items.iter().for_each(|item| write_item(out, item, sent));
+                }
+            });
+        },
+    );
+}
+
 /// The shapes that JavaScript does not have
 pub fn write_lacking<'a>(
     out: &mut Vec<u8>,

@@ -36,7 +36,7 @@ export interface News {
 /** What a canvas asks of a drawing in a module, so that it need not look at every shape itself */
 export interface DrawingInModule {
   readonly sheet: Pick<Scene, "width" | "height" | "background">;
-  readonly painter: Pick<WasmPainter, "clear">;
+  readonly painter: Pick<WasmPainter, "clear" | "area" | "atRest">;
   draw: WasmPainter["draw"];
   readonly motions: MotionsOfDrawing;
   /** `plays`: it plays once, or again and again. Then it is `undefined` when nothing moves */
@@ -335,7 +335,10 @@ export function createWasmStore(
       return {
         to(x, y) {
           followLive();
-          return wasm.erase_to(x, y) ? readPatches() : undefined;
+          const more = wasm.erase_to(x, y);
+          if (more === 0) return undefined;
+          wasm.erase_show(sendIds(Array.from({ length: more - 1 }, newShapeId)));
+          return "shown";
         },
         end() {
           wasm.erase_end();

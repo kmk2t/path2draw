@@ -1,7 +1,9 @@
+import type { Bounds } from "../core/bounds.ts";
 import { exportBox } from "../core/drawn-bounds.ts";
 import { asSeen } from "../core/morph-pairs.ts";
-import type { Scene } from "../core/types.ts";
-import { clearScene, drawShapes } from "./draw.ts";
+import { sortedShapes } from "../core/patch.ts";
+import type { Scene, Shape } from "../core/types.ts";
+import { clearScene, drawOrdered } from "./draw.ts";
 import { createImageStore } from "./images.ts";
 import { createSurface } from "./surface.ts";
 
@@ -16,6 +18,19 @@ export interface RenderToBlobOptions {
   /** Called after the background and before the shapes, with the context in drawing units. Its state is restored afterwards */
   beforeDraw?(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D): void;
 }
+
+/** A drawing as its exports show it */
+export interface AtRest {
+  /** The part that is shown */
+  readonly box: Bounds;
+  /** From the lowest */
+  readonly shapes: readonly Shape[];
+}
+
+const atRestOf = (scene: Scene): AtRest => ({
+  box: exportBox(scene),
+  shapes: sortedShapes(asSeen(scene)),
+});
 
 const MAX_PIXELS = 16_777_216;
 const MAX_SIDE = 16_384;
@@ -50,12 +65,16 @@ export function fitPixels(
  * Uses `OffscreenCanvas` if available, otherwise `document.createElement("canvas")`.
  * Rejects with `RangeError` if `scale` is not a positive finite number.
  */
-export async function renderToBlob(scene: Scene, options: RenderToBlobOptions = {}): Promise<Blob> {
+export async function renderToBlob(
+  scene: Scene,
+  options: RenderToBlobOptions = {},
+  atRest: (scene: Scene) => AtRest = atRestOf,
+): Promise<Blob> {
   const { type = "image/png", quality, scale = 1, beforeDraw } = options;
   if (typeof scale !== "number" || !Number.isFinite(scale) || scale <= 0) {
     throw new RangeError("scale must be a positive finite number");
   }
-  const box = exportBox(scene);
+  const { box, shapes } = atRest(scene);
   const { width, height } = fitPixels(box.width, box.height, scale);
   const images = createImageStore();
   await images.ready(scene);
@@ -68,7 +87,7 @@ export async function renderToBlob(scene: Scene, options: RenderToBlobOptions = 
     beforeDraw(surface.ctx);
     surface.ctx.restore();
   }
-  drawShapes(surface.ctx, asSeen(scene), { images });
+  drawOrdered(surface.ctx, shapes, { images });
   if (surface.kind === "offscreen") {
     return surface.canvas.convertToBlob({ type, quality });
   }

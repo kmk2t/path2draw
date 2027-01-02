@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: `eraserTool({ part: true })` is faster in large drawings
+
+- Once the eraser had touched more than about 30 lines, each move painted every shape again. Now only what it touches is painted: with 3,000 lines, a move takes about 30 ms in place of 430 ms.
+
 ## [0.0.40] - 2027-01-01
 
 ### Changed: a morph is made of two shapes, and changes their colors too

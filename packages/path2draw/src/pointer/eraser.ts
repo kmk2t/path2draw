@@ -16,10 +16,10 @@ import type { Drag, PointerSample } from "./track.ts";
 
 export type { EraserToolOptions };
 
-/** An eraser that is pressed. It gives patches */
+/** An eraser that is pressed */
 export interface Erasing {
-  /** Goes straight on to a point. What to show when that touched something more */
-  to(x: number, y: number): readonly Patch[] | undefined;
+  /** Goes straight on to a point. When that touched something more, the drawing shows it itself */
+  to(x: number, y: number): "shown" | undefined;
   /** What to write */
   end(): readonly Patch[];
 }
@@ -31,8 +31,8 @@ export function erasingDrag(
   erasing: Erasing,
 ): Drag {
   const erase = ({ x, y }: PointerSample): void => {
-    const patches = erasing.to(x, y);
-    if (patches) setDraft(patches);
+    const shown = erasing.to(x, y);
+    if (shown) setDraft(shown);
   };
   erase(first);
   return {

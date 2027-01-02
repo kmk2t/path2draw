@@ -124,9 +124,27 @@ impl Eraser {
         is_changed
     }
 
-    /// What the eraser did, as patches. An id that is to be made is empty
-    pub fn patches(&mut self, store: &Store) -> Vec<Value> {
-        self.patches_of(store.now(), |_| true)
+    /// How many new ids `show` needs
+    pub fn missing(&mut self, store: &Store) -> usize {
+        let all = self.patches_of(store.now(), |_| true);
+        all.iter().filter(|patch| is_nameless(patch)).count()
+    }
+
+    /// Shows what the eraser did, as the draft. The new shapes get the ids
+    pub fn show(&mut self, store: &Store, painter: &mut Painter, new_ids: Vec<Text>) {
+        let mut new_ids = new_ids.into_iter();
+        let all = self.targets.iter_mut();
+        for patch in all.flat_map(|target| target.patches.iter_mut().flatten()) {
+            if is_nameless(patch)
+                && let Some(id) = new_ids.next()
+                && let Some(shape) = shape_of(patch)
+            {
+                let mut shape = shape.clone();
+                shape.set(key::ID, Value::Text(id));
+                *patch = put(shape);
+            }
+        }
+        painter.set_draft(self.patches_of(store.now(), |_| true), Vec::new());
     }
 
     /// As `patches`, without the shapes that someone else holds since, or changed since a part of
@@ -169,6 +187,15 @@ impl Eraser {
         }
         all
     }
+}
+
+fn shape_of(patch: &Value) -> Option<&Object> {
+    patch.object()?.get(&key::SHAPE).object()
+}
+
+/// Whether it puts a new shape whose id is still to be made
+fn is_nameless(patch: &Value) -> bool {
+    shape_of(patch).is_some_and(|shape| shape.get(&key::ID).is(""))
 }
 
 impl Target {

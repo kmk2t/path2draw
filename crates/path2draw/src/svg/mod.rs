@@ -4,7 +4,7 @@ mod animate;
 mod cycle;
 pub mod element;
 mod filter;
-mod motions;
+pub(crate) mod motions;
 mod pen;
 pub mod render;
 mod theme;

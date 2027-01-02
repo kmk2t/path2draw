@@ -16,8 +16,10 @@ pub struct Item {
 }
 
 impl Item {
+    /// Whether both are drawn alike. What a draft leaves as it was is another shape all the same
     pub fn is(&self, other: &Item) -> bool {
-        Arc::ptr_eq(&self.shape, &other.shape) && self.is_faint == other.is_faint
+        let (own, its) = (&self.shape, &other.shape);
+        self.is_faint == other.is_faint && (Arc::ptr_eq(own, its) || own.value.is_alike(&its.value))
     }
 
     pub fn compare(&self, other: &Item) -> Ordering {
