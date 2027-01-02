@@ -346,6 +346,14 @@ function boundsOf(shapes: readonly ShapeData[]): DOMRectReadOnly | null {
     : null;
 }
 
+const NO_NEWS: News = { gone: [], made: [] };
+
+/** Without a list of all names, which takes long for very many shapes */
+function hasProperties(object: object): boolean {
+  for (const _ in object) return true;
+  return false;
+}
+
 const NOTHING_SELECTED: ShapeSelection = Object.freeze({
   ids: Object.freeze([]),
   shapes: Object.freeze([]),
@@ -512,12 +520,16 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
 
   let selectedIds: readonly ShapeId[] = [];
   let selectionMemo: ShapeSelection = NOTHING_SELECTED;
+  let selectionMemoOf: { ids?: readonly ShapeId[]; list?: readonly ShapeData[] } = {};
   const currentSelection = (): ShapeSelection => {
     if (selectedIds.length === 0) {
+      selectionMemoOf = {};
       selectionMemo = NOTHING_SELECTED;
       return selectionMemo;
     }
     const { list, byId } = currentShapes();
+    if (selectionMemoOf.ids === selectedIds && selectionMemoOf.list === list) return selectionMemo;
+    selectionMemoOf = { ids: selectedIds, list };
     const wanted = new Set(selectedIds);
     const shapes =
       selectedIds.length < 2
@@ -550,11 +562,12 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
   /** `undefined` when nobody listened to the last change */
   let publishedSelection: ShapeSelection | undefined;
   let viewChangedWhileEnding = false;
-  const told = ({ gone, made }: News, isLive = false): Record<string, ShapeData | null> =>
-    Object.fromEntries([
-      ...gone.map((id) => [id, null]),
-      ...made.map((shape) => [shape.id, shapeDataOf(shape, isLive)]),
-    ]);
+  const told = ({ gone, made }: News, isLive = false): Record<string, ShapeData | null> => {
+    const shapes: Record<string, ShapeData | null> = {};
+    for (const id of gone) shapes[id] = null;
+    for (const shape of made) shapes[shape.id] = shapeDataOf(shape, isLive);
+    return shapes;
+  };
   /** Calls the listeners of `onChange` with what changed since the last call. */
   const notify = (viewChanged = false, inFrame = false): void => {
     if (destroyed) return;
@@ -567,15 +580,17 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
       publishedSelection = undefined;
       return;
     }
-    const shapes = inFrame
-      ? told(inModule.newsOfPress(previewId), true)
+    const news = inFrame
+      ? inModule.newsOfPress(previewId)
       : tracker.active
-        ? {}
-        : told(inModule.news());
+        ? NO_NEWS
+        : inModule.news();
+    const hasShapes = news.gone.length + news.made.length > 0;
+    const shapes = told(news, inFrame);
     const selection = currentSelection();
     const selectionChanged = selection !== publishedSelection;
     publishedSelection = selection;
-    if (Object.keys(shapes).length === 0 && !selectionChanged && !viewChanged) return;
+    if (!hasShapes && !selectionChanged && !viewChanged) return;
     callAll(listeners, shapes, selectionChanged, viewChanged);
   };
   const callAll = (
@@ -585,7 +600,7 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
     view: boolean,
   ): void => {
     const change: DrawingChange = Object.freeze({ shapes: Object.freeze(shapes), selection, view });
-    const live = tracker.active && Object.keys(shapes).length > 0;
+    const live = tracker.active && hasProperties(shapes);
     for (const listener of [...to]) {
       if (!to.has(listener) || (live && !tracker.active)) continue;
       try {

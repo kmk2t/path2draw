@@ -202,8 +202,9 @@ async function inPage({ count, isOwn }) {
       ended(on);
       return times;
     },
-    "drag all"() {
+    "drag all"(hear = () => {}) {
       const on = start(moveTool());
+      hear(on.drawing);
       on.drawing.select(ids);
       frame();
       on.painted();
@@ -219,6 +220,17 @@ async function inPage({ count, isOwn }) {
       ];
       if (!on.drawing.shapes.every((shape) => shape.transform)) throw new Error("not all moved");
       ended(on);
+      return times;
+    },
+    /** With a listener of `onChange`, which gets every shape of each frame */
+    "heard drag all"() {
+      let heard = 0;
+      const times = this["drag all"]((drawing) => {
+        drawing.onChange(({ shapes }) => {
+          heard += Object.keys(shapes).length;
+        });
+      });
+      if (heard < count * 10) throw new Error("not all are heard of");
       return times;
     },
     "select all"() {

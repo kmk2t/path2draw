@@ -6,7 +6,11 @@ const dataOf = new WeakMap<Shape, ShapeData>();
 const shapeOf = new WeakMap<ShapeData, Shape>();
 const liveDataOf = new WeakMap<Shape, ShapeData>();
 
+/** The style itself, which belongs to the drawing and never changes, where it has only plain values */
 function frozenStyle(style: Style): PathStyle {
+  if (Object.isFrozen(style)) return style as PathStyle;
+  const isPlain = (value: unknown) => value !== undefined && typeof value !== "object";
+  if (Object.values(style).every(isPlain)) return Object.freeze(style) as PathStyle;
   const copy: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(style)) {
     if (value !== undefined) copy[key] = Array.isArray(value) ? Object.freeze([...value]) : value;
@@ -32,26 +36,28 @@ export function shapeDataOf(shape: Shape, straight = false): ShapeData {
   const known = cache.get(shape);
   if (known) return known;
   const path: PathShape = shape.type === "stroke" ? strokeAsPath(shape, straight) : shape;
-  const data: ShapeData = Object.freeze({
-    id: path.id,
-    z: path.z,
-    d: path.d,
+  const { id, z, d, transform, hidden, locked, text, image, groups, motion, filter } = path;
+  const { groupMotions, groupFilters } = path;
+  const data: { -readonly [Name in keyof ShapeData]: ShapeData[Name] } = {
+    id,
+    z,
+    d,
     style: frozenStyle(path.style),
-    ...(path.transform && {
-      transform: Object.freeze([...path.transform]) as unknown as Matrix,
-    }),
-    ...(path.hidden && { hidden: true as const }),
-    ...(path.locked && { locked: true as const }),
-    ...(path.text && { text: Object.freeze({ ...path.text }) }),
-    ...(path.image && { image: Object.freeze({ ...path.image }) }),
-    ...(path.groups && { groups: Object.freeze([...path.groups]) }),
-    ...(path.motion && { motion: Object.freeze({ ...path.motion }) }),
-    ...(path.filter && { filter: frozenFilters(path.filter) }),
-    ...(path.groupMotions && {
-      groupMotions: frozenOfGroups(path.groupMotions, (motion) => Object.freeze({ ...motion })),
-    }),
-    ...(path.groupFilters && { groupFilters: frozenOfGroups(path.groupFilters, frozenFilters) }),
-  });
+  };
+  // One by one, as spreading what is not there takes long for very many shapes
+  if (transform) data.transform = Object.freeze([...transform]) as unknown as Matrix;
+  if (hidden) data.hidden = true;
+  if (locked) data.locked = true;
+  if (text) data.text = Object.freeze({ ...text });
+  if (image) data.image = Object.freeze({ ...image });
+  if (groups) data.groups = Object.freeze([...groups]);
+  if (motion) data.motion = Object.freeze({ ...motion });
+  if (filter) data.filter = frozenFilters(filter);
+  if (groupMotions) {
+    data.groupMotions = frozenOfGroups(groupMotions, (one) => Object.freeze({ ...one }));
+  }
+  if (groupFilters) data.groupFilters = frozenOfGroups(groupFilters, frozenFilters);
+  Object.freeze(data);
   cache.set(shape, data);
   shapeOf.set(data, path);
   return data;
