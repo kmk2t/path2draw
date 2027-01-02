@@ -11,8 +11,9 @@ import { DrawingModule } from "../src/wasm/module.ts";
 import { createWasmStore } from "../src/wasm/store.ts";
 import { FakeCanvas, FakePath } from "./check-wasm-canvas.mjs";
 
-const record = (shape, requiredKeys) => fc.record(shape, { requiredKeys, noNullPrototype: true });
-const GROUPS = ["g", "h", "i"];
+export const record = (shape, requiredKeys) =>
+  fc.record(shape, { requiredKeys, noNullPrototype: true });
+export const GROUPS = ["g", "h", "i"];
 const seconds = fc.constantFrom(0.1, 0.5, 1, 1.3, 4);
 const offset = fc.constantFrom(0, -30, 7.5, 120);
 const path = fc.constantFrom(
@@ -89,7 +90,7 @@ const groups = fc
     }),
     ...(filters && { groupFilters: { [ids[0]]: filters } }),
   }));
-const shape = fc
+export const shape = fc
   .tuple(
     record(
       {
@@ -105,9 +106,9 @@ const shape = fc
           blur: fc.constantFrom(0, 4),
         }),
         transform: fc.constantFrom(
-          [1, 0, 0, 1, 30, 40],
-          [0.5, 1, -1, 0.5, 9, 0],
-          [-1, 0, 0, 2, 50, 7],
+          [1, 0, 0, 1, 30.3, 40.7],
+          [0.5, 1, -1, 0.5, 9.37, 0.21],
+          [-1, 0, 0, 2, 50.1, 7.9],
         ),
         hidden: fc.constant(true),
         motion,
@@ -137,7 +138,7 @@ const only = fc.option(fc.constantFrom("s0", "s1", ...GROUPS), { nil: undefined,
 
 const NUMBER = /-?\d+(?:\.\d+)?(?:e-?\d+)?/g;
 /** The same, but for the last digits of the numbers, also of those in texts */
-function isNear(a, b, by = 0) {
+export function isNear(a, b, by = 0) {
   if (typeof a === "number" && typeof b === "number") {
     return Object.is(a, b) || Math.abs(a - b) <= by + 1e-6 * Math.max(1, Math.abs(a));
   }

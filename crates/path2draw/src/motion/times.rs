@@ -51,6 +51,47 @@ pub fn ease(curve: &Curve, time: f64) -> f64 {
     height_at(y1, y2, place_of(x1, x2, time))
 }
 
+/// The time at which the curve has come so far: the opposite of `ease`
+pub fn time_of(curve: &Curve, reached: f64) -> f64 {
+    let [x1, y1, x2, y2] = *curve;
+    if is_linear(curve) {
+        return reached;
+    }
+    height_at(x1, x2, place_of(y1, y2, reached))
+}
+
+/// The part of the curve between two times, as a curve of its own
+pub fn piece_of(curve: &Curve, from: f64, to: f64) -> Curve {
+    if is_linear(curve) || to <= from {
+        return LINEAR;
+    }
+    let [x1, y1, x2, y2] = *curve;
+    let (s, t) = (place_of(x1, x2, from), place_of(x1, x2, to));
+    let handles = |a: f64, b: f64| {
+        let at = |u: f64, v: f64, w: f64| {
+            a * (u * (1.0 - v) * (1.0 - w) + v * (1.0 - u) * (1.0 - w) + w * (1.0 - u) * (1.0 - v))
+                + b * (u * v * (1.0 - w) + u * w * (1.0 - v) + v * w * (1.0 - u))
+                + u * v * w
+        };
+        let (start, end) = (at(s, s, s), at(t, t, t));
+        let share = |value: f64| {
+            if end > start {
+                ((value - start) / (end - start)).clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
+        };
+        [share(at(s, s, t)), share(at(s, t, t))]
+    };
+    let ([from_x, to_x], [from_y, to_y]) = (handles(x1, x2), handles(y1, y2));
+    [from_x, from_y, to_x, to_y]
+}
+
+/// The curve when its time goes backwards
+pub fn mirrored([x1, y1, x2, y2]: &Curve) -> Curve {
+    [1.0 - x2, 1.0 - y2, 1.0 - x1, 1.0 - y1]
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Repeat {
     Once,
@@ -125,14 +166,19 @@ impl Times {
         }
     }
 
-    /// The seconds after which it looks as at its start again, with its delay
-    pub fn whole_round(&self) -> f64 {
+    /// The seconds after which it looks as at its start again
+    pub fn there_and_back(&self) -> f64 {
         let ways = if self.repeat == Repeat::Alternate {
             2.0
         } else {
             1.0
         };
-        self.delay + self.round() * ways
+        self.round() * ways
+    }
+
+    /// The same, with its delay
+    pub fn whole_round(&self) -> f64 {
+        self.delay + self.there_and_back()
     }
 
     /// The part (0 to 1) of its round that it is in, in time
@@ -190,7 +236,7 @@ pub fn moment_at(times: &Times, has_to: bool, seconds: f64, cycle: f64) -> Optio
         seconds % cycle
     } + A_LITTLE;
     let delay = times.delay;
-    let round = times.whole_round() - delay;
+    let round = times.there_and_back();
     let repeats = times.repeat != Repeat::Once;
     if !has_to && time < delay {
         return None;

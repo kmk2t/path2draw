@@ -204,6 +204,22 @@ function effectsOf(
   );
 }
 
+/** The options with their defaults, or an error */
+export function checkedOptions(options: RenderToSVGOptions) {
+  const { precision = 6, theme, background = true } = options;
+  if (!Number.isInteger(precision) || precision < 0 || precision > 20) {
+    throw new RangeError("precision must be an integer from 0 to 20");
+  }
+  if (theme !== undefined && theme !== "light" && theme !== "dark" && theme !== "auto") {
+    throw new TypeError('theme must be "light", "dark" or "auto"');
+  }
+  if (typeof background !== "boolean") throw new TypeError("background must be true or false");
+  return { precision, theme, background };
+}
+
+export const notFinite = (value: number): RangeError =>
+  new RangeError(`non-finite number: ${value}`);
+
 /**
  * Renders `scene` to an SVG string (within the SVG 1.1 feature set). The result is meant to look the same as canvas (`drawScene`):
  * - `globalAlpha` becomes `fill-opacity` / `stroke-opacity` (canvas applies it to fill and stroke separately; `opacity` would change how overlaps look)
@@ -216,18 +232,10 @@ export function renderToSVG(
   options: RenderToSVGOptions = {},
   motions?: SVGMotions,
 ): string {
-  const precision = options.precision ?? 6;
-  if (!Number.isInteger(precision) || precision < 0 || precision > 20) {
-    throw new RangeError("precision must be an integer from 0 to 20");
-  }
-  const { theme, background = true } = options;
-  if (theme !== undefined && theme !== "light" && theme !== "dark" && theme !== "auto") {
-    throw new TypeError('theme must be "light", "dark" or "auto"');
-  }
-  if (typeof background !== "boolean") throw new TypeError("background must be true or false");
+  const { precision, theme, background } = checkedOptions(options);
   const { paint, classNames, css, versions, onlyIn } = painterFor(theme, themeOf(scene.background));
   const n = (v: number): string => {
-    if (!Number.isFinite(v)) throw new RangeError(`non-finite number: ${v}`);
+    if (!Number.isFinite(v)) throw notFinite(v);
     return formatNumber(v, precision);
   };
   const box = motions?.box ?? exportBox(scene);
@@ -247,7 +255,8 @@ export function renderToSVG(
       }),
     );
   }
-  const shapes = sortedShapes(asSeen(scene));
+  // What plays has only one shape of each morph
+  const shapes = sortedShapes(motions ? scene : asSeen(scene));
   const groups = groupsOf(shapes);
   /** The groups that are open, from the outermost, each with what is in it so far */
   const open: { readonly path: string; readonly content: Element[] }[] = [];

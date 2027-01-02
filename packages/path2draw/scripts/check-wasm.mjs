@@ -9,8 +9,9 @@ import { buildWasm } from "./build-wasm.mjs";
 import { checkMotions } from "./check-wasm-motions.mjs";
 import { checkPainters } from "./check-wasm-painter.mjs";
 import { checkStores } from "./check-wasm-store.mjs";
+import { checkSVGs } from "./check-wasm-svg.mjs";
 
-const MOST_GZIP_BYTES = 130_000;
+const MOST_GZIP_BYTES = 160_000;
 const cases = resolve(import.meta.dirname, "../../../crates/path2draw/tests/cases");
 
 const bytes = buildWasm();
@@ -62,5 +63,6 @@ const runs = Number(process.env.PATH2DRAW_RUNS ?? 1500);
 await checkStores(module, runs);
 checkPainters(module, runs);
 checkMotions(module, runs);
+checkSVGs(module, runs);
 
 console.log(`OK path2draw.wasm: ${bytes.length} bytes, ${size} gzip`);

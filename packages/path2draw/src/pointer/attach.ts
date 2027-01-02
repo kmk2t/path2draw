@@ -1112,6 +1112,7 @@ export function attachDrawingToStore(
     erase: (radius: number, isPart: boolean) => inModule?.erase(radius, isPart, selectedIds),
     arranger: () => inModule?.arranger(selectedIds),
     motions: inModule?.motions,
+    animatedSVG: inModule?.svg,
     frames: (unitsPerCssPx: number) => inModule?.frames(selectedIds, unitsPerCssPx),
     paths: inModule?.paths,
     unitsPerPixel: () => unitsPerPixel().x,
@@ -1781,7 +1782,7 @@ export function attachDrawingToStore(
       if (!destroyed && hasUndo(store)) store.redo?.();
     }
     toSVG(options?: ToSVGOptions): string {
-      return renderToSVG(store.getScene(), options);
+      return inModule?.svg(options) ?? renderToSVG(store.getScene(), options);
     }
     toBlob(options?: ToBlobOptions): Promise<Blob> {
       return renderToBlob(store.getScene(), options);

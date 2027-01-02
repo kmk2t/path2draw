@@ -24,7 +24,7 @@ use pen::Mark;
 use times::{LINEAR, Repeat, Times, To};
 
 /// Left, top, right and bottom
-type Sides = [f64; 4];
+pub(crate) type Sides = [f64; 4];
 
 /// What a shape turns into
 #[derive(Clone, Debug)]
@@ -33,6 +33,8 @@ pub struct Form {
     pub d: Text,
     /// Without them only the form changes
     pub looks: Option<Looks>,
+    /// The style of the other form, with its line in the units of this one
+    pub other: Option<Object>,
     /// Around the other form as it is drawn
     drawn: Option<Box4>,
 }
@@ -106,12 +108,49 @@ pub struct Actor {
     pub placed: Vec<Placed>,
 }
 
-pub struct Group {
+/// A group of shapes, by the places of those
+#[derive(Clone)]
+pub struct Nest {
     around: Option<usize>,
     pub id: Text,
     pub depth: usize,
     /// From the lowest
     pub members: Vec<usize>,
+}
+
+/// The groups of these shapes, each before those inside it, and of each shape its groups from the
+/// outermost in
+pub(crate) fn nests_of<'a>(
+    shapes: impl Iterator<Item = &'a Shape>,
+) -> (Vec<Nest>, Vec<Vec<usize>>) {
+    let mut nests: Vec<Nest> = Vec::new();
+    let paths = shapes.enumerate().map(|(at, shape)| {
+        let path = shape.value.get(&key::GROUPS).items().unwrap_or_default();
+        let mut places = Vec::with_capacity(path.len());
+        for id in path.iter().filter_map(Value::text) {
+            let around = places.last().copied();
+            let is_it = |nest: &Nest| nest.around == around && nest.id == *id;
+            // Shapes of a group are mostly beside each other
+            let place = nests.iter().rposition(is_it).unwrap_or_else(|| {
+                nests.push(Nest {
+                    around,
+                    id: id.clone(),
+                    depth: places.len(),
+                    members: Vec::new(),
+                });
+                nests.len() - 1
+            });
+            nests[place].members.push(at);
+            places.push(place);
+        }
+        places
+    });
+    let paths = paths.collect();
+    (nests, paths)
+}
+
+pub struct Group {
+    pub nest: Nest,
     pub motion: Option<Moving>,
     pub filters: Vec<Filter>,
     pub placed: Vec<Placed>,
@@ -145,7 +184,12 @@ fn both(a: Sides, b: Sides) -> Sides {
 }
 
 pub(crate) fn box_around(boxes: impl IntoIterator<Item = Box4>) -> Option<Box4> {
-    boxes.into_iter().map(sides_of).reduce(both).map(box_of)
+    sides_around(boxes).map(box_of)
+}
+
+/// Left, top, right and bottom around all
+pub(crate) fn sides_around(boxes: impl IntoIterator<Item = Box4>) -> Option<Sides> {
+    boxes.into_iter().map(sides_of).reduce(both)
 }
 
 fn has(shape: &Shape, key: Key) -> bool {
@@ -161,7 +205,7 @@ fn with(shape: &Object, d: &Text, style: Option<Object>) -> Object {
     next
 }
 
-fn style_of(shape: &Object) -> Object {
+pub(crate) fn style_of(shape: &Object) -> Object {
     let style = shape.get(&key::STYLE).object();
     style.cloned().unwrap_or_default()
 }
@@ -175,13 +219,14 @@ fn form_of(shape: &Object, d: &Text, other: Option<&Object>, colors: &mut Colors
         .flatten()
         .any(|style| !style.get(&key::FILL_STYLE).is_undefined());
     let morph = morph_between(own.bytes(), d.bytes(), is_filled)?;
-    let looks = other.map(|other| Looks::of(&style, other, colors));
+    let looks = other.map(|other| Looks::of([&style, other], colors, &Text::clone));
     let end = with(shape, d, looks.map(|looks| looks.style(&style, 1.0)));
     Some(Form {
         drawn: without_effects(&end, &Reach::of(&end, None)),
         morph,
         d: d.clone(),
         looks,
+        other: other.cloned(),
     })
 }
 
@@ -418,49 +463,34 @@ impl Motions {
         if !items.iter().any(is_moving) {
             return;
         }
-        let Motions { actors, groups, .. } = self;
-        for (at, actor) in actors.iter_mut().enumerate() {
-            let path = actor.shape.value.get(&key::GROUPS).items();
-            let mut around = None;
-            for (depth, id) in path.iter().flat_map(|path| path.iter()).enumerate() {
-                let Some(id) = id.text() else { continue };
-                let is_it = |group: &Group| group.around == around && group.id == *id;
-                // Shapes of a group are mostly beside each other
-                let place = groups.iter().rposition(is_it).unwrap_or_else(|| {
-                    groups.push(Group {
-                        around,
-                        id: id.clone(),
-                        depth,
-                        members: Vec::new(),
-                        motion: None,
-                        filters: Vec::new(),
-                        placed: Vec::new(),
-                    });
-                    groups.len() - 1
-                });
-                groups[place].members.push(at);
-                actor.around.push(place);
-                around = Some(place);
-            }
+        let (nests, paths) = nests_of(self.actors.iter().map(|actor| &*actor.shape));
+        for (actor, path) in self.actors.iter_mut().zip(paths) {
+            actor.around = path;
         }
-        for group in groups {
-            let members = || group.members.iter().map(|at| &actors[*at]);
-            let of_group = |key| members().find_map(|actor| actor.of_group(&key, &group.id));
+        let actors = &self.actors;
+        let groups = nests.into_iter().map(|nest| {
+            let members = || nest.members.iter().map(|at| &actors[*at]);
+            let of_group = |key| members().find_map(|actor| actor.of_group(&key, &nest.id));
             let motion = of_group(key::GROUP_MOTIONS);
             let filters = of_group(key::GROUP_FILTERS);
-            group.motion = motion.as_ref().and_then(Value::object).and_then(|motion| {
+            let motion = motion.as_ref().and_then(Value::object).and_then(|motion| {
                 let drawn = members().filter(|actor| actor.shape.reach.is_seen);
                 let boxes = drawn.filter_map(|one| path_box_of(&one.shape.value, &one.shape.reach));
                 Moving::of(motion, box_around(boxes)?)
             });
-            if let Some(filters) = filters.filter(|_| members().any(Actor::is_drawn)) {
-                group.filters = Filter::all_of(&filters);
+            let filters = filters.filter(|_| members().any(Actor::is_drawn));
+            Group {
+                motion,
+                filters: filters.map_or_else(Vec::new, |filters| Filter::all_of(&filters)),
+                placed: Vec::new(),
+                nest,
             }
-        }
+        });
+        self.groups = groups.collect();
     }
 
     /// The motions of the groups around a shape and its own, from the innermost
-    fn ways(&self, actor: usize) -> impl Iterator<Item = &Moving> {
+    pub(crate) fn ways(&self, actor: usize) -> impl Iterator<Item = &Moving> {
         let Actor { own, around, .. } = &self.actors[actor];
         let groups = around.iter().rev();
         let groups = groups.filter_map(|group| self.groups[*group].motion.as_ref());
@@ -495,7 +525,7 @@ impl Motions {
             if group.filters.is_empty() {
                 continue;
             }
-            let members = || group.members.iter().filter_map(|at| boxes[*at]);
+            let members = || group.nest.members.iter().filter_map(|at| boxes[*at]);
             let (Some(at_rest), Some(drawn)) = (
                 box_around(members().map(|[at_rest, _]| at_rest)),
                 box_around(members().map(|[_, drawn]| drawn)),
@@ -504,7 +534,7 @@ impl Motions {
             };
             group.placed = filter::place(&group.filters, drawn, at_rest[3]);
             if let Some(last) = group.placed.last() {
-                for at in &group.members {
+                for at in &group.nest.members {
                     if let Some([_, area]) = &mut boxes[*at] {
                         *area = last.area;
                     }
@@ -537,7 +567,7 @@ impl Motions {
             Entry::Shape(at) => self.actors[at].moves_by(id),
             Entry::FilterOfShape(at) => self.actors[at].has_id(id),
             Entry::Group(at) => {
-                self.groups[at].id == *id && !self.actors.iter().any(|actor| actor.has_id(id))
+                self.groups[at].nest.id == *id && !self.actors.iter().any(|actor| actor.has_id(id))
             }
         }
     }

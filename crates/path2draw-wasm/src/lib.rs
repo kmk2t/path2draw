@@ -16,6 +16,7 @@ mod motion;
 mod once;
 mod paint;
 mod rescue;
+mod svg;
 mod tools;
 mod update;
 

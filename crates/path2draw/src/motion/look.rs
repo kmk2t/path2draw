@@ -41,11 +41,11 @@ pub struct Look {
 }
 
 impl Look {
-    fn of(style: &Object, colors: &mut Colors) -> Self {
+    fn of(style: &Object, colors: &mut Colors, recolor: &dyn Fn(&Text) -> Text) -> Self {
         let style = Style(Some(style));
         let alpha = style.number(&key::GLOBAL_ALPHA, 1.0);
         let mut paint = |key| {
-            let [red, green, blue, opacity] = colors.of(style.get(&key).text()?);
+            let [red, green, blue, opacity] = colors.of(&recolor(style.get(&key).text()?));
             Some([red, green, blue, opacity * alpha])
         };
         let stroke = paint(key::STROKE_STYLE);
@@ -87,8 +87,9 @@ pub fn write_rgb(out: &mut Vec<u8>, color: &[f64]) {
 }
 
 impl Looks {
-    pub fn of(from: &Object, to: &Object, colors: &mut Colors) -> Self {
-        let [from, to] = [from, to].map(|style| Look::of(style, colors));
+    /// `recolor` changes each color before the two are mixed
+    pub fn of(both: [&Object; 2], colors: &mut Colors, recolor: &dyn Fn(&Text) -> Text) -> Self {
+        let [from, to] = both.map(|style| Look::of(style, colors, recolor));
         Looks {
             from: from.with_those_of(&to),
             to: to.with_those_of(&from),
