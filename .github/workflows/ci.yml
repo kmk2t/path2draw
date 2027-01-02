@@ -99,7 +99,7 @@ jobs:
         id: select
         run: |
           node scripts/changed-browser-tests.ts > "$RUNNER_TEMP/browser-tests.json"
-          has_tests=$(jq 'length > 0' "$RUNNER_TEMP/browser-tests.json")
+          has_tests=$(jq '. == null or length > 0' "$RUNNER_TEMP/browser-tests.json")
           echo "has-tests=$has_tests" >> "$GITHUB_OUTPUT"
 
   browser-demo:
