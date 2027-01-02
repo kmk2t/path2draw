@@ -2446,6 +2446,10 @@ export interface Labels {
   readonly opacity: string;
   /** The name of the button beside the selected shape that shows its points on the canvas, and stays pressed while they show. */
   readonly shapePoints: string;
+  /** The name of the button that is beside a group with a `"morph"`, and beside each of its two shapes, in place of `shapePoints`: it shows the points of the form the motion starts from, and stays pressed while they show. */
+  readonly morphBefore: string;
+  /** As `morphBefore`, for the form the motion turns into. */
+  readonly morphAfter: string;
   /** The name of the button beside the selected text that opens the field where its words are typed. */
   readonly editText: string;
   /** The name of the field for the size of the selected text, of the button for it on the bar of the selected shapes, and of the buttons beside the field where a text is typed. */
@@ -2839,7 +2843,10 @@ export interface ExportedFile {
  * shape selected, Points shows the points of the shape, as a second press on it does, and stays
  * pressed until another press or Escape goes back to the whole shape; for a text, Edit text opens
  * the field where its words are typed. Neither is there for an image,
- * and both are disabled for a group or several shapes.
+ * and both are disabled for a group or several shapes. For a group with a `"morph"`, and for one of
+ * its two shapes, there are two buttons in place of Points: Edit before shows the points of the form
+ * the motion starts from, and Edit after those of the form it turns into. The group and its motion
+ * stay as they are, and a second press on the button selects the group again.
  * Effects, for any selection, opens the list of shapes and the details under it, unfolds their part
  * **Effects** and puts the focus on its first control; closing them brings the focus back to the
  * button. It is not there with `layers: false` or `inspector: false`. With `animate`, Motion, for

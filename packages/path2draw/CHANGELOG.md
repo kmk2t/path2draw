@@ -6,6 +6,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Added: both forms of a morph can be edited from the bar
+
+- `path2draw/ui`: a selected group with a `"morph"` has **Edit before** and **Edit after** ("変更前を編集" and "変更後を編集" in Japanese) beside it, in place of **Points**. Each shows the points of that form on the canvas, with the other form faint, and another press goes back to the group. The group and its motion stay. Before, the form it turns into could be reached only in the layers. `Labels` has `morphBefore` and `morphAfter`.
+
 ## [0.0.41] - 2027-01-02
 
 ### Changed: the drawing is computed in WebAssembly
