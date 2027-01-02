@@ -4,7 +4,7 @@
 use super::check::Issue;
 use super::history::stroke_as_path;
 use super::ids::Ids;
-use super::order::z_between;
+use super::order::{compare, z_between};
 use super::patch::Edit;
 use super::reach::{IDENTITY, matrix_of, multiply};
 use super::table::{Shape, Table};
@@ -43,7 +43,7 @@ type OfGroups = [Value; 2];
 pub struct Update<'a> {
     edit: Edit<'a>,
     new_ids: alloc::vec::IntoIter<Text>,
-    /// Those that were of a group at some point. Made with the first new id
+    /// Those that were of a group at some point. Made when it is first asked for
     group_ids: Option<Ids>,
     /// The shapes from the lowest. Made when it is asked for
     order: Option<Vec<Arc<Shape>>>,
@@ -176,8 +176,18 @@ impl<'a> Update<'a> {
 
     /// An id that no shape and no group has
     pub fn new_id(&mut self) -> Result<Text, Fault> {
+        self.get_group_ids_ready();
+        let (edit, group_ids) = (&self.edit, self.group_ids.as_ref());
+        let is_free = |id: &Text| {
+            edit.find(id.bytes()).is_none()
+                && group_ids.is_none_or(|ids| ids.find(id.bytes()).is_none())
+        };
+        self.new_ids.find(is_free).ok_or(Fault::NeedsIds)
+    }
+
+    fn get_group_ids_ready(&mut self) {
         let edit = &self.edit;
-        let group_ids = self.group_ids.get_or_insert_with(|| {
+        self.group_ids.get_or_insert_with(|| {
             let mut ids = Ids::default();
             for shape in edit.table().shapes() {
                 ids_of(shape.value.get(&key::GROUPS)).for_each(|id| {
@@ -186,9 +196,6 @@ impl<'a> Update<'a> {
             }
             ids
         });
-        let is_free =
-            |id: &Text| edit.find(id.bytes()).is_none() && group_ids.find(id.bytes()).is_none();
-        self.new_ids.find(is_free).ok_or(Fault::NeedsIds)
     }
 
     fn write(&mut self, patch: Value) -> Result<(), Fault> {
@@ -216,7 +223,7 @@ impl<'a> Update<'a> {
             let (Ok(at) | Err(at)) = place(order, &shape);
             order.insert(at, shape.clone());
         }
-        let is_top = |top: &Arc<Shape>| shape.z() >= top.z();
+        let is_top = |top: &Arc<Shape>| compare(shape.z(), top.z()).is_ge();
         if self.top.as_ref().is_some_and(is_top) {
             self.top = Some(shape);
         } else if let (Some(top), Some(old)) = (&self.top, &old)
@@ -230,7 +237,7 @@ impl<'a> Update<'a> {
     fn z_above_all(&mut self) -> Option<Vec<u8>> {
         if self.top.is_none() {
             let shapes = self.edit.table().shapes();
-            self.top = shapes.max_by(|a, b| a.z().cmp(b.z())).cloned();
+            self.top = shapes.max_by(|a, b| compare(a.z(), b.z())).cloned();
         }
         z_between(self.top.as_ref().map(|top| top.z()), None)
     }
@@ -318,6 +325,12 @@ impl<'a> Update<'a> {
 
     /// Writes an item for every shape of a group. Whether there is such a group
     fn group(&mut self, item: &Object, id: &Text) -> Result<bool, Fault> {
+        // With many new shapes, looking at all the others for each one would take long
+        self.get_group_ids_ready();
+        let known = self.group_ids.as_ref();
+        if known.is_some_and(|ids| ids.find(id.bytes()).is_none()) {
+            return Ok(false);
+        }
         let shapes = self.edit.table().shapes();
         let is_in =
             |shape: &&Arc<Shape>| ids_of(shape.value.get(&key::GROUPS)).any(|own| own == *id);

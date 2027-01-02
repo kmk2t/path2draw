@@ -18,6 +18,13 @@ fn order_of(count: usize, is_after: &dyn Fn(usize, usize) -> bool) -> Vec<usize>
     while run < count {
         for both in from.chunks(2 * run) {
             let (mut a, mut b) = both.split_at(run.min(both.len()));
+            // Most lists are nearly in order
+            if let (Some(last), Some(first)) = (a.last(), b.first())
+                && !is_after(*last, *first)
+            {
+                to.extend_from_slice(both);
+                continue;
+            }
             while let (Some(first), Some(second)) = (a.first(), b.first()) {
                 if is_after(*first, *second) {
                     to.push(*second);

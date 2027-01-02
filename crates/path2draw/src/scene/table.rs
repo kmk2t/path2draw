@@ -2,6 +2,7 @@
 //! the same, so that a version more takes little room.
 
 use super::ids::Ids;
+use super::order::compare;
 use super::reach::Reach;
 use super::value::{Object, Text, Value, key};
 use alloc::sync::Arc;
@@ -34,7 +35,7 @@ impl Shape {
 
     /// Which one is drawn first
     pub fn compare(&self, other: &Shape) -> Ordering {
-        let by_z = self.z().cmp(other.z());
+        let by_z = compare(self.z(), other.z());
         by_z.then_with(|| self.id().cmp(other.id()))
     }
 
@@ -119,7 +120,9 @@ impl Table {
     }
 
     pub fn top_z(&self) -> Option<&[u8]> {
-        self.shapes().map(|shape| shape.z()).max()
+        self.shapes()
+            .map(|shape| shape.z())
+            .max_by(|a, b| compare(a, b))
     }
 
     /// What is another shape here than in `before`: its number, the shape there and the one here
