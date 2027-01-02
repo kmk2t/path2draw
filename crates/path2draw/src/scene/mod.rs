@@ -5,11 +5,12 @@
 
 mod check;
 pub mod history;
-mod ids;
+pub(crate) mod ids;
 pub mod order;
 pub mod patch;
 pub mod reach;
 pub mod table;
+pub mod update;
 pub mod value;
 
 pub use check::{Issue, check_patch, check_scene, check_shape};

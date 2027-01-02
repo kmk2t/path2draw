@@ -3,7 +3,7 @@ import type { Drawing, ShapeAlignment, ShapeData } from "../publicInterface.ts";
 import { checkIds } from "./attach.ts";
 import { cornersOf, selectionBoxOf } from "./frame.ts";
 import { touchable } from "./hit.ts";
-import { frozenShapes, isDestroyed } from "./internals.ts";
+import { alignIn, frozenShapes, isDestroyed } from "./internals.ts";
 import { shapeFromData } from "./shape-data.ts";
 
 type Axis = 0 | 1;
@@ -91,6 +91,8 @@ export function alignShapes(
   }
   if (isDestroyed(drawing)) return [];
   const [axis, place] = ALIGNMENTS[alignment];
+  const done = alignIn(drawing, ids, axis, place);
+  if (done) return done;
   const parts = partsAlong(axis, drawing, ids);
   if (parts.length < (place === undefined ? 3 : 2)) return [];
   const moves = place === undefined ? movesApart(parts) : movesTo(place, parts);

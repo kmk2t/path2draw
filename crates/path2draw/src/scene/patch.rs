@@ -103,8 +103,17 @@ impl<'a> Edit<'a> {
         self.is_changed = true;
     }
 
-    pub fn find(&self, id: &[u8]) -> Option<&Shape> {
-        self.table.find(&self.names.ids, id).map(|shape| &**shape)
+    pub fn find(&self, id: &[u8]) -> Option<&Arc<Shape>> {
+        self.table.find(&self.names.ids, id)
+    }
+
+    pub fn is_in(&self, version: &Table, id: &[u8]) -> bool {
+        version.find(&self.names.ids, id).is_some()
+    }
+
+    /// The drawing with the patches so far
+    pub fn table(&self) -> &Table {
+        &self.table
     }
 
     /// `None` when the patches changed nothing

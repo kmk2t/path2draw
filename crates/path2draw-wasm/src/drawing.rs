@@ -114,15 +114,17 @@ const CHANGED: u32 = 1;
 /// What is wrong is in the answer
 const REFUSED: u32 = 2;
 
+pub fn write_issues(out: &mut Vec<u8>, issues: &[Issue]) {
+    write_count(out, issues.len());
+    for issue in issues {
+        write_text(out, &issue.path);
+        write_text(out, issue.code.as_bytes());
+        write_text(out, &issue.message);
+    }
+}
+
 fn refuse(issues: &[Issue]) -> u32 {
-    with_answer(|out| {
-        write_count(out, issues.len());
-        for issue in issues {
-            write_text(out, &issue.path);
-            write_text(out, issue.code.as_bytes());
-            write_text(out, &issue.message);
-        }
-    });
+    with_answer(|out| write_issues(out, issues));
     REFUSED
 }
 

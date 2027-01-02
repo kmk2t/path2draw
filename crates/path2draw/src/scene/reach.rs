@@ -95,6 +95,20 @@ pub(crate) fn matrix_of(shape: &Object) -> &[f64; 6] {
     matrix.and_then(|m| m.try_into().ok()).unwrap_or(&IDENTITY)
 }
 
+/// First `n`, then `m`
+pub(crate) fn multiply(m: &[f64; 6], n: &[f64; 6]) -> [f64; 6] {
+    let [a1, b1, c1, d1, e1, f1] = *m;
+    let [a2, b2, c2, d2, e2, f2] = *n;
+    [
+        a1 * a2 + c1 * b2,
+        b1 * a2 + d1 * b2,
+        a1 * c2 + c1 * d2,
+        b1 * c2 + d1 * d2,
+        a1 * e2 + c1 * f2 + e1,
+        b1 * e2 + d1 * f2 + f1,
+    ]
+}
+
 pub(crate) fn path_box(d: &Value, points: &Value) -> Option<Box4> {
     match points.numbers() {
         Some(points) => path::bounds(&pen::trace(points, &pen::Smoothing::default())),

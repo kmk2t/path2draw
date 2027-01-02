@@ -63,6 +63,8 @@ export interface DrawingInternals {
   readonly canvas: HTMLCanvasElement;
   readonly env?: ToolEnvBetweenPresses | undefined;
   patchesOf?(items: readonly ShapeDraft[]): NewShapes;
+  /** As `alignShapes`, where the drawing works that out itself. Without `place` the gaps become the same */
+  align?(ids: readonly string[], axis: 0 | 1, place?: number): string[] | undefined;
   destroyed?(): boolean;
   onPaint(painter: Painter): () => void;
   readonly images?: Pick<ImageStore, "get">;
@@ -167,6 +169,11 @@ export function toolEnvOf(drawing: Drawing): ToolEnvBetweenPresses | undefined {
 export function patchesOf(drawing: Drawing, items: readonly ShapeDraft[]): NewShapes | undefined {
   return internals.get(drawing)?.patchesOf?.(items);
 }
+
+export const alignIn = (
+  drawing: Drawing,
+  ...given: Parameters<NonNullable<DrawingInternals["align"]>>
+): string[] | undefined => internals.get(drawing)?.align?.(...given);
 
 export function canvasOf(drawing: Drawing): HTMLCanvasElement | undefined {
   return internals.get(drawing)?.canvas;
