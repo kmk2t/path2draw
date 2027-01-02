@@ -206,12 +206,12 @@ describe("applyPatch (fast-check)", () => {
   it("in any order (skipping rejected ones), it always passes validation and is unchanged by a JSON round trip", () => {
     fc.assert(
       fc.property(fc.array(patchArb, { maxLength: 40 }), (patches) => {
-        let scene: Scene = sampleScene();
+        const store = createWasmStore(newModule(), sampleScene());
         for (const patch of patches) {
-          const r = tryApplyPatch(scene, patch);
-          if (r.ok) scene = r.value;
-          expectValid(scene);
+          tried(() => store.apply(patch));
+          expectValid(store.getScene());
         }
+        const scene = store.getScene();
         expect(JSON.parse(JSON.stringify(scene))).toEqual(scene);
         expect(structuredClone(scene)).toEqual(scene);
       }),

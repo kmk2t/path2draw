@@ -1,6 +1,7 @@
 import { applyToPoint, IDENTITY, invert, type Matrix } from "../core/matrix.ts";
 import type { Shape, ShapeId, ShapeProps } from "../core/types.ts";
 import type { EditToolOptions } from "../publicInterface.ts";
+import { useEdit } from "../wasm/use-edit.ts";
 import {
   DEFAULT_SELECTION_COLOR,
   resizesWithTwoFingers,
@@ -79,6 +80,7 @@ export function editTool(options: EditToolOptions = {}, pressBesideTheShape?: To
   checkOptionalNumberOrFunction("editTool", "tolerance", options.tolerance, false);
   checkOptionalColor("editTool", "color", options.color);
   const textLabel = textFieldLabel("editTool", options.textLabel, "textLabel");
+  useEdit();
   // The numbers come first in this scope: the minifier writes them where they are used
   const HANDLE_RADIUS_CSS_PX = 5;
   const EDGE_HANDLE_RADIUS_CSS_PX = 4;

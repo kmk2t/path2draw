@@ -1,5 +1,6 @@
 import type { ShapeId } from "../core/types.ts";
 import type { MoveToolOptions } from "../publicInterface.ts";
+import { useEdit } from "../wasm/use-edit.ts";
 import {
   type Arranging,
   cornerHandlesOf,
@@ -62,6 +63,7 @@ export function moveTool(options: MoveToolOptions = {}): Tool {
   if (options.frame !== false) checkOptionalColor("moveTool", "frame", options.frame);
   checkOptionalBoolean("moveTool", "resize", options.resize);
   checkOptionalBoolean("moveTool", "rotate", options.rotate);
+  useEdit();
   const frame = options.frame ?? DEFAULT_SELECTION_COLOR;
   const resize = options.resize ?? true;
   const color = frame || DEFAULT_SELECTION_COLOR;

@@ -1,8 +1,9 @@
 import { paintedWith } from "../canvas/painted-with.ts";
 import type { Shape } from "../core/types.ts";
+import type { Code } from "./code.ts";
 import { Reader, Writer } from "./codec.ts";
 
-/** What `crates/path2draw-wasm` exports. Each `bytes` is the length of the input in the room */
+/** What `crates/path2draw-wasm` exports, the parts of `scripts/split-wasm.mjs` too. Each `bytes` is the length of the input in the room */
 export interface Exports {
   memory: WebAssembly.Memory;
   room(bytes: number): number;
@@ -113,6 +114,14 @@ export interface Known {
 const NEEDS_COLORS = 2;
 const MOST_RESTARTS = 5;
 
+/** What modules have besides the first one, so that a page loads only what it uses */
+const parts = new Set<Code>();
+
+/** Joins a part to the module of each drawing, also of those that are there, once it is needed */
+export const usePart = (part: Code): void => {
+  parts.add(part);
+};
+
 /**
  * A module of one drawing: how data goes in and comes out, and the shapes that have come out.
  *
@@ -125,6 +134,7 @@ export class DrawingModule {
   readonly exports: Exports;
   readonly #code: WebAssembly.Module;
   #now: Exports;
+  #joined = new Set<Code>();
   #restarts = 0;
   /** Opens the drawing again in the new module, with these shapes from the lowest. Set once one is open */
   onRestart: ((shapes: readonly Shape[]) => void) | undefined;
@@ -138,9 +148,12 @@ export class DrawingModule {
   constructor(module: WebAssembly.Module) {
     this.#code = module;
     this.#now = this.#instance();
-    this.exports = Object.fromEntries(
-      Object.keys(this.#now).map((name) => [name, this.#calling(name as keyof Exports)]),
-    ) as unknown as Exports;
+    this.exports = new Proxy({} as Record<string, unknown>, {
+      get: (known, name: string) => {
+        known[name] ??= this.#calling(name as keyof Exports);
+        return known[name];
+      },
+    }) as unknown as Exports;
     this.exports.names();
     const names = this.answer();
     for (let i = names.count(); i > 0; i--) this.#names.push(names.text());
@@ -168,8 +181,20 @@ export class DrawingModule {
     return new WebAssembly.Instance(this.#code).exports as unknown as Exports;
   }
 
+  /** Joins the parts that the page uses by now */
+  joinParts(): void {
+    for (const part of parts) {
+      if (this.#joined.has(part)) continue;
+      const { exports } = new WebAssembly.Instance(part(), { p: { ...this.#now } });
+      this.#now = { ...this.#now, ...exports };
+      this.#joined.add(part);
+    }
+  }
+
   #calling(name: keyof Exports): unknown {
     return (...given: number[]): unknown => {
+      if (!(name in this.#now)) this.joinParts();
+      if (!(name in this.#now)) throw new Error(`${name} is in a part that nothing has asked for`);
       try {
         return (this.#now[name] as (...given: number[]) => unknown)(...given);
       } catch (error) {
@@ -184,6 +209,7 @@ export class DrawingModule {
     this.#restarts++;
     const shapes = this.#rescued();
     this.#now = this.#instance();
+    this.#joined.clear();
     this.#written = [];
     this.#drafted = [];
     this.onRestart(shapes);

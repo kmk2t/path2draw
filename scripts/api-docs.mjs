@@ -258,7 +258,7 @@ export function renderEntry(entry, model, links, examples = new Map()) {
 export const SIZE_PARTS = ["size-pages", "size-tools", "size-app-added"];
 
 const SIZE_INTRO =
-  "`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 250 kB (350 kB for a page of `path2draw/ui` or `path2draw/trace`); it warns over 185 kB (190 kB for the pages with five and with all seven tools and for a page of `path2draw/animate`, 195 kB for a page of `path2draw/agent`, 265 kB for a page of `path2draw/ui`, 275 kB for a page of `path2draw/trace`).";
+  "`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 200 kB (320 kB for a page of `path2draw/ui` or `path2draw/trace`); it warns over 130 kB (140 kB for a page of `path2draw/agent`, 155 kB for a page with `moveTool` or `editTool`, 175 kB for a page of `path2draw/animate`, 215 kB for a page of `path2draw/trace`, 270 kB for a page of `path2draw/ui`).";
 const SIZE_TOOLS =
   "Each tool is a function of its own, so a page carries only the tools it imports. A tool with an option that picks what it does carries all of it: `eraserTool` has the part eraser whether `part` is used or not, and `shapeTool` has its three shapes.";
 

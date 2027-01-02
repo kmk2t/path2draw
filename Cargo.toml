@@ -21,7 +21,8 @@ opt-level = "z"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
-strip = true
+# The names of the functions stay for split-wasm.mjs, and are not in what is published
+strip = "debuginfo"
 
 # A module of its own. With "z" it is 5% smaller, but a photo takes longer than in JavaScript
 [profile.wasm.package.path2draw-trace]

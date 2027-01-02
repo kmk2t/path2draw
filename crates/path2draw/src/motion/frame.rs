@@ -446,6 +446,7 @@ fn nodes_of(placed: Vec<Placed>, depth: usize) -> Vec<Node> {
 
 impl Motions {
     /// The shapes as they are now, from the lowest. `items` are those to draw, or else all
+    #[inline(never)]
     pub fn frame(&mut self, now: Now, items: Option<&[Item]>) -> Vec<Node> {
         self.get_marks_ready();
         let clocks = Clocks::new(self, now);
@@ -508,6 +509,7 @@ impl Motions {
     }
 
     /// Which of the shapes move, by their places
+    #[inline(never)]
     pub fn moving(&self, now: Now) -> Vec<bool> {
         let clocks = Clocks::new(self, now);
         (0..self.actors.len()).map(|at| clocks.moves(at)).collect()
@@ -527,6 +529,7 @@ pub struct Seeing<'a>([Option<Clocks<'a>>; 2]);
 impl<'a> Seeing<'a> {
     /// What is live, and what was a moment ago: the first press of two stops a shape, and the second
     /// is meant for where it was
+    #[inline(never)]
     pub fn new(motions: &'a Motions, lives: [Option<&'a Live>; 2]) -> Self {
         Seeing(lives.map(|live| {
             let live = Some(live?);
@@ -535,6 +538,7 @@ impl<'a> Seeing<'a> {
     }
 
     /// `None`: as it is in the drawing
+    #[inline(never)]
     pub fn shape(&self, number: u32) -> Option<Shape> {
         let clocks = self.0.iter().flatten();
         let (at, clocks) = clocks

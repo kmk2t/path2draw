@@ -218,6 +218,7 @@ fn path_name(groups: &[Group], actor: &Actor, innermost: usize) -> Vec<u8> {
 
 /// `recolors`: for each, whether the colors are changed for the dark theme, or `None` for as drawn.
 /// `None` when nothing moves
+#[inline(never)]
 pub fn animated(
     motions: &mut Motions,
     colors: &mut Colors,
