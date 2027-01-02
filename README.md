@@ -13,7 +13,7 @@ Put a drawing app in your web page, or draw by hand on your own `<canvas>`: pen,
   <a href="https://kmk2t.github.io/path2draw/"><img src="media/demo.webp" width="560" alt="The drawing app: the pen writes “hello”, the rounded rectangle tool, picked from the shapes menu, draws a frame and the details fill it with pale blue, the pen draws a house on it, the select tool moves the frame and pulls up the top of the roof, a click on a color recolors it, the trim tool rubs out a piece of a line, and undo brings it back"></a>
 </p>
 
-**[Try the demo](https://kmk2t.github.io/path2draw/)** · **[Examples](https://kmk2t.github.io/path2draw/examples/)**
+**[Try the demo](https://kmk2t.github.io/path2draw/)** · **[Examples](https://kmk2t.github.io/path2draw/examples/)** · **[Make a README heading that moves](https://kmk2t.github.io/path2draw/readme/)**
 
 ## Usage
 
@@ -36,23 +36,23 @@ mountDrawingApp(document.querySelector("#app")!, { storageKey: "my-drawing" });
   <img src="media/heading-wide-light.svg" alt="Examples">
 </picture></h2>
 
-| Example                                                                                            | What it shows                                                               | Imports                             |
-| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------- |
-| [Drawing app](https://kmk2t.github.io/path2draw/examples/app/)                                     | The whole app in one call                                                   | `path2draw/ui`                      |
-| [Open in a dialog](https://kmk2t.github.io/path2draw/examples/open-in-dialog/)                     | The app in a dialog, which gives back the drawing                           | `path2draw/ui`                      |
-| [Annotate an image](https://kmk2t.github.io/path2draw/examples/annotate-image/)                    | Draw on a picture, and save both as one PNG                                 | `path2draw/ui`                      |
-| [Sign and send](https://kmk2t.github.io/path2draw/examples/sign-and-send/)                         | A signature field that sends a PNG                                          | `path2draw/ui`                      |
-| [Your own look](https://kmk2t.github.io/path2draw/examples/app-theme/)                             | The sizes, corners, shadows and accent color of the app, with CSS variables | `path2draw/ui`                      |
-| [Your own toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/)                        | A plain canvas with buttons of your own                                     | `path2draw`                         |
-| [Groups](https://kmk2t.github.io/path2draw/examples/groups/)                                       | Group shapes, then copy and resize the group                                | `path2draw`, `path2draw/ui`         |
-| [Shadows, blur and image colors](https://kmk2t.github.io/path2draw/examples/effects/)              | Effects on shapes and pictures                                              | `path2draw`                         |
-| [Draw with someone else](https://kmk2t.github.io/path2draw/examples/room/)                         | Two copies of one drawing that follow each other                            | `path2draw`, `path2draw/room`       |
-| [Trace a picture](https://kmk2t.github.io/path2draw/examples/trace/)                               | A photo of a drawing, or a logo, turned into shapes                         | `path2draw`, `path2draw/trace`      |
-| [Convert an image to shapes](https://kmk2t.github.io/path2draw/examples/app-trace/)                | The same in the app, with a preview                                         | `path2draw`, `path2draw/ui`         |
-| [Shapes that move](https://kmk2t.github.io/path2draw/examples/animate/)                            | Motions on the canvas, and in an SVG file                                   | `path2draw`, `path2draw/animate`    |
-| [Give shapes a motion](https://kmk2t.github.io/path2draw/examples/app-animate/)                    | Choose the motions in the app                                               | `path2draw/ui`, `path2draw/animate` |
-| [A heading for your README that moves](https://kmk2t.github.io/path2draw/examples/readme-heading/) | Draw a picture, and get the SVG images and the HTML to paste                | `path2draw`, `path2draw/animate`    |
-| [React](demo/examples/react)                                                                       | Two components to copy, and notes for SSR frameworks                        | `path2draw`, `path2draw/ui`         |
+| Example                                                                               | What it shows                                                               | Imports                             |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------- |
+| [Drawing app](https://kmk2t.github.io/path2draw/examples/app/)                        | The whole app in one call                                                   | `path2draw/ui`                      |
+| [Open in a dialog](https://kmk2t.github.io/path2draw/examples/open-in-dialog/)        | The app in a dialog, which gives back the drawing                           | `path2draw/ui`                      |
+| [Annotate an image](https://kmk2t.github.io/path2draw/examples/annotate-image/)       | Draw on a picture, and save both as one PNG                                 | `path2draw/ui`                      |
+| [Sign and send](https://kmk2t.github.io/path2draw/examples/sign-and-send/)            | A signature field that sends a PNG                                          | `path2draw/ui`                      |
+| [Your own look](https://kmk2t.github.io/path2draw/examples/app-theme/)                | The sizes, corners, shadows and accent color of the app, with CSS variables | `path2draw/ui`                      |
+| [Your own toolbar](https://kmk2t.github.io/path2draw/examples/own-toolbar/)           | A plain canvas with buttons of your own                                     | `path2draw`                         |
+| [Groups](https://kmk2t.github.io/path2draw/examples/groups/)                          | Group shapes, then copy and resize the group                                | `path2draw`, `path2draw/ui`         |
+| [Shadows, blur and image colors](https://kmk2t.github.io/path2draw/examples/effects/) | Effects on shapes and pictures                                              | `path2draw`                         |
+| [Draw with someone else](https://kmk2t.github.io/path2draw/examples/room/)            | Two copies of one drawing that follow each other                            | `path2draw`, `path2draw/room`       |
+| [Trace a picture](https://kmk2t.github.io/path2draw/examples/trace/)                  | A photo of a drawing, or a logo, turned into shapes                         | `path2draw`, `path2draw/trace`      |
+| [Convert an image to shapes](https://kmk2t.github.io/path2draw/examples/app-trace/)   | The same in the app, with a preview                                         | `path2draw`, `path2draw/ui`         |
+| [Shapes that move](https://kmk2t.github.io/path2draw/examples/animate/)               | Motions on the canvas, and in an SVG file                                   | `path2draw`, `path2draw/animate`    |
+| [Give shapes a motion](https://kmk2t.github.io/path2draw/examples/app-animate/)       | Choose the motions in the app                                               | `path2draw/ui`, `path2draw/animate` |
+| [README heading maker](https://kmk2t.github.io/path2draw/readme/)                     | Draw a picture, and get the SVG images and the HTML to paste                | `path2draw`, `path2draw/animate`    |
+| [React](demo/examples/react)                                                          | Two components to copy, and notes for SSR frameworks                        | `path2draw`, `path2draw/ui`         |
 
 [All the examples](https://kmk2t.github.io/path2draw/examples/) ([source](demo/examples)): one use, or one feature, on each page.
 

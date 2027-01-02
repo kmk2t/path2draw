@@ -16,7 +16,9 @@ export function changedBrowserTests(diff: string): string[] | null {
     if (status !== "A" && status !== "M" && status !== "T") continue;
     if (
       file === "demo/main.browser.test.ts" ||
-      ((file?.startsWith("demo/examples/") || file?.startsWith("demo/testing/pages/")) &&
+      ((file?.startsWith("demo/examples/") ||
+        file?.startsWith("demo/readme/") ||
+        file?.startsWith("demo/testing/pages/")) &&
         file.endsWith(".browser.test.ts"))
     ) {
       tests.push(file.slice("demo/".length));

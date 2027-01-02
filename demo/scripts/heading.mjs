@@ -1,4 +1,4 @@
-// Writes the heading "Examples" of the README, which moves, with the page of the example:
+// Writes the heading "Examples" of the README, which moves, with the page that makes them (readme/):
 //   node scripts/heading.mjs    media/heading-wide-light.svg and three more
 // It needs Chromium: bunx playwright install chromium-headless-shell (in demo/)
 import { writeFileSync } from "node:fs";
@@ -13,11 +13,14 @@ await server.listen();
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
-  await page.goto(`${server.resolvedUrls.local[0]}examples/readme-heading/`);
-  await page.locator("figure a[download]").first().waitFor();
-  const files = await page
-    .locator("figure a[download]")
-    .evaluateAll((links) => links.map(({ download, href }) => ({ download, href })));
+  await page.goto(`${server.resolvedUrls.local[0]}readme/`);
+  await page.locator("figure a[download]").first().waitFor({ state: "attached" });
+  const files = await page.locator("figure a[download]").evaluateAll((links) =>
+    links.map((link) => ({
+      download: `heading-${link.closest("figure").id}.svg`,
+      href: link.href,
+    })),
+  );
   for (const { download, href } of files) {
     const svg = decodeURIComponent(href.slice(href.indexOf(",") + 1));
     writeFileSync(resolve(demo, "../media", download), `${svg}\n`);

@@ -19,6 +19,12 @@ describe("the tags of a shared link", () => {
     );
   });
 
+  it("show the picture of the README heading maker on its page", () => {
+    expect(withShareTags(titled, "readme/index.html")).toContain(
+      '<meta property="og:image" content="https://kmk2t.github.io/path2draw/readme/preview.webp" />',
+    );
+  });
+
   it("are not put on a page that only sends an old address on", () => {
     const old = page('<title>Old</title><meta http-equiv="refresh" content="0; url=./new/" />');
     expect(withShareTags(old, "examples.html")).toBe(old);
