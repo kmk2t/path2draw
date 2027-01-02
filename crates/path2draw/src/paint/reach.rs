@@ -1,0 +1,150 @@
+//! How far a shape reaches once it is drawn, and how much work it is to draw.
+
+use super::Box4;
+use super::order::Item;
+use crate::geometry::{num, path, pen};
+use crate::scene::table::Shape;
+use crate::scene::value::{Key, Object, Value, key};
+use core::f64::consts::SQRT_2;
+
+const BLUR_REACH_IN_SIGMAS: f64 = 3.0;
+const IDENTITY: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+
+const WEIGHT_OF_A_SHAPE: usize = 100;
+const WEIGHT_OF_AN_EFFECT: usize = 5_000;
+
+#[derive(Debug)]
+pub struct Reach {
+    /// Of the path itself, before its transform
+    path: Option<Box4>,
+    /// With the line, the shadow and the blur. `None`: it cannot be told, so the shape is always drawn
+    pub drawn: Option<Box4>,
+    /// A letter can reach over the box of its font
+    pub with_letters: Option<Box4>,
+    /// About the characters of path data that take as long to draw
+    pub weight: usize,
+    /// Whether anything of the shape is drawn at all. A hidden one is not
+    pub is_seen: bool,
+    pub is_hidden: bool,
+}
+
+struct Style<'a>(Option<&'a Object>);
+
+impl Style<'_> {
+    fn get(&self, key: &Key) -> &Value {
+        self.0.map_or(&Value::Undefined, |style| style.get(key))
+    }
+
+    fn has(&self, key: &Key) -> bool {
+        !self.get(key).is_undefined()
+    }
+
+    fn number(&self, key: &Key, without: f64) -> f64 {
+        self.get(key).number().unwrap_or(without)
+    }
+}
+
+impl Reach {
+    /// `before`: the shape that had this id, whose path may be the same
+    pub fn of(shape: &Shape, before: Option<&Item>) -> Self {
+        let value = &shape.value;
+        let style = Style(value.get(&key::STYLE).object());
+        let [has_text, has_image] =
+            [key::TEXT, key::IMAGE].map(|key| !value.get(&key).is_undefined());
+        let d = value.get(&key::D);
+        let points = value.get(&key::POINTS);
+        let same = before.filter(|item| {
+            let before = &item.shape.value;
+            d == before.get(&key::D) && points == before.get(&key::POINTS)
+        });
+        let path = same.map_or_else(|| path_box(d, points), |item| item.reach.path);
+        let matrix = value.get(&key::TRANSFORM).numbers();
+        let matrix = matrix.and_then(|m| m.try_into().ok()).unwrap_or(&IDENTITY);
+        let line = if style.has(&key::STROKE_STYLE) && !has_image {
+            line_reach(&style)
+        } else {
+            0.0
+        };
+        let drawn = path.map(|path| with_effects(around(path, line, matrix), &style));
+        let size = value.get(&key::TEXT).object();
+        let size = size.and_then(|text| text.get(&key::SIZE).number());
+        let with_letters = drawn.map(|[x, y, width, height]| {
+            let scale = num::sqrt((matrix[0] * matrix[3] - matrix[1] * matrix[2]).abs());
+            let over = size.unwrap_or(0.0) / 2.0 * if scale == 0.0 { 1.0 } else { scale };
+            let both = 2.0 * over;
+            [x - over, y - over, width + both, height + both]
+        });
+        let length = d.text().map_or(0, |d| d.bytes().len())
+            + points.numbers().map_or(0, |points| points.len() * 5);
+        let has_effect = style.number(&key::BLUR, 0.0) != 0.0 || style.has(&key::SHADOW_COLOR);
+        let is_hidden = !value.get(&key::HIDDEN).is_undefined();
+        let has_line = style.has(&key::STROKE_STYLE) && !has_text;
+        Reach {
+            path,
+            drawn,
+            with_letters,
+            weight: WEIGHT_OF_A_SHAPE + length + has_effect as usize * WEIGHT_OF_AN_EFFECT,
+            is_hidden,
+            is_seen: !is_hidden && (has_image || has_line || style.has(&key::FILL_STYLE)),
+        }
+    }
+}
+
+fn path_box(d: &Value, points: &Value) -> Option<Box4> {
+    match points.numbers() {
+        Some(points) => path::bounds(&pen::trace(points, &pen::Smoothing::default())),
+        None => path::bounds(&path::parse(d.text()?.bytes()).0.list),
+    }
+}
+
+/// From the middle of the line to the farthest point of its ends and corners
+fn line_reach(style: &Style) -> f64 {
+    let mut times: f64 = 1.0;
+    if style.get(&key::LINE_CAP).is("square") {
+        times = SQRT_2;
+    }
+    let join = style.get(&key::LINE_JOIN);
+    if join.is_undefined() || join.is("miter") {
+        times = times.max(style.number(&key::MITER_LIMIT, 10.0));
+    }
+    style.number(&key::LINE_WIDTH, 1.0) / 2.0 * times
+}
+
+/// The box around a box that `line` makes larger on each side and `matrix` turns
+fn around([x, y, width, height]: Box4, line: f64, [a, b, c, d, e, f]: &[f64; 6]) -> Box4 {
+    let (half_width, half_height) = (width / 2.0 + line, height / 2.0 + line);
+    let (middle_x, middle_y) = (x + width / 2.0, y + height / 2.0);
+    let w = a.abs() * half_width + c.abs() * half_height;
+    let h = b.abs() * half_width + d.abs() * half_height;
+    [
+        a * middle_x + c * middle_y + e - w,
+        b * middle_x + d * middle_y + f - h,
+        2.0 * w,
+        2.0 * h,
+    ]
+}
+
+fn with_effects(drawn: Box4, style: &Style) -> Box4 {
+    let blur = style.number(&key::BLUR, 0.0);
+    let mut shadow = [key::SHADOW_OFFSET_X, key::SHADOW_OFFSET_Y, key::SHADOW_BLUR]
+        .map(|key| style.number(&key, 0.0));
+    if !style.has(&key::SHADOW_COLOR) {
+        shadow = [0.0; 3];
+    }
+    if blur == 0.0 && shadow == [0.0; 3] {
+        return drawn;
+    }
+    let [x, y, shadow_blur] = shadow;
+    let reach = BLUR_REACH_IN_SIGMAS * num::hypot(blur, shadow_blur / 2.0);
+    [
+        drawn[0] + x.min(0.0) - reach,
+        drawn[1] + y.min(0.0) - reach,
+        drawn[2] + x.abs() + 2.0 * reach,
+        drawn[3] + y.abs() + 2.0 * reach,
+    ]
+}
+
+/// Whether the boxes share an area or touch. A box with a NaN does, so that the shape is drawn
+pub fn overlap(a: &Box4, b: &Box4) -> bool {
+    !(a[0] > b[0] + b[2] || b[0] > a[0] + a[2] || a[1] > b[1] + b[3] || b[1] > a[1] + a[3])
+}

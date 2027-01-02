@@ -64,7 +64,7 @@ Constants: [`drawingSchema`](path2draw-schema-drawing-v2.md#drawingschema)
 | ----------------------------------------------------------- | -------- | ------ |
 | `draw`, `penTool`, `eraserTool`                             | 95 kB    | 36 kB  |
 | All seven tools                                             | 120 kB   | 46 kB  |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 347 kB   | 118 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 348 kB   | 118 kB |
 | `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 355 kB   | 120 kB |
 | **Convert to shapes** of the app, loaded when it is pressed | 57 kB    | +23 kB |
 

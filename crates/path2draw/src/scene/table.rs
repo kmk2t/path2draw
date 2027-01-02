@@ -96,22 +96,15 @@ impl Table {
         self.parts.iter().flat_map(|part| part.iter().flatten())
     }
 
-    /// From the lowest, which is drawn first
-    pub fn in_order(&self) -> Vec<Arc<Shape>> {
-        let mut shapes: Vec<_> = self.shapes().cloned().collect();
-        shapes.sort_unstable_by(|a, b| a.z().cmp(b.z()).then_with(|| a.id().cmp(b.id())));
-        shapes
-    }
-
     pub fn top_z(&self) -> Option<&[u8]> {
         self.shapes().map(|shape| shape.z()).max()
     }
 
-    /// What is another shape here than in `before`: the shape there and the one here
+    /// What is another shape here than in `before`: its number, the shape there and the one here
     pub fn changes<'a>(
         &'a self,
         before: &'a Table,
-        mut each: impl FnMut(Option<&'a Arc<Shape>>, Option<&'a Arc<Shape>>),
+        mut each: impl FnMut(u32, Option<&'a Arc<Shape>>, Option<&'a Arc<Shape>>),
     ) {
         for at in 0..self.parts.len().max(before.parts.len()) {
             let [old, new] = [before.parts.get(at), self.parts.get(at)];
@@ -123,7 +116,7 @@ impl Table {
             for i in 0..PART {
                 let [old, new] = [old, new].map(|part| part.and_then(|part| part[i].as_ref()));
                 if old.map(Arc::as_ptr) != new.map(Arc::as_ptr) {
-                    each(old, new);
+                    each((at * PART + i) as u32, old, new);
                 }
             }
         }

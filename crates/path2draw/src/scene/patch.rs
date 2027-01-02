@@ -93,8 +93,8 @@ impl<'a> Edit<'a> {
         self.is_changed = true;
     }
 
-    pub fn table(&self) -> &Table {
-        &self.table
+    pub fn find(&self, id: &[u8]) -> Option<&Shape> {
+        self.table.find(&self.names.ids, id).map(|shape| &**shape)
     }
 
     /// `None` when the patches changed nothing

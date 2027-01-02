@@ -1,37 +1,11 @@
 import type { MemorySceneStore, SceneStoreOptions } from "../core/memory-store.ts";
 import { type Issue, ValidationError } from "../core/result.ts";
-import type { Scene, SceneData, Shape, ShapeId } from "../core/types.ts";
-import { Reader, Writer } from "./codec.ts";
-
-interface Exports {
-  memory: WebAssembly.Memory;
-  room(bytes: number): number;
-  answer(): number;
-  names(): void;
-  open(bytes: number, isFile: boolean, limit: number): number;
-  apply(bytes: number, isOwnStep: boolean): number;
-  append_points(bytes: number): number;
-  begin_step(): number;
-  commit_step(step: number): number;
-  cancel_step(step: number): number;
-  undo(): number;
-  redo(): number;
-  can_travel(): number;
-  write_outside_history(bytes: number): number;
-  changes(): void;
-  sheet(): void;
-}
+import type { Scene, SceneData } from "../core/types.ts";
+import type { DrawingModule, Known } from "./module.ts";
 
 const REFUSED = 2;
 const CAN_UNDO = 1;
 const CAN_REDO = 2;
-
-interface Known {
-  shape: Shape;
-  serial: number;
-  /** The shapes are in this order in the scene, as they came into it */
-  born: number;
-}
 
 /** A function makes the whole of it no data, and an instance of a class becomes a plain object */
 function cloned(data: unknown): unknown {
@@ -43,38 +17,21 @@ function cloned(data: unknown): unknown {
 }
 
 /**
- * The store of `createSceneStore` with the drawing in a module of its own. `data` is a drawing as it
- * is saved. `isFile`: it may be from another version of path2draw, and lines that are kept as points
- * become paths.
+ * The store of `createSceneStore` with the drawing in `module`, which has no other. `data` is a
+ * drawing as it is saved. `isFile`: it may be from another version of path2draw, and lines that are
+ * kept as points become paths.
  */
 export function createWasmStore(
-  module: WebAssembly.Module,
+  module: DrawingModule,
   data: SceneData | unknown,
   { historyLimit = 200 }: SceneStoreOptions = {},
   isFile = false,
 ): MemorySceneStore {
-  const wasm = new WebAssembly.Instance(module).exports as unknown as Exports;
-  let names: readonly string[] = [];
-  const answer = (): Reader => {
-    const place = wasm.answer();
-    const [start, length] = new Uint32Array(wasm.memory.buffer, place, 2) as unknown as number[];
-    return new Reader(new Uint8Array(wasm.memory.buffer, start, length), names);
-  };
-  wasm.names();
-  const sent = answer();
-  names = Array.from({ length: sent.count() }, () => sent.text());
-  const writer = new Writer(names);
-
-  const send = (work: (writer: Writer) => void): number => {
-    const bytes = writer.bytesOf(work);
-    const at = wasm.room(bytes.length);
-    new Uint8Array(wasm.memory.buffer, at, bytes.length).set(bytes);
-    return bytes.length;
-  };
+  const wasm = module.exports;
   const listeners = new Set<() => void>();
   const outcome = (code: number): boolean => {
     if (code !== REFUSED) return code !== 0;
-    const issues = answer();
+    const issues = module.answer();
     throw new ValidationError(
       Array.from(
         { length: issues.count() },
@@ -84,22 +41,19 @@ export function createWasmStore(
   };
 
   let scene: Scene | null = null;
-  const known = new Map<ShapeId, Known>();
-  const serials = new WeakMap<object, number>();
+  const known = new Map<number, Known>();
 
   const sync = (): Scene => {
     wasm.sheet();
-    const sheet = answer();
+    const sheet = module.answer();
     const [width, height] = [sheet.number(), sheet.number()];
     const background = sheet.value() as string | undefined;
     wasm.changes();
-    const changes = answer();
-    for (let i = changes.count(); i > 0; i--) known.delete(changes.text());
+    const changes = module.answer();
+    for (let i = changes.count(); i > 0; i--) known.delete(changes.count());
     for (let i = changes.count(); i > 0; i--) {
-      const [serial, born] = [changes.number(), changes.number()];
-      const shape = changes.object() as unknown as Shape;
-      serials.set(shape, serial);
-      known.set(shape.id, { shape, serial, born });
+      const shape = module.readShape(changes);
+      known.set(shape.number, shape);
     }
     const shapes = [...known.values()].sort((a, b) => a.born - b.born);
     return {
@@ -119,14 +73,14 @@ export function createWasmStore(
   const given = isFile ? cloned(data) : data;
   outcome(
     wasm.open(
-      send((to) => to.value(given)),
+      module.send((to) => to.value(given)),
       isFile,
       historyLimit,
     ),
   );
 
   const write = (patches: readonly unknown[], isOwnStep: boolean): void => {
-    const bytes = send((to) => to.values(patches));
+    const bytes = module.send((to) => to.values(patches));
     emitIf(outcome(wasm.apply(bytes, isOwnStep)));
   };
   return {
@@ -137,7 +91,7 @@ export function createWasmStore(
     apply: (input) => write(Array.isArray(input) ? input : [input], false),
     applyAsOwnStep: (patches) => write(patches, true),
     appendPoints(id, points, pressures) {
-      const bytes = send((to) => {
+      const bytes = module.send((to) => {
         to.text(id);
         to.byte(pressures ? 1 : 0);
         to.numbers(points);
@@ -157,11 +111,11 @@ export function createWasmStore(
     },
     writeOutsideHistory(changes) {
       const all = Object.entries(changes);
-      const bytes = send((to) => {
+      const bytes = module.send((to) => {
         to.count(all.length);
         for (const [id, shape] of all) {
           to.text(id);
-          const serial = shape && serials.get(shape);
+          const serial = shape && module.serialOf(shape);
           to.byte(!shape ? 0 : serial ? 1 : 2);
           if (serial) to.number(serial);
           else if (shape) to.object(shape);

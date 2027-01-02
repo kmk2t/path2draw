@@ -1,0 +1,110 @@
+//! What to draw, in which order and in which part of the canvas. What draws it is outside: here are
+//! only lists of shapes and boxes.
+
+pub mod layers;
+pub mod order;
+pub mod reach;
+
+use crate::scene::history::{Shown, Store};
+use crate::scene::table::{Shape, Table};
+use crate::scene::value::{Object, Text, Value, key};
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use layers::{Frame, Layers, Step};
+use order::{Item, Ordered};
+
+/// x, y, width and height
+pub type Box4 = [f64; 4];
+
+/// A list of ids that is asked often
+#[derive(Default)]
+struct IdSet(Vec<Text>);
+
+impl IdSet {
+    fn new(mut ids: Vec<Text>) -> Self {
+        ids.sort_unstable_by(|a, b| a.bytes().cmp(b.bytes()));
+        IdSet(ids)
+    }
+
+    fn has(&self, id: &[u8]) -> bool {
+        self.0.binary_search_by(|one| one.bytes().cmp(id)).is_ok()
+    }
+}
+
+/// What a canvas shows of a drawing, besides what is written
+#[derive(Default)]
+pub struct Painter {
+    draft: Vec<Shown>,
+    going_along: IdSet,
+    frozen: IdSet,
+    /// The drawing with the draft, and the one without it
+    shown: Option<[Arc<Table>; 2]>,
+    ordered: Ordered,
+    layers: Layers,
+}
+
+impl Painter {
+    /// Shows patches that are not written. They leave a shape alone that is hidden or locked, unless
+    /// it is `going_along` with others, and one that is frozen.
+    pub fn set_draft(&mut self, draft: Vec<Value>, going_along: Vec<Text>) {
+        let shown = |patch| Shown { patch, put: None };
+        self.draft = draft.into_iter().map(shown).collect();
+        self.going_along = IdSet::new(going_along);
+        self.shown = None;
+    }
+
+    /// The shapes that someone else is editing now
+    pub fn freeze(&mut self, ids: Vec<Text>) {
+        self.frozen = IdSet::new(ids);
+        self.shown = None;
+    }
+
+    /// The pictures of the canvas are gone, or do not show what they should
+    pub fn forget_pictures(&mut self) {
+        self.layers.forget();
+    }
+
+    /// The drawing with the draft
+    pub fn shown(&mut self, store: &mut Store) -> Arc<Table> {
+        if let Some([shown, base]) = &self.shown
+            && Arc::ptr_eq(base, store.now())
+        {
+            return shown.clone();
+        }
+        let may_change = |patch: &Object, shape: Option<&Shape>| {
+            let Some(shape) = shape else {
+                return patch.get(&key::OP).is("put");
+            };
+            let has = |key| !shape.value.get(&key).is_undefined();
+            let is_held = has(key::HIDDEN) || has(key::LOCKED);
+            patch.get(&key::OP).is("put")
+                || !self.frozen.has(shape.id()) && (!is_held || self.going_along.has(shape.id()))
+        };
+        let shown = store.with_draft(&mut self.draft, may_change);
+        self.shown = Some([shown.clone(), store.now().clone()]);
+        shown
+    }
+
+    /// Adds to `steps` what to do to show the drawing. Whether it is shown scaled, and so not sharp:
+    /// then it is to be drawn again once the zoom rests.
+    pub fn draw(
+        &mut self,
+        steps: &mut Vec<Step>,
+        store: &mut Store,
+        selected: &[Text],
+        frame: &Frame,
+    ) -> bool {
+        let shown = self.shown(store);
+        self.ordered.show(&shown);
+        let base = store.pressed_on();
+        let is_as_written = Arc::ptr_eq(base, &shown);
+        // What a press or a draft changes, it changes again on each move
+        let is_live = |item: &Item| {
+            let written = base.at(item.number);
+            !is_as_written
+                && (item.is_faint || written.is_none_or(|shape| !Arc::ptr_eq(shape, &item.shape)))
+        };
+        let items = self.ordered.seen(selected);
+        self.layers.draw(steps, &items, frame, &is_live)
+    }
+}

@@ -151,7 +151,7 @@ export function drawOrdered(
     const text = shape.type === "path" && shape.text;
     const image = imageOf(shape);
     if (shape.hidden || (!image && !fill && (text || !stroke))) continue;
-    const box = boundsWithEffects(shape);
+    const box = view || blur || shadow ? boundsWithEffects(shape) : null;
     if (view && box && !overlaps(box, view)) continue;
     const picture = image && images?.get(image);
     if (image && !picture) continue;

@@ -6,4 +6,5 @@
 extern crate alloc;
 
 pub mod geometry;
+pub mod paint;
 pub mod scene;

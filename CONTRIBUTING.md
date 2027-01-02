@@ -41,14 +41,14 @@ Set `PW_TEST_CONNECT_WS_ENDPOINT` to the address of a Playwright browser server 
 
 ### The Rust code
 
-`crates/` holds what path2draw computes, written again in Rust step by step ([the design](https://github.com/kmk2t/path2draw/issues/275)). **Nothing that is published uses it yet**, so the commands above need no Rust, and a change of `packages/path2draw/src/` needs no change there.
+`crates/` holds what path2draw computes, written again in Rust step by step ([the design](https://github.com/kmk2t/path2draw/issues/275)). **Nothing that is published uses it yet**, so the commands above need no Rust.
 
 - `crates/path2draw/` computes: it uses no `unsafe`, knows nothing of JavaScript, WebAssembly or a screen, and takes its `sin`, `cos` and the like from the crate `libm`, so that the answer is the same everywhere.
 - `crates/path2draw-wasm/` is the module for JavaScript: the memory that JavaScript reads and writes, and functions that call `path2draw`. All the `unsafe` is there.
 
 With [rustup](https://rustup.rs), which reads the version from `rust-toolchain.toml`, `bun run rust:check` runs what CI runs when a file it reads changes: the format, Clippy, the tests, and the build of the module with a check of its size and of what goes in and out (`packages/path2draw/scripts/check-wasm.mjs`). The module is made in `target/`, which git ignores.
 
-`packages/path2draw/src/wasm/` is the other side of the module in TypeScript: `codec.ts` turns values into bytes and back, and `store.ts` is a store like `createSceneStore` with the drawing in the module. No entry imports it yet. `packages/path2draw/scripts/check-wasm-store.mjs` does the same random operations to both stores and compares the drawing, the errors and the history after each one.
+`packages/path2draw/src/wasm/` is the other side of the module in TypeScript: `module.ts` opens the module, `codec.ts` turns values into bytes and back, `store.ts` is a store like `createSceneStore` with the drawing in the module, and `painter.ts` does on the canvas what the module says, in the place of `src/canvas/still-layers.ts`. No entry imports it yet. Two scripts in `packages/path2draw/scripts/` do the same random operations with the JavaScript that is published and with the module, and compare after each one: `check-wasm-store.mjs` the drawing, the errors and the history, and `check-wasm-painter.mjs` all that is painted on a canvas that only notes it. A change of what is compared there is made on both sides.
 
 The tests of the paths compare with the JavaScript of v0.0.40. `packages/path2draw/scripts/rust-cases.mjs` writes its answers to `crates/path2draw/tests/cases/`, and its comment says how to run it, also with many more cases than the repository holds. Do not change those files to make a test pass.
 

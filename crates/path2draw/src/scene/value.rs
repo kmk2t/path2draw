@@ -19,6 +19,10 @@ impl Text {
         &self.0
     }
 
+    fn is_shared_with(&self, other: &Text) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
     /// The length that JavaScript gives
     pub fn utf16_length(&self) -> usize {
         let units = |byte: &u8| match byte {
@@ -118,6 +122,17 @@ pub enum Value {
 static UNDEFINED: &Value = &Value::Undefined;
 
 impl Value {
+    /// Whether both are the same text, list or object in the memory, and so equal
+    pub fn is_shared_with(&self, other: &Value) -> bool {
+        match (self, other) {
+            (Value::Text(a), Value::Text(b)) => a.is_shared_with(b),
+            (Value::Numbers(a), Value::Numbers(b)) => Arc::ptr_eq(a, b),
+            (Value::List(a), Value::List(b)) => Arc::ptr_eq(a, b),
+            (Value::Object(a), Value::Object(b)) => a.is_shared_with(b),
+            _ => false,
+        }
+    }
+
     pub fn object(&self) -> Option<&Object> {
         match self {
             Value::Object(object) => Some(object),
@@ -172,6 +187,10 @@ pub struct Object(Arc<Vec<(Key, Value)>>);
 impl Object {
     pub fn new(properties: Vec<(Key, Value)>) -> Self {
         Object(Arc::new(properties))
+    }
+
+    fn is_shared_with(&self, other: &Object) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
     }
 
     pub fn properties(&self) -> &[(Key, Value)] {

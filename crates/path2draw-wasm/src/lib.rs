@@ -13,6 +13,7 @@ mod buffers;
 mod codec;
 mod drawing;
 mod once;
+mod paint;
 
 use buffers::{with_answer, with_input};
 use path2draw::geometry::path;
