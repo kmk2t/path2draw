@@ -217,7 +217,9 @@ pub fn digits_of(x: f64) -> (u64, i32) {
     let (mantissa, exponent) = parts(x);
     let bits = exponent + 64 - mantissa.leading_zeros() as i32;
     let tens = libm::floor((bits - 1) as f64 * core::f64::consts::LOG10_2) as i32;
-    for count in 15..=17 {
+    // 15 digits tell any two numbers apart, but for the smallest ones, which have fewer bits
+    let fewest = if x < f64::MIN_POSITIVE { 1 } else { 15 };
+    for count in fewest..=17 {
         let mut power = tens + 1 - count;
         loop {
             let (mut n, mut by) = (Big::from(mantissa), Big::from(1));
@@ -243,7 +245,12 @@ pub fn digits_of(x: f64) -> (u64, i32) {
                 power += 1;
                 continue;
             }
-            if count == 17 || decimal_to_f64(Big::from(digits), power) == x {
+            // Above a power of 2, numbers are twice as far apart as below it, so that the next
+            // digits can still be read as `x` where the nearest ones cannot
+            let above = (mantissa == 1 << 52).then_some(digits + 1);
+            let is_x = |digits: &u64| decimal_to_f64(Big::from(*digits), power) == x;
+            let found = [Some(digits), above].into_iter().flatten().find(is_x);
+            if let Some(digits) = found.or((count == 17).then_some(digits)) {
                 return without_zeros(digits, power);
             }
             break;

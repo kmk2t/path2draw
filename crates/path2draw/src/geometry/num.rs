@@ -103,6 +103,12 @@ pub fn write(out: &mut Vec<u8>, x: f64, precision: u32) {
     write_decimal(out, x < 0.0, digits, power);
 }
 
+/// `String(x)`, with `-0` as `0`, for a finite number
+pub fn write_all(out: &mut Vec<u8>, x: f64) {
+    let (digits, power) = digits_of(x);
+    write_decimal(out, x < 0.0, digits, power);
+}
+
 /// `digits * 10^power` as JavaScript writes a number
 fn write_decimal(out: &mut Vec<u8>, negative: bool, mut digits: u64, mut power: i32) {
     if digits == 0 {

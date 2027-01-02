@@ -163,3 +163,58 @@ write("faults.txt", 300, faultCase);
 write("pens.txt", 40, penCase);
 write("written.txt", 1000, writtenCase);
 write("read.txt", 400, readCase);
+
+const SPACES = ["", "", "", " ", "\r", "  "];
+const spaced = (text) => pick(SPACES) + text + pick(SPACES);
+const LETTERS = [
+  "a",
+  "é",
+  "😀",
+  "\u2028",
+  "\x7f",
+  "/",
+  "\\\\",
+  '\\"',
+  "\\/",
+  "\\n",
+  "\\b",
+  "\\u001f",
+];
+const UNITS = ["\\u0000", "\\ud83d", "\\uDe00", "\\ud83d\\ude00", "\\u00e9", "\\uffff", "\\u12"];
+const jsonText = () =>
+  `"${Array.from({ length: below(5) }, () => pick(random() < 0.3 ? UNITS : LETTERS)).join("")}"`;
+const jsonNumber = () =>
+  pick([
+    String(anyNumber()),
+    between(-500, 500).toFixed(below(4)),
+    `${below(100)}${pick(["e", "E"])}${pick(["", "+", "-"])}${below(400)}`,
+    pick(["-0", "0", "01", "1.", ".5", "+1", "-", "1e", "0x1", "1e999", "5e-324"]),
+  ]);
+function json(depth) {
+  const items = (make) => Array.from({ length: below(4) }, () => spaced(make())).join(",");
+  const kind = below(depth > 0 ? 7 : 4);
+  if (kind === 0) return pick(["null", "true", "false"]);
+  if (kind === 1) return jsonText();
+  if (kind < 4) return jsonNumber();
+  if (kind === 4) return `[${items(jsonNumber)}]`;
+  if (kind === 5) return `[${items(() => json(depth - 1))}]`;
+  const name = () => pick(['"d"', '"style"', '"x"', jsonText()]);
+  return `{${items(() => `${name()}${spaced(":")}${json(depth - 1)}`)}}`;
+}
+function jsonCase() {
+  let text = spaced(json(3));
+  if (random() < 0.2) {
+    const at = below(text.length);
+    text = text.slice(0, at) + pick(["", ",", "]", "}", '"', "0", "nul"]) + text.slice(at + 1);
+  }
+  // JavaScript puts names that are whole numbers first, and the crate leaves them where they are
+  if (/"\d+"\s*:/.test(text)) return jsonCase();
+  // Half of a pair cannot be in a file
+  text = text.toWellFormed();
+  try {
+    return [text, JSON.stringify(JSON.parse(text))];
+  } catch {
+    return [text, ""];
+  }
+}
+write("json.txt", 400, jsonCase);
