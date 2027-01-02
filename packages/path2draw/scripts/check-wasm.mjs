@@ -1,25 +1,32 @@
-// Builds the module and checks what only JavaScript can see of it: its size, that it asks nothing of
+// Builds the modules and checks what only JavaScript can see of them: the size, that they ask nothing of
 // the page, and that what goes in and comes out is right. What it computes is tested in crates/.
 //   node scripts/check-wasm.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
-import { buildWasm } from "./build-wasm.mjs";
+import { buildTraceWasm, buildWasm } from "./build-wasm.mjs";
 import { checkMotions } from "./check-wasm-motions.mjs";
 import { checkPainters } from "./check-wasm-painter.mjs";
 import { checkStores } from "./check-wasm-store.mjs";
 import { checkSVGs } from "./check-wasm-svg.mjs";
+import { checkTraces } from "./check-wasm-trace.mjs";
 
 const MOST_GZIP_BYTES = 160_000;
+const MOST_GZIP_BYTES_OF_TRACE = 50_000;
 const cases = resolve(import.meta.dirname, "../../../crates/path2draw/tests/cases");
 
-const bytes = buildWasm();
-const size = gzipSync(bytes, { level: 9 }).length;
-assert.ok(size <= MOST_GZIP_BYTES, `${size} bytes of gzip, over ${MOST_GZIP_BYTES}`);
+function moduleOf(name, bytes, most) {
+  const size = gzipSync(bytes, { level: 9 }).length;
+  console.log(`${name}: ${bytes.length} bytes, ${size} gzip`);
+  assert.ok(size <= most, `${name} has ${size} bytes of gzip, over ${most}`);
+  const module = new WebAssembly.Module(bytes);
+  assert.deepEqual(WebAssembly.Module.imports(module), [], `${name} imports nothing`);
+  return module;
+}
 
-const module = new WebAssembly.Module(bytes);
-assert.deepEqual(WebAssembly.Module.imports(module), [], "The module imports nothing");
+const module = moduleOf("path2draw.wasm", buildWasm(), MOST_GZIP_BYTES);
+const traceModule = moduleOf("path2draw-trace.wasm", buildTraceWasm(), MOST_GZIP_BYTES_OF_TRACE);
 
 function open() {
   const { memory, room, answer, read_path } = new WebAssembly.Instance(module).exports;
@@ -64,5 +71,6 @@ await checkStores(module, runs);
 checkPainters(module, runs);
 checkMotions(module, runs);
 checkSVGs(module, runs);
+await checkTraces(traceModule, Math.ceil(runs / 5));
 
-console.log(`OK path2draw.wasm: ${bytes.length} bytes, ${size} gzip`);
+console.log("OK");

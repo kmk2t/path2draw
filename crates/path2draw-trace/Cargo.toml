@@ -1,0 +1,15 @@
+[package]
+name = "path2draw-trace"
+description = "Turns a picture into the shapes of path2draw: a drawing on paper, a logo, an icon or a photo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+path2draw = { path = "../path2draw" }
+libm = "0.2"

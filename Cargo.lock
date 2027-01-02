@@ -39,6 +39,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "path2draw-trace"
+version = "0.0.0"
+dependencies = [
+ "libm",
+ "path2draw",
+]
+
+[[package]]
+name = "path2draw-trace-wasm"
+version = "0.0.0"
+dependencies = [
+ "dlmalloc",
+ "path2draw-trace",
+]
+
+[[package]]
 name = "path2draw-wasm"
 version = "0.0.0"
 dependencies = [
