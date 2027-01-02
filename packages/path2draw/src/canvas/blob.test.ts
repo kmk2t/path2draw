@@ -1,6 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { storeOf } from "../../testing/scenes.ts";
 import type { Scene } from "../core/types.ts";
-import { fitPixels, renderToBlob } from "./blob.ts";
+import { fitPixels, type RenderToBlobOptions, renderToBlob as toBlob } from "./blob.ts";
+
+const renderToBlob = (scene: Scene, options: RenderToBlobOptions = {}) =>
+  toBlob(scene, options, () => storeOf(scene).inModule.painter.atRest());
 
 const MAX_AREA = 16_777_216;
 const MAX_SIDE = 16_384;
@@ -52,6 +56,8 @@ describe("fitPixels", () => {
 describe("renderToBlob", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  beforeEach(() => vi.stubGlobal("Path2D", class {}));
+
   function stubOffscreen() {
     const sizes: [number, number][] = [];
     const scales: [number, number][] = [];
@@ -80,7 +86,7 @@ describe("renderToBlob", () => {
   }
 
   const scene = (width: number, height: number): Scene => ({
-    schema: 1,
+    schema: 2,
     width,
     height,
     shapes: {},

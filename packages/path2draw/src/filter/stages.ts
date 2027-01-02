@@ -23,17 +23,3 @@ export interface PlacedStage {
   readonly stage: Stage;
   readonly box: Bounds;
 }
-
-/** All a kind of filter knows of the time. */
-export interface Moment {
-  /** How much of the `amount` there is: above 0, up to 1 */
-  readonly strength: number;
-  /** The frames since its clock started, and after how many it starts again; no clock where it stands still */
-  readonly clock?: { readonly frame: number; readonly frames: number };
-}
-
-/**
- * The stages at a moment, and none when the picture is as it is. All that a filter ever gives have the same
- * build, so that an SVG changes only the numbers.
- */
-export type Kind = (moment: Moment) => readonly Stage[] | undefined;

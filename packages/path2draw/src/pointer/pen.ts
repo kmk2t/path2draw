@@ -1,5 +1,5 @@
-import { fittedPathData, penTolerance } from "../core/bezier.ts";
-import { newShapeId, type Style, topZ } from "../core/index.ts";
+import { newShapeId } from "../core/id.ts";
+import type { Style } from "../core/types.ts";
 import type { PenToolOptions } from "../publicInterface.ts";
 import {
   checkOptionalColor,
@@ -36,7 +36,7 @@ function penFunction(options: PenToolOptions): ToolFunction {
     const pen = lineStyleOf(options, env);
     const fillStyle = env.fill?.() ?? null;
     const id = newShapeId();
-    const z = env.topZ?.() ?? topZ(store.getScene());
+    const z = env.topZ();
     const points: number[] = [];
     const pressures: number[] = [];
     let sent = 0;
@@ -100,7 +100,6 @@ function penFunction(options: PenToolOptions): ToolFunction {
           const lineWidth = pressured
             ? Math.round(pen.lineWidth * (0.4 + 1.2 * average) * 100) / 100
             : pen.lineWidth;
-          const tolerance = penTolerance(lineWidth, env.unitsPerPixel?.());
           store.apply({
             op: "put",
             shape: {
@@ -108,7 +107,7 @@ function penFunction(options: PenToolOptions): ToolFunction {
               id,
               z,
               style: styleOf(pen.strokeStyle, lineWidth, fillStyle),
-              d: (env.paths?.fitted ?? fittedPathData)(pts, tolerance),
+              d: env.paths.fitted(pts, lineWidth, env.unitsPerPixel?.()),
             },
           });
         }

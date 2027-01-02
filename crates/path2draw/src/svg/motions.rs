@@ -14,6 +14,7 @@ use crate::motion::{
     Actor, Form, Group, Kind, Motions, Moving, box_of_way, sides_around, style_of,
 };
 use crate::paint::color::Rgba;
+use crate::paint::order::Item;
 use crate::scene::reach::Style;
 use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Text, key};
@@ -343,13 +344,27 @@ pub fn is_counted(shape: &Shape) -> bool {
 }
 
 /// The part of the drawing its exports show: the sheet; on an infinite canvas, the box around what
-/// is drawn, with room on each side, rounded out to whole units so that an image has the same scale
-/// on both axes
+/// is drawn
 pub fn export_box(table: &Table, drawn: impl Iterator<Item = Box4>) -> Box4 {
-    const MARGIN: f64 = 16.0;
-    if let Some([width, height]) = table.size {
-        return [0.0, 0.0, width, height];
+    match table.size {
+        Some([width, height]) => [0.0, 0.0, width, height],
+        None => with_room(drawn),
     }
+}
+
+/// The box around what is drawn of these, as an export of an infinite canvas shows it
+pub fn box_around(items: &[Item]) -> Box4 {
+    with_room(drawn_boxes(items))
+}
+
+pub fn drawn_boxes(items: &[Item]) -> impl Iterator<Item = Box4> {
+    let counted = items.iter().filter(|item| is_counted(&item.shape));
+    counted.filter_map(|item| item.shape.reach.drawn)
+}
+
+/// With room on each side, rounded out to whole units so that an image has the same scale on both axes
+fn with_room(drawn: impl Iterator<Item = Box4>) -> Box4 {
+    const MARGIN: f64 = 16.0;
     let Some([left, top, right, bottom]) = sides_around(drawn) else {
         return [0.0, 0.0, 1.0, 1.0];
     };

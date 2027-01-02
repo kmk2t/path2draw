@@ -1,10 +1,6 @@
-import { unseenIds } from "../core/morph-pairs.ts";
 import type { ShapeData } from "../publicInterface.ts";
-import { hitSurface } from "../wasm/new-store.ts";
-import { createHitTester, type HitTester } from "./hit.ts";
-import { shapeDataOf, shapeFromData } from "./shape-data.ts";
-
-let tester: HitTester | null = null;
+import { topmostAt } from "../wasm/shapes.ts";
+import { shapeFromData } from "./shape-data.ts";
 
 export function shapeAt(
   shapes: readonly ShapeData[],
@@ -22,16 +18,11 @@ export function shapeAt(
   ] as const) {
     if (typeof value !== "number") throw new TypeError(`shapeAt: pass a number as ${name}`);
   }
-  const ordered = shapes.map((shape) => {
+  for (const shape of shapes) {
     if (typeof shape !== "object" || shape === null) {
       throw new TypeError("shapeAt: pass an array of shapes, such as drawing.shapes");
     }
-    return shapeFromData(shape);
-  });
-  const unseen = unseenIds(Object.fromEntries(ordered.map((shape) => [shape.id, shape])), []);
-  const seen = unseen.size ? ordered.filter(({ id }) => !unseen.has(id)) : ordered;
-  tester ??= createHitTester(hitSurface());
-  const hit = tester.pickIn(seen, x, y, tolerance);
-  if (!hit) return undefined;
-  return shapes[ordered.indexOf(hit)] ?? shapeDataOf(hit);
+  }
+  if (shapes.length === 0) return undefined;
+  return shapes[topmostAt(shapes.map(shapeFromData), x, y, tolerance)];
 }

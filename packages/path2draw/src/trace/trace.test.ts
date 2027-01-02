@@ -8,7 +8,8 @@ import {
 } from "../../testing/picture.ts";
 import type { ShapeDraft } from "../publicInterface.ts";
 import { traceImage } from "./trace.ts";
-import { MOST_SHAPES_DRAGGED_AT_30_FPS } from "./trace-areas.ts";
+
+const MOST_SHAPES_DRAGGED_AT_30_FPS = 500;
 
 beforeEach(stubCanvasOfPictures);
 afterEach(() => vi.unstubAllGlobals());

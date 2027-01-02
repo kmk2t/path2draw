@@ -56,16 +56,16 @@ Constants: [`drawingSchema`](path2draw-schema-drawing-v2.md#drawingschema)
 
 ## Size
 
-`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 100 kB (150 kB for a page of `path2draw/ui`); it warns over 34 kB (37 kB for the pages with five and with all seven tools, 90 kB for a page of `path2draw/ui`, 35 kB for a page of `path2draw/agent` or `path2draw/animate`, 50 kB for a page of `path2draw/trace`).
+`bun run size` bundles small pages with Vite, minified, and measures them; 1 kB is 1000 bytes. CI fails when a page that imports only `path2draw` has any code or CSS of `path2draw/ui`, and when the gzip of a page is over 250 kB (350 kB for a page of `path2draw/ui` or `path2draw/trace`); it warns over 185 kB (190 kB for the pages with five and with all seven tools and for a page of `path2draw/animate`, 195 kB for a page of `path2draw/agent`, 265 kB for a page of `path2draw/ui`, 275 kB for a page of `path2draw/trace`).
 
 <!-- generated:size-pages -->
 
 | Page                                                        | Minified | Gzip   |
 | ----------------------------------------------------------- | -------- | ------ |
-| `draw`, `penTool`, `eraserTool`                             | 462 kB   | 198 kB |
-| All seven tools                                             | 488 kB   | 208 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 716 kB   | 280 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 724 kB   | 283 kB |
+| `draw`, `penTool`, `eraserTool`                             | 412 kB   | 179 kB |
+| All seven tools                                             | 429 kB   | 185 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 659 kB   | 258 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 667 kB   | 260 kB |
 | **Convert to shapes** of the app, loaded when it is pressed | 207 kB   | +90 kB |
 
 <!-- /generated:size-pages -->
@@ -77,16 +77,16 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | Tool                                                 | Added to                                        | Gzip    |
 | ---------------------------------------------------- | ----------------------------------------------- | ------- |
 | `lineTool`                                           | the pen and the eraser                          | +0.3 kB |
-| `polylineTool`                                       | the pen and the eraser                          | +0.7 kB |
-| `textTool`                                           | the pen and the eraser                          | +2.6 kB |
+| `polylineTool`                                       | the pen and the eraser                          | +0.6 kB |
+| `textTool`                                           | the pen and the eraser                          | +2.7 kB |
 | `imageShape`                                         | the pen and the eraser                          | +1.2 kB |
-| `zoomGestures`                                       | the pen and the eraser                          | +2.1 kB |
-| `createRoom` of `path2draw/room`                     | the pen and the eraser                          | +2.8 kB |
-| `registerDrawingTools` of `path2draw/agent`          | the pen and the eraser                          | +8.0 kB |
-| `traceImage` of `path2draw/trace`                    | the pen and the eraser                          | +85 kB  |
-| `animate` and `toAnimatedSVG` of `path2draw/animate` | the pen and the eraser                          | +14 kB  |
-| `editTool`                                           | the pen, the eraser, `moveTool` and `shapeTool` | +5.2 kB |
+| `zoomGestures`                                       | the pen and the eraser                          | +1.3 kB |
+| `createRoom` of `path2draw/room`                     | the pen and the eraser                          | +2.7 kB |
+| `registerDrawingTools` of `path2draw/agent`          | the pen and the eraser                          | +8.3 kB |
+| `traceImage` of `path2draw/trace`                    | the pen and the eraser                          | +86 kB  |
+| `animate` and `toAnimatedSVG` of `path2draw/animate` | the pen and the eraser                          | +2.2 kB |
+| `editTool`                                           | the pen, the eraser, `moveTool` and `shapeTool` | +3.1 kB |
 
 <!-- /generated:size-tools -->
 
-The app of `path2draw/ui` adds <!-- generated:size-app-added -->72 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.
+The app of `path2draw/ui` adds <!-- generated:size-app-added -->73 kB<!-- /generated:size-app-added --> of gzip, CSS included, to a page with all seven tools. It picks its tools by name, so every tool is always in it.

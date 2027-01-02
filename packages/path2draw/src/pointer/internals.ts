@@ -1,8 +1,6 @@
 import type { ImageStore } from "../canvas/images.ts";
 import type { Bounds } from "../core/bounds.ts";
-import { parsePathData } from "../core/parse.ts";
-import type { Patch } from "../core/types.ts";
-import { validateShape } from "../core/validate.ts";
+import type { Patch, PathShape } from "../core/types.ts";
 import type {
   Drawing,
   DrawingChange,
@@ -12,15 +10,14 @@ import type {
   ShapeDraft,
   ToAnimatedSVGOptions,
 } from "../publicInterface.ts";
-import { shapeGeometry } from "./shape-d.ts";
+import { curveBox, drawnPath, isShape } from "../wasm/shapes.ts";
 import { shapeFromData } from "./shape-data.ts";
 import type { ToolEnvBetweenPresses } from "./tool.ts";
 
 /** How the canvas draws, for the shapes path2draw/room draws while someone else moves them, and the texts of the layers. */
 export { drawOrdered, drawShapes, fillTextLines, type PartOfShape } from "../canvas/draw.ts";
-export { paintedWith } from "../canvas/painted-with.ts";
 export { createSurface, type Surface } from "../canvas/surface.ts";
-export { sceneFromData, withPathsOnly } from "../core/data.ts";
+export { sameValues } from "../core/data.ts";
 export { zBetween } from "../core/fractional.ts";
 export {
   filtersOfGroup,
@@ -37,11 +34,9 @@ export {
 } from "../core/groups.ts";
 export { newShapeId } from "../core/id.ts";
 export { fromDOMMatrix2DInit, type Matrix, multiply } from "../core/matrix.ts";
-export { sameValues } from "../core/shape-changes.ts";
 export { type Theme, themeOf } from "../core/theme.ts";
 export type { Patch } from "../core/types.ts";
 export { DEFAULT_SELECTION_COLOR } from "./frame.ts";
-export { shapeGeometry } from "./shape-d.ts";
 export { shapeFromData } from "./shape-data.ts";
 export { textBox } from "./text-box.ts";
 export { type SizableField, textSizings } from "./text-sizing.ts";
@@ -63,10 +58,11 @@ export interface DrawingInternals {
   /** See {@link onFreeze}. */
   onFreeze(listener: () => void): () => void;
   readonly canvas: HTMLCanvasElement;
-  readonly env?: ToolEnvBetweenPresses | undefined;
-  patchesOf?(items: readonly ShapeDraft[]): NewShapes;
-  /** As `alignShapes`, where the drawing works that out itself. Without `place` the gaps become the same */
-  align?(ids: readonly string[], axis: 0 | 1, place?: number): string[] | undefined;
+  /** `undefined` while the editor waits for its drawing */
+  readonly env: ToolEnvBetweenPresses | undefined;
+  patchesOf(items: readonly ShapeDraft[]): NewShapes;
+  /** As `alignShapes`. Without `place` the gaps become the same */
+  align(ids: readonly string[], axis: 0 | 1, place?: number): string[];
   destroyed?(): boolean;
   onPaint(painter: Painter): () => void;
   readonly images?: Pick<ImageStore, "get">;
@@ -169,40 +165,34 @@ export function toolEnvOf(drawing: Drawing): ToolEnvBetweenPresses | undefined {
 }
 
 export function patchesOf(drawing: Drawing, items: readonly ShapeDraft[]): NewShapes | undefined {
-  return internals.get(drawing)?.patchesOf?.(items);
+  return internals.get(drawing)?.patchesOf(items);
 }
 
 export const alignIn = (
   drawing: Drawing,
-  ...given: Parameters<NonNullable<DrawingInternals["align"]>>
-): string[] | undefined => internals.get(drawing)?.align?.(...given);
+  ...given: Parameters<DrawingInternals["align"]>
+): string[] => internals.get(drawing)?.align(...given) ?? [];
 
 export function canvasOf(drawing: Drawing): HTMLCanvasElement | undefined {
   return internals.get(drawing)?.canvas;
 }
 
-export function drawnShape(
-  data: ShapeData,
-): { readonly d: string; readonly bounds: Readonly<Bounds> | null } | undefined {
-  return shapeGeometry(shapeFromData(data));
+export function drawnShape(data: ShapeData): {
+  readonly d: string;
+  readonly bounds: Readonly<Bounds> | null;
+} {
+  const shape = shapeFromData(data);
+  return { d: drawnPath(shape), bounds: curveBox(shape) };
 }
 
-export function checkedShape(id: string, value: unknown): ShapeData | undefined {
-  // Same check as shapeToWrite (attach.ts): change both together. A copy, so that a page without
-  // path2draw/room keeps its bytes.
-  let shape: ShapeData & { type?: unknown };
+/** The shape with this id that a value is, if it is one that can be written */
+export function checkedShape(id: string, value: unknown): PathShape | undefined {
   try {
-    shape = { type: "path", ...(structuredClone(value) as ShapeData) };
+    const shape: unknown = { type: "path", ...(structuredClone(value) as object) };
+    return isShape(shape, id) ? shape : undefined;
   } catch {
     return undefined;
   }
-  return validateShape(shape).ok &&
-    shape.type === "path" &&
-    shape.id === id &&
-    !parsePathData(shape.d).error &&
-    !(shape.motion?.type === "morph" && parsePathData(shape.motion.d ?? "").error)
-    ? shape
-    : undefined;
 }
 
 export type Painter = (ctx: CanvasRenderingContext2D, unitsPerPixel: number) => void;

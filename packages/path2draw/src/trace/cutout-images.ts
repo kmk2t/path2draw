@@ -1,5 +1,5 @@
 import type { ShapeDraft } from "../publicInterface.ts";
-import type { Cutout } from "./cutout.ts";
+import type { Cutout } from "../wasm/trace-module.ts";
 import { canvasOf } from "./pixels.ts";
 
 const WEBP = "image/webp";

@@ -9,6 +9,7 @@ import {
   zoomGestures,
 } from "../index.ts";
 import {
+  alignIn,
   freezeShapes,
   frozenShapes,
   internals,
@@ -18,9 +19,7 @@ import {
   onWrite,
   patchesOf,
   sameValues,
-  sceneFromData,
   toolEnvOf,
-  withPathsOnly,
   writeShapes,
 } from "../pointer/internals.ts";
 import type { DrawingApp, DrawingAppOptions, ShapeData } from "../publicInterface.ts";
@@ -29,6 +28,7 @@ import { mountClearNotice } from "./clear-notice.ts";
 import { wholeCanvas } from "./clear-room.ts";
 import { type ConvertOnPress, convertOnPress } from "./convert-on-press.ts";
 import { paintDots } from "./dots.ts";
+import { savedShapesOf } from "./drawn.ts";
 import { selectionDuplicator } from "./duplicate-selection.ts";
 import { createEditor, type Editor, onSettled } from "./editor.ts";
 import { mountExport, OUTPUTS, paintPicture, possibleOutputs } from "./export.ts";
@@ -96,8 +96,7 @@ function savedShapes(text: string | null): Map<string, ShapeData> | "unreadable"
   if (saved === undefined) return new Map();
   if (saved === "unreadable") return saved;
   try {
-    const { shapes } = withPathsOnly(sceneFromData(saved));
-    return new Map(Object.entries(shapes as Record<string, ShapeData>));
+    return savedShapesOf(saved);
   } catch (error) {
     if (!isValidationError(error)) throw error;
     return "unreadable";
@@ -405,6 +404,7 @@ function createDeferredDrawing(
       return real && toolEnvOf(real);
     },
     patchesOf: (items) => (real && patchesOf(real, items)) ?? { ids: [], patches: [] },
+    align: (...given) => (real ? alignIn(real, ...given) : []),
     destroyed: () => !!real && isDestroyed(real),
     onPaint: later(onPaint),
   });

@@ -21,6 +21,21 @@ pub struct Shape {
 }
 
 impl Shape {
+    /// A shape that is in no store
+    pub fn alone(value: Object) -> Self {
+        Shape {
+            serial: 0,
+            born: 0,
+            reach: Reach::of(&value, None),
+            value,
+        }
+    }
+
+    /// Whether a press can meet it: it is neither hidden nor locked
+    pub fn is_touchable(&self) -> bool {
+        !self.reach.is_hidden && self.value.get(&key::LOCKED).is_undefined()
+    }
+
     fn text(&self, key: &super::value::Key) -> &[u8] {
         self.value.get(key).text().map_or(b"", Text::bytes)
     }

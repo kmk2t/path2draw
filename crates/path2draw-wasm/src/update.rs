@@ -126,7 +126,7 @@ const REMOVE: u32 = 3;
 /// Does something with the shapes and groups with the ids. With any other `what` it aligns them along
 /// the axis `a` to the place `b`, or apart from each other if that is not a number. The input is the new ids, and the ids
 #[unsafe(no_mangle)]
-extern "C" fn regroup(bytes: usize, writes: bool, what: u32, a: f64, b: f64) -> u32 {
+extern "C" fn regroup(bytes: usize, what: u32, a: f64, b: f64) -> u32 {
     let (new_ids, ids) = with_input(bytes, |input| {
         let mut input = Reader(input);
         (input.texts(), input.texts())
@@ -151,7 +151,7 @@ extern "C" fn regroup(bytes: usize, writes: bool, what: u32, a: f64, b: f64) -> 
         match written {
             Ok(ids) => {
                 let patches = update.done();
-                finish(store, &ids, &patches, writes)
+                finish(store, &ids, &patches, true)
             }
             Err(fault) => refuse(0, &fault),
         }

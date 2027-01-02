@@ -1,6 +1,6 @@
-import { newShapeId, type Patch, topZ } from "../core/index.ts";
+import { newShapeId } from "../core/id.ts";
+import type { Patch } from "../core/types.ts";
 import type { LineToolOptions } from "../publicInterface.ts";
-import { linesData } from "./points.ts";
 import {
   checkOptionalColor,
   checkOptionalLineCap,
@@ -37,8 +37,8 @@ function lineFunction(options: LineToolOptions): ToolFunction {
         shape: {
           type: "path",
           id,
-          z: topZ(store.getScene()),
-          d: linesData(env, [x0, y0, x1, y1]),
+          z: env.topZ(),
+          d: env.paths.lines([x0, y0, x1, y1], false),
           style: { strokeStyle, lineWidth, lineCap, lineJoin: "round" },
         },
       };

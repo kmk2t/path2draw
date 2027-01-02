@@ -14,7 +14,7 @@ use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Object, Text, Value, key};
 use crate::sort::sort;
 use crate::svg::element::Element;
-use crate::svg::motions::{export_box, is_counted};
+use crate::svg::motions::{drawn_boxes, export_box};
 use crate::svg::render::{Options, Scene, render};
 use crate::tools::hit::{Ends, hits};
 use alloc::sync::Arc;
@@ -107,8 +107,7 @@ impl Painter {
 
     /// Whether a tool may change the shape: it is not hidden, locked or frozen
     pub fn is_free(&self, shape: &Shape) -> bool {
-        let is_locked = !shape.value.get(&key::LOCKED).is_undefined();
-        !(shape.reach.is_hidden || is_locked || self.is_frozen(shape))
+        shape.is_touchable() && !self.is_frozen(shape)
     }
 
     pub fn is_frozen(&self, shape: &Shape) -> bool {
@@ -196,9 +195,7 @@ impl Painter {
     pub fn at_rest(&mut self, store: &mut Store) -> (Box4, Vec<Item>) {
         self.order(store, false);
         let items = self.ordered.seen(&[]);
-        let counted = items.iter().filter(|item| is_counted(&item.shape));
-        let drawn = counted.filter_map(|item| item.shape.reach.drawn);
-        (export_box(store.now(), drawn), items)
+        (export_box(store.now(), drawn_boxes(&items)), items)
     }
 
     pub fn learn(&mut self, colors: Vec<(Text, color::Rgba)>) {

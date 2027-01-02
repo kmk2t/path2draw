@@ -3,14 +3,12 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import manifest from "../../../package.json" with { type: "json" };
 import { fakeCanvas } from "../../../testing/canvas.ts";
-// colocation-ignore: the schema has to give the same answers as the reader
-import { sceneFromData } from "../../core/data.ts";
+import { KEYS, VALUES } from "../../../testing/fields.ts";
+import { isRead } from "../../../testing/scenes.ts";
 // colocation-ignore: the patterns of the schema are compared with those the reader tests with
 import { Z_PATTERN } from "../../core/fractional.ts";
 // colocation-ignore: the patterns of the schema are compared with those the reader tests with
 import { INLINE_RASTER_DATA_URL } from "../../core/image.ts";
-// colocation-ignore: the fields of the schema are compared with those the reader knows
-import { KEYS, VALUES } from "../../core/validate.ts";
 // colocation-ignore: the schema has to accept what the library writes
 import { draw } from "../../pointer/attach.ts";
 import { drawingSchema } from "./v2.ts";
@@ -40,14 +38,7 @@ const DRAWING_SCHEMA = drawingSchema as unknown as Fields & {
 
 const validate = new Ajv2020({ strict: true, strictRequired: false }).compile(drawingSchema);
 const passesSchema = (data: unknown): boolean => validate(data) as boolean;
-const passesReader = (data: unknown): boolean => {
-  try {
-    sceneFromData(data);
-    return true;
-  } catch {
-    return false;
-  }
-};
+const passesReader = isRead;
 const throughJson = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 const PICTURE = "data:image/png;base64,iVBORw0KGgo=";
@@ -501,7 +492,7 @@ describe("the fields of the schema are those of the reader", () => {
   });
 
   it("allows the values of the reader", () => {
-    const { style, text, shape, repeat, easing, to, motion, id } = $defs;
+    const { style, text, shape, repeat, easing, to, motion } = $defs;
     expect(style.properties.fillRule.enum).toEqual(VALUES.fillRule);
     expect(style.properties.lineCap.enum).toEqual(VALUES.lineCap);
     expect(style.properties.lineJoin.enum).toEqual(VALUES.lineJoin);
@@ -514,12 +505,41 @@ describe("the fields of the schema are those of the reader", () => {
     }
     expect(to.enum).toEqual(VALUES.to);
     expect(easing.enum).toEqual(VALUES.easing);
-    expect(shape.properties.groups.maxItems).toBe(VALUES.maxGroups);
-    expect(id.not.enum).toEqual(VALUES.forbiddenIds);
+    expect(shape.properties.z.pattern).toBe(Z_PATTERN.source);
     // `source` writes "/" as "\\/", which the pattern of a JSON Schema does not need
-    const sourceOf = (pattern: RegExp) => pattern.source.replaceAll("\\/", "/");
-    expect(id.pattern).toBe(sourceOf(VALUES.id));
-    expect(shape.properties.z.pattern).toBe(sourceOf(Z_PATTERN));
-    expect($defs.image.properties.src.pattern).toBe(sourceOf(INLINE_RASTER_DATA_URL));
+    const source = INLINE_RASTER_DATA_URL.source.replaceAll("\\/", "/");
+    expect($defs.image.properties.src.pattern).toBe(source);
+  });
+
+  it("has the patterns and the most groups of the reader", () => {
+    const { id, shape, image } = $defs;
+    const agree = (path: string, pattern: string) =>
+      fc.assert(
+        fc.property(
+          fc.stringMatching(new RegExp(pattern)),
+          fc.nat(),
+          fc.constantFrom("", "0", "é", " ", "=", "/", "\n", "a".repeat(64)),
+          (fits, at, more) => {
+            const place = at % (fits.length + 1);
+            for (const value of [fits, fits.slice(0, place) + more + fits.slice(place)]) {
+              const data = changed(sheet, path, path.endsWith("groups") ? [value] : value);
+              expect(passesReader(data), value).toBe(passesSchema(data));
+            }
+          },
+        ),
+        { numRuns: 50 },
+      );
+    agree("shapes.line.z", shape.properties.z.pattern);
+    agree("shapes.picture.image.src", image.properties.src.pattern);
+    agree("shapes.word.groups", id.pattern);
+    for (const name of [...id.not.enum, "toString"]) {
+      const data = changed(sheet, "shapes.word.groups", [name]);
+      expect(passesReader(data), name).toBe(name === "toString");
+      expect(passesSchema(data), name).toBe(name === "toString");
+    }
+    const groups = (count: number) => Array.from({ length: count }, (_, i) => `g${i}`);
+    const most = shape.properties.groups.maxItems;
+    expect(passesReader(changed(sheet, "shapes.word.groups", groups(most)))).toBe(true);
+    expect(passesReader(changed(sheet, "shapes.word.groups", groups(most + 1)))).toBe(false);
   });
 });

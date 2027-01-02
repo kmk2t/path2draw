@@ -1,16 +1,9 @@
-// Makes the SVG of the same drawings in JavaScript and in the module, at rest and as it plays, and
-// compares the texts. The elements are made by both with a document that is only what this needs.
-import assert from "node:assert/strict";
+// Makes the SVG of random drawings, at rest and as it plays, and compares the texts with those of before.
+// The elements are made with a document that is only what this needs.
 import fc from "fast-check";
-import { svgMotionsOf } from "../src/animate/animated-svg.ts";
-import { inPlace } from "../src/animate/morph-pair.ts";
-import { sceneToData } from "../src/core/data.ts";
-import { exportBox } from "../src/core/drawn-bounds.ts";
-import { asSeen } from "../src/core/morph-pairs.ts";
-import { sortedShapes } from "../src/core/patch.ts";
-import { renderToSVG } from "../src/svg/render-svg.ts";
 import { DrawingModule } from "../src/wasm/module.ts";
 import { createWasmStore } from "../src/wasm/store.ts";
+import { checkAnswers } from "./check-wasm-answers.mjs";
 import { GROUPS, record, shape } from "./check-wasm-motions.mjs";
 
 class FakeElement {
@@ -141,8 +134,8 @@ const drawing = fc
       }
       return [ids[i], made];
     });
-    const size = isInfinite ? Number.POSITIVE_INFINITY : 200;
-    const sheet = { schema: 2, width: size, height: size, ...(background && { background }) };
+    const size = isInfinite ? { infinite: true } : { width: 200, height: 200 };
+    const sheet = { schema: 2, ...size, ...(background && { background }) };
     return { ...sheet, shapes: Object.fromEntries(shapes) };
   })
   .filter(({ shapes }) => !GROUPS.some((id) => Object.hasOwn(shapes, id)));
@@ -152,54 +145,24 @@ const options = record({
   background: fc.boolean(),
 });
 
-const NUMBER = /-?\d+(?:\.\d+)?(?:e-?\d+)?/g;
-/** The same, but for the last digits. A box begins at whole units, and that of a mosaic has whole squares */
-function isSame(a, b, precision = 6) {
-  if (a === b) return true;
-  if (a?.replace(NUMBER, "0") !== b?.replace(NUMBER, "0")) return false;
-  const others = b.match(NUMBER);
-  const last = Math.max(2e-3, 1.5 * 10 ** -precision);
-  const isNear = (n, other) => Math.abs(n - other) <= last + 1e-9 * Math.abs(n);
-  // Some colors look like a number that is too big for one
-  return a.match(NUMBER).every((n, i) => n === others[i] || isNear(n, others[i]));
-}
-
-export function checkSVGs(wasm, numRuns) {
+export async function checkSVGs(wasm, runs) {
   const before = Object.keys(inThePlaceOfABrowser).map((name) => [name, globalThis[name]]);
   Object.assign(globalThis, inThePlaceOfABrowser);
-  const counts = { atRest: 0, plays: 0, characters: 0, near: 0 };
-  const same = (what, ours, theirs, precision) => {
-    if (ours !== theirs) counts.near++;
-    if (!isSame(ours, theirs, precision)) {
-      assert.deepEqual(theirs?.split("\n"), ours?.split("\n"), what);
-    }
-    counts.characters += ours?.length ?? 0;
+  const given = fc.tuple(drawing, options, fc.boolean());
+  const answersOf = ([data, options, loop]) => {
+    const { inModule } = createWasmStore(new DrawingModule(wasm), data);
+    const { box, shapes } = inModule.painter.atRest();
+    return [
+      inModule.svg(options),
+      box,
+      shapes.map(({ id }) => id),
+      // Nothing, when nothing moves
+      inModule.svg(options, loop),
+    ];
   };
   try {
-    fc.assert(
-      fc.property(drawing, options, fc.boolean(), (scene, options, loop) => {
-        const { inModule } = createWasmStore(new DrawingModule(wasm), sceneToData(scene));
-        const { precision } = options;
-        same("at rest", renderToSVG(scene, options), inModule.svg(options), precision);
-        const { box, shapes } = inModule.painter.atRest();
-        const shown = sortedShapes(asSeen(scene));
-        assert.deepEqual(
-          shapes.map(({ id }) => id),
-          shown.map(({ id }) => id),
-          "the shapes of a picture",
-        );
-        same("the part of a picture", JSON.stringify(exportBox(scene)), JSON.stringify(box), 0);
-        counts.atRest++;
-        const played = inPlace(scene);
-        const motions = svgMotionsOf(played, loop);
-        const ours = motions && renderToSVG(played, options, motions);
-        if (motions) counts.plays++;
-        same("as it plays", ours, inModule.svg(options, loop), precision);
-      }),
-      { numRuns },
-    );
+    await checkAnswers("path2draw/tests/answers/svgs", given, runs, answersOf);
   } finally {
     Object.assign(globalThis, Object.fromEntries(before));
   }
-  return counts;
 }

@@ -1,14 +1,9 @@
-// Plays the same drawings with the motions in JavaScript and with those in the module, and compares
-// what is drawn at a time, and what a box selects while the shapes move.
-import assert from "node:assert/strict";
+// Plays random drawings, and compares what is drawn at a time, and what a box selects while the shapes
+// move, with what it was before.
 import fc from "fast-check";
-import { frameOf, liveFrameOf, motionsIn, seenIn } from "../src/animate/frame.ts";
-import { sceneToData } from "../src/core/data.ts";
-import { asSeen, unseenIds } from "../src/core/morph-pairs.ts";
-import { sortedShapes } from "../src/core/patch.ts";
-import { arrangerIn } from "../src/pointer/arrange.ts";
 import { DrawingModule } from "../src/wasm/module.ts";
 import { createWasmStore } from "../src/wasm/store.ts";
+import { checkAnswers } from "./check-wasm-answers.mjs";
 import { FakeCanvas, FakePath } from "./check-wasm-canvas.mjs";
 
 export const record = (shape, requiredKeys) =>
@@ -136,139 +131,55 @@ const held = fc.uniqueArray(fc.constantFrom("s0", "s1", "s2", "s3"), { maxLength
 const moment = fc.record({ seconds: time, held });
 const only = fc.option(fc.constantFrom("s0", "s1", ...GROUPS), { nil: undefined, freq: 2 });
 
-const NUMBER = /-?\d+(?:\.\d+)?(?:e-?\d+)?/g;
-/** The same, but for the last digits of the numbers, also of those in texts */
-export function isNear(a, b, by = 0) {
-  if (typeof a === "number" && typeof b === "number") {
-    return Object.is(a, b) || Math.abs(a - b) <= by + 1e-6 * Math.max(1, Math.abs(a));
-  }
-  if (typeof a === "string" && typeof b === "string") {
-    const [one, other] = [a, b].map((text) => (text.match(NUMBER) ?? []).map(Number));
-    const last = a.startsWith("rgb") ? 1 : 0.0011;
-    return (
-      a.replace(NUMBER, "0") === b.replace(NUMBER, "0") &&
-      one.every((n, i) => Math.abs(n - other[i]) <= last)
-    );
-  }
-  if (!a || !b || typeof a !== "object" || typeof b !== "object") return a === b;
-  const keys = [a, b].map((one) => Object.keys(one).filter((key) => one[key] !== undefined));
-  return (
-    keys[0].length === keys[1].length &&
-    keys[0].every(
-      // A picture for a filter begins and ends at whole pixels, and has whole blocks
-      (key) => key in b && isNear(a[key], b[key], key === "box" ? 1 + (a.stage?.blocks ?? 0) : by),
-    )
-  );
-}
-/** Only what is drawn of a shape: the morph of a group is in another place in JavaScript */
-function drawn(node) {
-  if (node.inside) {
-    const { inside, stages, ...rest } = node;
-    const own = stages?.map(({ stage, box }) => ({
-      box,
-      stage: stage.copies
-        ? stage.copies.map(({ dx, color, opacity = 1, band }) => ({ dx, color, opacity, band }))
-        : stage,
-    }));
-    return { ...rest, own, inside: inside.map(drawn) };
-  }
-  const { id, d, style, transform } = node.shape;
-  const clip = node.part?.clip
-    .filter(({ width }) => width > 1e-6)
-    .map(({ x, y, width, height }) => ({ x, y, width, height }));
-  return { matrix: node.matrix, line: node.part?.d, clip, id, d, style, transform };
-}
+const played = fc.record({
+  seconds: time,
+  loop: fc.boolean(),
+  only,
+  live: fc.option(moment),
+  before: fc.option(moment),
+  box: fc.tuple(offset, offset, offset, offset),
+});
 
-export function checkMotions(wasm, numRuns) {
+export async function checkMotions(wasm, runs) {
   const before = { OffscreenCanvas: globalThis.OffscreenCanvas, Path2D: globalThis.Path2D };
   Object.assign(globalThis, { OffscreenCanvas: FakeCanvas, Path2D: FakePath });
-  const same = (what, ours, theirs) => {
-    if (!isNear(ours, theirs)) assert.deepEqual(theirs, ours, what);
-  };
-  const nodes = (all) => all.map(drawn);
-  const counts = { shapes: 0, moved: 0, parts: 0, layers: 0, selected: 0 };
-  const count = (all) => {
-    for (const node of all) {
-      if (node.inside) {
-        counts.layers++;
-        count(node.inside);
-      } else {
-        counts.shapes++;
-        counts.moved += node.matrix[4] || node.matrix[0] !== 1 ? 1 : 0;
-        counts.parts += node.line === undefined ? 0 : 1;
-      }
-    }
+  const given = fc.tuple(
+    fc.array(shape, { minLength: 1, maxLength: 7 }),
+    fc.array(played, { minLength: 1, maxLength: 4 }),
+  );
+  /** What is at each of the times */
+  const answersOf = ([shapes, times]) => {
+    const ids = shapes.map((one, i) => [`s${i}`, { id: `s${i}`, ...one }]);
+    const data = { schema: 2, width: 200, height: 120, shapes: Object.fromEntries(ids) };
+    const { inModule } = createWasmStore(new DrawingModule(wasm), data);
+    return times.map(({ live, before, box, ...playing }) => {
+      const beside = playing.only === undefined || !live ? undefined : live;
+      const times = inModule.motions.times(playing.only);
+      const frame = inModule.motions.frame(playing, beside);
+      if (!live) return { times, frame };
+      const { isMoving } = inModule.motions.times(undefined, live.held);
+      inModule.follow(() => (before ? [live, before] : [live]));
+      const canvas = new FakeCanvas(200, 120);
+      const view = { x: -1e9, y: -1e9, width: 2e9, height: 2e9 };
+      const given = { at: [1, 1, 0, 0], view, selected: live.held, isSharp: false };
+      let painted;
+      const images = { get: ({ src }) => src };
+      inModule.draw(canvas.getContext("2d"), given, { images }, (_, all) => {
+        painted = all;
+      });
+      const [left, top, width, height] = box;
+      const corners = [
+        { x: left, y: top },
+        { x: left + width, y: top + height },
+      ];
+      const touched = inModule.arranger(live.held).touchedBy(...corners);
+      inModule.follow(() => []);
+      return { times, frame, isMoving, painted, touched };
+    });
   };
   try {
-    fc.assert(
-      fc.property(
-        fc.array(shape, { minLength: 1, maxLength: 7 }),
-        fc.array(
-          fc.record({
-            seconds: time,
-            loop: fc.boolean(),
-            only,
-            live: fc.option(moment),
-            before: fc.option(moment),
-            box: fc.tuple(offset, offset, offset, offset),
-          }),
-          { minLength: 1, maxLength: 4 },
-        ),
-        (shapes, times) => {
-          const ids = shapes.map((one, i) => [`s${i}`, { id: `s${i}`, ...one }]);
-          const scene = { schema: 2, width: 200, height: 120, shapes: Object.fromEntries(ids) };
-          const store = createWasmStore(new DrawingModule(wasm), sceneToData(scene));
-          const { inModule } = store;
-          const ours = motionsIn(() => scene);
-          for (const { live: moment, before, box, ...playing } of times) {
-            const live = moment ?? undefined;
-            same("times", ours.times(playing.only), inModule.motions.times(playing.only));
-            if (live) {
-              const [a, b] = [ours, inModule.motions].map(
-                (motions) => motions.times(undefined, live.held).isMoving,
-              );
-              assert.equal(b, a, "isMoving");
-            }
-            const beside = playing.only === undefined ? undefined : live;
-            const frame = nodes(frameOf(scene, playing, beside));
-            count(frame);
-            same("frame", frame, nodes(inModule.motions.frame(playing, beside)));
-            if (!live) continue;
-            const moments = before ? [live, before] : [live];
-            inModule.follow(() => moments);
-            const seen = sortedShapes(asSeen(scene, live.held));
-            const painted = liveFrameOf(scene, seen, live);
-            const canvas = new FakeCanvas(200, 120);
-            const view = { x: -1e9, y: -1e9, width: 2e9, height: 2e9 };
-            const given = { at: [1, 1, 0, 0], view, selected: live.held, isSharp: false };
-            let theirs;
-            const images = { get: ({ src }) => src };
-            inModule.draw(canvas.getContext("2d"), given, { images }, (_, all) => {
-              theirs = all;
-            });
-            if (painted) same("live", nodes(painted), nodes(theirs));
-            const [left, top, width, height] = box;
-            const corners = [
-              { x: left, y: top },
-              { x: left + width, y: top + height },
-            ];
-            const unseen = unseenIds(scene.shapes, live.held);
-            const env = {
-              store: { getScene: () => scene },
-              seen: (shape) => (unseen.has(shape.id) ? undefined : seenIn(scene, shape, moments)),
-              selection: () => live.held,
-            };
-            const selected = arrangerIn(env).touchedBy(...corners);
-            counts.selected += selected.length;
-            same("touchedBy", selected, inModule.arranger(live.held).touchedBy(...corners));
-            inModule.follow(() => []);
-          }
-        },
-      ),
-      { numRuns },
-    );
+    await checkAnswers("path2draw/tests/answers/frames", given, runs, answersOf);
   } finally {
     Object.assign(globalThis, before);
   }
-  return counts;
 }

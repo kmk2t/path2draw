@@ -3,7 +3,6 @@ import { type DrawSceneOptions, drawOrdered } from "../canvas/draw.ts";
 import { createSurface, type Surface } from "../canvas/surface.ts";
 import type { Bounds } from "../core/bounds.ts";
 import { IDENTITY, type Matrix } from "../core/matrix.ts";
-import { faint } from "../core/morph-pairs.ts";
 import type { PathShape, Shape, ShapeId, Style } from "../core/types.ts";
 import type { Node } from "../filter/nodes.ts";
 import type { Copy, PlacedStage } from "../filter/stages.ts";
@@ -60,6 +59,19 @@ export interface Frame {
   /** The zoom rests, so nothing is shown scaled */
   readonly isSharp: boolean;
 }
+
+/** The form of a morph that is not selected, while the other one is */
+function faint(shape: PathShape): PathShape {
+  let one = faintOnes.get(shape);
+  if (!one) {
+    const { style } = shape;
+    one = { ...shape, style: { ...style, globalAlpha: (style.globalAlpha ?? 1) * 0.25 } };
+    // The same shape again, so that its `Path2D` is known
+    faintOnes.set(shape, one);
+  }
+  return one;
+}
+const faintOnes = new WeakMap<PathShape, PathShape>();
 
 /** Does on the canvas what the module says: it knows what the canvas and the pictures show */
 export class WasmPainter {

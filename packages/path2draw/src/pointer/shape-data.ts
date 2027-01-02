@@ -1,6 +1,6 @@
-import { strokeAsPath } from "../core/data.ts";
-import type { Matrix, PathShape, Shape, ShapeFilter, Style } from "../core/types.ts";
+import type { Matrix, PathShape, Shape, ShapeFilter, StrokeShape, Style } from "../core/types.ts";
 import type { PathStyle, ShapeData } from "../publicInterface.ts";
+import { penLineData } from "../wasm/shapes.ts";
 
 const dataOf = new WeakMap<Shape, ShapeData>();
 const shapeOf = new WeakMap<ShapeData, Shape>();
@@ -19,6 +19,12 @@ const frozenFilters = (filters: readonly ShapeFilter[]): readonly ShapeFilter[] 
 
 const frozenOfGroups = <T>(all: Readonly<Record<string, T>>, frozen: (one: T) => T) =>
   Object.freeze(Object.fromEntries(Object.entries(all).map(([id, one]) => [id, frozen(one)])));
+
+/** A line that the pen still draws as a path: as it is saved on release, or from point to point */
+function strokeAsPath(stroke: StrokeShape, straight: boolean): PathShape {
+  const { type: _type, points: _points, pressures: _pressures, ...rest } = stroke;
+  return { ...rest, type: "path", d: penLineData(stroke, straight) };
+}
 
 /** The frozen `ShapeData` of a shape of the scene: the same object for as long as the shape object is the same. */
 export function shapeDataOf(shape: Shape, straight = false): ShapeData {

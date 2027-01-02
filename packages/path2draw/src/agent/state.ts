@@ -1,26 +1,15 @@
-import { type Bounds, commandsBounds } from "../core/bounds.ts";
-import { transformCommands } from "../core/commands.ts";
-import { parsePathData } from "../core/parse.ts";
+import type { Bounds } from "../core/bounds.ts";
 import { placingArea } from "../core/placing-area.ts";
+import { shapeFromData } from "../pointer/shape-data.ts";
 import type { Drawing, PathStyle, ShapeData, ShapeText } from "../publicInterface.ts";
+import { curveBox } from "../wasm/shapes.ts";
 
 const COORDINATES =
   "Drawing units. The origin is the top-left corner of the drawing; x grows to the right and y grows downward.";
 const INFINITE_COORDINATES =
   "Drawing units. The drawing is an infinite canvas: it has no edges, and x and y can be negative. x grows to the right and y grows downward. x, y, width and height are the part the person sees now.";
 
-const drawnBounds = new WeakMap<ShapeData, Bounds | null>();
-
-function boundsOf(shape: ShapeData): Bounds | null {
-  const known = drawnBounds.get(shape);
-  if (known !== undefined) return known;
-  const { commands } = parsePathData(shape.d);
-  const bounds = commandsBounds(
-    shape.transform ? transformCommands(commands, shape.transform) : commands,
-  );
-  drawnBounds.set(shape, bounds);
-  return bounds;
-}
+const boundsOf = (shape: ShapeData): Bounds | null => curveBox(shapeFromData(shape));
 
 function union(a: Bounds | null, b: Bounds): Bounds {
   if (!a) return b;

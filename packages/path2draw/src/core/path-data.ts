@@ -1,22 +1,8 @@
-import { type Bounds, commandsBounds } from "./bounds.ts";
-import {
-  appendCommand,
-  type Command,
-  endPoint,
-  serializeCommands,
-  transformCommands,
-} from "./commands.ts";
-import { fromDOMMatrix2DInit } from "./matrix.ts";
-import { parsePathData } from "./parse.ts";
+import { appendCommand, type Command, endPoint, serializeCommands } from "./commands.ts";
 
 type XY = { x: number; y: number };
 
-export interface PathDataOptions {
-  /** Number of decimal places in the output (0 to 20, default 3). Recorded values are not rounded; rounding happens when writing out */
-  precision?: number;
-}
-
-export const DEFAULT_PRECISION = 3;
+const DECIMALS = 3;
 
 type Point2DInit = { x?: number; y?: number };
 
@@ -31,45 +17,16 @@ function indexSizeError(message: string): RangeError {
 
 const allFinite = (...v: number[]) => v.every(Number.isFinite);
 
-function checkPrecision(p: number): number {
-  if (!Number.isInteger(p) || p < 0 || p > 20)
-    throw new RangeError("precision must be an integer from 0 to 20");
-  return p;
-}
-
 /**
- * A recorder with the same shape as `Path2D`. It records via the same methods, and unlike `Path2D`, its contents can be read back.
- * `d` (SVG path data) is the source of truth; canvas-specific commands that get recorded are converted to SVG commands (M L Q C A Z, absolute coordinates) and stored.
- * Recording the same operations always yields the same string.
+ * A recorder with the methods of `CanvasPath` whose contents can be read, unlike those of a `Path2D`. What is recorded
+ * is turned into SVG commands (M L Q C A Z, absolute coordinates), always into the same ones.
  */
 export class PathData {
-  readonly precision: number;
   #commands: Command[] = [];
   #cx = 0;
   #cy = 0;
   #sx = 0;
   #sy = 0;
-
-  /** Creates one from nothing, from `d`, or from another `PathData` (a copy). On a grammar error in `d`, keeps everything before it, same as the browser's Path2D. */
-  constructor(src?: string | PathData, options: PathDataOptions = {}) {
-    this.precision = checkPrecision(
-      options.precision ?? (src instanceof PathData ? src.precision : DEFAULT_PRECISION),
-    );
-    if (src instanceof PathData) {
-      for (const c of src.#commands) this.#push(c);
-    } else if (typeof src === "string") {
-      for (const c of parsePathData(src).commands) this.#push(c);
-    } else if (src !== undefined) {
-      throw new TypeError("PathData argument must be d (a string) or a PathData");
-    }
-  }
-
-  /** Parses `d` strictly. Throws SyntaxError if it violates the grammar (the constructor keeps everything before the error and continues). */
-  static parse(d: string, options?: PathDataOptions): PathData {
-    const { error } = parsePathData(d);
-    if (error) throw new SyntaxError(`path data, at character ${error.index}: ${error.message}`);
-    return new PathData(d, options);
-  }
 
   // ---- Internal: append commands and track the current point ----
   #push(cmd: Command): void {
@@ -296,55 +253,9 @@ export class PathData {
     if (this.#cx !== x || this.#cy !== y) this.#push(["M", x, y]); // the new subpath starts at (x, y)
   }
 
-  /**
-   * Appends another `PathData` (with an optional transform). A `Path2D` cannot be accepted because its contents cannot be read.
-   * The first command of what is appended is `M`, so it starts as a new subpath.
-   */
-  addPath(
-    path: PathData,
-    transform?: {
-      a?: number;
-      b?: number;
-      c?: number;
-      d?: number;
-      e?: number;
-      f?: number;
-      m11?: number;
-      m12?: number;
-      m21?: number;
-      m22?: number;
-      m41?: number;
-      m42?: number;
-    },
-  ): void {
-    if (!(path instanceof PathData)) {
-      throw new TypeError("addPath accepts only a PathData (a Path2D cannot be read)");
-    }
-    const m = transform === undefined ? null : fromDOMMatrix2DInit(transform);
-    if (m && !m.every(Number.isFinite)) return;
-    const src = path.#commands.slice(); // copy first, in case the path is appended to itself
-    for (const c of m ? transformCommands(src, m) : src) this.#push(c);
-  }
-
-  // ---- Reading ----
-  /** The normalized command list (absolute M L Q C A Z). Values before rounding. */
-  get commands(): readonly Command[] {
-    return this.#commands;
-  }
-
-  /** `d` (SVG path data). Values are rounded to `precision` (number of decimal places). */
-  toString(precision: number = this.precision): string {
-    return serializeCommands(this.#commands, checkPrecision(precision));
-  }
-
-  /** When serialized to JSON, the `d` string (goes straight into the Scene's `PathShape.d`). */
-  toJSON(): string {
-    return this.toString();
-  }
-
-  /** The bounding box of the curve itself (control points excluded). null if there are no drawing commands. */
-  bounds(): Bounds | null {
-    return commandsBounds(this.#commands);
+  /** What is recorded as SVG path data, with 3 decimals */
+  toString(): string {
+    return serializeCommands(this.#commands, DECIMALS);
   }
 }
 

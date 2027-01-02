@@ -1,4 +1,4 @@
-//! That the path data is that of the JavaScript is checked in `check-wasm-tools.mjs`. Here is what
+//! That the path data stays the same is checked in `check-wasm-tools.mjs`. Here is what
 //! an app without JavaScript relies on.
 
 use path2draw::geometry::fit::point;

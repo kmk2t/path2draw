@@ -43,6 +43,11 @@ impl<'a> Reader<'a> {
         numbers.iter().map(|bytes| f64::from_le_bytes(*bytes))
     }
 
+    pub fn all_numbers(&mut self) -> Vec<f64> {
+        let count = self.count();
+        self.numbers(count).collect()
+    }
+
     pub fn text(&mut self) -> Text {
         let length = self.count();
         Text::new(self.bytes(length))
@@ -108,6 +113,11 @@ pub fn write_number(out: &mut impl Out, n: f64) {
     out.put(&n.to_le_bytes());
 }
 
+pub fn write_numbers(out: &mut impl Out, all: &[f64]) {
+    write_count(out, all.len());
+    all.iter().for_each(|n| write_number(out, *n));
+}
+
 pub fn write_text(out: &mut impl Out, text: &[u8]) {
     write_count(out, text.len());
     out.put(text);
@@ -129,8 +139,7 @@ pub fn write_value(out: &mut impl Out, value: &Value) {
         }
         Value::Numbers(list) => {
             out.put(&[NUMBERS]);
-            write_count(out, list.len());
-            list.iter().for_each(|n| write_number(out, *n));
+            write_numbers(out, list);
         }
         Value::List(list) => {
             out.put(&[LIST]);

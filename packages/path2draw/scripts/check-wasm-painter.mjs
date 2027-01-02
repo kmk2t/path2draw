@@ -1,15 +1,10 @@
-// Shows the same drawings with the painter in JavaScript and with the one in the module, and
-// compares all that is painted on the canvas and on the pictures, in its order.
-import assert from "node:assert/strict";
+// Shows random drawings while they change, and compares all that is painted on the canvas and on the
+// pictures with what was painted before, in its order.
 import fc from "fast-check";
-import { StillLayers } from "../src/canvas/still-layers.ts";
-import { sceneToData } from "../src/core/data.ts";
-import { createSceneStore } from "../src/core/memory-store.ts";
-import { asSeen } from "../src/core/morph-pairs.ts";
-import { editScene } from "../src/core/patch.ts";
 import { DrawingModule } from "../src/wasm/module.ts";
 import { WasmPainter } from "../src/wasm/painter.ts";
 import { createWasmStore } from "../src/wasm/store.ts";
+import { checkAnswers } from "./check-wasm-answers.mjs";
 import { FakeCanvas, FakePath, painted } from "./check-wasm-canvas.mjs";
 
 const IDS = Array.from({ length: 12 }, (_, i) => `s${i}`);
@@ -125,73 +120,10 @@ const operation = fc.oneof(
 );
 
 /** What `attachDrawingToStore` does to show its drawing */
-function inJavaScript(scene) {
-  const store = createSceneStore(scene);
-  const layers = new StillLayers();
-  let pressedOn = null;
-  let draft = [];
-  let along = [];
-  let frozen = [];
-  let last = null;
-  const mayChange = ({ shapes }, id) =>
-    !frozen.includes(id) &&
-    Object.hasOwn(shapes, id) &&
-    (along.includes(id) || !(shapes[id].hidden || shapes[id].locked));
-  const shown = () => {
-    if (!draft.length) return store.getScene();
-    if (last?.base === store.getScene()) return last.shown;
-    const edit = editScene(store.getScene());
-    for (const patch of draft) {
-      if (patch.op === "put" || mayChange(edit.scene, patch.id)) edit.apply(patch);
-    }
-    last = { base: store.getScene(), shown: edit.done() };
-    return last.shown;
-  };
-  return {
-    store,
-    press: () => {
-      pressedOn = store.getScene();
-    },
-    release: () => {
-      pressedOn = null;
-    },
-    applyAsOwnStep(patches) {
-      store.applyAsOwnStep(patches);
-      if (pressedOn) {
-        const edit = editScene(pressedOn);
-        for (const patch of patches) edit.apply(patch);
-        pressedOn = edit.done();
-      }
-    },
-    writeOutsideHistory(id, shape) {
-      if (pressedOn) {
-        const { [id]: _, ...shapes } = pressedOn.shapes;
-        if (shape) shapes[id] = shape;
-        pressedOn = { ...pressedOn, shapes };
-      }
-      store.writeOutsideHistory({ [id]: shape });
-    },
-    setDraft: (...next) => {
-      [draft, along] = next;
-      last = null;
-    },
-    freeze: (ids) => {
-      frozen = ids;
-      last = null;
-    },
-    clear: () => layers.clear(),
-    draw(ctx, options, selected, isSharp) {
-      const scene = shown();
-      const base = pressedOn ?? store.getScene();
-      const isLive = (shape) => scene !== base && base.shapes[shape.id] !== shape;
-      return layers.draw(ctx, asSeen(scene, selected), options, isLive, isSharp);
-    },
-  };
-}
 
-function inTheModule(module, scene) {
+function painterOf(module, data) {
   const drawing = new DrawingModule(module);
-  const store = createWasmStore(drawing, sceneToData(scene));
+  const store = createWasmStore(drawing, data);
   const painter = new WasmPainter(drawing);
   const { exports } = drawing;
   const texts = (to, ids) => {
@@ -263,47 +195,35 @@ function onACanvas(painter) {
   };
 }
 
-export function checkPainters(module, numRuns) {
+export async function checkPainters(module, runs) {
   const before = { OffscreenCanvas: globalThis.OffscreenCanvas, Path2D: globalThis.Path2D };
   Object.assign(globalThis, { OffscreenCanvas: FakeCanvas, Path2D: FakePath });
-  const seen = {};
+  const given = fc.tuple(
+    fc.array(shape, { maxLength: 14 }),
+    fc.array(operation, { maxLength: 20 }),
+  );
   try {
-    fc.assert(
-      fc.property(
-        fc.array(shape, { maxLength: 14 }),
-        fc.array(operation, { maxLength: 20 }),
-        (shapes, operations) => {
-          const scene = {
-            schema: 2,
-            width: 200,
-            height: 120,
-            shapes: Object.fromEntries(shapes.map((one) => [one.id, one])),
-          };
-          const boards = [inJavaScript(scene), inTheModule(module, scene)].map(onACanvas);
-          for (const operation of [["first"], ...operations]) {
-            if (operation[0] !== "first") {
-              for (const board of boards) {
-                try {
-                  board.perform(operation);
-                } catch {
-                  // Both refuse it: `checkStores` compares that
-                }
-              }
-            }
-            const [js, wasm] = boards.map((board) => board.shows());
-            assert.deepStrictEqual(wasm, js, `after ${JSON.stringify(operation).slice(0, 300)}`);
-            for (const note of js.painted) {
-              const [name] = JSON.parse(note);
-              seen[name] = (seen[name] ?? 0) + 1;
-            }
-            seen.scaled = (seen.scaled ?? 0) + js.isScaled;
-          }
-        },
-      ),
-      { numRuns, seed: Number(process.env.PATH2DRAW_SEED ?? 275) },
-    );
+    await checkAnswers("path2draw/tests/answers/painted", given, runs, ([shapes, operations]) => {
+      const board = onACanvas(
+        painterOf(module, {
+          schema: 2,
+          width: 200,
+          height: 120,
+          shapes: Object.fromEntries(shapes.map((one) => [one.id, one])),
+        }),
+      );
+      const shown = [board.shows()];
+      for (const operation of operations) {
+        try {
+          board.perform(operation);
+        } catch {
+          // `checkStores` compares what is refused
+        }
+        shown.push(board.shows());
+      }
+      return shown;
+    });
   } finally {
     Object.assign(globalThis, before);
   }
-  if (process.env.PATH2DRAW_SEEN) console.log(seen);
 }

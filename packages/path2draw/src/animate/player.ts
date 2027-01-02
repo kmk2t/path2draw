@@ -1,9 +1,8 @@
-import type { Scene } from "../core/types.ts";
 import {
   canvasOf,
   type DrawFrame,
-  drawOrdered,
   isDestroyed,
+  type MotionsOfDrawing,
   onWrite,
   playerInternals,
   toolEnvOf,
@@ -11,15 +10,17 @@ import {
 import type { Drawing, DrawingPlayer } from "../publicInterface.ts";
 import { animatedSVGOf } from "./animated-svg.ts";
 import { checkDrawing } from "./check-drawing.ts";
-import { frameOf, liveFrameOf, motionsIn, movesWith, seenIn } from "./frame.ts";
 import { paintNodes } from "./paint-nodes.ts";
 
-const NOTHING: Pick<Scene, "shapes"> = { shapes: {} };
-
-const sceneOf = (drawing: Drawing) => toolEnvOf(drawing)?.store.getScene() ?? NOTHING;
+const AT_REST: ReturnType<MotionsOfDrawing["times"]> = {
+  seconds: 0,
+  endless: false,
+  round: 0,
+  isMoving: false,
+};
 
 const timesOf = (drawing: Drawing, only?: string, held?: readonly string[]) =>
-  (toolEnvOf(drawing)?.motions ?? motionsIn(() => sceneOf(drawing))).times(only, held);
+  toolEnvOf(drawing)?.motions.times(only, held) ?? AT_REST;
 
 /** The motions of a drawing that is edited: those that play once play again and again, together. */
 function liveMotionsOf(drawing: Drawing, redrawn: () => boolean) {
@@ -28,36 +29,29 @@ function liveMotionsOf(drawing: Drawing, redrawn: () => boolean) {
   const env = toolEnvOf(drawing);
   const startedAt = performance.now();
   const secondsNow = () => (performance.now() - startedAt) / 1000;
-  let shown = { scene: () => sceneOf(drawing), seconds: 0 };
+  let shown = 0;
   let held = env?.selection?.() ?? NONE;
   let before = { held, seconds: 0, until: 0 };
   const heldNow = (): readonly string[] => {
     const selected = env?.selection?.() ?? NONE;
     if (selected !== held) {
       const until = performance.now() + A_SECOND_PRESS_COMES_WITHIN_MS;
-      before = { held, seconds: shown.seconds, until };
+      before = { held, seconds: shown, until };
       held = selected;
     }
     return held;
   };
   /** What moves now, and while the second of two presses can come also what did before the first */
   const moments = () => {
-    const moment = { held: heldNow(), seconds: shown.seconds };
+    const moment = { held: heldNow(), seconds: shown };
     return performance.now() < before.until ? [moment, before] : [moment];
   };
   const release = env?.showLive?.({
-    begin(scene) {
-      shown = { scene, seconds: secondsNow() };
-    },
-    draw(ctx, shapes, options) {
-      const nodes = liveFrameOf(shown.scene(), shapes, { ...shown, held: heldNow() });
-      if (nodes) paintNodes(ctx, nodes, options);
-      else drawOrdered(ctx, shapes, options);
+    begin() {
+      shown = secondsNow();
     },
     paint: paintNodes,
     moments,
-    moves: (shape) => movesWith(shown.scene(), { ...shown, held: heldNow() }, shape),
-    seen: (shape) => seenIn(sceneOf(drawing), shape, moments()),
   });
 
   let frame = 0;
@@ -105,12 +99,10 @@ function playerOf(drawing: Drawing): DrawingPlayer {
   };
   const secondsPlayed = () => (performance.now() - startedAt) / 1000;
 
-  const draw: DrawFrame = (ctx, scene, options) => {
+  const draw: DrawFrame = (ctx, options) => {
     const playing = { seconds: secondsPlayed(), loop, only };
     const beside = only === undefined ? undefined : live?.momentNow();
-    const nodes =
-      toolEnvOf(drawing)?.motions?.frame(playing, beside) ?? frameOf(scene(), playing, beside);
-    paintNodes(ctx, nodes, options);
+    paintNodes(ctx, toolEnvOf(drawing)?.motions.frame(playing, beside) ?? [], options);
   };
 
   const halt = (): boolean => {

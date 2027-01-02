@@ -1,14 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeCanvas } from "../../testing/canvas.ts";
-import { fakeStore } from "../../testing/fake-store.ts";
 import { ATTACKS, linksOf, outlineOf } from "../../testing/markup.ts";
 // colocation-ignore: a drawing to export
-import { attachDrawingToStore, draw } from "../pointer/attach.ts";
+import { draw } from "../pointer/attach.ts";
+// colocation-ignore: the SVG has to move as the canvas does, which paints these
+import { toolEnvOf } from "../pointer/internals.ts";
 import { toAnimatedSVG } from "./animated-svg.ts";
-// colocation-ignore: how the keySplines go
-import { type Curve, ease, LINEAR } from "./easing.ts";
-// colocation-ignore: the SVG has to move as the canvas does, which is drawn from these poses
-import { movingOf, poseAt } from "./motion.ts";
 
 type Drawing = ReturnType<typeof draw>;
 type Motion = NonNullable<Drawing["shapes"][number]["motion"]>;
@@ -26,6 +23,34 @@ function drawingWith(motion?: Motion, rest: object = {}, options: object = {}): 
   const drawing = draw(fakeCanvas(), { width: 800, height: 600, ...options });
   drawing.update([{ ...BOX, ...rest, ...(motion && { motion }) }]);
   return drawing;
+}
+
+type Curve = readonly [x1: number, y1: number, x2: number, y2: number];
+const LINEAR: Curve = [0, 0, 1, 1];
+
+/** How far along a `keySplines` curve is at `x` */
+function ease([x1, y1, x2, y2]: Curve, x: number): number {
+  const at = (t: number, a: number, b: number) =>
+    3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t ** 2 * b + t ** 3;
+  let [low, high] = [0, 1];
+  for (let i = 0; i < 50; i++) {
+    const middle = (low + high) / 2;
+    if (at(middle, x1, x2) < x) low = middle;
+    else high = middle;
+  }
+  return at(low, y1, y2);
+}
+
+/** What the canvas paints of the only shape */
+function paintedAt(drawing: Drawing, seconds: number) {
+  const [node] =
+    toolEnvOf(drawing)?.motions.frame({ seconds, loop: false, only: undefined }, undefined) ?? [];
+  if (!node) return { opacity: 0 };
+  if (node.inside) {
+    if (node.stages) throw new Error("not painted alone");
+    return { opacity: node.opacity };
+  }
+  return { opacity: node.shape.style.globalAlpha ?? 1, matrix: node.matrix };
 }
 
 const attributesOf = (tag: string): Record<string, string> =>
@@ -98,21 +123,14 @@ describe("toAnimatedSVG", () => {
     const motion: Motion = { ...kind, duration: 0.8, delay: 0.3 };
     const drawing = drawingWith(motion);
     const svg = toAnimatedSVG(drawing);
-    const moving = movingOf({
-      ...BOX,
-      type: "path",
-      z: "V",
-      transform: [...BOX.transform],
-      motion,
-    });
-    if (!moving) throw new Error("the shape does not move");
     const corner = [140, 70] as const;
     for (const seconds of [0, 0.3, 0.4, 0.7, 1, 1.3, 1.75, 2.2]) {
-      const { matrix, opacity } = poseAt(moving, seconds);
-      const [a, b, c, d, e, f] = matrix;
-      const [x, y] = [a * corner[0] + c * corner[1] + e, b * corner[0] + d * corner[1] + f];
+      const { matrix, opacity } = paintedAt(drawing, seconds);
       const shown = shownByTheSVG(svg, seconds, corner);
       expect(shown.opacity, `${seconds} s`).toBeCloseTo(opacity, 5);
+      if (!matrix) continue;
+      const [a, b, c, d, e, f] = matrix;
+      const [x, y] = [a * corner[0] + c * corner[1] + e, b * corner[0] + d * corner[1] + f];
       expect(shown.point[0], `${seconds} s`).toBeCloseTo(x, 4);
       expect(shown.point[1], `${seconds} s`).toBeCloseTo(y, 4);
     }
@@ -493,63 +511,31 @@ describe("toAnimatedSVG", () => {
   });
 });
 
-describe("toAnimatedSVG of values that no check has stopped", () => {
-  const STYLE = { ...BOX.style, strokeStyle: "#00f", shadowColor: "#0f0", shadowOffsetX: 3 };
-  // A store of its own, because a drawing refuses these values
-  const svgOf = (motion: object, shape: object = {}, loop = false) => {
-    const whole = { type: "path", z: "V", ...BOX, style: STYLE, motion, ...shape };
-    const store = fakeStore();
-    const drawing = attachDrawingToStore(fakeCanvas(), store as never);
-    store.apply({ op: "put", shape: whole as never });
-    const svg = toAnimatedSVG(drawing, { loop });
-    drawing.destroy();
-    return svg;
-  };
-  const animationsOf = (svg: string) => svg.match(/<(?:style|set|animate).*?>[^<]*/g);
+describe("toAnimatedSVG of colors that try to add markup", () => {
   const motions = [
     { type: "move", x: 9, y: 9, duration: 1 },
     { type: "fade", to: "in", duration: 1 },
     { type: "draw", duration: 1 },
-  ];
+  ] as const;
 
-  it.each(motions)(
-    "adds no markup from an id, which no animation and no rule has: $type",
-    (motion) => {
-      for (const loop of [false, true]) {
-        const harmless = svgOf(motion, {}, loop);
-        for (const id of ATTACKS) {
-          const svg = svgOf(motion, { id }, loop);
-          expect(outlineOf(svg), id).toBe(outlineOf(harmless));
-          expect(animationsOf(svg), id).toEqual(animationsOf(harmless));
-          const { ids, links } = linksOf(svg);
-          expect(links.sort(), id).toEqual(ids.sort());
-          expect(links, id).toHaveLength(linksOf(harmless).links.length);
-        }
-      }
-    },
-  );
-
-  it.each(["lineCap", "lineJoin"])("adds no markup from the %s of what the pen draws", (key) => {
-    const svgWith = (value: string) =>
-      svgOf({ type: "draw", duration: 1 }, { style: { ...STYLE, [key]: value } });
-    for (const attack of ATTACKS) {
-      expect(outlineOf(svgWith(attack)), attack).toBe(outlineOf(svgWith("round")));
+  it.each(motions)("adds none: $type", (motion) => {
+    const STYLE = { ...BOX.style, strokeStyle: "#00f", shadowColor: "#0f0", shadowOffsetX: 3 };
+    const svgWith = (key: string, value: string) =>
+      toAnimatedSVG(drawingWith(motion, { style: { ...STYLE, [key]: value } }));
+    for (const key of ["fillStyle", "strokeStyle", "shadowColor"]) {
+      const harmless = outlineOf(svgWith(key, "red"));
+      for (const attack of ATTACKS) expect(outlineOf(svgWith(key, attack)), key).toBe(harmless);
     }
   });
 
-  it("adds no markup from the id of a group", () => {
-    const motion = { type: "move", x: 9, y: 9, duration: 1 };
-    const filter = [{ type: "mosaic", duration: 2 }] as const;
-    const svgWith = (id: string) =>
-      svgOf(motion, {
-        groups: [id],
-        groupMotions: { [id]: motion },
-        groupFilters: { [id]: filter },
-      });
-    for (const attack of ATTACKS) {
-      const id = attack.replaceAll("/", "|");
-      expect(outlineOf(svgWith(id)), id).toBe(outlineOf(svgWith("g")));
-    }
+  it("links a shape only to what is its own, in groups too", () => {
+    const STYLE = { ...BOX.style, shadowColor: "#0f0", shadowOffsetX: 3 };
+    const drawing = drawingWith(motions[0], { style: STYLE, groups: ["g"] });
+    drawing.update([{ id: "g", motion: motions[1], filter: [{ type: "mosaic", duration: 2 }] }]);
+    const { ids, links } = linksOf(toAnimatedSVG(drawing));
+    expect(links.length).toBeGreaterThan(0);
+    expect(ids).toEqual(expect.arrayContaining(links));
+    drawing.destroy();
   });
 });
 

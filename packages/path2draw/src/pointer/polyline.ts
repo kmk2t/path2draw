@@ -1,7 +1,6 @@
-import { newShapeId, type PathShape, topZ } from "../core/index.ts";
-import { parsePathData } from "../core/parse.ts";
+import { newShapeId } from "../core/id.ts";
+import type { PathShape } from "../core/types.ts";
 import type { LineToolOptions } from "./line.ts";
-import { linesData } from "./points.ts";
 import {
   checkOptionalColor,
   checkOptionalLineCap,
@@ -28,13 +27,9 @@ export function polylineTool(options: LineToolOptions = {}): Tool {
     const { store, setDraft } = env;
     const { strokeStyle, lineWidth } = lineStyleOf(options, env);
     const scene = store.getScene();
-    let points: number[] = [];
+    const top = env.topZ();
     const shape = id === null ? undefined : scene.shapes[id];
-    if (shape?.type === "path" && !shape.transform) {
-      const commands = parsePathData(shape.d).commands;
-      if (commands.every((c) => c[0] === "M" || c[0] === "L"))
-        points = commands.flatMap((c) => c.slice(1) as number[]);
-    }
+    const points = shape?.type === "path" && !shape.transform ? env.paths.pointsOf(shape.d) : [];
     if (points.length === 0) id = null;
     const n = points.length;
     const fillStyle = n === 0 ? (env.fill?.() ?? null) : (shape?.style.fillStyle ?? null);
@@ -46,7 +41,7 @@ export function polylineTool(options: LineToolOptions = {}): Tool {
       first.event.timeStamp - releasedAt <= DOUBLE &&
       Math.hypot(first.x - lastX, first.y - lastY) <= reach;
 
-    const dOf = (pts: readonly number[], close = false): string => linesData(env, pts, close);
+    const dOf = (pts: readonly number[], close = false): string => env.paths.lines(pts, close);
     const added = (x: number, y: number): number[] => {
       if (n === 0) return [first.x, first.y, x, y];
       const dot = n === 4 && points[0] === points[2] && points[1] === points[3];
@@ -55,7 +50,7 @@ export function polylineTool(options: LineToolOptions = {}): Tool {
     const shapeOf = (shapeId: string, pts: number[]): PathShape => ({
       type: "path",
       id: shapeId,
-      z: topZ(scene),
+      z: top,
       d: dOf(pts),
       style: {
         strokeStyle,

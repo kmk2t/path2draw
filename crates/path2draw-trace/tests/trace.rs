@@ -1,4 +1,4 @@
-//! How an app uses the crate. That the shapes are right is checked with the JavaScript, in
+//! How an app uses the crate. That the shapes are right is checked in
 //! `check-wasm-trace.mjs` and in the tests of `packages/path2draw/src/trace/`.
 
 use path2draw_trace::trace::{Method, Options, cut_out, trace};

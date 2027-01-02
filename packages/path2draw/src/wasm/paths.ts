@@ -19,11 +19,12 @@ const CLOSED = 2;
 /** The path data that the module works out */
 export function pathsIn(module: DrawingModule): PathMaker {
   const wasm = module.exports;
-  const pathOf = (kind: number, points: readonly number[], by = 0): string => {
+  const pathOf = (kind: number, points: readonly number[], by = 0, pixel = 1): string => {
     wasm.path_of(
       module.send((to) => to.numbers(points)),
       kind,
       by,
+      pixel,
     );
     return module.answer().text();
   };
@@ -76,7 +77,11 @@ export function pathsIn(module: DrawingModule): PathMaker {
       return { at: at - 1, t: from.number(), away: from.number() };
     },
     lines: (points, isClosed) => pathOf(isClosed ? CLOSED_LINES : LINES, points),
-    fitted: (points, tolerance) => pathOf(PEN, points, tolerance),
+    pointsOf(d) {
+      wasm.points_of_line(module.send((to) => to.text(d)));
+      return module.answer().numbers();
+    },
+    fitted: (points, lineWidth, pixel) => pathOf(PEN, points, lineWidth, pixel),
     ellipse: (...corners) => pathOf(ELLIPSE, corners),
     roundRect: (x0, y0, x1, y1, radius) => pathOf(ROUND_RECT, [x0, y0, x1, y1], radius),
   };

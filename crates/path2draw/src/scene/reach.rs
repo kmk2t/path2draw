@@ -91,7 +91,7 @@ impl Reach {
 }
 
 /// The box of what is drawn of a shape, without its shadow and its blur
-pub(crate) fn without_effects(value: &Object, reach: &Reach) -> Option<Box4> {
+pub fn without_effects(value: &Object, reach: &Reach) -> Option<Box4> {
     let style = Style::of(value);
     let has_image = !value.get(&key::IMAGE).is_undefined();
     let line = if style.has(&key::STROKE_STYLE) && !has_image {
@@ -103,11 +103,20 @@ pub(crate) fn without_effects(value: &Object, reach: &Reach) -> Option<Box4> {
 }
 
 /// The box of the path itself after its transform
-pub(crate) fn path_box_of(value: &Object, reach: &Reach) -> Option<Box4> {
+pub fn path_box_of(value: &Object, reach: &Reach) -> Option<Box4> {
     if value.get(&key::TRANSFORM).is_undefined() {
         return reach.path;
     }
-    path::bounds(&path::transform(&outline(value), matrix_of(value)))
+    path::bounds(&drawn_outline(value))
+}
+
+/// The commands of a shape as it is drawn
+pub fn drawn_outline(shape: &Object) -> Vec<f64> {
+    let outline = outline(shape);
+    if shape.get(&key::TRANSFORM).is_undefined() {
+        return outline;
+    }
+    path::transform(&outline, matrix_of(shape))
 }
 
 /// The commands of a shape before its transform

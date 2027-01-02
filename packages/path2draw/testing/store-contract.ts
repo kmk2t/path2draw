@@ -35,7 +35,7 @@ const ids = (store: Store): string[] => Object.keys(store.getScene().shapes).sor
 
 /**
  * The rules every `SceneStore` follows. Run with an empty store from each implementation
- * (`createSceneStore`, `bindScene`). `undo` undoes the last step of that store.
+ * (`createWasmStore`). `undo` undoes the last step of that store.
  */
 export function storeContract(name: string, create: () => { store: Store; undo(): void }): void {
   describe(`${name}: SceneStore contract`, () => {

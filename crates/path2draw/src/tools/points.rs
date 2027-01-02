@@ -5,7 +5,7 @@ use crate::geometry::fit::{Cubic, Point, join, point};
 use crate::geometry::num::{PI, cos, hypot, sin};
 use crate::geometry::path::{self, A, C, Commands, L, M, Path, Z};
 use crate::scene::reach::matrix_of;
-use crate::scene::value::{Object, key};
+use crate::scene::value::{Object, Text, key};
 use crate::tools::outline::halves_at;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -202,12 +202,31 @@ fn moved_side(low: f64, high: f64, side: i8, by: f64) -> [f64; 2] {
     [stays.min(to), stays.max(to)]
 }
 
-/// From point to point, `[x, y, x, y, …]`
-pub fn lines_data(numbers: &[f64], is_closed: bool) -> String {
+fn lines(numbers: &[f64]) -> Path {
     let mut path = Path::default();
     for (i, end) in numbers.as_chunks::<2>().0.iter().enumerate() {
         path.push(if i == 0 { M } else { L }, end);
     }
+    path
+}
+
+/// The points of path data that only goes from point to point, or none
+pub fn points_of(d: &Text) -> Vec<f64> {
+    let list = path::parse(d.bytes()).0.list;
+    if Commands(&list).any(|(code, _)| code != M && code != L) {
+        return Vec::new();
+    }
+    Commands(&list).flat_map(|(_, end)| end).copied().collect()
+}
+
+/// As `lines_data`, as short as the path data of the pen
+pub fn short_lines_data(numbers: &[f64]) -> String {
+    path::serialize_relative(&lines(numbers).list)
+}
+
+/// From point to point, `[x, y, x, y, …]`
+pub fn lines_data(numbers: &[f64], is_closed: bool) -> String {
+    let mut path = lines(numbers);
     if is_closed {
         path.push(Z, &[]);
     }

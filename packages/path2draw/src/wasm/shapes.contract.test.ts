@@ -1,0 +1,193 @@
+import { describe, expect, it } from "vitest";
+import { KEYS } from "../../testing/fields.ts";
+import { renderToSVG } from "../../testing/scenes.ts";
+import type {
+  PathStyle,
+  ShapeData,
+  ShapeFilter,
+  ShapeImage,
+  ShapeMotion,
+  ShapeText,
+} from "../publicInterface.ts";
+import { issuesOfPatch } from "./shapes.ts";
+
+const TELL =
+  "What a drawing can contain has changed: write it under `### Drawings can contain more` in CHANGELOG.md, update docs/receiving-drawings.md, then update this list";
+
+type Scene = Parameters<typeof renderToSVG>[0];
+
+const STYLE = {
+  fillStyle: "#f00",
+  fillRule: "evenodd",
+  strokeStyle: "#00f",
+  lineWidth: 3,
+  lineCap: "round",
+  lineJoin: "bevel",
+  miterLimit: 2,
+  lineDash: [4, 2],
+  lineDashOffset: 1,
+  globalAlpha: 0.5,
+  shadowColor: "#000",
+  shadowBlur: 4,
+  shadowOffsetX: 1,
+  shadowOffsetY: 2,
+  blur: 3,
+} as const satisfies PathStyle;
+const TEXT = {
+  value: "a\nb",
+  size: 20,
+  family: "serif",
+} as const satisfies ShapeText;
+const IMAGE = {
+  src: "data:image/png;base64,AAAA",
+  width: 9,
+  height: 9,
+  grayscale: 1,
+  sepia: 0.5,
+  brightness: 1.5,
+  contrast: 0.5,
+} as const satisfies ShapeImage;
+const TIMES = { duration: 1, delay: 2, repeat: "loop", easing: "ease-in" } as const;
+const MOTIONS = {
+  move: { type: "move", x: 1, y: 2, ...TIMES },
+  rotate: { type: "rotate", turns: 1, ...TIMES },
+  scale: { type: "scale", scale: 2, ...TIMES },
+  fade: { type: "fade", to: "in-out", stay: 2, ...TIMES },
+  blink: { type: "blink", ...TIMES },
+  draw: { type: "draw", to: "out", stay: 2, order: "together", ...TIMES },
+  morph: { type: "morph", d: "M0 0L9 9", to: "in-out", stay: 1, ...TIMES },
+} as const satisfies { [Kind in ShapeMotion["type"]]: Extract<ShapeMotion, { type: Kind }> };
+const FILTER = {
+  type: "glitch",
+  amount: 8,
+  to: "in-out",
+  stay: 3,
+  ...TIMES,
+} as const satisfies ShapeFilter;
+const SHAPE = {
+  id: "a",
+  z: "G",
+  d: "M0 0H9V9H0Z",
+  style: STYLE,
+  transform: [1, 0, 0, 1, 5, 6],
+  hidden: true,
+  locked: true,
+  text: TEXT,
+  image: IMAGE,
+  groups: ["g"],
+  motion: MOTIONS.move,
+  groupMotions: { g: MOTIONS.rotate },
+  filter: [FILTER],
+  groupFilters: { g: [FILTER] },
+} as const satisfies ShapeData;
+
+type Listed<Public, Here> =
+  Exclude<keyof Public, keyof Here> extends never
+    ? true
+    : "a new field: write it under ### Drawings can contain more in CHANGELOG.md";
+type MotionsListed = {
+  [Kind in ShapeMotion["type"]]: Listed<
+    Extract<ShapeMotion, { type: Kind }>,
+    (typeof MOTIONS)[Kind]
+  >;
+}[ShapeMotion["type"]];
+const EVERY_FIELD_IS_LISTED: [
+  Listed<ShapeData, typeof SHAPE>,
+  Listed<PathStyle, typeof STYLE>,
+  Listed<ShapeText, typeof TEXT>,
+  Listed<ShapeImage, typeof IMAGE>,
+  MotionsListed,
+  Listed<ShapeFilter, typeof FILTER>,
+] = [true, true, true, true, true, true];
+
+const { text: _text, image: _image, ...PLAIN } = SHAPE;
+
+const sorted = (names: Iterable<string>) => [...names].sort();
+
+describe("what a drawing can contain", () => {
+  it("has these fields in a shape, the ones the validator takes", () => {
+    expect(EVERY_FIELD_IS_LISTED, TELL).not.toContain(false);
+    expect(KEYS.shape, TELL).toEqual(sorted(["type", ...Object.keys(SHAPE)]));
+    expect(KEYS.style, TELL).toEqual(sorted(Object.keys(STYLE)));
+    expect(KEYS.text, TELL).toEqual(sorted(Object.keys(TEXT)));
+    expect(KEYS.image, TELL).toEqual(sorted(Object.keys(IMAGE)));
+    expect(KEYS.filter, TELL).toEqual(sorted(Object.keys(FILTER)));
+    expect(KEYS.motion, TELL).toEqual(
+      Object.fromEntries(
+        Object.entries(MOTIONS).map(([type, motion]) => [type, sorted(Object.keys(motion))]),
+      ),
+    );
+  });
+
+  it("takes each of them", () => {
+    const taken = (shape: object) =>
+      !issuesOfPatch({ op: "put", shape: { type: "path", ...PLAIN, ...shape } }).length;
+    for (const shape of [{}, { text: TEXT }, { image: IMAGE }]) expect(taken(shape)).toBe(true);
+    for (const motion of Object.values(MOTIONS)) {
+      expect(taken({ motion })).toBe(true);
+      expect(taken({ groupMotions: { g: motion } })).toBe(motion.type !== "morph");
+    }
+    const filter = [{ ...FILTER, type: "mosaic" }];
+    expect(taken({ filter, groupFilters: { g: filter } })).toBe(true);
+  });
+
+  it("is written by toSVG with these elements and attributes", () => {
+    const { hidden: _hidden, ...visible } = PLAIN;
+    const shown = { ...visible, type: "path" } as const;
+    const shapes = [
+      { ...shown, id: "path", z: "1" },
+      { ...shown, id: "open", z: "2", style: { strokeStyle: "#000" } },
+      { ...shown, id: "text", z: "3", text: TEXT },
+      { ...shown, id: "image", z: "4", image: IMAGE },
+    ];
+    const offOriginScene: Scene = {
+      schema: 2,
+      width: Number.POSITIVE_INFINITY,
+      height: Number.POSITIVE_INFINITY,
+      background: "#fff",
+      shapes: Object.fromEntries(shapes.map((shape) => [shape.id, shape])) as Scene["shapes"],
+    };
+
+    const written: Record<string, Set<string>> = {};
+    for (const [, element = "", attributes = ""] of renderToSVG(offOriginScene).matchAll(
+      /<([\w:-]+)((?:\s+[\w:-]+="[^"]*")*)/g,
+    )) {
+      const names = written[element] ?? new Set<string>();
+      written[element] = names;
+      for (const [, name = ""] of attributes.matchAll(/([\w:-]+)="[^"]*"/g)) names.add(name);
+    }
+
+    expect(
+      Object.fromEntries(Object.entries(written).map(([name, set]) => [name, sorted(set)])),
+      TELL,
+    ).toEqual({
+      svg: ["height", "viewBox", "width", "xmlns"],
+      rect: ["fill", "height", "width", "x", "y"],
+      g: ["filter"],
+      filter: ["color-interpolation-filters", "filterUnits", "height", "id", "width", "x", "y"],
+      feColorMatrix: ["values"],
+      feComposite: ["in", "in2", "operator", "result"],
+      feFlood: ["flood-color"],
+      feGaussianBlur: ["stdDeviation"],
+      feOffset: ["dx", "dy", "result"],
+      path: [
+        "d",
+        "fill",
+        "fill-opacity",
+        "fill-rule",
+        "stroke",
+        "stroke-dasharray",
+        "stroke-dashoffset",
+        "stroke-linecap",
+        "stroke-linejoin",
+        "stroke-miterlimit",
+        "stroke-opacity",
+        "stroke-width",
+        "transform",
+      ],
+      text: ["fill", "fill-opacity", "font-family", "font-size", "transform", "xml:space"],
+      tspan: ["x", "y"],
+      image: ["height", "href", "opacity", "preserveAspectRatio", "transform", "width", "x", "y"],
+    });
+  });
+});

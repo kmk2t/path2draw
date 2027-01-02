@@ -1,8 +1,33 @@
-import type { Cutout } from "../trace/cutout.ts";
-import type { Pixels } from "../trace/ink.ts";
-import type { TracedShape } from "../trace/limits.ts";
+import type { PathStyle, TraceImageOptions } from "../publicInterface.ts";
 import { letPageWork, WORK_MS } from "../trace/pauses.ts";
-import type { TracerOptions } from "../trace/tracer.ts";
+
+export interface Pixels {
+  readonly width: number;
+  readonly height: number;
+  /** Red, green, blue and alpha of each, row by row */
+  readonly data: Uint8ClampedArray;
+}
+
+/** A part of the picture that one can see through, and where its top left corner was */
+export interface Cutout extends Pixels {
+  readonly left: number;
+  readonly top: number;
+}
+
+/** Shapes with the same `group` belong together */
+export interface TracedShape {
+  readonly d: string;
+  readonly style: PathStyle;
+  readonly group?: number;
+}
+
+export interface TracerOptions {
+  readonly method: Exclude<NonNullable<TraceImageOptions["method"]>, "cutout">;
+  readonly colors: number;
+  readonly detail: number;
+  /** How much larger the shapes are than the pixels */
+  readonly scale: number;
+}
 
 /** What `crates/path2draw-trace-wasm` exports */
 interface Exports {

@@ -1,4 +1,4 @@
-import type { Pixels } from "./ink.ts";
+import type { Pixels } from "../wasm/trace-module.ts";
 
 const MOST_PIXELS_ALONG = 2048;
 export const MOST_PIXELS_ALONG_DRAWINGS = 1280;

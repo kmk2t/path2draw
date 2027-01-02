@@ -1,6 +1,4 @@
 export {
-  type AttachDrawingToStoreOptions,
-  attachDrawingToStore,
   type Drawing,
   type DrawingData,
   type DrawOptions,
@@ -13,10 +11,9 @@ export {
 } from "./attach.ts";
 export { type EditToolOptions, editTool } from "./edit.ts";
 export { type EraserToolOptions, eraserTool } from "./eraser.ts";
-export { createHitTester, type HitTester, type HitTesterOptions } from "./hit.ts";
+export type { HitTester } from "./hit.ts";
 export { type LineToolOptions, lineTool } from "./line.ts";
 export { type MoveToolOptions, moveTool } from "./move.ts";
-export { partEraserTool } from "./part-eraser.ts";
 export { type PenToolOptions, penTool } from "./pen.ts";
 export { polylineTool } from "./polyline.ts";
 export { rectTool } from "./rect.ts";

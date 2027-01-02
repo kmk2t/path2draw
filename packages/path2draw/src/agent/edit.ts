@@ -1,5 +1,4 @@
 import { newShapeId } from "../core/id.ts";
-import { parsePathData } from "../core/parse.ts";
 import { isValidationError } from "../core/result.ts";
 import { isTextFamily, TEXT_FAMILIES } from "../core/text.ts";
 import { textBox } from "../pointer/text-box.ts";
@@ -10,6 +9,7 @@ import type {
   ShapeUpdate,
   ValidationIssue,
 } from "../publicInterface.ts";
+import { readPath as readPathData } from "../wasm/shapes.ts";
 import { type DrawingTool, type Input, isPlain, issuesError, orError } from "./kit.ts";
 import { drawingState, STATE_SCHEMA } from "./state.ts";
 
@@ -279,10 +279,10 @@ function readPath(value: unknown, at: string, issues: Issues): Path | undefined 
     issues.add(at, "pass SVG path data as a string");
     return undefined;
   }
-  const { commands, error } = parsePathData(value);
+  const { error } = readPathData(value);
   if (error) {
     issues.add(at, `not valid path data: ${error.message}`, error.index);
-  } else if (commands.length === 0) {
+  } else if (!value.trim()) {
     issues.add(at, "the path data draws nothing");
   } else {
     return value;

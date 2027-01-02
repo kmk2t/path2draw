@@ -18,15 +18,9 @@ export interface Drag {
   cancel?(): void;
 }
 
-export interface Hit {
-  test(shape: Shape, x: number, y: number, tolerance?: number): boolean;
-  pick(scene: Scene, x: number, y: number, tolerance?: number): Shape | undefined;
-}
-
 export interface Env {
   store: FakeStore;
-  hit: Hit;
-  setDraft(patches: readonly Patch[]): void;
+  setDraft(patches: readonly Patch[] | "shown", along?: readonly string[]): void;
   select?(id: string | null): void;
   selected?(): string | null;
   selection?(): readonly string[];
@@ -35,7 +29,6 @@ export interface Env {
   color?(): string;
   fill?(): string | null;
   lineWidth?(): number;
-  handleOf?(id: string): unknown;
   touchable?(shape: Shape): boolean;
 }
 
@@ -66,21 +59,6 @@ export function sample(
   return { x, y, pressure, pointerType, event: event as PointerEvent };
 }
 
-/** A hit tester for a tool that must not hit-test: it throws when it is asked. */
-export const noHit: Hit = {
-  test() {
-    throw new Error("the tool hit-tested");
-  },
-  pick() {
-    throw new Error("the tool hit-tested");
-  },
-};
-
-/** Calls the function of `tool` for a press at `first`. */
-export function pressTool(tool: unknown, first: Sample, env: Env): Drag | null {
-  return (tool as (first: Sample, env: Env) => Drag | null)(first, env);
-}
-
 /** The parts of `tool` (`finish`). */
 export function toolParts(tool: unknown): Parts {
   return tool as Parts;
@@ -91,18 +69,63 @@ export const RESIZES_WITH_TWO_FINGERS = "~resizesWithTwoFingers";
 export const resizesWithTwoFingers = (tool: unknown): boolean =>
   !!(tool as Record<string, unknown> | null)?.[RESIZES_WITH_TWO_FINGERS];
 
+/** What differs between two scenes, as patches */
+function patchesBetween(before: Scene, after: Scene): Patch[] {
+  const gone = Object.keys(before.shapes).filter((id) => !after.shapes[id]);
+  const made = Object.values(after.shapes).filter((shape) => shape !== before.shapes[shape.id]);
+  return [
+    ...gone.map((id) => ({ op: "delete" as const, id })),
+    ...made.map((shape) => ({ op: "put" as const, shape })),
+  ];
+}
+
 /**
- * Presses `tool` on `store` and keeps every draft it shows, as `draw` would. `env` adds to or
- * replaces the env (`hit` is `noHit` unless given).
+ * Presses `tool` on `store` and keeps every draft it shows, as `draw` would. A draft that the module
+ * made itself is kept as the shapes that it changes. `env` adds to or replaces the env.
  */
 export function toolOn(tool: unknown, store: FakeStore, env: Partial<Env> = {}) {
   const drafts: (readonly Patch[])[] = [];
-  const press = (first: Sample): Drag | null =>
-    pressTool(tool, first, {
-      store,
-      hit: noHit,
-      setDraft: (patches) => drafts.push(patches),
-      ...env,
-    });
-  return { drafts, press };
+  const { inModule } = store;
+  const selection = (): readonly string[] => env.selection?.() ?? [env.selected?.() ?? []].flat();
+  const all = {
+    store,
+    hit: {
+      test: (shape: never, x: number, y: number, tolerance = 0) =>
+        inModule.isHit(shape, x, y, tolerance),
+      pick: (x: number, y: number, tolerance = 0) => inModule.pick(x, y, tolerance, selection()),
+    },
+    setDraft(patches, along = []) {
+      if (patches !== "shown") inModule.setDraft(patches as never, along);
+      drafts.push(
+        patches === "shown" ? patchesBetween(store.getScene(), inModule.shown() as Scene) : patches,
+      );
+    },
+    topZ: inModule.topZ,
+    erase: (radius: number, isPart: boolean) => inModule.erase(radius, isPart, selection()),
+    arranger: () => inModule.arranger(selection()),
+    frames: (unitsPerCssPx: number) => inModule.frames(selection(), unitsPerCssPx),
+    paths: inModule.paths,
+    motions: inModule.motions,
+    animatedSVG: inModule.svg,
+    ...env,
+  } satisfies Env & Record<string, unknown>;
+  const press = (first: Sample): Drag | null => {
+    inModule.press(true);
+    const drag = (tool as (first: Sample, env: Env) => Drag | null)(first, all);
+    if (!drag) inModule.press(false);
+    return (
+      drag && {
+        move: (samples) => drag.move?.(samples),
+        end(at) {
+          drag.end?.(at);
+          inModule.press(false);
+        },
+        cancel() {
+          drag.cancel?.();
+          inModule.press(false);
+        },
+      }
+    );
+  };
+  return { drafts, press, env: all };
 }

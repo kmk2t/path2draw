@@ -1,22 +1,19 @@
+import { sceneAsData } from "../core/data.ts";
 import { checkedHistoryLimit } from "../core/history-limit.ts";
 import { newShapeId } from "../core/id.ts";
-import type { MemorySceneStore, SceneStoreOptions } from "../core/memory-store.ts";
-import { type Issue, ValidationError } from "../core/result.ts";
+import { ValidationError } from "../core/result.ts";
 import type { Patch, Scene, SceneData, Shape, ShapeId } from "../core/types.ts";
-import { sceneAsData } from "../core/validate.ts";
 import type { Arranger, Arranging, Frames } from "../pointer/arrange.ts";
 import type { Erasing } from "../pointer/eraser.ts";
 import type { SelectionBox } from "../pointer/frame.ts";
-import type { OutlineTest } from "../pointer/hit.ts";
 import type { Item, Refused, Rewritten } from "../pointer/item.ts";
 import type { PathMaker } from "../pointer/points.ts";
 import type { LiveMoment, MotionsOfDrawing } from "../pointer/tool.ts";
-import type { RenderToSVGOptions } from "../svg/render-svg.ts";
-import type { Reader, Writer } from "./codec.ts";
+import { type Reader, readIssues, type Writer } from "./codec.ts";
 import type { DrawingModule, Known } from "./module.ts";
 import { WasmPainter, writeMoment } from "./painter.ts";
 import { pathsIn } from "./paths.ts";
-import { svgOf } from "./svg.ts";
+import { type RenderToSVGOptions, svgOf } from "./svg.ts";
 
 const REFUSED = 2;
 const CAN_UNDO = 1;
@@ -56,7 +53,8 @@ export interface DrawingInModule {
   /** The drawing with these patches */
   shown(): Scene;
   freeze(ids: Iterable<ShapeId>): void;
-  isHit: OutlineTest;
+  /** Whether a point hits a shape, which need not be one of the drawing */
+  isHit: DrawingModule["isHit"];
   /** Starts to erase. `isPart`: only what the eraser touches of a line */
   erase(radius: number, isPart: boolean, selected: readonly ShapeId[]): Erasing;
   /** The topmost shape at a point that may be changed */
@@ -77,7 +75,6 @@ export interface DrawingInModule {
    * each other without one
    */
   regroup(
-    writes: boolean,
     what: (typeof REGROUPINGS)[number],
     ids: readonly string[],
     a?: number,
@@ -92,7 +89,44 @@ export interface DrawingInModule {
   newsOf(ids: readonly ShapeId[]): News;
 }
 
-export interface WasmStore extends MemorySceneStore {
+export interface SceneStoreOptions {
+  /** The number of undo steps kept. Default 200. */
+  historyLimit?: number;
+}
+
+/** Shapes of the scene by id to write whole (the scene's form of `ShapeChanges`): a shape to put, `null` to remove one. */
+type SceneShapeChanges = Readonly<Record<ShapeId, Shape | null>>;
+
+/** A drawing and its history, which a module has */
+export interface WasmStore {
+  getScene(): Scene;
+  /** Write patches. Throws `ValidationError`, and writes nothing, if any patch is invalid. */
+  apply(patches: Patch | readonly Patch[]): void;
+  /**
+   * Add points to a stroke that is being drawn. Returns `false` if the stroke no longer exists.
+   * Throws `ValidationError` if the points or pressures are invalid.
+   */
+  appendPoints(id: ShapeId, points: readonly number[], pressures?: readonly number[]): boolean;
+  /** Everything written until `commit()` is one undo step. `cancel()` reverts it and leaves no history. */
+  beginStep(): { commit(): void; cancel(): void };
+  /**
+   * Writes patches as an undo step of their own, also while a step of `beginStep` is open: they
+   * are written under that step too, so that its `cancel()` keeps them and its undo leaves them.
+   * Throws `ValidationError`, and writes nothing, if any patch is invalid.
+   */
+  applyAsOwnStep(patches: readonly Patch[]): void;
+  /**
+   * Writes shapes whole (`null` removes one) into the scene, the open step and every scene of the
+   * history, without an undo step of its own: undo, redo and `cancel()` keep what it wrote, and
+   * `canUndo` and `canRedo` stay as they are. Tells the listeners once if the scene changed.
+   */
+  writeOutsideHistory(changes: SceneShapeChanges): void;
+  /** Returns a function that removes the listener. */
+  onChange(listener: () => void): () => void;
+  undo(): void;
+  redo(): void;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
   readonly inModule: DrawingInModule;
 }
 
@@ -106,7 +140,7 @@ function cloned(data: unknown): unknown {
 }
 
 /**
- * The store of `createSceneStore` with the drawing in `module`, which has no other. `data` is a
+ * A store with the drawing in `module`, which has no other. `data` is a
  * drawing as it is saved. `isFile`: it may be from another version of path2draw, and lines that are
  * kept as points become paths.
  */
@@ -119,12 +153,6 @@ export function createWasmStore(
   const historyLimit = checkedHistoryLimit(options.historyLimit);
   const wasm = module.exports;
   const listeners = new Set<() => void>();
-  const readIssues = (from: Reader): Issue[] =>
-    Array.from({ length: from.count() }, () => ({
-      path: from.text(),
-      code: from.text(),
-      message: from.text(),
-    }));
   const outcome = (code: number): boolean => {
     if (code !== REFUSED) return code !== 0;
     throw new ValidationError(readIssues(module.answer()));
@@ -392,11 +420,11 @@ export function createWasmStore(
         (to) => to.values(items),
         (bytes) => wasm.update(bytes, writes),
       ),
-    regroup(writes, what, ids, a = 0, b = Number.NaN) {
+    regroup(what, ids, a = 0, b = Number.NaN) {
       const done = rewritten(
         what === "duplicate" ? 2 * ids.length : 1,
         (to) => to.texts(ids),
-        (bytes) => wasm.regroup(bytes, writes, REGROUPINGS.indexOf(what), a, b),
+        (bytes) => wasm.regroup(bytes, REGROUPINGS.indexOf(what), a, b),
       );
       if ("fault" in done) throw new ValidationError(done.issues ?? []);
       return done;

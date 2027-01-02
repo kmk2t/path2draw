@@ -1,5 +1,5 @@
-import type { ShapeText } from "../core/index.ts";
 import { lineHeightOf, textLines } from "../core/text.ts";
+import type { ShapeText } from "../core/types.ts";
 
 let measuring: CanvasRenderingContext2D | null = null;
 
