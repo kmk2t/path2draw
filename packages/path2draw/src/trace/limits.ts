@@ -8,6 +8,11 @@ export interface Traced {
   readonly style: PathStyle;
 }
 
+/** What a tracer gives. Shapes with the same `group` belong together */
+export interface TracedShape extends Pick<Traced, "d" | "style"> {
+  readonly group?: number;
+}
+
 function joined(shapes: readonly Traced[]): Traced {
   const first = shapes[0] as Traced;
   const widths = shapes.map(({ style }) => style.lineWidth ?? 0).sort((a, b) => a - b);

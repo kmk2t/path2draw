@@ -1,28 +1,14 @@
 import { findAreas } from "./areas.ts";
 import { colorsOfInks, meanColors, traceLayers } from "./colors.ts";
 import { findInk, type Pause, type Pixels } from "./ink.ts";
-import { type Traced, withinLimit } from "./limits.ts";
+import { type Traced, type TracedShape, withinLimit } from "./limits.ts";
 import { findOutlines } from "./outline.ts";
 import { findColors } from "./palette.ts";
-import { pauses } from "./pauses.ts";
 import { findPhotoColors } from "./photo.ts";
 import { type Fineness, pathsOfArea } from "./pieces.ts";
 
 export const MOST_COLORS = 16;
 export const MOST_SHAPES_DRAGGED_AT_30_FPS = 500;
-
-export interface AreaOptions {
-  readonly isPhoto: boolean;
-  readonly colors: number;
-  readonly detail: number;
-  /** How much larger the shapes are than the pixels */
-  readonly scale: number;
-}
-
-export const finenessOf = (detail: number): Fineness => ({
-  smallest: 2 ** (4 * (1 - detail)),
-  tolerance: 1.5 * 0.1 ** detail,
-});
 
 function finenessOfPhoto({ smallest, tolerance }: Fineness, { width, height }: Pixels): Fineness {
   const FULL_SIZE = 1000;
@@ -85,14 +71,16 @@ async function traceInks(
 /** The filled areas of one color, or of more, each color on those below it */
 export async function traceAreas(
   pixels: Pixels,
-  { isPhoto, colors, detail, scale }: AreaOptions,
-  signal: AbortSignal | undefined,
-): Promise<readonly Pick<Traced, "d" | "style">[]> {
-  const pause = pauses(signal);
-  const fineness = finenessOf(detail);
+  isPhoto: boolean,
+  colors: number,
+  fineness: Fineness,
+  scale: number,
+  pause: Pause,
+): Promise<TracedShape[]> {
   const traced =
     colors === 2 && !isPhoto
       ? await traceOneInk(pixels, fineness, scale, pause)
       : await traceInks(pixels, isPhoto, colors, fineness, scale, pause);
-  return withinLimit(traced, MOST_SHAPES_DRAGGED_AT_30_FPS);
+  const kept = withinLimit(traced, MOST_SHAPES_DRAGGED_AT_30_FPS);
+  return kept.map(({ d, style }) => (kept.length > 1 ? { d, style, group: 0 } : { d, style }));
 }

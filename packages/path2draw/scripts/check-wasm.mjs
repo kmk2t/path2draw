@@ -13,7 +13,7 @@ import { checkSVGs } from "./check-wasm-svg.mjs";
 import { checkTraces } from "./check-wasm-trace.mjs";
 
 const MOST_GZIP_BYTES = 160_000;
-const MOST_GZIP_BYTES_OF_TRACE = 50_000;
+const MOST_GZIP_BYTES_OF_TRACE = 85_000;
 const cases = resolve(import.meta.dirname, "../../../crates/path2draw/tests/cases");
 
 function moduleOf(name, bytes, most) {

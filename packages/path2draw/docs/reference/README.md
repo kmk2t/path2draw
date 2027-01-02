@@ -66,7 +66,7 @@ Constants: [`drawingSchema`](path2draw-schema-drawing-v2.md#drawingschema)
 | All seven tools                                             | 124 kB   | 48 kB  |
 | `mountDrawingApp` of `path2draw/ui`, with its CSS           | 352 kB   | 119 kB |
 | `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 360 kB   | 122 kB |
-| **Convert to shapes** of the app, loaded when it is pressed | 57 kB    | +23 kB |
+| **Convert to shapes** of the app, loaded when it is pressed | 58 kB    | +23 kB |
 
 <!-- /generated:size-pages -->
 

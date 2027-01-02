@@ -4,18 +4,25 @@ use crate::curves::LONGEST_PATH;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
+use path2draw::geometry::fit::Point;
 use path2draw::sort::sort;
 
+/// More than these cannot be dragged at 30 pictures a second
+pub const MOST_SHAPES: usize = 500;
+
 /// A shape: closed outlines that are filled, or lines when it has a width
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Traced {
     pub d: String,
     pub color: [u8; 3],
     pub line_width: Option<f64>,
+    /// Shapes with the same number belong together
+    pub group: Option<usize>,
     /// Those of a lower layer are below
     pub(crate) layer: usize,
     /// How many pixels it has
     pub(crate) size: f64,
+    pub(crate) start: Point,
 }
 
 fn joined(shapes: &[&Traced]) -> Traced {

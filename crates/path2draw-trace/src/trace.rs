@@ -2,9 +2,11 @@
 
 use crate::areas::find_areas;
 use crate::color::mean_colors;
+use crate::cutout::{self, Cutout};
+use crate::drawings::trace_lineart;
 use crate::ink::{Pixels, find_ink};
 use crate::layers::trace_layers;
-use crate::limits::{Traced, within_limit};
+use crate::limits::{MOST_SHAPES, Traced, within_limit};
 use crate::outline::find_outlines;
 use crate::palette::find_colors;
 use crate::pause::Task;
@@ -13,12 +15,21 @@ use crate::pieces::{Fineness, Tracing};
 use alloc::vec::Vec;
 use libm::pow;
 
-const MOST_SHAPES: usize = 500;
-
 pub const MOST_COLORS: usize = 16;
 
+/// What a picture becomes
+#[derive(Clone, Copy, PartialEq)]
+pub enum Method {
+    /// Filled areas: of one ink, or of each color
+    Areas,
+    /// Filled areas of a few colors, which cover the picture
+    Photo,
+    /// Lines with a width, and filled areas where it is painted
+    Lineart,
+}
+
 pub struct Options {
-    pub is_photo: bool,
+    pub method: Method,
     /// How many colors there are with the paper, from 2 to `MOST_COLORS`
     pub colors: usize,
     /// From 0 to 1: how small a part still counts, and how near the curves are
@@ -35,17 +46,12 @@ pub fn trace(
     height: usize,
     options: Options,
 ) -> Option<Task<Vec<Traced>>> {
-    let bytes = width.checked_mul(height)?.checked_mul(4)?;
-    if bytes == 0 || data.len() != bytes || !(2..=MOST_COLORS).contains(&options.colors) {
+    if !(2..=MOST_COLORS).contains(&options.colors) {
         return None;
     }
-    let pixels = Pixels {
-        data,
-        width,
-        height,
-    };
+    let pixels = picture_of(data, width, height)?;
     let Options {
-        is_photo,
+        method,
         colors,
         detail,
         scale,
@@ -55,13 +61,32 @@ pub fn trace(
         tolerance: 1.5 * pow(0.1, detail),
     };
     Some(Task::new(async move {
-        let traced = if colors == 2 && !is_photo {
-            trace_one_ink(pixels, fineness, scale).await
-        } else {
-            trace_inks(pixels, is_photo, colors, fineness, scale).await
+        let traced = match method {
+            Method::Lineart => return trace_lineart(pixels, colors, fineness, scale).await,
+            Method::Areas if colors == 2 => trace_one_ink(pixels, fineness, scale).await,
+            _ => trace_inks(pixels, method == Method::Photo, colors, fineness, scale).await,
         };
-        within_limit(traced, MOST_SHAPES)
+        let mut kept = within_limit(traced, MOST_SHAPES);
+        if kept.len() > 1 {
+            kept.iter_mut().for_each(|shape| shape.group = Some(0));
+        }
+        kept
     }))
+}
+
+/// Cuts the drawings out of the paper, from the main one
+pub fn cut_out(data: Vec<u8>, width: usize, height: usize) -> Option<Task<Vec<Cutout>>> {
+    let pixels = picture_of(data, width, height)?;
+    Some(Task::new(cutout::cut_out(pixels)))
+}
+
+fn picture_of(data: Vec<u8>, width: usize, height: usize) -> Option<Pixels> {
+    let bytes = width.checked_mul(height)?.checked_mul(4)?;
+    (bytes > 0 && data.len() == bytes).then_some(Pixels {
+        data,
+        width,
+        height,
+    })
 }
 
 /// A photo has more pixels than a drawing needs, and grain
@@ -127,15 +152,9 @@ async fn trace_one_ink(mut pixels: Pixels, fineness: Fineness, scale: f64) -> Ve
     };
     let mut traced = Vec::new();
     for (area, outlines) in outlines.iter().enumerate().skip(1) {
-        for d in tracing.paths_of_area(area as u32, outlines).await {
-            traced.push(Traced {
-                d,
-                color: colors[1],
-                line_width: None,
-                layer: 0,
-                size: areas.pixels[area] as f64,
-            });
-        }
+        let size = areas.pixels[area] as f64;
+        let found = tracing.shapes_of_area(area, outlines, colors[1], 0, size);
+        traced.extend(found.await);
     }
     traced
 }

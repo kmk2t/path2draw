@@ -1,17 +1,14 @@
-import { newShapeId } from "../core/id.ts";
 import type { Point } from "../core/stroke.ts";
-import type { ShapeDraft } from "../publicInterface.ts";
 import { findAreas } from "./areas.ts";
 import { type TracedArea, traceLayers } from "./colors.ts";
-import { type Drawings, findDrawings, MOST_PIXELS_ALONG } from "./drawings.ts";
+import { type Drawings, findDrawings } from "./drawings.ts";
 import { findFills } from "./fills.ts";
-import type { Pause } from "./ink.ts";
-import { withinLimit } from "./limits.ts";
+import type { Pause, Pixels } from "./ink.ts";
+import { type TracedShape, withinLimit } from "./limits.ts";
 import { findLines } from "./lines.ts";
 import { findOutlines } from "./outline.ts";
 import { COVERED, HALF_COVERED } from "./palette.ts";
 import { type Fineness, pathsOfArea } from "./pieces.ts";
-import { readPixels } from "./pixels.ts";
 
 const MOST_GROUPS = 50;
 const LAYERS_OF_FACES = 32;
@@ -107,13 +104,13 @@ function rankOfObjectAt({ field, objects }: Drawings): (point: Point) => number 
 }
 
 export async function traceLineart(
-  image: CanvasImageSource,
+  pixels: Pixels,
   colors: number,
   fineness: Fineness,
+  scale: number,
   mostShapes: number,
   pause: Pause,
-): Promise<ShapeDraft[]> {
-  const { pixels, scale } = readPixels(image, MOST_PIXELS_ALONG);
+): Promise<TracedShape[]> {
   const drawings = await findDrawings(pixels, { colors, smallest: fineness.smallest }, pause);
   const rankAt = rankOfObjectAt(drawings);
   const traced = (await traceDrawings(drawings, fineness, scale, pause))
@@ -121,13 +118,11 @@ export async function traceLineart(
     .sort((a, b) => a.layer - b.layer);
   const kept = withinLimit(traced, mostShapes);
   const groupOf = ({ layer }: { readonly layer: number }) => Math.floor(layer / LAYERS);
-  const groups = Array.from({ length: MOST_GROUPS }, () => [newShapeId()]);
-  const inGroup = groups.map((_, group) => kept.filter((shape) => groupOf(shape) === group).length);
+  const inGroup = Array.from({ length: MOST_GROUPS }, () => 0);
+  for (const shape of kept) (inGroup[groupOf(shape)] as number)++;
   return kept.map((shape) => {
     const { d, style } = shape;
     const group = groupOf(shape);
-    return (inGroup[group] as number) > 1
-      ? { d, style, groups: groups[group] as string[] }
-      : { d, style };
+    return (inGroup[group] as number) > 1 ? { d, style, group } : { d, style };
   });
 }

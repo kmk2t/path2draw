@@ -1,7 +1,8 @@
 //! An area as one path, or as several that overlap where its path would be too long.
 
 use crate::curves::{LONGEST_PATH, path_of_outlines, with_fewer_points};
-use crate::ink::Ink;
+use crate::ink::{Ink, Rgb};
+use crate::limits::Traced;
 use crate::outline::find_outlines;
 use alloc::string::String;
 use alloc::vec;
@@ -100,7 +101,30 @@ impl Tracing<'_> {
         path_of_outlines(fewer, tolerance, self.scale).await
     }
 
-    pub async fn paths_of_area(&self, area: u32, outlines: &[Vec<Point>]) -> Vec<String> {
+    pub async fn shapes_of_area(
+        &self,
+        area: usize,
+        outlines: &[Vec<Point>],
+        color: Rgb,
+        layer: usize,
+        size: f64,
+    ) -> Vec<Traced> {
+        let first = outlines.first().and_then(|outline| outline.first());
+        let start = first.copied().unwrap_or(point(0.0, 0.0));
+        let paths = self.paths_of_area(area as u32, outlines).await;
+        let shape = |d| Traced {
+            d,
+            color,
+            line_width: None,
+            group: None,
+            layer,
+            size,
+            start,
+        };
+        paths.into_iter().map(shape).collect()
+    }
+
+    async fn paths_of_area(&self, area: u32, outlines: &[Vec<Point>]) -> Vec<String> {
         const COARSEST: usize = 8;
         const WORTH_IT: f64 = 0.8;
         const WELL_FILLED: f64 = 0.9 * LONGEST_PATH as f64;

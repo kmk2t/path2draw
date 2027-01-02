@@ -1,10 +1,10 @@
 //! How an app uses the crate. That the shapes are right is checked with the JavaScript, in
 //! `check-wasm-trace.mjs` and in the tests of `packages/path2draw/src/trace/`.
 
-use path2draw_trace::trace::{Options, trace};
+use path2draw_trace::trace::{Method, Options, cut_out, trace};
 
 const OPTIONS: Options = Options {
-    is_photo: false,
+    method: Method::Areas,
     colors: 2,
     detail: 0.5,
     scale: 1.0,
@@ -42,10 +42,50 @@ fn work_in_parts_gives_the_same_and_can_be_left_halfway() {
         }
     };
     assert!(steps > 60, "It may stop after each row: {steps}");
-    assert_eq!(shapes, begin().finish());
+    assert!(shapes == begin().finish());
 
     let mut left = begin();
     assert!(left.step().is_none());
+}
+
+/// A red line of 6 pixels from (20, 47) to (140, 53), on paper that gets darker to the right
+fn line() -> Vec<u8> {
+    let color = |at: usize| {
+        let (x, y) = (at % 160, at / 160);
+        let is_ink = (20..140).contains(&x) && (47..53).contains(&y);
+        let paper = 240 - (x / 8) as u8;
+        if is_ink {
+            [200, 40, 40, 255]
+        } else {
+            [paper, paper, paper, 255]
+        }
+    };
+    (0..160 * 100).flat_map(color).collect()
+}
+
+#[test]
+fn a_line_has_the_width_it_was_drawn_with() {
+    let options = Options {
+        method: Method::Lineart,
+        colors: 6,
+        ..OPTIONS
+    };
+    let shapes = trace(line(), 160, 100, options).unwrap().finish();
+    assert_eq!(shapes.len(), 1);
+    let width = shapes[0].line_width.unwrap();
+    assert!((4.0..7.0).contains(&width), "{width}");
+}
+
+#[test]
+fn a_cutout_has_its_place_and_no_paper() {
+    let cutouts = cut_out(line(), 160, 100).unwrap().finish();
+    assert_eq!(cutouts.len(), 1);
+    let (left, top) = (cutouts[0].left, cutouts[0].top);
+    let pixels = &cutouts[0].pixels;
+    assert!((15..=20).contains(&left) && (42..=47).contains(&top));
+    assert_eq!(pixels.data.len(), pixels.width * pixels.height * 4);
+    let middle = (pixels.height / 2 * pixels.width + pixels.width / 2) * 4;
+    assert_eq!((pixels.data[3], pixels.data[middle + 3]), (0, 255));
 }
 
 #[test]
