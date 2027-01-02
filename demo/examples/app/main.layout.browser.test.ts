@@ -122,7 +122,7 @@ describe("the app", () => {
       const { root, canvas, button } = setup({}, 1000);
       drawLine(canvas);
       const undo = button("Undo")!;
-      const line = [...root.querySelectorAll(".p2d-tool")][1] as HTMLElement;
+      const line = root.querySelector<HTMLElement>('.p2d-tool[data-tool="line"]')!;
       const face = line.querySelector(".p2d-tool-face")!;
       const before = [
         getComputedStyle(undo).backgroundColor,
@@ -691,8 +691,8 @@ describe.skipIf(server.browser === "webkit")("the Tab key", () => {
     const order = [
       "Undo",
       "Redo",
-      "New page",
       "Zoom 100%",
+      "New page",
       "Insert image",
       "Save",
       "Layers",

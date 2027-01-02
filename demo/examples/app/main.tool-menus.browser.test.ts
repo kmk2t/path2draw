@@ -17,8 +17,7 @@ function parts({ root, app, canvas }: Mounted) {
   const isOpen = (group: string) => menu(group).matches(":popover-open");
   const item = (value: string) =>
     root.querySelector<HTMLButtonElement>(`.p2d-tool-menu [value="${value}"]`)!;
-  const newPage = () =>
-    root.querySelector<HTMLButtonElement>('.p2d-history button[aria-label="New page"]');
+  const newPage = () => root.querySelector<HTMLButtonElement>(".p2d-new-page button");
   const draw = () =>
     userEvent.dragAndDrop(canvas, canvas, {
       sourcePosition: { x: 200, y: 150 },
@@ -179,13 +178,15 @@ describe("the keyboard on the tools that have kinds", () => {
 });
 
 describe("New page", () => {
-  const inTheHistory = (root: Element) =>
-    [...root.querySelectorAll(".p2d-history button")].map((b) => b.getAttribute("aria-label"));
+  const onTop = (root: Element) =>
+    [...root.querySelectorAll(".p2d-history button, .p2d-app-files button")].map((b) =>
+      b.getAttribute("aria-label"),
+    );
 
-  it("is right of Redo, and in no menu of the tools", () => {
+  it("is before Insert image, away from Undo and Redo, and in no menu of the tools", () => {
     for (const tools of [undefined, ["pen", "eraser"], ["pen", "rect"]] as const) {
       const { root } = mount(tools ? { tools } : {});
-      expect(inTheHistory(root)).toEqual(["Undo", "Redo", "New page"]);
+      expect(onTop(root).slice(0, 4)).toEqual(["Undo", "Redo", "New page", "Insert image"]);
       expect(root.querySelector('.p2d-tool-menu [role="menuitem"]')).toBeNull();
       expect(root.querySelector(".p2d-tool-menu hr")).toBeNull();
     }
@@ -240,12 +241,13 @@ describe("New page", () => {
   it("is nowhere with `clear: false`", () => {
     const { root, newPage } = mount({ clear: false });
     expect(newPage()).toBeNull();
-    expect(inTheHistory(root)).toEqual(["Undo", "Redo"]);
+    expect(onTop(root).slice(0, 3)).toEqual(["Undo", "Redo", "Insert image"]);
   });
 
-  it("is on top alone without Undo and Redo", () => {
+  it("stays without Undo and Redo", () => {
     const { root } = mount({ undo: false });
-    expect(inTheHistory(root)).toEqual(["New page"]);
+    expect(root.querySelector(".p2d-history")).toBeNull();
+    expect(onTop(root)[0]).toBe("New page");
   });
 
   it("removes nothing when the app is destroyed while confirmClear is asking", async () => {

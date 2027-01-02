@@ -9,15 +9,15 @@ import html from "./index.html?raw";
 const STORAGE_KEY = "path2draw-example-app";
 
 const ALL_TOOLS = [
+  "select",
   "pen",
+  "eraser",
+  "partEraser",
   "line",
-  "text",
   "rect",
   "roundRect",
   "ellipse",
-  "eraser",
-  "partEraser",
-  "select",
+  "text",
 ];
 
 describe("the page app", () => {
@@ -50,12 +50,14 @@ describe("mountDrawingApp", () => {
       ".p2d-palette",
       ".p2d-widths",
       ".p2d-history",
+      ".p2d-new-page",
       ".p2d-export",
       ".p2d-layers",
     ]) {
       expect(part(selector), selector).not.toBeNull();
     }
     expect(tools()).toEqual(ALL_TOOLS);
+    expect(app.tool).toBe("pen");
     expect(canvas.getAttribute("role")).toBe("img");
     expect(canvas.getAttribute("aria-label")).toBe("Drawing");
     drawLine(canvas);

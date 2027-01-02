@@ -91,6 +91,7 @@ describe("openDrawingAppDialog", () => {
     const parts = (root: Element) =>
       [
         ".p2d-history",
+        ".p2d-new-page",
         ".p2d-export",
         ".p2d-app-toggle",
         ".p2d-toolbar",

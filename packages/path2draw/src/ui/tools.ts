@@ -259,17 +259,17 @@ export function edit(options: Partial<ToolDef> = {}): ToolDef {
 }
 
 const DEFAULT_TOOLS: Record<ToolName, () => ToolDef> = {
-  pen,
-  line,
-  text,
-  rect,
-  roundRect,
-  ellipse,
-  eraser,
-  partEraser,
   select,
   move,
   edit,
+  pen,
+  eraser,
+  partEraser,
+  line,
+  rect,
+  roundRect,
+  ellipse,
+  text,
 };
 
 type ToolPatch = Partial<Omit<ToolDef, "id">> & { readonly id: ToolName };
@@ -279,6 +279,9 @@ export const TOOL_NAMES = Object.keys(DEFAULT_TOOLS) as ToolName[];
 const isPartOfSelect = (id: string): boolean => id === "move" || id === "edit";
 
 export const DEFAULT_TOOL_NAMES = TOOL_NAMES.filter((name) => !isPartOfSelect(name));
+
+/** The tool that is on at the start when the app is given no `tools`, though it is not the first on the toolbar. */
+export const DEFAULT_FIRST_TOOL: ToolName = "pen";
 
 export const findTool = (tools: readonly ToolDef[], id: string): ToolDef | undefined =>
   tools.find((t) => t.id === id) ??

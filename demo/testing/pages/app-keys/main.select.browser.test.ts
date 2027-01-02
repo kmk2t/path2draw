@@ -105,15 +105,15 @@ describe("the names of the tools the select tool stands in for", () => {
     const t = selectApp([]);
     const ids = [...t.root.querySelectorAll<HTMLInputElement>(".p2d-toolbar input")];
     expect(ids.map((input) => input.value)).toEqual([
+      "select",
       "pen",
+      "eraser",
+      "partEraser",
       "line",
-      "text",
       "rect",
       "roundRect",
       "ellipse",
-      "eraser",
-      "partEraser",
-      "select",
+      "text",
     ]);
   });
 

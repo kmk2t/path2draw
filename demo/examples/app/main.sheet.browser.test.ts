@@ -352,11 +352,11 @@ describe("the slot of the shapes in the app", () => {
 
   it("opens the menu on a phone, with the items as tall as a finger and inside the screen", async () => {
     const { container } = mount(390);
-    const more = container.querySelector<HTMLElement>(".p2d-tool-more")!;
+    const more = container.querySelector<HTMLElement>('.p2d-tool-more[aria-label="Shapes"]')!;
     await userEvent.click(
       container.querySelector<HTMLElement>('[data-tool="rect"] .p2d-tool-face')!,
     );
-    const menu = container.querySelector<HTMLElement>(".p2d-tool-menu")!;
+    const menu = container.querySelector<HTMLElement>('.p2d-tool-menu[aria-label="Shapes"]')!;
     expect(menu.matches(":popover-open")).toBe(true);
     const at = menu.getBoundingClientRect();
     expect(at.left).toBeGreaterThanOrEqual(0);

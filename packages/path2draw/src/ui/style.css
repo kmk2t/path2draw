@@ -470,6 +470,7 @@
   }
 
   .p2d-history,
+  .p2d-new-page,
   .p2d-insert,
   .p2d-play,
   .p2d-export {
@@ -2292,7 +2293,7 @@
     padding: var(--_p2d-cluster-pad);
   }
 
-  [data-p2d-layout="standard"] :is(.p2d-insert, .p2d-play, .p2d-export) {
+  [data-p2d-layout="standard"] :is(.p2d-new-page, .p2d-insert, .p2d-play, .p2d-export) {
     padding: 0;
   }
 
@@ -2672,7 +2673,7 @@
 
     [data-p2d-layout="standard"]:not([data-p2d-low])
       .p2d-app-top:has(.p2d-play)
-      :is(.p2d-insert, .p2d-play, .p2d-export)
+      :is(.p2d-new-page, .p2d-insert, .p2d-play, .p2d-export)
       > button {
       padding-inline: 0;
     }
@@ -2690,6 +2691,7 @@
         .p2d-history,
         .p2d-zoom,
         .p2d-app-files,
+        .p2d-new-page,
         .p2d-insert,
         .p2d-play,
         .p2d-export
@@ -2700,7 +2702,15 @@
 
     [data-p2d-layout="standard"]:not([data-p2d-low])
       .p2d-app-top:has(.p2d-play)
-      :is(.p2d-history, .p2d-zoom, .p2d-insert, .p2d-play, .p2d-export, .p2d-app-files)
+      :is(
+        .p2d-history,
+        .p2d-zoom,
+        .p2d-new-page,
+        .p2d-insert,
+        .p2d-play,
+        .p2d-export,
+        .p2d-app-files
+      )
       > button {
       flex: 0 1 auto;
       width: 44px;
@@ -2735,7 +2745,15 @@
   }
 
   [data-p2d-layout="standard"][data-p2d-low]
-    :is(.p2d-history, .p2d-zoom, .p2d-app-files, .p2d-insert, .p2d-play, .p2d-export) {
+    :is(
+      .p2d-history,
+      .p2d-zoom,
+      .p2d-app-files,
+      .p2d-new-page,
+      .p2d-insert,
+      .p2d-play,
+      .p2d-export
+    ) {
     flex-flow: column nowrap;
   }
 
