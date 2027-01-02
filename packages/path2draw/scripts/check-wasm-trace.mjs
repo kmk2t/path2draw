@@ -2,8 +2,8 @@
 // and every digit of their paths.
 import assert from "node:assert/strict";
 import fc from "fast-check";
-import { traceAreas } from "../src/trace/trace-areas.ts";
-import { traceInModule } from "../src/wasm/trace-module.ts";
+import { cutOut, traceShapes } from "../src/trace/tracer.ts";
+import { cutOutInModule, traceInModule } from "../src/wasm/trace-module.ts";
 
 const color = fc.tuple(...Array.from({ length: 3 }, () => fc.integer({ min: 0, max: 255 })));
 const spot = fc.record({
@@ -26,7 +26,7 @@ const drawn = fc.record({
   ink: fc.option(color),
   spots: fc.array(spot, { maxLength: 12 }),
   seed: fc.nat(),
-  isPhoto: fc.boolean(),
+  method: fc.constantFrom("areas", "photo", "lineart", "lineart", "cutout"),
   colors: fc.constantFrom(2, 2, 3, 5, 8, 16),
   detail: fc.constantFrom(0, 0.3, 0.5, 1),
   scale: fc.constantFrom(1, 1, 1.37),
@@ -74,20 +74,25 @@ export function pixelsOf({ width, height, paper, ink, spots, seed }) {
 }
 
 export async function checkTraces(module, numRuns) {
-  let shapes = 0;
+  const made = { areas: 0, photo: 0, lineart: 0, cutout: 0 };
   await fc.assert(
     fc.asyncProperty(drawn, async (of) => {
-      const { isPhoto, colors, detail, scale } = of;
-      const options = { isPhoto, colors, detail, scale };
-      const made = await traceInModule(module, pixelsOf(of), options);
-      const expected = await traceAreas(pixelsOf(of), options, undefined);
-      assert.deepEqual(
-        made,
-        expected.map(({ d, style }) => ({ d, style })),
-      );
-      shapes += made.length;
+      const { method, ...options } = of;
+      const pictures = [pixelsOf(of), pixelsOf(of)];
+      const [ours, theirs] =
+        method === "cutout"
+          ? [await cutOutInModule(module, pictures[0]), await cutOut(pictures[1])]
+          : [
+              await traceInModule(module, pictures[0], { method, ...options }),
+              await traceShapes(pictures[1], { method, ...options }),
+            ];
+      assert.deepEqual(ours, theirs);
+      made[method] += ours.length;
     }),
     { numRuns },
   );
-  assert.ok(shapes > numRuns / 2, `Only ${shapes} shapes in ${numRuns} pictures`);
+  assert.ok(
+    Object.values(made).every((count) => count > numRuns / 20),
+    JSON.stringify(made),
+  );
 }

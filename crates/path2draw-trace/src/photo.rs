@@ -2,7 +2,7 @@
 
 use crate::color::{BOXES, Color, Sum, box_of, color_of};
 use crate::ink::{Pixels, lay_on_backdrop};
-use crate::layers::{COVERED, Colored, HALF_COVERED};
+use crate::layers::{COVERED, Colored, HALF_COVERED, settled};
 use crate::palette::nearest_of;
 use crate::pause::pause;
 use alloc::vec;
@@ -105,31 +105,6 @@ async fn palette_of(pixels: &Pixels, most: usize) -> Vec<Color> {
         pause().await;
     }
     palette
-}
-
-/// Each pixel gets the label that most of the nine around it have
-async fn settled(first: Vec<u8>, labels: usize, width: usize, height: usize) -> Vec<u8> {
-    let mut out = first.clone();
-    let mut count = vec![0_u8; labels + 1];
-    for y in 1..height.max(1) - 1 {
-        for at in y * width + 1..((y + 1) * width).max(1) - 1 {
-            count.fill(0);
-            let mut best = first[at] as usize;
-            count[best] = 1;
-            for row in [at - width, at, at + width] {
-                for label in &first[row - 1..=row + 1] {
-                    let label = *label as usize;
-                    count[label] += 1;
-                    if count[label] > count[best] {
-                        best = label;
-                    }
-                }
-            }
-            out[at] = best as u8;
-        }
-        pause().await;
-    }
-    out
 }
 
 pub async fn find_photo_colors(pixels: &mut Pixels, colors: usize) -> Colored {

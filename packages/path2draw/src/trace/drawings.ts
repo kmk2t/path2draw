@@ -4,8 +4,6 @@ import { flatBorder, layOnBackdrop, type Pause, type Pixels } from "./ink.ts";
 import { dropFaintGrey, INK_LEVEL, type Inked, labelInks, scoreInk } from "./inks.ts";
 import { type Objects, objectsOf } from "./objects.ts";
 
-export const MOST_PIXELS_ALONG = 1280;
-
 interface Sought {
   readonly colors: number;
   readonly smallest: number;

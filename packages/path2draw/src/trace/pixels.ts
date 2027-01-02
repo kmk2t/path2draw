@@ -1,6 +1,7 @@
 import type { Pixels } from "./ink.ts";
 
 const MOST_PIXELS_ALONG = 2048;
+export const MOST_PIXELS_ALONG_DRAWINGS = 1280;
 
 function sizeOf(image: object): [width: number, height: number] {
   const sizes = image as Record<string, unknown>;

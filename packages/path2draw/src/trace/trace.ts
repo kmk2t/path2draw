@@ -1,20 +1,12 @@
 import { newShapeId } from "../core/id.ts";
 import type { ShapeDraft, TraceImageOptions } from "../publicInterface.ts";
-import { traceCutouts } from "./cutout.ts";
-import { traceLineart } from "./lineart.ts";
-import { traceAreas } from "./new-tracer.ts";
-import { pauses } from "./pauses.ts";
-import { readPixels } from "./pixels.ts";
-import { finenessOf, MOST_COLORS, MOST_SHAPES_DRAGGED_AT_30_FPS } from "./trace-areas.ts";
+import { imageOf } from "./cutout-images.ts";
+import { cutOut, traceShapes } from "./new-tracer.ts";
+import { MOST_PIXELS_ALONG_DRAWINGS, readPixels } from "./pixels.ts";
+import { MOST_COLORS } from "./trace-areas.ts";
 
 const DEFAULT_DETAIL = 0.5;
 const DEFAULT_COLORS = { areas: 2, lineart: 6, photo: 8, cutout: 2 };
-
-function inOneGroup(shapes: ShapeDraft[]): ShapeDraft[] {
-  if (shapes.length < 2) return shapes;
-  const groups = [newShapeId()];
-  return shapes.map((shape) => ({ ...shape, groups }));
-}
 
 function checked(options: TraceImageOptions) {
   const { method = "areas", detail = DEFAULT_DETAIL, signal } = options;
@@ -41,13 +33,20 @@ export async function traceImage(
 ): Promise<ShapeDraft[]> {
   const { method, colors, detail, signal } = checked(options);
   signal?.throwIfAborted();
-  if (method === "cutout") return traceCutouts(image, pauses(signal));
-  if (method === "lineart") {
-    const most = MOST_SHAPES_DRAGGED_AT_30_FPS;
-    return traceLineart(image, colors, finenessOf(detail), most, pauses(signal));
+  if (method === "cutout") {
+    const { pixels, scale } = readPixels(image, MOST_PIXELS_ALONG_DRAWINGS);
+    return (await cutOut(pixels, signal)).map((cutout) => imageOf(cutout, scale));
   }
-  const { pixels, scale } = readPixels(image);
-  const isPhoto = method === "photo";
-  const traced = await traceAreas(pixels, { isPhoto, colors, detail, scale }, signal);
-  return inOneGroup(traced.map(({ d, style }) => ({ d, style })));
+  const { pixels, scale } = readPixels(
+    image,
+    method === "lineart" ? MOST_PIXELS_ALONG_DRAWINGS : undefined,
+  );
+  const shapes = await traceShapes(pixels, { method, colors, detail, scale }, signal);
+  const ids = new Map<number, string>();
+  return shapes.map(({ group, ...shape }) => {
+    if (group === undefined) return shape;
+    const id = ids.get(group) ?? newShapeId();
+    ids.set(group, id);
+    return { ...shape, groups: [id] };
+  });
 }

@@ -44,6 +44,35 @@ impl Colored {
     }
 }
 
+/// Each pixel gets the label that most of the nine around it have. What has
+/// label 0 is none, and stays so
+pub async fn settled(first: Vec<u8>, labels: usize, width: usize, height: usize) -> Vec<u8> {
+    let mut out = first.clone();
+    let mut count = vec![0_u8; labels + 1];
+    for y in 1..height.max(1) - 1 {
+        for at in y * width + 1..((y + 1) * width).max(1) - 1 {
+            if first[at] == 0 {
+                continue;
+            }
+            count.fill(0);
+            let mut best = first[at] as usize;
+            count[best] = 1;
+            for row in [at - width, at, at + width] {
+                for label in &first[row - 1..=row + 1] {
+                    let label = *label as usize;
+                    count[label] += 1;
+                    if label != 0 && count[label] > count[best] {
+                        best = label;
+                    }
+                }
+            }
+            out[at] = best as u8;
+        }
+        pause().await;
+    }
+    out
+}
+
 /// `top`: the ink that is above the others, or 0
 pub async fn trace_layers(
     colored: &Colored,
@@ -99,15 +128,9 @@ pub async fn trace_layers(
             scale,
         };
         for (area, outlines) in outlines.iter().enumerate().skip(1) {
-            for d in tracing.paths_of_area(area as u32, outlines).await {
-                traced.push(Traced {
-                    d,
-                    color: colors[color],
-                    line_width: None,
-                    layer,
-                    size: areas.pixels[area] as f64,
-                });
-            }
+            let size = areas.pixels[area] as f64;
+            let found = tracing.shapes_of_area(area, outlines, colors[color], layer, size);
+            traced.extend(found.await);
         }
     }
     traced

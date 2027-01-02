@@ -23,7 +23,6 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
-# It is a module of its own, which only a page that traces loads: 5 kB more of gzip, and a photo takes
-# half the time
+# A module of its own. With "z" it is 5% smaller, but a photo takes longer than in JavaScript
 [profile.wasm.package.path2draw-trace]
-opt-level = 2
+opt-level = "s"

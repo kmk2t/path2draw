@@ -32,6 +32,12 @@ impl Sum {
     pub fn mean(&self) -> Color {
         self.color.map(|sum| sum / self.count)
     }
+
+    /// Black when it is the mean of nothing
+    pub fn rounded(&self) -> Rgb {
+        let count = self.count.max(1.0);
+        self.color.map(|sum| floor(sum / count + 0.5) as u8)
+    }
 }
 
 /// The 32 x 32 x 32 boxes of alike colors: the number of the one that the color is in
@@ -57,9 +63,6 @@ pub fn mean_colors(
             sums[label][is_sure(at) as usize].add(Sum { count: 1.0, color });
         }
     }
-    let mean = |[unsure, sure]: &[Sum; 2]| {
-        let Sum { count, color } = if sure.count > 0.0 { sure } else { unsure };
-        color.map(|sum| floor(sum / count.max(1.0) + 0.5) as u8)
-    };
+    let mean = |[unsure, sure]: &[Sum; 2]| if sure.count > 0.0 { sure } else { unsure }.rounded();
     sums.iter().map(mean).collect()
 }

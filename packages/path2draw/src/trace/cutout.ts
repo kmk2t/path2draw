@@ -1,9 +1,13 @@
-import type { ShapeDraft } from "../publicInterface.ts";
-import { findDrawings, MOST_PIXELS_ALONG } from "./drawings.ts";
-import type { Pause } from "./ink.ts";
+import { findDrawings } from "./drawings.ts";
+import type { Pause, Pixels } from "./ink.ts";
 import { INK_LEVEL } from "./inks.ts";
 import { dilated } from "./morph.ts";
-import { canvasOf, readPixels } from "./pixels.ts";
+
+/** A part of the picture that one can see through, and where its top left corner was */
+export interface Cutout extends Pixels {
+  readonly left: number;
+  readonly top: number;
+}
 
 const MOST_IMAGES = 8;
 const SOUGHT = { colors: 6, smallest: 4 };
@@ -11,26 +15,9 @@ const CLEAR_BELOW = 0.55 * INK_LEVEL;
 const SOLID_ABOVE = 1.5 * INK_LEVEL;
 const SOFT_EDGE = 2;
 const MARGIN = 2;
-const WEBP = "image/webp";
-const WEBP_QUALITY = 0.9;
-const MOST_PIXELS_ALONG_PNG = 1024;
 
-function dataUrlOf(canvas: HTMLCanvasElement): string {
-  const url = canvas.toDataURL(WEBP, WEBP_QUALITY);
-  const scale = MOST_PIXELS_ALONG_PNG / Math.max(canvas.width, canvas.height);
-  if (url.startsWith(`data:${WEBP}`) || scale >= 1) return url;
-  const small = canvasOf(
-    Math.max(1, Math.round(canvas.width * scale)),
-    Math.max(1, Math.round(canvas.height * scale)),
-  );
-  small.ctx.imageSmoothingQuality = "high";
-  small.ctx.drawImage(canvas, 0, 0, small.canvas.width, small.canvas.height);
-  return small.canvas.toDataURL();
-}
-
-export async function traceCutouts(image: CanvasImageSource, pause: Pause): Promise<ShapeDraft[]> {
+export async function cutOut(pixels: Pixels, pause: Pause): Promise<Cutout[]> {
   const LEAST_SHARE_OF_INK = 0.3;
-  const { pixels, scale } = readPixels(image, MOST_PIXELS_ALONG);
   const { width, height } = pixels;
   const { field, inked, objects } = await findDrawings(pixels, SOUGHT, pause);
   const { whitened } = field;
@@ -53,15 +40,13 @@ export async function traceCutouts(image: CanvasImageSource, pause: Pause): Prom
     }
     await pause();
   }
-  const inImage = (pixels: number) => Math.round(pixels * scale * 100) / 100;
-  const shapes: ShapeDraft[] = [];
+  const cutouts: Cutout[] = [];
   for (const [object, box] of boxes) {
     const left = Math.max(0, box.left - MARGIN);
     const top = Math.max(0, box.top - MARGIN);
     const across = Math.min(width, box.right + 1 + MARGIN) - left;
     const down = Math.min(height, box.bottom + 1 + MARGIN) - top;
-    const { canvas, ctx } = canvasOf(across, down);
-    const cut = ctx.createImageData(across, down);
+    const data = new Uint8ClampedArray(across * down * 4);
     for (let y = 0; y < down; y++) {
       for (let x = 0; x < across; x++) {
         const at = (top + y) * width + left + x;
@@ -71,19 +56,12 @@ export async function traceCutouts(image: CanvasImageSource, pause: Pause): Prom
         const to = (y * across + x) * 4;
         const ink = Math.max(Math.min(1, alpha), LEAST_SHARE_OF_INK);
         for (let c = 0; c < 3; c++)
-          cut.data[to + c] = 255 - (255 - (whitened[at * 3 + c] as number)) / ink;
-        cut.data[to + 3] = alpha * 255;
+          data[to + c] = 255 - (255 - (whitened[at * 3 + c] as number)) / ink;
+        data[to + 3] = alpha * 255;
       }
       await pause();
     }
-    ctx.putImageData(cut, 0, 0);
-    const [boxWidth, boxHeight] = [inImage(across), inImage(down)];
-    shapes.push({
-      d: `M0 0H${boxWidth}V${boxHeight}H0Z`,
-      image: { src: dataUrlOf(canvas), width: boxWidth, height: boxHeight },
-      transform: [1, 0, 0, 1, inImage(left), inImage(top)],
-    });
-    await pause();
+    cutouts.push({ left, top, width: across, height: down, data });
   }
-  return shapes;
+  return cutouts;
 }

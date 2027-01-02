@@ -43,7 +43,7 @@ fn find_corners(points: &[Point]) -> Vec<usize> {
 }
 
 /// Where the line through the first two meets the one through the others
-fn meeting_point(a: Point, b: Point, c: Point, d: Point) -> Point {
+pub fn meeting_point(a: Point, b: Point, c: Point, d: Point) -> Point {
     let (ab, cd, ac) = (b - a, d - c, c - a);
     let cross = ab.x * cd.y - ab.y * cd.x;
     let t = (ac.x * cd.y - ac.y * cd.x) / cross;
@@ -64,19 +64,19 @@ fn tip_of(points: &[Point], i: usize) -> Point {
     }
 }
 
-fn direction(from: Point, to: Point) -> Point {
+pub fn direction(from: Point, to: Point) -> Point {
     let length = hypot(to.x - from.x, to.y - from.y);
     let length = if length == 0.0 { 1.0 } else { length };
     point((to.x - from.x) / length, (to.y - from.y) / length)
 }
 
-fn is_straight(run: &[Point], tolerance: f64) -> bool {
+pub fn is_straight(run: &[Point], tolerance: f64) -> bool {
     let (a, along) = (run[0], direction(run[0], run[run.len() - 1]));
     run.iter()
         .all(|p| ((p.x - a.x) * along.y - (p.y - a.y) * along.x).abs() <= tolerance)
 }
 
-fn without_pixel_steps(run: &[Point]) -> Vec<Point> {
+pub fn without_pixel_steps(run: &[Point]) -> Vec<Point> {
     let mut smooth = run.to_vec();
     for (own, near) in smooth[1..].iter_mut().zip(run.windows(3)) {
         let [a, p, b] = [near[0], near[1], near[2]];
