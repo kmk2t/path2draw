@@ -536,7 +536,7 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
     selectedIds = [...new Set(ids)].filter((id) => touchableIn(scene, id));
   };
   const pruneSelection = (): void => {
-    if (selectedIds.length === 0) return;
+    if (selectedIds.length === 0 || inModule.areSelectable(selectedIds)) return;
     const scene = store.getScene();
     if (selectedIds.every((id) => touchableIn(scene, id))) return;
     selectedIds = selectedIds.filter((id) => touchableIn(scene, id));
@@ -547,7 +547,8 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
   };
 
   const listeners = new Set<(change: DrawingChange) => void>();
-  let publishedSelection = currentSelection();
+  /** `undefined` when nobody listened to the last change */
+  let publishedSelection: ShapeSelection | undefined;
   let viewChangedWhileEnding = false;
   const told = ({ gone, made }: News, isLive = false): Record<string, ShapeData | null> =>
     Object.fromEntries([
@@ -559,6 +560,11 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
     if (destroyed) return;
     if (ending) {
       viewChangedWhileEnding ||= viewChanged;
+      return;
+    }
+    if (listeners.size === 0) {
+      if (!tracker.active) inModule.skipNews();
+      publishedSelection = undefined;
       return;
     }
     const shapes = inFrame
@@ -704,8 +710,6 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
   const SHARP_AFTER_ZOOM_MS = 150;
   let sharpTimer: ReturnType<typeof setTimeout> | undefined;
   let zoomRests = false;
-  /** The scene whose paths and images are kept */
-  let keptFor: Scene | null = null;
 
   const drawNow = (): void => {
     if (frame) {
@@ -778,12 +782,9 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
         }, SHARP_AFTER_ZOOM_MS);
       });
       if (!tracker.active) {
-        const scene = shownScene();
-        if (scene !== keptFor) {
-          cache.prune((id) => !!shapeWithId(id, scene));
-          images.use(scene);
-          keptFor = scene;
-        }
+        const { gone, isImageChanged } = inModule.sinceKept();
+        cache.drop(gone);
+        if (isImageChanged) images.use(shownScene());
       }
       paintPart(frameAndHandlesCanBeGrabbedBeyondTheEdge, () => {
         const overlay = tool && !drawFrame && toolFunction(tool).overlay;
@@ -1394,6 +1395,7 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
       }
       if (destroyed) return () => {};
       const own = (change: DrawingChange): void => listener(change);
+      publishedSelection ??= currentSelection();
       listeners.add(own);
       return () => {
         listeners.delete(own);

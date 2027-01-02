@@ -11,7 +11,7 @@
 use super::order::Item;
 use crate::geometry::Box4;
 use crate::geometry::num::{ceil, floor};
-use crate::scene::reach::{matrix_of, overlap};
+use crate::scene::reach::overlap;
 use crate::scene::value::{Key, Object, Value, key};
 use alloc::sync::Arc;
 use alloc::vec;
@@ -141,8 +141,8 @@ fn way(before: &[Item], now: &[Item], from: &Placement, to: &Placement) -> Way {
         return Way::OfOthers;
     }
     let by = |a: &Item, b: &Item| {
-        let [.., e, f] = *matrix_of(&a.shape.value);
-        let [.., to_e, to_f] = *matrix_of(&b.shape.value);
+        let [.., e, f] = a.shape.reach.matrix;
+        let [.., to_e, to_f] = b.shape.reach.matrix;
         let x = (to_e - e) * to.sx + to.tx - from.tx;
         [x, (to_f - f) * to.sy + to.ty - from.ty]
     };
@@ -165,6 +165,12 @@ fn is_only_moved(a: &Item, b: &Item) -> bool {
     if Arc::ptr_eq(&a.shape, &b.shape) {
         return true;
     }
+    if a.shape.reach.matrix[..4] != b.shape.reach.matrix[..4] {
+        return false;
+    }
+    if a.shape.look != 0 && a.shape.look == b.shape.look {
+        return true;
+    }
     let (a, b) = (&a.shape.value, &b.shape.value);
     let count = |one: &Object| {
         one.properties().len() - !one.get(&key::TRANSFORM).is_undefined() as usize
@@ -173,9 +179,7 @@ fn is_only_moved(a: &Item, b: &Item) -> bool {
         let other = b.get(key);
         *key == key::TRANSFORM || own.is_shared_with(other) || own == other
     };
-    matrix_of(a)[..4] == matrix_of(b)[..4]
-        && count(a) == count(b)
-        && a.properties().iter().all(is_there)
+    count(a) == count(b) && a.properties().iter().all(is_there)
 }
 
 /// What is left of the canvas beside `inner`
@@ -240,7 +244,7 @@ fn in_parts(items: &[Item], parts: &[Pixels], at: &Placement) -> Vec<Item> {
     let boxes: Vec<Box4> = parts.iter().map(to_drawing).collect();
     let shows = |item: &&Item| {
         let is_near = |own: Box4| boxes.iter().any(|part| overlap(&own, part));
-        item.shape.reach.is_seen && item.shape.reach.with_letters.is_none_or(is_near)
+        item.shape.reach.is_seen && item.shape.reach.with_letters().is_none_or(is_near)
     };
     items.iter().filter(shows).cloned().collect()
 }
@@ -387,7 +391,7 @@ impl Layers {
         }
         let mut around = [f64::INFINITY, f64::INFINITY, 0.0, 0.0];
         for item in changing().filter(|item| item.shape.reach.is_seen) {
-            let Some(reach) = item.shape.reach.with_letters else {
+            let Some(reach) = item.shape.reach.with_letters() else {
                 return false;
             };
             let [left, top, right, bottom] = self.in_pixels(reach);
@@ -580,7 +584,7 @@ impl Layers {
         let mut parts = Vec::new();
         let mut covered = 0.0;
         for item in changed {
-            let reach = match item.shape.reach.with_letters {
+            let reach = match item.shape.reach.with_letters() {
                 Some(reach) if count <= MOST_PARTS => reach,
                 _ => return self.repaint(steps, which, vec![self.whole()]),
             };

@@ -1,43 +1,52 @@
 //! What the tools ask of the module. `packages/path2draw/src/wasm/store.ts` calls these.
 
 use crate::buffers::{with_answer, with_input};
-use crate::codec::{Reader, write_count, write_number, write_numbers, write_text, write_value};
-use crate::drawing::{Drawing, with_drawing};
+use crate::codec::{Reader, write_count, write_number, write_numbers, write_text};
+use crate::drawing::{Drawing, answer_to, with_drawing};
 use alloc::vec::Vec;
 use path2draw::geometry::fit::{Point, point};
 use path2draw::geometry::pen;
 use path2draw::paint::order::Item;
-use path2draw::scene::value::Value;
+use path2draw::scene::table::Shape;
 use path2draw::tools::drag::Drag;
 use path2draw::tools::erase::Eraser;
 use path2draw::tools::frame::{Frame, Frames, Handles};
 use path2draw::tools::points;
-use path2draw::tools::select::{Pressed, selected_in, touched};
+use path2draw::tools::select::{Pressed, Selected, touched};
 
-/// 1 more than the number of the topmost shape that is hit and may be changed, or 0. The input is
-/// the ids of the selected shapes
+/// The selected shapes of all that follows. The input is their ids
 #[unsafe(no_mangle)]
-extern "C" fn pick(bytes: usize, x: f64, y: f64, tolerance: f64) -> u32 {
-    let selected = with_input(bytes, |input| Reader(input).texts());
-    with_drawing(|Drawing { store, painter, .. }| {
-        let picked = painter.pick(store, &selected, [x, y], tolerance);
+extern "C" fn select(bytes: usize) {
+    let ids = with_input(bytes, |input| Reader(input).texts());
+    with_drawing(|drawing| drawing.selected = Selected::new(ids));
+}
+
+/// Whether all selected shapes are known to be there, and may be changed
+#[unsafe(no_mangle)]
+extern "C" fn are_selectable() -> bool {
+    with_drawing(|drawing| {
+        let is_free = |shape: &Shape| drawing.painter.is_free(shape);
+        drawing.selected.are(drawing.store.now(), is_free)
+    })
+}
+
+/// 1 more than the number of the topmost shape that is hit and may be changed, or 0
+#[unsafe(no_mangle)]
+extern "C" fn pick(x: f64, y: f64, tolerance: f64) -> u32 {
+    with_drawing(|drawing| {
+        let selected = drawing.selected.ids();
+        let picked = (drawing.painter).pick(&drawing.store, selected, [x, y], tolerance);
         picked.map_or(0, |number| number + 1)
     })
 }
 
-fn answer_patches(patches: &[Value]) {
-    with_answer(|out| {
-        write_count(out, patches.len());
-        patches.iter().for_each(|patch| write_value(out, patch));
-    });
-}
-
-/// The eraser is pressed. `is_part`: it erases only what it touches of a line. The input is the ids
-/// of the selected shapes
+/// The eraser is pressed. `is_part`: it erases only what it touches of a line
 #[unsafe(no_mangle)]
-extern "C" fn erase_begin(bytes: usize, radius: f64, is_part: bool) {
-    let selected = with_input(bytes, |input| Reader(input).texts());
-    with_drawing(|drawing| drawing.eraser = Some(Eraser::new(radius, is_part, selected)));
+extern "C" fn erase_begin(radius: f64, is_part: bool) {
+    with_drawing(|drawing| {
+        let selected = drawing.selected.ids().to_vec();
+        drawing.eraser = Some(Eraser::new(radius, is_part, selected));
+    });
 }
 
 /// 0 when the eraser touched nothing more on its way to the point, or else 1 and the number of new
@@ -69,28 +78,30 @@ extern "C" fn erase_show(bytes: usize) {
     });
 }
 
-/// The eraser is let go. The answer is the patches to write
+/// The eraser is let go: what it did is written
 #[unsafe(no_mangle)]
-extern "C" fn erase_end() {
+extern "C" fn erase_end() -> u32 {
     with_drawing(|drawing| {
-        let patches = drawing.eraser.take();
-        let patches = patches.map(|mut eraser| eraser.end(&drawing.store, &drawing.painter));
-        answer_patches(&patches.unwrap_or_default());
-    });
+        let eraser = drawing.eraser.take();
+        let end = |mut eraser: Eraser| eraser.end(&mut drawing.store, &drawing.painter);
+        answer_to(eraser.map_or(Ok(false), end))
+    })
 }
 
 fn write_frames(out: &mut Vec<u8>, frames: &[Frame]) {
     write_count(out, frames.len());
-    for frame in frames {
-        let Frame {
-            matrix,
-            scale,
-            low,
-            high,
-            gap,
-        } = frame;
-        let numbers = matrix.iter().chain([scale]).chain(low).chain(high);
-        numbers.chain([gap]).for_each(|n| write_number(out, *n));
+    for Frame {
+        matrix,
+        scale,
+        low,
+        high,
+        gap,
+    } in frames
+    {
+        let [a, b, c, d, e, f] = *matrix;
+        let ([left, top], [right, bottom]) = (*low, *high);
+        let all = [a, b, c, d, e, f, *scale, left, top, right, bottom, *gap];
+        out.extend_from_slice(all.map(f64::to_le_bytes).as_flattened());
     }
 }
 
@@ -102,15 +113,14 @@ fn write_ids(out: &mut Vec<u8>, items: &[Item], places: &[usize]) {
 }
 
 /// The frames around the selected shapes as they are shown: the one with the handles, the one of the
-/// group around, and those of the parts. Each is a list, which may be empty. The input is the ids
+/// group around, and those of the parts. Each is a list, which may be empty
 #[unsafe(no_mangle)]
-extern "C" fn frames(bytes: usize, units_per_css_px: f64) {
-    let selected = with_input(bytes, |input| Reader(input).texts());
+extern "C" fn frames(units_per_css_px: f64) {
     with_drawing(|drawing| {
         let painter = &mut drawing.painter;
         painter.order(&mut drawing.store, true);
         let items = painter.ordered().items();
-        let frames = Frames::new(items, &selected_in(items, &selected), units_per_css_px);
+        let frames = Frames::new(items, &drawing.selected.places(items), units_per_css_px);
         let turned = drawing.drag.as_ref().and_then(Drag::turned).cloned();
         with_answer(|out| {
             write_frames(out, turned.or(frames.all).as_slice());
@@ -121,10 +131,9 @@ extern "C" fn frames(bytes: usize, units_per_css_px: f64) {
 }
 
 /// The handle of the frame around the selected shapes that is near a point: 1 to 4 for a corner, 5
-/// for the one that turns, or 0. The input is the ids
+/// for the one that turns, or 0
 #[unsafe(no_mangle)]
 extern "C" fn grabbed(
-    bytes: usize,
     x: f64,
     y: f64,
     range: f64,
@@ -132,11 +141,10 @@ extern "C" fn grabbed(
     resize: bool,
     rotate: bool,
 ) -> u32 {
-    let selected = with_input(bytes, |input| Reader(input).texts());
-    with_drawing(|Drawing { store, painter, .. }| {
-        painter.order(store, false);
-        let items = painter.ordered().items();
-        let frame = Frame::around(items, &selected_in(items, &selected), units_per_css_px);
+    with_drawing(|drawing| {
+        drawing.painter.order(&mut drawing.store, false);
+        let items = drawing.painter.ordered().items();
+        let frame = Frame::around(items, &drawing.selected.places(items), units_per_css_px);
         let has = Handles { resize, rotate };
         let handle =
             frame.and_then(|frame| frame.grabbed(point(x, y), range, units_per_css_px, has));
@@ -145,13 +153,18 @@ extern "C" fn grabbed(
 }
 
 /// What a press selects. The answer is two lists, each with the ids or empty: the shapes, and those
-/// one level further in. The input is the ids of the selected shapes
+/// one level further in
 #[unsafe(no_mangle)]
-extern "C" fn press_at(bytes: usize, x: f64, y: f64, tolerance: f64, is_second: bool) {
-    let selected = with_input(bytes, |input| Reader(input).texts());
-    with_drawing(|Drawing { store, painter, .. }| {
-        let picked = painter.pick(store, &selected, [x, y], tolerance);
-        let pressed = picked.map(|number| Pressed::new(painter, &selected, number, is_second));
+extern "C" fn press_at(x: f64, y: f64, tolerance: f64, is_second: bool) {
+    with_drawing(|drawing| {
+        let Drawing {
+            painter, selected, ..
+        } = drawing;
+        let picked = painter.pick(&drawing.store, selected.ids(), [x, y], tolerance);
+        let pressed = picked.map(|number| {
+            let selected = selected.places(painter.ordered().items());
+            Pressed::new(painter, &selected, number, is_second)
+        });
         let Pressed { whole, further } = pressed.unwrap_or_default();
         let items = painter.ordered().items();
         with_answer(|out| {
@@ -161,14 +174,13 @@ extern "C" fn press_at(bytes: usize, x: f64, y: f64, tolerance: f64, is_second: 
     });
 }
 
-/// The ids of the shapes that a box touches, with their groups. The input is the ids of the selected
-/// shapes
+/// The ids of the shapes that a box touches, with their groups
 #[unsafe(no_mangle)]
-extern "C" fn touched_by(bytes: usize, left: f64, top: f64, right: f64, bottom: f64) {
-    let selected = with_input(bytes, |input| Reader(input).texts());
-    with_drawing(|Drawing { store, painter, .. }| {
-        painter.order(store, false);
-        let places = touched(painter, &selected, [left, top], [right, bottom]);
+extern "C" fn touched_by(left: f64, top: f64, right: f64, bottom: f64) {
+    with_drawing(|drawing| {
+        drawing.painter.order(&mut drawing.store, false);
+        let (painter, selected) = (&drawing.painter, drawing.selected.ids());
+        let places = touched(painter, selected, [left, top], [right, bottom]);
         with_answer(|out| write_ids(out, painter.ordered().items(), &places));
     });
 }
@@ -176,12 +188,10 @@ extern "C" fn touched_by(bytes: usize, left: f64, top: f64, right: f64, bottom: 
 const MOVES: u32 = 0;
 const PINCHES: u32 = 6;
 
-/// Starts to drag shapes. `handle`: what `grabbed` gave, 0 to move them, or 6 for two fingers, which
-/// are both in the frame around them. Only then there is a second point. Whether there is a drag.
-/// The input is the ids
+/// Starts to drag the selected shapes. `handle`: what `grabbed` gave, 0 to move them, or 6 for two fingers, which
+/// are both in the frame around them. Only then there is a second point. Whether there is a drag
 #[unsafe(no_mangle)]
 extern "C" fn drag_begin(
-    bytes: usize,
     handle: u32,
     x: f64,
     y: f64,
@@ -189,23 +199,24 @@ extern "C" fn drag_begin(
     second_y: f64,
     units_per_css_px: f64,
 ) -> bool {
-    let ids = with_input(bytes, |input| Reader(input).texts());
     let first = point(x, y);
     with_drawing(
         |Drawing {
              store,
              painter,
              drag,
+             selected,
              ..
          }| {
             painter.order(store, false);
+            let selected = selected.places(painter.ordered().items());
             *drag = match handle {
-                MOVES => Some(Drag::moving(painter, &ids, first)),
+                MOVES => Some(Drag::moving(painter, selected, first)),
                 PINCHES => {
                     let fingers = [first, point(second_x, second_y)];
-                    Drag::by_pinch(painter, &ids, fingers, units_per_css_px)
+                    Drag::by_pinch(painter, selected, fingers, units_per_css_px)
                 }
-                _ => Drag::by_handle(painter, &ids, first, handle - 1, units_per_css_px),
+                _ => Drag::by_handle(painter, selected, first, handle - 1, units_per_css_px),
             };
             drag.is_some()
         },
@@ -223,9 +234,9 @@ extern "C" fn drag_to(x: f64, y: f64, snaps: bool) {
     });
 }
 
-/// The answer is the patches to write
+/// Writes the shapes where they are dragged to
 #[unsafe(no_mangle)]
-extern "C" fn drag_end(x: f64, y: f64, snaps: bool) {
+extern "C" fn drag_end(x: f64, y: f64, snaps: bool) -> u32 {
     with_drawing(
         |Drawing {
              store,
@@ -233,12 +244,10 @@ extern "C" fn drag_end(x: f64, y: f64, snaps: bool) {
              drag,
              ..
          }| {
-            let patches = drag
-                .take()
-                .map(|drag| drag.end(store, painter, point(x, y), snaps));
-            answer_patches(&patches.unwrap_or_default());
+            let end = |drag: Drag| drag.end(store, painter, point(x, y), snaps);
+            answer_to(drag.take().map_or(Ok(false), end))
         },
-    );
+    )
 }
 
 #[unsafe(no_mangle)]

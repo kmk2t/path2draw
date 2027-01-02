@@ -13,21 +13,25 @@ use path2draw::scene::Issue;
 use path2draw::scene::history::{Given, Outcome, Store};
 use path2draw::scene::order::z_between;
 use path2draw::scene::table::{Shape, Table};
-use path2draw::scene::value::{Object, Text, key};
+use path2draw::scene::value::{Object, Text, Value, key};
 use path2draw::sort::sort;
 use path2draw::tools::drag::Drag;
 use path2draw::tools::erase::Eraser;
+use path2draw::tools::select::Selected;
 
 pub struct Drawing {
     pub store: Store,
     pub painter: Painter,
     pub eraser: Option<Eraser>,
     pub drag: Option<Drag>,
+    pub selected: Selected,
     /// The version that JavaScript knows
     known: Option<Arc<Table>>,
     pub sent: Sent,
     /// The version that the listeners of the changes know, and what they saw of a press since
     told: Arc<Table>,
+    /// The version of the last `since_kept`
+    kept: Option<Arc<Table>>,
     told_of_press: Option<Arc<Table>>,
 }
 
@@ -128,7 +132,7 @@ fn refuse(issues: &[Issue]) -> u32 {
     REFUSED
 }
 
-fn answer_to(outcome: Outcome) -> u32 {
+pub fn answer_to(outcome: Outcome) -> u32 {
     match outcome {
         Ok(false) => UNCHANGED,
         Ok(true) => CHANGED,
@@ -172,9 +176,11 @@ extern "C" fn open(bytes: usize, is_file: bool, limit: usize) -> u32 {
                 store,
                 told: now,
                 told_of_press: None,
+                kept: None,
                 painter: Painter::default(),
                 eraser: None,
                 drag: None,
+                selected: Selected::default(),
                 known: None,
                 sent,
             };
@@ -372,6 +378,40 @@ extern "C" fn drafted() {
         let shown = drawing.painter.shown(&mut drawing.store);
         shown.changes(&now, |number, old, new| news.add(number, old, new));
         news.write(&mut drawing.sent, &now);
+    });
+}
+
+/// For what is kept of the shapes that are shown: the ids of those that are gone since the last time.
+/// Whether an image is another one
+#[unsafe(no_mangle)]
+extern "C" fn since_kept() -> bool {
+    with_drawing(|drawing| {
+        let shown = drawing.painter.shown(&mut drawing.store);
+        let empty = Table::new(None, Value::Undefined);
+        let kept = drawing.kept.as_deref().unwrap_or(&empty);
+        let image = |shape: Option<&Arc<Shape>>| {
+            shape.map_or(Value::Undefined, |shape| shape.value.get(&key::IMAGE).clone())
+        };
+        let (mut gone, mut is_image_changed) = (Vec::new(), false);
+        shown.changes(kept, |_, old, new| {
+            is_image_changed |= image(old) != image(new);
+            gone.extend(old.filter(|old| new.is_none_or(|new| new.id() != old.id())));
+        });
+        with_answer(|out| {
+            write_count(out, gone.len());
+            gone.iter().for_each(|shape| write_text(out, shape.id()));
+        });
+        drawing.kept = Some(shown);
+        is_image_changed
+    })
+}
+
+/// The listeners are told from now on
+#[unsafe(no_mangle)]
+extern "C" fn skip_news() {
+    with_drawing(|drawing| {
+        drawing.told = drawing.store.now().clone();
+        drawing.told_of_press = None;
     });
 }
 

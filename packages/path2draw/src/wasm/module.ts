@@ -34,14 +34,15 @@ export interface Exports {
   pen_line(bytes: number): void;
   read_path(bytes: number): void;
   check_patch(bytes: number): void;
-  erase_begin(bytes: number, radius: number, isPart: boolean): void;
+  select(bytes: number): void;
+  are_selectable(): number;
+  erase_begin(radius: number, isPart: boolean): void;
   erase_to(x: number, y: number): number;
   erase_show(bytes: number): void;
-  erase_end(): void;
-  pick(bytes: number, x: number, y: number, tolerance: number): number;
-  frames(bytes: number, unitsPerCssPx: number): void;
+  erase_end(): number;
+  pick(x: number, y: number, tolerance: number): number;
+  frames(unitsPerCssPx: number): void;
   grabbed(
-    bytes: number,
     x: number,
     y: number,
     range: number,
@@ -49,10 +50,9 @@ export interface Exports {
     resize: boolean,
     rotate: boolean,
   ): number;
-  press_at(bytes: number, x: number, y: number, tolerance: number, isSecond: boolean): void;
-  touched_by(bytes: number, left: number, top: number, right: number, bottom: number): void;
+  press_at(x: number, y: number, tolerance: number, isSecond: boolean): void;
+  touched_by(left: number, top: number, right: number, bottom: number): void;
   drag_begin(
-    bytes: number,
     handle: number,
     x: number,
     y: number,
@@ -61,7 +61,7 @@ export interface Exports {
     unitsPerCssPx: number,
   ): number;
   drag_to(x: number, y: number, snaps: boolean): void;
-  drag_end(x: number, y: number, snaps: boolean): void;
+  drag_end(x: number, y: number, snaps: boolean): number;
   drag_cancel(): void;
   update(bytes: number, writes: boolean): number;
   regroup(bytes: number, what: number, a: number, b: number): number;
@@ -92,6 +92,8 @@ export interface Exports {
   added_by_press(): void;
   drafted(): void;
   news(): void;
+  skip_news(): void;
+  since_kept(): number;
   news_of_press(bytes: number): void;
   news_of(bytes: number): void;
   rescue_room(): number;

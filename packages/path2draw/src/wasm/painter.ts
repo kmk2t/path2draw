@@ -113,14 +113,13 @@ export class WasmPainter {
     options: DrawSceneOptions,
     paintNodes?: LiveShapes["paint"],
   ): boolean {
-    const { at, view, selected, isSharp } = frame;
+    const { at, view, isSharp } = frame;
     const { width, height } = ctx.canvas;
     const send = (to: Writer) => {
       for (const n of [width, height, ...at, view.x, view.y, view.width, view.height]) {
         to.number(n);
       }
       to.number(isSharp ? 1 : 0);
-      to.texts(selected);
     };
     const isScaled =
       this.#module.callWithColors(send, (bytes) => this.#module.exports.draw(bytes)) !== 0;

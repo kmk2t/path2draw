@@ -2,7 +2,6 @@
 //! to copy, align and remove them. Each writes into an `Update` and gives ids.
 
 use super::frame::Frame;
-use super::groups::is_selectable;
 use crate::scene::ids::Ids;
 use crate::scene::reach::{Reach, matrix_of};
 use crate::scene::table::Shape;
@@ -51,7 +50,7 @@ pub fn shape_ids(shapes: &[Arc<Shape>], ids: &[Text], only_selectable: bool) -> 
     let mut all = Vec::new();
     for id in ids {
         let is_member = |shape: &&Arc<Shape>| {
-            (!only_selectable || is_selectable(shape))
+            (!only_selectable || shape.is_touchable())
                 && ids_of(shape.value.get(&key::GROUPS)).any(|own| own == *id)
         };
         let mut members = Vec::new();
@@ -112,7 +111,7 @@ impl Given {
             }
         }
         let is_whole = |group: &Group, is_given: &[bool]| {
-            let can_be_selected = |at: &&usize| is_selectable(&all[**at]);
+            let can_be_selected = |at: &&usize| Shape::is_touchable(&all[**at]);
             let has_any = group.members.iter().any(|at| can_be_selected(&at));
             let mut counted = group
                 .members
@@ -390,6 +389,7 @@ fn frame_of(shape: &Shape) -> Option<Frame> {
     let path = Shape {
         serial: shape.serial,
         born: shape.born,
+        look: 0,
         reach: Reach::of(&value, None),
         value,
     };
@@ -419,7 +419,7 @@ fn parts_along(axis: usize, given: &Given, is_frozen: impl Fn(&Shape) -> bool) -
         });
         let part = &mut parts[place];
         part.shapes.push(shape.clone());
-        let frame = is_selectable(shape).then(|| frame_of(shape)).flatten();
+        let frame = shape.is_touchable().then(|| frame_of(shape)).flatten();
         for corner in frame.iter().flat_map(|frame| frame.corners(0.0)) {
             let n = [corner.x, corner.y][axis];
             (part.low, part.high) = (part.low.min(n), part.high.max(n));

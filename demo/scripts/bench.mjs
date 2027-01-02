@@ -1,6 +1,6 @@
 // Times what a drawing with very many shapes does often: opening it, a frame, what is hit, a drag
 // and the eraser. It is for comparing two builds on one machine, and CI does not run it.
-//   bun run --filter path2draw build && node demo/scripts/bench.mjs [dist ...] [--shapes=10000] [--only=name] [--own] [--profile]
+//   bun run --filter path2draw build && node demo/scripts/bench.mjs [dist ...] [--shapes=10000] [--only=name] [--own] [--profile [--last]]
 // `--own` leaves out what the browser does to fill, stroke and copy pixels: then it times only what
 // path2draw does. With several folders of builds their rounds take turns, so that a slow moment of the machine meets
 // all of them.
@@ -92,10 +92,20 @@ async function inPage({ count, isOwn }) {
     const painted = () => canvas.getContext("2d").getImageData(0, 0, 1, 1);
     return { drawing, fire, painted, canvas };
   };
+  /** For the profile: when what was timed began and ended */
+  globalThis.timed = [];
   const time = (work) => {
     const from = performance.now();
     work();
-    return performance.now() - from;
+    const to = performance.now();
+    globalThis.timed.push([from, to]);
+    return to - from;
+  };
+  /** Something that the profile shows, to know its clock by */
+  globalThis.clockOfProfile = function clockOfProfile() {
+    const from = performance.now();
+    while (performance.now() < from + 5);
+    return from;
   };
   /** The times of a move with its frame, and of the painting that the browser puts off */
   const moves = (on, points, each = frame) => {
@@ -262,8 +272,13 @@ for (const name of names.filter((name) => name.includes(ONLY))) {
         await session.send("Profiler.setSamplingInterval", { interval: 200 });
         await session.send("Profiler.start");
       }
-      const times = await page.evaluate((name) => globalThis.scenarios[name](), name);
-      if (session) printProfile((await session.send("Profiler.stop")).profile);
+      const { times, clock, timed } = await page.evaluate((name) => {
+        const clock = globalThis.clockOfProfile();
+        globalThis.timed.length = 0;
+        const times = globalThis.scenarios[name]();
+        return { times, clock, timed: globalThis.timed };
+      }, name);
+      if (session) printProfile((await session.send("Profiler.stop")).profile, clock, timed);
       // The first round warms up
       if (round === 0) continue;
       for (const [part, list] of Object.entries(times)) {
@@ -280,8 +295,8 @@ for (const name of names.filter((name) => name.includes(ONLY))) {
 }
 await browser.close();
 
-/** The functions that took most of the time */
-function printProfile({ nodes, samples, timeDeltas }) {
+/** The functions that took most of the time that was timed, or of its last part with `--last` */
+function printProfile({ nodes, samples, timeDeltas, startTime }, clock, timed) {
   const own = new Map();
   const nameOf = new Map(
     nodes.map(({ id, callFrame: { functionName, url, lineNumber, columnNumber } }) => [
@@ -289,7 +304,17 @@ function printProfile({ nodes, samples, timeDeltas }) {
       `${functionName || "(anonymous)"} ${url.split("/").at(-1)}:${lineNumber}:${columnNumber}`,
     ]),
   );
+  let now = startTime;
+  const at = timeDeltas.map((delta) => {
+    now += delta;
+    return now / 1000;
+  });
+  const isClock = (id) => nameOf.get(id).startsWith("clockOfProfile");
+  const ahead = at[samples.findIndex(isClock)] - clock;
+  const spans = given.includes("--last") ? timed.slice(-1) : timed;
   samples.forEach((id, i) => {
+    const moment = at[i] - ahead;
+    if (!spans.some(([from, to]) => from <= moment && moment <= to)) return;
     const name = nameOf.get(id);
     own.set(name, (own.get(name) ?? 0) + timeDeltas[i] / 1000);
   });

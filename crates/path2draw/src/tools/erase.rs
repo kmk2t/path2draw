@@ -8,9 +8,9 @@ use crate::geometry::num::{ceil, hypot, sqrt};
 use crate::geometry::path::{self, C, L, M, Path, Z};
 use crate::paint::Painter;
 use crate::paint::order::Ordered;
-use crate::scene::history::Store;
+use crate::scene::history::{Outcome, Store};
 use crate::scene::order::z_between;
-use crate::scene::reach::{matrix_of, outline};
+use crate::scene::reach::outline;
 use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Key, Object, Text, Value, key};
 use alloc::sync::Arc;
@@ -152,16 +152,17 @@ impl Eraser {
         painter.set_draft(self.patches_of(store.now(), |_| true), Vec::new());
     }
 
-    /// As `patches`, without the shapes that someone else holds since, or changed since a part of
-    /// them was erased
-    pub fn end(&mut self, store: &Store, painter: &Painter) -> Vec<Value> {
+    /// Writes what `show` showed last, without the shapes that someone else holds since, or changed
+    /// since a part of them was erased
+    pub fn end(&mut self, store: &mut Store, painter: &Painter) -> Outcome {
         let now = store.now();
         let is_part = self.is_part;
-        self.patches_of(now, |shape| {
+        let patches = self.patches_of(now, |shape| {
             let is_same = |now: &&Arc<Shape>| !is_part || core::ptr::eq(&***now, shape);
             let now = store.find(shape.id()).filter(is_same);
             now.is_some_and(|now| painter.is_free(now))
-        })
+        });
+        store.apply(&patches)
     }
 
     fn patches_of(&mut self, now: &Table, is_in: impl Fn(&Shape) -> bool) -> Vec<Value> {
@@ -209,7 +210,7 @@ impl Target {
             return false;
         }
         let value = &self.shape.value;
-        let [a, b, c, d, e, f] = *matrix_of(value);
+        let [a, b, c, d, e, f] = self.shape.reach.matrix;
         let size = a * d - b * c;
         let (x, y) = (on.x - e, on.y - f);
         let on = point((d * x - c * y) / size, (a * y - b * x) / size);
@@ -235,7 +236,7 @@ fn is_near(shape: &Shape, radius: f64, from: Point, to: Point) -> bool {
         return false;
     };
     // A tolerance goes farther in the direction in which the transform makes the shape longer
-    let [a, b, c, d, ..] = *matrix_of(&shape.value);
+    let [a, b, c, d, ..] = shape.reach.matrix;
     let most = sqrt(a * a + b * b + c * c + d * d) / sqrt((a * d - b * c).abs());
     let by = radius * most.max(1.0);
     !(from.x.max(to.x) + by < x

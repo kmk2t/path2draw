@@ -16,6 +16,8 @@ pub struct Shape {
     pub serial: u64,
     /// The serial that the shape had when its id came into the drawing: the order of the ids
     pub born: u64,
+    /// The serial of the first shape that is as this one but for the transform. 0 in no store
+    pub look: u64,
     pub value: Object,
     pub reach: Reach,
 }
@@ -26,6 +28,7 @@ impl Shape {
         Shape {
             serial: 0,
             born: 0,
+            look: 0,
             reach: Reach::of(&value, None),
             value,
         }
@@ -33,7 +36,7 @@ impl Shape {
 
     /// Whether a press can meet it: it is neither hidden nor locked
     pub fn is_touchable(&self) -> bool {
-        !self.reach.is_hidden && self.value.get(&key::LOCKED).is_undefined()
+        !self.reach.is_hidden && !self.reach.is_locked
     }
 
     fn text(&self, key: &super::value::Key) -> &[u8] {

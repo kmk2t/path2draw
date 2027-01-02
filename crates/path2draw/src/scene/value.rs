@@ -226,6 +226,17 @@ impl Object {
         }
     }
 
+    /// A copy with another value of this property
+    pub fn with(&self, key: &Key, value: Value) -> Self {
+        let mut all = Vec::with_capacity(self.0.len() + 1);
+        let others = self.0.iter().take_while(|(own, _)| own != key);
+        all.extend(others.cloned());
+        let at = all.len();
+        all.push((key.clone(), value));
+        all.extend(self.0.iter().skip(at + 1).cloned());
+        Object::new(all)
+    }
+
     pub fn remove(&mut self, key: &Key) {
         Arc::make_mut(&mut self.0).retain(|(own, _)| own != key);
     }

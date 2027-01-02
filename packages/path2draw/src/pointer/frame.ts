@@ -95,13 +95,12 @@ export function strokeThinRect(
   y: number,
   width: number,
   height: number,
-  dashed = true,
 ): void {
   const dash = FRAME_DASH_CSS_PX * unitsPerCssPx;
   ctx.save();
   ctx.strokeStyle = color;
   ctx.lineWidth = FRAME_LINE_WIDTH_CSS_PX * unitsPerCssPx;
-  ctx.setLineDash(dashed ? [dash, dash] : []);
+  ctx.setLineDash([dash, dash]);
   ctx.strokeRect(x, y, width, height);
   ctx.restore();
 }
@@ -112,7 +111,6 @@ export function strokeBox(
   color: string,
   box: SelectionBox,
   gap: number,
-  dashed?: boolean,
 ): void {
   ctx.save();
   ctx.transform(...box.matrix);
@@ -124,8 +122,40 @@ export function strokeBox(
     box.minY - gap,
     box.maxX - box.minX + gap * 2,
     box.maxY - box.minY + gap * 2,
-    dashed,
   );
+  ctx.restore();
+}
+
+/** As `strokeBox` for each, without dashes and with this part of its gap, but quick for very many */
+export function strokeBoxes(
+  ctx: OverlayArguments[0],
+  unitsPerCssPx: number,
+  color: string,
+  boxes: readonly SelectionBox[],
+  partOfGap: number,
+): void {
+  if (boxes.length === 0) return;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.setLineDash([]);
+  const line = FRAME_LINE_WIDTH_CSS_PX * unitsPerCssPx;
+  ctx.lineWidth = line;
+  for (const box of boxes) {
+    const { matrix, scale, minX, minY } = box;
+    const [a, b, c, d, e, f] = matrix;
+    const gap = box.gap * partOfGap;
+    const [x, y] = [minX - gap, minY - gap];
+    const [width, height] = [box.maxX - minX + gap * 2, box.maxY - minY + gap * 2];
+    if (b === 0 && c === 0 && a === d && a > 0) {
+      ctx.strokeRect(a * x + e, a * y + f, a * width, a * height);
+      continue;
+    }
+    ctx.save();
+    ctx.transform(...matrix);
+    ctx.lineWidth = line / scale;
+    ctx.strokeRect(x, y, width, height);
+    ctx.restore();
+  }
   ctx.restore();
 }
 

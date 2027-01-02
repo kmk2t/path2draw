@@ -553,6 +553,7 @@ impl<'a> Seeing<'a> {
         Some(Shape {
             serial: shape.serial,
             born: shape.born,
+            look: 0,
             reach: Reach::of(&value, Some(shape)),
             value,
         })

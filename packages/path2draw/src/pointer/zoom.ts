@@ -2,7 +2,7 @@ import type { ShapeId } from "../core/types.ts";
 import type { CanvasChange, ZoomGestures, ZoomGesturesOptions } from "../publicInterface.ts";
 import { type Arranging, idsOf } from "./arrange.ts";
 import type { Drawing } from "./attach.ts";
-import { selectedShapesIn, toolResizesWithTwoFingers, writeAsStep } from "./frame.ts";
+import { selectedShapesIn, toolResizesWithTwoFingers } from "./frame.ts";
 import { checkOptionalBoolean, type ToolEnv } from "./tool.ts";
 
 export type { ZoomGestures, ZoomGesturesOptions };
@@ -92,10 +92,9 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
         if (!resize) return;
         const { arranging, factor } = resize;
         resize = null;
-        const patches = write && factor !== null ? arranging.end(factor, 0, false) : [];
-        arranging.cancel();
         env.setDraft([]);
-        writeAsStep(env.store, patches);
+        if (write && factor !== null) arranging.end(factor, 0, false);
+        else arranging.cancel();
       };
 
       const zoomAround = (factor: number, clientX: number, clientY: number): CanvasChange => {
@@ -163,7 +162,7 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
           if (resize) {
             const { arranging, distance } = resize;
             resize.factor = Math.hypot(now.x - other.x, now.y - other.y) / distance;
-            env.setDraft(arranging.to(resize.factor, 0, false), arranging.along);
+            env.setDraft(arranging.to(resize.factor, 0, false));
           } else {
             drawing.changeCanvas({
               ...(distance > 0 &&

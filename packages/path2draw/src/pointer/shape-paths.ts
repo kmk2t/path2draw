@@ -35,7 +35,7 @@ export class ShapePaths {
     return shape && this.get(shape) === path ? shape : undefined;
   }
 
-  prune(keep: (id: ShapeId) => boolean): void {
-    for (const id of [...this.#byId.keys()]) if (!keep(id)) this.#byId.delete(id);
+  drop(ids: readonly ShapeId[]): void {
+    for (const id of ids) this.#byId.delete(id);
   }
 }

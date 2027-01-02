@@ -33,6 +33,11 @@ impl IdSet {
         IdSet(ids)
     }
 
+    /// Whether the shape is one of them
+    pub fn names(&self, shape: &Shape) -> bool {
+        !self.0.is_empty() && self.has(shape.id())
+    }
+
     pub fn has(&self, id: &[u8]) -> bool {
         self.0.binary_search_by(|one| one.bytes().cmp(id)).is_ok()
     }
@@ -105,13 +110,11 @@ impl Painter {
             let Some(shape) = shape else {
                 return patch.get(&key::OP).is("put");
             };
-            let has = |key| !shape.value.get(&key).is_undefined();
-            let is_held = has(key::HIDDEN) || has(key::LOCKED);
             patch.get(&key::OP).is("put")
-                || !self.frozen.has(shape.id()) && (!is_held || self.going_along.has(shape.id()))
+                || !self.frozen.names(shape) && (shape.is_touchable() || self.going_along.names(shape))
         };
         let may_move = |moved: &Moved, shape: &Shape| {
-            (moved.goes_along || shape.is_touchable()) && !self.frozen.has(shape.id())
+            (moved.goes_along || shape.is_touchable()) && !self.frozen.names(shape)
         };
         let drafts = [&mut self.held[..], &mut self.draft];
         let shown = store.with_draft(drafts, may_change, &self.dragged, may_move);
@@ -125,7 +128,7 @@ impl Painter {
     }
 
     pub fn is_frozen(&self, shape: &Shape) -> bool {
-        self.frozen.has(shape.id())
+        self.frozen.names(shape)
     }
 
     /// Gets `ordered` ready. `is_drafted`: with the draft

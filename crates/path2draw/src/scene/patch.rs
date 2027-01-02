@@ -18,22 +18,30 @@ pub struct Names {
 impl Names {
     pub fn shape(&mut self, value: Object, before: Option<&Shape>) -> Arc<Shape> {
         let reach = Reach::of(&value, before);
-        self.made(value, reach, before)
+        let born = before.map(|before| before.born);
+        self.made(value, reach, born, None)
     }
 
     /// The same shape with another transform
     fn placed(&mut self, shape: &Shape, matrix: [f64; 6]) -> Arc<Shape> {
-        let mut value = shape.value.clone();
-        value.set(key::TRANSFORM, Value::Numbers(Arc::new(matrix)));
-        let reach = shape.reach.placed(&value);
-        self.made(value, reach, Some(shape))
+        let reach = shape.reach.placed(&matrix);
+        let matrix = Value::Numbers(Arc::new(matrix));
+        let value = shape.value.with(&key::TRANSFORM, matrix);
+        self.made(value, reach, Some(shape.born), Some(shape.look))
     }
 
-    fn made(&mut self, value: Object, reach: Reach, before: Option<&Shape>) -> Arc<Shape> {
+    fn made(
+        &mut self,
+        value: Object,
+        reach: Reach,
+        born: Option<u64>,
+        look: Option<u64>,
+    ) -> Arc<Shape> {
         self.last_serial += 1;
         Arc::new(Shape {
             serial: self.last_serial,
-            born: before.map_or(self.last_serial, |before| before.born),
+            born: born.unwrap_or(self.last_serial),
+            look: look.unwrap_or(self.last_serial),
             reach,
             value,
         })
@@ -88,6 +96,13 @@ impl<'a> Edit<'a> {
             self.set(number, None);
             return Ok(None);
         };
+        if let [(key::TRANSFORM, matrix)] = props.properties()
+            && let Some(matrix) = matrix.numbers().and_then(|matrix| matrix.try_into().ok())
+        {
+            let shape = self.names.placed(&old, matrix);
+            self.set(number, Some(shape));
+            return Ok(None);
+        }
         let mut next = old.value.clone();
         for (key, value) in props.properties() {
             match value {

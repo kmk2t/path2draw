@@ -2,7 +2,7 @@
 //! takes its place at once: when a change stops halfway, nothing of it is there.
 
 use super::SCHEMA;
-use super::check::{Issue, check_scene};
+use super::check::{Issue, check_patch, check_scene};
 use super::patch::{Edit, Names};
 use super::table::{Shape, Table, Written};
 use super::update::Update;
@@ -254,8 +254,13 @@ impl Store {
         for patch in patches {
             edit.apply(patch, None)?;
         }
-        let Some(table) = edit.done() else {
-            return Ok(false);
+        let table = edit.done();
+        Ok(self.write(table))
+    }
+
+    fn write(&mut self, table: Option<Table>) -> bool {
+        let Some(table) = table else {
+            return false;
         };
         let mut next = self.state.clone();
         let before = core::mem::replace(&mut next.now, Arc::new(table));
@@ -263,7 +268,28 @@ impl Store {
             next.record(before, self.limit);
         }
         self.commit(next);
-        Ok(true)
+        true
+    }
+
+    /// As `apply`, for shapes that only get another transform, by their numbers. What is wrong with
+    /// one of those is in a patch for it
+    pub fn place(
+        &mut self,
+        placed: &[(u32, [f64; 6])],
+        patch: impl Fn(&Shape, [f64; 6]) -> Value,
+    ) -> Outcome {
+        for (number, matrix) in placed {
+            let shape = self.state.now.at(*number);
+            if let Some(shape) = shape.filter(|_| !matrix.iter().all(|n| n.is_finite())) {
+                check_patch(&patch(shape, *matrix))?;
+            }
+        }
+        let mut edit = Edit::new(&mut self.names, &self.state.now);
+        for (number, matrix) in placed {
+            edit.place(*number, *matrix);
+        }
+        let table = edit.done();
+        Ok(self.write(table))
     }
 
     /// As `apply`, but always as one step to undo: under an open step the patches are written below

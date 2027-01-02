@@ -16,10 +16,6 @@ pub fn path_of(shape: &Shape) -> Arc<[Value]> {
     path.unwrap_or_else(|| Arc::new([]))
 }
 
-pub fn is_selectable(shape: &Shape) -> bool {
-    !shape.reach.is_hidden && shape.value.get(&key::LOCKED).is_undefined()
-}
-
 #[derive(Clone)]
 struct Member {
     path: Arc<[Value]>,
@@ -40,7 +36,7 @@ pub struct Groups<'a> {
 impl<'a> Groups<'a> {
     pub fn new(items: &'a [Item]) -> Self {
         let member = |(place, item): (usize, &Item)| {
-            if item.shape.value.get(&key::GROUPS).is_undefined() {
+            if !item.shape.reach.is_in_groups {
                 return None;
             }
             let path = path_of(&item.shape);
@@ -51,8 +47,13 @@ impl<'a> Groups<'a> {
         Groups { items, members }
     }
 
+    /// Whether no shape is in a group
+    pub fn is_empty(&self) -> bool {
+        self.members.is_empty()
+    }
+
     fn is_selectable(&self, place: usize) -> bool {
-        is_selectable(&self.items[place].shape)
+        self.items[place].shape.is_touchable()
     }
 
     /// What presses on a shape select, from the outermost group in to the shape alone: of each level
