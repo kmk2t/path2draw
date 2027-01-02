@@ -1,6 +1,6 @@
 // Compares the tools of the module with those of JavaScript, which ask the canvas of Chromium: where a
-// shape is hit, at random points of random shapes, and what an eraser leaves of random drawings. Run
-// it by hand after a change of `crates/path2draw/src/tools`:
+// shape is hit, at random points of random shapes, what an eraser leaves of random drawings, and what is selected and
+// dragged in them. Run it by hand after a change of `crates/path2draw/src/tools`:
 // node scripts/build-wasm.mjs && node scripts/check-wasm-tools.mjs [shapes] [seed]
 // A difference within half a unit of an edge does not count. About 1 in 30,000 of the others is
 // one too: where a wide line turns sharply, the canvas is not exact.
@@ -13,6 +13,7 @@ import { wasmFile } from "./build-wasm.mjs";
 const [shapes = 3000, seed = 1] = process.argv.slice(2).map(Number);
 const MOST_DIFFERENT = 1 / 10_000;
 const MOST_ERASED_DIFFERENT = 1 / 200;
+const MOST_ARRANGED_DIFFERENT = 1 / 1000;
 
 const src = resolve(import.meta.dirname, "../src");
 // There is no such file
@@ -28,6 +29,8 @@ const [{ output }] = await build({
         id === entry
           ? `export { createHitTester } from "${src}/pointer/hit.ts";
              export { eraserTool } from "${src}/pointer/eraser.ts";
+             export { arrangerIn, framesIn } from "${src}/pointer/arrange.ts";
+             export { selectedShapesIn } from "${src}/pointer/frame.ts";
              export { toolFunction } from "${src}/pointer/tool.ts";
              export { createSceneStore } from "${src}/core/memory-store.ts";
              export { unseenIds } from "${src}/core/morph-pairs.ts";
@@ -159,12 +162,12 @@ async function compare({ code, wasm, shapes, seed }) {
     return { shown, left: Object.values(store.getScene().shapes).map(nameless).sort() };
   };
   /** Whether both are the same but for the last digit of a number */
-  const isAlike = (a, b) => {
-    const number = /-?\d+(\.\d+)?/g;
+  const isAlike = (a, b, by = 0.021) => {
+    const number = /-?\d+(\.\d+)?(e-\d+)?/g;
     const [first, second] = [a, b].map((one) => JSON.stringify(one));
     if (first.replace(number, "") !== second.replace(number, "")) return false;
     const others = second.match(number) ?? [];
-    return (first.match(number) ?? []).every((n, at) => Math.abs(n - others[at]) < 0.021);
+    return (first.match(number) ?? []).every((n, at) => Math.abs(n - others[at]) < by);
   };
   for (let i = 0; i < shapes; i++) {
     const shapesOfScene = scene();
@@ -194,7 +197,115 @@ async function compare({ code, wasm, shapes, seed }) {
       erasedDifferent.push({ shapes: shapesOfScene, options, way, expected, made });
     }
   }
-  return { counts, different, erased, erasedDifferent };
+
+  const arranged = { drawings: 0, pressed: 0, touched: 0, grabbed: 0, dragged: 0, written: 0 };
+  const arrangedDifferent = [];
+  /** What is worked out of a drawing with groups, with the same numbers for both */
+  const arrange = (store, arranger, framesOf, draft, plan) => {
+    const { first, to, units, tolerance, isSecond, ids, handle, pinch, snaps, other } = plan;
+    const sorted = (list) => [...(list ?? [])].sort();
+    const inOrder = (patches) => patches.toSorted((a, b) => (a.id < b.id ? -1 : 1));
+    const { whole, further } = arranger.pressed(first, tolerance, isSecond);
+    const has = { resize: true, rotate: true };
+    const found = {
+      frames: framesOf(units),
+      pressed: [sorted(whole), sorted(further)],
+      touched: arranger.touchedBy(first, to),
+      grabbed: arranger.grabbed(first, 30 * units, units, has) ?? null,
+    };
+    const drag = pinch
+      ? arranger.pinch(ids, [first, to], units)
+      : arranger.drag(ids, first, units, handle);
+    if (!drag) return found;
+    const way = pinch ? [pinch, 0, false] : [to.x, to.y, snaps];
+    draft.set(drag.to(...way));
+    const shown = Object.values(draft.scene().shapes).map(({ id, transform }) => [id, transform]);
+    const framesOfDraft = drag.turned ?? framesOf(units).all;
+    draft.set([]);
+    store.apply(other);
+    const written = inOrder(drag.end(...way));
+    return { ...found, shown, framesOfDraft, written };
+  };
+  for (let i = 0; i < shapes; i++) {
+    const shapesOfScene = Object.fromEntries(
+      Object.entries(scene()).map(([id, { motion, ...made }]) => {
+        const most = made.type === "path" ? 4 : 1;
+        const groups = ["g", "h", "i"].slice(0, Math.floor(random() * most));
+        if (groups.length > 1 && random() < 0.5) groups[groups.length - 1] = "j";
+        return [id, { ...made, ...(groups.length && { groups }) }];
+      }),
+    );
+    const all = Object.keys(shapesOfScene);
+    const ids = random() < 0.2 ? all : all.filter(() => random() < 0.5);
+    const point = () => ({ x: number(), y: number() });
+    const changed = one(all);
+    const plan = {
+      first: point(),
+      to: point(),
+      units: one([0.5, 1, 3]),
+      tolerance: one([0, 4, 16]),
+      isSecond: random() < 0.5,
+      ids,
+      handle: one([undefined, 0, 1, 2, 3, 4, 4]),
+      pinch: random() < 0.2 && one([0, 0.5, 1, 2.5]),
+      snaps: random() < 0.5,
+      other: one([
+        [],
+        [],
+        [{ op: "delete", id: changed }],
+        [{ op: "update", id: changed, props: { z: "a" } }],
+      ]),
+    };
+    const js = path2draw.createSceneStore({
+      schema: 2,
+      width: Number.POSITIVE_INFINITY,
+      height: Number.POSITIVE_INFINITY,
+      shapes: shapesOfScene,
+    });
+    const data = { schema: 2, infinite: true, shapes: shapesOfScene };
+    const store = path2draw.createWasmStore(new DrawingModule(module), data);
+    // Where a shape is hit is compared above
+    const pick = (scene, x, y, tolerance) =>
+      scene.shapes[store.inModule.pick(x, y, tolerance, ids)?.id];
+    const env = { store: js, hit: { pick }, selection: () => ids };
+    let drafted = [];
+    const draft = {
+      set(patches) {
+        drafted = patches;
+      },
+      scene() {
+        const shapes = { ...js.getScene().shapes };
+        for (const { id, props } of drafted) shapes[id] = { ...shapes[id], ...props };
+        return { ...js.getScene(), shapes };
+      },
+    };
+    const framesOf = (units) => {
+      const scene = draft.scene();
+      return path2draw.framesIn(scene, path2draw.selectedShapesIn(scene, env), units);
+    };
+    const expected = arrange(js, path2draw.arrangerIn(env), framesOf, draft, plan);
+    const { inModule } = store;
+    const made = arrange(
+      store,
+      inModule.arranger(ids),
+      (units) => inModule.frames(ids, units),
+      {
+        set: (patches) => patches !== "shown" && inModule.setDraft(patches, []),
+        scene: () => inModule.shown(),
+      },
+      plan,
+    );
+    arranged.drawings++;
+    if (expected.pressed[0].length) arranged.pressed++;
+    if (expected.touched.length) arranged.touched++;
+    if (expected.grabbed !== null) arranged.grabbed++;
+    if (expected.shown) arranged.dragged++;
+    if (expected.written?.length) arranged.written++;
+    if (!isAlike(expected, made, 1e-5)) {
+      arrangedDifferent.push({ shapes: shapesOfScene, plan, expected, made });
+    }
+  }
+  return { counts, different, erased, erasedDifferent, arranged, arrangedDifferent };
 }
 
 const demo = createRequire(resolve(import.meta.dirname, "../../../demo/package.json"));
@@ -203,12 +314,16 @@ try {
   const page = await browser.newPage();
   const wasm = readFileSync(wasmFile).toString("base64");
   const given = { code: output[0].code, wasm, shapes, seed };
-  const { counts, different, erased, erasedDifferent } = await page.evaluate(compare, given);
+  const { counts, different, erased, erasedDifferent, arranged, arrangedDifferent } =
+    await page.evaluate(compare, given);
   for (const one of different) console.log(JSON.stringify(one));
   console.log(counts, `different: ${different.length}`);
   for (const one of erasedDifferent.slice(0, 5)) console.log(JSON.stringify(one));
   console.log(erased, `different: ${erasedDifferent.length}`);
+  for (const one of arrangedDifferent.slice(0, 5)) console.log(JSON.stringify(one));
+  console.log(arranged, `different: ${arrangedDifferent.length}`);
   const isTooMuch =
+    arrangedDifferent.length > arranged.drawings * MOST_ARRANGED_DIFFERENT ||
     different.length > counts.points * MOST_DIFFERENT ||
     erasedDifferent.length > erased.drags * MOST_ERASED_DIFFERENT;
   if (isTooMuch) process.exitCode = 1;

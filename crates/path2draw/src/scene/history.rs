@@ -63,6 +63,12 @@ pub struct Shown {
     pub put: Option<Arc<Shape>>,
 }
 
+impl Shown {
+    pub fn new(patch: Value) -> Self {
+        Shown { patch, put: None }
+    }
+}
+
 /// Whether the drawing changed, or what is wrong with the change
 pub type Outcome = Result<bool, Vec<Issue>>;
 
@@ -177,11 +183,11 @@ impl Store {
     /// and those that are not valid are left out.
     pub fn with_draft(
         &mut self,
-        draft: &mut [Shown],
+        drafts: [&mut [Shown]; 2],
         may_change: impl Fn(&Object, Option<&Shape>) -> bool,
     ) -> Version {
         let mut edit = Edit::new(&mut self.names, &self.state.now);
-        for Shown { patch, put } in draft {
+        for Shown { patch, put } in drafts.into_iter().flatten() {
             let Some(object) = patch.object() else {
                 continue;
             };

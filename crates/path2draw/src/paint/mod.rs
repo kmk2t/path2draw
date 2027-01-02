@@ -16,15 +16,15 @@ use order::{Item, Ordered};
 
 /// A list of ids that is asked often
 #[derive(Default)]
-struct IdSet(Vec<Text>);
+pub(crate) struct IdSet(Vec<Text>);
 
 impl IdSet {
-    fn new(mut ids: Vec<Text>) -> Self {
+    pub fn new(mut ids: Vec<Text>) -> Self {
         sort(&mut ids, |a, b| a.bytes().cmp(b.bytes()));
         IdSet(ids)
     }
 
-    fn has(&self, id: &[u8]) -> bool {
+    pub fn has(&self, id: &[u8]) -> bool {
         self.0.binary_search_by(|one| one.bytes().cmp(id)).is_ok()
     }
 }
@@ -32,6 +32,8 @@ impl IdSet {
 /// What a canvas shows of a drawing, besides what is written
 #[derive(Default)]
 pub struct Painter {
+    /// What stays while the draft changes
+    held: Vec<Shown>,
     draft: Vec<Shown>,
     going_along: IdSet,
     frozen: IdSet,
@@ -45,9 +47,14 @@ impl Painter {
     /// Shows patches that are not written. They leave a shape alone that is hidden or locked, unless
     /// it is `going_along` with others, and one that is frozen.
     pub fn set_draft(&mut self, draft: Vec<Value>, going_along: Vec<Text>) {
-        let shown = |patch| Shown { patch, put: None };
-        self.draft = draft.into_iter().map(shown).collect();
+        self.draft = draft.into_iter().map(Shown::new).collect();
         self.going_along = IdSet::new(going_along);
+        self.shown = None;
+    }
+
+    /// As `set_draft`, for patches that come before those of the draft, and stay when it changes
+    pub fn hold_draft(&mut self, held: Vec<Value>) {
+        self.held = held.into_iter().map(Shown::new).collect();
         self.shown = None;
     }
 
@@ -78,7 +85,7 @@ impl Painter {
             patch.get(&key::OP).is("put")
                 || !self.frozen.has(shape.id()) && (!is_held || self.going_along.has(shape.id()))
         };
-        let shown = store.with_draft(&mut self.draft, may_change);
+        let shown = store.with_draft([&mut self.held, &mut self.draft], may_change);
         self.shown = Some([shown.clone(), store.now().clone()]);
         shown
     }
@@ -86,7 +93,25 @@ impl Painter {
     /// Whether a tool may change the shape: it is not hidden, locked or frozen
     pub fn is_free(&self, shape: &Shape) -> bool {
         let is_locked = !shape.value.get(&key::LOCKED).is_undefined();
-        !(shape.reach.is_hidden || is_locked || self.frozen.has(shape.id()))
+        !(shape.reach.is_hidden || is_locked || self.is_frozen(shape))
+    }
+
+    pub fn is_frozen(&self, shape: &Shape) -> bool {
+        self.frozen.has(shape.id())
+    }
+
+    /// Gets `ordered` ready. `is_drafted`: with the draft
+    pub fn order(&mut self, store: &mut Store, is_drafted: bool) {
+        let version = if is_drafted {
+            self.shown(store)
+        } else {
+            store.now().clone()
+        };
+        self.ordered.show(&version);
+    }
+
+    pub fn ordered(&self) -> &Ordered {
+        &self.ordered
     }
 
     /// The number of the topmost shape that is hit, of those that a press may change

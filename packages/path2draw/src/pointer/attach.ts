@@ -550,9 +550,9 @@ export function attachDrawingToStore(
       }
     : tester;
   let tool: Tool | null = options.tool ?? null;
-  let draft: readonly Patch[] = [];
+  let draft: { readonly patches: readonly Patch[] } | null = null;
   let goingAlong: readonly ShapeId[] = [];
-  let dragDraft: readonly Patch[] = [];
+  let dragDraft: readonly Patch[] | "shown" = [];
   let heldDraft: readonly Patch[] = [];
   const toolEnders = new Set<() => void>();
   const endTool = (): void => {
@@ -833,17 +833,17 @@ export function attachDrawingToStore(
     return viewMemo;
   };
 
-  let shownMemo: { base: Scene; draft: readonly Patch[]; scene: Scene } | null = null;
+  let shownMemo: { base: Scene; draft: object; scene: Scene } | null = null;
   const shownScene = (): Scene => {
     const base = store.getScene();
-    if (draft.length === 0) return base;
+    if (!draft) return base;
     if (shownMemo?.base === base && shownMemo.draft === draft) return shownMemo.scene;
     if (inModule) {
       shownMemo = { base, draft, scene: inModule.shown() };
       return shownMemo.scene;
     }
     const edit = editScene(base);
-    for (const patch of draft) {
+    for (const patch of draft.patches) {
       const hiddenLockedOrFrozenSinceThePress =
         patch.op !== "put" &&
         !touchableIn(edit.scene, patch.id) &&
@@ -863,7 +863,7 @@ export function attachDrawingToStore(
   } | null = null;
   const shownSelection = (): ShapeSelection => {
     const committed = currentSelection();
-    if (draft.length === 0 || committed.shapes.length === 0) return committed;
+    if (!draft || committed.shapes.length === 0) return committed;
     const scene = shownScene();
     if (shownSelectionMemo?.scene === scene && shownSelectionMemo.committed === committed) {
       return shownSelectionMemo.value;
@@ -984,7 +984,7 @@ export function attachDrawingToStore(
       }
       paintPart(frameAndHandlesCanBeGrabbedBeyondTheEdge, () => {
         const overlay = tool && !drawFrame && toolFunction(tool).overlay;
-        if (overlay) overlay(ctx, shownScene(), envSharedByEveryDragAndOverlay);
+        if (overlay) overlay(ctx, shownScene, envSharedByEveryDragAndOverlay);
       });
       if (options.afterDraw) paintPart(shapesStopAtTheEdge, () => options.afterDraw?.(ctx));
       for (const painter of painters) {
@@ -1004,15 +1004,17 @@ export function attachDrawingToStore(
     });
   };
 
-  const showDrafts = (drag: readonly Patch[], held: readonly Patch[]): void => {
+  const showDrafts = (drag: typeof dragDraft, held: readonly Patch[]): void => {
     if (destroyed) return;
+    if (held !== heldDraft) inModule?.holdDraft(held);
+    if (drag !== "shown") inModule?.setDraft(drag, goingAlong);
     dragDraft = drag;
     heldDraft = held;
-    draft = held.length > 0 ? [...held, ...drag] : drag;
-    inModule?.setDraft(draft, goingAlong);
+    const patches = drag === "shown" ? held : [...held, ...drag];
+    draft = patches.length > 0 || drag === "shown" ? { patches } : null;
     schedule();
   };
-  const setDraft = (patches: readonly Patch[], along: readonly ShapeId[] = []): void => {
+  const setDraft = (patches: typeof dragDraft, along: readonly ShapeId[] = []): void => {
     goingAlong = along;
     showDrafts(patches, heldDraft);
   };
@@ -1033,6 +1035,8 @@ export function attachDrawingToStore(
     topZ: topZNow,
     erase: (radius: number, isPart: boolean) =>
       liveNow() ? undefined : inModule?.erase(radius, isPart, selectedIds),
+    arranger: () => (liveNow() ? undefined : inModule?.arranger(selectedIds)),
+    frames: (unitsPerCssPx: number) => inModule?.frames(selectedIds, unitsPerCssPx),
     unitsPerPixel: () => unitsPerPixel().x,
     redraw: schedule,
     color: () => pen.color,
@@ -1541,7 +1545,7 @@ export function attachDrawingToStore(
   const preview = (shape: ShapeDraft | null): void => {
     if (destroyed) return;
     if (shape === null) {
-      if (draft.length > 0) setDraft([]);
+      if (draft) setDraft([]);
       return;
     }
     if (typeof shape !== "object") {
@@ -1609,7 +1613,7 @@ export function attachDrawingToStore(
       else dragBase = store.getScene();
       const env = {
         ...envSharedByEveryDragAndOverlay,
-        setDraft(patches: readonly Patch[], along?: readonly ShapeId[]) {
+        setDraft(patches: typeof dragDraft, along?: readonly ShapeId[]) {
           if (alive) setDraft(patches, along);
         },
       };
@@ -1767,7 +1771,7 @@ export function attachDrawingToStore(
     cancel(): void {
       if (destroyed) return;
       tracker.cancel();
-      if (draft.length > 0) setDraft([]);
+      if (draft) setDraft([]);
     }
     finishTool(): boolean {
       if (destroyed || !tool) return false;

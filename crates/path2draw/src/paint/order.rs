@@ -176,10 +176,20 @@ impl Ordered {
 
     /// The items from the topmost that a press can meet: of a morph only the form that is to be seen
     pub fn pressable(&self, selected: &[Text]) -> impl Iterator<Item = &Item> {
-        let others: Vec<(usize, bool)> = self.other_forms(selected).collect();
+        let unseen = self.unseen(selected);
         let all = self.items.iter().enumerate().rev();
-        all.filter(move |(at, _)| !others.iter().any(|(other, _)| other == at))
+        all.filter(move |(at, _)| !unseen.contains(at))
             .map(|(_, item)| item)
+    }
+
+    /// The places that a press cannot meet
+    pub fn unseen(&self, selected: &[Text]) -> Vec<usize> {
+        self.other_forms(selected).map(|(other, _)| other).collect()
+    }
+
+    /// From the lowest
+    pub fn items(&self) -> &[Item] {
+        &self.items
     }
 
     /// Of each morph the form that is not the one to see, and whether it is there but faint

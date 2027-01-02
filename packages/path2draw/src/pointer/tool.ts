@@ -3,6 +3,7 @@ import type { Patch, Scene, Shape, ShapeId } from "../core/index.ts";
 import type { Matrix } from "../core/matrix.ts";
 import type { SceneStore } from "../core/store.ts";
 import type { Tool } from "../publicInterface.ts";
+import type { Arranger, Frames } from "./arrange.ts";
 import type { Erasing } from "./eraser.ts";
 import type { HitTester } from "./hit.ts";
 import type { Drag, PointerSample } from "./track.ts";
@@ -16,9 +17,10 @@ export interface ToolEnv {
   /**
    * Shows patches on top of the scene without writing them. Pass `[]` to clear.
    * The draft is cleared when the drag ends or is cancelled. A patch of a hidden or locked shape
-   * is left out, unless `along` has its id: it goes along with its group.
+   * is left out, unless `along` has its id: it goes along with its group. `"shown"`: the drawing
+   * shows them already, as it made them itself (`arranger`).
    */
-  setDraft(patches: readonly Patch[], along?: readonly ShapeId[]): void;
+  setDraft(patches: readonly Patch[] | "shown", along?: readonly ShapeId[]): void;
   /**
    * Whether a tool may change the shape now. Under `draw` it is false for a hidden, a locked and a
    * frozen shape (`freezeShapes` of `internals.ts`). Without it, a tool takes a shape that is
@@ -45,6 +47,10 @@ export interface ToolEnv {
   topZ?(): string;
   /** Starts to erase, where the drawing does that itself. `isPart`: only what the eraser touches of a line */
   erase?(radius: number, isPart: boolean): Erasing | undefined;
+  /** Works out what presses and drags do to the selected shapes, where the drawing does that itself */
+  arranger?(): Arranger | undefined;
+  /** As `arranger`, for the boxes around the selected shapes as they are shown */
+  frames?(unitsPerCssPx: number): Frames | undefined;
   /** How many drawing units one CSS pixel of the canvas covers. A tool uses it for sizes that are meant in pixels, such as a grab range. Without it, a tool takes 1 */
   unitsPerPixel?(): number;
   /** Asks for a redraw (at most one per frame), for when something the tool's `overlay` reads has changed */
@@ -104,13 +110,13 @@ export interface ToolParts {
    * (the handles of the selected shape, for example). `draw` calls it on every redraw,
    * after the shapes and before `afterDraw`, with a context in drawing coordinates.
    *
-   * @param scene The scene as the canvas shows it, with the draft of a drag in progress.
+   * @param scene Gives the scene as the canvas shows it, with the draft of a drag in progress.
    * @param env The selection and the size of a pixel, as the tool function gets them.
    */
   overlay?(
     ctx: CanvasRenderingContext2D,
-    scene: Scene,
-    env: Pick<ToolEnv, "selected" | "selection" | "unitsPerPixel">,
+    scene: () => Scene,
+    env: Pick<ToolEnv, "selected" | "selection" | "unitsPerPixel" | "frames">,
   ): void;
   /**
    * Ends the shape the tool is still building, so that the next press starts a new one

@@ -44,7 +44,7 @@ export interface Parts {
   finish?(): boolean | undefined;
   overlay?(
     ctx: CanvasRenderingContext2D,
-    scene: Scene,
+    scene: () => Scene,
     env: Pick<Env, "selected" | "selection" | "unitsPerPixel">,
   ): void;
   adding?: boolean;
