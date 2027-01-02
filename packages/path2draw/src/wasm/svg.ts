@@ -1,11 +1,35 @@
 import { element } from "../svg/markup.ts";
-import { checkedOptions, notFinite, type RenderToSVGOptions } from "../svg/render-svg.ts";
 import type { Reader } from "./codec.ts";
 import type { DrawingModule } from "./module.ts";
+
+/** What `toSVG` takes. */
+export interface RenderToSVGOptions {
+  /** Number of decimal places for numbers (width, transform, stroke width, etc.) (0 to 20, default 6). `d` is written as is, without rounding */
+  precision?: number;
+  /** Which background the colors are for; left out, they are as drawn */
+  theme?: "light" | "dark" | "auto" | undefined;
+  /** `false` leaves the background out */
+  background?: boolean | undefined;
+}
 
 const NOTHING_MOVES = 1;
 const NOT_FINITE = 3;
 const THEMES = ["light", "dark", "auto"] as const;
+
+/** The options with their defaults, or an error */
+function checkedOptions(options: RenderToSVGOptions) {
+  const { precision = 6, theme, background = true } = options;
+  if (!Number.isInteger(precision) || precision < 0 || precision > 20) {
+    throw new RangeError("precision must be an integer from 0 to 20");
+  }
+  if (theme !== undefined && theme !== "light" && theme !== "dark" && theme !== "auto") {
+    throw new TypeError('theme must be "light", "dark" or "auto"');
+  }
+  if (typeof background !== "boolean") throw new TypeError("background must be true or false");
+  return { precision, theme, background };
+}
+
+const notFinite = (value: number): RangeError => new RangeError(`non-finite number: ${value}`);
 
 /** Reads an element, whose names are there as text only the first time */
 function readElement(from: Reader, names: string[]): Element {

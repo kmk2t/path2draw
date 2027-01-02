@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fakeStore, type Shape } from "../../testing/fake-store.ts";
 import { canvasForSquares, mouseOn, type Square, square } from "../../testing/squares.ts";
-import { toolParts } from "../../testing/tool.ts";
+import { toolOn, toolParts } from "../../testing/tool.ts";
 // colocation-ignore: a press on a real drawing, for what shows during the drag and what it writes
 import { draw } from "./attach.ts";
 import { freezeShapes, writeShapes } from "./internals.ts";
@@ -314,16 +314,20 @@ describe("the frames moveTool draws around groups", () => {
         rects.push(`${look} ${x} to ${x + width}`);
       },
     };
+    const store = fakeStore([
+      shape("a", 0, "body/eye"),
+      shape("b", 50, "body/eye"),
+      shape("c", 100, "body"),
+      shape("d", 200),
+    ]);
+    const { env } = toolOn(moveTool(), store, {
+      selection: () => selection,
+      unitsPerPixel: () => 1,
+    });
     toolParts(moveTool(options)).overlay?.(
       ctx as unknown as CanvasRenderingContext2D,
-      () =>
-        fakeStore([
-          shape("a", 0, "body/eye"),
-          shape("b", 50, "body/eye"),
-          shape("c", 100, "body"),
-          shape("d", 200),
-        ]).getScene(),
-      { selection: () => selection, unitsPerPixel: () => 1 },
+      store.getScene,
+      env,
     );
     return rects;
   }

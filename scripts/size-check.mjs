@@ -17,16 +17,16 @@ const writeDocs = process.argv.includes("--docs");
 const checkDocs = process.argv.includes("--docs-check");
 
 const GZIP_BYTES_LINES = {
-  path2draw: { warning: 205_000, error: 250_000 },
-  "path2draw/ui": { warning: 300_000, error: 350_000 },
-  "path2draw/agent": { warning: 210_000, error: 250_000 },
-  "path2draw/trace": { warning: 290_000, error: 350_000 },
-  "path2draw/animate": { warning: 215_000, error: 250_000 },
+  path2draw: { warning: 185_000, error: 250_000 },
+  "path2draw/ui": { warning: 265_000, error: 350_000 },
+  "path2draw/agent": { warning: 195_000, error: 250_000 },
+  "path2draw/trace": { warning: 275_000, error: 350_000 },
+  "path2draw/animate": { warning: 190_000, error: 250_000 },
 };
 
-const FIVE_OR_MORE_TOOLS_WARNING = 215_000;
+const FIVE_OR_MORE_TOOLS_WARNING = 190_000;
 
-const EDIT_TOOL = { text: "[^MLCQZ]", of: "editTool" };
+const EDIT_TOOL = { text: "editTool", of: "editTool" };
 const TEXT_FIELD = { text: "compositionstart", of: "the text field of textTool and editTool" };
 const IMAGE_SHAPE = { text: "createImageBitmap", of: "imageShape" };
 const APP_CSS = { text: "@layer path2draw-ui{", of: "the CSS of path2draw/ui" };
@@ -37,7 +37,7 @@ const ROOM = { text: "createRoom:", of: "path2draw/room" };
 const ZOOM_GESTURES = { text: "gesturestart", of: "zoomGestures" };
 const AGENT = { text: "path2draw_read_drawing", of: "path2draw/agent" };
 const TRACE = { text: "traceImage: colors", of: "path2draw/trace" };
-const ANIMATE = { text: "animateTransform", of: "path2draw/animate" };
+const ANIMATE = { text: "play: loop:", of: "path2draw/animate" };
 const CONVERT_PANEL = {
   text: "p2d-button p2d-convert-button",
   of: "the panel of Convert to shapes",

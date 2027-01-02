@@ -1,5 +1,5 @@
 import { shapePath } from "../canvas/draw.ts";
-import type { Shape, ShapeId } from "../core/index.ts";
+import type { Shape, ShapeId } from "../core/types.ts";
 
 function sameGeometry(a: Shape, b: Shape): boolean {
   if (a.type === "path") return b.type === "path" && a.d === b.d;

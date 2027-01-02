@@ -1,7 +1,7 @@
 //! What the tools ask of the module. `packages/path2draw/src/wasm/store.ts` calls these.
 
 use crate::buffers::{with_answer, with_input};
-use crate::codec::{Reader, write_count, write_number, write_text, write_value};
+use crate::codec::{Reader, write_count, write_number, write_numbers, write_text, write_value};
 use crate::drawing::{Drawing, with_drawing};
 use alloc::vec::Vec;
 use path2draw::geometry::fit::{Point, point};
@@ -11,16 +11,8 @@ use path2draw::scene::value::Value;
 use path2draw::tools::drag::Drag;
 use path2draw::tools::erase::Eraser;
 use path2draw::tools::frame::{Frame, Frames, Handles};
-use path2draw::tools::hit;
 use path2draw::tools::points;
 use path2draw::tools::select::{Pressed, selected_in, touched};
-
-/// Whether a point hits a shape that need not be one of the drawing. The input is the shape
-#[unsafe(no_mangle)]
-extern "C" fn is_hit(bytes: usize, x: f64, y: f64, tolerance: f64) -> bool {
-    let shape = with_input(bytes, |input| Reader(input).object());
-    hit::hits_alone(&shape, [x, y], tolerance)
-}
 
 /// 1 more than the number of the topmost shape that is hit and may be changed, or 0. The input is
 /// the ids of the selected shapes
@@ -326,7 +318,7 @@ extern "C" fn reshape(
 /// it, and how far away. The input is the numbers of all curves, 8 for each
 #[unsafe(no_mangle)]
 extern "C" fn nearest(bytes: usize, x: f64, y: f64) -> usize {
-    let numbers = with_input(bytes, read_numbers);
+    let numbers = with_input(bytes, |input| Reader(input).all_numbers());
     let (mut best, mut along, mut away) = (0, 0.0, f64::INFINITY);
     for (i, n) in numbers.as_chunks::<8>().0.iter().enumerate() {
         let cubic = [0, 2, 4, 6].map(|at| point(n[at], n[at + 1]));
@@ -342,23 +334,25 @@ extern "C" fn nearest(bytes: usize, x: f64, y: f64) -> usize {
     best
 }
 
-fn read_numbers(input: &[u8]) -> Vec<f64> {
-    let mut input = Reader(input);
-    let count = input.count();
-    input.numbers(count).collect()
+/// The points of path data that is one line from point to point, or none. The input is the path data
+#[unsafe(no_mangle)]
+extern "C" fn points_of_line(bytes: usize) {
+    let numbers = with_input(bytes, |input| points::points_of(&Reader(input).text()));
+    with_answer(|out| write_numbers(out, &numbers));
 }
 
 /// The path data of a new shape. `kind`: 0 for lines from point to point, 1 for closed ones, 2 for a
-/// line of the pen with the tolerance `by`, 3 for an ellipse between two corners, and 4 for a box
-/// with the radius `by`. The input is the numbers of the points
+/// line of the pen with the width `by`, 3 for an ellipse between two corners, 4 for a box with
+/// the radius `by`, and 5 for short path data from point to point. The input is the numbers of the points
 #[unsafe(no_mangle)]
-extern "C" fn path_of(bytes: usize, kind: u32, by: f64) {
-    let numbers = with_input(bytes, read_numbers);
+extern "C" fn path_of(bytes: usize, kind: u32, by: f64, pixel: f64) {
+    let numbers = with_input(bytes, |input| Reader(input).all_numbers());
     let corners = || numbers.first_chunk().copied().unwrap_or_default();
     let path = match kind {
         0 | 1 => points::lines_data(&numbers, kind == 1),
-        2 => pen::fitted(&numbers, by),
+        2 => pen::fitted(&numbers, pen::tolerance(by, pixel)),
         3 => points::ellipse_data(corners()),
+        5 => points::short_lines_data(&numbers),
         _ => points::round_rect_data(corners(), by),
     };
     with_answer(|out| write_text(out, path.as_bytes()));

@@ -1,6 +1,6 @@
 import type { ShapeId } from "../core/types.ts";
 import type { CanvasChange, ZoomGestures, ZoomGesturesOptions } from "../publicInterface.ts";
-import { type Arranging, idsOf, pinchIn } from "./arrange.ts";
+import { type Arranging, idsOf } from "./arrange.ts";
 import type { Drawing } from "./attach.ts";
 import { selectedShapesIn, toolResizesWithTwoFingers, writeAsStep } from "./frame.ts";
 import { checkOptionalBoolean, type ToolEnv } from "./tool.ts";
@@ -82,10 +82,7 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
         const ids = idsOf(shapes);
         const fingers = [inDrawing(a), inDrawing(b)] as const;
         const units = env.unitsPerPixel?.() ?? 1;
-        const arranger = env.arranger?.();
-        const arranging = arranger
-          ? arranger.pinch(ids, fingers, units)
-          : pinchIn(env, ids, fingers, units);
+        const arranging = env.arranger().pinch(ids, fingers, units);
         if (!arranging) return null;
         env.select?.(ids);
         return { arranging, distance, factor: null };

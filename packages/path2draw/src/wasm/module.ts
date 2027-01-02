@@ -1,5 +1,4 @@
 import { paintedWith } from "../canvas/painted-with.ts";
-import { passPathBox } from "../core/path-box.ts";
 import type { Shape } from "../core/types.ts";
 import { Reader, Writer } from "./codec.ts";
 
@@ -26,6 +25,14 @@ export interface Exports {
   hold_draft(bytes: number): void;
   freeze(bytes: number): void;
   is_hit(bytes: number, x: number, y: number, tolerance: number): number;
+  look_at(bytes: number): void;
+  topmost_at(x: number, y: number, tolerance: number): number;
+  box_around(): void;
+  box_of(bytes: number, ofWhat: number): void;
+  drawn_path(bytes: number): void;
+  pen_line(bytes: number): void;
+  read_path(bytes: number): void;
+  check_patch(bytes: number): void;
   erase_begin(bytes: number, radius: number, isPart: boolean): void;
   erase_to(x: number, y: number): number;
   erase_show(bytes: number): void;
@@ -56,7 +63,7 @@ export interface Exports {
   drag_end(x: number, y: number, snaps: boolean): void;
   drag_cancel(): void;
   update(bytes: number, writes: boolean): number;
-  regroup(bytes: number, writes: boolean, what: number, a: number, b: number): number;
+  regroup(bytes: number, what: number, a: number, b: number): number;
   shape_ids(bytes: number, onlySelectable: boolean): void;
   points_of(bytes: number, unitsPerCssPx: number): number;
   reshape(
@@ -70,7 +77,8 @@ export interface Exports {
     d: number,
   ): void;
   nearest(bytes: number, x: number, y: number): number;
-  path_of(bytes: number, kind: number, by: number): void;
+  path_of(bytes: number, kind: number, by: number, pixel: number): void;
+  points_of_line(bytes: number): void;
   forget_pictures(): void;
   draw(bytes: number): number;
   at_rest(hasShapes: boolean): void;
@@ -227,7 +235,6 @@ export class DrawingModule {
     if (!(flags & 1)) return to[number] as Known;
     const before = this.#written[number]?.shape;
     const shape = from.object(before) as unknown as Shape;
-    passPathBox(before, shape);
     return this.#keep(to, { number, shape, serial, born });
   }
 

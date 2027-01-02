@@ -1,11 +1,10 @@
-// Does the same to the store in JavaScript and to the one in the module, and compares after each
-// operation: the drawing, what is told, what is thrown and what can be undone.
+// Does random things to random drawings, and compares after each operation with what it was before: the
+// drawing, what is told, what is thrown and what can be undone.
 import assert from "node:assert/strict";
 import fc from "fast-check";
-import { sceneFromData, sceneToData, withPathsOnly } from "../src/core/data.ts";
-import { createSceneStore } from "../src/core/memory-store.ts";
 import { DrawingModule } from "../src/wasm/module.ts";
 import { createWasmStore } from "../src/wasm/store.ts";
+import { checkAnswers } from "./check-wasm-answers.mjs";
 
 const IMAGE = "data:image/png;base64,iVBORw0KGgo=";
 const WEIRD = [
@@ -269,52 +268,29 @@ const stateOf = (store, times) => {
 };
 const canTravel = ({ canUndo, canRedo }) => ({ canUndo, canRedo });
 
-export async function checkStores(module, numRuns) {
-  const runs = { numRuns, seed: 275 };
-  fc.assert(
-    fc.property(perhapsBad(drawing), (data) => {
-      const open = [
-        () => createSceneStore(withPathsOnly(sceneFromData(data))),
-        () => createWasmStore(new DrawingModule(module), data, {}, true),
-      ];
-      const [js, wasm] = open.map((create) => outcomeOf(() => stateOf(create(), () => 0)));
-      assert.deepStrictEqual(wasm, js);
-    }),
-    runs,
+export async function checkStores(module, runs) {
+  await checkAnswers("path2draw/tests/answers/opened", perhapsBad(drawing), runs, (data) =>
+    outcomeOf(() => stateOf(createWasmStore(new DrawingModule(module), data, {}, true), () => 0)),
   );
-  fc.assert(
-    fc.property(
-      drawing.filter(({ schema }) => schema === 2),
-      fc.constantFrom(0, 1, 3, 200),
-      fc.array(operation, { maxLength: 25 }),
-      (data, historyLimit, operations) => {
-        const open = outcomeOf(() => sceneFromData(data));
-        if (open.throws) return;
-        const js = createSceneStore(open.gives, { historyLimit });
-        const wasm = createWasmStore(new DrawingModule(module), sceneToData(open.gives), {
-          historyLimit,
-        });
-        const times = [told(js), told(wasm)];
-        const steps = [[], []];
-        let isOrderSame = true;
-        for (const operation of operations) {
-          const before = wasm.getScene().shapes;
-          const outcomes = [js, wasm].map((store, i) =>
-            outcomeOf(() => perform(store, steps[i], operation)),
-          );
-          assert.deepStrictEqual(outcomes[1], outcomes[0], JSON.stringify(operation));
-          // An id that is written into several versions of the history has one place in the order of
-          // the ids here, and one for each version in JavaScript. No drawing shows that order
-          isOrderSame &&= !["writeOutsideHistory", "applyAsOwnStep"].includes(operation[0]);
-          const states = [stateOf(js, times[0]), stateOf(wasm, times[1])];
-          if (!isOrderSame) for (const { order } of states) order.sort();
-          assert.deepStrictEqual(states[1], states[0]);
-          if (outcomes[1].throws) assert.equal(wasm.getScene().shapes, before);
-        }
-      },
-    ),
-    runs,
+  const given = fc.tuple(
+    drawing.filter(({ schema }) => schema === 2),
+    fc.constantFrom(0, 1, 3, 200),
+    fc.array(operation, { maxLength: 25 }),
   );
+  await checkAnswers("path2draw/tests/answers/stores", given, runs, (one) => {
+    const [data, historyLimit, operations] = one;
+    const open = () => createWasmStore(new DrawingModule(module), data, { historyLimit });
+    const { gives: store, ...refused } = outcomeOf(open);
+    if (!store) return refused;
+    const times = told(store);
+    const steps = [];
+    return operations.map((operation) => {
+      const before = store.getScene().shapes;
+      const outcome = outcomeOf(() => perform(store, steps, operation));
+      if (outcome.throws) assert.equal(store.getScene().shapes, before);
+      return { outcome, state: stateOf(store, times) };
+    });
+  });
   checkManyIds(module);
   for (const historyLimit of [-1, Number.NaN, 0.5]) {
     const open = () =>

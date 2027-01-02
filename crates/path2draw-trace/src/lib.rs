@@ -3,7 +3,7 @@
 //! Turns the pixels of a picture into filled outlines. [`trace`](trace::trace) gives a [`Task`] that
 //! goes on a little at a time, so that a page or an app can do other things in between, and stop it.
 //!
-//! `packages/path2draw/src/trace/` has the same in JavaScript, and both give the same shapes.
+//! `packages/path2draw/src/trace/` takes the pixels from the page and gives the shapes back.
 
 extern crate alloc;
 #[cfg(test)]

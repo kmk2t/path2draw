@@ -12,14 +12,14 @@ import {
   type ShapeUpdate,
   shapeAt,
 } from "../index.ts";
-import { drawScene, shapePath } from "./draw.ts";
+import { drawShapes, shapePath } from "./draw.ts";
 
 declare const ctx: CanvasRenderingContext2D;
 declare const offscreen: OffscreenCanvasRenderingContext2D;
-declare const scene: Parameters<typeof drawScene>[1];
+declare const scene: Parameters<typeof drawShapes>[1];
 
-drawScene(ctx, scene);
-drawScene(offscreen, scene, { cache: new WeakMap() });
+drawShapes(ctx, scene);
+drawShapes(offscreen, scene, { cache: new WeakMap() });
 const path: Path2D = shapePath(Object.values(scene.shapes)[0] as Parameters<typeof shapePath>[0]);
 
 // The members of a drawing: what they take and what they give.

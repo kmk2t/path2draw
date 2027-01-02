@@ -16,6 +16,7 @@ mod motion;
 mod once;
 mod paint;
 mod rescue;
+mod shapes;
 mod svg;
 mod tools;
 mod update;
@@ -31,11 +32,13 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     core::arch::wasm32::unreachable()
 }
 
-/// Reads path data of `bytes` bytes. Answers with 6 numbers: the code of the fault (0 without one),
+/// Reads path data. Answers with 6 numbers: the code of the fault (0 without one),
 /// the index of its byte, and the box as x, y, width and height (NaN without one).
 #[unsafe(no_mangle)]
 extern "C" fn read_path(bytes: usize) {
-    let (read, fault) = with_input(bytes, path::parse);
+    let (read, fault) = with_input(bytes, |input| {
+        path::parse(codec::Reader(input).text().bytes())
+    });
     let [x, y, width, height] = path::bounds(&read.list).unwrap_or([f64::NAN; 4]);
     let (code, index) = fault.map_or((0, 0), |fault| (fault.code, fault.index));
     with_answer(|out| {

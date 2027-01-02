@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   applyToPoint,
-  determinant,
   fromDOMMatrix2DInit,
   IDENTITY,
   invert,
@@ -9,7 +8,6 @@ import {
   type Matrix,
   multiply,
   scaleOf,
-  toDOMMatrix,
 } from "./matrix.ts";
 
 describe("fromDOMMatrix2DInit", () => {
@@ -73,17 +71,6 @@ describe("multiply", () => {
   });
 });
 
-describe("determinant", () => {
-  it("a mirror is negative", () => {
-    expect(determinant([-1, 0, 0, 1, 0, 0])).toBe(-1);
-    expect(determinant(IDENTITY)).toBe(1);
-  });
-
-  it("uses all four elements of the linear part", () => {
-    expect(determinant([1, 2, 3, 4, 5, 6])).toBe(-2);
-  });
-});
-
 describe("scaleOf", () => {
   it("is the square root of how much the area grows, for a mirror too", () => {
     expect(scaleOf([2, 0, 0, 8, 5, 6])).toBe(4);
@@ -112,23 +99,5 @@ describe("invert", () => {
   it("takes a determinant down to 1e-12", () => {
     expect(invert([1e-12, 0, 0, 1, 0, 0])).not.toBeNull();
     expect(invert([0.9e-12, 0, 0, 1, 0, 0])).toBeNull();
-  });
-});
-
-describe("toDOMMatrix", () => {
-  it("passes 6 elements to the injected constructor", () => {
-    class Fake {
-      init: number[];
-      constructor(init: number[]) {
-        this.init = init;
-      }
-    }
-    expect(toDOMMatrix([1, 2, 3, 4, 5, 6], Fake).init).toEqual([1, 2, 3, 4, 5, 6]);
-  });
-
-  it("requires a constructor in environments without DOMMatrix", () => {
-    expect(() => toDOMMatrix(IDENTITY, undefined)).toThrow(
-      new TypeError("DOMMatrix is unavailable in this environment; pass a constructor"),
-    );
   });
 });

@@ -1,16 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  given,
-  grouped,
-  groupsOf,
-  groupsOfCopies,
-  levelAround,
-  levelsOf,
-  type Member,
-  partsOf,
-  shapeIdsOf,
-  ungrouped,
-} from "./groups.ts";
+import { given, grouped, groupsOf, levelAround, levelsOf, type Member, partsOf } from "./groups.ts";
 
 const shape = (id: string, path = "", more: Partial<Member> = {}): Member => ({
   id,
@@ -35,36 +24,6 @@ const newIds = () => {
 const groupsAfter = (shapes: Member[], writes: readonly { id: string; groups: string[] }[]) =>
   shapes.map((s) => (writes.find((w) => w.id === s.id) ?? s).groups?.join("/") ?? "");
 
-describe("shapeIdsOf", () => {
-  it("puts the shapes of a group in the place of its id, each once", () => {
-    expect(shapeIdsOf(BODY, ["tree", "body", "eyeL", "l1", "none"])).toEqual([
-      "tree",
-      "l1",
-      "l2",
-      "r1",
-      "r2",
-      "m",
-      "none",
-    ]);
-  });
-
-  it("takes an id that a shape has for the shape", () => {
-    const shapes = [shape("eye"), shape("a", "eye"), shape("b", "eye")];
-    expect(shapeIdsOf(shapes, ["eye"])).toEqual(["eye"]);
-  });
-
-  it("finds the group in two places", () => {
-    const shapes = [shape("a", "body/eye"), shape("b", "body"), shape("c", "eye")];
-    expect(shapeIdsOf(shapes, ["eye"])).toEqual(["a", "c"]);
-  });
-
-  it("leaves the id of a group with nothing to keep", () => {
-    const visible = (s: Member) => !s.hidden;
-    expect(shapeIdsOf(hiding("l1"), ["eyeL"], visible)).toEqual(["l2"]);
-    expect(shapeIdsOf(hiding("l1", "l2"), ["eyeL"], visible)).toEqual(["eyeL"]);
-  });
-});
-
 describe("given", () => {
   it("brings the hidden and locked shapes of a group whose others are all given", () => {
     expect(ids(given(hiding("m"), ["l1", "l2", "r1", "r2"]).shapes)).toBe("l1 l2 r1 r2 m");
@@ -79,7 +38,7 @@ describe("given", () => {
   });
 });
 
-describe("grouped and ungrouped", () => {
+describe("grouped", () => {
   it("keeps a group inside the new one, and takes a part of a group out of it", () => {
     const { id, writes } = grouped(given(BODY, ["l1", "l2", "m", "tree"]), newIds());
     expect(id).toBe("new1");
@@ -108,27 +67,6 @@ describe("grouped and ungrouped", () => {
       "x",
       "new1/new2",
       "new1/new2",
-    ]);
-    const loose = ungrouped(given(shapes, ["a", "b", "c"]), newIds());
-    expect(loose.ids).toEqual(["x"]);
-    expect(groupsAfter(shapes, loose.writes)).toEqual(["new1", "new1", "", "eye", "eye"]);
-  });
-
-  it("undoes levels with the same shapes together", () => {
-    const shapes = [shape("a", "x/y/z"), shape("b", "x/y/z"), shape("c", "x/y/z/w")];
-    const { ids: undone, writes } = ungrouped(given(shapes, ["a", "b", "c"]), newIds());
-    expect(undone).toEqual(["x", "y", "z"]);
-    expect(groupsAfter(shapes, writes)).toEqual(["", "", "w"]);
-  });
-});
-
-describe("groupsOfCopies", () => {
-  it("gives a new id to what is copied whole only", () => {
-    const eye = given(BODY, ["l1", "l2"]);
-    const copy = groupsOfCopies(eye.whole, newIds());
-    expect(eye.shapes.map(copy)).toEqual([
-      { groups: ["body", "new1"] },
-      { groups: ["body", "new1"] },
     ]);
   });
 });

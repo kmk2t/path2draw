@@ -1,9 +1,9 @@
-// Traces the same pictures in JavaScript and in the module, and compares the shapes: every command
-// and every digit of their paths.
+// Traces random pictures, and compares the shapes with those of before: every command and every digit
+// of their paths.
 import assert from "node:assert/strict";
 import fc from "fast-check";
-import { cutOut, traceShapes } from "../src/trace/tracer.ts";
 import { cutOutInModule, traceInModule } from "../src/wasm/trace-module.ts";
+import { checkAnswers } from "./check-wasm-answers.mjs";
 
 const color = fc.tuple(...Array.from({ length: 3 }, () => fc.integer({ min: 0, max: 255 })));
 const spot = fc.record({
@@ -73,26 +73,20 @@ export function pixelsOf({ width, height, paper, ink, spots, seed }) {
   return { data, width, height };
 }
 
-export async function checkTraces(module, numRuns) {
+export async function checkTraces(module, runs) {
   const made = { areas: 0, photo: 0, lineart: 0, cutout: 0 };
-  await fc.assert(
-    fc.asyncProperty(drawn, async (of) => {
-      const { method, ...options } = of;
-      const pictures = [pixelsOf(of), pixelsOf(of)];
-      const [ours, theirs] =
-        method === "cutout"
-          ? [await cutOutInModule(module, pictures[0]), await cutOut(pictures[1])]
-          : [
-              await traceInModule(module, pictures[0], { method, ...options }),
-              await traceShapes(pictures[1], { method, ...options }),
-            ];
-      assert.deepEqual(ours, theirs);
-      made[method] += ours.length;
-    }),
-    { numRuns },
-  );
+  await checkAnswers("path2draw-trace/tests/answers/traces", drawn, runs, async (of) => {
+    const { method, ...options } = of;
+    const picture = pixelsOf(of);
+    const shapes =
+      method === "cutout"
+        ? await cutOutInModule(module, picture)
+        : await traceInModule(module, picture, { method, ...options });
+    made[method] += shapes.length;
+    return shapes;
+  });
   assert.ok(
-    Object.values(made).every((count) => count > numRuns / 20),
+    Object.values(made).every((count) => count > runs / 20),
     JSON.stringify(made),
   );
 }

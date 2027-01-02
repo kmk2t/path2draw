@@ -1,9 +1,9 @@
-import type { drawOrdered, drawShapes } from "../canvas/draw.ts";
-import type { Patch, Scene, Shape, ShapeId } from "../core/index.ts";
+import type { drawShapes } from "../canvas/draw.ts";
 import type { Matrix } from "../core/matrix.ts";
-import type { SceneStore } from "../core/store.ts";
+import type { Patch, Scene, Shape, ShapeId } from "../core/types.ts";
 import type { Node } from "../filter/nodes.ts";
 import type { Tool, ToSVGOptions } from "../publicInterface.ts";
+import type { WasmStore } from "../wasm/store.ts";
 import type { Arranger, Frames } from "./arrange.ts";
 import type { Erasing } from "./eraser.ts";
 import type { HitTester } from "./hit.ts";
@@ -14,13 +14,13 @@ export type { Tool };
 
 /** What a tool gets when a drag starts. */
 export interface ToolEnv {
-  store: SceneStore;
+  store: WasmStore;
   hit: HitTester;
   /**
    * Shows patches on top of the scene without writing them. Pass `[]` to clear.
    * The draft is cleared when the drag ends or is cancelled. A patch of a hidden or locked shape
    * is left out, unless `along` has its id: it goes along with its group. `"shown"`: the drawing
-   * shows them already, as it made them itself (`arranger`).
+   * shows them already, as it made them itself (`arranger`, `erase`).
    */
   setDraft(patches: readonly Patch[] | "shown", along?: readonly ShapeId[]): void;
   /**
@@ -29,8 +29,6 @@ export interface ToolEnv {
    * neither hidden nor locked.
    */
   touchable?(shape: Shape): boolean;
-  /** Whether the shape is frozen (`freezeShapes` of `internals.ts`), hidden and locked ones too. Without it, none is */
-  held?(shape: Shape): boolean;
   /**
    * Called by `moveTool` and `editTool` with the ids the selection is to have: the picked shape,
    * the shapes a box touched, or none. Under `draw` it is `drawing.select`. Use it when you call a
@@ -45,16 +43,16 @@ export interface ToolEnv {
   selected?(): ShapeId | null;
   /** The ids of every selected shape, bottom to top. The tools draw one frame around them while there are several, and `moveTool` a box around each */
   selection?(): readonly ShapeId[];
-  /** A `z` above those of all shapes. Without it, a tool works it out from the scene */
-  topZ?(): string;
-  /** Starts to erase, where the drawing does that itself. `isPart`: only what the eraser touches of a line */
-  erase?(radius: number, isPart: boolean): Erasing | undefined;
-  /** Works out what presses and drags do to the selected shapes, where the drawing does that itself */
-  arranger?(): Arranger | undefined;
-  /** As `arranger`, for the boxes around the selected shapes as they are shown */
-  frames?(unitsPerCssPx: number): Frames | undefined;
-  /** As `arranger`, for the path data of new shapes and the points of a path */
-  paths?: PathMaker | undefined;
+  /** A `z` above those of all shapes */
+  topZ(): string;
+  /** Starts to erase. `isPart`: only what the eraser touches of a line */
+  erase(radius: number, isPart: boolean): Erasing;
+  /** Works out what presses and drags do to the selected shapes */
+  arranger(): Arranger;
+  /** The boxes around the selected shapes as they are shown */
+  frames(unitsPerCssPx: number): Frames;
+  /** The path data of new shapes and the points of a path */
+  readonly paths: PathMaker;
   /** How many drawing units one CSS pixel of the canvas covers. A tool uses it for sizes that are meant in pixels, such as a grab range. Without it, a tool takes 1 */
   unitsPerPixel?(): number;
   /** Asks for a redraw (at most one per frame), for when something the tool's `overlay` reads has changed */
@@ -82,37 +80,24 @@ export interface ToolEnv {
    * cancelled, and what a tool holds open (a text field) is ended.
    */
   playFrames?(draw: DrawFrame): () => void;
-  /** What moves in the drawing, where the drawing works that out itself */
-  readonly motions?: MotionsOfDrawing | undefined;
-  /** The SVG that plays, where the drawing makes it itself: once, or again and again. `undefined` when nothing moves */
-  readonly animatedSVG?: ((options: ToSVGOptions, loop: boolean) => string | undefined) | undefined;
+  /** What moves in the drawing */
+  readonly motions: MotionsOfDrawing;
+  /** The SVG that plays once, or again and again. `undefined` when nothing moves */
+  animatedSVG(options: ToSVGOptions, loop: boolean): string | undefined;
   /**
    * Shows the shapes as `live` has them, until the returned function is called, while the tools go on
    * working: what they pick is what is seen. A tool with `atRest` shows the shapes as they are.
    */
   showLive?(live: LiveShapes): () => void;
-  /**
-   * The shape as the canvas shows it now: another one than in the scene while it moves
-   * ({@link showLive}), and `undefined` for the form of a morph that is not there
-   */
-  seen?(shape: Shape): Shape | undefined;
 }
 
-export type DrawFrame = (
-  ctx: Context,
-  /** What is to be drawn, with the draft of a tool */
-  scene: () => Pick<Scene, "shapes">,
-  options: Parameters<typeof drawShapes>[2],
-) => void;
+export type DrawFrame = (ctx: Context, options: Parameters<typeof drawShapes>[2]) => void;
 
 type Context = Parameters<typeof drawShapes>[0];
 
 export interface LiveShapes {
-  draw: typeof drawOrdered;
-  /** Called before each redraw with the scene that it shows */
-  begin(scene: () => Scene): void;
-  moves(shape: Shape): boolean;
-  seen(shape: Shape): Shape;
+  /** Called before each redraw */
+  begin(): void;
   /** What moves now, and what did a moment ago, where a second press is still meant for */
   moments(): readonly LiveMoment[];
   paint(ctx: Context, nodes: readonly Node[], options?: Parameters<typeof drawShapes>[2]): void;

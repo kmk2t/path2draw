@@ -1,8 +1,10 @@
 /**
- * A store for the unit tests of the tools. It keeps the scene as plain data and records what a tool
+ * A store for the unit tests of the tools. It is the store of a drawing, and records what a tool
  * writes, so that a test checks which patches the tool wrote and how they fall into undo steps.
- * It imports nothing from src: the scene format is written out here as far as the tests use it.
+ * The scene format is written out here as far as the tests use it.
  */
+import { newModule } from "../src/wasm/shared.ts";
+import { createWasmStore } from "../src/wasm/store.ts";
 
 export interface Style {
   fillStyle?: string;
@@ -53,7 +55,7 @@ export interface StrokeShape extends ShapeBase {
 export type Shape = PathShape | StrokeShape;
 
 export interface Scene {
-  schema: 1;
+  schema: 1 | 2;
   width: number;
   height: number;
   background?: string;
@@ -68,128 +70,74 @@ export type Patch =
 /** What a store gets: a patch, or points added to a stroke with `appendPoints`. */
 export type Write = Patch | { op: "append"; id: string; points: number[]; pressures?: number[] };
 
-export interface FakeStore {
+type Store = ReturnType<typeof createWasmStore>;
+
+export interface FakeStore
+  extends Pick<Store, "inModule" | "onChange" | "appendPoints" | "beginStep"> {
   getScene(): Scene;
   apply(patches: Patch | readonly Patch[]): void;
-  appendPoints(id: string, points: readonly number[], pressures?: readonly number[]): boolean;
-  beginStep(): { commit(): void; cancel(): void };
-  onChange(listener: () => void): () => void;
   /**
    * The undo steps written so far, oldest first, each as the writes in it. A write outside a step
    * is a step of its own; a cancelled step, or one that wrote nothing, is not in the list.
    */
   readonly steps: readonly (readonly Write[])[];
-  /** Puts the scene back to what it was before the last step, as an undo does, and drops that step. */
+  /** Takes back the last step, and drops it from `steps` */
   undo(): void;
 }
 
-export function withPatches(scene: Scene, patches: readonly Patch[]): Scene {
-  return patches.reduce(applyOne, scene);
-}
-
-function applyOne(scene: Scene, patch: Patch): Scene {
-  const shapes = { ...scene.shapes };
-  if (patch.op === "put") {
-    shapes[patch.shape.id] = structuredClone(patch.shape);
-  } else if (patch.op === "delete") {
-    delete shapes[patch.id];
-  } else {
-    const shape = shapes[patch.id];
-    if (!shape) return scene;
-    const next: Record<string, unknown> = { ...shape };
-    for (const [key, value] of Object.entries(patch.props)) {
-      if (value === null) delete next[key];
-      else next[key] = structuredClone(value);
-    }
-    shapes[patch.id] = next as unknown as Shape;
-  }
-  return { ...scene, shapes };
-}
-
-/**
- * Makes a `FakeStore` that starts with `shapes` on a 100 × 100 scene (or the size given).
- * Like the stores of path2draw, an update or a delete of a shape that is not there does nothing,
- * and `appendPoints` to a missing stroke returns `false`. It checks nothing else.
- */
+/** The store of a drawing that starts with `shapes` on a 100 × 100 sheet (or the size given). */
 export function fakeStore(
   shapes: readonly Shape[] = [],
   size: { width: number; height: number } = { width: 100, height: 100 },
 ): FakeStore {
-  let scene: Scene = {
-    schema: 1,
-    ...size,
-    shapes: Object.fromEntries(shapes.map((s) => [s.id, structuredClone(s)])),
+  const all = Object.fromEntries(shapes.map((shape) => [shape.id, structuredClone(shape)]));
+  const store = createWasmStore(newModule(), { schema: 2, ...size, shapes: all });
+  const steps: Write[][] = [];
+  let open: Write[] | null = null;
+  const note = (...writes: Write[]): void => {
+    if (open) open.push(...writes);
+    else steps.push(...writes.map((one) => [one]));
   };
-  const history: { before: Scene; writes: Write[] }[] = [];
-  let open: { before: Scene; writes: Write[] } | null = null;
-  const listeners = new Set<() => void>();
-  const emit = (): void => {
-    for (const listener of [...listeners]) listener();
-  };
-  const write = (w: Write, next: Scene): void => {
-    if (open) open.writes.push(w);
-    else history.push({ before: scene, writes: [w] });
-    scene = next;
-    emit();
-  };
-
   return {
-    getScene: () => scene,
+    inModule: store.inModule,
+    getScene: () => store.getScene() as Scene,
     apply(input) {
-      const patches: readonly Patch[] = Array.isArray(input) ? input : [input as Patch];
-      for (const patch of patches) write(structuredClone(patch), applyOne(scene, patch));
+      const patches = [input].flat() as Patch[];
+      store.apply(patches as Parameters<Store["apply"]>[0]);
+      note(...structuredClone(patches));
     },
     appendPoints(id, points, pressures) {
-      const shape = scene.shapes[id];
-      if (shape?.type !== "stroke") return false;
-      const next: StrokeShape = {
-        ...shape,
-        points: [...shape.points, ...points],
-        ...(pressures ? { pressures: [...(shape.pressures ?? []), ...pressures] } : {}),
-      };
-      write(
-        {
-          op: "append",
-          id,
-          points: [...points],
-          ...(pressures ? { pressures: [...pressures] } : {}),
-        },
-        applyOne(scene, { op: "put", shape: next }),
-      );
-      return true;
+      const isThere = store.appendPoints(id, points, pressures);
+      const more = pressures && { pressures: [...pressures] };
+      if (isThere) note({ op: "append", id, points: [...points], ...more });
+      return isThere;
     },
     beginStep() {
-      if (open) throw new Error("beginStep: a step is still open");
-      const current = { before: scene, writes: [] as Write[] };
-      open = current;
+      const step = store.beginStep();
+      const writes: Write[] = [];
+      open = writes;
+      const close = (): void => {
+        if (open === writes) open = null;
+      };
       return {
         commit() {
-          if (open !== current) return;
-          open = null;
-          if (current.writes.length > 0) history.push(current);
+          if (open === writes && writes.length > 0) steps.push(writes);
+          close();
+          step.commit();
         },
         cancel() {
-          if (open !== current) return;
-          open = null;
-          scene = current.before;
-          emit();
+          close();
+          step.cancel();
         },
       };
     },
-    onChange(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    onChange: store.onChange,
     get steps() {
-      return history.map((step) => step.writes);
+      return steps;
     },
     undo() {
-      const last = open ? undefined : history.pop();
-      if (!last) return;
-      scene = last.before;
-      emit();
+      steps.pop();
+      store.undo();
     },
   };
 }

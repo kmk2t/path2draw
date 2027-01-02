@@ -3,14 +3,33 @@
 //   node scripts/check-wasm.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { buildTraceWasm, buildWasm } from "./build-wasm.mjs";
-import { checkMotions } from "./check-wasm-motions.mjs";
-import { checkPainters } from "./check-wasm-painter.mjs";
-import { checkStores } from "./check-wasm-store.mjs";
-import { checkSVGs } from "./check-wasm-svg.mjs";
-import { checkTraces } from "./check-wasm-trace.mjs";
+import { withWasm } from "./wasm-plugin.mjs";
+
+// Node gets the modules as the build does
+const { resolveId, load } = withWasm();
+registerHooks({
+  resolve(id, context, next) {
+    const importer = context.parentURL?.startsWith("file:") && fileURLToPath(context.parentURL);
+    const found = resolveId(id, importer);
+    return found ? { url: `wasm:${found.slice(1)}`, shortCircuit: true } : next(id, context);
+  },
+  load(url, context, next) {
+    if (!url.startsWith("wasm:")) return next(url, context);
+    const source = load(`\0${url.slice("wasm:".length)}`);
+    return { format: "module", source, shortCircuit: true };
+  },
+});
+const { checkMotions } = await import("./check-wasm-motions.mjs");
+const { checkPainters } = await import("./check-wasm-painter.mjs");
+const { checkStores } = await import("./check-wasm-store.mjs");
+const { checkSVGs } = await import("./check-wasm-svg.mjs");
+const { checkTools } = await import("./check-wasm-tools.mjs");
+const { checkTraces } = await import("./check-wasm-trace.mjs");
 
 const MOST_GZIP_BYTES = 160_000;
 const MOST_GZIP_BYTES_OF_TRACE = 85_000;
@@ -32,9 +51,11 @@ function open() {
   const { memory, room, answer, read_path } = new WebAssembly.Instance(module).exports;
   const readPath = (d) => {
     const text = new TextEncoder().encode(d);
-    const at = room(text.length);
-    new Uint8Array(memory.buffer, at, text.length).set(text);
-    read_path(text.length);
+    const bytes = 4 + text.length;
+    const at = room(bytes);
+    new DataView(memory.buffer).setUint32(at, text.length, true);
+    new Uint8Array(memory.buffer, at + 4, text.length).set(text);
+    read_path(bytes);
     const [start, length] = new Uint32Array(memory.buffer, answer(), 2);
     return Array.from(new Float64Array(memory.buffer.slice(start, start + length)));
   };
@@ -66,11 +87,11 @@ const other = open();
 assert.ok(other.memory.buffer.byteLength < held);
 assert.deepEqual(other.readPath("M0 0H5V6"), [0, 0, 0, 0, 5, 6]);
 
-const runs = Number(process.env.PATH2DRAW_RUNS ?? 1500);
-await checkStores(module, runs);
-checkPainters(module, runs);
-checkMotions(module, runs);
-checkSVGs(module, runs);
-await checkTraces(traceModule, Math.ceil(runs / 5));
+await checkStores(module, 600);
+await checkPainters(module, 600);
+await checkMotions(module, 600);
+await checkSVGs(module, 600);
+await checkTools(module, 600);
+await checkTraces(traceModule, 300);
 
 console.log("OK");

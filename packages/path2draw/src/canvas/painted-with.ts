@@ -1,10 +1,10 @@
-import type { Rgba } from "../core/theme.ts";
+type Rgba = readonly [red: number, green: number, blue: number, alpha: number];
 
 const BYTE = 255;
 
 let pixel: CanvasRenderingContext2D | null | undefined;
 
-/** The color that a canvas paints with: of every CSS color, also those that `rgbaOf` does not read. */
+/** The numbers (0 to 1) of the color that a canvas paints with, of every CSS color. */
 export function paintedWith(css: string): Rgba {
   if (pixel === undefined) {
     pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true });

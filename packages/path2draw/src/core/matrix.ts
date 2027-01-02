@@ -47,11 +47,7 @@ export function applyToPoint(m: Matrix, x: number, y: number): [number, number] 
   return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 }
 
-export function determinant(m: Matrix): number {
-  return m[0] * m[3] - m[1] * m[2];
-}
-
-export const scaleOf = (m: Matrix): number => Math.sqrt(Math.abs(determinant(m))) || 1;
+export const scaleOf = ([a, b, c, d]: Matrix): number => Math.sqrt(Math.abs(a * d - b * c)) || 1;
 
 export function invert([a, b, c, d, e, f]: Matrix): Matrix | null {
   const det = a * d - b * c;
@@ -84,20 +80,4 @@ export function fromDOMMatrix2DInit(init: DOMMatrix2DInit = {}): Matrix {
     pick("e", "m41", init.e, init.m41, 0),
     pick("f", "m42", init.f, init.m42, 0),
   ];
-}
-
-export interface DOMMatrixConstructorLike<T> {
-  new (init: number[]): T;
-}
-
-/** Turns 6 elements into a `DOMMatrix`. The implementation can be plugged in (default is `globalThis.DOMMatrix`). */
-export function toDOMMatrix<T = unknown>(
-  m: Matrix,
-  Ctor: DOMMatrixConstructorLike<T> | undefined = (
-    globalThis as unknown as { DOMMatrix?: DOMMatrixConstructorLike<T> }
-  ).DOMMatrix,
-): T {
-  if (!Ctor)
-    throw new TypeError("DOMMatrix is unavailable in this environment; pass a constructor");
-  return new Ctor([...m]);
 }

@@ -359,9 +359,7 @@
                       "../core/**",
                       "../canvas/**",
                       "../pointer/**",
-                      "!../pointer/shape-d.ts",
                       "!../pointer/shape-data.ts",
-                      "!../core/drawn-bounds.ts",
                       "../agent/**",
                       "../agent.ts",
                       "../trace/**",
@@ -373,7 +371,7 @@
                       "path2draw/*",
                       "node:*"
                     ],
-                    "message": "src/ui/drawn.ts reads of the inside of path2draw only the form a shape is drawn in (../pointer/shape-d.ts, ../pointer/shape-data.ts) and the box of what is drawn (../core/drawn-bounds.ts); the rest of path2draw/ui uses only the main entry"
+                    "message": "src/ui/drawn.ts reads of the inside of path2draw only the shape of a ShapeData (../pointer/shape-data.ts) and what the WebAssembly works out of it (../wasm/shapes.ts); the rest of path2draw/ui uses only the main entry"
                   }
                 ]
               }
@@ -509,6 +507,7 @@
                       "../canvas/**",
                       "../pointer/**",
                       "!../pointer/text-box.ts",
+                      "!../pointer/shape-data.ts",
                       "../ui/**",
                       "../ui.ts",
                       "../room/**",
@@ -524,7 +523,7 @@
                       "path2draw/*",
                       "node:*"
                     ],
-                    "message": "path2draw/agent uses only the public interface (../publicInterface.ts) and the core (../core/), which has no DOM, and the box of a text (../pointer/text-box.ts): nothing else of another layer, no entry and no Node module, so that a page with it carries no tool of the canvas, no app and no room"
+                    "message": "path2draw/agent uses only the public interface (../publicInterface.ts) and the core (../core/), which has no DOM, the WebAssembly (../wasm/), the box of a text (../pointer/text-box.ts) and the form of a shape that a page gets (../pointer/shape-data.ts): nothing else of another layer, no entry and no Node module, so that a page with it carries no tool of the canvas, no app and no room"
                   }
                 ]
               }

@@ -1,7 +1,4 @@
 import type { Bounds } from "../core/bounds.ts";
-import { exportBox } from "../core/drawn-bounds.ts";
-import { asSeen } from "../core/morph-pairs.ts";
-import { sortedShapes } from "../core/patch.ts";
 import type { Scene, Shape } from "../core/types.ts";
 import { clearScene, drawOrdered } from "./draw.ts";
 import { createImageStore } from "./images.ts";
@@ -26,11 +23,6 @@ export interface AtRest {
   /** From the lowest */
   readonly shapes: readonly Shape[];
 }
-
-const atRestOf = (scene: Scene): AtRest => ({
-  box: exportBox(scene),
-  shapes: sortedShapes(asSeen(scene)),
-});
 
 const MAX_PIXELS = 16_777_216;
 const MAX_SIDE = 16_384;
@@ -61,20 +53,20 @@ export function fitPixels(
 }
 
 /**
- * Draws `scene` onto its own canvas as `drawScene` does, with `beforeDraw` between the background and the shapes, and turns it into a `Blob`.
+ * Draws what is `atRest` of `scene` onto a canvas of its own, with `beforeDraw` between the background and the shapes, and turns it into a `Blob`.
  * Uses `OffscreenCanvas` if available, otherwise `document.createElement("canvas")`.
  * Rejects with `RangeError` if `scale` is not a positive finite number.
  */
 export async function renderToBlob(
   scene: Scene,
-  options: RenderToBlobOptions = {},
-  atRest: (scene: Scene) => AtRest = atRestOf,
+  options: RenderToBlobOptions,
+  atRest: () => AtRest,
 ): Promise<Blob> {
   const { type = "image/png", quality, scale = 1, beforeDraw } = options;
   if (typeof scale !== "number" || !Number.isFinite(scale) || scale <= 0) {
     throw new RangeError("scale must be a positive finite number");
   }
-  const { box, shapes } = atRest(scene);
+  const { box, shapes } = atRest();
   const { width, height } = fitPixels(box.width, box.height, scale);
   const images = createImageStore();
   await images.ready(scene);

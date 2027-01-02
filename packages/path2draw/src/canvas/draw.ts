@@ -1,49 +1,23 @@
 import type { Bounds } from "../core/bounds.ts";
-import { BLUR_REACH_IN_SIGMAS, boundsWithEffects, overlaps } from "../core/drawn-bounds.ts";
+import { sortedShapes } from "../core/data.ts";
 import { imageOf } from "../core/image.ts";
 import { IDENTITY } from "../core/matrix.ts";
-import { asSeen } from "../core/morph-pairs.ts";
-import { sortedShapes } from "../core/patch.ts";
-import { traceStroke } from "../core/stroke.ts";
 import { resolveStyle } from "../core/style.ts";
 import { baselineOf, textLines } from "../core/text.ts";
-import { tracePath } from "../core/trace-path.ts";
 import type { Scene, Shape, ShapeText } from "../core/types.ts";
+import { boxWithEffects, penLinePath } from "../wasm/shapes.ts";
 import type { ImageStore } from "./images.ts";
 import { createSurface, type Surface } from "./surface.ts";
 
 export interface DrawSceneOptions {
-  /** Storage for each shape's Path2D. The Path2D of the same shape (the same object) is not rebuilt (used only when `Path2D` is available) */
+  /** Storage for each shape's Path2D. The Path2D of the same shape (the same object) is not rebuilt */
   cache?: { get(shape: Shape): Path2D | undefined; set(shape: Shape, path: Path2D): unknown };
   images?: Pick<ImageStore, "get">;
 }
 
 /** Turns one shape into a standard `Path2D`. */
-export function shapePath(shape: Shape): Path2D {
-  if (shape.type === "path") return new Path2D(shape.d);
-  const path = new Path2D();
-  traceStroke(path, shape);
-  return path;
-}
-
-function traceShape(ctx: CanvasPath & { beginPath(): void }, shape: Shape): void {
-  ctx.beginPath();
-  if (shape.type === "path") tracePath(ctx, shape.d);
-  else traceStroke(ctx, shape);
-}
-
-/**
- * Draws `scene` onto ctx. First clears everything, fills the background, then stacks the shapes in ascending order of `z`.
- * If `globalThis.Path2D` is missing, does not build a path and draws each shape directly into ctx.
- */
-export function drawScene(
-  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-  scene: Scene,
-  options: DrawSceneOptions = {},
-): void {
-  clearScene(ctx, scene);
-  drawShapes(ctx, asSeen(scene), options);
-}
+export const shapePath = (shape: Shape): Path2D =>
+  shape.type === "path" ? new Path2D(shape.d) : penLinePath(shape);
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -69,7 +43,7 @@ export interface PartOfShape {
 }
 
 interface DrawShapesOptions extends DrawSceneOptions {
-  /** In drawing units. The shapes whose drawn box (`boundsWithEffects`) is outside of it are not drawn */
+  /** In drawing units. The shapes whose drawn box (with its effects) is outside of it are not drawn */
   view?: Bounds;
   /** Draws only a part of a shape */
   partOf?(shape: Shape): PartOfShape | undefined;
@@ -88,6 +62,11 @@ export function fillTextLines(ctx: Context, { value, size, family }: Readonly<Sh
 const layers: Surface[] = [];
 
 const MAX_LAYER_SIGMA_PX = 2;
+const BLUR_REACH_IN_SIGMAS = 3;
+
+/** Whether the boxes share an area or touch. A number that is not one (NaN) counts as overlapping, so that the shape is drawn. */
+const overlaps = (a: Bounds, b: Bounds): boolean =>
+  !(a.x > b.x + b.width || b.x > a.x + a.width || a.y > b.y + b.height || b.y > a.y + a.height);
 
 /**
  * Paints on a layer, blurs it by `blur` drawing units, and draws it on `ctx` in one go, so that all
@@ -151,18 +130,17 @@ export function drawOrdered(
   options: DrawShapesOptions = {},
 ): void {
   const { cache, view, images, partOf } = options;
-  const hasPath2D = typeof globalThis.Path2D === "function";
   for (const shape of shapes) {
     const { fill, stroke, alpha, shadow, blur } = resolveStyle(shape.style);
     const text = shape.type === "path" && shape.text;
     const image = imageOf(shape);
     if (shape.hidden || (!image && !fill && (text || !stroke))) continue;
-    const box = view || blur || shadow ? boundsWithEffects(shape) : null;
+    const box = view || blur || shadow ? boxWithEffects(shape) : null;
     if (view && box && !overlaps(box, view)) continue;
     const picture = image && images?.get(image);
     if (image && !picture) continue;
     let path: Path2D | undefined;
-    if (hasPath2D && !text && !image) {
+    if (!text && !image) {
       path = cache?.get(shape);
       if (!path) {
         path = shapePath(shape);
@@ -190,10 +168,6 @@ export function drawOrdered(
         to.fillStyle = fill.color;
         if (text) fillTextLines(to, text);
         else if (path) to.fill(path, fill.rule);
-        else {
-          traceShape(to, shape);
-          to.fill(fill.rule);
-        }
       }
     };
     const paintLine = (to: Context): void => {
@@ -205,13 +179,8 @@ export function drawOrdered(
       to.miterLimit = stroke.miterLimit;
       to.setLineDash([...stroke.dash]);
       to.lineDashOffset = stroke.dashOffset;
-      if (path && !part) to.stroke(path);
-      else {
-        to.beginPath();
-        if (part) tracePath(to, part.d);
-        else traceShape(to, shape);
-        to.stroke();
-      }
+      if (part) to.stroke(new Path2D(part.d));
+      else if (path) to.stroke(path);
     };
     ctx.save();
     if (shadow) {

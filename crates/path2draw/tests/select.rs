@@ -1,4 +1,4 @@
-//! That the numbers are those of the JavaScript is checked in `check-wasm-tools.mjs`. Here is what an
+//! That the numbers stay the same is checked in `check-wasm-tools.mjs`. Here is what an
 //! app without JavaScript relies on.
 
 use path2draw::geometry::fit::{Point, point};

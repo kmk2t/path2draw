@@ -1,55 +1,24 @@
 import { renderToBlob } from "../canvas/blob.ts";
 import { clearScene } from "../canvas/draw.ts";
 import { createImageStore } from "../canvas/images.ts";
-import { StillLayers } from "../canvas/still-layers.ts";
-import type { Bounds } from "../core/bounds.ts";
-import { sceneToData, strokeAsPath } from "../core/data.ts";
-import { exportBox } from "../core/drawn-bounds.ts";
-import {
-  type GroupFilters,
-  type GroupMotions,
-  given,
-  grouped,
-  groupsOfCopies,
-  onlyOfGroups,
-  shapeIdsOf,
-  ungrouped,
-} from "../core/groups.ts";
-import {
-  editScene,
-  newShapeId,
-  type Patch,
-  PathData,
-  type PathShape,
-  type Scene,
-  type Shape,
-  type ShapeFilter,
-  type ShapeId,
-  type ShapeImage,
-  type ShapeMotion,
-  type ShapeText,
-  type Style,
-  sortedShapes,
-  topShape,
-  topZ,
-  tryApplyPatch,
-  ValidationError,
-  zBetween,
-} from "../core/index.ts";
-import {
-  fromDOMMatrix2DInit,
-  IDENTITY,
-  isIdentity,
-  type Matrix,
-  multiply,
-} from "../core/matrix.ts";
-import { asSeen, unseenIds } from "../core/morph-pairs.ts";
-import { parsePathData } from "../core/parse.ts";
-import { passPathBox, readPath, setPathBox } from "../core/path-box.ts";
+import { isInfinite, isObj, sameValues, sceneToData, sortedShapes } from "../core/data.ts";
+import type { GroupFilters, GroupMotions } from "../core/groups.ts";
+import { newShapeId } from "../core/id.ts";
+import { fromDOMMatrix2DInit, isIdentity, type Matrix } from "../core/matrix.ts";
+import { PathData } from "../core/path-data.ts";
 import { setShownArea } from "../core/placing-area.ts";
-import { sameValues, withChanges } from "../core/shape-changes.ts";
-import type { SceneStore } from "../core/store.ts";
-import { isInfinite, isObj, validateShape } from "../core/validate.ts";
+import { ValidationError } from "../core/result.ts";
+import type {
+  Patch,
+  Scene,
+  Shape,
+  ShapeFilter,
+  ShapeId,
+  ShapeImage,
+  ShapeMotion,
+  ShapeText,
+  Style,
+} from "../core/types.ts";
 import type {
   CanvasChange,
   CanvasView,
@@ -66,14 +35,13 @@ import type {
   ToBlobOptions,
   ToSVGOptions,
 } from "../publicInterface.ts";
-import { renderToSVG } from "../svg/render-svg.ts";
-import { hitSurface, storeOfData, storeOfSheet } from "../wasm/new-store.ts";
+import { storeOfData, storeOfSheet } from "../wasm/new-store.ts";
+import { curveBox, issuesOfPatch, readPath } from "../wasm/shapes.ts";
 import type { News, WasmStore } from "../wasm/store.ts";
 import { bitmapSize } from "./bitmap-size.ts";
-import { createHitTester, type HitTester, touchable } from "./hit.ts";
-import { type Inset, internals, type Painter } from "./internals.ts";
+import { type HitTester, touchable } from "./hit.ts";
+import { checkedShape, type Inset, internals, type Painter } from "./internals.ts";
 import type { Item, Refused } from "./item.ts";
-import { curveBounds } from "./shape-d.ts";
 import { shapeDataOf, shapeFromData } from "./shape-data.ts";
 import { ShapePaths } from "./shape-paths.ts";
 import {
@@ -115,35 +83,7 @@ export type {
 
 const DEFAULT_MAX_ZOOM = 8;
 
-/** What `attachDrawingToStore` takes besides the store. */
-export type AttachDrawingToStoreOptions = Pick<
-  DrawOptions,
-  | "tool"
-  | "color"
-  | "fill"
-  | "lineWidth"
-  | "zoom"
-  | "maxZoom"
-  | "fit"
-  | "maxPixelRatio"
-  | "panMargin"
-  | "beforeDraw"
-  | "afterDraw"
->;
-
 type Fit = CanvasView["fit"];
-
-/** What a store may have besides `SceneStore` (`createSceneStore` and a store built on it do). */
-interface UndoMembers {
-  undo?(): void;
-  redo?(): void;
-  canUndo?: boolean;
-  canRedo?: boolean;
-}
-
-function hasUndo(store: SceneStore): store is SceneStore & UndoMembers {
-  return "undo" in store || "redo" in store;
-}
 
 function cloneStyle(style: Style): Style {
   if (!isObj(style)) return style;
@@ -215,7 +155,7 @@ export function checkIds(member: string, ids: unknown): readonly string[] {
 }
 
 /** The path data of `d`: a string, or what a function draws on a `CanvasPath`. */
-function pathOf(d: unknown, member: string, path = "d"): { d: string; box: Bounds | null } {
+function pathOf(d: unknown, member: string, path = "d"): string {
   let data: string;
   if (typeof d === "string") data = d;
   else {
@@ -228,7 +168,7 @@ function pathOf(d: unknown, member: string, path = "d"): { d: string; box: Bound
     d(recorder);
     data = recorder.toString();
   }
-  const { error, box } = readPath(data);
+  const { error } = readPath(data);
   if (error) {
     const at =
       error.index < data.length
@@ -239,7 +179,7 @@ function pathOf(d: unknown, member: string, path = "d"): { d: string; box: Bound
       `${member}: ${path}: ${error.message} (${at})`,
     );
   }
-  return { d: data, box };
+  return data;
 }
 
 /** The 6 numbers of a `transform` of `ShapeProps`: a tuple, or an object with `a` to `f`. */
@@ -271,13 +211,6 @@ function checkFlag(member: string, value: unknown): boolean | undefined {
     throw new TypeError(`${member}: pass true or false`);
   }
   return value;
-}
-
-function sameProps<T extends Style | ShapeText | ShapeImage | ShapeMotion>(a?: T, b?: T): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  const keys = Object.keys({ ...a, ...b }) as (keyof T)[];
-  return keys.every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
 }
 
 function textOf(value: unknown, member: string): ShapeText {
@@ -323,43 +256,6 @@ function groupFiltersOf(value: unknown, member: string): GroupFilters {
   return { ...value } as GroupFilters;
 }
 
-function sameShape(a: PathShape, b: Shape): boolean {
-  return (
-    b.type === "path" &&
-    a.d === b.d &&
-    sameProps(a.text, b.text) &&
-    sameProps(a.image, b.image) &&
-    sameProps(a.motion, b.motion) &&
-    sameValues(a.groupMotions, b.groupMotions) &&
-    sameValues(a.filter, b.filter) &&
-    sameValues(a.groupFilters, b.groupFilters) &&
-    JSON.stringify(a.groups) === JSON.stringify(b.groups) &&
-    a.z === b.z &&
-    !a.hidden === !b.hidden &&
-    !a.locked === !b.locked &&
-    (a.transform ?? IDENTITY).every((n, i) => n === (b.transform ?? IDENTITY)[i]) &&
-    sameProps(a.style, b.style)
-  );
-}
-
-/** Makes ids that no shape and no group of `scene()` has, and that it has not made before. */
-const groupIdsIn = ({ shapes }: Scene): Set<string> =>
-  new Set(Object.values(shapes).flatMap((shape) => shape.groups ?? []));
-
-function idsNotIn(scene: () => Scene, groupIds: ReadonlySet<string>): () => string {
-  const made = new Set<string>();
-  return () => {
-    let id: string;
-    do id = newShapeId();
-    while (made.has(id) || groupIds.has(id) || Object.hasOwn(scene().shapes, id));
-    made.add(id);
-    return id;
-  };
-}
-
-/** The boxes of the paths of items, which were read to check them */
-const boxOfItem = new WeakMap<Item, Bounds | null>();
-
 /** Checks a shape that `drawing.update` takes, as far as that needs no drawing. */
 function itemOf(shape: ShapeUpdate | ShapeDraft, member: string): Item {
   if (typeof shape !== "object" || shape === null) {
@@ -370,7 +266,7 @@ function itemOf(shape: ShapeUpdate | ShapeDraft, member: string): Item {
   if (id !== undefined && typeof id !== "string") {
     throw new TypeError(`${member}: pass the id of the shape as a string, or no id`);
   }
-  const path = given.d === undefined ? undefined : pathOf(given.d, member);
+  const d = given.d === undefined ? undefined : pathOf(given.d, member);
   if (given.transform !== undefined && given.transformBy !== undefined) {
     throw new TypeError(`${member}: pass transform or transformBy, not both`);
   }
@@ -395,7 +291,7 @@ function itemOf(shape: ShapeUpdate | ShapeDraft, member: string): Item {
     checked(key, (value) => checkFlag(`${member}.${key}`, value) as boolean);
   const item: Item = {
     ...(id !== undefined && { id }),
-    ...(path && { d: path.d }),
+    ...(d !== undefined && { d }),
     ...flag("hidden"),
     ...flag("locked"),
     ...checked("transform", matrixOf, `${member}.transform`),
@@ -411,7 +307,6 @@ function itemOf(shape: ShapeUpdate | ShapeDraft, member: string): Item {
     ...checked("groupFilters", groupFiltersOf),
     ...(z !== undefined && { z: isObj(z) && "above" in z ? { above: z.above } : z }),
   };
-  if (path) boxOfItem.set(item, path.box);
   return item;
 }
 
@@ -433,31 +328,13 @@ function errorOf({ fault, name, issues = [] }: Refused, id: string | undefined, 
   );
 }
 
-/** What `drawing.update` does not take for the id of a group. */
-const NOT_OF_A_GROUP = [
-  "d",
-  "transform",
-  "z",
-  "groups",
-  "text",
-  "image",
-  "groupMotions",
-  "groupFilters",
-] as const;
-
-/** `count` z values in order, all different, for when shapes share the z a shape has to go between. */
-function zInOrder(count: number): string[] {
-  const width = count.toString(36).length;
-  return Array.from({ length: count }, (_, i) => `${i.toString(36).padStart(width, "0")}V`);
-}
-
 function boundsOf(shapes: readonly ShapeData[]): DOMRectReadOnly | null {
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
   let maxY = Number.NEGATIVE_INFINITY;
   for (const data of shapes) {
-    const box = curveBounds(shapeFromData(data));
+    const box = curveBox(shapeFromData(data));
     if (!box) continue;
     minX = Math.min(minX, box.x);
     minY = Math.min(minY, box.y);
@@ -488,24 +365,7 @@ function selectionOf(shapes: readonly ShapeData[]): ShapeSelection {
   });
 }
 
-// checkedShape (internals.ts) makes the same check for path2draw/room: change both together
-function shapeToWrite(id: ShapeId, value: unknown): PathShape | undefined {
-  let shape: PathShape;
-  try {
-    shape = { type: "path", ...(structuredClone(value) as object) } as PathShape;
-  } catch {
-    return undefined;
-  }
-  return validateShape(shape).ok &&
-    shape.type === "path" &&
-    shape.id === id &&
-    !parsePathData(shape.d).error &&
-    !(shape.motion?.type === "morph" && parsePathData(shape.motion.d ?? "").error)
-    ? shape
-    : undefined;
-}
-
-function createStore(options: DrawOptions): SceneStore {
+function createStore(options: DrawOptions): WasmStore {
   const { data, background, historyLimit } = options;
   const limit = historyLimit === undefined ? {} : { historyLimit };
   if (data !== undefined) return storeOfData(data, limit);
@@ -530,20 +390,7 @@ const ASPECT_SLACK_PX = 2;
 const ASPECT_SLACK = 0.02;
 
 export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Drawing {
-  return attachDrawingToStore(canvas, createStore(options), options);
-}
-
-/**
- * Like `draw`, but draws a store you own (for example, one that syncs with a server) instead of a blank drawing.
- * `SceneStore` is not a stable interface yet; it will change.
- * If the store has `undo`, `redo`, `canUndo` and `canRedo`, the drawing passes them on.
- * If it does not, `undo()` and `redo()` do nothing, and `canUndo` and `canRedo` are always `false`.
- */
-export function attachDrawingToStore(
-  canvas: HTMLCanvasElement,
-  store: SceneStore,
-  options: AttachDrawingToStoreOptions = {},
-): Drawing {
+  const store = createStore(options);
   if (attachedCanvases.has(canvas)) {
     throw new Error("draw: canvas already has an active drawing; call destroy() first");
   }
@@ -578,9 +425,9 @@ export function attachDrawingToStore(
           "a number from 0 to 1",
           (n) => n <= 1 && n >= 0,
         );
-  const { inModule } = store as Partial<WasmStore>;
-  const sheet = () => inModule?.sheet ?? store.getScene();
-  const infinite = isInfinite(sheet());
+  const { inModule } = store;
+  const { sheet } = inModule;
+  const infinite = isInfinite(sheet);
   /** Throws for an option that needs a sheet, on an infinite canvas. */
   const needsASheet = (what: string): void => {
     if (infinite) throw new RangeError(`${what} needs width and height`);
@@ -597,34 +444,20 @@ export function attachDrawingToStore(
   if (!ctx) throw new Error("draw: cannot get a 2d context");
 
   const cache = new ShapePaths();
-  const layers = new StillLayers();
   const paintLayersAnew = (): void => {
-    layers.clear();
-    inModule?.painter.clear();
+    inModule.painter.clear();
     schedule();
   };
   const images = createImageStore(paintLayersAnew);
   let frozen: ReadonlySet<ShapeId> = new Set();
-  const held = (shape: Shape): boolean => frozen.has(shape.id);
-  const canTouch = (shape: Shape): boolean => touchable(shape) && !held(shape);
+  const canTouch = (shape: Shape): boolean => touchable(shape) && !frozen.has(shape.id);
   let live: LiveShapes | null = null;
   const liveNow = (): LiveShapes | null => (tool && toolFunction(tool).atRest ? null : live);
-  const seen = (shape: Shape): Shape | undefined =>
-    unseenIds(store.getScene().shapes, selectedIds).has(shape.id)
-      ? undefined
-      : ((inModule ? null : liveNow())?.seen(shape) ?? shape);
-  const tester = createHitTester(inModule?.isHit ?? hitSurface(), {
-    cache,
-    touchable: canTouch,
-    seen,
-  });
-  inModule?.follow(() => liveNow()?.moments() ?? []);
-  const hit: HitTester = inModule
-    ? {
-        ...tester,
-        pick: (_scene, x, y, tolerance = 0) => inModule.pick(x, y, tolerance, selectedIds),
-      }
-    : tester;
+  inModule.follow(() => liveNow()?.moments() ?? []);
+  const hit: HitTester = {
+    test: (shape, x, y, tolerance = 0) => inModule.isHit(shape, x, y, tolerance),
+    pick: (x, y, tolerance = 0) => inModule.pick(x, y, tolerance, selectedIds),
+  };
   let tool: Tool | null = options.tool ?? null;
   let draft: { readonly patches: readonly Patch[] } | null = null;
   let goingAlong: readonly ShapeId[] = [];
@@ -637,7 +470,6 @@ export function attachDrawingToStore(
     for (const end of enders) end();
   };
   const previewId = newShapeId();
-  let dragBase: Scene | null = null;
   // A tool may write more than once while it ends (the pen writes its curves, then the step
   // commits): `onChange` waits for the end, so that a drag makes one call
   let ending = false;
@@ -645,30 +477,17 @@ export function attachDrawingToStore(
   const shapeWithId = (id: ShapeId | null, { shapes } = store.getScene()): Shape | undefined =>
     id !== null && Object.hasOwn(shapes, id) ? shapes[id] : undefined;
 
-  const topZNow = (): string => inModule?.topZ() ?? topZ(store.getScene());
-
   /** The scene without the shapes a drag in progress has added (the line the pen is drawing). */
-  let settledMemo: { scene: Scene; base: Scene; value: Scene } | null = null;
+  let settledMemo: { scene: Scene; value: Scene } | null = null;
   const settled = (): Scene => {
     const scene = store.getScene();
-    if (inModule) {
-      const added = tracker.active ? inModule.addedByPress() : [];
-      if (!added.length) return scene;
-      if (settledMemo?.scene === scene) return settledMemo.value;
-      const shapes = { ...scene.shapes };
-      for (const id of added) delete shapes[id];
-      settledMemo = { scene, base: scene, value: { ...scene, shapes } };
-      return settledMemo.value;
-    }
-    if (!dragBase) return scene;
-    const base = dragBase;
-    if (settledMemo?.scene === scene && settledMemo.base === base) return settledMemo.value;
-    const shapes = Object.fromEntries(
-      Object.entries(scene.shapes).filter(([id]) => shapeWithId(id, base)),
-    );
-    const value = { ...scene, shapes };
-    settledMemo = { scene, base, value };
-    return value;
+    const added = tracker.active ? inModule.addedByPress() : [];
+    if (!added.length) return scene;
+    if (settledMemo?.scene === scene) return settledMemo.value;
+    const shapes = { ...scene.shapes };
+    for (const id of added) delete shapes[id];
+    settledMemo = { scene, value: { ...scene, shapes } };
+    return settledMemo.value;
   };
 
   let shapesMemo: {
@@ -699,10 +518,11 @@ export function attachDrawingToStore(
       return selectionMemo;
     }
     const { list, byId } = currentShapes();
+    const wanted = new Set(selectedIds);
     const shapes =
       selectedIds.length < 2
         ? selectedIds.flatMap((id) => byId.get(id) ?? [])
-        : list.filter((shape) => selectedIds.includes(shape.id));
+        : list.filter((shape) => wanted.has(shape.id));
     const before = selectionMemo.shapes;
     if (shapes.length === before.length && shapes.every((s, i) => s === before[i])) {
       return selectionMemo;
@@ -727,21 +547,8 @@ export function attachDrawingToStore(
   };
 
   const listeners = new Set<(change: DrawingChange) => void>();
-  let publishedShapes = inModule ? new Map<ShapeId, ShapeData>() : currentShapes().byId;
   let publishedSelection = currentSelection();
   let viewChangedWhileEnding = false;
-  let liveSeen: Map<ShapeId, ShapeData> | null = null;
-  const differences = (before: Map<ShapeId, ShapeData>, after: Map<ShapeId, ShapeData>) => {
-    const shapes: Record<string, ShapeData | null> = {};
-    if (before === after) return shapes;
-    for (const shape of after.values()) {
-      if (before.get(shape.id) !== shape) shapes[shape.id] = shape;
-    }
-    for (const id of before.keys()) {
-      if (!after.has(id)) shapes[id] = null;
-    }
-    return shapes;
-  };
   const told = ({ gone, made }: News, isLive = false): Record<string, ShapeData | null> =>
     Object.fromEntries([
       ...gone.map((id) => [id, null]),
@@ -754,26 +561,11 @@ export function attachDrawingToStore(
       viewChangedWhileEnding ||= viewChanged;
       return;
     }
-    let shapes: Record<string, ShapeData | null> = {};
-    if (inModule) {
-      if (inFrame) shapes = told(inModule.newsOfPress(previewId), true);
-      else if (!tracker.active) shapes = told(inModule.news());
-    } else if (inFrame) {
-      const shown = Object.values(shownScene().shapes).filter((shape) => shape.id !== previewId);
-      const byId = new Map(shown.map((shape) => [shape.id, shapeDataOf(shape, true)]));
-      shapes = differences(liveSeen ?? publishedShapes, byId);
-      liveSeen = byId;
-    } else if (!tracker.active) {
-      const { byId } = currentShapes();
-      shapes = differences(publishedShapes, byId);
-      if (liveSeen) {
-        for (const id of Object.keys(differences(publishedShapes, liveSeen))) {
-          shapes[id] ??= byId.get(id) ?? null;
-        }
-        liveSeen = null;
-      }
-      publishedShapes = byId;
-    }
+    const shapes = inFrame
+      ? told(inModule.newsOfPress(previewId), true)
+      : tracker.active
+        ? {}
+        : told(inModule.news());
     const selection = currentSelection();
     const selectionChanged = selection !== publishedSelection;
     publishedSelection = selection;
@@ -812,51 +604,18 @@ export function attachDrawingToStore(
       };
     };
   const publishOnlyWritten = (ids: readonly ShapeId[], selectionChanged: boolean): void => {
-    if (inModule) {
-      const shapes = told(inModule.newsOf(ids));
-      if (selectionChanged) publishedSelection = currentSelection();
-      if (Object.keys(shapes).length || selectionChanged) {
-        callAll(writeListeners, shapes, selectionChanged, false);
-      }
-      return;
-    }
-    const { byId } = currentShapes();
-    const published = new Map(publishedShapes);
-    const shapes: Record<string, ShapeData | null> = {};
-    let shapesChanged = false;
-    for (const id of ids) {
-      const shape = byId.get(id);
-      if (published.get(id) === shape) continue;
-      shapes[id] = shape ?? null;
-      shapesChanged = true;
-      if (shape) liveSeen?.set(id, shape);
-      else liveSeen?.delete(id);
-      if (shape) published.set(id, shape);
-      else published.delete(id);
-    }
-    publishedShapes = published;
+    const shapes = told(inModule.newsOf(ids));
     if (selectionChanged) publishedSelection = currentSelection();
-    if (shapesChanged || selectionChanged) callAll(writeListeners, shapes, selectionChanged, false);
-  };
-
-  /** Writes patches as one undo step of their own, also while a tool is pressed. */
-  const writeAsItsOwnStep = (patches: readonly Patch[]): void => {
-    if (dragBase) {
-      const edit = editScene(dragBase);
-      for (const patch of patches) edit.apply(patch);
-      dragBase = edit.done();
+    if (Object.keys(shapes).length || selectionChanged) {
+      callAll(writeListeners, shapes, selectionChanged, false);
     }
-    if (store.applyAsOwnStep) store.applyAsOwnStep(patches);
-    else store.apply(patches);
   };
 
   let frame = 0;
   let destroyed = false;
   // An infinite canvas starts with the top left of what is drawn (the origin when nothing is) at
   // the top left of the canvas, or `startInset` CSS pixels from it
-  const start = infinite
-    ? (inModule?.painter.area() ?? exportBox(store.getScene()))
-    : { x: 0, y: 0 };
+  const start = infinite ? inModule.painter.area() : { x: 0, y: 0 };
   let startInset: Inset = { x: 0, y: 0 };
   let zoomed: View = { zoom: 1, x: start.x, y: start.y };
   let viewNotMovedYet = true;
@@ -870,16 +629,16 @@ export function attachDrawingToStore(
   const baseWidth = (width: number): number | undefined =>
     fit === "contain" ? undefined : fit === "width" ? width : fit.width;
   const viewWithFit = (): View =>
-    fit === "contain" ? zoomed : { ...zoomed, baseWidth: baseWidth(sheet().width) };
+    fit === "contain" ? zoomed : { ...zoomed, baseWidth: baseWidth(sheet.width) };
   const unitsPerPixel = (): { x: number; y: number } => {
     const { width, height } = contentBox(canvas);
-    const scene = sheet();
+    const scene = sheet;
     const base = baseWidth(scene.width);
     const x = (base ?? scene.width) / (width * zoomed.zoom);
     return { x, y: base === undefined ? scene.height / (height * zoomed.zoom) : x };
   };
   const shown = (zoom = zoomed.zoom): { width: number; height: number } => {
-    const scene = sheet();
+    const scene = sheet;
     const base = baseWidth(scene.width);
     const width = (base ?? scene.width) / zoom;
     if (base === undefined) return { width, height: scene.height / zoom };
@@ -891,7 +650,7 @@ export function attachDrawingToStore(
   };
   const scrollable = (): boolean => {
     if (infinite || zoomed.zoom > 1) return true;
-    const scene = sheet();
+    const scene = sheet;
     const area = shown();
     return area.width < scene.width || area.height < scene.height;
   };
@@ -916,22 +675,8 @@ export function attachDrawingToStore(
     const base = store.getScene();
     if (!draft) return base;
     if (shownMemo?.base === base && shownMemo.draft === draft) return shownMemo.scene;
-    if (inModule) {
-      shownMemo = { base, draft, scene: inModule.shown() };
-      return shownMemo.scene;
-    }
-    const edit = editScene(base);
-    for (const patch of draft.patches) {
-      const hiddenLockedOrFrozenSinceThePress =
-        patch.op !== "put" &&
-        !touchableIn(edit.scene, patch.id) &&
-        !(goingAlong.includes(patch.id) && !frozen.has(patch.id));
-      if (hiddenLockedOrFrozenSinceThePress) continue;
-      edit.apply(patch);
-    }
-    const scene = edit.done();
-    shownMemo = { base, draft, scene };
-    return scene;
+    shownMemo = { base, draft, scene: inModule.shown() };
+    return shownMemo.scene;
   };
 
   let shownSelectionMemo: {
@@ -956,12 +701,6 @@ export function attachDrawingToStore(
     return value;
   };
 
-  /** The shapes a drag or a draft changes on each move: the scene has them as they were in `base` */
-  const isLive = (scene: Scene): ((shape: Shape) => boolean) => {
-    const base = dragBase ?? store.getScene();
-    return scene === base ? () => false : (shape) => shapeWithId(shape.id, base) !== shape;
-  };
-
   const SHARP_AFTER_ZOOM_MS = 150;
   let sharpTimer: ReturnType<typeof setTimeout> | undefined;
   let zoomRests = false;
@@ -974,7 +713,7 @@ export function attachDrawingToStore(
       frame = 0;
     }
     if (destroyed || canvas.width === 0 || canvas.height === 0) return;
-    const scene = sheet();
+    const scene = sheet;
     const { zoom, x, y } = zoomed;
     const base = baseWidth(scene.width);
     const sx = (canvas.width / (base ?? scene.width)) * zoom;
@@ -1019,31 +758,17 @@ export function attachDrawingToStore(
           height: (canvas.height + 2) / sy,
         };
         if (drawFrame) {
-          drawFrame(ctx, shownScene, { cache, images, view });
+          drawFrame(ctx, { cache, images, view });
           return;
         }
         const moving = liveNow();
-        moving?.begin(shownScene);
-        const paintShapes = (): boolean => {
-          const scene = shownScene();
-          const isChanging = isLive(scene);
-          return layers.draw(
-            ctx,
-            asSeen(scene, selectedIds),
-            { cache, images, view },
-            moving ? (shape) => moving.moves(shape) || isChanging(shape) : isChanging,
-            zoomRests,
-            moving?.draw,
-          );
-        };
-        const scaled = inModule
-          ? inModule.draw(
-              ctx,
-              { at: [sx, sy, -x * sx, -y * sy], view, selected: selectedIds, isSharp: zoomRests },
-              { cache, images },
-              moving?.paint,
-            )
-          : paintShapes();
+        moving?.begin();
+        const scaled = inModule.draw(
+          ctx,
+          { at: [sx, sy, -x * sx, -y * sy], view, selected: selectedIds, isSharp: zoomRests },
+          { cache, images },
+          moving?.paint,
+        );
         zoomRests = false;
         clearTimeout(sharpTimer);
         if (!scaled) return;
@@ -1052,9 +777,9 @@ export function attachDrawingToStore(
           schedule();
         }, SHARP_AFTER_ZOOM_MS);
       });
-      if (!inModule || !tracker.active) {
+      if (!tracker.active) {
         const scene = shownScene();
-        if (!inModule || scene !== keptFor) {
+        if (scene !== keptFor) {
           cache.prune((id) => !!shapeWithId(id, scene));
           images.use(scene);
           keptFor = scene;
@@ -1084,8 +809,8 @@ export function attachDrawingToStore(
 
   const showDrafts = (drag: typeof dragDraft, held: readonly Patch[]): void => {
     if (destroyed) return;
-    if (held !== heldDraft) inModule?.holdDraft(held);
-    if (drag !== "shown") inModule?.setDraft(drag, goingAlong);
+    if (held !== heldDraft) inModule.holdDraft(held);
+    if (drag !== "shown") inModule.setDraft(drag, goingAlong);
     dragDraft = drag;
     heldDraft = held;
     const patches = drag === "shown" ? held : [...held, ...drag];
@@ -1101,7 +826,6 @@ export function attachDrawingToStore(
     store,
     hit,
     touchable: canTouch,
-    held,
     select(ids: readonly ShapeId[]): void {
       if (destroyed) return;
       setSelectedIds(ids);
@@ -1110,13 +834,13 @@ export function attachDrawingToStore(
     },
     selected: () => (selectedIds.length === 1 ? (selectedIds[0] as ShapeId) : null),
     selection: () => selectedIds,
-    topZ: topZNow,
-    erase: (radius: number, isPart: boolean) => inModule?.erase(radius, isPart, selectedIds),
-    arranger: () => inModule?.arranger(selectedIds),
-    motions: inModule?.motions,
-    animatedSVG: inModule?.svg,
-    frames: (unitsPerCssPx: number) => inModule?.frames(selectedIds, unitsPerCssPx),
-    paths: inModule?.paths,
+    topZ: inModule.topZ,
+    erase: (radius: number, isPart: boolean) => inModule.erase(radius, isPart, selectedIds),
+    arranger: () => inModule.arranger(selectedIds),
+    motions: inModule.motions,
+    animatedSVG: inModule.svg,
+    frames: (unitsPerCssPx: number) => inModule.frames(selectedIds, unitsPerCssPx),
+    paths: inModule.paths,
     unitsPerPixel: () => unitsPerPixel().x,
     redraw: schedule,
     color: () => pen.color,
@@ -1157,7 +881,6 @@ export function attachDrawingToStore(
         drawNow();
       };
     },
-    seen,
   } satisfies Omit<ToolEnv, "setDraft">;
 
   let pinned: { width: string; height: string } | null = null;
@@ -1212,7 +935,7 @@ export function attachDrawingToStore(
       notify(true);
     }
     placeViewAfterCanvasOrFitChanged();
-    warnAspect(sheet());
+    warnAspect(sheet);
   };
 
   /** While `changeCanvas` runs, the view changes without a call of `onChange` each: it makes one at the end */
@@ -1239,7 +962,7 @@ export function attachDrawingToStore(
         y: { ...anywhere, home: start.y - startInset.y * units },
       };
     }
-    const { width, height } = sheet();
+    const { width, height } = sheet;
     const area = shown(zoom);
     return {
       x: viewRange(area.width, width, panMargin),
@@ -1253,7 +976,7 @@ export function attachDrawingToStore(
     if (destroyed) return;
     let next: { x: number; y: number };
     if (onTheDrawing && !infinite) {
-      const { width, height } = sheet();
+      const { width, height } = sheet;
       const area = shown(zoom);
       next = {
         x: scrollOnDrawing(x, zoomed.x, area.width, width, panMargin),
@@ -1310,7 +1033,7 @@ export function attachDrawingToStore(
       ) {
         fit = nextFit;
         placeViewAfterCanvasOrFitChanged(true);
-        warnAspect(sheet());
+        warnAspect(sheet);
       }
       if (zoom !== undefined) {
         const area = shown();
@@ -1340,231 +1063,45 @@ export function attachDrawingToStore(
     return shapeIds(ids).flatMap((id) => byId.get(id) ?? []);
   };
 
-  /** `update` and the like need no patches then: the module writes at once. Not for a store around it that writes in another way */
-  const writesInModule = !!inModule && store.applyAsOwnStep === inModule.applyAsOwnStep;
-
-  const patchesOf = (
+  const written = (
     shapes: readonly (ShapeUpdate | ShapeDraft)[],
-    writes = false,
+    writes: boolean,
   ): { ids: readonly string[]; patches: readonly Patch[] } => {
     if (!Array.isArray(shapes)) {
       throw new TypeError("drawing.update: pass an array of shapes");
     }
     const memberAt = (i: number): string => `drawing.update: shapes[${i}]`;
     const items = shapes.map((shape, i) => itemOf(shape, memberAt(i)));
-    if (inModule) {
-      const done = inModule.update(items, writes);
-      if ("fault" in done) throw errorOf(done, items[done.at]?.id, memberAt(done.at));
-      return done;
-    }
-    const work = editScene(store.getScene());
-    // Ids that were of a group at some point of the edit: one that is not here is of none
-    const groupIds = groupIdsIn(work.scene);
-    const newId = idsNotIn(() => work.scene, groupIds);
-    let top: Shape | undefined;
-    const zAboveAll = (): string => {
-      if (!top || shapeWithId(top.id, work.scene) !== top) top = topShape(work.scene);
-      return zBetween(top?.z ?? null, null);
-    };
-    const patches: Patch[] = [];
-    const write = (patch: Patch, member: string): void => {
-      const issues = work.apply(patch);
-      if (issues) {
-        throw errorOf({ at: 0, fault: "invalid", issues }, undefined, member);
-      }
-      if (patch.op === "put") {
-        for (const id of patch.shape.groups ?? []) groupIds.add(id);
-        if (top && patch.shape.z >= top.z) top = patch.shape;
-      } else top = undefined;
-      patches.push(patch);
-    };
-    const writeGroup = (item: Item, id: string, member: string): boolean => {
-      if (!groupIds.has(id)) return false;
-      const shapes = Object.values(work.scene.shapes).filter((shape) => shape.groups?.includes(id));
-      const wrong = shapes.length && NOT_OF_A_GROUP.find((name) => item[name] !== undefined);
-      if (wrong) {
-        throw errorOf({ at: 0, fault: "group", name: wrong }, id, member);
-      }
-      const { motion, filter, ...rest } = item;
-      const withOwn = <T>(all: Readonly<Record<string, T>> = {}, own: T | null | undefined) => {
-        const others = onlyOfGroups(all, (group) => group !== id);
-        return own ? { ...others, [id]: own } : others;
-      };
-      for (const shape of shapes) {
-        const { groupMotions, groupFilters } = shape as PathShape;
-        writeItem({ ...rest, id: shape.id }, member, {
-          groupMotions: motion === undefined ? groupMotions : withOwn(groupMotions, motion),
-          groupFilters: filter === undefined ? groupFilters : withOwn(groupFilters, filter),
-        });
-      }
-      return shapes.length > 0;
-    };
-    const writeItem = (
-      item: Item,
-      member: string,
-      inTheGroup?: Pick<PathShape, "groupMotions" | "groupFilters">,
-    ): string => {
-      const id = item.id ?? newId();
-      const found = shapeWithId(id, work.scene);
-      if (item.id !== undefined && !found && writeGroup(item, id, member)) return id;
-      const old = found && (found.type === "stroke" ? strokeAsPath(found) : found);
-      const { transformBy: by } = item;
-      if (!old && item.d === undefined) throw errorOf({ at: 0, fault: "path" }, item.id, member);
-      const style = cloneStyle({ ...old?.style, ...item.style } as Style);
-      const text = item.text ?? old?.text;
-      const image = item.image ?? old?.image;
-      const motion = item.motion === undefined ? old?.motion : item.motion;
-      const filter = item.filter === undefined ? old?.filter : item.filter;
-      const groups = item.groups ?? old?.groups;
-      const ofItsGroups = <T>(all: Readonly<Record<string, T>> | undefined) =>
-        item.groups && all && Object.keys(all).length > 0
-          ? onlyOfGroups(all, (group) => !!groups?.includes(group))
-          : all;
-      const groupMotions = ofItsGroups(item.groupMotions ?? (inTheGroup ?? old)?.groupMotions);
-      const groupFilters = ofItsGroups(item.groupFilters ?? (inTheGroup ?? old)?.groupFilters);
-
-      let z: string | undefined;
-      const place = item.z;
-      if (typeof place === "string") z = place;
-      else if (place !== undefined) {
-        const above = "above" in place;
-        const target = above ? place.above : place.below;
-        if (target === id && old) z = old.z;
-        else {
-          const sorted = sortedShapes(work.scene);
-          const others = sorted.filter((shape) => shape.id !== id);
-          const k = others.findIndex((shape) => shape.id === target);
-          if (k < 0) {
-            throw errorOf({ at: 0, fault: "target", name: target }, id, member);
-          }
-          const at = above ? k + 1 : k;
-          // already just above (or below) the target: it keeps its z, and nothing changes
-          if (old && sorted.findIndex((shape) => shape.id === id) === at) z = old.z;
-          else {
-            const lower = others[at - 1]?.z ?? null;
-            const upper = others[at]?.z ?? null;
-            if (lower !== null && lower === upper) {
-              const numbers = zInOrder(others.length + 1);
-              const renumbered = others.toSpliced(at, 0, { id, z: "" } as Shape);
-              for (const [n, shape] of renumbered.entries()) {
-                const next = numbers[n] as string;
-                if (shape.id === id) z = next;
-                else if (shape.z !== next)
-                  write({ op: "update", id: shape.id, props: { z: next } }, member);
-              }
-            } else {
-              z = zBetween(lower, upper);
-            }
-          }
-        }
-      }
-
-      const from = item.transform ?? old?.transform;
-      const nextTransform = by ? multiply(by, from ?? IDENTITY) : from;
-      const isHidden = item.hidden ?? !!old?.hidden;
-      const isLocked = item.locked ?? !!old?.locked;
-      const shape: PathShape = {
-        type: "path",
-        id,
-        z: z ?? old?.z ?? zAboveAll(),
-        d: item.d ?? (old as PathShape).d,
-        style,
-        ...(nextTransform && !isIdentity(nextTransform) && { transform: nextTransform }),
-        ...(isHidden && { hidden: true as const }),
-        ...(isLocked && { locked: true as const }),
-        ...(text && { text }),
-        ...(image && { image }),
-        ...(groups?.length && { groups: [...groups] }),
-        ...(motion && { motion }),
-        ...(groupMotions && { groupMotions }),
-        ...(filter && { filter }),
-        ...(groupFilters && { groupFilters }),
-      };
-      const box = boxOfItem.get(item);
-      if (box !== undefined) setPathBox(shape, box);
-      else passPathBox(old, shape);
-      const current = shapeWithId(id, work.scene);
-      if (!current || !sameShape(shape, current)) write({ op: "put", shape }, member);
-      return id;
-    };
-    return {
-      ids: items.map((item, i) => writeItem(item, memberAt(i))),
-      patches,
-    };
+    const done = inModule.update(items, writes);
+    if ("fault" in done) throw errorOf(done, items[done.at]?.id, memberAt(done.at));
+    return done;
   };
 
-  const update = (items: readonly (ShapeUpdate | ShapeDraft)[]): string[] => {
-    if (destroyed) return [];
-    const { ids, patches } = patchesOf(items, writesInModule);
-    if (patches.length > 0) writeAsItsOwnStep(patches);
-    return [...ids];
-  };
+  const update = (items: readonly (ShapeUpdate | ShapeDraft)[]): string[] =>
+    destroyed ? [] : [...written(items, true).ids];
 
-  /** As `update`, for what the module works out from several shapes */
-  const regroup = (
-    ...given: Parameters<WasmStore["inModule"]["regroup"]> extends [boolean, ...infer Rest]
-      ? Rest
-      : never
-  ): string[] | undefined => {
-    if (!inModule) return undefined;
-    const { ids, patches } = inModule.regroup(writesInModule, ...given);
-    if (patches.length > 0) writeAsItsOwnStep(patches);
-    return [...ids];
-  };
+  const regroup = (...given: Parameters<typeof inModule.regroup>): string[] => [
+    ...inModule.regroup(...given).ids,
+  ];
 
   const shapeIds = (ids: readonly string[], onlySelectable = false): readonly string[] => {
-    const { list, byId } = currentShapes();
-    if (ids.every((id) => byId.has(id))) return ids;
-    return (
-      inModule?.shapeIds(ids, onlySelectable) ??
-      shapeIdsOf(list, ids, (shape) => !onlySelectable || !(shape.hidden || shape.locked))
-    );
+    const { byId } = currentShapes();
+    return ids.every((id) => byId.has(id)) ? ids : inModule.shapeIds(ids, onlySelectable);
   };
 
   const remove = (ids: readonly string[]): string[] => {
     checkIds("drawing.remove", ids);
-    if (destroyed) return [];
-    const done = regroup("remove", ids);
-    if (done) return done;
-    const { list, byId } = currentShapes();
-    const asked = shapeIdsOf(list, ids);
-    const withTheRestOfTheirGroups = [...asked, ...given(list, asked).shapes.map(({ id }) => id)];
-    const removed = [...new Set(withTheRestOfTheirGroups)].filter((id) => byId.has(id));
-    if (removed.length > 0) {
-      writeAsItsOwnStep(removed.map((id): Patch => ({ op: "delete", id })));
-    }
-    return removed;
-  };
-
-  const givenBy = (ids: readonly string[]) => {
-    const { list } = currentShapes();
-    return given(list, shapeIdsOf(list, ids));
+    return destroyed ? [] : regroup("remove", ids);
   };
 
   const group = (ids: readonly string[]): string | null => {
     checkIds("drawing.group", ids);
-    if (destroyed) return null;
-    const done = regroup("group", ids);
-    if (done) return done[0] ?? null;
-    const { id, writes } = grouped(
-      givenBy(ids),
-      idsNotIn(() => store.getScene(), groupIdsIn(store.getScene())),
-    );
-    update(writes);
-    return id;
+    return destroyed ? null : (regroup("group", ids)[0] ?? null);
   };
 
   const ungroup = (ids: readonly string[]): string[] => {
     checkIds("drawing.ungroup", ids);
-    if (destroyed) return [];
-    const done = regroup("ungroup", ids);
-    if (done) return done;
-    const undone = ungrouped(
-      givenBy(ids),
-      idsNotIn(() => store.getScene(), groupIdsIn(store.getScene())),
-    );
-    update(undone.writes);
-    return undone.ids;
+    return destroyed ? [] : regroup("ungroup", ids);
   };
 
   const duplicate = (
@@ -1573,26 +1110,7 @@ export function attachDrawingToStore(
   ): string[] => {
     checkIds("drawing.duplicate", ids);
     const { x, y } = checkPoint("drawing.duplicate: offset", options?.offset ?? { x: 16, y: 16 });
-    if (destroyed) return [];
-    const done = regroup("duplicate", ids, x, y);
-    if (done) return done;
-    const { shapes: originals, whole } = givenBy(ids);
-    const top = originals.at(-1);
-    if (!top) return [];
-    const newId = idsNotIn(() => store.getScene(), groupIdsIn(store.getScene()));
-    const groupsOf = groupsOfCopies(whole, newId);
-    const eachUnderTheOneBefore = originals.toReversed().map(({ transform, ...shape }) => {
-      const [a, b, c, d, e, f] = transform ?? IDENTITY;
-      return {
-        ...shape,
-        id: newId(),
-        ...groupsOf(shape),
-        transform: [a, b, c, d, e + x, f + y] as const,
-        z: { above: top.id },
-      };
-    });
-    const topToBottom = update(eachUnderTheOneBefore);
-    return topToBottom.reverse();
+    return destroyed ? [] : regroup("duplicate", ids, x, y);
   };
 
   const select = (ids: readonly string[]): boolean => {
@@ -1615,7 +1133,7 @@ export function attachDrawingToStore(
     if (typeof shape !== "object") {
       throw new TypeError("drawing.preview: pass an object with d, or null");
     }
-    const { d } = pathOf(shape.d, "drawing.preview");
+    const d = pathOf(shape.d, "drawing.preview");
     let transform: Matrix | undefined;
     if (shape.transform !== undefined) {
       try {
@@ -1630,7 +1148,7 @@ export function attachDrawingToStore(
       shape: {
         type: "path",
         id: previewId,
-        z: topZNow(),
+        z: inModule.topZ(),
         d,
         style: cloneStyle(shape.style ?? {}),
         ...(transform && !isIdentity(transform) && { transform }),
@@ -1638,8 +1156,8 @@ export function attachDrawingToStore(
         ...(shape.image !== undefined && { image: imageOf(shape.image, "drawing.preview") }),
       },
     };
-    const checked = tryApplyPatch(store.getScene(), patch);
-    if (!checked.ok) throw new ValidationError(checked.issues);
+    const issues = issuesOfPatch(patch);
+    if (issues.length) throw new ValidationError(issues);
     setDraft([patch]);
   };
 
@@ -1654,7 +1172,7 @@ export function attachDrawingToStore(
     }
   };
   const tracker = trackPointer(canvas, {
-    size: sheet,
+    size: () => sheet,
     view: viewWithFit,
     get hover() {
       const cursor = tool && toolFunction(tool).cursor;
@@ -1669,12 +1187,10 @@ export function attachDrawingToStore(
       let alive = true;
       const finish = (): void => {
         alive = false;
-        dragBase = null;
-        inModule?.press(false);
+        inModule.press(false);
         setDraft([]);
       };
-      if (inModule) inModule.press(true);
-      else dragBase = store.getScene();
+      inModule.press(true);
       const env = {
         ...envSharedByEveryDragAndOverlay,
         setDraft(patches: typeof dragDraft, along?: readonly ShapeId[]) {
@@ -1699,8 +1215,7 @@ export function attachDrawingToStore(
         },
         end(last) {
           if (destroyed) return;
-          dragBase = null;
-          inModule?.press(false);
+          inModule.press(false);
           ending = true;
           viewChangedWhileEnding = false;
           try {
@@ -1766,28 +1281,28 @@ export function attachDrawingToStore(
       return !destroyed && tracker.active;
     }
     get width(): number {
-      return sheet().width;
+      return sheet.width;
     }
     get height(): number {
-      return sheet().height;
+      return sheet.height;
     }
     get canUndo(): boolean {
-      return hasUndo(store) && typeof store.undo === "function" && store.canUndo === true;
+      return store.canUndo;
     }
     get canRedo(): boolean {
-      return hasUndo(store) && typeof store.redo === "function" && store.canRedo === true;
+      return store.canRedo;
     }
     undo(): void {
-      if (!destroyed && hasUndo(store)) store.undo?.();
+      if (!destroyed) store.undo();
     }
     redo(): void {
-      if (!destroyed && hasUndo(store)) store.redo?.();
+      if (!destroyed) store.redo();
     }
     toSVG(options?: ToSVGOptions): string {
-      return inModule?.svg(options) ?? renderToSVG(store.getScene(), options);
+      return inModule.svg(options) ?? "";
     }
     toBlob(options?: ToBlobOptions): Promise<Blob> {
-      return renderToBlob(store.getScene(), options, inModule && (() => inModule.painter.atRest()));
+      return renderToBlob(store.getScene(), options ?? {}, () => inModule.painter.atRest());
     }
     toJSON(): DrawingData {
       return sceneToData(settled());
@@ -1795,7 +1310,7 @@ export function attachDrawingToStore(
     pointOf(event: Readonly<{ clientX: number; clientY: number }>): DOMPoint {
       const { x, y } = toScenePoint(
         contentBox(canvas),
-        sheet(),
+        sheet,
         event.clientX,
         event.clientY,
         viewWithFit(),
@@ -1863,7 +1378,7 @@ export function attachDrawingToStore(
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
       clearTimeout(sharpTimer);
-      layers.clear();
+      inModule.painter.clear();
       canvas.ownerDocument?.fonts?.removeEventListener("loadingdone", paintLayersAnew);
       canvas.style.touchAction = previousTouchAction;
       if (pinned) {
@@ -1905,7 +1420,7 @@ export function attachDrawingToStore(
       let any = false;
       for (const [id, value] of Object.entries(input)) {
         const now = shapeWithId(id);
-        const shape = value === null ? null : shapeToWrite(id, value);
+        const shape = value === null ? null : checkedShape(id, value);
         if (shape === undefined) all = false;
         else if (shape ? !sameValues(now, shape) : now) {
           changes[id] = shape;
@@ -1913,7 +1428,6 @@ export function attachDrawingToStore(
         }
       }
       if (!any) return all;
-      if (dragBase) dragBase = { ...dragBase, shapes: withChanges(dragBase.shapes, changes) };
       writing = true;
       try {
         store.writeOutsideHistory(changes);
@@ -1931,7 +1445,7 @@ export function attachDrawingToStore(
       const next = new Set(ids);
       if (next.size === frozen.size && [...next].every((id) => frozen.has(id))) return;
       frozen = next;
-      inModule?.freeze(next);
+      inModule.freeze(next);
       shownMemo = null;
       const selected = selectedIds;
       pruneSelection();
@@ -1943,8 +1457,8 @@ export function attachDrawingToStore(
     onFreeze: listenerOf(freezeListeners),
     canvas,
     env: envSharedByEveryDragAndOverlay,
-    patchesOf: (shapes) => patchesOf(shapes),
-    align: (ids, axis, place) => regroup("align", ids, axis, place),
+    patchesOf: (shapes) => written(shapes, false),
+    align: (ids, axis, place) => (destroyed ? [] : regroup("align", ids, axis, place)),
     destroyed: () => destroyed,
     images,
     insetStart(inset) {

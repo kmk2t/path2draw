@@ -1,4 +1,3 @@
-import { PathData } from "../core/path-data.ts";
 import type { Shape, ShapeProps } from "../core/types.ts";
 
 type FlatXYPairs = readonly number[];
@@ -42,28 +41,17 @@ export interface Nearest {
   readonly away: number;
 }
 
-/** Path data, and the points of it. Each tool has its own in JavaScript, for a drawing without this */
+/** Path data, and the points of it */
 export interface PathMaker {
   handlesOf(shape: Shape, unitsPerCssPx: number): Handles | null;
   nearest(cubics: readonly (readonly number[])[], x: number, y: number): Nearest;
+  /** From point to point */
   lines(points: FlatXYPairs, isClosed: boolean): string;
-  /** The line of the pen */
-  fitted(points: FlatXYPairs, tolerance: number): string;
+  /** The points of path data that only goes from point to point, or none */
+  pointsOf(d: string): FlatXYPairs;
+  /** The line of the pen. `pixel`: how many drawing units one CSS pixel covers */
+  fitted(points: FlatXYPairs, lineWidth: number, pixel?: number): string;
   /** Between two opposite corners */
   ellipse(x0: number, y0: number, x1: number, y1: number): string;
   roundRect(x0: number, y0: number, x1: number, y1: number, radius: number): string;
-}
-
-/** The path data of lines from point to point */
-export function linesData(
-  { paths }: { readonly paths?: PathMaker | undefined },
-  points: FlatXYPairs,
-  isClosed = false,
-): string {
-  if (paths) return paths.lines(points, isClosed);
-  const path = new PathData();
-  for (let i = 0; i < points.length; i += 2)
-    path.lineTo(...(points.slice(i, i + 2) as [number, number]));
-  if (isClosed) path.closePath();
-  return path.toString();
 }

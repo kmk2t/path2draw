@@ -1,3 +1,5 @@
+import type { Issue } from "../core/result.ts";
+
 /** Values as bytes, in both directions. `crates/path2draw-wasm/src/codec.rs` is the other side. */
 const UNDEFINED = 0;
 const NULL = 1;
@@ -280,3 +282,10 @@ export class Reader {
     return object;
   }
 }
+
+export const readIssues = (from: Reader): Issue[] =>
+  Array.from({ length: from.count() }, () => ({
+    path: from.text(),
+    code: from.text(),
+    message: from.text(),
+  }));

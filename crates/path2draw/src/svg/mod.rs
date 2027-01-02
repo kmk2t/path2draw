@@ -8,3 +8,5 @@ pub(crate) mod motions;
 mod pen;
 pub mod render;
 mod theme;
+
+pub use motions::box_around;

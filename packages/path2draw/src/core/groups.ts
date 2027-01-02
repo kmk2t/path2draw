@@ -68,14 +68,6 @@ export function filtersOfGroup(
 const ofGroup = <T>(all: OfGroups<T> | undefined, id: string): T | undefined =>
   all && Object.hasOwn(all, id) ? all[id] : undefined;
 
-export function onlyOfGroups<T>(
-  all: OfGroups<T>,
-  keep: (id: string) => boolean,
-): OfGroups<T> | undefined {
-  const kept = Object.entries(all).filter(([id]) => keep(id));
-  return kept.length ? Object.fromEntries(kept) : undefined;
-}
-
 /** The motions and the filters of the groups of a shape, after these `kept` became the last of `next`. */
 function ownIn(
   { groupMotions, groupFilters }: Member,
@@ -93,34 +85,6 @@ function ownIn(
   const motions = moved(groupMotions);
   const filters = moved(groupFilters);
   return { ...(motions && { groupMotions: motions }), ...(filters && { groupFilters: filters }) };
-}
-
-/**
- * The ids with the id of a group replaced by those of its shapes that `keep` takes (it stays as it
- * is when there are none). An id that a shape has means the shape. A shape of two of the groups, or
- * named beside its group, is there once.
- */
-export function shapeIdsOf(
-  shapes: readonly Member[],
-  ids: readonly string[],
-  keep: (shape: Member) => boolean = () => true,
-): string[] {
-  const own = new Set(shapes.map((shape) => shape.id));
-  const listed = new Set<string>();
-  const byGroup = new Set<string>();
-  return ids.flatMap((id) => {
-    const members = own.has(id) ? [] : shapes.filter((s) => s.groups?.includes(id) && keep(s));
-    if (!members.length) {
-      listed.add(id);
-      return byGroup.has(id) ? [] : id;
-    }
-    const added = members.map((shape) => shape.id).filter((member) => !listed.has(member));
-    for (const member of added) {
-      listed.add(member);
-      byGroup.add(member);
-    }
-    return added;
-  });
 }
 
 /** What is given to a method: the shapes, and which groups are given whole. */
@@ -196,42 +160,6 @@ export function grouped(
     };
   });
   return { id, writes: writes.reverse() };
-}
-
-/** What `drawing.ungroup` writes, and the ids it returns. */
-export function ungrouped(
-  { shapes, groups, whole }: Given<Member>,
-  newId: () => string,
-): { ids: string[]; writes: Write[] } {
-  const undone = new Set<string>();
-  const regroup = regrouping(groups, newId);
-  const sizeOf = (path: Path = ""): number => groups.get(path)?.length ?? 0;
-  const writes = shapes.flatMap((shape): Write[] => {
-    const paths = pathsOf(shape);
-    const size = sizeOf(paths.find(whole));
-    if (size < 2) return [];
-    const isUndone = (path: Path): boolean => whole(path) && sizeOf(path) === size;
-    for (const path of paths.filter(isUndone)) undone.add(idOf(path));
-    const kept = paths.filter((path) => !isUndone(path));
-    const next = regroup(kept);
-    return [{ id: shape.id, groups: next, ...ownIn(shape, next, kept) }];
-  });
-  return { ids: [...undone], writes };
-}
-
-/** Gives the groups of the copy of a shape: a group given whole, and those inside it, get a new id. */
-export function groupsOfCopies(whole: (path: Path) => boolean, newId: () => string) {
-  const ids = new Map<Path, string>();
-  return (shape: Member): Omit<Write, "id" | "z"> => {
-    const paths = pathsOf(shape);
-    const groups = paths.map((path) => {
-      if (!whole(path)) return idOf(path);
-      const id = ids.get(path) ?? newId();
-      ids.set(path, id);
-      return id;
-    });
-    return { groups, ...ownIn(shape, groups, paths) };
-  };
 }
 
 /**

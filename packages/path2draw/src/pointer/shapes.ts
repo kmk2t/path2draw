@@ -1,4 +1,5 @@
-import { newShapeId, type Patch, PathData, topZ } from "../core/index.ts";
+import { newShapeId } from "../core/id.ts";
+import type { Patch } from "../core/types.ts";
 import type { ShapeToolOptions } from "../publicInterface.ts";
 import type { PathMaker } from "./points.ts";
 import {
@@ -16,7 +17,7 @@ import {
 export type { ShapeToolOptions };
 
 /** Writes the path data of a shape whose box has the two points as opposite corners. */
-type Corners = (x0: number, y0: number, x1: number, y1: number, paths?: PathMaker) => string;
+type Corners = (x0: number, y0: number, x1: number, y1: number, paths: PathMaker) => string;
 
 /** A drag this round or rounder (short side ÷ long side) snaps to a circle. */
 export const ROUND = 0.92;
@@ -56,7 +57,7 @@ export function dragShape(options: ShapeToolOptions, shape: Corners, snap = fals
       shape: {
         type: "path",
         id,
-        z: topZ(store.getScene()),
+        z: env.topZ(),
         d: shape(x0, y0, x1, y1, env.paths),
         style: {
           strokeStyle,
@@ -105,28 +106,8 @@ const CORNER = 0.2;
  */
 export function roundRectTool(options: ShapeToolOptions = {}): Tool {
   return dragShape(options, (x0, y0, x1, y1, paths) =>
-    (paths?.roundRect ?? roundRectData)(
-      x0,
-      y0,
-      x1,
-      y1,
-      Math.min(Math.abs(x1 - x0), Math.abs(y1 - y0)) * CORNER,
-    ),
+    paths.roundRect(x0, y0, x1, y1, Math.min(Math.abs(x1 - x0), Math.abs(y1 - y0)) * CORNER),
   );
-}
-
-/** The `d` of a rounded rectangle with the two points as opposite corners and the corners `radius` wide. */
-export function roundRectData(
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  radius: number,
-): string {
-  const path = new PathData();
-  path.roundRect(x0, y0, x1 - x0, y1 - y0, radius);
-  // `roundRect` ends with the start of a new subpath (`M x y`); this shape has no second one.
-  return path.toString().replace(/M[^A-Za-z]*$/, "");
 }
 
 /**
@@ -137,25 +118,5 @@ export function roundRectData(
  * side) also becomes a circle.
  */
 export function ellipseTool(options: ShapeToolOptions = {}): Tool {
-  return dragShape(
-    options,
-    (x0, y0, x1, y1, paths) => (paths?.ellipse ?? ellipseData)(x0, y0, x1, y1),
-    true,
-  );
-}
-
-/** The `d` of an ellipse that fits the box with the two points as opposite corners. */
-export function ellipseData(x0: number, y0: number, x1: number, y1: number): string {
-  const path = new PathData();
-  path.ellipse(
-    (x0 + x1) / 2,
-    (y0 + y1) / 2,
-    Math.abs(x1 - x0) / 2,
-    Math.abs(y1 - y0) / 2,
-    0,
-    0,
-    Math.PI * 2,
-  );
-  path.closePath();
-  return path.toString();
+  return dragShape(options, (x0, y0, x1, y1, paths) => paths.ellipse(x0, y0, x1, y1), true);
 }

@@ -1,13 +1,7 @@
-import {
-  newShapeId,
-  type Patch,
-  type PathShape,
-  type Shape,
-  type ShapeText,
-  topZ,
-} from "../core/index.ts";
+import { newShapeId } from "../core/id.ts";
 import { IDENTITY, isIdentity, type Matrix, multiply, scaleOf } from "../core/matrix.ts";
 import { lineHeightOf } from "../core/text.ts";
+import type { Patch, PathShape, Shape, ShapeText } from "../core/types.ts";
 import { shapeIn } from "./frame.ts";
 import { touchableFor } from "./hit.ts";
 import { textBox, textSize } from "./text-box.ts";
@@ -152,7 +146,7 @@ export function openTextField(
         shape: {
           type: "path",
           id: newShapeId(),
-          z: topZ(store.getScene()),
+          z: env.topZ(),
           d: textBox(next),
           style: { fillStyle: fill },
           text: next,

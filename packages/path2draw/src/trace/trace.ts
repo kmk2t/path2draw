@@ -3,8 +3,8 @@ import type { ShapeDraft, TraceImageOptions } from "../publicInterface.ts";
 import { cutOut, traceShapes } from "../wasm/new-tracer.ts";
 import { imageOf } from "./cutout-images.ts";
 import { MOST_PIXELS_ALONG_DRAWINGS, readPixels } from "./pixels.ts";
-import { MOST_COLORS } from "./trace-areas.ts";
 
+const MOST_COLORS = 16;
 const DEFAULT_DETAIL = 0.5;
 const DEFAULT_COLORS = { areas: 2, lineart: 6, photo: 8, cutout: 2 };
 

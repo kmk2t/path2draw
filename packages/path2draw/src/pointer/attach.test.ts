@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 // colocation-ignore: PathStyle must stay the same type as the style of the scene format, which src/core defines
 import { fakeCanvas } from "../../testing/canvas.ts";
-import type { Style } from "../core/index.ts";
+import type { Style } from "../core/types.ts";
 import { type Drawing, draw, type PathStyle } from "./attach.ts";
 import type { ShapeData } from "./index.ts";
 

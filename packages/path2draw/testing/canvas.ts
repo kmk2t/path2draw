@@ -63,5 +63,6 @@ export function fakeCanvas(width = 800, height = 600): HTMLCanvasElement {
       }
     },
   );
+  vi.stubGlobal("Path2D", class {});
   return new FakeCanvas(width, height) as unknown as HTMLCanvasElement;
 }

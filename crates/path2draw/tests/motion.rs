@@ -1,4 +1,4 @@
-//! That the frames are those of the JavaScript is checked in `check-wasm-motions.mjs`. Here is what
+//! That the frames stay the same is checked in `check-wasm-motions.mjs`. Here is what
 //! an app without JavaScript relies on.
 
 use path2draw::motion::frame::{Live, Node, Now, Play};

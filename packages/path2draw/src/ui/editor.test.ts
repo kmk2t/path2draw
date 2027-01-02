@@ -32,6 +32,9 @@ describe("editor.watch and frozen shapes", () => {
       },
       canvas: {} as HTMLCanvasElement,
       onPaint: () => () => {},
+      align: () => [],
+      patchesOf: () => ({ ids: [], patches: [] }),
+      env: undefined,
     });
     const editor = createEditor(drawing, { tools: allTools() });
     const ofTheEditor = freezeListeners.size;

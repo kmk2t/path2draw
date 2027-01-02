@@ -4,21 +4,22 @@ import saved0012 from "../../testing/fixtures/drawing-0.0.12.json" with { type: 
 import saved0022 from "../../testing/fixtures/drawing-0.0.22.json" with { type: "json" };
 import sample from "../../testing/fixtures/drawing-schema-1.json" with { type: "json" };
 import { sampleScene } from "../../testing/scene.ts";
+import { sceneAsSaved, sceneFromData, strokeAsPath } from "../../testing/scenes.ts";
 import { validationError } from "../../testing/validation-error.ts";
-import { sceneFromData, sceneToData, strokeAsPath, withPathsOnly } from "./data.ts";
+import { sameValues, sceneToData } from "./data.ts";
 
-type Scene = ReturnType<typeof sceneFromData>;
+type Scene = ReturnType<typeof sceneAsSaved>;
 type Shape = Scene["shapes"][string];
 type Style = Shape["style"];
 
 const issuePaths = (data: unknown): string[] => {
   try {
-    sceneFromData(data);
+    sceneAsSaved(data);
   } catch (error) {
     expect(error).toEqual(validationError());
     return (error as { issues: { path: string }[] }).issues.map((i) => i.path);
   }
-  throw new Error("sceneFromData did not throw");
+  throw new Error("sceneAsSaved did not throw");
 };
 
 describe("sceneToData", () => {
@@ -37,10 +38,16 @@ describe("sceneToData", () => {
   });
 });
 
-describe("sceneFromData", () => {
+/** The text of a drawing, with its own fields in the order that they are written in */
+const textOf = ({ shapes, schema, ...sheet }: object & { shapes: object; schema: number }) => {
+  const { width, height, background } = sheet as Partial<Scene>;
+  return JSON.stringify({ schema, width, height, background, shapes });
+};
+
+describe("a saved drawing", () => {
   it("reads what sceneToData wrote, through JSON text", () => {
     const scene: Scene = sampleScene();
-    const read = sceneFromData(JSON.parse(JSON.stringify(sceneToData(scene))));
+    const read = sceneAsSaved(JSON.parse(JSON.stringify(sceneToData(scene))));
     expect(read).toStrictEqual(scene);
   });
 
@@ -49,14 +56,14 @@ describe("sceneFromData", () => {
     scene.shapes.a = { ...(scene.shapes.a as Shape), hidden: true };
     scene.shapes.b = { ...(scene.shapes.b as Shape), locked: true };
     const text = JSON.stringify(sceneToData(scene));
-    const read = sceneFromData(JSON.parse(text));
+    const read = sceneAsSaved(JSON.parse(text));
     expect(read).toEqual(scene);
     expect(JSON.stringify(sceneToData(read))).toBe(text);
   });
 
   it("copies the value, so changing it afterwards does not change the scene", () => {
     const data = sceneToData(sampleScene());
-    const read = sceneFromData(data);
+    const read = sceneAsSaved(data);
     expect(read).not.toBe(data);
     (data as { width: number }).width = 1;
     (data.shapes.a as Shape).style.fillStyle = "#0f0";
@@ -74,7 +81,7 @@ describe("sceneFromData", () => {
   });
 
   it("the message never names an internal type", () => {
-    expect(() => sceneFromData(null)).toThrow(/^\(root\): the data must be an object/);
+    expect(() => sceneAsSaved(null)).toThrow(/^\(root\): the data must be an object/);
   });
 
   it("a wrong schema, a wrong size and a broken shape are reported with their place", () => {
@@ -97,8 +104,8 @@ describe("sceneFromData", () => {
   it("data of a newer format says so, and reports nothing else", () => {
     const newer = { schema: 3, somethingNew: [] };
     expect(issuePaths(newer)).toEqual(["schema"]);
-    expect(() => sceneFromData(newer)).toThrow(/schema 3 is newer than this version of path2draw/);
-    expect(() => sceneFromData(newer)).toThrow(
+    expect(() => sceneAsSaved(newer)).toThrow(/schema 3 is newer than this version of path2draw/);
+    expect(() => sceneAsSaved(newer)).toThrow(
       expect.objectContaining({
         issues: [expect.objectContaining({ code: "unsupported_schema" })],
       }),
@@ -117,14 +124,13 @@ describe("sceneFromData", () => {
 
 describe("a drawing saved with schema 1 stays readable (drawing-schema-1.json is a saved file: never edit it to make this pass)", () => {
   it("is read, with nothing dropped or changed", () => {
-    const scene = sceneFromData(sample);
-    expect(scene).toEqual(sample);
-    expect(scene.schema).toBe(1);
+    const scene = sceneAsSaved(sample);
+    expect(scene).toEqual({ ...sample, schema: 2 });
     expect([scene.width, scene.height, scene.background]).toEqual([800, 600, "#fff"]);
   });
 
   it("holds every kind of shape and every style property", () => {
-    const shapes = Object.values(sceneFromData(sample).shapes);
+    const shapes = Object.values(sceneAsSaved(sample).shapes);
     expect(shapes.length).toBe(6);
     expect(shapes.some((s) => s.type === "path")).toBe(true);
     expect(shapes.some((s) => s.type === "stroke" && s.pressures !== undefined)).toBe(true);
@@ -146,7 +152,7 @@ describe("a drawing saved with schema 1 stays readable (drawing-schema-1.json is
   });
 
   it("is written back as the same JSON, in schema 2", () => {
-    const scene = sceneFromData(sample);
+    const scene = sceneAsSaved(sample);
     expect(JSON.parse(JSON.stringify(sceneToData(scene)))).toEqual({ ...sample, schema: 2 });
   });
 });
@@ -154,16 +160,16 @@ describe("a drawing saved with schema 1 stays readable (drawing-schema-1.json is
 describe("schema 2", () => {
   it("is what sceneToData writes, also for a drawing read from schema 1", () => {
     expect(sceneToData(sampleScene()).schema).toBe(2);
-    expect(sceneToData(sceneFromData(sample)).schema).toBe(2);
+    expect(sceneToData(sceneAsSaved(sample)).schema).toBe(2);
   });
 
   it("is read, and written back as the same JSON", () => {
     const data = JSON.parse(JSON.stringify({ ...sample, schema: 2 }));
-    const scene = sceneFromData(data);
+    const scene = sceneAsSaved(data);
     expect(scene).toEqual(data);
     const text = JSON.stringify(sceneToData(scene));
     expect(JSON.parse(text)).toEqual(data);
-    expect(JSON.stringify(sceneToData(sceneFromData(JSON.parse(text))))).toBe(text);
+    expect(JSON.stringify(sceneToData(sceneAsSaved(JSON.parse(text))))).toBe(text);
   });
 
   it("still rejects a property it does not know, at the top and in a shape", () => {
@@ -175,7 +181,7 @@ describe("schema 2", () => {
 
 describe("a drawing saved by 0.0.12, before groups (drawing-0.0.12.json is a saved file: never edit it to make this pass)", () => {
   it("is read, with nothing dropped or changed, and written back as the same JSON", () => {
-    const scene = sceneFromData(saved0012);
+    const scene = sceneAsSaved(saved0012);
     expect(scene).toEqual(saved0012);
     expect(JSON.stringify(sceneToData(scene))).toBe(JSON.stringify(saved0012));
   });
@@ -183,9 +189,9 @@ describe("a drawing saved by 0.0.12, before groups (drawing-0.0.12.json is a sav
 
 describe("a drawing saved by 0.0.22, before the motions of groups (drawing-0.0.22.json is a saved file: never edit it to make this pass)", () => {
   it("is read, with nothing dropped or changed, and written back as the same JSON", () => {
-    const scene = sceneFromData(saved0022);
+    const scene = sceneAsSaved(saved0022);
     expect(scene).toEqual(saved0022);
-    expect(JSON.stringify(sceneToData(scene))).toBe(JSON.stringify(saved0022));
+    expect(JSON.stringify(sceneToData(scene))).toBe(textOf(saved0022));
   });
 });
 
@@ -203,8 +209,8 @@ describe("the motions of the groups of a shape", () => {
     ["one of each group", { in: { type: "blink", duration: 1, repeat: "loop" }, out: spin }],
   ])("are saved and read again unchanged, through JSON text: %s", (_, groupMotions) => {
     const data = withGroupMotions(groupMotions);
-    const saved = JSON.stringify(sceneToData(sceneFromData(data)));
-    expect(saved).toBe(JSON.stringify(data));
+    const saved = JSON.stringify(sceneToData(sceneAsSaved(data)));
+    expect(saved).toBe(textOf(data));
     expect(JSON.parse(saved).schema).toBe(2);
   });
 
@@ -246,10 +252,10 @@ describe("the groups of a shape", () => {
     ["an id of 64 characters", ["a".repeat(64)]],
   ])("are saved and read again unchanged, through JSON text: %s", (_, groups) => {
     const data = withGroups(groups);
-    const saved = JSON.stringify(sceneToData(sceneFromData(data)));
-    expect(saved).toBe(JSON.stringify(data));
+    const saved = JSON.stringify(sceneToData(sceneAsSaved(data)));
+    expect(saved).toBe(textOf(data));
     expect(JSON.parse(saved).schema).toBe(2);
-    expect(sceneFromData(JSON.parse(saved)).shapes.line).toEqual(data.shapes.line);
+    expect(sceneAsSaved(JSON.parse(saved)).shapes.line).toEqual(data.shapes.line);
   });
 
   it.each([
@@ -295,15 +301,15 @@ describe("a text shape", () => {
 
   it("is read from schema 2 data, saved and read again unchanged, through JSON text", () => {
     const data = withText();
-    const scene = sceneFromData(data);
+    const scene = sceneAsSaved(data);
     expect(scene.shapes.t).toEqual(data.shapes.t);
     const saved = JSON.stringify(sceneToData(scene));
     expect(JSON.parse(saved)).toEqual(data);
-    expect(JSON.stringify(sceneToData(sceneFromData(JSON.parse(saved))))).toBe(saved);
+    expect(JSON.stringify(sceneToData(sceneAsSaved(JSON.parse(saved))))).toBe(saved);
   });
 
   it.each(["sans-serif", "serif", "monospace"])("takes the family %s", (family) => {
-    expect(() => sceneFromData(withText({ text: { ...text, family } }))).not.toThrow();
+    expect(() => sceneAsSaved(withText({ text: { ...text, family } }))).not.toThrow();
   });
 
   it("is not in schema 1: there text is an unknown property", () => {
@@ -349,7 +355,7 @@ describe("an infinite canvas", () => {
   };
 
   it("is read with no size: width and height are Infinity", () => {
-    const scene = sceneFromData(infiniteData());
+    const scene = sceneAsSaved(infiniteData());
     expect(scene.width).toBe(Number.POSITIVE_INFINITY);
     expect(scene.height).toBe(Number.POSITIVE_INFINITY);
     expect(scene.shapes).toEqual(sampleScene().shapes);
@@ -358,10 +364,10 @@ describe("an infinite canvas", () => {
 
   it("is saved as infinite: true with no width and height, and read again unchanged, through JSON text", () => {
     const data = infiniteData();
-    const text = JSON.stringify(sceneToData(sceneFromData(data)));
+    const text = JSON.stringify(sceneToData(sceneAsSaved(data)));
     expect(JSON.parse(text)).toEqual({ ...data, schema: 2 });
     expect(JSON.parse(text)).not.toHaveProperty("width");
-    expect(JSON.stringify(sceneToData(sceneFromData(JSON.parse(text))))).toBe(text);
+    expect(JSON.stringify(sceneToData(sceneAsSaved(JSON.parse(text))))).toBe(text);
   });
 
   it("infinite with a size, or with one side of it, is a ValidationError", () => {
@@ -482,9 +488,9 @@ describe("any valid drawing survives the round trip", () => {
   it("write → JSON text → read gives the same drawing (-0 is 0 in JSON) and the same JSON text", () => {
     fc.assert(
       fc.property(scene, (original) => {
-        expect(() => sceneFromData(original)).not.toThrow();
+        expect(() => sceneAsSaved(original)).not.toThrow();
         const text1 = JSON.stringify(sceneToData(original));
-        const read = sceneFromData(JSON.parse(text1));
+        const read = sceneAsSaved(JSON.parse(text1));
         expect(read).toStrictEqual(JSON.parse(JSON.stringify(original)));
         expect(JSON.stringify(sceneToData(read))).toBe(text1);
         expect(Object.keys(read.shapes).length).toBe(Object.keys(original.shapes).length);
@@ -493,13 +499,13 @@ describe("any valid drawing survives the round trip", () => {
   });
 });
 
-describe("withPathsOnly", () => {
+describe("a pen line kept as points", () => {
   it("turns each pen line kept as points into a path, and keeps everything else", () => {
     const scene: Scene = sampleScene();
     scene.shapes.b = { ...(scene.shapes.b as Shape), hidden: true, locked: true };
-    const read = withPathsOnly(scene);
+    const read = sceneFromData(scene);
     const { a, b } = read.shapes;
-    expect(a).toBe(scene.shapes.a);
+    expect(a).toEqual(scene.shapes.a);
     if (b?.type !== "path") throw new Error("the stroke is not a path");
     expect(b.d).toMatch(/^M/);
     expect(b).toEqual({
@@ -513,52 +519,19 @@ describe("withPathsOnly", () => {
     });
   });
 
-  it("turns the strokes of the saved file into paths and keeps the paths as they are", () => {
-    const scene = sceneFromData(sample);
-    const read = withPathsOnly(scene);
-    expect(Object.values(read.shapes).every((s) => s.type === "path")).toBe(true);
-    for (const shape of Object.values(scene.shapes)) {
-      if (shape.type === "path") expect(read.shapes[shape.id]).toBe(shape);
-      else {
-        expect(read.shapes[shape.id]).toMatchObject({
-          id: shape.id,
-          z: shape.z,
-          style: shape.style,
-        });
-      }
+  it("is a path in what is read of the saved file, which keeps the others as they are", () => {
+    const { shapes } = sceneFromData(sample);
+    for (const saved of Object.values(sample.shapes)) {
+      const shape = shapes[saved.id as string];
+      const { id, z, style } = saved;
+      if (saved.type === "path") expect(shape).toEqual(saved);
+      else expect(shape).toMatchObject({ type: "path", id, z, style });
     }
-  });
-
-  it("gives back the same scene when it has no stroke", () => {
-    const scene: Scene = sampleScene();
-    delete scene.shapes.b;
-    expect(withPathsOnly(scene)).toBe(scene);
   });
 
   it("turns a stroke of one point into a dot that is still drawn", () => {
     const one = strokeAsPath({ type: "stroke", id: "p", z: "a", points: [3, 4], style: {} });
     expect(one.d).toMatch(/^M3 4/);
-  });
-
-  it("joins the points with straight lines when it is asked to, for a line still being drawn", () => {
-    const stroke = {
-      type: "stroke",
-      id: "p",
-      z: "a",
-      points: [0, 0, 10, 5, 20, 5],
-      style: { lineWidth: 2 },
-    } as const;
-    const line = strokeAsPath({ ...stroke, points: [...stroke.points] }, true);
-    expect(line).toEqual({
-      id: "p",
-      z: "a",
-      type: "path",
-      style: { lineWidth: 2 },
-      d: "M0 0l10 5l10 0",
-    });
-    expect(strokeAsPath({ ...stroke, points: [...stroke.points] }).d).toMatch(/c/);
-    const dot = strokeAsPath({ ...stroke, points: [3, 4] }, true);
-    expect(dot.d).toBe("M3 4l0 0");
   });
 });
 
@@ -583,22 +556,22 @@ describe("an image shape", () => {
 
   it("is read from schema 2 data, saved and read again unchanged, through JSON text", () => {
     const data = withImage();
-    const scene = sceneFromData(data);
+    const scene = sceneAsSaved(data);
     expect(scene.shapes.i).toEqual(data.shapes.i);
     const saved = JSON.stringify(sceneToData(scene));
     expect(JSON.parse(saved)).toEqual(data);
-    expect(JSON.stringify(sceneToData(sceneFromData(JSON.parse(saved))))).toBe(saved);
+    expect(JSON.stringify(sceneToData(sceneAsSaved(JSON.parse(saved))))).toBe(saved);
   });
 
   it.each(["png", "jpeg", "webp", "gif"])("takes a data: URL of a %s", (kind) => {
     const src = `data:image/${kind};base64,AAAA`;
-    expect(() => sceneFromData(withImage({ image: { ...image, src } }))).not.toThrow();
+    expect(() => sceneAsSaved(withImage({ image: { ...image, src } }))).not.toThrow();
   });
 
   it("keeps its adjusted colors, saved and read again", () => {
     const colors = { grayscale: 0.5, sepia: 1, brightness: 0, contrast: 3 };
     const data = withImage({ image: { ...image, ...colors } });
-    expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);
+    expect(JSON.parse(JSON.stringify(sceneToData(sceneAsSaved(data))))).toEqual(data);
   });
 
   it.each([
@@ -708,7 +681,7 @@ describe("the filters of a shape", () => {
     ],
   ])("are read and written as they are: %j", (filter) => {
     const data = withFilter(filter);
-    expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);
+    expect(JSON.parse(JSON.stringify(sceneToData(sceneAsSaved(data))))).toEqual(data);
   });
 
   it.each([
@@ -740,7 +713,7 @@ describe("the filters of a shape", () => {
       return data;
     };
     const data = of({ g: [mosaic] });
-    expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);
+    expect(JSON.parse(JSON.stringify(sceneToData(sceneAsSaved(data))))).toEqual(data);
     const at = "shapes.m.groupFilters";
     expect(issuePaths(of({ g: [{ type: "mosaic" }] }))).toEqual([`${at}.g[0].duration`]);
     expect(issuePaths(of({ h: [mosaic] }))).toEqual([`${at}.h`]);
@@ -778,7 +751,7 @@ describe("a motion", () => {
     { type: "morph", d: "M0 0L9 9", to: "in-out", stay: 0, duration: 2 },
   ])("is read and written as it is: %j", (motion) => {
     const data = withMotion(motion);
-    expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);
+    expect(JSON.parse(JSON.stringify(sceneToData(sceneAsSaved(data))))).toEqual(data);
   });
 
   it.each([
@@ -827,10 +800,49 @@ describe("a motion", () => {
     const { d: _d, ...ofAGroup } = morph;
     const data = withMotion({ type: "blink", duration: 1 });
     Object.assign(data.shapes.m, { groups: ["g"], groupMotions: { g: ofAGroup } });
-    expect(JSON.parse(JSON.stringify(sceneToData(sceneFromData(data))))).toEqual(data);
+    expect(JSON.parse(JSON.stringify(sceneToData(sceneAsSaved(data))))).toEqual(data);
   });
 
   it("is not in schema 1: there motion is an unknown property", () => {
     expect(issuePaths(withMotion({ type: "blink", duration: 1 }, 1))).toEqual(["shapes.m.motion"]);
+  });
+});
+
+describe("sameValues", () => {
+  const a = sampleScene().shapes.a as unknown as Shape;
+
+  it("is true for a copy, whatever the order of the properties", () => {
+    const copy = JSON.parse(JSON.stringify(a));
+    expect(sameValues(a, copy)).toBe(true);
+    const { style, ...rest } = copy;
+    const reordered = { style: Object.fromEntries(Object.entries(style).reverse()), ...rest };
+    expect(sameValues(a, reordered)).toBe(true);
+  });
+
+  it("counts a property that is undefined as left out", () => {
+    expect(sameValues(a, { ...a, hidden: undefined })).toBe(true);
+    expect(sameValues({ ...a, style: { ...a.style, lineWidth: undefined } }, a)).toBe(true);
+  });
+
+  const changes: [string, Partial<Shape>][] = [
+    ["z", { z: "x" }],
+    ["path data", { d: "M1 1L2 2" } as Partial<Shape>],
+    ["a style", { style: { ...a.style, globalAlpha: 1 } }],
+    ["the dash", { style: { ...a.style, lineDash: [2, 4] } }],
+    ["a style added", { style: { ...a.style, strokeStyle: "#000" } }],
+    ["transform", { transform: [1, 0, 0, 1, 5, 6] }],
+    ["no transform", { transform: undefined }],
+    ["hidden", { hidden: true }],
+    ["locked", { locked: true }],
+  ];
+  for (const [what, change] of changes) {
+    it(`is false when ${what} differs`, () => {
+      expect(sameValues(a, { ...a, ...change })).toBe(false);
+      expect(sameValues({ ...a, ...change }, a)).toBe(false);
+    });
+  }
+
+  it("is false for a missing shape", () => {
+    expect(sameValues(undefined, a)).toBe(false);
   });
 });

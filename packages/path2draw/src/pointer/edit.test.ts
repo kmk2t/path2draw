@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeStore, type Shape } from "../../testing/fake-store.ts";
 import { type Env, sample, toolOn } from "../../testing/tool.ts";
-import { editTool, handlesOf } from "./edit.ts";
+import { editTool } from "./edit.ts";
 
 const line = (): Shape => ({
   type: "path",
@@ -13,12 +13,7 @@ const line = (): Shape => ({
 
 function press(env: Partial<Env> = {}) {
   const store = fakeStore([line()]);
-  const hit = {
-    test: () => true,
-    pick: (scene: { shapes: Record<string, Shape> }) => scene.shapes.a,
-  };
   const drag = toolOn(editTool(), store, {
-    hit,
     select: () => {},
     selected: () => null,
     ...env,
@@ -45,7 +40,7 @@ describe("editTool moving a shape that was not selected", () => {
     expect(store.steps).toHaveLength(steps);
   });
 
-  it("writes nothing when env.touchable refuses the shape at release", () => {
+  it("writes nothing when someone else began to change the shape before the release", () => {
     let frozen = false;
     const { store, drag } = press({ touchable: () => !frozen });
     drag?.move?.([sample(25, 30)]);
@@ -55,7 +50,8 @@ describe("editTool moving a shape that was not selected", () => {
   });
 });
 
-describe("handlesOf", () => {
+describe("the handles of a shape", () => {
+  const { handlesOf } = fakeStore().inModule.paths;
   const box = (more: Partial<Shape>): Shape =>
     ({ type: "path", id: "a", z: "a", d: "M0 0H40V30H0Z", style: {}, ...more }) as Shape;
 

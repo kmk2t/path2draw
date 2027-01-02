@@ -30,6 +30,9 @@ describe("freezeShapes, frozenShapes and onFreeze", () => {
       },
       canvas: {} as HTMLCanvasElement,
       onPaint: () => () => {},
+      align: () => [],
+      patchesOf: () => ({ ids: [], patches: [] }),
+      env: undefined,
     });
 
     freezeShapes(drawing, ["a", "b"]);
@@ -75,6 +78,9 @@ describe("canvasOf and onPaint", () => {
           stopped++;
         };
       },
+      align: () => [],
+      patchesOf: () => ({ ids: [], patches: [] }),
+      env: undefined,
     });
     expect(canvasOf(drawing)).toBe(canvas);
     const painter = () => {};

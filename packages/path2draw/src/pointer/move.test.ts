@@ -13,12 +13,7 @@ const line = (): Shape => ({
 
 function press(env: Partial<Env> = {}) {
   const store = fakeStore([line()]);
-  const hit = {
-    test: () => true,
-    pick: (scene: { shapes: Record<string, Shape> }) => scene.shapes.a,
-  };
   const drag = toolOn(moveTool(), store, {
-    hit,
     select: () => {},
     selected: () => null,
     selection: () => [],
@@ -39,7 +34,6 @@ describe("moveTool on a text", () => {
     };
     const store = fakeStore([text]);
     const drag = toolOn(moveTool(), store, {
-      hit: { test: () => true, pick: (scene) => scene.shapes.a },
       select: () => {},
       selected: () => null,
       selection: () => [],
@@ -62,7 +56,6 @@ describe("moveTool on an image", () => {
     };
     const store = fakeStore([image]);
     const drag = toolOn(moveTool(), store, {
-      hit: { test: () => true, pick: (scene) => scene.shapes.a },
       select: () => {},
       selected: () => null,
       selection: () => [],
@@ -92,11 +85,10 @@ describe("moveTool on release", () => {
     expect(store.steps).toHaveLength(steps);
   });
 
-  it("writes nothing when env.touchable refuses the shape at release", () => {
-    let frozen = false;
-    const { store, drag } = press({ touchable: () => !frozen });
+  it("writes nothing when someone else began to change the shape before the release", () => {
+    const { store, drag } = press();
     drag?.move?.([sample(25, 30)]);
-    frozen = true;
+    store.inModule.freeze(["a"]);
     drag?.end?.(sample(25, 30));
     expect(store.steps).toEqual([]);
   });
@@ -136,10 +128,14 @@ describe("the boxes moveTool draws around the selected shapes", () => {
         rects.push({ rect, dashed: dash.length > 0, color: this.strokeStyle });
       },
     };
-    const env = { selection: () => selection, unitsPerPixel: () => 1 };
+    const store = fakeStore([square("a", 0), square("b", 50), square("c", 100)]);
+    const { env } = toolOn(moveTool(), store, {
+      selection: () => selection,
+      unitsPerPixel: () => 1,
+    });
     toolParts(moveTool(options)).overlay?.(
       ctx as unknown as CanvasRenderingContext2D,
-      () => fakeStore([square("a", 0), square("b", 50), square("c", 100)]).getScene(),
+      store.getScene,
       env,
     );
     return { solid: rects.filter((r) => !r.dashed), dashed: rects.filter((r) => r.dashed) };
@@ -166,21 +162,12 @@ describe("the boxes moveTool draws around the selected shapes", () => {
 });
 
 describe("moveTool while it keeps adding", () => {
-  const startOf = (shape: Shape) => "abc".indexOf(shape.id) * 50;
-
   function adding(selection: string[]) {
     const store = fakeStore([square("a", 0), square("b", 50), square("c", 100)]);
     const tool = moveTool();
     toolParts(tool).adding = true;
     const state = { selection };
     const { press } = toolOn(tool, store, {
-      hit: {
-        test: () => true,
-        pick: ({ shapes }, x, y) =>
-          y > 30
-            ? undefined
-            : Object.values(shapes).find((s) => x >= startOf(s) && x <= startOf(s) + 30),
-      },
       select: (ids) => {
         state.selection = [...(ids as unknown as string[])];
       },

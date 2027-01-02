@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import { internals, type Painter } from "../pointer/internals.ts";
+import { type DrawingInternals, internals, type Painter } from "../pointer/internals.ts";
 import type { Drawing, DrawingChange, ShapeChanges, ShapeData } from "../publicInterface.ts";
 
 export function stubFrames(): (time?: number) => void {
@@ -76,7 +76,7 @@ export function fakeDrawing(written = true) {
       painters.add(painter);
       return () => painters.delete(painter);
     },
-  });
+  } as Omit<DrawingInternals, "env" | "patchesOf" | "align"> as DrawingInternals);
   const change = (changed: ShapeChanges, more: Partial<DrawingChange> = {}) => {
     for (const listener of listeners)
       listener({ shapes: changed, selection: false, view: false, ...more });

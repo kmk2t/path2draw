@@ -44,6 +44,22 @@ pub struct Ordered {
 }
 
 impl Ordered {
+    /// These shapes from the lowest, which need not be those of a drawing. Their numbers are their places
+    pub fn of(shapes: impl Iterator<Item = Arc<Shape>>) -> Self {
+        let item = |(number, shape): (usize, _)| Item {
+            number: number as u32,
+            shape,
+            is_faint: false,
+        };
+        let items = shapes.enumerate().map(item).collect();
+        let mut ordered = Ordered {
+            items,
+            ..Ordered::default()
+        };
+        ordered.morphs = ordered.find_morphs();
+        ordered
+    }
+
     pub fn show(&mut self, version: &Arc<Table>) {
         const MOST_MOVED_ONE_BY_ONE: usize = 32;
         let before = self.version.replace(version.clone());

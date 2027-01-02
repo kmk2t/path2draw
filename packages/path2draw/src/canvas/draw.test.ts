@@ -1,6 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Scene, Shape } from "../core/types.ts";
 import { drawShapes } from "./draw.ts";
+
+beforeEach(() => vi.stubGlobal("Path2D", class {}));
+afterEach(() => vi.unstubAllGlobals());
 
 function recorder() {
   const drawn: string[] = [];
@@ -154,10 +157,6 @@ describe("drawShapes of a text", () => {
     expect(other.calls).toEqual([]);
   });
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it("builds no Path2D of the box", () => {
     vi.stubGlobal(
       "Path2D",
@@ -218,9 +217,9 @@ describe("drawShapes of an image", () => {
     const { ctx, calls } = textRecorder();
     drawShapes(ctx, sceneOf(box("c", 0, 0), picture("b"), box("a", 0, 0)), { images });
     expect(calls.filter(([name]) => name === "fill" || name === "drawImage")).toEqual([
-      ["fill", expect.anything()],
+      ["fill", expect.anything(), "nonzero"],
       ["drawImage", decoded, 0, 0, 40, 30],
-      ["fill", expect.anything()],
+      ["fill", expect.anything(), "nonzero"],
     ]);
   });
 
