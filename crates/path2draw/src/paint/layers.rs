@@ -594,11 +594,13 @@ impl Layers {
         if same(before, next) {
             return;
         }
-        let before = core::mem::replace(before, next.to_vec());
+        let before = core::mem::take(before);
+        let count = before.len();
         let (removed, added) = differences(&before, next);
+        self.layers[which as usize] = Some(changed_to(before, next, &added));
         let is_all_on_top = removed.is_empty()
-            && next.len() == before.len() + added.len()
-            && added.first().is_some_and(|one| one.is(&next[before.len()]));
+            && next.len() == count + added.len()
+            && added.first().is_some_and(|one| one.is(&next[count]));
         if is_all_on_top {
             return self.paint(steps, which, false, vec![self.whole()], &added);
         }
@@ -705,6 +707,28 @@ impl Layers {
         }
         true
     }
+}
+
+/// The items of `next`, of which only `added` are not in `before`. The others are moved out of there:
+/// to copy an item counts its shape once more, and all shapes together are far more than their list
+fn changed_to(before: Vec<Item>, next: &[Item], added: &[Item]) -> Vec<Item> {
+    let most = added.iter().map(|item| item.number as usize).max();
+    let mut is_added = vec![false; most.map_or(0, |most| most + 1)];
+    for item in added {
+        is_added[item.number as usize] = true;
+    }
+    let mut before = before.into_iter();
+    let mut known = |item: &Item| {
+        if is_added.get(item.number as usize) == Some(&true) {
+            return None;
+        }
+        let known = before.find(|known| known.number == item.number);
+        known.filter(|known| Arc::ptr_eq(&known.shape, &item.shape))
+    };
+    let all = next
+        .iter()
+        .map(|item| known(item).unwrap_or_else(|| item.clone()));
+    all.collect()
 }
 
 /// What is only in `before`, and what is only in `next`

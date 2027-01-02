@@ -57,7 +57,9 @@ extern "C" fn erase_to(x: f64, y: f64) -> usize {
         let Some(eraser) = &mut drawing.eraser else {
             return 0;
         };
-        drawing.painter.order(&mut drawing.store, false);
+        if drawing.painter.is_live() {
+            drawing.painter.order(&mut drawing.store, false);
+        }
         let is_changed = eraser.go_to(&drawing.store, &drawing.painter, point(x, y));
         if is_changed {
             1 + eraser.missing(&drawing.store)

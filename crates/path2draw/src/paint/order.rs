@@ -107,7 +107,7 @@ impl Ordered {
     }
 
     fn change_some(&mut self, changes: &[Change]) {
-        let mut come = Vec::new();
+        let (mut gone, mut come) = (Vec::new(), Vec::new());
         for (number, old, new) in changes {
             if let Some(old) = old
                 && let Ok(at) = self.place(old)
@@ -119,15 +119,32 @@ impl Ordered {
                         self.items[at] = Item::new(*number, Arc::clone(new));
                         continue;
                     }
-                    _ => drop(self.items.remove(at)),
+                    _ => gone.push(at),
                 }
             }
             come.extend(new.map(|new| Item::new(*number, new.clone())));
         }
-        for item in come {
-            self.with_group_motions += has_group_motions(&item.shape);
-            let (Ok(at) | Err(at)) = self.place(&item.shape);
-            self.items.insert(at, item);
+        if !gone.is_empty() {
+            sort(&mut gone, usize::cmp);
+            let (mut at, mut gone) = (0, gone.into_iter().peekable());
+            self.items.retain(|_| {
+                at += 1;
+                gone.next_if_eq(&(at - 1)).is_none()
+            });
+        }
+        sort(&mut come, Item::compare);
+        if let Some(lowest) = come.first() {
+            // All that is above the lowest one moves once, however many there are
+            let (Ok(at) | Err(at)) = self.place(&lowest.shape);
+            let mut above = self.items.split_off(at).into_iter().peekable();
+            for item in come {
+                self.with_group_motions += has_group_motions(&item.shape);
+                while let Some(below) = above.next_if(|other| other.compare(&item).is_lt()) {
+                    self.items.push(below);
+                }
+                self.items.push(item);
+            }
+            self.items.extend(above);
         }
     }
 
