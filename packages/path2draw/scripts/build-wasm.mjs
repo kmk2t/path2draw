@@ -4,6 +4,7 @@
 //   node scripts/build-wasm.mjs
 import { execFileSync } from "node:child_process";
 import { globSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -14,6 +15,8 @@ const TARGET = "wasm32-unknown-unknown";
 // Chrome 75, Firefox 79 and Safari 15 have all three
 const RUST_FEATURES = "+bulk-memory,+nontrapping-fptoint,+sign-ext";
 const STACK_BYTES = 65536;
+/** Where the code of the crates is, which is in the module and would differ between computers */
+const CRATES = resolve(process.env.CARGO_HOME ?? resolve(homedir(), ".cargo"), "registry/src");
 
 const fileOf = (name) => resolve(root, `target/${name}.wasm`);
 const FILES = {
@@ -109,7 +112,7 @@ function compile(crate) {
       stdio: "inherit",
       env: {
         ...process.env,
-        RUSTFLAGS: `-Ctarget-feature=${RUST_FEATURES} -Clink-arg=-zstack-size=${STACK_BYTES} -Clink-arg=--export=__stack_pointer`,
+        RUSTFLAGS: `-Ctarget-feature=${RUST_FEATURES} -Clink-arg=-zstack-size=${STACK_BYTES} -Clink-arg=--export=__stack_pointer --remap-path-prefix=${CRATES}=`,
       },
     },
   );

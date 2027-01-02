@@ -31,9 +31,10 @@ export const storeOf = (scene: Scene, options?: SceneStoreOptions): WasmStore =>
 /** The scene that a saved drawing is read as */
 export const sceneFromData = (data: unknown): Scene => storeOfData(data, {}).getScene();
 
+/** Reads all that is only to be checked, as a new module takes longer than that */
 const reader = newModule();
 
-/** Whether a saved drawing is read. One module reads them all, as a new one takes longer than that */
+/** Whether a saved drawing is read */
 export const isRead = (data: unknown): boolean =>
   tried(() => createWasmStore(reader, data, {}, true)).ok;
 
@@ -44,7 +45,7 @@ export function sceneAsSaved(data: unknown): Scene {
 }
 
 export const validateScene = (scene: unknown): Checked =>
-  tried(() => createWasmStore(newModule(), scene as SceneData));
+  tried(() => createWasmStore(reader, scene as SceneData));
 
 export const renderToSVG = (scene: Scene): string => storeOf(scene).inModule.svg() as string;
 
