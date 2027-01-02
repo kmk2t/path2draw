@@ -9,11 +9,10 @@ const testsOf = (pages: string[]) =>
   pages.map((page) => `{examples,testing/pages}/${page}/*.browser.test.ts`);
 const top = "main.browser.test.ts";
 const changedFiles = process.env.PATH2DRAW_BROWSER_TEST_FILES;
-const changedInclude = changedFiles
-  ? (JSON.parse(readFileSync(changedFiles, "utf8")) as string[]).map((file) =>
-      file.replace(/[\\()[\]{}*?!+@|]/g, "\\$&"),
-    )
-  : undefined;
+const changed = changedFiles
+  ? (JSON.parse(readFileSync(changedFiles, "utf8")) as string[] | null)
+  : null;
+const changedInclude = changed?.map((file) => file.replace(/[\\()[\]{}*?!+@|]/g, "\\$&"));
 const webkitAndFirefox = testsOf([
   "zoom-and-resize",
   "infinite-canvas",

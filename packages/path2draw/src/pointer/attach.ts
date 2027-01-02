@@ -67,12 +67,12 @@ import type {
   ToSVGOptions,
 } from "../publicInterface.ts";
 import { renderToSVG } from "../svg/render-svg.ts";
+import { hitSurface, storeOfData, storeOfSheet } from "../wasm/new-store.ts";
 import type { News, WasmStore } from "../wasm/store.ts";
 import { bitmapSize } from "./bitmap-size.ts";
 import { createHitTester, type HitTester, touchable } from "./hit.ts";
 import { type Inset, internals, type Painter } from "./internals.ts";
 import type { Item, Refused } from "./item.ts";
-import { hitSurface, storeOfData, storeOfSheet } from "./new-store.ts";
 import { curveBounds } from "./shape-d.ts";
 import { shapeDataOf, shapeFromData } from "./shape-data.ts";
 import { ShapePaths } from "./shape-paths.ts";
@@ -613,7 +613,7 @@ export function attachDrawingToStore(
     unseenIds(store.getScene().shapes, selectedIds).has(shape.id)
       ? undefined
       : ((inModule ? null : liveNow())?.seen(shape) ?? shape);
-  const tester = createHitTester(inModule?.isHit ?? hitSurface("draw"), {
+  const tester = createHitTester(inModule?.isHit ?? hitSurface(), {
     cache,
     touchable: canTouch,
     seen,

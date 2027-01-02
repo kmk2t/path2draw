@@ -1,7 +1,7 @@
 import { newShapeId } from "../core/id.ts";
 import type { ShapeDraft, TraceImageOptions } from "../publicInterface.ts";
+import { cutOut, traceShapes } from "../wasm/new-tracer.ts";
 import { imageOf } from "./cutout-images.ts";
-import { cutOut, traceShapes } from "./new-tracer.ts";
 import { MOST_PIXELS_ALONG_DRAWINGS, readPixels } from "./pixels.ts";
 import { MOST_COLORS } from "./trace-areas.ts";
 

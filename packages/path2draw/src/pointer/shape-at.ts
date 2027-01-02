@@ -1,7 +1,7 @@
 import { unseenIds } from "../core/morph-pairs.ts";
 import type { ShapeData } from "../publicInterface.ts";
+import { hitSurface } from "../wasm/new-store.ts";
 import { createHitTester, type HitTester } from "./hit.ts";
-import { hitSurface } from "./new-store.ts";
 import { shapeDataOf, shapeFromData } from "./shape-data.ts";
 
 let tester: HitTester | null = null;
@@ -30,7 +30,7 @@ export function shapeAt(
   });
   const unseen = unseenIds(Object.fromEntries(ordered.map((shape) => [shape.id, shape])), []);
   const seen = unseen.size ? ordered.filter(({ id }) => !unseen.has(id)) : ordered;
-  tester ??= createHitTester(hitSurface("shapeAt"));
+  tester ??= createHitTester(hitSurface());
   const hit = tester.pickIn(seen, x, y, tolerance);
   if (!hit) return undefined;
   return shapes[ordered.indexOf(hit)] ?? shapeDataOf(hit);
