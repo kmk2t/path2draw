@@ -274,6 +274,12 @@ const written = given((from) => {
       return [id, { ...made, ...more, ...(sameZ && { z: one(["V", "W"]) }) }];
     }),
   );
+  // Not with a random comparison: what that gives depends on the version of Node
+  const shuffled = (all) =>
+    all
+      .map((value) => ({ value, at: random() }))
+      .sort((a, b) => a.at - b.at)
+      .map(({ value }) => value);
   const names = [...Object.keys(shapes), "g", "h", "i", "j", "none"];
   const item = () => {
     const groups = groupsOfOne();
@@ -301,7 +307,7 @@ const written = given((from) => {
       ...["update", "update", "update", "group", "group", "ungroup", "duplicate", "remove"],
       ...["align", "align", "undo", "shapeIds"],
     ]),
-    ids: names.filter(() => random() < 0.4).sort(() => random() - 0.5),
+    ids: shuffled(names.filter(() => random() < 0.4)),
     items: few(4, item),
     by: one([
       [0, 0],
