@@ -2,7 +2,7 @@
 
 use crate::buffers::{with_answer, with_input};
 use crate::codec::{Reader, write_count, write_number};
-use crate::drawing::{Drawing, with_drawing};
+use crate::drawing::{Drawing, Sent, with_drawing};
 use alloc::vec::Vec;
 use path2draw::paint::layers::{Frame, Pixels, Placement, Step};
 use path2draw::paint::order::Item;
@@ -77,19 +77,20 @@ extern "C" fn draw(bytes: usize) -> u32 {
             ..
         } = drawing;
         let mut steps = Vec::new();
+        let now = store.now().clone();
         let is_scaled = painter.draw(&mut steps, store, &selected, &frame);
         with_answer(|out| {
             write_count(out, 0);
             let mut count = 0;
             for item in steps.iter().flat_map(items_of) {
                 if !sent.has(item.number, &item.shape) {
-                    sent.write(out, item.number, &item.shape);
+                    sent.write(out, item.number, &item.shape, &now);
                     count += 1;
                 }
             }
             out[..4].copy_from_slice(&u32::to_le_bytes(count));
             write_count(out, steps.len());
-            steps.iter().for_each(|step| write_step(out, step));
+            steps.iter().for_each(|step| write_step(out, step, sent));
         });
         is_scaled as u32
     })
@@ -104,7 +105,7 @@ fn items_of(step: &Step) -> &[Item] {
     }
 }
 
-fn write_step(out: &mut Vec<u8>, step: &Step) {
+fn write_step(out: &mut Vec<u8>, step: &Step, sent: &Sent) {
     match step {
         Step::Forget => out.push(0),
         Step::Erase(which) => out.extend([1, *which as u8]),
@@ -117,7 +118,7 @@ fn write_step(out: &mut Vec<u8>, step: &Step) {
         } => {
             out.extend([2, *on as u8, *is_anew as u8]);
             write_parts(out, parts);
-            write_items(out, at, items);
+            write_items(out, at, items, sent);
         }
         Step::Shift { which, x, y } => {
             out.extend([3, *which as u8]);
@@ -127,7 +128,7 @@ fn write_step(out: &mut Vec<u8>, step: &Step) {
         Step::Show(which) => out.extend([5, *which as u8]),
         Step::Direct { at, items } => {
             out.push(6);
-            write_items(out, at, items);
+            write_items(out, at, items, sent);
         }
         Step::Scaled { to, inner, has } => {
             out.extend([7, has[0] as u8, has[1] as u8]);
@@ -137,7 +138,7 @@ fn write_step(out: &mut Vec<u8>, step: &Step) {
         Step::Around { parts, at, items } => {
             out.push(8);
             write_parts(out, parts);
-            write_items(out, at, items);
+            write_items(out, at, items, sent);
         }
     }
 }
@@ -151,11 +152,15 @@ fn write_parts(out: &mut Vec<u8>, parts: &[Pixels]) {
     parts.iter().for_each(|part| write_numbers(out, part));
 }
 
-/// A shape is its number times 2, and 1 more when it is faint
-fn write_items(out: &mut Vec<u8>, at: &Placement, items: &[Item]) {
+/// A shape is its number times 4, 1 more when it is faint, and 2 more when it is of a draft
+fn write_items(out: &mut Vec<u8>, at: &Placement, items: &[Item], sent: &Sent) {
     write_numbers(out, &[at.sx, at.sy, at.tx, at.ty]);
     write_count(out, items.len());
     for item in items {
-        write_count(out, item.number as usize * 2 + item.is_faint as usize);
+        let is_draft = sent.is_draft(item.number, &item.shape);
+        write_count(
+            out,
+            item.number as usize * 4 + is_draft as usize * 2 + item.is_faint as usize,
+        );
     }
 }

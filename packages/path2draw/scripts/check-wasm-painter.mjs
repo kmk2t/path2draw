@@ -213,7 +213,10 @@ function inTheModule(module, scene) {
     },
     freeze: (ids) => exports.freeze(drawing.send((to) => texts(to, ids))),
     clear: () => painter.clear(),
-    draw: (...given) => painter.draw(...given),
+    draw(ctx, { view, ...options }, selected, isSharp) {
+      const { a, d, e, f } = ctx.getTransform();
+      return painter.draw(ctx, { at: [a, d, e, f], view, selected, isSharp }, options);
+    },
   };
 }
 

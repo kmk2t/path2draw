@@ -1,3 +1,4 @@
+import { passPathBox } from "../core/path-box.ts";
 import type { Shape } from "../core/types.ts";
 import { Reader, Writer } from "./codec.ts";
 
@@ -24,6 +25,17 @@ export interface Exports {
   freeze(bytes: number): void;
   forget_pictures(): void;
   draw(bytes: number): number;
+  top_z(): void;
+  added_by_press(): void;
+  drafted(): void;
+  news(): void;
+  news_of_press(bytes: number): void;
+  news_of(bytes: number): void;
+  rescue_room(): number;
+  rescue_place(): number;
+  rescue_end(): number;
+  rescue(number: number, start: number): number;
+  __stack_pointer: WebAssembly.Global;
 }
 
 /** A shape as the module made it. Its number is that of its id */
@@ -35,25 +47,92 @@ export interface Known {
   readonly born: number;
 }
 
-/** A module of one drawing: how data goes in and comes out, and the shapes that have come out */
+const MOST_RESTARTS = 5;
+
+/**
+ * A module of one drawing: how data goes in and comes out, and the shapes that have come out.
+ *
+ * When a function stops halfway, by a bug or because there is no more memory, the module cannot be
+ * trusted any more. Its drawing is whole, as a change takes its place at once: it is taken out, and
+ * goes into a new module. The error is thrown all the same.
+ */
 export class DrawingModule {
+  /** Calls the module that there is now */
   readonly exports: Exports;
+  readonly #code: WebAssembly.Module;
+  #now: Exports;
+  #restarts = 0;
+  /** Opens the drawing again in the new module, with these shapes from the lowest. Set once one is open */
+  onRestart: ((shapes: readonly Shape[]) => void) | undefined;
   readonly #names: string[] = [];
   readonly #writer: Writer;
-  readonly #shapes: Known[] = [];
+  /** By number: the shapes of the drawing, and those that only a draft has */
+  #written: Known[] = [];
+  #drafted: Known[] = [];
   readonly #serials = new WeakMap<object, number>();
 
   constructor(module: WebAssembly.Module) {
-    this.exports = new WebAssembly.Instance(module).exports as unknown as Exports;
+    this.#code = module;
+    this.#now = this.#instance();
+    this.exports = Object.fromEntries(
+      Object.keys(this.#now).map((name) => [name, this.#calling(name as keyof Exports)]),
+    ) as unknown as Exports;
     this.exports.names();
     const names = this.answer();
     for (let i = names.count(); i > 0; i--) this.#names.push(names.text());
     this.#writer = new Writer(this.#names);
   }
 
+  #instance(): Exports {
+    return new WebAssembly.Instance(this.#code).exports as unknown as Exports;
+  }
+
+  #calling(name: keyof Exports): unknown {
+    return (...given: number[]): unknown => {
+      try {
+        return (this.#now[name] as (...given: number[]) => unknown)(...given);
+      } catch (error) {
+        this.#restart();
+        throw error;
+      }
+    };
+  }
+
+  #restart(): void {
+    if (!this.onRestart || this.#restarts === MOST_RESTARTS) return;
+    this.#restarts++;
+    const shapes = this.#rescued();
+    this.#now = this.#instance();
+    this.#written = [];
+    this.#drafted = [];
+    this.onRestart(shapes);
+  }
+
+  #rescued(): Shape[] {
+    const stopped = this.#now;
+    // What the function that stopped had on the stack is still there
+    const { __stack_pointer: stack } = this.#instance();
+    stopped.__stack_pointer.value = stack.value;
+    const room = stopped.rescue_room();
+    const place = new Uint8Array(stopped.memory.buffer, stopped.rescue_place(), room);
+    const all: { born: number; shape: Shape }[] = [];
+    for (let number = 0; number < stopped.rescue_end(); number++) {
+      const length = stopped.rescue(number, 0);
+      if (length === 0) continue;
+      const bytes = new Uint8Array(length);
+      for (let start = 0; start < length; start += room) {
+        if (start > 0) stopped.rescue(number, start);
+        bytes.set(place.subarray(0, Math.min(room, length - start)), start);
+      }
+      const from = new Reader(bytes, this.#names);
+      all.push({ born: from.number(), shape: from.object() as unknown as Shape });
+    }
+    return all.sort((a, b) => a.born - b.born).map(({ shape }) => shape);
+  }
+
   /** What the last call answers. It is good until the next one */
   answer(): Reader {
-    const { buffer } = this.exports.memory;
+    const { buffer } = this.#now.memory;
     const [start, length] = new Uint32Array(buffer, this.exports.answer(), 2);
     return new Reader(new Uint8Array(buffer, start, length), this.#names);
   }
@@ -62,7 +141,7 @@ export class DrawingModule {
   send(work: (writer: Writer) => void): number {
     const bytes = this.#writer.bytesOf(work);
     const at = this.exports.room(bytes.length);
-    new Uint8Array(this.exports.memory.buffer, at, bytes.length).set(bytes);
+    new Uint8Array(this.#now.memory.buffer, at, bytes.length).set(bytes);
     return bytes.length;
   }
 
@@ -70,18 +149,30 @@ export class DrawingModule {
   readShape(from: Reader): Known {
     const number = from.count();
     const [serial, born] = [from.number(), from.number()];
-    const before = this.#shapes[number];
-    if (!from.byte()) return before as Known;
-    const shape = from.object(before?.shape) as unknown as Shape;
-    const known = { number, shape, serial, born };
-    this.#shapes[number] = known;
-    this.#serials.set(shape, serial);
+    const flags = from.byte();
+    const to = flags & 2 ? this.#drafted : this.#written;
+    if (!(flags & 1)) return to[number] as Known;
+    const before = this.#written[number]?.shape;
+    const shape = from.object(before) as unknown as Shape;
+    passPathBox(before, shape);
+    return this.#keep(to, { number, shape, serial, born });
+  }
+
+  #keep(to: Known[], known: Known): Known {
+    to[known.number] = known;
+    if (to === this.#written) this.#serials.set(known.shape, known.serial);
     return known;
   }
 
+  /** Keeps a shape that was given, as the one that the module made of it */
+  adopt(number: number, shape: Shape): void {
+    const serial = number + 1;
+    this.#keep(this.#written, { number, shape, serial, born: serial });
+  }
+
   /** The shape that `readShape` gave last with this number */
-  shapeAt(number: number): Shape {
-    return (this.#shapes[number] as Known).shape;
+  shapeAt(number: number, isDraft: boolean): Shape {
+    return ((isDraft ? this.#drafted : this.#written)[number] as Known).shape;
   }
 
   serialOf(shape: Shape): number | undefined {

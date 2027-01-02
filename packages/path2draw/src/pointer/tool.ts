@@ -40,6 +40,8 @@ export interface ToolEnv {
   selected?(): ShapeId | null;
   /** The ids of every selected shape, bottom to top. The tools draw one frame around them while there are several, and `moveTool` a box around each */
   selection?(): readonly ShapeId[];
+  /** A `z` above those of all shapes. Without it, a tool works it out from the scene */
+  topZ?(): string;
   /** How many drawing units one CSS pixel of the canvas covers. A tool uses it for sizes that are meant in pixels, such as a grab range. Without it, a tool takes 1 */
   unitsPerPixel?(): number;
   /** Asks for a redraw (at most one per frame), for when something the tool's `overlay` reads has changed */

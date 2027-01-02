@@ -269,7 +269,7 @@ const stateOf = (store, times) => {
 };
 const canTravel = ({ canUndo, canRedo }) => ({ canUndo, canRedo });
 
-export function checkStores(module, numRuns) {
+export async function checkStores(module, numRuns) {
   const runs = { numRuns, seed: 275 };
   fc.assert(
     fc.property(perhapsBad(drawing), (data) => {
@@ -316,6 +316,49 @@ export function checkStores(module, numRuns) {
     runs,
   );
   checkManyIds(module);
+  for (const historyLimit of [-1, Number.NaN, 0.5]) {
+    const open = () =>
+      createWasmStore(
+        new DrawingModule(module),
+        { schema: 2, infinite: true, shapes: {} },
+        { historyLimit },
+      );
+    assert.throws(open, RangeError);
+  }
+  await checkRestart(module);
+}
+
+/** A function that stops halfway: the drawing goes on in a new module */
+async function checkRestart(module) {
+  const drawing = new DrawingModule(module);
+  const long = `data:image/png;base64,${"A".repeat(200_000)}`;
+  const shape = (id, over) => ({ type: "path", id, z: "V", style: {}, d: "M0 0L9 9", ...over });
+  const shapes = {
+    b: shape("b"),
+    a: shape("a", { image: { src: long, width: 1, height: 1 } }),
+    c: shape("c", { text: { value: "é\ud800", size: 1, family: "serif" } }),
+  };
+  const data = { schema: 2, infinite: true, background: "red", shapes };
+  const store = createWasmStore(drawing, data);
+  store.apply({ op: "update", id: "b", props: { z: "W" } });
+  const before = store.getScene();
+  store.beginStep();
+  store.apply({ op: "delete", id: "a" });
+  const times = told(store);
+  const stop = () =>
+    drawing.exports.apply(
+      drawing.send((to) => to.count(0xffffffff)),
+      false,
+    );
+  assert.throws(stop, WebAssembly.RuntimeError);
+  const after = store.getScene();
+  assert.deepStrictEqual(after, before, "The drawing is as it was before the open step");
+  assert.deepStrictEqual(Object.keys(after.shapes), ["b", "a", "c"]);
+  await null;
+  assert.equal(times(), 1);
+  store.apply({ op: "delete", id: "a" });
+  store.undo();
+  assert.deepStrictEqual(store.getScene(), before);
 }
 
 /** Ids that come and go for long: the module uses their numbers again once no version has them */

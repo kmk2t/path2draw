@@ -15,6 +15,8 @@ const SAME = 10;
 const OTHER_NAME = 255;
 
 const LONGEST_COPIED_BY_HAND = 24;
+/** No value of a drawing has as many lists and objects in each other. The module reads them with its own stack, which is small */
+const DEEPEST = 16;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const HALF_OF_A_PAIR = /\p{Surrogate}/u;
@@ -23,6 +25,7 @@ export class Writer {
   #bytes = new Uint8Array(1 << 12);
   #view = new DataView(this.#bytes.buffer);
   #length = 0;
+  #depth = 0;
   readonly #places: ReadonlyMap<string, number>;
 
   constructor(names: readonly string[]) {
@@ -32,6 +35,7 @@ export class Writer {
   /** What `work` writes. It is good until the next time */
   bytesOf(work: (writer: this) => void): Uint8Array {
     this.#length = 0;
+    this.#depth = 0;
     work(this);
     return this.#bytes.subarray(0, this.#length);
   }
@@ -101,11 +105,16 @@ export class Writer {
     } else if (typeof value === "boolean") this.byte(value ? TRUE : FALSE);
     else if (value === undefined) this.byte(UNDEFINED);
     else if (value === null) this.byte(NULL);
-    else if (Array.isArray(value)) this.#list(value);
-    else if (isPlain(value)) {
-      this.byte(OBJECT);
-      this.object(value);
-    } else this.byte(OTHER);
+    else if (this.#depth === DEEPEST) this.byte(OTHER);
+    else {
+      this.#depth++;
+      if (Array.isArray(value)) this.#list(value);
+      else if (isPlain(value)) {
+        this.byte(OBJECT);
+        this.object(value);
+      } else this.byte(OTHER);
+      this.#depth--;
+    }
   }
 
   #list(list: readonly unknown[]): void {
@@ -124,6 +133,11 @@ export class Writer {
   values(list: readonly unknown[]): void {
     this.count(list.length);
     for (let i = 0; i < list.length; i++) this.value(list[i]);
+  }
+
+  texts(list: readonly string[]): void {
+    this.count(list.length);
+    for (const text of list) this.text(text);
   }
 
   object(object: object): void {
@@ -203,7 +217,9 @@ export class Reader {
   }
 
   numbers(): number[] {
-    return Array.from({ length: this.count() }, () => this.number());
+    const list: number[] = [];
+    for (let i = this.count(); i > 0; i--) list.push(this.number());
+    return list;
   }
 
   text(): string {

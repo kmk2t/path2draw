@@ -24,7 +24,7 @@ export function buildWasm() {
       stdio: "inherit",
       env: {
         ...process.env,
-        RUSTFLAGS: `-Ctarget-feature=${RUST_FEATURES} -Clink-arg=-zstack-size=${STACK_BYTES}`,
+        RUSTFLAGS: `-Ctarget-feature=${RUST_FEATURES} -Clink-arg=-zstack-size=${STACK_BYTES} -Clink-arg=--export=__stack_pointer`,
       },
     },
   );

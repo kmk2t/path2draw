@@ -152,6 +152,12 @@ impl Store {
         &self.state.now
     }
 
+    /// The drawing before the open step, or as it is now without one
+    pub fn settled(&self) -> &Version {
+        let step = self.state.step.as_ref();
+        step.map_or(&self.state.now, |step| &step.before)
+    }
+
     /// Keeps the drawing as it is now until `release`. What `apply_as_own_step` and
     /// `write_outside_history` write is written into it too.
     pub fn press(&mut self) {

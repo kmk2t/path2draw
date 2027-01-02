@@ -11,8 +11,10 @@ use alloc::vec::Vec;
 use path2draw::paint::Painter;
 use path2draw::scene::Issue;
 use path2draw::scene::history::{Given, Outcome, Store};
+use path2draw::scene::order::z_between;
 use path2draw::scene::table::{Shape, Table};
-use path2draw::scene::value::Object;
+use path2draw::scene::value::{Object, Text, key};
+use path2draw::sort::sort;
 
 pub struct Drawing {
     pub store: Store,
@@ -20,34 +22,72 @@ pub struct Drawing {
     /// The version that JavaScript knows
     known: Option<Arc<Table>>,
     pub sent: Sent,
+    /// The version that the listeners of the changes know, and what they saw of a press since
+    told: Arc<Table>,
+    told_of_press: Option<Arc<Table>>,
 }
 
-/// The shape that JavaScript got last for each number
+/// The shapes that JavaScript has
 #[derive(Default)]
-pub struct Sent(Vec<Option<Arc<Shape>>>);
+pub struct Sent {
+    /// For each number the shape of the drawing that it got last
+    written: Vec<Option<Arc<Shape>>>,
+    /// And the one that only a draft has
+    drafted: Vec<Option<Arc<Shape>>>,
+}
+
+fn at(shapes: &[Option<Arc<Shape>>], number: u32) -> Option<&Arc<Shape>> {
+    shapes.get(number as usize)?.as_ref()
+}
+
+fn put(shapes: &mut Vec<Option<Arc<Shape>>>, number: u32, shape: &Arc<Shape>) {
+    let number = number as usize;
+    if shapes.len() <= number {
+        shapes.resize(number + 1, None);
+    }
+    shapes[number] = Some(shape.clone());
+}
+
+fn is_same(a: Option<&Arc<Shape>>, b: Option<&Arc<Shape>>) -> bool {
+    a.map(Arc::as_ptr) == b.map(Arc::as_ptr)
+}
 
 impl Sent {
     pub fn has(&self, number: u32, shape: &Arc<Shape>) -> bool {
-        let sent = self.0.get(number as usize).and_then(Option::as_ref);
-        sent.is_some_and(|sent| Arc::ptr_eq(sent, shape))
+        [&self.written, &self.drafted]
+            .iter()
+            .any(|sent| is_same(at(sent, number), Some(shape)))
     }
 
-    /// The number, the serial and the order of the shape, and its value if JavaScript lacks it
-    pub fn write(&mut self, out: &mut Vec<u8>, number: u32, shape: &Arc<Shape>) {
-        let is_new = !self.has(number, shape);
+    /// Whether the shape is the one of a draft
+    pub fn is_draft(&self, number: u32, shape: &Arc<Shape>) -> bool {
+        !is_same(at(&self.written, number), Some(shape))
+    }
+
+    /// The number, the serial and the order of the shape, whether JavaScript lacks it (1) and it is
+    /// of a draft (2), and the value if it lacks it
+    pub fn write(&mut self, out: &mut Vec<u8>, number: u32, shape: &Arc<Shape>, now: &Table) {
+        let is_draft = !is_same(now.at(number), Some(shape));
+        let sent = if is_draft {
+            &self.drafted
+        } else {
+            &self.written
+        };
+        let is_new = !is_same(at(sent, number), Some(shape));
         write_count(out, number as usize);
         write_number(out, shape.serial as f64);
         write_number(out, shape.born as f64);
-        out.push(is_new as u8);
+        out.push(is_new as u8 | (is_draft as u8) << 1);
         if is_new {
-            let at = number as usize;
-            if self.0.len() <= at {
-                self.0.resize(at + 1, None);
-            }
-            let before = self.0[at].replace(shape.clone());
             let empty = Object::default();
-            let before = before.as_ref().map_or(&empty, |before| &before.value);
+            let before = at(&self.written, number).map_or(&empty, |before| &before.value);
             write_object_after(out, &shape.value, before);
+            let sent = if is_draft {
+                &mut self.drafted
+            } else {
+                &mut self.written
+            };
+            put(sent, number, shape);
         }
     }
 }
@@ -107,11 +147,28 @@ extern "C" fn open(bytes: usize, is_file: bool, limit: usize) -> u32 {
     match store {
         Err(issues) => refuse(&issues),
         Ok(store) => {
+            let now = store.now().clone();
+            let mut sent = Sent::default();
+            // JavaScript keeps the shapes that it gave, in the order of their numbers, but for those
+            // that were changed here
+            let given = data
+                .object()
+                .and_then(|data| data.get(&key::SHAPES).object());
+            let given = given.map_or(&[][..], |shapes| shapes.properties());
+            for (number, (_, value)) in given.iter().enumerate() {
+                if let (Some(shape), Some(value)) = (now.at(number as u32), value.object())
+                    && shape.value.is_shared_with(value)
+                {
+                    put(&mut sent.written, number as u32, shape);
+                }
+            }
             let drawing = Drawing {
                 store,
+                told: now,
+                told_of_press: None,
                 painter: Painter::default(),
                 known: None,
-                sent: Sent::default(),
+                sent,
             };
             DRAWING.with(|place| *place = Some(drawing));
             CHANGED
@@ -222,10 +279,157 @@ extern "C" fn changes() {
                 .for_each(|number| write_count(out, *number as usize));
             write_count(out, made.len());
             for (number, shape) in made {
-                drawing.sent.write(out, number, shape);
+                drawing.sent.write(out, number, shape, &now);
             }
         });
         drawing.known = Some(now);
+    });
+}
+
+/// A `z` above those of all shapes
+#[unsafe(no_mangle)]
+extern "C" fn top_z() {
+    with_store(|store| {
+        with_answer(|out| {
+            if let Some(z) = z_between(store.now().top_z(), None) {
+                write_text(out, &z);
+            }
+        });
+    });
+}
+
+/// The ids of the shapes that came into the drawing since the press
+#[unsafe(no_mangle)]
+extern "C" fn added_by_press() {
+    with_store(|store| {
+        let mut added = Vec::new();
+        store.now().changes(store.pressed_on(), |_, old, new| {
+            added.extend(new.filter(|_| old.is_none()).cloned());
+        });
+        with_answer(|out| {
+            write_count(out, added.len());
+            added.iter().for_each(|shape| write_text(out, shape.id()));
+        });
+    });
+}
+
+/// What the listeners of the changes do not know yet, as `changes` gives it, but with ids in the
+/// place of the numbers of those that are gone
+struct News {
+    gone: Vec<Arc<Shape>>,
+    made: Vec<(u32, Arc<Shape>)>,
+}
+
+impl News {
+    fn new() -> Self {
+        News {
+            gone: Vec::new(),
+            made: Vec::new(),
+        }
+    }
+
+    fn add(&mut self, number: u32, old: Option<&Arc<Shape>>, new: Option<&Arc<Shape>>) {
+        if let Some(old) = old.filter(|old| new.is_none_or(|new| new.id() != old.id())) {
+            self.gone.push(old.clone());
+        }
+        if let Some(new) = new {
+            self.made.push((number, new.clone()));
+        }
+    }
+
+    /// In the order in which the shapes are drawn
+    fn sorted(mut self) -> Self {
+        sort(&mut self.made, |(_, a), (_, b)| a.compare(b));
+        self
+    }
+
+    fn write(self, sent: &mut Sent, now: &Table) {
+        with_answer(|out| {
+            write_count(out, self.gone.len());
+            self.gone.iter().for_each(|one| write_text(out, one.id()));
+            write_count(out, self.made.len());
+            for (number, shape) in &self.made {
+                sent.write(out, *number, shape, now);
+            }
+        });
+    }
+}
+
+/// What the draft changes, in the form of `news`
+#[unsafe(no_mangle)]
+extern "C" fn drafted() {
+    with_drawing(|drawing| {
+        let now = drawing.store.now().clone();
+        let mut news = News::new();
+        let shown = drawing.painter.shown(&mut drawing.store);
+        shown.changes(&now, |number, old, new| news.add(number, old, new));
+        news.write(&mut drawing.sent, &now);
+    });
+}
+
+/// What changed for the listeners since they were told last
+#[unsafe(no_mangle)]
+extern "C" fn news() {
+    with_drawing(|drawing| {
+        let now = drawing.store.now().clone();
+        let mut news = News::new();
+        now.changes(&drawing.told, |number, old, new| news.add(number, old, new));
+        // What was told of a press is told again as it is now, also when it is as it was before
+        if let Some(seen) = drawing.told_of_press.take() {
+            seen.changes(&drawing.told, |number, old, seen| {
+                let now = now.at(number);
+                if is_same(old, now) {
+                    news.add(number, seen, now);
+                }
+            });
+        }
+        news.sorted().write(&mut drawing.sent, &now);
+        drawing.told = now;
+    });
+}
+
+/// As `news`, for what a press shows now. The input is the id of a shape that is not told of
+#[unsafe(no_mangle)]
+extern "C" fn news_of_press(bytes: usize) {
+    let hidden = with_input(bytes, |input| Reader(input).text());
+    with_drawing(|drawing| {
+        let now = drawing.store.now().clone();
+        let shown = drawing.painter.shown(&mut drawing.store);
+        let before = drawing.told_of_press.as_ref().unwrap_or(&drawing.told);
+        let mut news = News::new();
+        let is_told = |shape: &&Arc<Shape>| shape.id() != hidden.bytes();
+        shown.changes(before, |number, old, new| {
+            news.add(number, old.filter(is_told), new.filter(is_told));
+        });
+        news.sorted().write(&mut drawing.sent, &now);
+        drawing.told_of_press = Some(shown);
+    });
+}
+
+/// As `news`, for the shapes with these ids only, which were written from outside
+#[unsafe(no_mangle)]
+extern "C" fn news_of(bytes: usize) {
+    let ids: Vec<Text> = with_input(bytes, |input| {
+        let mut input = Reader(input);
+        (0..input.count()).map(|_| input.text()).collect()
+    });
+    with_drawing(|drawing| {
+        let now = drawing.store.now().clone();
+        let mut news = News::new();
+        let mut told = Table::clone(&drawing.told);
+        let mut of_press = drawing.told_of_press.as_deref().cloned();
+        now.changes(&drawing.told, |number, old, new| {
+            let is_asked = |shape: &Arc<Shape>| ids.iter().any(|id| id.bytes() == shape.id());
+            if [old, new].into_iter().flatten().any(is_asked) {
+                news.add(number, old, new);
+                for table in [Some(&mut told), of_press.as_mut()].into_iter().flatten() {
+                    table.set(number, new.cloned());
+                }
+            }
+        });
+        news.sorted().write(&mut drawing.sent, &now);
+        drawing.told = Arc::new(told);
+        drawing.told_of_press = of_press.map(Arc::new);
     });
 }
 

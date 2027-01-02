@@ -3,6 +3,7 @@
 use super::reach::Reach;
 use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Text, Value, key};
+use crate::sort::sort;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::cmp::Ordering;
@@ -22,12 +23,8 @@ impl Item {
     }
 
     pub fn compare(&self, other: &Item) -> Ordering {
-        compare(&self.shape, &other.shape)
+        self.shape.compare(&other.shape)
     }
-}
-
-fn compare(a: &Shape, b: &Shape) -> Ordering {
-    a.z().cmp(b.z()).then_with(|| a.id().cmp(b.id()))
 }
 
 /// The two shapes of a group that one turns into the other, by their places in the order
@@ -58,51 +55,51 @@ impl Ordered {
                 &empty
             }
         };
-        let (mut gone, mut come) = (Vec::new(), Vec::new());
-        version.changes(before, |number, old, new| {
-            let at = old.and_then(|old| self.place(old).ok());
-            let known = at.map(|at| &self.items[at]);
-            let new = new.map(|shape| Item {
-                number,
-                shape: shape.clone(),
-                reach: Arc::new(Reach::of(shape, known)),
-                is_faint: false,
-            });
-            if let (Some(at), Some(known), Some(new)) = (at, known, &new)
-                && known.compare(new) == Ordering::Equal
-            {
-                self.items[at] = new.clone();
-                return;
+        let item = |number, shape: &Arc<Shape>, known: Option<&Item>| Item {
+            number,
+            shape: shape.clone(),
+            reach: Arc::new(Reach::of(shape, known)),
+            is_faint: false,
+        };
+        // What is new, or has another place in the order
+        let mut come = Vec::new();
+        self.items.retain_mut(|known| {
+            let Some(shape) = version.at(known.number) else {
+                return false;
+            };
+            if Arc::ptr_eq(shape, &known.shape) {
+                return true;
             }
-            gone.extend(known.cloned());
-            come.extend(new);
+            let next = item(known.number, shape, Some(known));
+            let is_in_place = known.shape.has_place_of(shape);
+            if is_in_place {
+                *known = next;
+            } else {
+                come.push(next);
+            }
+            is_in_place
         });
-        if gone.len() + come.len() <= MOST_MOVED_ONE_BY_ONE {
-            for item in gone {
-                if let Ok(at) = self.place(&item.shape) {
-                    self.items.remove(at);
-                }
-            }
+        version.changes(before, |number, old, new| {
+            come.extend(
+                new.filter(|_| old.is_none())
+                    .map(|new| item(number, new, None)),
+            );
+        });
+        if come.len() <= MOST_MOVED_ONE_BY_ONE {
             for item in come {
                 let (Ok(at) | Err(at)) = self.place(&item.shape);
                 self.items.insert(at, item);
             }
         } else {
-            let most = self.items.iter().map(|item| item.number as usize + 1).max();
-            let mut is_gone = alloc::vec![false; most.unwrap_or(0)];
-            for item in gone {
-                is_gone[item.number as usize] = true;
-            }
-            self.items.retain(|item| !is_gone[item.number as usize]);
             self.items.append(&mut come);
-            self.items.sort_unstable_by(Item::compare);
+            sort(&mut self.items, Item::compare);
         }
         self.morphs = self.find_morphs();
     }
 
     fn place(&self, shape: &Shape) -> Result<usize, usize> {
         self.items
-            .binary_search_by(|item| compare(&item.shape, shape))
+            .binary_search_by(|item| item.shape.compare(shape))
     }
 
     /// A group with a morph and exactly two shapes, which are both paths that are not hidden. Any

@@ -58,7 +58,7 @@ assert.ok(other.memory.buffer.byteLength < held);
 assert.deepEqual(other.readPath("M0 0H5V6"), [0, 0, 0, 0, 5, 6]);
 
 const runs = Number(process.env.PATH2DRAW_RUNS ?? 1500);
-checkStores(module, runs);
+await checkStores(module, runs);
 checkPainters(module, runs);
 
 console.log(`OK path2draw.wasm: ${bytes.length} bytes, ${size} gzip`);
