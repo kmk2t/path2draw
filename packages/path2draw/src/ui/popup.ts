@@ -166,3 +166,22 @@ export function bindMenuKeys(trigger: HTMLButtonElement, menu: HTMLElement, ente
     all[(to + all.length) % all.length]?.focus();
   });
 }
+
+/**
+ * The letters of a menu, as the menus of the system and `<menulist>` have them: a letter moves the
+ * focus to the next item that starts with it, and goes round. No letter goes further, so none picks
+ * a tool behind the menu. The menus of the tools leave this out: there the letters pick tools.
+ */
+export function bindMenuLetters(menu: HTMLElement) {
+  menu.addEventListener("keydown", (event) => {
+    const { key, ctrlKey, metaKey, altKey, isComposing } = event;
+    if (ctrlKey || metaKey || altKey || isComposing || !/^\p{L}$/u.test(key)) return;
+    event.preventDefault();
+    const all = [...menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+    const at = all.indexOf(activeElementOf(menu) as HTMLButtonElement);
+    const letter = key.toLowerCase();
+    [...all.slice(at + 1), ...all.slice(0, at + 1)]
+      .find((item) => item.textContent.trim().toLowerCase().startsWith(letter))
+      ?.focus();
+  });
+}

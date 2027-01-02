@@ -3684,7 +3684,8 @@ export interface DrawingApp {
  *   `inspector: false`) both buttons open the panel. In the panel and in Style, a radio group
  *   ("Line or fill") switches between line color and fill color. The Save button (`aria-haspopup="menu"`) opens
  *   a popover with `role="menu"` of a `menuitem` for each output, and the zoom button (`aria-expanded`), named
- *   "Zoom 125%" with the zoom it shows, a popover with the zoom buttons. Escape in a panel or a menu closes only that,
+ *   "Zoom 125%" with the zoom it shows, a popover with the zoom buttons. In the Save menu a letter
+ *   moves to the next item that starts with it. Escape in a panel or a menu closes only that,
  *   gives the focus back to its button, and leaves a dialog around the app open.
  * - Every button that shows only an icon has an `aria-label`, and a `title` that names its key.
  *   Hide and Lock are `aria-pressed`; the rows of the selected shapes are `aria-current`; the button

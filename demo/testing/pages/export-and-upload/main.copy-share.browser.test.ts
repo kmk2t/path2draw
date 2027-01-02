@@ -224,6 +224,24 @@ it("moves through the four items with the keys, and Escape closes the menu", asy
   expect(trigger().getAttribute("aria-expanded")).toBe("false");
 });
 
+it("moves to the next item that starts with the letter, and picks no tool behind the menu", async () => {
+  browserThatCan();
+  stubEncoder();
+  const { app, trigger, item } = setup({ tool: "rect" });
+  const [copy, share, png, svg] = ALL.map(item);
+  trigger().focus();
+  await userEvent.keyboard("{ArrowDown}");
+  for (const next of [share, png, svg, share]) {
+    await userEvent.keyboard("s");
+    expect(document.activeElement).toBe(next);
+  }
+  await userEvent.keyboard("C");
+  expect(document.activeElement).toBe(copy);
+  await userEvent.keyboard("p");
+  expect(document.activeElement).toBe(copy);
+  expect(app.tool).toBe("rect");
+});
+
 it.each(["light", "dark"] as const)(
   "axe-core finds no violation in the open menu, in Japanese, %s",
   async (theme) => {

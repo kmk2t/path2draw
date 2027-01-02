@@ -3,7 +3,7 @@ import type { DrawingAppOptions, ExportedFile } from "../publicInterface.ts";
 import { type ButtonSpec, mountButtons } from "./buttons.ts";
 import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
-import { bindMenuKeys, bindPopup, hidePopup, isPopupOpen } from "./popup.ts";
+import { bindMenuKeys, bindMenuLetters, bindPopup, hidePopup, isPopupOpen } from "./popup.ts";
 import { createSvgIcon, setIcon } from "./svg.ts";
 import { createSvgSettings } from "./svg-settings.ts";
 import type { Part } from "./toolbar.ts";
@@ -268,6 +268,7 @@ export function mountExport(container: HTMLElement, editor: Editor, options: Exp
     if (outputs.includes("share")) prepare();
   });
   bindMenuKeys(trigger, menu, enter);
+  bindMenuLetters(menu);
   const settingsPopup = outputs.includes("svg") ? addSettings(menu, false) : undefined;
   menu.addEventListener("click", (event) => {
     const item = event.target instanceof Element ? event.target.closest("button") : null;
