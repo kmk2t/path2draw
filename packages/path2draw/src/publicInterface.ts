@@ -2233,7 +2233,7 @@ export interface Labels {
   readonly customColor: string;
   /** The name of the slider that picks any line width. */
   readonly customLineWidth: string;
-  /** The name of the group of the Undo, Redo and New page buttons. */
+  /** The name of the group of the Undo and Redo buttons. */
   readonly history: string;
   /** The name of the undo button. */
   readonly undo: string;
@@ -3110,7 +3110,7 @@ export interface DrawingAppOptions {
   /** False leaves out Undo and Redo, and their keys. The default is true. */
   undo?: boolean;
   /**
-   * False leaves out New page, the button beside Redo that removes every shape. The default is
+   * False leaves out New page, the button before Insert image that removes every shape. The default is
    * true. It is one step of Undo; see `confirmClear`.
    *
    * @remarks
@@ -3543,7 +3543,7 @@ export interface DrawingAppOptions {
    * dialog opened, or what another tab has saved since.
    */
   storageKey?: string;
-  /** The id of the first tool. The default is the first tool. `"move"` and `"edit"` mean `"select"` where only that is in `tools`. */
+  /** The id of the tool that is on at the start. The default is the first of `tools`, and the pen without `tools`. `"move"` and `"edit"` mean `"select"` where only that is in `tools`. */
   tool?: ToolName | (string & {});
   /** The first color. The default is the first color. */
   color?: string;
@@ -3621,7 +3621,7 @@ export interface DrawingApp {
  * Layout. It follows the width of the container, not of the window (a container query), so the app
  * fits a column of your page too:
  *
- * - On top are Undo and Redo, then the zoom, and at the other end Insert image, Play (with `animate`), Save and the
+ * - On top are Undo and Redo, then the zoom, and at the other end New page, Insert image, Play (with `animate`), Save and the
  *   button of the list of shapes; at the bottom, in the middle, the tools with the button of the colors and the widths at the end of their row (they
  *   take a second row when large text makes them too wide to fit). The panel of the colors and the
  *   widths opens above its button. With `paintPopover: false`, the colors and the widths are a row
@@ -3680,7 +3680,7 @@ export interface DrawingApp {
  *   goes to the tool that is showing when it opens and back to the slot when a tool is picked (to
  *   ▾ on Escape). A press of a mouse or a finger on a slot opens its menu too; moving to a slot
  *   with the arrow keys does not.
- * - New page is a button beside Redo, disabled while there is nothing to erase. When it had the
+ * - New page is a button before Insert image, disabled while there is nothing to erase. When it had the
  *   focus, the focus goes to the app after it, so that the keys of Undo work.
  * - The button of the colors and the widths is named "Color and width" (`aria-haspopup="dialog"`,
  *   `aria-expanded`); its panel is a popover with `role="dialog"` and the same name, and the focus

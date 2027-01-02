@@ -33,7 +33,7 @@ import { selectionDuplicator } from "./duplicate-selection.ts";
 import { createEditor, type Editor, onSettled } from "./editor.ts";
 import { mountExport, OUTPUTS, paintPicture, possibleOutputs } from "./export.ts";
 import { floatOver } from "./floating.ts";
-import { mountHistory } from "./history.ts";
+import { mountHistory, mountNewPage } from "./history.ts";
 import { isInfinite, isInfiniteData } from "./infinite.ts";
 import { injectStyle } from "./inject-style.ts";
 import { bindImageInput, mountInsertImage } from "./insert-image.ts";
@@ -53,6 +53,7 @@ import { createSvgIcon, setIcon } from "./svg.ts";
 import { sizeTextsWhileTyping } from "./text-size.ts";
 import { mountToolbar, type Part } from "./toolbar.ts";
 import {
+  DEFAULT_FIRST_TOOL,
   DEFAULT_TOOL_NAMES,
   findTool,
   resolveTools,
@@ -450,7 +451,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
   const { fileName = "drawing" } = options;
   const outputs = possibleOutputs(exported === true ? OUTPUTS : exported || [], fileName);
   const on: Record<Slot, boolean> = {
-    history: undo || clear,
+    history: undo,
+    newPage: clear,
     zoom,
     insert: insertImage,
     play: !!animate,
@@ -587,7 +589,7 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
       tools,
       colors: colors === false ? [] : colors,
       widths: lineWidths === false ? [] : lineWidths,
-      tool: options.tool,
+      tool: options.tool ?? (options.tools ? undefined : DEFAULT_FIRST_TOOL),
       color: options.color,
       fill: options.fill,
       width: options.lineWidth,
@@ -662,12 +664,8 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
     let keepTheSelectionBesideTheSheet = () => {};
     let layersPart: Layers | undefined;
     const mounters: Partial<Record<Slot, (box: HTMLElement) => Part>> = {
-      history: (box) =>
-        mountHistory(box, mountedEditor, {
-          undo,
-          clear,
-          ...clearOptions,
-        }),
+      history: (box) => mountHistory(box, mountedEditor),
+      newPage: (box) => mountNewPage(box, mountedEditor, clearOptions),
       zoom: (box) => mountZoomBar(box, mountedEditor, canvas, room),
       insert: (box) => mountInsertImage(box, mountedEditor, imageFailed),
       ...(playback && {

@@ -691,8 +691,8 @@ describe.skipIf(server.browser === "webkit")("the Tab key", () => {
     const order = [
       "Undo",
       "Redo",
-      "New page",
       "Zoom 100%",
+      "New page",
       "Insert image",
       "Save",
       "Layers",

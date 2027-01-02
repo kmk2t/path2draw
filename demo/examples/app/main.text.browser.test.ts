@@ -57,9 +57,9 @@ function withText(options: DrawingAppOptions = {}, width = 1000) {
 }
 
 describe("the Text tool of the app", () => {
-  it("is on the toolbar after Line by default, named Text, with the T key", () => {
+  it("is the last on the toolbar by default, named Text, with the T key", () => {
     const mounted = setup();
-    expect(mounted.tools().slice(0, 4)).toEqual(["pen", "line", "text", "rect"]);
+    expect(mounted.tools().at(-1)).toBe("text");
     const radio = mounted.root.querySelector<HTMLInputElement>('.p2d-toolbar input[value="text"]');
     const tool = radio?.closest<HTMLElement>("[data-tool]");
     expect(tool?.textContent).toContain("Text");
@@ -102,8 +102,8 @@ describe("the Text tool of the app", () => {
 
   it("is picked from the toolbar with the arrow keys alone", async () => {
     const mounted = setup();
-    const line = mounted.root.querySelector<HTMLInputElement>('.p2d-toolbar input[value="line"]');
-    line?.focus();
+    const rect = mounted.root.querySelector<HTMLInputElement>('.p2d-toolbar input[value="rect"]');
+    rect?.focus();
     await userEvent.keyboard("{ArrowRight}");
     expect(mounted.app.tool).toBe("text");
     expect(document.activeElement).toBe(

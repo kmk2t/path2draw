@@ -5,12 +5,9 @@ import { createSvgIcon } from "./svg.ts";
 import type { Part } from "./toolbar.ts";
 
 /**
- * The options of {@link mountHistory}.
+ * The options of {@link mountNewPage}.
  */
-export interface HistoryOptions {
-  undo?: boolean;
-  /** False leaves out the button that removes every shape. The default is true. */
-  clear?: boolean;
+export interface NewPageOptions {
   /**
    * Asked before every shape is removed. Return false (or a promise of false) to keep the
    * drawing. Without it, the button removes every shape at once.
@@ -31,7 +28,7 @@ function keepTheKeysOfTheApp(disabledButton: HTMLElement): void {
 
 function clearCommand(
   editor: Editor,
-  { confirmClear, onClear }: Pick<HistoryOptions, "confirmClear" | "onClear">,
+  { confirmClear, onClear }: NewPageOptions,
 ): ButtonSpec & { destroy(): void } {
   const { drawing, labels } = editor;
   let destroyed = false;
@@ -57,48 +54,55 @@ function clearCommand(
 }
 
 /**
- * Adds undo, redo and clear buttons to the container. A button is disabled when there is nothing
- * to undo or redo, when there is no shape to clear, and while the editor is disabled. Clearing is
- * one step of the history, so Undo brings every shape back.
+ * Adds the undo and redo buttons to the container. A button is disabled when there is nothing to
+ * undo or redo, and while the editor is disabled.
  */
-export function mountHistory(
-  container: HTMLElement,
-  editor: Editor,
-  options: HistoryOptions = {},
-): Part {
-  const { undo = true, clear = true } = options;
+export function mountHistory(container: HTMLElement, editor: Editor): Part {
   const { drawing, labels } = editor;
-  const newPage = clear ? clearCommand(editor, options) : undefined;
-  const part = mountButtons(container, editor, {
+  return mountButtons(container, editor, {
     kind: "history",
     legend: labels.history,
     focusedButtonTurnsOff: keepTheKeysOfTheApp,
     buttons: [
-      ...(undo
-        ? [
-            {
-              name: labels.undo,
-              title: shortcutHint(labels.undo, "Z"),
-              icon: svg("M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"),
-              disabled: () => !drawing.canUndo,
-              click: () => stepHistory(editor, "undo"),
-            },
-            {
-              name: labels.redo,
-              title: shortcutHint(labels.redo, "Shift+Z"),
-              icon: svg("m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"),
-              disabled: () => !drawing.canRedo,
-              click: () => stepHistory(editor, "redo"),
-            },
-          ]
-        : []),
-      ...(newPage ? [newPage] : []),
+      {
+        name: labels.undo,
+        title: shortcutHint(labels.undo, "Z"),
+        icon: svg("M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"),
+        disabled: () => !drawing.canUndo,
+        click: () => stepHistory(editor, "undo"),
+      },
+      {
+        name: labels.redo,
+        title: shortcutHint(labels.redo, "Shift+Z"),
+        icon: svg("m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"),
+        disabled: () => !drawing.canRedo,
+        click: () => stepHistory(editor, "redo"),
+      },
     ],
+  });
+}
+
+/**
+ * Adds New page to the container, the button that removes every shape. It is disabled when there
+ * is no shape, and while the editor is disabled. It is one step of the history, so Undo brings
+ * every shape back.
+ */
+export function mountNewPage(
+  container: HTMLElement,
+  editor: Editor,
+  options: NewPageOptions = {},
+): Part {
+  const newPage = clearCommand(editor, options);
+  const part = mountButtons(container, editor, {
+    kind: "new-page",
+    legend: editor.labels.clear,
+    focusedButtonTurnsOff: keepTheKeysOfTheApp,
+    buttons: [newPage],
   });
   return {
     element: part.element,
     destroy() {
-      newPage?.destroy();
+      newPage.destroy();
       part.destroy();
     },
   };

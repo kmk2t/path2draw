@@ -6,6 +6,11 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: the order of the tools, and the place of New page
+
+- `path2draw/ui`: the toolbar is now Select, Pen, Eraser, Line, Shapes, Text. Before, it was Pen, Line, Text, Shapes, Eraser, Select. The pen is still the tool at the start. An app that gives its own `tools` keeps its order.
+- **New page** is now at the other end of the bar on top, before **Insert image**. Before, it was right beside Undo and Redo. It is a group of its own, `.p2d-new-page`, and no longer in `.p2d-history`.
+
 ### Changed: an empty drawing no longer says "Draw here"
 
 - `path2draw/ui`: the pill "Draw here" ("ここに描けます" in Japanese) in the middle of an empty drawing is gone. A page that gives its own words in `labels.drawHere` still shows them there: `labels: { drawHere: "Draw here" }` brings it back. The default of `Labels.drawHere` is now empty.

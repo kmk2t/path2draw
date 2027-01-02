@@ -13,59 +13,59 @@ describe("tools", () => {
 
   it("are the tools of path2draw, in the order of the toolbar", () => {
     expect(tools.map((t) => t.id)).toEqual([
-      "pen",
-      "line",
-      "text",
-      "rect",
-      "roundRect",
-      "ellipse",
-      "eraser",
-      "partEraser",
       "select",
       "move",
       "edit",
-    ]);
-  });
-
-  it("paint (pen, line, text, rect, roundRect, ellipse) or select (select, move, edit)", () => {
-    expect(tools.filter((t) => t.paints).map((t) => t.id)).toEqual([
       "pen",
+      "eraser",
+      "partEraser",
       "line",
-      "text",
       "rect",
       "roundRect",
       "ellipse",
+      "text",
+    ]);
+  });
+
+  it("paint (pen, line, rect, roundRect, ellipse, text) or select (select, move, edit)", () => {
+    expect(tools.filter((t) => t.paints).map((t) => t.id)).toEqual([
+      "pen",
+      "line",
+      "rect",
+      "roundRect",
+      "ellipse",
+      "text",
     ]);
     expect(tools.filter((t) => t.selects).map((t) => t.id)).toEqual(["select", "move", "edit"]);
   });
 
   it("have a name in the labels, a key and an icon of 24 by 24 in currentColor", () => {
     expect(tools.map((t) => t.key)).toEqual([
-      "p",
-      "l",
-      "t",
-      "r",
-      "shift+r",
-      "o",
-      "e",
-      "shift+e",
       "v",
       "v",
       "a",
+      "p",
+      "e",
+      "shift+e",
+      "l",
+      "r",
+      "shift+r",
+      "o",
+      "t",
     ]);
     // The labels have a word for each of these keys (labels.test.ts).
     expect(tools.map((t) => t.label)).toEqual([
-      "pen",
-      "line",
-      "text",
-      "rect",
-      "roundRect",
-      "ellipse",
-      "eraser",
-      "partEraser",
       "select",
       "move",
       "edit",
+      "pen",
+      "eraser",
+      "partEraser",
+      "line",
+      "rect",
+      "roundRect",
+      "ellipse",
+      "text",
     ]);
     for (const tool of tools) expect(typeof tool.icon).toBe("function");
   });
@@ -98,7 +98,7 @@ describe("tools", () => {
       expect(call).toThrow(TypeError);
       expect(call).toThrow(message);
       expect(call).toThrow(
-        '"pen", "line", "text", "rect", "roundRect", "ellipse", "eraser", "partEraser", "select", "move", "edit"',
+        '"select", "move", "edit", "pen", "eraser", "partEraser", "line", "rect", "roundRect", "ellipse", "text"',
       );
       expect(call).toThrow("AppTool");
       try {

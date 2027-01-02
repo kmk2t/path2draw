@@ -9,23 +9,29 @@ import { eventually } from "../../wait.ts";
 function setup(options: DrawingAppOptions = {}) {
   const parts = mountApp({ tools: ["pen", "rect"], ...options });
   const history = parts.root.querySelector<HTMLElement>(".p2d-history") as HTMLElement;
+  const buttons = () => [
+    ...parts.root.querySelectorAll<HTMLButtonElement>(".p2d-history button, .p2d-new-page button"),
+  ];
   const button = (name: string) =>
-    history.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`) as HTMLButtonElement;
+    buttons().find((b) => b.getAttribute("aria-label") === name) as HTMLButtonElement;
   const disabled = () =>
-    [...history.querySelectorAll("button")]
+    buttons()
       .filter((b) => b.disabled)
       .map((b) => b.getAttribute("aria-label"));
-  return { ...parts, history, button, disabled };
+  return { ...parts, history, buttons, button, disabled };
 }
 
 describe("the history buttons of the app", () => {
   it("has Undo, Redo and Clear buttons, all disabled on an empty drawing", () => {
-    const { history, disabled } = setup();
+    const { history, buttons, disabled } = setup();
     expect(history.getAttribute("role")).toBe("group");
     expect(history.getAttribute("aria-label")).toBe("History");
-    const buttons = [...history.querySelectorAll("button")];
-    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Undo", "Redo", "New page"]);
-    expect(buttons.every((b) => b.type === "button" && b.querySelector("svg"))).toBe(true);
+    expect(buttons().map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Undo",
+      "Redo",
+      "New page",
+    ]);
+    expect(buttons().every((b) => b.type === "button" && b.querySelector("svg"))).toBe(true);
     expect(disabled()).toEqual(["Undo", "Redo", "New page"]);
   });
 
@@ -129,10 +135,8 @@ describe("the history buttons of the app", () => {
   });
 
   it("leaves out the Clear button with clear: false", () => {
-    const { history } = setup({ clear: false });
-    expect(
-      [...history.querySelectorAll("button")].map((b) => b.getAttribute("aria-label")),
-    ).toEqual(["Undo", "Redo"]);
+    const { buttons } = setup({ clear: false });
+    expect(buttons().map((b) => b.getAttribute("aria-label"))).toEqual(["Undo", "Redo"]);
   });
 
   it("is disabled while the app is", () => {

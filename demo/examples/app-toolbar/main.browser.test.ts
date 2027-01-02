@@ -7,6 +7,17 @@ import { axeViolations } from "../../testing/ui.ts";
 import html from "./index.html?raw";
 
 const TOOLS = [
+  "select",
+  "pen",
+  "eraser",
+  "partEraser",
+  "line",
+  "rect",
+  "roundRect",
+  "ellipse",
+  "text",
+] as const;
+const WITH_MOVE_AND_EDIT = [
   "pen",
   "line",
   "text",
@@ -15,9 +26,9 @@ const TOOLS = [
   "ellipse",
   "eraser",
   "partEraser",
-  "select",
+  "move",
+  "edit",
 ] as const;
-const WITH_MOVE_AND_EDIT = [...TOOLS.slice(0, -1), "move", "edit"] as const;
 
 const radio = (root: Element, id: string) =>
   root.querySelector<HTMLInputElement>(`.p2d-toolbar input[value="${id}"]`)!;
@@ -28,6 +39,8 @@ const visible = (root: Element) =>
     .filter((r) => r.checkVisibility())
     .map((r) => r.value);
 const mores = (root: Element) => [...root.querySelectorAll<HTMLButtonElement>(".p2d-tool-more")];
+const shapesSlot = (root: Element) =>
+  root.querySelector<HTMLButtonElement>('.p2d-tool-slot:has([data-tool="rect"]) .p2d-tool-more')!;
 const menuOf = (more: HTMLButtonElement) => more.nextElementSibling as HTMLElement;
 const itemOf = (more: HTMLButtonElement, id: string) =>
   menuOf(more).querySelector<HTMLButtonElement>(`[value="${id}"]`)!;
@@ -110,8 +123,8 @@ describe("the tools of the app", () => {
 
     await userEvent.keyboard("{ArrowRight}");
 
-    expect(document.activeElement).toBe(radio(root, "line"));
-    expect(app.tool).toBe("line");
+    expect(document.activeElement).toBe(radio(root, "eraser"));
+    expect(app.tool).toBe("eraser");
   });
 
   it("follows app.tool, and starts with the tool of the tool option", () => {
@@ -238,10 +251,10 @@ describe("the tools of the app", () => {
 describe("the slot of the shapes in the toolbar", () => {
   it("puts the rectangle, the rounded rectangle and the ellipse in one slot that shows only the first", () => {
     const { root } = inApp();
-    const more = mores(root)[0]!;
-    expect(visible(root)).toEqual(["pen", "line", "text", "rect", "eraser", "select"]);
+    const more = shapesSlot(root);
+    expect(visible(root)).toEqual(["select", "pen", "eraser", "line", "rect", "text"]);
     expect(
-      root.querySelector(".p2d-tool-slot")!.querySelectorAll("input[type=radio]"),
+      shapesSlot(root).closest(".p2d-tool-slot")!.querySelectorAll("input[type=radio]"),
     ).toHaveLength(3);
     expect(more.getAttribute("aria-label")).toBe("Shapes");
     expect(more.getAttribute("aria-haspopup")).toBe("menu");
@@ -269,7 +282,7 @@ describe("the slot of the shapes in the toolbar", () => {
 
   it("opens the menu at a press on the slot, focuses the one that is showing, and picks a shape", async () => {
     const { app, root } = inApp();
-    const more = mores(root)[0]!;
+    const more = shapesSlot(root);
     await userEvent.click(face(root, "rect"));
     expect(isOpen(more)).toBe(true);
     expect(more.getAttribute("aria-expanded")).toBe("true");
@@ -291,7 +304,7 @@ describe("the slot of the shapes in the toolbar", () => {
 
   it("shows the key of each tool at the end of its line, in one column, and tells it to a screen reader", async () => {
     const { root } = inApp();
-    const more = mores(root)[0]!;
+    const more = shapesSlot(root);
     more.click();
     const keys = ["rect", "roundRect", "ellipse"].map((id) => {
       const item = itemOf(more, id);
@@ -320,7 +333,7 @@ describe("the slot of the shapes in the toolbar", () => {
 
   it("is reached from the keyboard: ArrowDown opens it, the arrows, Home and End move, Enter picks", async () => {
     const { app, root } = inApp();
-    const more = mores(root)[0]!;
+    const more = shapesSlot(root);
     more.focus();
 
     await userEvent.keyboard("{ArrowDown}");
@@ -345,7 +358,7 @@ describe("the slot of the shapes in the toolbar", () => {
 
   it("opens with Enter and Space, and Escape closes it and gives the focus back to ▾", async () => {
     const { app, root } = inApp();
-    const more = mores(root)[0]!;
+    const more = shapesSlot(root);
     more.focus();
     await userEvent.keyboard("{Enter}");
     expect(isOpen(more)).toBe(true);
@@ -364,11 +377,9 @@ describe("the slot of the shapes in the toolbar", () => {
     const { app, root } = inApp();
     radio(root, "line").focus();
     await userEvent.keyboard("{ArrowRight}");
-    expect(app.tool).toBe("text");
-    await userEvent.keyboard("{ArrowRight}");
     expect(app.tool).toBe("rect");
     await userEvent.keyboard("{ArrowRight}");
-    expect(app.tool).toBe("eraser");
+    expect(app.tool).toBe("text");
   });
 
   it("is an ordinary button when the app has one shape, with no ▾", () => {
@@ -381,7 +392,7 @@ describe("the slot of the shapes in the toolbar", () => {
 
   it("uses the words of lang", () => {
     const { root } = inApp({ lang: "ja" });
-    const more = mores(root)[0]!;
+    const more = shapesSlot(root);
     expect(more.getAttribute("aria-label")).toBe("図形");
     expect(nameOf(itemOf(more, "ellipse"))).toBe("円");
   });
@@ -389,13 +400,13 @@ describe("the slot of the shapes in the toolbar", () => {
   it("is disabled with the app", () => {
     const { app, root } = inApp();
     app.disabled = true;
-    expect(mores(root)[0]!.matches(":disabled")).toBe(true);
+    expect(shapesSlot(root).matches(":disabled")).toBe(true);
   });
 
   it("has no accessibility problems that axe-core finds, shut or open, light or dark", async () => {
     for (const theme of THEMES) {
       const { container, root } = inApp({ theme });
-      const more = mores(root)[0]!;
+      const more = shapesSlot(root);
       expect(await axeViolations(container)).toEqual([]);
       await userEvent.click(face(root, "rect"));
       expect(isOpen(more)).toBe(true);
@@ -481,7 +492,7 @@ describe("the name on the button of a slot", () => {
 
   it("stays Shapes when the circle is picked: the picture is the circle, and the screen reader hears both", async () => {
     const { root } = inApp();
-    const more = mores(root)[0]!;
+    const more = shapesSlot(root);
     await userEvent.click(face(root, "rect"));
     await userEvent.click(itemOf(more, "ellipse"));
 
