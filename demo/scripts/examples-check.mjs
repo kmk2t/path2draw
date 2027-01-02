@@ -530,7 +530,7 @@ async function checkPage(browser, base, name, size) {
     if (logged.length > 0) throw new Error(`the console has:\n  ${logged.join("\n  ")}`);
     if (shotsDir && browser.browserType().name() === "chromium") {
       await page.evaluate(() => scrollTo(0, 0));
-      const file = resolve(shotsDir, `${name.replace("../", "") || "list"}-${size.name}.png`);
+      const file = resolve(shotsDir, `${name.replace(/^\.\.\//, "") || "list"}-${size.name}.png`);
       // At 2×, the whole list is taller than Chromium on a GPU can capture
       writeFileSync(
         file,
