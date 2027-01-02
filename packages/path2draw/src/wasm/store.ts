@@ -4,14 +4,18 @@ import type { MemorySceneStore, SceneStoreOptions } from "../core/memory-store.t
 import { type Issue, ValidationError } from "../core/result.ts";
 import type { Patch, Scene, SceneData, Shape, ShapeId } from "../core/types.ts";
 import { sceneAsData } from "../core/validate.ts";
+import type { Arranger, Arranging, Frames } from "../pointer/arrange.ts";
 import type { Erasing } from "../pointer/eraser.ts";
+import type { SelectionBox } from "../pointer/frame.ts";
 import type { OutlineTest } from "../pointer/hit.ts";
+import type { Reader } from "./codec.ts";
 import type { DrawingModule, Known } from "./module.ts";
 import { WasmPainter } from "./painter.ts";
 
 const REFUSED = 2;
 const CAN_UNDO = 1;
 const CAN_REDO = 2;
+const PINCHES = 6;
 
 /** What the listeners of a drawing do not know yet */
 export interface News {
@@ -31,6 +35,8 @@ export interface DrawingInModule {
   addedByPress(): readonly ShapeId[];
   /** Shows patches that are not written, which leave frozen shapes alone, and hidden and locked ones but for those of `along` */
   setDraft(patches: readonly Patch[], along: readonly ShapeId[]): void;
+  /** As `setDraft`, for patches that come before those, and stay when they change */
+  holdDraft(patches: readonly Patch[]): void;
   /** The drawing with these patches */
   shown(): Scene;
   freeze(ids: Iterable<ShapeId>): void;
@@ -39,6 +45,9 @@ export interface DrawingInModule {
   erase(radius: number, isPart: boolean, selected: readonly ShapeId[]): Erasing;
   /** The topmost shape at a point that may be changed */
   pick(x: number, y: number, tolerance: number, selected: readonly ShapeId[]): Shape | undefined;
+  arranger(selected: readonly ShapeId[]): Arranger;
+  /** The boxes around the selected shapes as they are shown */
+  frames(selected: readonly ShapeId[], unitsPerCssPx: number): Frames;
   news(): News;
   /** As `news`, for what the press shows now, without the shape `hidden` */
   newsOfPress(hidden: ShapeId): News;
@@ -163,6 +172,35 @@ export function createWasmStore(
         : patch;
     });
   };
+  const readIds = (from = module.answer()): readonly ShapeId[] =>
+    Array.from({ length: from.count() }, () => from.text());
+  const readFrame = (from: Reader): SelectionBox => {
+    const number = () => from.number();
+    return {
+      matrix: [number(), number(), number(), number(), number(), number()],
+      scale: number(),
+      minX: number(),
+      minY: number(),
+      maxX: number(),
+      maxY: number(),
+      gap: number(),
+    };
+  };
+  const arranging = (isBegun: number): Arranging | undefined => {
+    if (!isBegun) return undefined;
+    return {
+      along: [],
+      to(x, y, snaps) {
+        wasm.drag_to(x, y, snaps);
+        return "shown";
+      },
+      end(x, y, snaps) {
+        wasm.drag_end(x, y, snaps);
+        return readPatches();
+      },
+      cancel: () => wasm.drag_cancel(),
+    };
+  };
   const inModule: DrawingInModule = {
     sheet,
     painter: new WasmPainter(module),
@@ -173,8 +211,7 @@ export function createWasmStore(
     press: (isPressed) => wasm.press(isPressed),
     addedByPress() {
       wasm.added_by_press();
-      const from = module.answer();
-      return Array.from({ length: from.count() }, () => from.text());
+      return readIds();
     },
     setDraft(patches, along) {
       const bytes = module.send((to) => {
@@ -183,6 +220,7 @@ export function createWasmStore(
       });
       wasm.set_draft(bytes);
     },
+    holdDraft: (patches) => wasm.hold_draft(module.send((to) => to.values(patches))),
     shown() {
       const scene = store.getScene();
       wasm.drafted();
@@ -212,6 +250,35 @@ export function createWasmStore(
       if (!picked) return undefined;
       store.getScene();
       return module.shapeAt(picked - 1, false);
+    },
+    arranger: (selected) => ({
+      grabbed({ x, y }, range, units, { resize, rotate }) {
+        const handle = wasm.grabbed(sendIds(selected), x, y, range, units, resize, rotate);
+        return handle ? handle - 1 : undefined;
+      },
+      pressed({ x, y }, tolerance, isSecond) {
+        wasm.press_at(sendIds(selected), x, y, tolerance, isSecond);
+        const from = module.answer();
+        const [whole, further] = [readIds(from), readIds(from)];
+        return { ...(whole.length && { whole }), ...(further.length && { further }) };
+      },
+      touchedBy(a, b) {
+        const [left, right] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
+        const [top, bottom] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+        wasm.touched_by(sendIds(selected), left, top, right, bottom);
+        return readIds();
+      },
+      drag: (ids, { x, y }, units, handle = -1) =>
+        arranging(wasm.drag_begin(sendIds(ids), handle + 1, x, y, 0, 0, units)),
+      pinch: (ids, [a, b], units) =>
+        arranging(wasm.drag_begin(sendIds(ids), PINCHES, a.x, a.y, b.x, b.y, units)),
+    }),
+    frames(selected, unitsPerCssPx) {
+      wasm.frames(sendIds(selected), unitsPerCssPx);
+      const from = module.answer();
+      const read = () => Array.from({ length: from.count() }, () => readFrame(from));
+      const [[all = null], [around = null], parts] = [read(), read(), read()];
+      return { all, around, parts };
     },
     news() {
       wasm.news();

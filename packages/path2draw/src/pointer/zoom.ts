@@ -1,17 +1,8 @@
-import { IDENTITY } from "../core/matrix.ts";
-import type { Patch, Shape, ShapeId } from "../core/types.ts";
+import type { ShapeId } from "../core/types.ts";
 import type { CanvasChange, ZoomGestures, ZoomGesturesOptions } from "../publicInterface.ts";
+import { type Arranging, idsOf, pinchIn } from "./arrange.ts";
 import type { Drawing } from "./attach.ts";
-import {
-  frameContains,
-  scaledAround,
-  selectedShapesIn,
-  selectionBoxOfShapes,
-  smallestFactor,
-  thoseAlong,
-  toolResizesWithTwoFingers,
-  writeExisting,
-} from "./frame.ts";
+import { selectedShapesIn, toolResizesWithTwoFingers, writeAsStep } from "./frame.ts";
 import { checkOptionalBoolean, type ToolEnv } from "./tool.ts";
 
 export type { ZoomGestures, ZoomGesturesOptions };
@@ -35,12 +26,10 @@ interface Point {
 }
 
 interface Resize {
-  shapes: readonly Shape[];
+  arranging: Arranging;
   distance: number;
-  around: Point;
-  smallest: number;
-  patches: Patch[];
-  along: readonly ShapeId[];
+  /** How much farther the fingers are from each other, once they moved */
+  factor: number | null;
 }
 
 const WHEEL_LINE_PX = 16;
@@ -90,27 +79,26 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
         const shapes = selectedShapesIn(env.store.getScene(), {
           selection: () => selectedAtTheFirstFinger,
         });
-        const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
-        const box = selectionBoxOfShapes(shapes, unitsPerCssPx);
-        const [p, q] = [inDrawing(a), inDrawing(b)];
-        if (!box || !frameContains(box, p.x, p.y) || !frameContains(box, q.x, q.y)) return null;
-        env.select?.(shapes.map((shape) => shape.id));
-        const along = thoseAlong(env.store.getScene(), shapes);
-        return {
-          shapes: [...shapes, ...along],
-          along: along.map((shape) => shape.id),
-          distance,
-          around: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 },
-          smallest: smallestFactor(box, unitsPerCssPx),
-          patches: [],
-        };
+        const ids = idsOf(shapes);
+        const fingers = [inDrawing(a), inDrawing(b)] as const;
+        const units = env.unitsPerPixel?.() ?? 1;
+        const arranger = env.arranger?.();
+        const arranging = arranger
+          ? arranger.pinch(ids, fingers, units)
+          : pinchIn(env, ids, fingers, units);
+        if (!arranging) return null;
+        env.select?.(ids);
+        return { arranging, distance, factor: null };
       };
 
       const endResize = (write: boolean): void => {
-        const { shapes = [], patches = [] } = resize ?? {};
+        if (!resize) return;
+        const { arranging, factor } = resize;
         resize = null;
+        const patches = write && factor !== null ? arranging.end(factor, 0, false) : [];
+        arranging.cancel();
         env.setDraft([]);
-        if (write) writeExisting(env, shapes, patches);
+        writeAsStep(env.store, patches);
       };
 
       const zoomAround = (factor: number, clientX: number, clientY: number): CanvasChange => {
@@ -176,17 +164,9 @@ export function zoomGestures(options: ZoomGesturesOptions = {}): ZoomGestures {
           const distance = Math.hypot(before.x - other.x, before.y - other.y);
           const mid = { x: (before.x + other.x) / 2, y: (before.y + other.y) / 2 };
           if (resize) {
-            const { shapes, around, smallest } = resize;
-            const factor = Math.max(
-              smallest,
-              Math.hypot(now.x - other.x, now.y - other.y) / resize.distance,
-            );
-            resize.patches = shapes.map(({ id, transform }) => ({
-              op: "update",
-              id,
-              props: { transform: scaledAround(transform ?? IDENTITY, factor, around.x, around.y) },
-            }));
-            env.setDraft(resize.patches, resize.along);
+            const { arranging, distance } = resize;
+            resize.factor = Math.hypot(now.x - other.x, now.y - other.y) / distance;
+            env.setDraft(arranging.to(resize.factor, 0, false), arranging.along);
           } else {
             drawing.changeCanvas({
               ...(distance > 0 &&

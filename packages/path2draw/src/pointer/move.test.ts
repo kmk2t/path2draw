@@ -139,7 +139,7 @@ describe("the boxes moveTool draws around the selected shapes", () => {
     const env = { selection: () => selection, unitsPerPixel: () => 1 };
     toolParts(moveTool(options)).overlay?.(
       ctx as unknown as CanvasRenderingContext2D,
-      fakeStore([square("a", 0), square("b", 50), square("c", 100)]).getScene(),
+      () => fakeStore([square("a", 0), square("b", 50), square("c", 100)]).getScene(),
       env,
     );
     return { solid: rects.filter((r) => !r.dashed), dashed: rects.filter((r) => r.dashed) };

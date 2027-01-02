@@ -29,6 +29,13 @@ extern "C" fn set_draft(bytes: usize) {
     with_drawing(|drawing| drawing.painter.set_draft(draft, going_along));
 }
 
+/// The input is the patches to show also while the draft changes
+#[unsafe(no_mangle)]
+extern "C" fn hold_draft(bytes: usize) {
+    let held = with_input(bytes, |input| Reader(input).values());
+    with_drawing(|drawing| drawing.painter.hold_draft(held));
+}
+
 /// The input is the ids
 #[unsafe(no_mangle)]
 extern "C" fn freeze(bytes: usize) {

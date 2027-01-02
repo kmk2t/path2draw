@@ -316,12 +316,13 @@ describe("the frames moveTool draws around groups", () => {
     };
     toolParts(moveTool(options)).overlay?.(
       ctx as unknown as CanvasRenderingContext2D,
-      fakeStore([
-        shape("a", 0, "body/eye"),
-        shape("b", 50, "body/eye"),
-        shape("c", 100, "body"),
-        shape("d", 200),
-      ]).getScene(),
+      () =>
+        fakeStore([
+          shape("a", 0, "body/eye"),
+          shape("b", 50, "body/eye"),
+          shape("c", 100, "body"),
+          shape("d", 200),
+        ]).getScene(),
       { selection: () => selection, unitsPerPixel: () => 1 },
     );
     return rects;

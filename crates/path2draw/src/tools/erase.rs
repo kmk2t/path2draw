@@ -2,6 +2,7 @@
 
 use super::cut::{Chain, Piece, Rounded, TURN, chain_of_trace, chains};
 use super::hit::{Ends, hits, outline};
+use super::patch::{delete, put, text, update};
 use crate::geometry::fit::{Point, point};
 use crate::geometry::num::{ceil, hypot, sqrt};
 use crate::geometry::path::{self, C, L, M, Path, Z};
@@ -215,31 +216,6 @@ fn lines_of(shape: &Shape) -> Vec<Chain> {
     } else {
         chains(&path::without_arcs(&list, TURN))
     }
-}
-
-fn text(text: &str) -> Value {
-    Value::Text(text.into())
-}
-
-fn object<const N: usize>(properties: [(Key, Value); N]) -> Value {
-    Value::Object(Object::new(properties.into()))
-}
-
-fn delete(shape: &Shape) -> Value {
-    let id = shape.value.get(&key::ID).clone();
-    object([(key::OP, text("delete")), (key::ID, id)])
-}
-
-fn update(shape: &Shape, props: Object) -> Value {
-    object([
-        (key::OP, text("update")),
-        (key::ID, shape.value.get(&key::ID).clone()),
-        (key::PROPS, Value::Object(props)),
-    ])
-}
-
-fn put(shape: Object) -> Value {
-    object([(key::OP, text("put")), (key::SHAPE, Value::Object(shape))])
 }
 
 fn without(object: &Object, keys: &[Key]) -> Object {

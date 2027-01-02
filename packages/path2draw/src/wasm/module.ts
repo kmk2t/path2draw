@@ -22,12 +22,37 @@ export interface Exports {
   sheet(): void;
   press(isPressed: boolean): void;
   set_draft(bytes: number): void;
+  hold_draft(bytes: number): void;
   freeze(bytes: number): void;
   is_hit(bytes: number, x: number, y: number, tolerance: number): number;
   erase_begin(bytes: number, radius: number, isPart: boolean): void;
   erase_to(x: number, y: number): number;
   erase_end(): void;
   pick(bytes: number, x: number, y: number, tolerance: number): number;
+  frames(bytes: number, unitsPerCssPx: number): void;
+  grabbed(
+    bytes: number,
+    x: number,
+    y: number,
+    range: number,
+    unitsPerCssPx: number,
+    resize: boolean,
+    rotate: boolean,
+  ): number;
+  press_at(bytes: number, x: number, y: number, tolerance: number, isSecond: boolean): void;
+  touched_by(bytes: number, left: number, top: number, right: number, bottom: number): void;
+  drag_begin(
+    bytes: number,
+    handle: number,
+    x: number,
+    y: number,
+    secondX: number,
+    secondY: number,
+    unitsPerCssPx: number,
+  ): number;
+  drag_to(x: number, y: number, snaps: boolean): void;
+  drag_end(x: number, y: number, snaps: boolean): void;
+  drag_cancel(): void;
   forget_pictures(): void;
   draw(bytes: number): number;
   top_z(): void;

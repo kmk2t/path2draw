@@ -6,7 +6,7 @@ use crate::geometry::{Box4, num, path, pen};
 use core::f64::consts::SQRT_2;
 
 const BLUR_REACH_IN_SIGMAS: f64 = 3.0;
-const IDENTITY: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+pub(crate) const IDENTITY: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
 
 const WEIGHT_OF_A_SHAPE: usize = 100;
 const WEIGHT_OF_AN_EFFECT: usize = 5_000;

@@ -688,11 +688,11 @@ export function editTool(options: EditToolOptions = {}, pressBesideTheShape?: To
       },
       overlay(ctx, scene, env) {
         field?.place();
-        const shape = selectedIn(scene, env);
+        const shape = selectedIn(scene(), env);
         const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
         const handles = shape && handlesOf(shape, unitsPerCssPx);
         if (!pressBesideTheShape || !handles?.curve) {
-          strokeFrameAroundSelection(ctx, scene, env, color);
+          strokeFrameAroundSelection(ctx, scene(), env, color);
         }
         if (!handles) return;
         const matrix = shape.transform ?? IDENTITY;

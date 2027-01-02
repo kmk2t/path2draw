@@ -2,7 +2,7 @@
 
 use super::big::{Big, decimal_to_f64, digits_of};
 use alloc::vec::Vec;
-use core::f64::consts::PI;
+pub use core::f64::consts::PI;
 
 pub use libm::{atan2, ceil, cos, floor, sin, sqrt, tan};
 
