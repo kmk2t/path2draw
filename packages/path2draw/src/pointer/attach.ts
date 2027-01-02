@@ -69,9 +69,9 @@ import type {
 import { renderToSVG } from "../svg/render-svg.ts";
 import type { News, WasmStore } from "../wasm/store.ts";
 import { bitmapSize } from "./bitmap-size.ts";
-import { createHitTester, touchable } from "./hit.ts";
+import { createHitTester, type HitTester, touchable } from "./hit.ts";
 import { type Inset, internals, type Painter } from "./internals.ts";
-import { storeOfData, storeOfSheet } from "./new-store.ts";
+import { hitSurface, storeOfData, storeOfSheet } from "./new-store.ts";
 import { curveBounds } from "./shape-d.ts";
 import { shapeDataOf, shapeFromData } from "./shape-data.ts";
 import { ShapePaths } from "./shape-paths.ts";
@@ -427,16 +427,6 @@ function shapeToWrite(id: ShapeId, value: unknown): PathShape | undefined {
     : undefined;
 }
 
-function createHitContext(): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D {
-  const surface =
-    typeof OffscreenCanvas === "function"
-      ? new OffscreenCanvas(1, 1)
-      : Object.assign(document.createElement("canvas"), { width: 1, height: 1 });
-  const ctx = surface.getContext("2d");
-  if (!ctx) throw new Error("draw: cannot get a 2d context for hit testing");
-  return ctx;
-}
-
 function createStore(options: DrawOptions): SceneStore {
   const { data, background, historyLimit } = options;
   const limit = historyLimit === undefined ? {} : { historyLimit };
@@ -545,7 +535,20 @@ export function attachDrawingToStore(
     unseenIds(store.getScene().shapes, selectedIds).has(shape.id)
       ? undefined
       : (liveNow()?.seen(shape) ?? shape);
-  const hit = createHitTester(createHitContext(), { cache, touchable: canTouch, seen });
+  const tester = createHitTester(inModule?.isHit ?? hitSurface("draw"), {
+    cache,
+    touchable: canTouch,
+    seen,
+  });
+  const hit: HitTester = inModule
+    ? {
+        ...tester,
+        pick: (scene, x, y, tolerance = 0) =>
+          liveNow()
+            ? tester.pick(scene, x, y, tolerance)
+            : inModule.pick(x, y, tolerance, selectedIds),
+      }
+    : tester;
   let tool: Tool | null = options.tool ?? null;
   let draft: readonly Patch[] = [];
   let goingAlong: readonly ShapeId[] = [];

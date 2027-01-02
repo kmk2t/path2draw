@@ -3,6 +3,7 @@ import type { MemorySceneStore, SceneStoreOptions } from "../core/memory-store.t
 import { type Issue, ValidationError } from "../core/result.ts";
 import type { Patch, Scene, SceneData, Shape, ShapeId } from "../core/types.ts";
 import { sceneAsData } from "../core/validate.ts";
+import type { OutlineTest } from "../pointer/hit.ts";
 import type { DrawingModule, Known } from "./module.ts";
 import { WasmPainter } from "./painter.ts";
 
@@ -31,6 +32,9 @@ export interface DrawingInModule {
   /** The drawing with these patches */
   shown(): Scene;
   freeze(ids: Iterable<ShapeId>): void;
+  isHit: OutlineTest;
+  /** The topmost shape at a point that may be changed */
+  pick(x: number, y: number, tolerance: number, selected: readonly ShapeId[]): Shape | undefined;
   news(): News;
   /** As `news`, for what the press shows now, without the shape `hidden` */
   newsOfPress(hidden: ShapeId): News;
@@ -177,6 +181,13 @@ export function createWasmStore(
     freeze(ids) {
       frozen = [...ids];
       wasm.freeze(sendIds(frozen));
+    },
+    isHit: (shape, x, y, tolerance) => module.isHit(shape, x, y, tolerance),
+    pick(x, y, tolerance, selected) {
+      const picked = wasm.pick(sendIds(selected), x, y, tolerance);
+      if (!picked) return undefined;
+      store.getScene();
+      return module.shapeAt(picked - 1, false);
     },
     news() {
       wasm.news();

@@ -23,6 +23,8 @@ export interface Exports {
   press(isPressed: boolean): void;
   set_draft(bytes: number): void;
   freeze(bytes: number): void;
+  is_hit(bytes: number, x: number, y: number, tolerance: number): number;
+  pick(bytes: number, x: number, y: number, tolerance: number): number;
   forget_pictures(): void;
   draw(bytes: number): number;
   top_z(): void;
@@ -173,6 +175,12 @@ export class DrawingModule {
   /** The shape that `readShape` gave last with this number */
   shapeAt(number: number, isDraft: boolean): Shape {
     return ((isDraft ? this.#drafted : this.#written)[number] as Known).shape;
+  }
+
+  /** Whether a point hits a shape, which need not be one of the drawing */
+  isHit(shape: Shape, x: number, y: number, tolerance: number): boolean {
+    const bytes = this.send((to) => to.object(shape));
+    return this.exports.is_hit(bytes, x, y, tolerance) !== 0;
   }
 
   serialOf(shape: Shape): number | undefined {

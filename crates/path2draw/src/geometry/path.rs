@@ -431,7 +431,8 @@ pub fn arc_to_cubics(x: f64, y: f64, arc: &[f64], turn: f64, mut add: impl FnMut
     }
 }
 
-pub fn without_arcs(list: &[f64]) -> Vec<f64> {
+/// `turn`: the most that one of the curves in the place of an arc turns
+pub fn without_arcs(list: &[f64], turn: f64) -> Vec<f64> {
     let mut out = Path::default();
     let (mut x, mut y, mut start) = (0.0, 0.0, (0.0, 0.0));
     for (code, numbers) in Commands(list) {
@@ -448,7 +449,7 @@ pub fn without_arcs(list: &[f64]) -> Vec<f64> {
             if dx * dx + dy * dy == 0.0 {
                 out.push(L, &numbers[5..]);
             } else {
-                arc_to_cubics(x, y, numbers, PI / 2.0, |cubic| out.push(C, &cubic));
+                arc_to_cubics(x, y, numbers, turn, |cubic| out.push(C, &cubic));
             }
         }
         (x, y) = end;

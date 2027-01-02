@@ -16,7 +16,7 @@ const WEIGHT_OF_AN_EFFECT: usize = 5_000;
 #[derive(Debug)]
 pub struct Reach {
     /// Of the path itself, before its transform
-    path: Option<Box4>,
+    pub path: Option<Box4>,
     /// With the line, the shadow and the blur. `None`: it cannot be told, so the shape is always drawn
     pub drawn: Option<Box4>,
     /// A letter can reach over the box of its font
@@ -28,18 +28,22 @@ pub struct Reach {
     pub is_hidden: bool,
 }
 
-struct Style<'a>(Option<&'a Object>);
+pub(crate) struct Style<'a>(Option<&'a Object>);
 
-impl Style<'_> {
-    fn get(&self, key: &Key) -> &Value {
+impl<'a> Style<'a> {
+    pub fn of(shape: &'a Object) -> Self {
+        Style(shape.get(&key::STYLE).object())
+    }
+
+    pub fn get(&self, key: &Key) -> &Value {
         self.0.map_or(&Value::Undefined, |style| style.get(key))
     }
 
-    fn has(&self, key: &Key) -> bool {
+    pub fn has(&self, key: &Key) -> bool {
         !self.get(key).is_undefined()
     }
 
-    fn number(&self, key: &Key, without: f64) -> f64 {
+    pub fn number(&self, key: &Key, without: f64) -> f64 {
         self.get(key).number().unwrap_or(without)
     }
 }
@@ -48,7 +52,7 @@ impl Reach {
     /// `before`: the shape that had this id, whose path may be the same
     pub fn of(shape: &Shape, before: Option<&Item>) -> Self {
         let value = &shape.value;
-        let style = Style(value.get(&key::STYLE).object());
+        let style = Style::of(value);
         let [has_text, has_image] =
             [key::TEXT, key::IMAGE].map(|key| !value.get(&key).is_undefined());
         let d = value.get(&key::D);
@@ -58,8 +62,7 @@ impl Reach {
             d == before.get(&key::D) && points == before.get(&key::POINTS)
         });
         let path = same.map_or_else(|| path_box(d, points), |item| item.reach.path);
-        let matrix = value.get(&key::TRANSFORM).numbers();
-        let matrix = matrix.and_then(|m| m.try_into().ok()).unwrap_or(&IDENTITY);
+        let matrix = matrix_of(value);
         let line = if style.has(&key::STROKE_STYLE) && !has_image {
             line_reach(&style)
         } else {
@@ -90,7 +93,12 @@ impl Reach {
     }
 }
 
-fn path_box(d: &Value, points: &Value) -> Option<Box4> {
+pub(crate) fn matrix_of(shape: &Object) -> &[f64; 6] {
+    let matrix = shape.get(&key::TRANSFORM).numbers();
+    matrix.and_then(|m| m.try_into().ok()).unwrap_or(&IDENTITY)
+}
+
+pub(crate) fn path_box(d: &Value, points: &Value) -> Option<Box4> {
     match points.numbers() {
         Some(points) => path::bounds(&pen::trace(points, &pen::Smoothing::default())),
         None => path::bounds(&path::parse(d.text()?.bytes()).0.list),
@@ -98,7 +106,7 @@ fn path_box(d: &Value, points: &Value) -> Option<Box4> {
 }
 
 /// From the middle of the line to the farthest point of its ends and corners
-fn line_reach(style: &Style) -> f64 {
+pub(crate) fn line_reach(style: &Style) -> f64 {
     let mut times: f64 = 1.0;
     if style.get(&key::LINE_CAP).is("square") {
         times = SQRT_2;

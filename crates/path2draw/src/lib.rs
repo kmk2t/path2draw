@@ -9,3 +9,4 @@ pub mod geometry;
 pub mod paint;
 pub mod scene;
 pub mod sort;
+pub mod tools;
