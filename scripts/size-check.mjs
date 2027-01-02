@@ -17,14 +17,14 @@ const writeDocs = process.argv.includes("--docs");
 const checkDocs = process.argv.includes("--docs-check");
 
 const GZIP_BYTES_LINES = {
-  path2draw: { warning: 34_000, error: 100_000 },
-  "path2draw/ui": { warning: 90_000, error: 150_000 },
-  "path2draw/agent": { warning: 35_000, error: 100_000 },
-  "path2draw/trace": { warning: 50_000, error: 100_000 },
-  "path2draw/animate": { warning: 35_000, error: 100_000 },
+  path2draw: { warning: 205_000, error: 250_000 },
+  "path2draw/ui": { warning: 300_000, error: 350_000 },
+  "path2draw/agent": { warning: 210_000, error: 250_000 },
+  "path2draw/trace": { warning: 290_000, error: 350_000 },
+  "path2draw/animate": { warning: 215_000, error: 250_000 },
 };
 
-const FIVE_OR_MORE_TOOLS_WARNING = 37_000;
+const FIVE_OR_MORE_TOOLS_WARNING = 215_000;
 
 const EDIT_TOOL = { text: "[^MLCQZ]", of: "editTool" };
 const TEXT_FIELD = { text: "compositionstart", of: "the text field of textTool and editTool" };

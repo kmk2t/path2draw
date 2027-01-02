@@ -6,6 +6,14 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+### Changed: the drawing is computed in WebAssembly
+
+- The shapes, the undo history, what a tool does, what is hit, the order of painting, motions, SVG and `traceImage` are computed by code written in Rust, which is in the script as WebAssembly. Your code stays as it is: `draw` still returns at once, every function and type is the same, and there is no other file to serve. Saved drawings are the same too.
+- In large drawings the tools answer faster. With 3,000 shapes in Chromium, a move of the pen takes about 0.4 ms in place of 4.7 ms, and one while a shape is dragged 0.8 ms in place of 6 ms. `traceImage` takes about half as long for pictures with few colors.
+- **Breaking**: a page loads more. With a pen and an eraser it is 198 kB of gzip in place of 37 kB, and the app of `path2draw/ui` 280 kB in place of 119 kB.
+- **Breaking**: a page with a Content Security Policy needs `'wasm-unsafe-eval'` in its `script-src`. Without it `draw` throws an error that says so, before it touches the canvas.
+- **Breaking**: the oldest Chrome and Edge are now version 115 in place of 98, since the older ones do not start a module of this size while `draw` runs. A browser that turns WebAssembly off, such as an iPhone in Lockdown Mode, cannot draw either.
+
 ### Changed: `eraserTool({ part: true })` is faster in large drawings
 
 - Once the eraser had touched more than about 30 lines, each move painted every shape again. Now only what it touches is painted: with 3,000 lines, a move takes about 30 ms in place of 430 ms.

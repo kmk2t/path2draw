@@ -30,6 +30,8 @@ export interface BundleLicensesOptions {
   licenseFiles?: Record<string, string>;
   /** Add to the license file that an earlier build left in the same output folder. */
   merge?: boolean;
+  /** The packages whose code is in a virtual module. */
+  packagesIn?: (id: string) => Omit<BundledPackage, "licenseFiles" | "noticeFiles">[];
 }
 
 export interface BundledPackage {

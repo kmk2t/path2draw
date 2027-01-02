@@ -25,6 +25,14 @@ describe("changed browser tests", () => {
     ).toEqual([]);
   });
 
+  it("selects every test when the Rust code or what loads it changes", () => {
+    const all = ["main.browser.test.ts", "examples/app/main.browser.test.ts"];
+    for (const file of ["crates/path2draw/src/lib.rs", "packages/path2draw/src/wasm/module.ts"]) {
+      expect(changedBrowserTests(`M\0README.md\0D\0${file}\0`, all)).toEqual(all);
+    }
+    expect(changedBrowserTests("M\0packages/path2draw/src/index.ts\0", all)).toEqual([]);
+  });
+
   it("does not select deleted browser tests", () => {
     expect(changedBrowserTests("D\0demo/examples/app/main.browser.test.ts\0")).toEqual([]);
   });

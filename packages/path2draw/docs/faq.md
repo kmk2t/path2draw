@@ -83,6 +83,16 @@ Their filters can have the same id. Show each SVG as an image (`<img>`): see [Re
 
 ## Receiving drawings
 
+### "path2draw needs WebAssembly, which this page cannot run"
+
+What a drawing computes runs in WebAssembly. When your server sends a `Content-Security-Policy` with a `script-src`, add `'wasm-unsafe-eval'` to it, which allows WebAssembly and not `eval`:
+
+```text
+Content-Security-Policy: script-src 'self' 'wasm-unsafe-eval'
+```
+
+Chrome and Edge before version 115, and browsers with WebAssembly turned off (an iPhone in Lockdown Mode), cannot draw.
+
 ### Ajv fails under a Content Security Policy
 
 Ajv builds its check with `new Function`. Where that is not allowed (Cloudflare Workers, a page with a strict Content Security Policy), compile the [check of a drawing](format.md#check-a-drawing-without-a-canvas) ahead of time, or use a validator that generates no code.
