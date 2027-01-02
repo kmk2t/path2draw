@@ -176,7 +176,7 @@ async function inPage({ count, isOwn }) {
       return { work };
     },
     /** `shapeAt` of the shapes of the drawing */
-    "shapeAt"() {
+    shapeAt() {
       const on = start(null);
       const { shapes } = on.drawing;
       shapeAt(shapes, 1, 1);
@@ -278,7 +278,8 @@ for (const name of names.filter((name) => name.includes(ONLY))) {
   const rounds = pages.map(() => ({}));
   for (let round = 0; round <= ROUNDS; round++) {
     for (const [i, page] of pages.entries()) {
-      const session = isProfile && round === ROUNDS ? await page.context().newCDPSession(page) : null;
+      const session =
+        isProfile && round === ROUNDS ? await page.context().newCDPSession(page) : null;
       if (session) {
         await session.send("Profiler.enable");
         await session.send("Profiler.setSamplingInterval", { interval: 200 });
@@ -301,7 +302,11 @@ for (const name of names.filter((name) => name.includes(ONLY))) {
   }
   for (const part of Object.keys(rounds[0])) {
     // The fastest round: what else the machine does only adds time
-    const best = rounds.map((of) => Math.min(...of[part]).toFixed(2).padStart(9));
+    const best = rounds.map((of) =>
+      Math.min(...of[part])
+        .toFixed(2)
+        .padStart(9),
+    );
     console.log(`${`${name}: ${part}`.padEnd(24)}${best.join("")} ms`);
   }
 }
