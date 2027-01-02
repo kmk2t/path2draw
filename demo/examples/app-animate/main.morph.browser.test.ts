@@ -1,7 +1,7 @@
 import { animate, toAnimatedSVG } from "path2draw/animate";
 import { describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { frames, setup as mount } from "../../testing/app-main-mount.ts";
+import { fire, frames, setup as mount } from "../../testing/app-main-mount.ts";
 import { axeViolations, later } from "../../testing/ui.ts";
 
 const MORPH = "Morph the lower shape into the upper one";
@@ -147,6 +147,70 @@ describe("a morph in the drawing app", () => {
       expect(drawing.getByIds(["box"])[0]?.motion?.type).toBe(value || undefined);
       drawing.undo();
     }
+  });
+
+  it.each([
+    ["out", "box", "triangle"],
+    ["in", "triangle", "box"],
+  ] as const)("has a button for the points of each form (%s)", async (to, before, after) => {
+    const { root, drawing, select } = await setup(390, 844);
+    const button = (name: string) =>
+      root.querySelector<HTMLButtonElement>(`.p2d-selection > button[aria-label="${name}"]`)!;
+    const press = async (name: string) => {
+      await userEvent.click(button(name));
+      await frames();
+    };
+    const state = () => [
+      drawing.selection.ids,
+      ...["Edit before", "Edit after"].map((name) => button(name).getAttribute("aria-pressed")),
+    ];
+    await select("box", "triangle");
+    expect([button("Edit before").hidden, button("Points").hidden]).toEqual([true, false]);
+    const group = drawing.group(["box", "triangle"]) as string;
+    drawing.update([{ id: group, motion: { ...MORPH_MOTION, to } }]);
+    await select(group);
+    expect([button("Edit before").hidden, button("Points").hidden]).toEqual([false, true]);
+    const shapes = drawing.shapes;
+
+    await press("Edit before");
+    expect(state()).toEqual([[before], "true", "false"]);
+    await press("Edit after");
+    expect(state()).toEqual([[after], "false", "true"]);
+    await press("Edit after");
+    expect(drawing.selection.ids).toHaveLength(2);
+    expect(state().slice(1)).toEqual(["false", "false"]);
+    expect(drawing.shapes).toEqual(shapes);
+
+    drawing.update([{ id: after, locked: true }]);
+    await frames();
+    expect([button("Edit before").disabled, button("Edit after").disabled]).toEqual([false, true]);
+  });
+
+  it("keeps the group and its motion when a point of its upper form is dragged", async () => {
+    const { root, drawing, select } = await setup(1000, 600);
+    const group = drawing.group(["box", "triangle"]) as string;
+    drawing.update([{ id: group, motion: MORPH_MOTION }]);
+    await select(group);
+    await userEvent.click(root.querySelector('.p2d-selection > button[aria-label="Edit after"]')!);
+    await frames();
+    const canvas = root.querySelector<HTMLCanvasElement>("canvas")!;
+    const { left, top } = canvas.getBoundingClientRect();
+    const from = drawing.pointOf({ clientX: left, clientY: top });
+    const to = drawing.pointOf({ clientX: left + 1, clientY: top });
+    const press = (type: string, x: number, y: number) =>
+      fire(canvas, type, [0, 0], {
+        clientX: left + (x - from.x) / (to.x - from.x),
+        clientY: top + (y - from.y) / (to.x - from.x),
+      });
+    // The corner of the triangle at 400 250
+    press("pointerdown", 400, 250);
+    press("pointermove", 420, 270);
+    press("pointerup", 420, 270);
+    const [box, triangle] = drawing.getByIds(["box", "triangle"]);
+    expect(box).toMatchObject({ d: BOX.d, groupMotions: { [group]: MORPH_MOTION } });
+    expect(triangle?.groups).toEqual([group]);
+    expect(triangle?.d).not.toBe(TRIANGLE.d);
+    expect(drawing.selection.ids).toEqual(["triangle"]);
   });
 
   it("is always among the kinds, and can be chosen only for a group of two shapes", async () => {

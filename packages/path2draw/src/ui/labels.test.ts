@@ -69,6 +69,8 @@ const PLAIN_WORDS = [
   ["spaceVertically", "Space evenly down", "上下に整列"],
   ["angle", "Angle", "角度"],
   ["shapePoints", "Points", "点を編集"],
+  ["morphBefore", "Edit before", "変更前を編集"],
+  ["morphAfter", "Edit after", "変更後を編集"],
   ["editText", "Edit text", "文字を直す"],
   ["customColor", "Another color", "ほかの色"],
   ["customLineWidth", "Width", "太さ"],

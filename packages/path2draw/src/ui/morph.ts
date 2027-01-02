@@ -1,5 +1,14 @@
 import type { Drawing, ShapeData, ShapeMotion } from "../index.ts";
-import { given, grouped, newShapeId } from "../pointer/internals.ts";
+import {
+  frozenShapes,
+  given,
+  grouped,
+  groupsOf,
+  idOf,
+  motionOfGroup,
+  newShapeId,
+  pathsOf,
+} from "../pointer/internals.ts";
 import { motionTargetOf, selectedPartsOf } from "./groups.ts";
 
 type Morph = Extract<ShapeMotion, { readonly type: "morph" }>;
@@ -24,6 +33,40 @@ export function canMorph({ shapes }: Drawing, id: string): boolean {
   if (shapes.some((shape) => shape.id === id)) return false;
   return areForms(shapes.filter(({ groups }) => groups?.includes(id)));
 }
+
+export interface MorphForms {
+  readonly before: ShapeData;
+  readonly after: ShapeData;
+}
+
+/** The two shapes of the group with a morph that is selected, or that one selected shape is a form of. */
+export function morphFormsOf(drawing: Drawing): MorphForms | undefined {
+  const { shapes: selected } = drawing.selection;
+  const [first] = selected;
+  if (!first || selected.length > 2) return undefined;
+  const groups = groupsOf(drawing.shapes);
+  for (const path of pathsOf(first)) {
+    const members = groups.get(path) ?? [];
+    const motion = motionOfGroup(members, idOf(path));
+    const [lower, upper] = members;
+    if (
+      motion?.type === "morph" &&
+      lower &&
+      upper &&
+      areForms(members) &&
+      members.every(({ hidden }) => !hidden) &&
+      selected.every(({ id }) => id === lower.id || id === upper.id)
+    ) {
+      return (motion.to ?? "out") === "out"
+        ? { before: lower, after: upper }
+        : { before: upper, after: lower };
+    }
+  }
+  return undefined;
+}
+
+export const canEditForm = (drawing: Drawing, form: ShapeData | undefined): boolean =>
+  !!form && !form.locked && !frozenShapes(drawing).has(form.id);
 
 /** Makes a group of the two selected shapes, the lower of which turns into the upper one, as one undo step. */
 export function morphSelected(drawing: Drawing): boolean {

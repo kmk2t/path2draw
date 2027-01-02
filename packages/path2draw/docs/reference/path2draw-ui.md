@@ -428,7 +428,10 @@ one that has none; the panel ends with a button that goes on to the details of t
 shape selected, Points shows the points of the shape, as a second press on it does, and stays
 pressed until another press or Escape goes back to the whole shape; for a text, Edit text opens
 the field where its words are typed. Neither is there for an image,
-and both are disabled for a group or several shapes.
+and both are disabled for a group or several shapes. For a group with a `"morph"`, and for one of
+its two shapes, there are two buttons in place of Points: Edit before shows the points of the form
+the motion starts from, and Edit after those of the form it turns into. The group and its motion
+stay as they are, and a second press on the button selects the group again.
 Effects, for any selection, opens the list of shapes and the details under it, unfolds their part
 **Effects** and puts the focus on its first control; closing them brings the focus back to the
 button. It is not there with `layers: false` or `inspector: false`. With `animate`, Motion, for
@@ -768,6 +771,8 @@ back to the base dictionary chosen by `lang`.
 | `miterLimit` | `string` | The name of the limit on how long a sharp corner can get. |
 | `mixed` | `string` | What the width and the opacity of the details show while the selected shapes do not share the value. |
 | `moreStyles` | `string` | No longer shown: while shapes are selected, the button of the colors opens their settings itself. It stays so that `labels` that set it still type-check. |
+| `morphAfter` | `string` | As `morphBefore`, for the form the motion turns into. |
+| `morphBefore` | `string` | The name of the button that is beside a group with a `"morph"`, and beside each of its two shapes, in place of `shapePoints`: it shows the points of the form the motion starts from, and stays pressed while they show. |
 | `motion` | `string` | The title of the part of the details with the motion of the selected shape or group, the name of the button beside it that opens it, and the name of the group of the Play button. |
 | `motionBlink` | `string` | The choice of a motion that hides the shape and shows it again (`"blink"`). |
 | `motionDelay` | `string` | The name of the field for how long the motion waits before it starts, in seconds. |

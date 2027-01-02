@@ -1,3 +1,4 @@
+import type { ShapeData } from "../index.ts";
 import { placeBar } from "./bar-place.ts";
 import { type ButtonSpec, mountButtons, shortcutHint } from "./buttons.ts";
 import { BESIDE_A_BAR_CSS_PX, type Edges } from "./clear-room.ts";
@@ -5,7 +6,7 @@ import { el } from "./color-control.ts";
 import type { Editor } from "./editor.ts";
 import { focusAlsoInSafari, focusOnce } from "./focus.ts";
 import { groupActionOf, motionTargetOf, selectedPartsOf } from "./groups.ts";
-import { morphPairOf } from "./morph.ts";
+import { canEditForm, type MorphForms, morphFormsOf, morphPairOf } from "./morph.ts";
 import type { PaintButton } from "./paint.ts";
 import type { Palette } from "./palette.ts";
 import { activeElementOf } from "./popup.ts";
@@ -81,6 +82,37 @@ export function mountSelectionBar(
     disabled: () => selectedPartsOf(drawing).length < 2,
     click: () => {},
   };
+  const isEditing = (form: ShapeData | undefined) =>
+    !!editor.points?.on && drawing.selection.ids[0] === form?.id;
+  const formSpec = (which: keyof MorphForms, name: string, icon: string): ButtonSpec => ({
+    name,
+    icon: () => createSvgIcon(icon),
+    text: name,
+    disabled: () => !canEditForm(drawing, morphFormsOf(drawing)?.[which]),
+    pressed: () => isEditing(morphFormsOf(drawing)?.[which]),
+    hidden: () => !editor.points || !morphFormsOf(drawing),
+    click: (button) => {
+      focusAlsoInSafari(button);
+      const forms = morphFormsOf(drawing);
+      if (!forms) return;
+      const wasEditing = isEditing(forms[which]);
+      editor.points?.leave();
+      if (wasEditing) {
+        drawing.select([forms.before.id, forms.after.id]);
+        return;
+      }
+      drawing.select([forms[which].id]);
+      editor.points?.enter();
+    },
+  });
+  const textSizeSpec: ButtonSpec = {
+    name: labels.textSize,
+    icon: () => createSvgIcon("M2.5 19 8.5 4l6 15M4.7 14h7.6M15.5 19l3-8 3 8M16.6 16.5h3.8"),
+    text: labels.textSize,
+    disabled: () => false,
+    hidden: () => textsIfOnlyTextsAreSelected(editor).length === 0,
+    click: () => {},
+  };
   const part = mountButtons(stage, editor, {
     kind: "selection",
     legend: labels.selectionActions,
@@ -112,12 +144,25 @@ export function mountSelectionBar(
         disabled: () => editor.points?.enterShows !== "points",
         pressed: () => !!editor.points?.on,
         hidden: () =>
-          !editor.points || drawing.selection.shapes.every(({ text, image }) => text || image),
+          !editor.points ||
+          !!morphFormsOf(drawing) ||
+          drawing.selection.shapes.every(({ text, image }) => text || image),
         click: (button) => {
           focusAlsoInSafari(button);
           if (!editor.points?.leave()) editor.points?.enter();
         },
       },
+      // The dot of the form is at the start or at the end of the arrow
+      formSpec(
+        "before",
+        labels.morphBefore,
+        "M9 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM12 12h9M17.5 8.5 21 12l-3.5 3.5",
+      ),
+      formSpec(
+        "after",
+        labels.morphAfter,
+        "M21 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM3 12h9M8.5 8.5 12 12l-3.5 3.5",
+      ),
       {
         name: labels.editText,
         icon: () => createSvgIcon("M4 7V4h16v3M12 4v16M8.5 20h7"),
@@ -145,14 +190,7 @@ export function mountSelectionBar(
             },
           ]
         : []),
-      {
-        name: labels.textSize,
-        icon: () => createSvgIcon("M2.5 19 8.5 4l6 15M4.7 14h7.6M15.5 19l3-8 3 8M16.6 16.5h3.8"),
-        text: labels.textSize,
-        disabled: () => false,
-        hidden: () => textsIfOnlyTextsAreSelected(editor).length === 0,
-        click: () => {},
-      },
+      textSizeSpec,
       ...(openEffects
         ? [
             {
@@ -234,9 +272,7 @@ export function mountSelectionBar(
     }
   }
 
-  const sizeButton = element.querySelector<HTMLButtonElement>(
-    `button:nth-of-type(${3 + Number(!!colors) + Number(!!convert)})`,
-  );
+  const sizeButton = part.buttonOf(textSizeSpec);
   const size = sizeButton && mountSelectionSize(stage, sizeButton, editor, canvas, () => place());
 
   const alignButton = part.buttonOf(alignSpec);
