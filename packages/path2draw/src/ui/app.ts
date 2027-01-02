@@ -1171,7 +1171,10 @@ function mount(container: Element, options: DrawingAppOptions, tools: ToolDef[])
 
     const update = () => {
       hint.hidden =
-        picture !== undefined || mountedDrawing.shapes.length > 0 || mountedDrawing.active;
+        !labels.drawHere ||
+        picture !== undefined ||
+        mountedDrawing.shapes.length > 0 ||
+        mountedDrawing.active;
       canvas.dataset.tool = mountedEditor.tool;
     };
     stops.push(mountedEditor.watch(update));

@@ -102,8 +102,8 @@ fits a column of your page too:
  list of shapes opens over the canvas from the right. The app marks this with `data-p2d-low` on its root.
 
 The canvas fills the room it has, and the paper keeps the aspect ratio of the drawing in the
-middle of it, on a desk of another color; see `zoom` for how the paper moves. "Draw here" shows
-while the drawing is empty.
+middle of it, on a desk of another color; see `zoom` for how the paper moves. An empty
+drawing shows no hint; give `labels.drawHere` to show one on it.
 
 Paper or infinite canvas. With `width` or `height`, or with a `backgroundImage`, the drawing is
 a sheet of paper, as above. Without them, it is an infinite canvas: the canvas is the whole
@@ -703,7 +703,7 @@ back to the base dictionary chosen by `lang`.
 | `downloadCaption` | `string` | The short word on the Save button. A word that is not in `download` gives way to `download`. |
 | `downloadPng` | `string` | The name of the button that downloads the drawing as a PNG file. |
 | `downloadSvg` | `string` | The name of the button that downloads the drawing as an SVG file. |
-| `drawHere` | `string` | The hint on an empty drawing. |
+| `drawHere` | `string` | The hint on an empty drawing. It is empty in both languages, and then no hint shows; give words to show one. |
 | `drawing` | `string` | The name of the canvas, which screen readers read. |
 | `drawInSequence` | `string` | The choice that draws the shapes of a group one after the other (`"sequence"`). |
 | `drawOrder` | `string` | The name of the choice of the order in which the shapes of a group are drawn (`order` of `"draw"`). |

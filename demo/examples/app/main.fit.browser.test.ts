@@ -121,7 +121,10 @@ describe("mountDrawingApp with backgroundImage", () => {
   }
 
   it("is the size of the picture, with no background in the SVG and no hint", async () => {
-    const { drawing, container, drawLine } = await setup({ backgroundImage: await loadedImage() });
+    const { drawing, container, drawLine } = await setup({
+      backgroundImage: await loadedImage(),
+      labels: { drawHere: "Draw here" },
+    });
     expect([drawing.width, drawing.height]).toEqual([WIDTH, HEIGHT]);
     expect(container.querySelector<HTMLElement>(".p2d-app-hint")?.hidden).toBe(true);
     drawLine();
@@ -733,6 +736,7 @@ describe("the hint of a paper larger than the screen", () => {
       width: 2000,
       height: 3000,
       scrollBeyond: { width: 800, height: 1000 },
+      labels: { drawHere: "Draw here" },
     });
     later(() => app.destroy());
     const canvas = container.querySelector<HTMLCanvasElement>(".p2d-app-canvas")!;

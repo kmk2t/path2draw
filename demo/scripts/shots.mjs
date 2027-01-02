@@ -405,7 +405,9 @@ async function openDemo(browser, url, contextOptions) {
 
 async function startBlank(page) {
   await page.locator('.p2d-app button[aria-label="New page"]').click();
-  await page.waitForFunction(() => document.querySelector(".p2d-app-hint")?.hidden === false);
+  await page.waitForFunction(
+    () => document.querySelector('.p2d-app button[aria-label="New page"]')?.disabled,
+  );
 }
 
 function doodleOf(layout) {
@@ -708,10 +710,6 @@ async function shootTop(browser, url, { viewport, touch }) {
   // The underline, and the group of the letters
   await shapes(2);
   await expect(
-    "hiding the hint on the first drawing",
-    () => document.querySelector(".p2d-app-hint")?.hidden,
-  );
-  await expect(
     "a first drawing on an infinite canvas (the zoom has the button that fits everything drawn)",
     () => document.querySelectorAll(".p2d-zoom-button").length === 4,
   );
@@ -788,10 +786,6 @@ async function shootTop(browser, url, { viewport, touch }) {
   await tap(button("New page"));
   await shapes(0);
 
-  await expect("the hint on the blank drawing", () => {
-    const hint = document.querySelector(".p2d-app-hint");
-    return hint && !hint.hidden;
-  });
   shots.push(["-empty", await page.screenshot()]);
   await drag(through(at(0.08, 0.25), at(0.16, 0.1), at(0.24, 0.25), at(0.32, 0.1), at(0.4, 0.25)));
   await pick("tool", "rect");
@@ -810,7 +804,6 @@ async function shootTop(browser, url, { viewport, touch }) {
   await pick("color", ORANGE);
   await drag(straightLine(at(0.6, 0.7), at(0.9, 0.9)));
   await shapes(5);
-  await expect("hiding the hint", () => document.querySelector(".p2d-app-hint")?.hidden);
 
   await pick("tool", "eraser");
   await drag(straightLine(at(0.24, 0.02), at(0.24, 0.32)));

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { en, ja, type Labels, resolveLabels } from "./labels.ts";
 
 const PLAIN_WORDS = [
-  ["drawHere", "Draw here", "ここに描けます"],
   ["shapes", "Shapes", "図形"],
   ["rect", "Rectangle", "四角"],
   ["roundRect", "Rounded rectangle", "角丸四角"],
@@ -258,10 +257,11 @@ describe("labels", () => {
     ]);
   });
 
-  it("has the same words in English and Japanese, none of them empty", () => {
+  it("has the same words in English and Japanese, none of them empty but the hint", () => {
     expect(Object.keys(ja).sort()).toEqual(Object.keys(en).sort());
     for (const words of [en, ja]) {
-      for (const word of Object.values(words)) expect(word.trim()).not.toBe("");
+      const empty = Object.entries(words).filter(([, word]) => word.trim() === "");
+      expect(empty).toEqual([["drawHere", ""]]);
     }
   });
 });

@@ -66,8 +66,8 @@ describe("the app", () => {
       });
     }
 
-    it("empty, with the hint", async () => {
-      const { root } = setup({}, 390, 700);
+    it("empty, with the hint of the page", async () => {
+      const { root } = setup({ labels: { drawHere: "Draw here" } }, 390, 700);
       expect(await axeViolations(root)).toEqual([]);
     });
   });
