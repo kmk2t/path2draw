@@ -52,6 +52,7 @@ const webkitOnly = testsOf([
   "mobile",
   "accessibility",
   "app-own-tool",
+  "readme-heading",
 ]);
 
 // A test of speed measures, so its file runs alone, after the others
