@@ -417,6 +417,7 @@ pub(crate) fn box_of_way<'a>(
 
 impl Motions {
     /// `before`: of another version, whose shapes may be the same
+    #[inline(never)]
     pub fn new(ordered: &Ordered, before: &Motions, colors: &mut Colors) -> Self {
         let items = ordered.items();
         let mut actors: Vec<Actor> = Vec::with_capacity(items.len());

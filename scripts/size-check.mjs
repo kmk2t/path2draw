@@ -17,14 +17,14 @@ const writeDocs = process.argv.includes("--docs");
 const checkDocs = process.argv.includes("--docs-check");
 
 const GZIP_BYTES_LINES = {
-  path2draw: { warning: 185_000, error: 250_000 },
-  "path2draw/ui": { warning: 265_000, error: 350_000 },
-  "path2draw/agent": { warning: 195_000, error: 250_000 },
-  "path2draw/trace": { warning: 275_000, error: 350_000 },
-  "path2draw/animate": { warning: 190_000, error: 250_000 },
+  path2draw: { warning: 130_000, error: 200_000 },
+  "path2draw/ui": { warning: 270_000, error: 320_000 },
+  "path2draw/agent": { warning: 140_000, error: 200_000 },
+  "path2draw/trace": { warning: 215_000, error: 320_000 },
+  "path2draw/animate": { warning: 175_000, error: 200_000 },
 };
 
-const FIVE_OR_MORE_TOOLS_WARNING = 190_000;
+const MOVING_TOOLS_WARNING = 155_000;
 
 const EDIT_TOOL = { text: "editTool", of: "editTool" };
 const TEXT_FIELD = { text: "compositionstart", of: "the text field of textTool and editTool" };
@@ -77,7 +77,7 @@ drawing.tool = eraserTool();
   {
     name: "all tools (penTool, lineTool, polylineTool, shapeTool, eraserTool, moveTool, editTool)",
     entry: MAIN,
-    warning: FIVE_OR_MORE_TOOLS_WARNING,
+    warning: MOVING_TOOLS_WARNING,
     code: `
 import {
   draw,
@@ -109,6 +109,7 @@ drawing.tool = editTool();
   {
     name: "four tools, without editTool (penTool, eraserTool, moveTool, shapeTool)",
     entry: MAIN,
+    warning: MOVING_TOOLS_WARNING,
     code: `
 import { draw, eraserTool, moveTool, penTool, shapeTool } from ${JSON.stringify(dist)};
 const drawing = draw(document.querySelector("canvas"), {
@@ -125,6 +126,7 @@ drawing.tool = shapeTool();
   {
     name: "four tools, with every shape of shapeTool (penTool, eraserTool, moveTool, shapeTool)",
     entry: MAIN,
+    warning: MOVING_TOOLS_WARNING,
     code: `
 import { draw, shapeTool, eraserTool, moveTool, penTool } from ${JSON.stringify(dist)};
 const drawing = draw(document.querySelector("canvas"), {
@@ -143,7 +145,7 @@ drawing.tool = shapeTool({ shape: "roundRect" });
   {
     name: "five tools (penTool, eraserTool, moveTool, shapeTool, editTool)",
     entry: MAIN,
-    warning: FIVE_OR_MORE_TOOLS_WARNING,
+    warning: MOVING_TOOLS_WARNING,
     code: `
 import { draw, editTool, eraserTool, moveTool, penTool, shapeTool } from ${JSON.stringify(dist)};
 const drawing = draw(document.querySelector("canvas"), {

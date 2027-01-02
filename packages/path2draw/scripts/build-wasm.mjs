@@ -1,12 +1,13 @@
-// Builds the crates path2draw-wasm and path2draw-trace-wasm: crates/ -> target/path2draw.wasm and
-// target/path2draw-trace.wasm. It needs Rust (rustup reads the version and the target from
+// Builds the crates path2draw-wasm and path2draw-trace-wasm: crates/ -> target/path2draw.wasm with
+// its parts (split-wasm.mjs), and target/path2draw-trace.wasm. It needs Rust (rustup reads the version and the target from
 // rust-toolchain.toml).
 //   node scripts/build-wasm.mjs
 import { execFileSync } from "node:child_process";
-import { globSync, readFileSync, renameSync, statSync } from "node:fs";
+import { globSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { keptApart, PARTS, split } from "./split-wasm.mjs";
 
 const root = resolve(import.meta.dirname, "../../..");
 const TARGET = "wasm32-unknown-unknown";
@@ -14,33 +15,58 @@ const TARGET = "wasm32-unknown-unknown";
 const RUST_FEATURES = "+bulk-memory,+nontrapping-fptoint,+sign-ext";
 const STACK_BYTES = 65536;
 
-export const wasmFile = resolve(root, "target/path2draw.wasm");
-export const traceWasmFile = resolve(root, "target/path2draw-trace.wasm");
+const fileOf = (name) => resolve(root, `target/${name}.wasm`);
+const FILES = {
+  first: fileOf("path2draw"),
+  ...Object.fromEntries(Object.keys(PARTS).map((part) => [part, fileOf(`path2draw-${part}`)])),
+};
+const TRACE_FILE = fileOf("path2draw-trace");
 
-/** The bytes of the module of a drawing */
-export const buildWasm = () => build("path2draw-wasm", wasmFile);
+/** The bytes of the module of a drawing, as `first`, and of each part of it */
+export function buildWasm() {
+  compile("path2draw-wasm");
+  const whole = `${FILES.first}.${process.pid}.wat`;
+  optimize(compiled("path2draw-wasm"), whole, [...keptApart, "-Oz", "--converge", "-g", "-S"]);
+  const texts = split(readFileSync(whole, "utf8"));
+  const made = Object.entries(FILES).map(([name, file]) => {
+    writeFileSync(whole, texts[name]);
+    return [name, finished(whole, file)];
+  });
+  rmSync(whole);
+  return Object.fromEntries(made);
+}
 
 /** The bytes of the module that traces a picture */
-export const buildTraceWasm = () => build("path2draw-trace-wasm", traceWasmFile);
+export function buildTraceWasm() {
+  compile("path2draw-trace-wasm");
+  return finished(compiled("path2draw-trace-wasm"), TRACE_FILE);
+}
 
 const MADE_FROM = [
   "crates/**/*.rs",
   "crates/*/Cargo.toml",
   "Cargo.{toml,lock}",
   "rust-toolchain.toml",
-  "packages/path2draw/scripts/build-wasm.mjs",
+  "packages/path2draw/scripts/{build,split}-wasm.mjs",
 ];
 
 const timeOf = (file) => statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
 
-/** The file of a module, built again when what it is made from is newer */
-function fresh(build, file) {
+/** Builds the files again when what they are made from is newer */
+function refresh(build, files) {
   const sources = globSync(MADE_FROM, { cwd: root }).map((name) => timeOf(resolve(root, name)));
-  if (timeOf(file) <= Math.max(...sources)) build();
-  return file;
+  if (Math.min(...files.map(timeOf)) <= Math.max(...sources)) build();
 }
-export const freshWasm = () => fresh(buildWasm, wasmFile);
-export const freshTraceWasm = () => fresh(buildTraceWasm, traceWasmFile);
+
+/** The file of the module of a drawing (`first`) or of a part of it */
+export function freshWasm(name) {
+  refresh(buildWasm, Object.values(FILES));
+  return FILES[name];
+}
+export function freshTraceWasm() {
+  refresh(buildTraceWasm, [TRACE_FILE]);
+  return TRACE_FILE;
+}
 
 /** The crates whose code is in the modules, and the library of Rust, for the list of the licenses */
 export function cratesInWasm() {
@@ -71,9 +97,10 @@ export function cratesInWasm() {
   return crates;
 }
 
-function build(crate, file) {
-  // Two builds at the same time do not read what the other one has only half written
-  const made = `${file}.${process.pid}`;
+const compiled = (crate) =>
+  resolve(root, `target/${TARGET}/wasm/${crate.replaceAll("-", "_")}.wasm`);
+
+function compile(crate) {
   execFileSync(
     "cargo",
     ["build", "--locked", "--profile=wasm", `--target=${TARGET}`, `--package=${crate}`],
@@ -86,30 +113,39 @@ function build(crate, file) {
       },
     },
   );
+}
+
+function optimize(from, to, how) {
   const wasmOpt = fileURLToPath(import.meta.resolve("binaryen/bin/wasm-opt"));
   execFileSync(process.execPath, [
     wasmOpt,
-    "-Oz",
-    "--converge",
+    from,
+    ...how,
     "--strip-producers",
     "--enable-bulk-memory",
     "--enable-nontrapping-float-to-int",
     "--enable-sign-ext",
     "--enable-mutable-globals",
+    // For a second table. Chrome 96, Firefox 79 and Safari 15 have it
+    "--enable-reference-types",
     "--strip-target-features",
-    resolve(root, `target/${TARGET}/wasm/${crate.replaceAll("-", "_")}.wasm`),
     "-o",
-    made,
+    to,
   ]);
+}
+
+/** The bytes of a module as it is published, which are in the file then too */
+function finished(from, file) {
+  // Two builds at the same time do not read what the other one has only half written
+  const made = `${file}.${process.pid}`;
+  // The stack is at the start of the memory, so nothing has an address below 1024
+  optimize(from, made, ["--low-memory-unused", "-Oz", "--converge", "--strip-debug"]);
   renameSync(made, file);
   return readFileSync(file);
 }
 
 if (import.meta.main) {
-  for (const [file, bytes] of [
-    [wasmFile, buildWasm()],
-    [traceWasmFile, buildTraceWasm()],
-  ]) {
-    console.log(`${file}: ${bytes.length} bytes, ${gzipSync(bytes, { level: 9 }).length} gzip`);
+  for (const [name, bytes] of Object.entries({ ...buildWasm(), trace: buildTraceWasm() })) {
+    console.log(`${name}: ${bytes.length} bytes, ${gzipSync(bytes, { level: 9 }).length} gzip`);
   }
 }

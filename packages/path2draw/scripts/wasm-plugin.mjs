@@ -1,5 +1,5 @@
-// The plugin of Vite and tsdown that puts the modules into `src/wasm/bytes.ts` and
-// `src/wasm/trace-bytes.ts` as text. It builds them first when the Rust code has changed.
+// The plugin of Vite and tsdown that puts the modules into `src/wasm/bytes.ts` and the other
+// `-bytes.ts` there as text. It builds them first when the Rust code has changed.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { freshTraceWasm, freshWasm } from "./build-wasm.mjs";
@@ -7,7 +7,9 @@ import { textOf } from "./wasm-text.mjs";
 
 const src = resolve(import.meta.dirname, "../src");
 const MODULES = new Map([
-  [resolve(src, "wasm/bytes.ts"), freshWasm],
+  [resolve(src, "wasm/bytes.ts"), () => freshWasm("first")],
+  [resolve(src, "wasm/edit-bytes.ts"), () => freshWasm("edit")],
+  [resolve(src, "wasm/motion-bytes.ts"), () => freshWasm("motion")],
   [resolve(src, "wasm/trace-bytes.ts"), freshTraceWasm],
 ]);
 

@@ -31,20 +31,28 @@ const { checkSVGs } = await import("./check-wasm-svg.mjs");
 const { checkTools } = await import("./check-wasm-tools.mjs");
 const { checkTraces } = await import("./check-wasm-trace.mjs");
 
-const MOST_GZIP_BYTES = 160_000;
+const { useEdit } = await import("../src/wasm/use-edit.ts");
+const { useMotion } = await import("../src/wasm/use-motion.ts");
+
+const MOST_GZIP_BYTES = { first: 104_000, edit: 18_000, motion: 43_000 };
 const MOST_GZIP_BYTES_OF_TRACE = 85_000;
 const cases = resolve(import.meta.dirname, "../../../crates/path2draw/tests/cases");
 
-function moduleOf(name, bytes, most) {
+function moduleOf(name, bytes, most, hasImports = false) {
   const size = gzipSync(bytes, { level: 9 }).length;
   console.log(`${name}: ${bytes.length} bytes, ${size} gzip`);
   assert.ok(size <= most, `${name} has ${size} bytes of gzip, over ${most}`);
   const module = new WebAssembly.Module(bytes);
-  assert.deepEqual(WebAssembly.Module.imports(module), [], `${name} imports nothing`);
+  const asked = WebAssembly.Module.imports(module).map(({ module }) => module);
+  const from = hasImports ? ["p"] : [];
+  assert.deepEqual([...new Set(asked)], from, `${name} imports nothing of the page`);
   return module;
 }
 
-const module = moduleOf("path2draw.wasm", buildWasm(), MOST_GZIP_BYTES);
+const modules = Object.entries(buildWasm()).map(([name, bytes]) =>
+  moduleOf(`path2draw.wasm (${name})`, bytes, MOST_GZIP_BYTES[name], name !== "first"),
+);
+const [module] = modules;
 const traceModule = moduleOf("path2draw-trace.wasm", buildTraceWasm(), MOST_GZIP_BYTES_OF_TRACE);
 
 function open() {
@@ -87,11 +95,14 @@ const other = open();
 assert.ok(other.memory.buffer.byteLength < held);
 assert.deepEqual(other.readPath("M0 0H5V6"), [0, 0, 0, 0, 5, 6]);
 
+// Each works with no more than the parts that a page has for it
 await checkStores(module, 600);
+useEdit();
+await checkTools(module, 600);
+useMotion();
 await checkPainters(module, 600);
 await checkMotions(module, 600);
 await checkSVGs(module, 600);
-await checkTools(module, 600);
 await checkTraces(traceModule, 300);
 
 console.log("OK");

@@ -8,6 +8,7 @@ import {
   toolEnvOf,
 } from "../pointer/internals.ts";
 import type { Drawing, DrawingPlayer } from "../publicInterface.ts";
+import { useMotion } from "../wasm/use-motion.ts";
 import { animatedSVGOf } from "./animated-svg.ts";
 import { checkDrawing } from "./check-drawing.ts";
 import { paintNodes } from "./paint-nodes.ts";
@@ -191,6 +192,7 @@ const players = new WeakMap<Drawing, DrawingPlayer>();
 
 export function animate(drawing: Drawing): DrawingPlayer {
   checkDrawing("animate", drawing);
+  useMotion();
   let player = players.get(drawing);
   if (!player) {
     player = playerOf(drawing);

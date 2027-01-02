@@ -52,7 +52,7 @@ jobs:
           else
             echo "licenses=false" >> "$GITHUB_OUTPUT"
           fi
-          rust='^(crates/.+|Cargo\.(toml|lock)|rust-toolchain\.toml|bun\.lock|packages/path2draw/(scripts/((build|check)-wasm.*|wasm-plugin.*)|src/(wasm|canvas|core|filter|svg)/.+|src/animate/paint-nodes\.ts)|\.github/workflows/ci\.yml)$'
+          rust='^(crates/.+|Cargo\.(toml|lock)|rust-toolchain\.toml|bun\.lock|packages/path2draw/(scripts/((build|check|split)-wasm.*|wasm-plugin.*)|src/(wasm|canvas|core|filter|svg)/.+|src/animate/paint-nodes\.ts)|\.github/workflows/ci\.yml)$'
           if grep -E "$rust" <<< "$files" > /dev/null; then
             echo "rust=true" >> "$GITHUB_OUTPUT"
           else

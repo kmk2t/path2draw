@@ -8,5 +8,5 @@
     "binaries",
     "unresolved"
   ],
-  "ignoreUnresolved": ["./bytes.ts", "./trace-bytes.ts"]
+  "ignoreUnresolved": ["./bytes.ts", "./edit-bytes.ts", "./motion-bytes.ts", "./trace-bytes.ts"]
 }

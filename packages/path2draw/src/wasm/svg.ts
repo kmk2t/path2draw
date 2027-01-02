@@ -56,6 +56,7 @@ export function svgOf(
   plays?: boolean,
 ): string | undefined {
   const { precision, theme, background } = checkedOptions(options);
+  if (plays !== undefined) module.joinParts();
   const code = module.callWithColors(
     (to) => {
       to.byte(precision);
