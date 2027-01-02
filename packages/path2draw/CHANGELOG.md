@@ -6,6 +6,8 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ## [Unreleased]
 
+## [0.0.41] - 2027-01-02
+
 ### Changed: the drawing is computed in WebAssembly
 
 - The shapes, the undo history, what a tool does, what is hit, the order of painting, motions, SVG and `traceImage` are computed by code written in Rust, which is in the script as WebAssembly. Your code stays as it is: `draw` still returns at once, every function and type is the same, and there is no other file to serve. Saved drawings are the same too.
