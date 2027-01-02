@@ -1,5 +1,5 @@
 import type { Shape, ShapeId } from "../core/types.ts";
-import { editTool, handlesOf } from "./edit.ts";
+import { editTool, handlesIn } from "./edit.ts";
 import { RESIZES_WITH_TWO_FINGERS, selectedIn } from "./frame.ts";
 import { dragged, moveTool } from "./move.ts";
 import { openWordsOf, type TextField } from "./text-field.ts";
@@ -66,7 +66,7 @@ export function selectTool(options: {
       });
       if (field) return true;
     }
-    if (!handlesOf(shape, unitsOf(env))) return false;
+    if (!handlesIn(env, shape, unitsOf(env))) return false;
     points = toolFunction(editTool(options, pressBesideTheShape));
     edit(shape.id);
     return true;
@@ -202,7 +202,8 @@ export function selectTool(options: {
       const shape = env && selectedAlone(env);
       if (!shape) return undefined;
       if (shape.type === "path" && shape.text) return "words";
-      if (asked?.shape !== shape) asked = { shape, hasPoints: !!handlesOf(shape, unitsOf(env)) };
+      if (asked?.shape !== shape)
+        asked = { shape, hasPoints: !!handlesIn(env, shape, unitsOf(env)) };
       return asked.hasPoints ? "points" : undefined;
     },
     enter(words) {
@@ -219,7 +220,7 @@ export function selectTool(options: {
       const env = envNow();
       if (!editing || !env) return;
       const shape = selectedAlone(env);
-      if (shape?.id !== editing || !handlesOf(shape, unitsOf(env))) edit();
+      if (shape?.id !== editing || !handlesIn(env, shape, unitsOf(env))) edit();
     },
     connect(env, listener) {
       envNow = env;

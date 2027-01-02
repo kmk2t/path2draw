@@ -8,4 +8,5 @@ mod groups;
 pub mod hit;
 mod outline;
 mod patch;
+pub mod points;
 pub mod select;

@@ -6,6 +6,7 @@ import type { Tool } from "../publicInterface.ts";
 import type { Arranger, Frames } from "./arrange.ts";
 import type { Erasing } from "./eraser.ts";
 import type { HitTester } from "./hit.ts";
+import type { PathMaker } from "./points.ts";
 import type { Drag, PointerSample } from "./track.ts";
 
 export type { Tool };
@@ -51,6 +52,8 @@ export interface ToolEnv {
   arranger?(): Arranger | undefined;
   /** As `arranger`, for the boxes around the selected shapes as they are shown */
   frames?(unitsPerCssPx: number): Frames | undefined;
+  /** As `arranger`, for the path data of new shapes and the points of a path */
+  paths?: PathMaker | undefined;
   /** How many drawing units one CSS pixel of the canvas covers. A tool uses it for sizes that are meant in pixels, such as a grab range. Without it, a tool takes 1 */
   unitsPerPixel?(): number;
   /** Asks for a redraw (at most one per frame), for when something the tool's `overlay` reads has changed */
@@ -116,7 +119,7 @@ export interface ToolParts {
   overlay?(
     ctx: CanvasRenderingContext2D,
     scene: () => Scene,
-    env: Pick<ToolEnv, "selected" | "selection" | "unitsPerPixel" | "frames">,
+    env: Pick<ToolEnv, "selected" | "selection" | "unitsPerPixel" | "frames" | "paths">,
   ): void;
   /**
    * Ends the shape the tool is still building, so that the next press starts a new one

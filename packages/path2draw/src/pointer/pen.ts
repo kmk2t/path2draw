@@ -108,7 +108,7 @@ function penFunction(options: PenToolOptions): ToolFunction {
               id,
               z,
               style: styleOf(pen.strokeStyle, lineWidth, fillStyle),
-              d: fittedPathData(pts, tolerance),
+              d: (env.paths?.fitted ?? fittedPathData)(pts, tolerance),
             },
           });
         }

@@ -1,6 +1,7 @@
-import { newShapeId, PathData, type PathShape, topZ } from "../core/index.ts";
+import { newShapeId, type PathShape, topZ } from "../core/index.ts";
 import { parsePathData } from "../core/parse.ts";
 import type { LineToolOptions } from "./line.ts";
+import { linesData } from "./points.ts";
 import {
   checkOptionalColor,
   checkOptionalLineCap,
@@ -45,15 +46,7 @@ export function polylineTool(options: LineToolOptions = {}): Tool {
       first.event.timeStamp - releasedAt <= DOUBLE &&
       Math.hypot(first.x - lastX, first.y - lastY) <= reach;
 
-    const dOf = (pts: readonly number[], close = false): string => {
-      const path = new PathData();
-      for (let i = 0; i < pts.length; i += 2) {
-        if (i) path.lineTo(pts[i] as number, pts[i + 1] as number);
-        else path.moveTo(pts[0] as number, pts[1] as number);
-      }
-      if (close) path.closePath();
-      return path.toString();
-    };
+    const dOf = (pts: readonly number[], close = false): string => linesData(env, pts, close);
     const added = (x: number, y: number): number[] => {
       if (n === 0) return [first.x, first.y, x, y];
       const dot = n === 4 && points[0] === points[2] && points[1] === points[3];

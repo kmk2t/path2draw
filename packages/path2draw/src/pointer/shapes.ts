@@ -1,5 +1,6 @@
 import { newShapeId, type Patch, PathData, topZ } from "../core/index.ts";
 import type { ShapeToolOptions } from "../publicInterface.ts";
+import type { PathMaker } from "./points.ts";
 import {
   checkOptionalColor,
   checkOptionalFillColor,
@@ -15,7 +16,7 @@ import {
 export type { ShapeToolOptions };
 
 /** Writes the path data of a shape whose box has the two points as opposite corners. */
-type Corners = (x0: number, y0: number, x1: number, y1: number) => string;
+type Corners = (x0: number, y0: number, x1: number, y1: number, paths?: PathMaker) => string;
 
 /** A drag this round or rounder (short side ÷ long side) snaps to a circle. */
 export const ROUND = 0.92;
@@ -56,7 +57,7 @@ export function dragShape(options: ShapeToolOptions, shape: Corners, snap = fals
         type: "path",
         id,
         z: topZ(store.getScene()),
-        d: shape(x0, y0, x1, y1),
+        d: shape(x0, y0, x1, y1, env.paths),
         style: {
           strokeStyle,
           lineWidth,
@@ -103,8 +104,14 @@ const CORNER = 0.2;
  * The corners are 20% of the shorter side. Hold Shift for a square.
  */
 export function roundRectTool(options: ShapeToolOptions = {}): Tool {
-  return dragShape(options, (x0, y0, x1, y1) =>
-    roundRectData(x0, y0, x1, y1, Math.min(Math.abs(x1 - x0), Math.abs(y1 - y0)) * CORNER),
+  return dragShape(options, (x0, y0, x1, y1, paths) =>
+    (paths?.roundRect ?? roundRectData)(
+      x0,
+      y0,
+      x1,
+      y1,
+      Math.min(Math.abs(x1 - x0), Math.abs(y1 - y0)) * CORNER,
+    ),
   );
 }
 
@@ -130,7 +137,11 @@ export function roundRectData(
  * side) also becomes a circle.
  */
 export function ellipseTool(options: ShapeToolOptions = {}): Tool {
-  return dragShape(options, ellipseData, true);
+  return dragShape(
+    options,
+    (x0, y0, x1, y1, paths) => (paths?.ellipse ?? ellipseData)(x0, y0, x1, y1),
+    true,
+  );
 }
 
 /** The `d` of an ellipse that fits the box with the two points as opposite corners. */
