@@ -1134,7 +1134,11 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
     if (destroyed) return false;
     const scene = settled();
     const asked = new Set(shapeIds(ids, true));
-    setSelectedIds([...asked].filter((id) => shapeWithId(id, scene)));
+    const now = store.getScene();
+    selectedIds = [...asked].filter((id) => {
+      const shape = shapeWithId(id, scene);
+      return shape && (now === scene ? canTouch(shape) : touchableIn(now, id));
+    });
     schedule();
     notify();
     return selectedIds.length === asked.size;
