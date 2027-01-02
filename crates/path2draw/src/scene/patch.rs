@@ -2,6 +2,7 @@
 
 use super::check::{Issue, check_patch, check_shape};
 use super::ids::Ids;
+use super::reach::Reach;
 use super::table::{Shape, Table};
 use super::value::{Object, Value, key};
 use alloc::sync::Arc;
@@ -20,6 +21,7 @@ impl Names {
         Arc::new(Shape {
             serial: self.last_serial,
             born: before.map_or(self.last_serial, |before| before.born),
+            reach: Reach::of(&value, before),
             value,
         })
     }

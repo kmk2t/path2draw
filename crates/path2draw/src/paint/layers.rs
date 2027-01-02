@@ -5,10 +5,10 @@
 //! A pan moves the pictures by whole pixels, so the shapes can be up to half a pixel from their
 //! place until the pictures are painted anew. A zoom scales them, until it rests.
 
-use super::Box4;
 use super::order::Item;
-use super::reach::overlap;
+use crate::geometry::Box4;
 use crate::geometry::num::{ceil, floor};
+use crate::scene::reach::overlap;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -123,7 +123,7 @@ fn round(n: f64) -> f64 {
 fn is_heavy<'a>(items: impl Iterator<Item = &'a Item>) -> bool {
     let mut weight = 0;
     for item in items {
-        weight += item.reach.weight;
+        weight += item.shape.reach.weight;
         if weight >= HEAVY {
             return true;
         }
@@ -134,7 +134,7 @@ fn is_heavy<'a>(items: impl Iterator<Item = &'a Item>) -> bool {
 /// Those that show in the view of the frame
 fn in_view(items: &[Item], view: &Box4) -> Vec<Item> {
     let shows = |item: &&Item| {
-        let reach = &item.reach;
+        let reach = &item.shape.reach;
         reach.is_seen && reach.drawn.is_none_or(|drawn| overlap(&drawn, view))
     };
     items.iter().filter(shows).cloned().collect()
@@ -153,7 +153,7 @@ fn in_parts(items: &[Item], parts: &[Pixels], at: &Placement) -> Vec<Item> {
     let boxes: Vec<Box4> = parts.iter().map(to_drawing).collect();
     let shows = |item: &&Item| {
         let is_near = |own: Box4| boxes.iter().any(|part| overlap(&own, part));
-        item.reach.is_seen && item.reach.with_letters.is_none_or(is_near)
+        item.shape.reach.is_seen && item.shape.reach.with_letters.is_none_or(is_near)
     };
     items.iter().filter(shows).cloned().collect()
 }
@@ -330,12 +330,12 @@ impl Layers {
         let changed = removed
             .iter()
             .chain(&added)
-            .filter(|item| !item.reach.is_hidden);
+            .filter(|item| !item.shape.reach.is_hidden);
         let count = changed.clone().count();
         let mut parts = Vec::new();
         let mut covered = 0.0;
         for item in changed {
-            let reach = match item.reach.with_letters {
+            let reach = match item.shape.reach.with_letters {
                 Some(reach) if count <= MOST_PARTS => reach,
                 _ => return self.repaint(steps, which, vec![self.whole()]),
             };

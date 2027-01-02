@@ -1,10 +1,8 @@
 //! How far a shape reaches once it is drawn, and how much work it is to draw.
 
-use super::Box4;
-use super::order::Item;
-use crate::geometry::{num, path, pen};
-use crate::scene::table::Shape;
-use crate::scene::value::{Key, Object, Value, key};
+use super::table::Shape;
+use super::value::{Key, Object, Value, key};
+use crate::geometry::{Box4, num, path, pen};
 use core::f64::consts::SQRT_2;
 
 const BLUR_REACH_IN_SIGMAS: f64 = 3.0;
@@ -50,18 +48,17 @@ impl<'a> Style<'a> {
 
 impl Reach {
     /// `before`: the shape that had this id, whose path may be the same
-    pub fn of(shape: &Shape, before: Option<&Item>) -> Self {
-        let value = &shape.value;
+    pub fn of(value: &Object, before: Option<&Shape>) -> Self {
         let style = Style::of(value);
         let [has_text, has_image] =
             [key::TEXT, key::IMAGE].map(|key| !value.get(&key).is_undefined());
         let d = value.get(&key::D);
         let points = value.get(&key::POINTS);
-        let same = before.filter(|item| {
-            let before = &item.shape.value;
+        let same = before.filter(|shape| {
+            let before = &shape.value;
             d == before.get(&key::D) && points == before.get(&key::POINTS)
         });
-        let path = same.map_or_else(|| path_box(d, points), |item| item.reach.path);
+        let path = same.map_or_else(|| path_box(d, points), |shape| shape.reach.path);
         let matrix = matrix_of(value);
         let line = if style.has(&key::STROKE_STYLE) && !has_image {
             line_reach(&style)

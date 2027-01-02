@@ -2,6 +2,7 @@
 //! the same, so that a version more takes little room.
 
 use super::ids::Ids;
+use super::reach::Reach;
 use super::value::{Object, Text, Value, key};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -15,6 +16,7 @@ pub struct Shape {
     /// The serial that the shape had when its id came into the drawing: the order of the ids
     pub born: u64,
     pub value: Object,
+    pub reach: Reach,
 }
 
 impl Shape {

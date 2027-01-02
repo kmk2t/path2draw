@@ -1,8 +1,10 @@
 import { checkedHistoryLimit } from "../core/history-limit.ts";
+import { newShapeId } from "../core/id.ts";
 import type { MemorySceneStore, SceneStoreOptions } from "../core/memory-store.ts";
 import { type Issue, ValidationError } from "../core/result.ts";
 import type { Patch, Scene, SceneData, Shape, ShapeId } from "../core/types.ts";
 import { sceneAsData } from "../core/validate.ts";
+import type { Erasing } from "../pointer/eraser.ts";
 import type { OutlineTest } from "../pointer/hit.ts";
 import type { DrawingModule, Known } from "./module.ts";
 import { WasmPainter } from "./painter.ts";
@@ -33,6 +35,8 @@ export interface DrawingInModule {
   shown(): Scene;
   freeze(ids: Iterable<ShapeId>): void;
   isHit: OutlineTest;
+  /** Starts to erase. `isPart`: only what the eraser touches of a line */
+  erase(radius: number, isPart: boolean, selected: readonly ShapeId[]): Erasing;
   /** The topmost shape at a point that may be changed */
   pick(x: number, y: number, tolerance: number, selected: readonly ShapeId[]): Shape | undefined;
   news(): News;
@@ -149,6 +153,16 @@ export function createWasmStore(
       made: Array.from({ length: from.count() }, () => module.readShape(from).shape),
     };
   };
+  /** The answer, with a new id for each shape whose id is empty */
+  const readPatches = (): readonly Patch[] => {
+    const from = module.answer();
+    return Array.from({ length: from.count() }, () => {
+      const patch = from.value() as Patch;
+      return patch.op === "put" && !patch.shape.id
+        ? { ...patch, shape: { ...patch.shape, id: newShapeId() } }
+        : patch;
+    });
+  };
   const inModule: DrawingInModule = {
     sheet,
     painter: new WasmPainter(module),
@@ -183,6 +197,16 @@ export function createWasmStore(
       wasm.freeze(sendIds(frozen));
     },
     isHit: (shape, x, y, tolerance) => module.isHit(shape, x, y, tolerance),
+    erase(radius, isPart, selected) {
+      wasm.erase_begin(sendIds(selected), radius, isPart);
+      return {
+        to: (x, y) => (wasm.erase_to(x, y) ? readPatches() : undefined),
+        end() {
+          wasm.erase_end();
+          return readPatches();
+        },
+      };
+    },
     pick(x, y, tolerance, selected) {
       const picked = wasm.pick(sendIds(selected), x, y, tolerance);
       if (!picked) return undefined;

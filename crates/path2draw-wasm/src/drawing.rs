@@ -15,10 +15,12 @@ use path2draw::scene::order::z_between;
 use path2draw::scene::table::{Shape, Table};
 use path2draw::scene::value::{Object, Text, key};
 use path2draw::sort::sort;
+use path2draw::tools::erase::Eraser;
 
 pub struct Drawing {
     pub store: Store,
     pub painter: Painter,
+    pub eraser: Option<Eraser>,
     /// The version that JavaScript knows
     known: Option<Arc<Table>>,
     pub sent: Sent,
@@ -167,6 +169,7 @@ extern "C" fn open(bytes: usize, is_file: bool, limit: usize) -> u32 {
                 told: now,
                 told_of_press: None,
                 painter: Painter::default(),
+                eraser: None,
                 known: None,
                 sent,
             };

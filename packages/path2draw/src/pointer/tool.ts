@@ -3,6 +3,7 @@ import type { Patch, Scene, Shape, ShapeId } from "../core/index.ts";
 import type { Matrix } from "../core/matrix.ts";
 import type { SceneStore } from "../core/store.ts";
 import type { Tool } from "../publicInterface.ts";
+import type { Erasing } from "./eraser.ts";
 import type { HitTester } from "./hit.ts";
 import type { Drag, PointerSample } from "./track.ts";
 
@@ -42,6 +43,8 @@ export interface ToolEnv {
   selection?(): readonly ShapeId[];
   /** A `z` above those of all shapes. Without it, a tool works it out from the scene */
   topZ?(): string;
+  /** Starts to erase, where the drawing does that itself. `isPart`: only what the eraser touches of a line */
+  erase?(radius: number, isPart: boolean): Erasing | undefined;
   /** How many drawing units one CSS pixel of the canvas covers. A tool uses it for sizes that are meant in pixels, such as a grab range. Without it, a tool takes 1 */
   unitsPerPixel?(): number;
   /** Asks for a redraw (at most one per frame), for when something the tool's `overlay` reads has changed */

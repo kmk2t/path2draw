@@ -1,6 +1,5 @@
 //! The shapes of a version from the lowest, which is drawn first, kept from one version to the next.
 
-use super::reach::Reach;
 use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Text, Value, key};
 use crate::sort::sort;
@@ -12,7 +11,6 @@ use core::cmp::Ordering;
 pub struct Item {
     pub number: u32,
     pub shape: Arc<Shape>,
-    pub reach: Arc<Reach>,
     /// The form of a morph that is not selected, while the other one is
     pub is_faint: bool,
 }
@@ -55,10 +53,9 @@ impl Ordered {
                 &empty
             }
         };
-        let item = |number, shape: &Arc<Shape>, known: Option<&Item>| Item {
+        let item = |number, shape: &Arc<Shape>| Item {
             number,
             shape: shape.clone(),
-            reach: Arc::new(Reach::of(shape, known)),
             is_faint: false,
         };
         // What is new, or has another place in the order
@@ -70,7 +67,7 @@ impl Ordered {
             if Arc::ptr_eq(shape, &known.shape) {
                 return true;
             }
-            let next = item(known.number, shape, Some(known));
+            let next = item(known.number, shape);
             let is_in_place = known.shape.has_place_of(shape);
             if is_in_place {
                 *known = next;
@@ -80,10 +77,7 @@ impl Ordered {
             is_in_place
         });
         version.changes(before, |number, old, new| {
-            come.extend(
-                new.filter(|_| old.is_none())
-                    .map(|new| item(number, new, None)),
-            );
+            come.extend(new.filter(|_| old.is_none()).map(|new| item(number, new)));
         });
         if come.len() <= MOST_MOVED_ONE_BY_ONE {
             for item in come {
@@ -170,6 +164,14 @@ impl Ordered {
             !unseen.contains(&(at - 1))
         });
         seen
+    }
+
+    /// The lower and the upper shape of each morph
+    pub fn pairs(&self) -> impl Iterator<Item = [&Shape; 2]> {
+        let shape = |at: &usize| &*self.items[*at].shape;
+        self.morphs
+            .iter()
+            .map(move |Morph { lower, upper }| [lower, upper].map(shape))
     }
 
     /// The items from the topmost that a press can meet: of a morph only the form that is to be seen

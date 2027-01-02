@@ -18,7 +18,7 @@ import {
 import { IDENTITY, scaleOf } from "../core/matrix.ts";
 import { parsePathData } from "../core/parse.ts";
 import { round, traceStroke } from "../core/stroke.ts";
-import type { EraserToolOptions } from "./eraser.ts";
+import { type EraserToolOptions, erasingDrag } from "./eraser.ts";
 import { touchableFor } from "./hit.ts";
 import {
   checkOptionalNumberOrFunction,
@@ -377,6 +377,8 @@ function partEraserFunction(options: EraserToolOptions): ToolFunction {
   return (first, env) => {
     const { store, hit, setDraft } = env;
     const radius = resolvePositiveOption("eraserTool", "radius", options.radius, first.event, 8);
+    const erasing = env.erase?.(radius, true);
+    if (erasing) return erasingDrag(first, env, erasing);
     const targets = new Map<Shape, Target>();
     let last: { x: number; y: number } | null = null;
 
