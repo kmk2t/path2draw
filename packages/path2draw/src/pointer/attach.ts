@@ -1,5 +1,5 @@
 import { renderToBlob } from "../canvas/blob.ts";
-import { clearScene, type drawShapes } from "../canvas/draw.ts";
+import { clearScene } from "../canvas/draw.ts";
 import { createImageStore } from "../canvas/images.ts";
 import { StillLayers } from "../canvas/still-layers.ts";
 import type { Bounds } from "../core/bounds.ts";
@@ -77,6 +77,7 @@ import { curveBounds } from "./shape-d.ts";
 import { shapeDataOf, shapeFromData } from "./shape-data.ts";
 import { ShapePaths } from "./shape-paths.ts";
 import {
+  type DrawFrame,
   type LiveShapes,
   MAX_COLOR_LENGTH,
   type Tool,
@@ -611,19 +612,17 @@ export function attachDrawingToStore(
   const seen = (shape: Shape): Shape | undefined =>
     unseenIds(store.getScene().shapes, selectedIds).has(shape.id)
       ? undefined
-      : (liveNow()?.seen(shape) ?? shape);
+      : ((inModule ? null : liveNow())?.seen(shape) ?? shape);
   const tester = createHitTester(inModule?.isHit ?? hitSurface("draw"), {
     cache,
     touchable: canTouch,
     seen,
   });
+  inModule?.follow(() => liveNow()?.moments() ?? []);
   const hit: HitTester = inModule
     ? {
         ...tester,
-        pick: (scene, x, y, tolerance = 0) =>
-          liveNow()
-            ? tester.pick(scene, x, y, tolerance)
-            : inModule.pick(x, y, tolerance, selectedIds),
+        pick: (_scene, x, y, tolerance = 0) => inModule.pick(x, y, tolerance, selectedIds),
       }
     : tester;
   let tool: Tool | null = options.tool ?? null;
@@ -800,7 +799,7 @@ export function attachDrawingToStore(
   };
   const writeListeners = new Set<(change: DrawingChange) => void>();
   const painters = new Set<Painter>();
-  let drawFrame: typeof drawShapes | null = null;
+  let drawFrame: DrawFrame | null = null;
   const freezeListeners = new Set<(change: DrawingChange) => void>();
   const listenerOf =
     (to: Set<(change: DrawingChange) => void>) =>
@@ -1018,13 +1017,13 @@ export function attachDrawingToStore(
           height: (canvas.height + 2) / sy,
         };
         if (drawFrame) {
-          drawFrame(ctx, shownScene(), { cache, images, view });
+          drawFrame(ctx, shownScene, { cache, images, view });
           return;
         }
         const moving = liveNow();
+        moving?.begin(shownScene);
         const paintShapes = (): boolean => {
           const scene = shownScene();
-          moving?.begin(scene);
           const isChanging = isLive(scene);
           return layers.draw(
             ctx,
@@ -1035,14 +1034,14 @@ export function attachDrawingToStore(
             moving?.draw,
           );
         };
-        const scaled =
-          inModule && !moving
-            ? inModule.painter.draw(
-                ctx,
-                { at: [sx, sy, -x * sx, -y * sy], view, selected: selectedIds, isSharp: zoomRests },
-                { cache, images },
-              )
-            : paintShapes();
+        const scaled = inModule
+          ? inModule.draw(
+              ctx,
+              { at: [sx, sy, -x * sx, -y * sy], view, selected: selectedIds, isSharp: zoomRests },
+              { cache, images },
+              moving?.paint,
+            )
+          : paintShapes();
         zoomRests = false;
         clearTimeout(sharpTimer);
         if (!scaled) return;
@@ -1110,9 +1109,9 @@ export function attachDrawingToStore(
     selected: () => (selectedIds.length === 1 ? (selectedIds[0] as ShapeId) : null),
     selection: () => selectedIds,
     topZ: topZNow,
-    erase: (radius: number, isPart: boolean) =>
-      liveNow() ? undefined : inModule?.erase(radius, isPart, selectedIds),
-    arranger: () => (liveNow() ? undefined : inModule?.arranger(selectedIds)),
+    erase: (radius: number, isPart: boolean) => inModule?.erase(radius, isPart, selectedIds),
+    arranger: () => inModule?.arranger(selectedIds),
+    motions: inModule?.motions,
     frames: (unitsPerCssPx: number) => inModule?.frames(selectedIds, unitsPerCssPx),
     paths: inModule?.paths,
     unitsPerPixel: () => unitsPerPixel().x,
@@ -1134,7 +1133,7 @@ export function attachDrawingToStore(
         toolEnders.delete(own);
       };
     },
-    playFrames(draw: typeof drawShapes): () => void {
+    playFrames(draw: DrawFrame): () => void {
       if (destroyed) return () => {};
       tracker.cancel();
       endTool();

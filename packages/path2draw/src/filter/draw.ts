@@ -1,6 +1,6 @@
 import type { Bounds } from "../core/bounds.ts";
 import { createSurface, type Surface } from "../pointer/internals.ts";
-import type { Stage } from "./stages.ts";
+import type { PlacedStage, Stage } from "./stages.ts";
 
 type Context = Surface["ctx"] | CanvasRenderingContext2D;
 type Paint = (to: Context) => void;
@@ -127,12 +127,6 @@ function drawBlocks(
   to.imageSmoothingEnabled = false;
   to.drawImage(squares.canvas, left, top, columns * size, rows * size);
   to.restore();
-}
-
-/** A stage, and the box in which the picture is after it */
-export interface PlacedStage {
-  readonly stage: Stage;
-  readonly box: Bounds;
 }
 
 /**

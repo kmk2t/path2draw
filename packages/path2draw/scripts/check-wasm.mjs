@@ -6,10 +6,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { buildWasm } from "./build-wasm.mjs";
+import { checkMotions } from "./check-wasm-motions.mjs";
 import { checkPainters } from "./check-wasm-painter.mjs";
 import { checkStores } from "./check-wasm-store.mjs";
 
-const MOST_GZIP_BYTES = 110_000;
+const MOST_GZIP_BYTES = 130_000;
 const cases = resolve(import.meta.dirname, "../../../crates/path2draw/tests/cases");
 
 const bytes = buildWasm();
@@ -60,5 +61,6 @@ assert.deepEqual(other.readPath("M0 0H5V6"), [0, 0, 0, 0, 5, 6]);
 const runs = Number(process.env.PATH2DRAW_RUNS ?? 1500);
 await checkStores(module, runs);
 checkPainters(module, runs);
+checkMotions(module, runs);
 
 console.log(`OK path2draw.wasm: ${bytes.length} bytes, ${size} gzip`);

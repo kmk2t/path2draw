@@ -1,7 +1,7 @@
 //! The shapes of a version from the lowest, which is drawn first, kept from one version to the next.
 
 use crate::scene::table::{Shape, Table};
-use crate::scene::value::{Text, Value, key};
+use crate::scene::value::{Object, Text, Value, key};
 use crate::sort::sort;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -26,9 +26,12 @@ impl Item {
 }
 
 /// The two shapes of a group that one turns into the other, by their places in the order
-struct Morph {
-    lower: usize,
-    upper: usize,
+pub struct Morph {
+    pub lower: usize,
+    pub upper: usize,
+    /// The id of the group
+    pub group: Text,
+    pub motion: Object,
 }
 
 #[derive(Default)]
@@ -91,6 +94,10 @@ impl Ordered {
         self.morphs = self.find_morphs();
     }
 
+    pub fn version(&self) -> Option<&Arc<Table>> {
+        self.version.as_ref()
+    }
+
     fn place(&self, shape: &Shape) -> Result<usize, usize> {
         self.items
             .binary_search_by(|item| item.shape.compare(shape))
@@ -143,7 +150,13 @@ impl Ordered {
                 .next()
         });
         let are_forms = is_form(&one.shape) && is_form(&two.shape);
-        (are_forms && motion.is_some_and(is_morph)).then_some(Morph { lower, upper })
+        let motion = motion.filter(|motion| are_forms && is_morph(motion))?;
+        Some(Morph {
+            lower,
+            upper,
+            group: id.clone(),
+            motion: motion.object()?.clone(),
+        })
     }
 
     /// The items as they are seen at rest: of each morph only the lower shape. While one of the two
@@ -171,7 +184,11 @@ impl Ordered {
         let shape = |at: &usize| &*self.items[*at].shape;
         self.morphs
             .iter()
-            .map(move |Morph { lower, upper }| [lower, upper].map(shape))
+            .map(move |morph| [&morph.lower, &morph.upper].map(shape))
+    }
+
+    pub fn morphs(&self) -> &[Morph] {
+        &self.morphs
     }
 
     /// The items from the topmost that a press can meet: of a morph only the form that is to be seen
@@ -198,9 +215,13 @@ impl Ordered {
             let id = self.items[at].shape.id();
             selected.iter().any(|one| one.bytes() == id)
         };
-        self.morphs.iter().map(move |Morph { lower, upper }| {
-            let (one, two) = (is_selected(*lower), is_selected(*upper));
-            let other = if two && !one { *lower } else { *upper };
+        self.morphs.iter().map(move |morph| {
+            let (one, two) = (is_selected(morph.lower), is_selected(morph.upper));
+            let other = if two && !one {
+                morph.lower
+            } else {
+                morph.upper
+            };
             (other, one != two)
         })
     }

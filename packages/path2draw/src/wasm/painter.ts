@@ -1,9 +1,14 @@
 import { type DrawSceneOptions, drawOrdered } from "../canvas/draw.ts";
+import { paintedWith } from "../canvas/painted-with.ts";
 import { createSurface, type Surface } from "../canvas/surface.ts";
 import type { Bounds } from "../core/bounds.ts";
+import { IDENTITY, type Matrix } from "../core/matrix.ts";
 import { faint } from "../core/morph-pairs.ts";
-import type { PathShape, Shape, ShapeId } from "../core/types.ts";
-import type { Reader } from "./codec.ts";
+import type { PathShape, Shape, ShapeId, Style } from "../core/types.ts";
+import type { Node } from "../filter/nodes.ts";
+import type { Copy, PlacedStage } from "../filter/stages.ts";
+import type { LiveMoment, LiveShapes, Playing } from "../pointer/tool.ts";
+import type { Reader, Writer } from "./codec.ts";
 import type { DrawingModule } from "./module.ts";
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -17,6 +22,15 @@ const SHOW = 5;
 const DIRECT = 6;
 const SCALED = 7;
 const AROUND = 8;
+const MOVING = 9;
+
+const NEEDS_COLORS = 2;
+const FADED = 1;
+const FILTERED = 2;
+// The bits of any other one, which is a shape
+const A_PLACE = 4;
+const A_FORM = 8;
+const A_PART = 16;
 
 const UNDER = 0;
 const OVER = 1;
@@ -28,6 +42,14 @@ function clipTo(ctx: Context, parts: readonly Box[]): void {
   ctx.beginPath();
   for (const part of parts) ctx.rect(...part);
   ctx.clip();
+}
+
+/** What moves at a time, or nothing */
+export function writeMoment(to: Writer, moment: LiveMoment | undefined): void {
+  to.byte(moment ? 1 : 0);
+  if (!moment) return;
+  to.number(moment.seconds);
+  to.texts(moment.held);
 }
 
 export interface Frame {
@@ -67,26 +89,119 @@ export class WasmPainter {
   }
 
   /** Returns whether the shapes are shown scaled, and so not sharp */
-  draw(ctx: Context, frame: Frame, options: DrawSceneOptions): boolean {
+  draw(
+    ctx: Context,
+    frame: Frame,
+    options: DrawSceneOptions,
+    paintNodes?: LiveShapes["paint"],
+  ): boolean {
     const { at, view, selected, isSharp } = frame;
     const { width, height } = ctx.canvas;
-    const bytes = this.#module.send((to) => {
+    const send = (to: Writer) => {
       for (const n of [width, height, ...at, view.x, view.y, view.width, view.height]) {
         to.number(n);
       }
       to.number(isSharp ? 1 : 0);
       to.texts(selected);
-    });
-    const isScaled = this.#module.exports.draw(bytes) !== 0;
+    };
+    const isScaled = this.#withColors(send, (bytes) => this.#module.exports.draw(bytes)) !== 0;
     const plan = this.#module.answer();
     for (let i = plan.count(); i > 0; i--) this.#module.readShape(plan);
-    for (let i = plan.count(); i > 0; i--) this.#step(ctx, plan, options);
+    for (let i = plan.count(); i > 0; i--) {
+      const step = plan.byte();
+      if (step === MOVING) {
+        const [sx, sy, tx, ty] = [plan.number(), plan.number(), plan.number(), plan.number()];
+        const nodes = this.#nodes(plan);
+        ctx.save();
+        ctx.setTransform(sx, 0, 0, sy, tx, ty);
+        paintNodes?.(ctx, nodes, options);
+        ctx.restore();
+      } else this.#step(ctx, step, plan, options);
+    }
     return isScaled;
   }
 
-  #step(ctx: Context, plan: Reader, options: DrawSceneOptions): void {
+  /** What is drawn while the drawing is played */
+  frame({ seconds, loop, only }: Playing, live: LiveMoment | undefined): readonly Node[] {
+    const send = (to: Writer) => {
+      to.number(seconds);
+      to.byte(loop ? 1 : 0);
+      to.byte(only === undefined ? 0 : 1);
+      if (only !== undefined) to.text(only);
+      writeMoment(to, live);
+    };
+    this.#withColors(send, (bytes) => this.#module.exports.play_frame(bytes));
+    const plan = this.#module.answer();
+    for (let i = plan.count(); i > 0; i--) this.#module.readShape(plan);
+    return this.#nodes(plan);
+  }
+
+  /** Calls again with the colors that only a canvas reads, when there are such */
+  #withColors(send: (to: Writer) => void, call: (bytes: number) => number): number {
+    const code = call(this.#module.send(send));
+    if (code !== NEEDS_COLORS) return code;
+    const from = this.#module.answer();
+    const colors = Array.from({ length: from.count() }, () => from.text());
+    const learned = this.#module.send((to) => {
+      to.count(colors.length);
+      for (const css of colors) {
+        to.text(css);
+        for (const part of paintedWith(css)) to.number(part);
+      }
+    });
+    this.#module.exports.learn_colors(learned);
+    return call(this.#module.send(send));
+  }
+
+  #shape(code: number): Shape {
+    const shape = this.#module.shapeAt(code >>> 2, (code & 2) !== 0);
+    return code & 1 ? faint(shape as PathShape) : shape;
+  }
+
+  #nodes(from: Reader): Node[] {
+    const list = <T>(read: () => T) => Array.from({ length: from.count() }, read);
+    const box = (): Bounds => ({
+      x: from.number(),
+      y: from.number(),
+      width: from.number(),
+      height: from.number(),
+    });
+    const part = () => ({ d: from.text(), clip: list(box) });
+    const copy = (): Copy => {
+      const [dx, opacity, color] = [from.number(), from.number(), from.text()];
+      const band = from.byte() ? ([from.number(), from.number()] as const) : undefined;
+      return { dx, opacity, ...(color && { color }), ...(band && { band }) };
+    };
+    const stage = (): PlacedStage => {
+      const blocks = from.number();
+      return { stage: blocks ? { blocks } : { copies: list(copy) }, box: box() };
+    };
+    const shape = (has: number): Node => {
+      let shape = this.#shape(from.count());
+      const number = () => from.number();
+      const matrix: Matrix =
+        has & A_PLACE ? [number(), number(), number(), number(), number(), number()] : IDENTITY;
+      if (has & A_FORM) {
+        const d = from.text();
+        const style = from.value() as Style | undefined;
+        shape = { ...(shape as PathShape), d, ...(style && { style }) };
+      }
+      return { shape, matrix, part: has & A_PART ? part() : undefined };
+    };
+    return list((): Node => {
+      const kind = from.byte();
+      if (kind === FADED) {
+        return { opacity: from.number(), box: box(), inside: this.#nodes(from) };
+      }
+      if (kind !== FILTERED) return shape(kind);
+      const isTwice = from.byte() !== 0;
+      return { isTwice, stages: list(stage), inside: this.#nodes(from) };
+    });
+  }
+
+  #step(ctx: Context, step: number, plan: Reader, options: DrawSceneOptions): void {
     const { width, height } = ctx.canvas;
-    switch (plan.byte()) {
+    switch (step) {
       case FORGET:
         this.#free();
         break;
@@ -181,11 +296,7 @@ export class WasmPainter {
   /** Paints shapes over what is there, in `parts` only when they are given */
   #paint(ctx: Context, plan: Reader, options: DrawSceneOptions, parts?: readonly Box[]): void {
     const [sx, sy, tx, ty] = [plan.number(), plan.number(), plan.number(), plan.number()];
-    const shapes = Array.from({ length: plan.count() }, (): Shape => {
-      const code = plan.count();
-      const shape = this.#module.shapeAt(code >>> 2, (code & 2) !== 0);
-      return code & 1 ? faint(shape as PathShape) : shape;
-    });
+    const shapes = Array.from({ length: plan.count() }, () => this.#shape(plan.count()));
     ctx.save();
     if (parts) {
       ctx.resetTransform();

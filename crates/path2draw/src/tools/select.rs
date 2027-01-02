@@ -1,11 +1,9 @@
 //! What a press or a box selects.
 
 use super::groups::{Groups, Places, is_selectable, levels_around, path_of};
-use super::hit::outline;
-use crate::geometry::path;
 use crate::paint::order::{Item, Ordered};
 use crate::paint::{IdSet, Painter};
-use crate::scene::reach::{matrix_of, overlap};
+use crate::scene::reach::{overlap, path_box_of};
 use crate::scene::table::Shape;
 use crate::scene::value::{Text, key};
 use alloc::vec::Vec;
@@ -61,9 +59,12 @@ pub fn touched(painter: &Painter, selected: &[Text], low: [f64; 2], high: [f64; 
     let unseen = ordered.unseen(selected);
     let mut is_known = alloc::vec![false; items.len()];
     let mut all = Vec::new();
-    for (place, Item { shape, .. }) in items.iter().enumerate() {
+    let seeing = painter.seeing();
+    for (place, Item { shape, number, .. }) in items.iter().enumerate() {
         let is_met = !is_known[place] && painter.is_free(shape) && !unseen.contains(&place);
-        if !is_met || !is_touched(shape, low, high) {
+        let moved = seeing.as_ref().filter(|_| is_met);
+        let moved = moved.and_then(|seeing| seeing.shape(*number));
+        if !is_met || !is_touched(moved.as_ref().unwrap_or(shape), low, high) {
             continue;
         }
         let whole = if path_of(shape).is_empty() {
@@ -100,8 +101,7 @@ fn is_touched(shape: &Shape, low: [f64; 2], high: [f64; 2]) -> bool {
         {
             return false;
         }
-        let list = path::transform(&outline(value), matrix_of(value));
-        let Some(exact) = path::bounds(&list) else {
+        let Some(exact) = path_box_of(value, &shape.reach) else {
             return false;
         };
         bounds = exact;

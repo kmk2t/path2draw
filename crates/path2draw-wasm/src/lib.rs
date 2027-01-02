@@ -12,6 +12,7 @@ extern crate alloc;
 mod buffers;
 mod codec;
 mod drawing;
+mod motion;
 mod once;
 mod paint;
 mod rescue;

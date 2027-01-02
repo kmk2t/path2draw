@@ -3,6 +3,7 @@
 use super::table::Shape;
 use super::value::{Key, Object, Value, key};
 use crate::geometry::{Box4, num, path, pen};
+use alloc::vec::Vec;
 use core::f64::consts::SQRT_2;
 
 const BLUR_REACH_IN_SIGMAS: f64 = 3.0;
@@ -26,7 +27,7 @@ pub struct Reach {
     pub is_hidden: bool,
 }
 
-pub(crate) struct Style<'a>(Option<&'a Object>);
+pub(crate) struct Style<'a>(pub Option<&'a Object>);
 
 impl<'a> Style<'a> {
     pub fn of(shape: &'a Object) -> Self {
@@ -69,8 +70,7 @@ impl Reach {
         let size = value.get(&key::TEXT).object();
         let size = size.and_then(|text| text.get(&key::SIZE).number());
         let with_letters = drawn.map(|[x, y, width, height]| {
-            let scale = num::sqrt((matrix[0] * matrix[3] - matrix[1] * matrix[2]).abs());
-            let over = size.unwrap_or(0.0) / 2.0 * if scale == 0.0 { 1.0 } else { scale };
+            let over = size.unwrap_or(0.0) / 2.0 * scale_of(matrix);
             let both = 2.0 * over;
             [x - over, y - over, width + both, height + both]
         });
@@ -88,6 +88,41 @@ impl Reach {
             is_seen: !is_hidden && (has_image || has_line || style.has(&key::FILL_STYLE)),
         }
     }
+}
+
+/// The box of what is drawn of a shape, without its shadow and its blur
+pub(crate) fn without_effects(value: &Object, reach: &Reach) -> Option<Box4> {
+    let style = Style::of(value);
+    let has_image = !value.get(&key::IMAGE).is_undefined();
+    let line = if style.has(&key::STROKE_STYLE) && !has_image {
+        line_reach(&style)
+    } else {
+        0.0
+    };
+    reach.path.map(|path| around(path, line, matrix_of(value)))
+}
+
+/// The box of the path itself after its transform
+pub(crate) fn path_box_of(value: &Object, reach: &Reach) -> Option<Box4> {
+    if value.get(&key::TRANSFORM).is_undefined() {
+        return reach.path;
+    }
+    path::bounds(&path::transform(&outline(value), matrix_of(value)))
+}
+
+/// The commands of a shape before its transform
+pub(crate) fn outline(shape: &Object) -> Vec<f64> {
+    match (shape.get(&key::POINTS).numbers(), shape.get(&key::D).text()) {
+        (Some(points), _) => pen::trace(points, &pen::Smoothing::default()),
+        (None, Some(d)) => path::parse(d.bytes()).0.list,
+        _ => Vec::new(),
+    }
+}
+
+/// How many units of the drawing are one of the shape
+pub(crate) fn scale_of([a, b, c, d, ..]: &[f64; 6]) -> f64 {
+    let scale = num::sqrt((a * d - b * c).abs());
+    if scale == 0.0 { 1.0 } else { scale }
 }
 
 pub(crate) fn matrix_of(shape: &Object) -> &[f64; 6] {
@@ -143,7 +178,7 @@ fn around([x, y, width, height]: Box4, line: f64, [a, b, c, d, e, f]: &[f64; 6])
     ]
 }
 
-fn with_effects(drawn: Box4, style: &Style) -> Box4 {
+pub(crate) fn with_effects(drawn: Box4, style: &Style) -> Box4 {
     let blur = style.number(&key::BLUR, 0.0);
     let mut shadow = [key::SHADOW_OFFSET_X, key::SHADOW_OFFSET_Y, key::SHADOW_BLUR]
         .map(|key| style.number(&key, 0.0));

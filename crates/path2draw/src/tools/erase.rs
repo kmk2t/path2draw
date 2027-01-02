@@ -1,7 +1,7 @@
 //! The eraser: it removes the shapes that it touches, or only the part of a line that it touches.
 
 use super::cut::{Chain, Piece, Rounded, TURN, chain_of_trace, chains};
-use super::hit::{Ends, hits, outline};
+use super::hit::{Ends, hits};
 use super::patch::{delete, put, text, update};
 use crate::geometry::fit::{Point, point};
 use crate::geometry::num::{ceil, hypot, sqrt};
@@ -10,7 +10,7 @@ use crate::paint::Painter;
 use crate::paint::order::Ordered;
 use crate::scene::history::Store;
 use crate::scene::order::z_between;
-use crate::scene::reach::matrix_of;
+use crate::scene::reach::{matrix_of, outline};
 use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Key, Object, Text, Value, key};
 use alloc::sync::Arc;
@@ -61,10 +61,13 @@ impl Eraser {
         let now = store.now();
         self.ordered.show(now);
         let mut is_changed = false;
+        let seeing = painter.seeing();
         // In this order a shape is cut by all points at once, which comes to the same
         for item in self.ordered.pressable(&self.selected) {
             let shape = &item.shape;
-            if !is_near(shape, self.radius, from, to) || !painter.is_free(shape) {
+            let moved = seeing.as_ref().and_then(|seeing| seeing.shape(item.number));
+            let seen = moved.as_ref().unwrap_or(shape);
+            if !is_near(seen, self.radius, from, to) || !painter.is_free(shape) {
                 continue;
             }
             let has = |key| !shape.value.get(&key).is_undefined();
@@ -87,7 +90,7 @@ impl Eraser {
                     Some(at) => &mut self.targets[at],
                     None => {
                         let ends = if is_whole { Ends::OfStyle } else { Ends::Round };
-                        if !hits(shape, ends, [on.x, on.y], self.radius) {
+                        if !hits(seen, ends, [on.x, on.y], self.radius) {
                             continue;
                         }
                         let left = if is_whole {
