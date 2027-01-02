@@ -165,7 +165,9 @@ impl Eraser {
         store.apply(&patches)
     }
 
-    fn patches_of(&mut self, now: &Table, is_in: impl Fn(&Shape) -> bool) -> Vec<Value> {
+    fn patches_of(&mut self, now: &Arc<Table>, is_in: impl Fn(&Shape) -> bool) -> Vec<Value> {
+        self.ordered.show(now);
+        let ordered = &self.ordered;
         let mut all = Vec::new();
         for Target {
             shape,
@@ -175,7 +177,7 @@ impl Eraser {
         } in &mut self.targets
         {
             if is_in(shape) {
-                let made = || patches_that_leave(left, shape, now);
+                let made = || patches_that_leave(left, shape, ordered.z_above(shape));
                 all.extend_from_slice(patches.get_or_insert_with(made));
             }
         }
@@ -273,7 +275,7 @@ const OF_THE_LINE: [Key; 7] = [
     key::LINE_DASH_OFFSET,
 ];
 
-fn patches_that_leave(chains: &[Chain], shape: &Shape, now: &Table) -> Vec<Value> {
+fn patches_that_leave(chains: &[Chain], shape: &Shape, above: Option<&[u8]>) -> Vec<Value> {
     let value = &shape.value;
     let empty = Object::default();
     let style = value.get(&key::STYLE).object().unwrap_or(&empty);
@@ -288,8 +290,6 @@ fn patches_that_leave(chains: &[Chain], shape: &Shape, now: &Table) -> Vec<Value
     if is_morph {
         kept.remove(&key::MOTION);
     }
-    let above = now.shapes().map(|other| other.z());
-    let above = above.filter(|z| *z > shape.z()).min();
     let mut z = shape.z().to_vec();
     let mut one_more = |(key, line): (Key, Value), style: &Object| {
         if let Some(next) = z_between(Some(&z), above) {

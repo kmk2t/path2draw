@@ -147,9 +147,8 @@ fn way(before: &[Item], now: &[Item], from: &Placement, to: &Placement) -> Way {
         [x, (to_f - f) * to.sy + to.ty - from.ty]
     };
     let [x, y] = by(first, first_now).map(round);
-    let is_near = |[by_x, by_y]: [f64; 2]| {
-        (by_x - x).abs() <= SAME_PIXEL && (by_y - y).abs() <= SAME_PIXEL
-    };
+    let is_near =
+        |[by_x, by_y]: [f64; 2]| (by_x - x).abs() <= SAME_PIXEL && (by_y - y).abs() <= SAME_PIXEL;
     let is_moved = |(a, b): (&Item, &Item)| {
         a.is_faint == b.is_faint && is_near(by(a, b)) && is_only_moved(a, b)
     };
@@ -172,9 +171,8 @@ fn is_only_moved(a: &Item, b: &Item) -> bool {
         return true;
     }
     let (a, b) = (&a.shape.value, &b.shape.value);
-    let count = |one: &Object| {
-        one.properties().len() - !one.get(&key::TRANSFORM).is_undefined() as usize
-    };
+    let count =
+        |one: &Object| one.properties().len() - !one.get(&key::TRANSFORM).is_undefined() as usize;
     let is_there = |(key, own): &(Key, Value)| {
         let other = b.get(key);
         *key == key::TRANSFORM || own.is_shared_with(other) || own == other
@@ -413,7 +411,9 @@ impl Layers {
         }
         let before = self.shapes(Which::Under);
         let mut others = items.iter().filter(|item| !is_live(item));
-        let is_same = before.iter().all(|a| others.next().is_some_and(|b| a.is(b)));
+        let is_same = before
+            .iter()
+            .all(|a| others.next().is_some_and(|b| a.is(b)));
         if !is_same || others.next().is_some() {
             let others = items.iter().filter(|item| !is_live(item));
             self.update(steps, Which::Under, &others.cloned().collect::<Vec<_>>());
@@ -440,12 +440,18 @@ impl Layers {
             let way = way(self.shapes(Which::Under), moving, &self.at, &self.at);
             if let Way::Whole(..) = way {
                 steps.push(Step::Swap);
-                self.layers.swap(Which::Under as usize, Which::Moving as usize);
+                self.layers
+                    .swap(Which::Under as usize, Which::Moving as usize);
                 self.moving_at = self.at;
                 return true;
             }
         }
-        match way(self.shapes(Which::Moving), moving, &self.moving_at, &self.at) {
+        match way(
+            self.shapes(Which::Moving),
+            moving,
+            &self.moving_at,
+            &self.at,
+        ) {
             Way::Whole(..) => true,
             Way::Other => false,
             Way::OfOthers => {
@@ -483,14 +489,20 @@ impl Layers {
         self.moving_at = self.at;
         if x != 0.0 || y != 0.0 {
             steps.push(Step::Shift { which, x, y });
-            self.repaint(steps, which, beside(self.stays(x, y), self.width, self.height));
+            self.repaint(
+                steps,
+                which,
+                beside(self.stays(x, y), self.width, self.height),
+            );
         }
     }
 
     /// The shapes that were moved rest: their picture goes onto the one `Under`, whose shapes are to
     /// be `under`
     fn put_down(&mut self, steps: &mut Vec<Step>, under: &[Item]) {
-        let (below, moved) = [Which::Under, Which::Moving].map(|which| self.shapes(which)).into();
+        let (below, moved) = [Which::Under, Which::Moving]
+            .map(|which| self.shapes(which))
+            .into();
         if moved.is_empty() {
             return;
         }
@@ -503,7 +515,8 @@ impl Layers {
             self.move_picture(steps, now, x, y);
             if below_now.is_empty() {
                 steps.push(Step::Swap);
-                self.layers.swap(Which::Under as usize, Which::Moving as usize);
+                self.layers
+                    .swap(Which::Under as usize, Which::Moving as usize);
             } else {
                 steps.push(Step::Merge(Which::Moving));
                 self.layers[Which::Under as usize] = Some(under.to_vec());

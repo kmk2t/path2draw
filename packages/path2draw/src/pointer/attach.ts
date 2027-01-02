@@ -1086,8 +1086,8 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
   ];
 
   const shapeIds = (ids: readonly string[], onlySelectable = false): readonly string[] => {
-    const { byId } = currentShapes();
-    return ids.every((id) => byId.has(id)) ? ids : inModule.shapeIds(ids, onlySelectable);
+    const scene = settled();
+    return ids.every((id) => shapeWithId(id, scene)) ? ids : inModule.shapeIds(ids, onlySelectable);
   };
 
   const remove = (ids: readonly string[]): string[] => {
@@ -1117,9 +1117,9 @@ export function draw(canvas: HTMLCanvasElement, options: DrawOptions = {}): Draw
   const select = (ids: readonly string[]): boolean => {
     checkIds("drawing.select", ids);
     if (destroyed) return false;
-    const { byId } = currentShapes();
+    const scene = settled();
     const asked = new Set(shapeIds(ids, true));
-    setSelectedIds([...asked].filter((id) => byId.has(id)));
+    setSelectedIds([...asked].filter((id) => shapeWithId(id, scene)));
     schedule();
     notify();
     return selectedIds.length === asked.size;

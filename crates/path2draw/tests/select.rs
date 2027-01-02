@@ -120,7 +120,8 @@ fn a_press_selects_the_outermost_group_and_a_second_one_goes_into_it() {
         ("d", ""),
     ]);
     let press = |selected: &[&str], is_second| {
-        let Pressed { whole, further } = Pressed::new(&painter, &places(&painter, selected), 0, is_second);
+        let Pressed { whole, further } =
+            Pressed::new(&painter, &places(&painter, selected), 0, is_second);
         let names = |places: Option<Vec<usize>>| names(&painter, &places.unwrap_or_default());
         (names(whole), names(further))
     };

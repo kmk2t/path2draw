@@ -215,7 +215,10 @@ impl Store {
             let is_it = |shape: &&Arc<Shape>| {
                 Arc::ptr_eq(shape, &one.shape) || shape.id() == one.shape.id()
             };
-            if shape.filter(is_it).is_some_and(|shape| may_move(one, shape)) {
+            if shape
+                .filter(is_it)
+                .is_some_and(|shape| may_move(one, shape))
+            {
                 edit.place(one.number, one.matrix);
             }
         }

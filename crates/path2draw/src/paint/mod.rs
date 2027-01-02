@@ -111,7 +111,8 @@ impl Painter {
                 return patch.get(&key::OP).is("put");
             };
             patch.get(&key::OP).is("put")
-                || !self.frozen.names(shape) && (shape.is_touchable() || self.going_along.names(shape))
+                || !self.frozen.names(shape)
+                    && (shape.is_touchable() || self.going_along.names(shape))
         };
         let may_move = |moved: &Moved, shape: &Shape| {
             (moved.goes_along || shape.is_touchable()) && !self.frozen.names(shape)

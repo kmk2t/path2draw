@@ -166,6 +166,9 @@ export function createWasmStore(
 
   let scene: Scene | null = null;
   const known = new Map<number, Known>();
+  /** The shapes of the last scene, and the last one that came into it */
+  let before: Scene["shapes"] = {};
+  let lastBorn = 0;
 
   const readSheet = (): DrawingInModule["sheet"] => {
     wasm.sheet();
@@ -181,17 +184,29 @@ export function createWasmStore(
   const sync = (): Scene => {
     wasm.changes();
     const changes = module.answer();
-    for (let i = changes.count(); i > 0; i--) known.delete(changes.count());
+    const shapes = { ...before };
     for (let i = changes.count(); i > 0; i--) {
-      const shape = module.readShape(changes);
-      known.set(shape.number, shape);
+      const number = changes.count();
+      delete shapes[(known.get(number) as Known).shape.id];
+      known.delete(number);
     }
-    const shapes = [...known.values()].sort((a, b) => a.born - b.born);
-    return {
-      schema: 2,
-      ...sheet,
-      shapes: Object.fromEntries(shapes.map(({ shape }) => [shape.id, shape])),
-    };
+    // The shapes are in the order in which they came. One that comes back was there before others
+    let isInOrder = true;
+    for (let i = changes.count(); i > 0; i--) {
+      const made = module.readShape(changes);
+      const old = known.get(made.number);
+      known.set(made.number, made);
+      if (old && (old.born !== made.born || old.shape.id !== made.shape.id)) isInOrder = false;
+      if (!old && made.born < lastBorn) isInOrder = false;
+      lastBorn = Math.max(lastBorn, made.born);
+      shapes[made.shape.id] = made.shape;
+    }
+    before = isInOrder ? shapes : inOrder();
+    return { schema: 2, ...sheet, shapes: before };
+  };
+  const inOrder = (): Scene["shapes"] => {
+    const all = [...known.values()].sort((a, b) => a.born - b.born);
+    return Object.fromEntries(all.map(({ shape }) => [shape.id, shape]));
   };
   const emitIf = (isChanged: boolean): void => {
     if (!isChanged) return;
@@ -214,6 +229,8 @@ export function createWasmStore(
   module.onRestart = (rescued) => {
     const shapes = Object.fromEntries(rescued.map((shape) => [shape.id, shape]));
     known.clear();
+    before = {};
+    lastBorn = 0;
     scene = null;
     selectedNow = undefined;
     open(sceneAsData({ schema: 2, ...sheet, shapes }), false);

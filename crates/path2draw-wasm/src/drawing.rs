@@ -390,7 +390,9 @@ extern "C" fn since_kept() -> bool {
         let empty = Table::new(None, Value::Undefined);
         let kept = drawing.kept.as_deref().unwrap_or(&empty);
         let image = |shape: Option<&Arc<Shape>>| {
-            shape.map_or(Value::Undefined, |shape| shape.value.get(&key::IMAGE).clone())
+            shape.map_or(Value::Undefined, |shape| {
+                shape.value.get(&key::IMAGE).clone()
+            })
         };
         let (mut gone, mut is_image_changed) = (Vec::new(), false);
         shown.changes(kept, |_, old, new| {

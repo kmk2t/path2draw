@@ -1,9 +1,10 @@
 //! The shapes of a version from the lowest, which is drawn first, kept from one version to the next.
 
+use crate::scene::order::compare;
+use crate::scene::reach::Near;
 use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Object, Text, Value, key};
 use crate::sort::sort;
-use crate::scene::reach::Near;
 use alloc::borrow::Cow;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -165,6 +166,13 @@ impl Ordered {
 
     pub fn version(&self) -> Option<&Arc<Table>> {
         self.version.as_ref()
+    }
+
+    /// The lowest `z` above that of the shape
+    pub fn z_above(&self, shape: &Shape) -> Option<&[u8]> {
+        let is_not_above = |item: &Item| compare(item.shape.z(), shape.z()).is_le();
+        let at = self.items.partition_point(is_not_above);
+        Some(self.items.get(at)?.shape.z())
     }
 
     fn place(&self, shape: &Shape) -> Result<usize, usize> {
