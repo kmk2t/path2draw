@@ -15,6 +15,7 @@ mod drawing;
 mod once;
 mod paint;
 mod rescue;
+mod tools;
 
 use buffers::{with_answer, with_input};
 use path2draw::geometry::path;

@@ -156,18 +156,12 @@ impl Ordered {
     /// alone is selected, that one is there, and the other one is faint.
     pub fn seen(&self, selected: &[Text]) -> Vec<Item> {
         let mut seen = self.items.clone();
-        let is_selected = |at: usize| {
-            let id = self.items[at].shape.id();
-            selected.iter().any(|one| one.bytes() == id)
-        };
         let mut unseen = Vec::new();
-        for Morph { lower, upper } in &self.morphs {
-            let (one, two) = (is_selected(*lower), is_selected(*upper));
-            let other = if two && !one { *lower } else { *upper };
-            if one == two {
-                unseen.push(other);
-            } else {
+        for (other, is_faint) in self.other_forms(selected) {
+            if is_faint {
                 seen[other].is_faint = true;
+            } else {
+                unseen.push(other);
             }
         }
         let mut at = 0;
@@ -176,6 +170,27 @@ impl Ordered {
             !unseen.contains(&(at - 1))
         });
         seen
+    }
+
+    /// The items from the topmost that a press can meet: of a morph only the form that is to be seen
+    pub fn pressable(&self, selected: &[Text]) -> impl Iterator<Item = &Item> {
+        let others: Vec<(usize, bool)> = self.other_forms(selected).collect();
+        let all = self.items.iter().enumerate().rev();
+        all.filter(move |(at, _)| !others.iter().any(|(other, _)| other == at))
+            .map(|(_, item)| item)
+    }
+
+    /// Of each morph the form that is not the one to see, and whether it is there but faint
+    fn other_forms(&self, selected: &[Text]) -> impl Iterator<Item = (usize, bool)> {
+        let is_selected = |at: usize| {
+            let id = self.items[at].shape.id();
+            selected.iter().any(|one| one.bytes() == id)
+        };
+        self.morphs.iter().map(move |Morph { lower, upper }| {
+            let (one, two) = (is_selected(*lower), is_selected(*upper));
+            let other = if two && !one { *lower } else { *upper };
+            (other, one != two)
+        })
     }
 }
 

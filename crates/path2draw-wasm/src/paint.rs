@@ -6,12 +6,6 @@ use crate::drawing::{Drawing, Sent, with_drawing};
 use alloc::vec::Vec;
 use path2draw::paint::layers::{Frame, Pixels, Placement, Step};
 use path2draw::paint::order::Item;
-use path2draw::scene::value::Text;
-
-fn texts(input: &mut Reader) -> Vec<Text> {
-    let count = input.count();
-    (0..count).map(|_| input.text()).collect()
-}
 
 /// A tool is pressed, or it is let go
 #[unsafe(no_mangle)]
@@ -30,7 +24,7 @@ extern "C" fn press(is_pressed: bool) {
 extern "C" fn set_draft(bytes: usize) {
     let (draft, going_along) = with_input(bytes, |input| {
         let mut input = Reader(input);
-        (input.values(), texts(&mut input))
+        (input.values(), input.texts())
     });
     with_drawing(|drawing| drawing.painter.set_draft(draft, going_along));
 }
@@ -38,7 +32,7 @@ extern "C" fn set_draft(bytes: usize) {
 /// The input is the ids
 #[unsafe(no_mangle)]
 extern "C" fn freeze(bytes: usize) {
-    let ids = with_input(bytes, |input| texts(&mut Reader(input)));
+    let ids = with_input(bytes, |input| Reader(input).texts());
     with_drawing(|drawing| drawing.painter.freeze(ids));
 }
 
@@ -67,7 +61,7 @@ extern "C" fn draw(bytes: usize) -> u32 {
             view: [number(), number(), number(), number()],
             is_sharp: number() != 0.0,
         };
-        (frame, texts(&mut input))
+        (frame, input.texts())
     });
     with_drawing(|drawing| {
         let Drawing {

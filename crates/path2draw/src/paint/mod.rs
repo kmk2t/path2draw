@@ -9,6 +9,7 @@ use crate::scene::history::{Shown, Store};
 use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Object, Text, Value, key};
 use crate::sort::sort;
+use crate::tools::hit::hits;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use layers::{Frame, Layers, Step};
@@ -84,6 +85,27 @@ impl Painter {
         let shown = store.with_draft(&mut self.draft, may_change);
         self.shown = Some([shown.clone(), store.now().clone()]);
         shown
+    }
+
+    /// The number of the topmost shape that is hit, of those that a press may change
+    pub fn pick(
+        &mut self,
+        store: &Store,
+        selected: &[Text],
+        at: [f64; 2],
+        tolerance: f64,
+    ) -> Option<u32> {
+        self.ordered.show(store.now());
+        let is_hit = |Item { shape, reach, .. }: &&Item| {
+            !reach.is_hidden
+                && shape.value.get(&key::LOCKED).is_undefined()
+                && !self.frozen.has(shape.id())
+                && reach
+                    .path
+                    .is_some_and(|path| hits(&shape.value, &path, at, tolerance))
+        };
+        let item = self.ordered.pressable(selected).find(is_hit)?;
+        Some(item.number)
     }
 
     /// Adds to `steps` what to do to show the drawing. Whether it is shown scaled, and so not sharp:

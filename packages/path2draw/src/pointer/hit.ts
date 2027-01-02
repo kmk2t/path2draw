@@ -7,6 +7,8 @@ import { pathBox } from "../core/path-box.ts";
 import { type ResolvedStyle, resolveStyle } from "../core/style.ts";
 import type { Matrix, Scene, Shape } from "../core/types.ts";
 
+export type HitSurface = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
 export interface HitTesterOptions {
   /** Storage for each shape's Path2D. If omitted, one is created internally (passing the same one as `drawScene` lets it be reused) */
   cache?: { get(shape: Shape): Path2D | undefined; set(shape: Shape, path: Path2D): unknown };
@@ -15,6 +17,9 @@ export interface HitTesterOptions {
   /** The shape as the canvas shows it now, when that is not as the scene has it: it is moving */
   seen?: (shape: Shape) => Shape | undefined;
 }
+
+/** Whether a point hits the fill or the line of a shape that is near it */
+export type OutlineTest = (shape: Shape, x: number, y: number, tolerance: number) => boolean;
 
 export interface HitTester {
   /** Whether (x, y) (logical coordinates) hits the shape. `tolerance` is the width added to each side of the shape's appearance (the distance on one side) */
@@ -139,9 +144,10 @@ function prepare(shape: Shape): Prepared {
 /**
  * Hit-tests with the standard `isPointInPath` / `isPointInStroke`.
  * Pass a ctx separate from the one used for the screen (it calls `save` / `restore` each time, so the state is unchanged).
+ * Or pass a function that tells it without a canvas.
  */
 export function createHitTester(
-  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  ctx: HitSurface | OutlineTest,
   options: HitTesterOptions = {},
 ): HitTester {
   const { cache, touchable: picks = touchable, seen = (shape) => shape } = options;
@@ -203,6 +209,7 @@ export function createHitTester(
     const { fill, stroke } = p;
     if (!fill && !stroke) return false;
     if (!mayHit(p, x, y, tolerance)) return false;
+    if (typeof ctx === "function") return ctx(shape, x, y, tolerance);
     const path = pathOf(shape);
     const reach = tolerance / p.drawingUnitsPerShapeUnit;
     ctx.save();

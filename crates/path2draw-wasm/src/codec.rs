@@ -82,6 +82,11 @@ impl<'a> Reader<'a> {
         let count = self.count();
         (0..count).map(|_| self.value()).collect()
     }
+
+    pub fn texts(&mut self) -> Vec<Text> {
+        let count = self.count();
+        (0..count).map(|_| self.text()).collect()
+    }
 }
 
 /// Where the bytes go
