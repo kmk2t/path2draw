@@ -36,6 +36,7 @@ it("makes four headings that move from the words and the drawing, and the HTML f
   words.dispatchEvent(new Event("input"));
   expect(svg("narrow-dark")).toContain(">Q &amp; &lt;A&gt;</tspan>");
   expect($("#code").textContent).toContain('alt="Q &#38; &#60;A&#62;"');
+  expect($("#code").textContent).toContain('<h2 id="q--a">');
 
   await drag(canvas, [
     [100, 100],

@@ -32,7 +32,7 @@ import { mountDrawingApp } from "path2draw/ui";
 mountDrawingApp(document.querySelector("#app")!, { storageKey: "my-drawing" });
 ```
 
-<h2><picture>
+<h2 id="examples"><picture>
   <source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="https://github.com/kmk2t/path2draw/raw/main/media/heading-narrow-dark.svg">
   <source media="(max-width: 767px)" srcset="https://github.com/kmk2t/path2draw/raw/main/media/heading-narrow-light.svg">
   <source media="(prefers-color-scheme: dark)" srcset="https://github.com/kmk2t/path2draw/raw/main/media/heading-wide-dark.svg">

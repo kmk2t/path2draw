@@ -18,7 +18,7 @@ const line = {
 } as const;
 const drawing = draw($<HTMLCanvasElement>("#board"), {
   width: 800,
-  height: 400,
+  height: 480,
   background: "#ffffff",
   tool: penTool(line),
 });
@@ -44,8 +44,15 @@ drawing.update([
 const nameOf = (size: string, theme: string) => `heading-${size}-${theme}.svg`;
 const escaped = (text: string) => text.replace(/[&<>"]/g, (letter) => `&#${letter.charCodeAt(0)};`);
 
+/** The one GitHub gives a heading in words: links to it need it */
+const idOf = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N} _-]/gu, "")
+    .replaceAll(" ", "-");
+
 /** What to paste into the README, with the four files in the folder `media` */
-const markup = (text: string) => `<h2><picture>
+const markup = (text: string) => `<h2 id="${idOf(text)}"><picture>
   <source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="media/${nameOf("narrow", "dark")}">
   <source media="(max-width: 767px)" srcset="media/${nameOf("narrow", "light")}">
   <source media="(prefers-color-scheme: dark)" srcset="media/${nameOf("wide", "dark")}">
