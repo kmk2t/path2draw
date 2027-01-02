@@ -90,12 +90,17 @@ impl Eraser {
             for i in 1..=steps as u32 {
                 let t = |from: f64, to: f64| from + (to - from) * i as f64 / steps;
                 let on = point(t(from.x, to.x), t(from.y, to.y));
+                let spot = [on.x, on.y];
+                // A fast move has many points, of which most are far from the shape
+                if seeing.is_none() && item.near.is_far(spot, spot, self.radius) {
+                    continue;
+                }
                 let target = match at {
                     Some(_) if is_whole => break,
                     Some(at) => &mut self.targets[at],
                     None => {
                         let ends = if is_whole { Ends::OfStyle } else { Ends::Round };
-                        if !hits(seen, ends, [on.x, on.y], self.radius) {
+                        if !hits(seen, ends, spot, self.radius) {
                             continue;
                         }
                         let left = if is_whole {
