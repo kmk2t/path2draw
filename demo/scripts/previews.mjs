@@ -166,6 +166,15 @@ export const PREVIEWS = {
       await page.locator('#app details[data-section="motion"] select').selectOption("scale");
     },
   },
+  "readme-heading": {
+    viewport: { width: 672, height: 900 },
+    style:
+      "main > :not(#board, .views), figcaption, figure[id^=narrow] { display: none; } #board { margin: 0 auto 16px; }",
+    frame: "main",
+    async prepare(page) {
+      await wait(page, 6300);
+    },
+  },
   "app-inspector": {
     ...APP,
     async prepare(page) {

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>A heading for your README that moves · path2draw examples</title>
+    <meta
+      name="description"
+      content="Draw a picture, and get a heading for a README on GitHub in which a pen draws it and it drives away."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23fff'/%3E%3Cpath d='M5 17c3-9 5-9 7-3s4 6 7-3' fill='none' stroke='%231c7ed6' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../page.css" />
+    <style>
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .controls input {
+        min-height: 44px;
+        padding: 0 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+        color: var(--text);
+        font: inherit;
+        font-size: 1rem;
+      }
+      #board {
+        display: block;
+        width: 100%;
+        max-width: 480px;
+        aspect-ratio: 2 / 1;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px var(--line);
+        background: #fff;
+      }
+      h2 {
+        margin: 24px 0 8px;
+        font-size: 1.1rem;
+      }
+      .views {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+      }
+      figure {
+        margin: 0;
+        max-width: 100%;
+      }
+      .paper {
+        padding: 12px 16px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #fff;
+      }
+      .dark .paper {
+        background: #0d1117;
+      }
+      .paper img {
+        display: block;
+        max-width: 100%;
+      }
+      figcaption {
+        color: var(--muted);
+      }
+      .save {
+        display: inline-block;
+        padding: 10px;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        margin: 0 0 8px;
+        padding: 12px;
+        border-radius: 10px;
+        background: var(--code);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="back" href="../">← Examples</a>
+        <h1>A heading for your README that moves</h1>
+        <p class="lead">
+          It looks like any heading on GitHub. After 3 seconds, a pen draws your picture behind the words, and the
+          picture drives away. Scripts do not run in a README, but an SVG in an image moves there.
+        </p>
+        <p class="meta">
+          <code>path2draw</code>
+          <code>path2draw/animate</code>
+          <a href="https://github.com/kmk2t/path2draw/tree/main/demo/examples/readme-heading">Source</a>
+        </p>
+      </header>
+      <main>
+        <div class="controls">
+          <label for="words">Heading</label>
+          <input id="words" value="Examples" maxlength="20" autocomplete="off" />
+          <button type="button" class="button" id="undo">Undo</button>
+          <button type="button" class="button" id="clear">Clear</button>
+        </div>
+        <canvas id="board"></canvas>
+        <p>Draw on the picture, or clear it and draw your own.</p>
+        <h2>The four images</h2>
+        <div class="views">
+          <figure id="wide-light" class="light">
+            <div class="paper"><img alt="" /></div>
+            <figcaption>Computer, light <a class="save" href="#wide-light">Save</a></figcaption>
+          </figure>
+          <figure id="wide-dark" class="dark">
+            <div class="paper"><img alt="" /></div>
+            <figcaption>Computer, dark <a class="save" href="#wide-dark">Save</a></figcaption>
+          </figure>
+          <figure id="narrow-light" class="light">
+            <div class="paper"><img alt="" /></div>
+            <figcaption>Phone, light <a class="save" href="#narrow-light">Save</a></figcaption>
+          </figure>
+          <figure id="narrow-dark" class="dark">
+            <div class="paper"><img alt="" /></div>
+            <figcaption>Phone, dark <a class="save" href="#narrow-dark">Save</a></figcaption>
+          </figure>
+        </div>
+        <p>They start again after each ride, and stand still if the device asks for less motion.</p>
+        <h2>For the README</h2>
+        <p>Save the four images in the folder <code>media</code> of your repository, and paste this:</p>
+        <pre><code id="code"></code></pre>
+        <button type="button" class="button primary" id="copy">Copy</button>
+        <span id="status" role="status"></span>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
