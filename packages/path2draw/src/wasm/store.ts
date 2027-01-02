@@ -136,10 +136,44 @@ export interface WasmStore {
   readonly inModule: DrawingInModule;
 }
 
+/** What `plainCopy` gives of anything but plain data */
+const NOT_PLAIN = Symbol();
+/** As deep as no drawing is */
+const DEEPEST_COPIED = 16;
+
+/** A copy of what JSON can hold, which shares the texts. Much quicker than a clone by the browser */
+function plainCopy(value: unknown, depth = 0): unknown {
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return value;
+  }
+  if (value === null) return value;
+  if (typeof value !== "object" || depth === DEEPEST_COPIED) return NOT_PLAIN;
+  const proto = Object.getPrototypeOf(value);
+  if (Array.isArray(value)) {
+    if (proto !== Array.prototype) return NOT_PLAIN;
+    const list: unknown[] = [];
+    for (let i = 0; i < value.length; i++) {
+      const copy = plainCopy(value[i], depth + 1);
+      if (copy === NOT_PLAIN) return NOT_PLAIN;
+      list.push(copy);
+    }
+    return list;
+  }
+  if (proto !== Object.prototype && proto !== null) return NOT_PLAIN;
+  const object: Record<string, unknown> = {};
+  for (const name of Object.keys(value)) {
+    const copy = plainCopy((value as Record<string, unknown>)[name], depth + 1);
+    if (copy === NOT_PLAIN || name === "__proto__") return NOT_PLAIN;
+    object[name] = copy;
+  }
+  return object;
+}
+
 /** A function makes the whole of it no data, and an instance of a class becomes a plain object */
 function cloned(data: unknown): unknown {
   try {
-    return structuredClone(data);
+    const copy = plainCopy(data);
+    return copy === NOT_PLAIN ? structuredClone(data) : copy;
   } catch {
     return undefined;
   }

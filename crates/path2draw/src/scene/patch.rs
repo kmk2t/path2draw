@@ -16,6 +16,13 @@ pub struct Names {
 }
 
 impl Names {
+    pub fn new(ids: Ids) -> Self {
+        Names {
+            ids,
+            ..Names::default()
+        }
+    }
+
     pub fn shape(&mut self, value: Object, before: Option<&Shape>) -> Arc<Shape> {
         let reach = Reach::of(&value, before);
         let born = before.map(|before| before.born);

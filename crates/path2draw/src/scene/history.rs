@@ -3,6 +3,7 @@
 
 use super::SCHEMA;
 use super::check::{Issue, check_patch, check_scene};
+use super::ids::Ids;
 use super::patch::{Edit, Names};
 use super::table::{Shape, Table, Written};
 use super::update::Update;
@@ -138,17 +139,18 @@ impl Store {
         let scene = data.object().unwrap_or(&empty);
         let [width, height] = [key::WIDTH, key::HEIGHT].map(|side| scene.get(&side).number());
         let size = width.zip(height).map(|(width, height)| [width, height]);
-        let mut names = Names::default();
-        let mut table = Table::new(size, scene.get(&key::BACKGROUND).clone());
         let shapes = scene.get(&key::SHAPES).object().unwrap_or(&empty);
-        for (_, shape) in shapes.properties() {
-            let shape = shape.object().and_then(|shape| {
-                let number = names.ids.find_or_add(shape.get(&key::ID).text()?);
-                Some((number, names.shape(read(shape.clone()), None)))
-            });
-            if let Some((number, shape)) = shape {
-                table.set(number, Some(shape));
-            }
+        let shapes = shapes.properties().iter();
+        let shapes = shapes.filter_map(|(_, shape)| {
+            let shape = shape.object()?;
+            Some((shape.get(&key::ID).text()?.clone(), shape))
+        });
+        let (ids, shapes): (Vec<_>, Vec<_>) = shapes.unzip();
+        let mut names = Names::new(Ids::of(ids));
+        let mut table = Table::new(size, scene.get(&key::BACKGROUND).clone());
+        for (number, shape) in shapes.into_iter().enumerate() {
+            let shape = names.shape(read(shape.clone()), None);
+            table.set(number as u32, Some(shape));
         }
         Store {
             names,

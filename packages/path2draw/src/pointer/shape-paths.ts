@@ -8,34 +8,29 @@ function sameGeometry(a: Shape, b: Shape): boolean {
 
 export class ShapePaths {
   readonly #byId = new Map<ShapeId, { shape: Shape; path: Path2D }>();
-  readonly #idMadeFor = new WeakMap<Path2D, ShapeId>();
-  readonly #pathAfterPrune = new WeakMap<Shape, Path2D>();
+  /** Of shapes that are gone or have another form now, for when an undo brings them back */
+  readonly #before = new WeakMap<Shape, Path2D>();
 
   get(shape: Shape): Path2D {
     const entry = this.#byId.get(shape.id);
     if (entry && sameGeometry(entry.shape, shape)) {
-      if (entry.shape !== shape) {
-        entry.shape = shape;
-        this.#pathAfterPrune.set(shape, entry.path);
-      }
+      entry.shape = shape;
       return entry.path;
     }
-    const path = this.#pathAfterPrune.get(shape) ?? shapePath(shape);
+    if (entry) this.#before.set(entry.shape, entry.path);
+    const path = this.#before.get(shape) ?? shapePath(shape);
     this.#byId.set(shape.id, { shape, path });
-    this.#idMadeFor.set(path, shape.id);
-    this.#pathAfterPrune.set(shape, path);
     return path;
   }
 
   set(): void {}
 
-  shapeOf(path: Path2D, shapes: Readonly<Record<ShapeId, Shape>>): Shape | undefined {
-    const id = this.#idMadeFor.get(path);
-    const shape = id !== undefined && Object.hasOwn(shapes, id) ? shapes[id] : undefined;
-    return shape && this.get(shape) === path ? shape : undefined;
-  }
-
   drop(ids: readonly ShapeId[]): void {
-    for (const id of ids) this.#byId.delete(id);
+    for (const id of ids) {
+      const entry = this.#byId.get(id);
+      if (!entry) continue;
+      this.#before.set(entry.shape, entry.path);
+      this.#byId.delete(id);
+    }
   }
 }

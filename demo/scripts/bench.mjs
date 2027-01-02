@@ -73,7 +73,7 @@ async function inPage({ count, isOwn }) {
     const id = `shape-${((i * 7919) % 1e9).toString(36)}-${i}`;
     shapes[id] = { type: "path", id, z: `a${String(i).padStart(6, "0")}V`, d, style };
   }
-  const data = { schema: 2, width: WIDTH, height: HEIGHT, shapes };
+  const data = JSON.parse(JSON.stringify({ schema: 2, width: WIDTH, height: HEIGHT, shapes }));
   const start = (tool, given = data) => {
     document.body.replaceChildren();
     const canvas = document.createElement("canvas");

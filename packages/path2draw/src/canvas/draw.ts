@@ -2,7 +2,7 @@ import type { Bounds } from "../core/bounds.ts";
 import { sortedShapes } from "../core/data.ts";
 import { imageOf } from "../core/image.ts";
 import { IDENTITY } from "../core/matrix.ts";
-import { resolveStyle } from "../core/style.ts";
+import { type ResolvedStyle, resolveStyle } from "../core/style.ts";
 import { baselineOf, textLines } from "../core/text.ts";
 import type { Scene, Shape, ShapeText } from "../core/types.ts";
 import { boxWithEffects, penLinePath } from "../wasm/shapes.ts";
@@ -123,6 +123,34 @@ export function drawShapes(
   drawOrdered(ctx, sortedShapes(scene), options);
 }
 
+function setLine(ctx: Context, stroke: NonNullable<ResolvedStyle["stroke"]>): void {
+  ctx.strokeStyle = stroke.color;
+  ctx.lineWidth = stroke.width;
+  ctx.lineCap = stroke.cap;
+  ctx.lineJoin = stroke.join;
+  ctx.miterLimit = stroke.miterLimit;
+  ctx.setLineDash([...stroke.dash]);
+  ctx.lineDashOffset = stroke.dashOffset;
+}
+
+/** Whether a fill and a line of the two are painted alike. Neither has effects */
+function isSameLook(a: ResolvedStyle, b: ResolvedStyle): boolean {
+  const [one, two] = [a.stroke, b.stroke];
+  const isSameLine =
+    one === two ||
+    (!!one &&
+      !!two &&
+      one.color === two.color &&
+      one.width === two.width &&
+      one.cap === two.cap &&
+      one.join === two.join &&
+      one.miterLimit === two.miterLimit &&
+      one.dashOffset === two.dashOffset &&
+      one.dash.length === two.dash.length &&
+      one.dash.every((n, i) => n === two.dash[i]));
+  return isSameLine && a.alpha === b.alpha && a.fill?.color === b.fill?.color;
+}
+
 /** As `drawShapes`, for shapes ordered from bottom to top. */
 export function drawOrdered(
   ctx: Context,
@@ -130,8 +158,15 @@ export function drawOrdered(
   options: DrawShapesOptions = {},
 ): void {
   const { cache, view, images, partOf } = options;
+  /** What the context is set to, for as long as shapes of one look follow each other */
+  let look: ResolvedStyle | undefined;
+  const leaveLook = (): void => {
+    if (look) ctx.restore();
+    look = undefined;
+  };
   for (const shape of shapes) {
-    const { fill, stroke, alpha, shadow, blur } = resolveStyle(shape.style);
+    const style = resolveStyle(shape.style);
+    const { fill, stroke, alpha, shadow, blur } = style;
     const text = shape.type === "path" && shape.text;
     const image = imageOf(shape);
     if (shape.hidden || (!image && !fill && (text || !stroke))) continue;
@@ -148,6 +183,25 @@ export function drawOrdered(
       }
     }
     const part = shape.type === "path" ? partOf?.(shape) : undefined;
+    if (path && !part && !shadow && !blur) {
+      if (!look || !isSameLook(look, style)) {
+        leaveLook();
+        look = style;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        if (fill) ctx.fillStyle = fill.color;
+        if (stroke) setLine(ctx, stroke);
+      }
+      if (shape.transform) {
+        ctx.save();
+        ctx.transform(...shape.transform);
+      }
+      if (fill) ctx.fill(path, fill.rule);
+      if (stroke) ctx.stroke(path);
+      if (shape.transform) ctx.restore();
+      continue;
+    }
+    leaveLook();
     const paint = (to: Context): void => {
       to.transform(...(shape.transform ?? IDENTITY));
       to.globalAlpha = alpha;
@@ -172,13 +226,7 @@ export function drawOrdered(
     };
     const paintLine = (to: Context): void => {
       if (!stroke) return;
-      to.strokeStyle = stroke.color;
-      to.lineWidth = stroke.width;
-      to.lineCap = stroke.cap;
-      to.lineJoin = stroke.join;
-      to.miterLimit = stroke.miterLimit;
-      to.setLineDash([...stroke.dash]);
-      to.lineDashOffset = stroke.dashOffset;
+      setLine(to, stroke);
       if (part) to.stroke(new Path2D(part.d));
       else if (path) to.stroke(path);
     };
@@ -196,4 +244,5 @@ export function drawOrdered(
     else paint(ctx);
     ctx.restore();
   }
+  leaveLook();
 }

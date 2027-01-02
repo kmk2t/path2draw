@@ -4,10 +4,12 @@
 use path2draw::geometry::fit::{Point, point};
 use path2draw::paint::Painter;
 use path2draw::scene::history::Store;
+use path2draw::scene::table::Shape;
 use path2draw::scene::value::{Key, Object, Text, Value};
 use path2draw::tools::drag::Drag;
 use path2draw::tools::frame::{Frame, Frames, Handles, ROTATE};
 use path2draw::tools::select::{Pressed, Selected, touched};
+use std::sync::Arc;
 
 fn object<const N: usize>(properties: [(&str, Value); N]) -> Value {
     let properties = properties.map(|(name, value)| (Key::new(name.as_bytes()), value));
@@ -68,21 +70,17 @@ fn names(painter: &Painter, places: &[usize]) -> String {
     places.iter().map(name).collect::<Vec<_>>().join(" ")
 }
 
-/// What is written for each shape: its id, and how far it moved
-fn moves(patches: &[Value]) -> Vec<(String, f64)> {
-    let get = |value: &Value, name: &str| {
-        value
-            .object()
-            .unwrap()
-            .get(&Key::new(name.as_bytes()))
-            .clone()
+/// What a drag by 5 writes, and then takes back: the ids, and how far each shape moved
+fn moves(drag: &Drag, store: &mut Store, painter: &Painter) -> Vec<(String, f64)> {
+    drag.end(store, painter, point(5.0, 0.0), false).unwrap();
+    let of = |shape: &Arc<Shape>| {
+        let id = String::from_utf8(shape.id().to_vec()).unwrap();
+        (id, shape.reach.matrix[4])
     };
-    let of = |patch: &Value| {
-        let id = get(patch, "id").text().unwrap().bytes().to_vec();
-        let matrix = get(&get(patch, "props"), "transform");
-        (String::from_utf8(id).unwrap(), matrix.numbers().unwrap()[4])
-    };
-    patches.iter().map(of).collect()
+    let all = store.now().shapes().map(of);
+    let moved = all.filter(|(_, by)| *by != 0.0).collect();
+    store.undo();
+    moved
 }
 
 const FIRST: Point = Point { x: 0.0, y: 0.0 };
@@ -146,9 +144,9 @@ fn a_box_selects_what_it_touches_with_its_group_unless_someone_holds_a_part_of_i
 fn hidden_shapes_go_along_with_a_whole_group_only() {
     let (mut store, mut painter) = drawing(&[("a", "g"), ("b", "g"), ("c", "g")]);
     change(&mut store, &mut painter, "c", "hidden", Value::Bool(true));
-    let moved = |selected: &[&str]| {
+    let mut moved = |selected: &[&str]| {
         let drag = Drag::moving(&painter, places(&painter, selected), FIRST);
-        moves(&drag.end(&store, &painter, point(5.0, 0.0), false))
+        moves(&drag, &mut store, &painter)
     };
     let by_5 = |id: &str| (id.to_string(), 5.0);
     assert_eq!(moved(&["a", "b"]), [by_5("a"), by_5("b"), by_5("c")]);
@@ -161,8 +159,8 @@ fn a_group_does_not_come_apart_when_someone_changes_a_shape_of_it_during_a_drag(
     let drag = Drag::moving(&painter, places(&painter, &["a", "b", "c"]), FIRST);
     let blue = object([("fillStyle", text("blue"))]);
     change(&mut store, &mut painter, "a", "style", blue);
-    let patches = drag.end(&store, &painter, point(5.0, 0.0), false);
-    assert_eq!(moves(&patches), [("c".to_string(), 5.0)]);
+    let moved = moves(&drag, &mut store, &painter);
+    assert_eq!(moved, [("c".to_string(), 5.0)]);
 }
 
 #[test]

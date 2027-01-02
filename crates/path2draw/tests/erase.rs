@@ -90,8 +90,7 @@ fn only_what_the_eraser_touches_now_is_painted_again() {
         // painted each time
         assert!(i < 10 || painted < 8, "{painted} shapes at the line {i}");
     }
-    let patches = eraser.end(&store, &painter);
-    store.apply(&patches).unwrap();
+    eraser.end(&mut store, &painter).unwrap();
     painter.set_draft(Vec::new(), Vec::new());
     store.release();
     // It is shown already

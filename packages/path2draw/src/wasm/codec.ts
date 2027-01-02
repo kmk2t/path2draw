@@ -16,7 +16,9 @@ const SAME = 10;
 /** In place of the number of a name, before a text */
 const OTHER_NAME = 255;
 
-const LONGEST_COPIED_BY_HAND = 24;
+/** Up to these lengths a loop is quicker than a call of the browser, which a browser takes long to begin */
+const LONGEST_READ_BY_HAND = 24;
+const LONGEST_WRITTEN_BY_HAND = 512;
 /** No value of a drawing has as many lists and objects in each other. The module reads them with its own stack, which is small */
 const DEEPEST = 16;
 const encoder = new TextEncoder();
@@ -81,11 +83,12 @@ export class Writer {
     const most = 3 * text.length;
     const start = this.#room(4 + most) + 4;
     let written = 0;
-    if (text.length <= LONGEST_COPIED_BY_HAND) {
+    if (text.length <= LONGEST_WRITTEN_BY_HAND) {
+      const bytes = this.#bytes;
       for (; written < text.length; written++) {
         const code = text.charCodeAt(written);
         if (code > 0x7f) break;
-        this.#bytes[start + written] = code;
+        bytes[start + written] = code;
       }
     }
     if (written < text.length) {
@@ -228,7 +231,7 @@ export class Reader {
     const length = this.count();
     const start = this.#at;
     this.#at += length;
-    if (length <= LONGEST_COPIED_BY_HAND) {
+    if (length <= LONGEST_READ_BY_HAND) {
       let text = "";
       for (let i = start; i < this.#at; i++) {
         const code = this.#bytes[i] as number;
