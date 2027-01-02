@@ -64,8 +64,8 @@ Constants: [`drawingSchema`](path2draw-schema-drawing-v2.md#drawingschema)
 | ----------------------------------------------------------- | -------- | ------ |
 | `draw`, `penTool`, `eraserTool`                             | 295 kB   | 128 kB |
 | All seven tools                                             | 350 kB   | 154 kB |
-| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 581 kB   | 227 kB |
-| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 589 kB   | 230 kB |
+| `mountDrawingApp` of `path2draw/ui`, with its CSS           | 582 kB   | 227 kB |
+| `openDrawingAppDialog` of `path2draw/ui`, with its CSS      | 590 kB   | 230 kB |
 | **Convert to shapes** of the app, loaded when it is pressed | 193 kB   | +86 kB |
 
 <!-- /generated:size-pages -->
@@ -85,7 +85,7 @@ Each tool is a function of its own, so a page carries only the tools it imports.
 | `registerDrawingTools` of `path2draw/agent`          | the pen and the eraser                          | +8.2 kB |
 | `traceImage` of `path2draw/trace`                    | the pen and the eraser                          | +83 kB  |
 | `animate` and `toAnimatedSVG` of `path2draw/animate` | the pen and the eraser                          | +46 kB  |
-| `editTool`                                           | the pen, the eraser, `moveTool` and `shapeTool` | +3.2 kB |
+| `editTool`                                           | the pen, the eraser, `moveTool` and `shapeTool` | +3.3 kB |
 
 <!-- /generated:size-tools -->
 

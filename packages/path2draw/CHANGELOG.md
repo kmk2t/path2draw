@@ -8,7 +8,7 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 ### Changed: large drawings are faster
 
-- All shapes at once: with 10,000 lines selected, a move takes about 15 ms in place of 400 ms, and letting them go 12 ms in place of 440 ms. While a page listens to `onChange`, which gets every shape on each move, a move takes about 45 ms in place of 430 ms.
+- All shapes at once: with 10,000 lines selected, a move takes about 17 ms in place of 350 to 400 ms, and letting them go 15 ms in place of 380 ms. While a page listens to `onChange`, which gets every shape on each move, a move takes about 35 ms in place of 415 ms.
 - One shape: the first move of a drag takes about 2 ms in place of 300 ms.
 - The eraser: with 10,000 lines, a move takes about 1 ms in place of 3 to 5 ms, and letting go after a long fast stroke 2 to 4 ms in place of 25 to 55 ms.
 - `draw` with 10,000 lines spends about a third less time before the browser paints, and a tap on nothing no longer takes longer with more shapes.
