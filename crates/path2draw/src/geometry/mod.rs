@@ -5,3 +5,6 @@ pub mod fit;
 pub mod num;
 pub mod path;
 pub mod pen;
+
+/// x, y, width and height
+pub type Box4 = [f64; 4];

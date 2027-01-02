@@ -3,20 +3,16 @@
 
 pub mod layers;
 pub mod order;
-pub mod reach;
 
 use crate::scene::history::{Shown, Store};
 use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Object, Text, Value, key};
 use crate::sort::sort;
-use crate::tools::hit::hits;
+use crate::tools::hit::{Ends, hits};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use layers::{Frame, Layers, Step};
 use order::{Item, Ordered};
-
-/// x, y, width and height
-pub type Box4 = [f64; 4];
 
 /// A list of ids that is asked often
 #[derive(Default)]
@@ -87,6 +83,12 @@ impl Painter {
         shown
     }
 
+    /// Whether a tool may change the shape: it is not hidden, locked or frozen
+    pub fn is_free(&self, shape: &Shape) -> bool {
+        let is_locked = !shape.value.get(&key::LOCKED).is_undefined();
+        !(shape.reach.is_hidden || is_locked || self.frozen.has(shape.id()))
+    }
+
     /// The number of the topmost shape that is hit, of those that a press may change
     pub fn pick(
         &mut self,
@@ -96,13 +98,8 @@ impl Painter {
         tolerance: f64,
     ) -> Option<u32> {
         self.ordered.show(store.now());
-        let is_hit = |Item { shape, reach, .. }: &&Item| {
-            !reach.is_hidden
-                && shape.value.get(&key::LOCKED).is_undefined()
-                && !self.frozen.has(shape.id())
-                && reach
-                    .path
-                    .is_some_and(|path| hits(&shape.value, &path, at, tolerance))
+        let is_hit = |Item { shape, .. }: &&Item| {
+            self.is_free(shape) && hits(shape, Ends::OfStyle, at, tolerance)
         };
         let item = self.ordered.pressable(selected).find(is_hit)?;
         Some(item.number)

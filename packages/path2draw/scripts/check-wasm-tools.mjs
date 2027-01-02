@@ -1,0 +1,217 @@
+// Compares the tools of the module with those of JavaScript, which ask the canvas of Chromium: where a
+// shape is hit, at random points of random shapes, and what an eraser leaves of random drawings. Run
+// it by hand after a change of `crates/path2draw/src/tools`:
+// node scripts/build-wasm.mjs && node scripts/check-wasm-tools.mjs [shapes] [seed]
+// A difference within half a unit of an edge does not count. About 1 in 30,000 of the others is
+// one too: where a wide line turns sharply, the canvas is not exact.
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import { build } from "vite";
+import { wasmFile } from "./build-wasm.mjs";
+
+const [shapes = 3000, seed = 1] = process.argv.slice(2).map(Number);
+const MOST_DIFFERENT = 1 / 10_000;
+const MOST_ERASED_DIFFERENT = 1 / 200;
+
+const src = resolve(import.meta.dirname, "../src");
+// There is no such file
+const entry = resolve(src, "check-wasm-tools.ts");
+const [{ output }] = await build({
+  configFile: false,
+  logLevel: "error",
+  plugins: [
+    {
+      name: "check-hit",
+      resolveId: (id) => (id === entry ? id : null),
+      load: (id) =>
+        id === entry
+          ? `export { createHitTester } from "${src}/pointer/hit.ts";
+             export { eraserTool } from "${src}/pointer/eraser.ts";
+             export { toolFunction } from "${src}/pointer/tool.ts";
+             export { createSceneStore } from "${src}/core/memory-store.ts";
+             export { unseenIds } from "${src}/core/morph-pairs.ts";
+             export { createWasmStore } from "${src}/wasm/store.ts";
+             export { DrawingModule } from "${src}/wasm/module.ts";`
+          : null,
+    },
+  ],
+  build: { write: false, minify: false, lib: { entry, formats: ["es"] } },
+});
+
+/** In the page */
+async function compare({ code, wasm, shapes, seed }) {
+  const blob = new Blob([code], { type: "text/javascript" });
+  const path2draw = await import(URL.createObjectURL(blob));
+  const { createHitTester, DrawingModule } = path2draw;
+  const bytes = Uint8Array.from(atob(wasm), (char) => char.charCodeAt(0));
+  const module = new WebAssembly.Module(bytes);
+  const drawing = new DrawingModule(module);
+  const canvas = createHitTester(new OffscreenCanvas(1, 1).getContext("2d"));
+
+  let state = seed;
+  const random = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const one = (all) => all[Math.floor(random() * all.length)];
+  const maybe = (chance, key, all) => (random() < chance ? { [key]: one(all) } : {});
+  const number = () => (random() < 0.15 ? one([0, 50, 100]) : Math.round(random() * 10000) / 100);
+  const numbers = (count) => Array.from({ length: count }, number).join(" ");
+  const arc = () =>
+    `A${1 + number()} ${1 + number()} ${number()} ${one([0, 1])} ${one([0, 1])} ${numbers(2)}`;
+  const command = () =>
+    one([
+      () => `L${numbers(2)}`,
+      () => `L${numbers(2)}`,
+      () => `Q${numbers(4)}`,
+      () => `C${numbers(6)}`,
+      () => `C${numbers(6)}`,
+      arc,
+      () => "Z",
+      () => `M${numbers(2)}`,
+    ])();
+  const few = (most, make) => Array.from({ length: 1 + Math.floor(random() * most) }, make);
+  const shape = () => {
+    const kind = random();
+    const line = kind < 0.7 && {
+      strokeStyle: "#000",
+      lineWidth: one([0.5, 2, 8, 30]),
+      ...maybe(0.6, "lineCap", ["butt", "round", "square"]),
+      ...maybe(0.7, "lineJoin", ["miter", "round", "bevel"]),
+      ...maybe(0.3, "miterLimit", [1, 2, 20]),
+    };
+    const fill = kind > 0.5 && { fillStyle: "#000", ...maybe(0.5, "fillRule", ["evenodd"]) };
+    const path =
+      random() < 0.15
+        ? { type: "stroke", points: few(8, () => [number(), number()]).flat() }
+        : { type: "path", d: `M${numbers(2)}${few(5, command).join("")}` };
+    const transforms = [
+      [2, 0, 0, 0.5, 3, 4],
+      [0.7, 0.7, -0.7, 0.7, 0, 0],
+      [1, 0.3, 0.9, 1, 0, 0],
+      [-1, 0, 0, 3, 100, 0],
+    ];
+    const style = { ...line, ...fill };
+    return { ...path, id: "a", z: "V", style, ...maybe(0.5, "transform", transforms) };
+  };
+
+  const counts = { points: 0, hit: 0, atAnEdge: 0 };
+  const different = [];
+  for (let i = 0; i < shapes; i++) {
+    const made = shape();
+    const [a, b, c, d, e, f] = made.transform ?? [1, 0, 0, 1, 0, 0];
+    for (let k = 0; k < 20; k++) {
+      const [inX, inY] = [number() * 1.4 - 20, number() * 1.4 - 20];
+      const [x, y] = [a * inX + c * inY + e, b * inX + d * inY + f];
+      const tolerance = one([0, 0, 4, 16]);
+      const expected = canvas.test(made, x, y, tolerance);
+      counts.points++;
+      if (expected) counts.hit++;
+      if (drawing.isHit(made, x, y, tolerance) === expected) continue;
+      const isOther = (_, at) => {
+        const [turn, far] = [(at * Math.PI) / 8, at % 2 ? 0.5 : 0.25];
+        const beside = [x + far * Math.cos(turn), y + far * Math.sin(turn)];
+        return canvas.test(made, ...beside, tolerance) !== expected;
+      };
+      if (Array.from({ length: 16 }).some(isOther)) counts.atAnEdge++;
+      else different.push({ shape: made, x, y, tolerance, expected });
+    }
+  }
+
+  const erased = { drags: 0, changed: 0 };
+  const erasedDifferent = [];
+  const scene = () => {
+    const all = few(6, shape).map((made, at) => {
+      const id = `shape${at}`;
+      const isText = made.type === "path" && random() < 0.1;
+      const text = isText && { text: { value: "a", size: 10, family: "serif" } };
+      const isMorph = made.type === "path" && !isText && random() < 0.2;
+      const pressures = made.type === "stroke" &&
+        random() < 0.5 && { pressures: made.points.slice(made.points.length / 2).map(() => 0.5) };
+      return {
+        ...made,
+        ...text,
+        ...pressures,
+        ...(isMorph && { motion: { type: "morph", d: "M0 0L9 9", duration: 1 } }),
+        ...maybe(0.1, "locked", [true]),
+        ...maybe(0.1, "hidden", [true]),
+        id,
+        z: `V${String.fromCharCode(97 + at)}`,
+      };
+    });
+    return Object.fromEntries(all.map((one) => [one.id, one]));
+  };
+  /** What a drag of an eraser shows and leaves, without the ids that are new */
+  const erase = (store, more, options, way) => {
+    const { eraserTool, toolFunction } = path2draw;
+    const known = new Set(Object.keys(store.getScene().shapes));
+    const nameless = (value) =>
+      JSON.stringify(value, (key, one) => (key === "id" && !known.has(one) ? "new" : one));
+    const shown = [];
+    const setDraft = (patches) => shown.push(patches.map(nameless).sort());
+    const samples = way.map(([x, y]) => ({ x, y, event: { pointerType: "mouse" } }));
+    const drag = toolFunction(eraserTool(options))(samples[0], { store, setDraft, ...more });
+    drag.move(samples.slice(1, -1));
+    drag.end(samples.at(-1));
+    return { shown, left: Object.values(store.getScene().shapes).map(nameless).sort() };
+  };
+  /** Whether both are the same but for the last digit of a number */
+  const isAlike = (a, b) => {
+    const number = /-?\d+(\.\d+)?/g;
+    const [first, second] = [a, b].map((one) => JSON.stringify(one));
+    if (first.replace(number, "") !== second.replace(number, "")) return false;
+    const others = second.match(number) ?? [];
+    return (first.match(number) ?? []).every((n, at) => Math.abs(n - others[at]) < 0.021);
+  };
+  for (let i = 0; i < shapes; i++) {
+    const shapesOfScene = scene();
+    const data = { schema: 2, infinite: true, shapes: shapesOfScene };
+    const js = path2draw.createSceneStore({
+      schema: 2,
+      width: Number.POSITIVE_INFINITY,
+      height: Number.POSITIVE_INFINITY,
+      shapes: shapesOfScene,
+    });
+    const store = path2draw.createWasmStore(new DrawingModule(module), data);
+    const hit = createHitTester(new OffscreenCanvas(1, 1).getContext("2d"), {
+      seen: (one) => (path2draw.unseenIds(js.getScene().shapes, []).has(one.id) ? undefined : one),
+    });
+    const options = { part: random() < 0.7, radius: one([2, 8, 20]) };
+    const way = [0, ...few(6, number)].map(() => [number(), number()]);
+    const expected = erase(js, { hit }, options, way);
+    const made = erase(
+      store,
+      { erase: (radius, isPart) => store.inModule.erase(radius, isPart, []) },
+      options,
+      way,
+    );
+    erased.drags++;
+    if (expected.shown.length > 1) erased.changed++;
+    if (!isAlike(expected, made)) {
+      erasedDifferent.push({ shapes: shapesOfScene, options, way, expected, made });
+    }
+  }
+  return { counts, different, erased, erasedDifferent };
+}
+
+const demo = createRequire(resolve(import.meta.dirname, "../../../demo/package.json"));
+const browser = await demo("playwright").chromium.launch();
+try {
+  const page = await browser.newPage();
+  const wasm = readFileSync(wasmFile).toString("base64");
+  const given = { code: output[0].code, wasm, shapes, seed };
+  const { counts, different, erased, erasedDifferent } = await page.evaluate(compare, given);
+  for (const one of different) console.log(JSON.stringify(one));
+  console.log(counts, `different: ${different.length}`);
+  for (const one of erasedDifferent.slice(0, 5)) console.log(JSON.stringify(one));
+  console.log(erased, `different: ${erasedDifferent.length}`);
+  const isTooMuch =
+    different.length > counts.points * MOST_DIFFERENT ||
+    erasedDifferent.length > erased.drags * MOST_ERASED_DIFFERENT;
+  if (isTooMuch) process.exitCode = 1;
+} finally {
+  await browser.close();
+}

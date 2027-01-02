@@ -8,6 +8,7 @@ pub mod history;
 mod ids;
 pub mod order;
 pub mod patch;
+pub mod reach;
 pub mod table;
 pub mod value;
 

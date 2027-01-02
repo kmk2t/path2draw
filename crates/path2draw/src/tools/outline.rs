@@ -69,6 +69,11 @@ fn halves<const N: usize, T: Copy>(mut points: [T; N], middle: impl Fn(T, T) -> 
     [first, second]
 }
 
+/// A curve, or a line, as the two that meet at `t`
+pub fn halves_at<const N: usize>(points: [Point; N], t: f64) -> [[Point; N]; 2] {
+    halves(points, |a, b| a + (b - a) * t)
+}
+
 /// How many times more the line from `a` to `b` goes around `p` one way than the other, as the
 /// crossings of the ray from `p` to the right
 fn crossing(a: Point, b: Point, p: Point) -> i32 {

@@ -1031,6 +1031,8 @@ export function attachDrawingToStore(
     selected: () => (selectedIds.length === 1 ? (selectedIds[0] as ShapeId) : null),
     selection: () => selectedIds,
     topZ: topZNow,
+    erase: (radius: number, isPart: boolean) =>
+      liveNow() ? undefined : inModule?.erase(radius, isPart, selectedIds),
     unitsPerPixel: () => unitsPerPixel().x,
     redraw: schedule,
     color: () => pen.color,

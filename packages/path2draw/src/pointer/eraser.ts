@@ -9,10 +9,47 @@ import {
   defineTool,
   resolvePositiveOption,
   type Tool,
+  type ToolEnv,
   type ToolFunction,
 } from "./tool.ts";
+import type { Drag, PointerSample } from "./track.ts";
 
 export type { EraserToolOptions };
+
+/** An eraser that is pressed. It gives patches */
+export interface Erasing {
+  /** Goes straight on to a point. What to show when that touched something more */
+  to(x: number, y: number): readonly Patch[] | undefined;
+  /** What to write */
+  end(): readonly Patch[];
+}
+
+/** The drag of an eraser that the drawing has itself */
+export function erasingDrag(
+  first: PointerSample,
+  { store, setDraft }: ToolEnv,
+  erasing: Erasing,
+): Drag {
+  const erase = ({ x, y }: PointerSample): void => {
+    const patches = erasing.to(x, y);
+    if (patches) setDraft(patches);
+  };
+  erase(first);
+  return {
+    move: (samples) => samples.forEach(erase),
+    end(last) {
+      erase(last);
+      const patches = erasing.end();
+      if (patches.length > 0) {
+        const step = store.beginStep();
+        store.apply(patches);
+        step.commit();
+      }
+      setDraft([]);
+    },
+    cancel: () => setDraft([]),
+  };
+}
 
 export function eraserTool(options: EraserToolOptions = {}): Tool {
   checkOptionalBoolean("eraserTool", "part", options.part);
@@ -24,6 +61,8 @@ function eraserFunction(options: EraserToolOptions): ToolFunction {
   return (first, env) => {
     const { store, hit, setDraft } = env;
     const radius = resolvePositiveOption("eraserTool", "radius", options.radius, first.event, 8);
+    const erasing = env.erase?.(radius, false);
+    if (erasing) return erasingDrag(first, env, erasing);
     const erased = new Set<ShapeId>();
     let last: { x: number; y: number } | null = null;
 

@@ -3,8 +3,8 @@
 use super::outline::{Cap, Join, Pen, is_in_fill};
 use crate::geometry::fit::point;
 use crate::geometry::{num, path, pen};
-use crate::paint::Box4;
-use crate::paint::reach::{Style, line_reach, matrix_of, path_box};
+use crate::scene::reach::{Reach, Style, line_reach, matrix_of};
+use crate::scene::table::Shape;
 use crate::scene::value::{Object, key};
 use alloc::vec::Vec;
 use core::f64::consts::PI;
@@ -12,9 +12,27 @@ use core::f64::consts::PI;
 /// Small enough that a curve is the arc of a circle
 const TURN: f64 = PI / 8.0;
 
-/// `box_of_path`: the one of `Reach`. `tolerance` is how far from the shape is still a hit, in units
-/// of the drawing
-pub fn hits(shape: &Object, box_of_path: &Box4, [x, y]: [f64; 2], tolerance: f64) -> bool {
+/// How the ends and the corners of a line are
+#[derive(Clone, Copy, PartialEq)]
+pub enum Ends {
+    OfStyle,
+    Round,
+}
+
+/// `tolerance` is how far from the shape is still a hit, in units of the drawing
+pub fn hits(shape: &Shape, ends: Ends, at: [f64; 2], tolerance: f64) -> bool {
+    is_hit(&shape.value, &shape.reach, ends, at, tolerance)
+}
+
+/// As `hits`, for a shape that is in no drawing
+pub fn hits_alone(shape: &Object, at: [f64; 2], tolerance: f64) -> bool {
+    is_hit(shape, &Reach::of(shape, None), Ends::OfStyle, at, tolerance)
+}
+
+fn is_hit(shape: &Object, reach: &Reach, ends: Ends, [x, y]: [f64; 2], tolerance: f64) -> bool {
+    let Some([left, top, width, height]) = reach.path else {
+        return false;
+    };
     let style = Style::of(shape);
     let has_image = !shape.get(&key::IMAGE).is_undefined();
     let is_filled = has_image || style.has(&key::FILL_STYLE);
@@ -27,8 +45,12 @@ pub fn hits(shape: &Object, box_of_path: &Box4, [x, y]: [f64; 2], tolerance: f64
     let (x, y) = (x - e, y - f);
     let p = point((d * x - c * y) / size, (a * y - b * x) / size);
     let tolerance = tolerance / num::sqrt(size.abs());
-    let reach = tolerance + if has_line { line_reach(&style) } else { 0.0 };
-    let [left, top, width, height] = *box_of_path;
+    let of_line = match ends {
+        _ if !has_line => 0.0,
+        Ends::OfStyle => line_reach(&style),
+        Ends::Round => style.number(&key::LINE_WIDTH, 1.0) / 2.0,
+    };
+    let reach = tolerance + of_line;
     let is_near = p.x >= left - reach
         && p.x <= left + width + reach
         && p.y >= top - reach
@@ -37,7 +59,7 @@ pub fn hits(shape: &Object, box_of_path: &Box4, [x, y]: [f64; 2], tolerance: f64
         return false;
     }
     let list = path::without_arcs(&outline(shape), TURN);
-    if has_line && line_of(&style, tolerance).is_on(&list, p) {
+    if has_line && line_of(&style, ends, tolerance).is_on(&list, p) {
         return true;
     }
     let around = Pen {
@@ -49,13 +71,7 @@ pub fn hits(shape: &Object, box_of_path: &Box4, [x, y]: [f64; 2], tolerance: f64
     is_filled && (is_in_fill(&list, p, is_even_odd) || tolerance > 0.0 && around.is_on(&list, p))
 }
 
-/// As `hits`, for a shape whose box is not known
-pub fn hits_alone(shape: &Object, at: [f64; 2], tolerance: f64) -> bool {
-    path_box(shape.get(&key::D), shape.get(&key::POINTS))
-        .is_some_and(|path| hits(shape, &path, at, tolerance))
-}
-
-fn outline(shape: &Object) -> Vec<f64> {
+pub(super) fn outline(shape: &Object) -> Vec<f64> {
     match (shape.get(&key::POINTS).numbers(), shape.get(&key::D).text()) {
         (Some(points), _) => pen::trace(points, &pen::Smoothing::default()),
         (None, Some(d)) => path::parse(d.bytes()).0.list,
@@ -64,18 +80,18 @@ fn outline(shape: &Object) -> Vec<f64> {
 }
 
 /// The line of the style, `more` wider on each side
-fn line_of(style: &Style, more: f64) -> Pen {
+fn line_of(style: &Style, ends: Ends, more: f64) -> Pen {
     let (cap, join) = (style.get(&key::LINE_CAP), style.get(&key::LINE_JOIN));
     Pen {
         half: style.number(&key::LINE_WIDTH, 1.0) / 2.0 + more,
-        cap: if cap.is("round") {
+        cap: if ends == Ends::Round || cap.is("round") {
             Cap::Round
         } else if cap.is("square") {
             Cap::Square
         } else {
             Cap::Butt
         },
-        join: if join.is("round") {
+        join: if ends == Ends::Round || join.is("round") {
             Join::Round
         } else if join.is("bevel") {
             Join::Bevel

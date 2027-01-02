@@ -24,6 +24,9 @@ export interface Exports {
   set_draft(bytes: number): void;
   freeze(bytes: number): void;
   is_hit(bytes: number, x: number, y: number, tolerance: number): number;
+  erase_begin(bytes: number, radius: number, isPart: boolean): void;
+  erase_to(x: number, y: number): number;
+  erase_end(): void;
   pick(bytes: number, x: number, y: number, tolerance: number): number;
   forget_pictures(): void;
   draw(bytes: number): number;
