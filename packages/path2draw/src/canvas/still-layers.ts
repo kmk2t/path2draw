@@ -80,8 +80,21 @@ function reachOf(shape: Shape): Bounds | null {
 
 const areaOf = ({ left, top, right, bottom }: PixelRect): number => (right - left) * (bottom - top);
 
+/** Whether both are drawn alike. What a draft leaves as it was is another object all the same */
+function isAlike(a: Shape | undefined, b: Shape): boolean {
+  if (a === b) return true;
+  if (!a) return false;
+  const names = Object.keys(a) as (keyof Shape)[];
+  return (
+    names.length === Object.keys(b).length &&
+    names.every(
+      (name) => a[name] === b[name] || JSON.stringify(a[name]) === JSON.stringify(b[name]),
+    )
+  );
+}
+
 const sameShapes = (a: readonly Shape[], b: readonly Shape[]): boolean =>
-  a.length === b.length && a.every((shape, i) => shape === b[i]);
+  a.length === b.length && b.every((shape, i) => isAlike(a[i], shape));
 
 function trace(ctx: Context, rects: readonly PixelRect[]): void {
   ctx.beginPath();
@@ -310,9 +323,11 @@ export class StillLayers {
     const before = layer.shapes;
     if (sameShapes(before, next)) return;
     layer.shapes = next;
-    const kept = new Set(before);
-    const added = next.filter((shape) => !kept.delete(shape));
-    const removed = [...kept];
+    const kept = new Map(before.map((shape) => [shape.id, shape]));
+    const added = next.filter(
+      (shape) => !isAlike(kept.get(shape.id), shape) || !kept.delete(shape.id),
+    );
+    const removed = [...kept.values()];
     const allOnTop = removed.length === 0 && next[before.length] === added[0];
     if (allOnTop && next.length === before.length + added.length) {
       const whole = { left: 0, top: 0, right: this.#width, bottom: this.#height };

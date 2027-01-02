@@ -5,6 +5,9 @@ import fc from "fast-check";
 import { svgMotionsOf } from "../src/animate/animated-svg.ts";
 import { inPlace } from "../src/animate/morph-pair.ts";
 import { sceneToData } from "../src/core/data.ts";
+import { exportBox } from "../src/core/drawn-bounds.ts";
+import { asSeen } from "../src/core/morph-pairs.ts";
+import { sortedShapes } from "../src/core/patch.ts";
 import { renderToSVG } from "../src/svg/render-svg.ts";
 import { DrawingModule } from "../src/wasm/module.ts";
 import { createWasmStore } from "../src/wasm/store.ts";
@@ -178,6 +181,14 @@ export function checkSVGs(wasm, numRuns) {
         const { inModule } = createWasmStore(new DrawingModule(wasm), sceneToData(scene));
         const { precision } = options;
         same("at rest", renderToSVG(scene, options), inModule.svg(options), precision);
+        const { box, shapes } = inModule.painter.atRest();
+        const shown = sortedShapes(asSeen(scene));
+        assert.deepEqual(
+          shapes.map(({ id }) => id),
+          shown.map(({ id }) => id),
+          "the shapes of a picture",
+        );
+        same("the part of a picture", JSON.stringify(exportBox(scene)), JSON.stringify(box), 0);
         counts.atRest++;
         const played = inPlace(scene);
         const motions = svgMotionsOf(played, loop);

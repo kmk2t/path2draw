@@ -48,21 +48,33 @@ extern "C" fn erase_begin(bytes: usize, radius: f64, is_part: bool) {
     with_drawing(|drawing| drawing.eraser = Some(Eraser::new(radius, is_part, selected)));
 }
 
-/// Whether the eraser touched something more on its way to the point. Then the answer is the patches
-/// to show, in which an id that is to be made is empty
+/// 0 when the eraser touched nothing more on its way to the point, or else 1 and the number of new
+/// ids for `erase_show`
 #[unsafe(no_mangle)]
-extern "C" fn erase_to(x: f64, y: f64) -> bool {
+extern "C" fn erase_to(x: f64, y: f64) -> usize {
     with_drawing(|drawing| {
         let Some(eraser) = &mut drawing.eraser else {
-            return false;
+            return 0;
         };
         drawing.painter.order(&mut drawing.store, false);
         let is_changed = eraser.go_to(&drawing.store, &drawing.painter, point(x, y));
         if is_changed {
-            answer_patches(&eraser.patches(&drawing.store));
+            1 + eraser.missing(&drawing.store)
+        } else {
+            0
         }
-        is_changed
     })
+}
+
+/// Shows what the eraser did, as the draft. The input is the new ids
+#[unsafe(no_mangle)]
+extern "C" fn erase_show(bytes: usize) {
+    let new_ids = with_input(bytes, |input| Reader(input).texts());
+    with_drawing(|drawing| {
+        if let Some(eraser) = &mut drawing.eraser {
+            eraser.show(&drawing.store, &mut drawing.painter, new_ids);
+        }
+    });
 }
 
 /// The eraser is let go. The answer is the patches to write

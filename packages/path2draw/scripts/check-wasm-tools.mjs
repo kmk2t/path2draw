@@ -41,6 +41,7 @@ const [{ output }] = await build({
              export { alignShapes } from "${src}/pointer/align.ts";
              export { toolFunction } from "${src}/pointer/tool.ts";
              export { createSceneStore } from "${src}/core/memory-store.ts";
+             export { editScene } from "${src}/core/patch.ts";
              export { unseenIds } from "${src}/core/morph-pairs.ts";
              export { createWasmStore } from "${src}/wasm/store.ts";
              export { DrawingModule } from "${src}/wasm/module.ts";`
@@ -162,7 +163,16 @@ async function compare({ code, wasm, shapes, seed }) {
     const nameless = (value) =>
       JSON.stringify(value, (key, one) => (key === "id" && !known.has(one) ? "new" : one));
     const shown = [];
-    const setDraft = (patches) => shown.push(patches.map(nameless).sort());
+    const setDraft = (patches) => {
+      let scene;
+      if (patches === "shown") scene = store.inModule.shown();
+      else {
+        const edit = path2draw.editScene(store.getScene());
+        for (const patch of patches) edit.apply(patch);
+        scene = edit.done();
+      }
+      shown.push(Object.values(scene.shapes).map(nameless).sort());
+    };
     const samples = way.map(([x, y]) => ({ x, y, event: { pointerType: "mouse" } }));
     const drag = toolFunction(eraserTool(options))(samples[0], { store, setDraft, ...more });
     drag.move(samples.slice(1, -1));

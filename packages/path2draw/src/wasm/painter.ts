@@ -1,3 +1,4 @@
+import type { AtRest } from "../canvas/blob.ts";
 import { type DrawSceneOptions, drawOrdered } from "../canvas/draw.ts";
 import { createSurface, type Surface } from "../canvas/surface.ts";
 import type { Bounds } from "../core/bounds.ts";
@@ -120,6 +121,25 @@ export class WasmPainter {
     return isScaled;
   }
 
+  /** The part of the drawing that its exports show */
+  area(): Bounds {
+    this.#module.exports.at_rest(false);
+    return this.#area(this.#module.answer());
+  }
+
+  #area(from: Reader): Bounds {
+    return { x: from.number(), y: from.number(), width: from.number(), height: from.number() };
+  }
+
+  /** The drawing as its exports show it, with the shapes from the lowest */
+  atRest(): AtRest {
+    this.#module.exports.at_rest(true);
+    const from = this.#module.answer();
+    const box = this.#area(from);
+    for (let i = from.count(); i > 0; i--) this.#module.readShape(from);
+    return { box, shapes: Array.from({ length: from.count() }, () => this.#shape(from.count())) };
+  }
+
   /** What is drawn while the drawing is played */
   frame({ seconds, loop, only }: Playing, live: LiveMoment | undefined): readonly Node[] {
     const send = (to: Writer) => {
@@ -142,12 +162,7 @@ export class WasmPainter {
 
   #nodes(from: Reader): Node[] {
     const list = <T>(read: () => T) => Array.from({ length: from.count() }, read);
-    const box = (): Bounds => ({
-      x: from.number(),
-      y: from.number(),
-      width: from.number(),
-      height: from.number(),
-    });
+    const box = (): Bounds => this.#area(from);
     const part = () => ({ d: from.text(), clip: list(box) });
     const copy = (): Copy => {
       const [dx, opacity, color] = [from.number(), from.number(), from.text()];

@@ -854,7 +854,9 @@ export function attachDrawingToStore(
   let destroyed = false;
   // An infinite canvas starts with the top left of what is drawn (the origin when nothing is) at
   // the top left of the canvas, or `startInset` CSS pixels from it
-  const start = infinite ? exportBox(store.getScene()) : { x: 0, y: 0 };
+  const start = infinite
+    ? (inModule?.painter.area() ?? exportBox(store.getScene()))
+    : { x: 0, y: 0 };
   let startInset: Inset = { x: 0, y: 0 };
   let zoomed: View = { zoom: 1, x: start.x, y: start.y };
   let viewNotMovedYet = true;
@@ -1785,7 +1787,7 @@ export function attachDrawingToStore(
       return inModule?.svg(options) ?? renderToSVG(store.getScene(), options);
     }
     toBlob(options?: ToBlobOptions): Promise<Blob> {
-      return renderToBlob(store.getScene(), options);
+      return renderToBlob(store.getScene(), options, inModule && (() => inModule.painter.atRest()));
     }
     toJSON(): DrawingData {
       return sceneToData(settled());

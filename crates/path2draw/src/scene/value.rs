@@ -193,6 +193,15 @@ impl Object {
         Arc::ptr_eq(&self.0, &other.0)
     }
 
+    /// Whether both have the same properties, in any order. Quick where they share their values
+    pub fn is_alike(&self, other: &Object) -> bool {
+        let is_there = |(key, own): &(Key, Value)| {
+            let other = other.get(key);
+            own.is_shared_with(other) || own == other
+        };
+        self.0.len() == other.0.len() && self.0.iter().all(is_there)
+    }
+
     pub fn properties(&self) -> &[(Key, Value)] {
         &self.0
     }

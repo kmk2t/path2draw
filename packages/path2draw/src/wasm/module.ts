@@ -28,6 +28,7 @@ export interface Exports {
   is_hit(bytes: number, x: number, y: number, tolerance: number): number;
   erase_begin(bytes: number, radius: number, isPart: boolean): void;
   erase_to(x: number, y: number): number;
+  erase_show(bytes: number): void;
   erase_end(): void;
   pick(bytes: number, x: number, y: number, tolerance: number): number;
   frames(bytes: number, unitsPerCssPx: number): void;
@@ -72,6 +73,7 @@ export interface Exports {
   path_of(bytes: number, kind: number, by: number): void;
   forget_pictures(): void;
   draw(bytes: number): number;
+  at_rest(hasShapes: boolean): void;
   set_live(bytes: number): void;
   motions(bytes: number): void;
   play_frame(bytes: number): number;
