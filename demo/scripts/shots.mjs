@@ -1,5 +1,5 @@
 // Takes pictures by drawing on the demo with Playwright.
-//   node scripts/shots.mjs [<folder>]                  the pictures of the README (demo.webp, demo.png on a phone)
+//   node scripts/shots.mjs [<folder>]                  the picture of the README (demo.webp)
 //   node scripts/shots.mjs --top <folder> [<URL>]      the demo, mountDrawingApp: every control, the layers, and a reload
 //                                                      (top-390x844-first.png and top-1280x800-first.png: the first visit, with the p selected
 //                                                      in -selected; top-390x844.png, top-390x844-layers.png with a finger, top-1280x800-empty.png,
@@ -156,17 +156,6 @@ const DESKTOP = {
     frame: { x: 0.61, y: 0.18, width: 0.3, height: 0.56 },
   },
 };
-const PHONE_STILL = {
-  viewport: { width: 390, height: 844 },
-  deviceScaleFactor: 2,
-  touch: true,
-  layout: {
-    hello: { x: 0.1, y: 0.1, scale: 1.1 },
-    underline: { x: 0.11, y: 0.345, scale: 1.05 },
-    house: { x: 0.5, y: 0.66, scale: 1.5 },
-    frame: { x: 0.2, y: 0.47, width: 0.6, height: 0.37 },
-  },
-};
 
 const WAVY_UNDERLINE = "M0 0C30 -9 50 9 82 0S134 -9 166 0S218 9 250 -3";
 const HOUSE_WALL_X = 36;
@@ -306,7 +295,7 @@ function handOn(page, input, shot) {
   };
 }
 
-async function drawHelloHouseAndFrame(page, hand, layout, frameDrawnOffTheHouseBy = 0) {
+async function drawHelloHouseAndFrame(page, hand, layout, frameDrawnOffTheHouseBy) {
   const board = await page.locator(PAPER).boundingBox();
   const onBoard = ({ x, y, scale }) => ({
     x: board.x + x * board.width,
@@ -605,26 +594,6 @@ async function throwIfPhoneIsTooNarrow(browser, url) {
   });
   await throwIfButtonsReachPastScreen(page, NARROWEST_PHONE.width);
   await page.context().close();
-}
-
-async function shootStill(browser, url, { viewport, deviceScaleFactor, touch, layout }) {
-  const page = await openDemo(browser, url, {
-    viewport,
-    deviceScaleFactor,
-    hasTouch: touch,
-    isMobile: touch,
-    colorScheme: "light",
-  });
-  await startBlank(page);
-  const noFrames = async () => {};
-  const input = touch ? await touchInput(page) : mouseInput(page, noFrames);
-  const hand = handOn(page, input, noFrames);
-  const { house } = await drawHelloHouseAndFrame(page, hand, layout);
-  await showPointsOfHouse(hand, house);
-  await page.evaluate(() => new Promise((shown) => requestAnimationFrame(shown)));
-  const png = await page.screenshot();
-  await page.context().close();
-  return png;
 }
 
 async function shootTop(browser, url, { viewport, touch }) {
@@ -988,8 +957,6 @@ try {
     const bytes = await recordDesktopWebp(browser, base, resolve(outDir, "demo.webp"));
     console.log(`demo.webp ${(bytes / 1000).toFixed(0)} kB`);
     await throwIfPhoneIsTooNarrow(browser, base);
-    writeFileSync(resolve(outDir, "demo.png"), await shootStill(browser, base, PHONE_STILL));
-    console.log("demo.png");
   }
 } finally {
   await browser.close();
