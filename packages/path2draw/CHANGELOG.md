@@ -18,6 +18,10 @@ The package is 0.x, so the API may change in any release; a change that breaks e
 
 - Once the eraser had touched more than about 30 lines, each move painted every shape again. Now only what it touches is painted: with 3,000 lines, a move takes about 30 ms in place of 430 ms.
 
+### Changed: letters move in the Save menu
+
+- In the open Save menu of `path2draw/ui`, a letter moves to the next item that starts with it, as in the menus of the system: S goes to **Share…**, then **Save as PNG image**. Before, a letter there picked a tool behind the menu: P the pen.
+
 ## [0.0.40] - 2027-01-01
 
 ### Changed: a morph is made of two shapes, and changes their colors too
