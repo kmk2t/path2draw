@@ -117,6 +117,10 @@ fn area([left, top, right, bottom]: &Pixels) -> f64 {
     (right - left) * (bottom - top)
 }
 
+fn is_empty([left, top, right, bottom]: &Pixels) -> bool {
+    right <= left || bottom <= top
+}
+
 fn same(a: &[Item], b: &[Item]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.is(b))
 }
@@ -182,13 +186,17 @@ fn is_only_moved(a: &Item, b: &Item) -> bool {
 
 /// What is left of the canvas beside `inner`
 fn beside([left, top, right, bottom]: Pixels, width: f64, height: f64) -> Vec<Pixels> {
-    let mut parts = vec![
+    let mut parts = Vec::new();
+    for part in [
         [0.0, 0.0, width, top],
         [0.0, bottom, width, height],
         [0.0, top, left, bottom],
         [right, top, width, bottom],
-    ];
-    parts.retain(|[left, top, right, bottom]| right > left && bottom > top);
+    ] {
+        if !is_empty(&part) {
+            parts.push(part);
+        }
+    }
     parts
 }
 
@@ -402,17 +410,18 @@ impl Layers {
             let Some(reach) = item.shape.reach.with_letters() else {
                 return false;
             };
-            let [left, top, right, bottom] = self.in_pixels(reach);
-            if right > left && bottom > top {
+            let part = self.in_pixels(reach);
+            if !is_empty(&part) {
                 let [x, y, to_x, to_y] = around;
+                let [left, top, right, bottom] = part;
                 around = [x.min(left), y.min(top), to_x.max(right), to_y.max(bottom)];
             }
         }
         let parts = vec![around];
-        let there = if around[0] < around[2] {
-            in_parts(items, &parts, &self.at)
-        } else {
+        let there = if is_empty(&around) {
             Vec::new()
+        } else {
+            in_parts(items, &parts, &self.at)
         };
         let first = there.iter().position(is_live).unwrap_or(there.len());
         let is_covered = there[first..].iter().any(|item| !is_live(item));
@@ -596,8 +605,8 @@ impl Layers {
         }
         let before = core::mem::take(before);
         let count = before.len();
-        let (removed, added) = differences(&before, next);
-        self.layers[which as usize] = Some(changed_to(before, next, &added));
+        let [removed, added, now] = differences(before, next);
+        self.layers[which as usize] = Some(now);
         let is_all_on_top = removed.is_empty()
             && next.len() == count + added.len()
             && added.first().is_some_and(|one| one.is(&next[count]));
@@ -617,7 +626,7 @@ impl Layers {
                 _ => return self.repaint(steps, which, vec![self.whole()]),
             };
             let part = self.in_pixels(reach);
-            if part[2] > part[0] && part[3] > part[1] {
+            if !is_empty(&part) {
                 covered += area(&part);
                 parts.push(part);
             }
@@ -709,44 +718,24 @@ impl Layers {
     }
 }
 
-/// The items of `next`, of which only `added` are not in `before`. The others are moved out of there:
-/// to copy an item counts its shape once more, and all shapes together are far more than their list
-fn changed_to(before: Vec<Item>, next: &[Item], added: &[Item]) -> Vec<Item> {
-    let most = added.iter().map(|item| item.number as usize).max();
-    let mut is_added = vec![false; most.map_or(0, |most| most + 1)];
-    for item in added {
-        is_added[item.number as usize] = true;
-    }
-    let mut before = before.into_iter();
-    let mut known = |item: &Item| {
-        if is_added.get(item.number as usize) == Some(&true) {
-            return None;
-        }
-        let known = before.find(|known| known.number == item.number);
-        known.filter(|known| Arc::ptr_eq(&known.shape, &item.shape))
-    };
-    let all = next
-        .iter()
-        .map(|item| known(item).unwrap_or_else(|| item.clone()));
-    all.collect()
-}
-
-/// What is only in `before`, and what is only in `next`
-fn differences(before: &[Item], next: &[Item]) -> (Vec<Item>, Vec<Item>) {
+/// What is only in `before`, what is only in `next`, and the items of `next`. Those that are in both are
+/// moved out of `before`: to copy an item counts its shape once more, and all shapes together are far
+/// more than their list
+fn differences(before: Vec<Item>, next: &[Item]) -> [Vec<Item>; 3] {
     let most = before.iter().chain(next).map(|item| item.number).max();
-    let mut places: Vec<Option<&Item>> = vec![None; most.map_or(0, |most| most as usize + 1)];
+    let mut places: Vec<Option<Item>> = vec![None; most.map_or(0, |most| most as usize + 1)];
     for item in before {
-        places[item.number as usize] = Some(item);
+        let number = item.number as usize;
+        places[number] = Some(item);
     }
-    let mut added = Vec::new();
+    let (mut added, mut now) = (Vec::new(), Vec::with_capacity(next.len()));
     for item in next {
-        let place = &mut places[item.number as usize];
-        if place.is_some_and(|known| known.is(item)) {
-            *place = None;
-        } else {
+        let known = places[item.number as usize].take_if(|known| known.is(item));
+        if known.is_none() {
             added.push(item.clone());
         }
+        let known = known.filter(|known| Arc::ptr_eq(&known.shape, &item.shape));
+        now.push(known.unwrap_or_else(|| item.clone()));
     }
-    let is_removed = |item: &&Item| places[item.number as usize].is_some();
-    (before.iter().filter(is_removed).cloned().collect(), added)
+    [places.into_iter().flatten().collect(), added, now]
 }

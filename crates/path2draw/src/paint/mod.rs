@@ -278,7 +278,7 @@ impl Painter {
         let is_as_written = Arc::ptr_eq(base, &shown);
         // What a press or a draft changes, it changes again on each move
         let mut is_changed = vec![false; shown.end() as usize];
-        shown.changes(base, |number, _, new| {
+        shown.changes(base, &mut |number, _, new| {
             if new.is_some() {
                 is_changed[number as usize] = true;
             }

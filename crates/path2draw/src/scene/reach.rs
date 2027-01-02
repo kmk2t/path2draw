@@ -45,7 +45,7 @@ impl Near {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Reach {
     /// Of the path itself, before its transform
     pub path: Option<Box4>,
@@ -109,7 +109,7 @@ impl Reach {
         let is_hidden = !value.get(&key::HIDDEN).is_undefined();
         let has_line = style.has(&key::STROKE_STYLE) && !has_text;
         let size = value.get(&key::TEXT).object();
-        Reach {
+        let mut reach = Reach {
             path,
             matrix: IDENTITY,
             drawn: None,
@@ -128,29 +128,19 @@ impl Reach {
             has_points: points.numbers().is_some(),
             is_in_groups: !value.get(&key::GROUPS).is_undefined(),
             is_seen: !is_hidden && (has_image || has_line || style.has(&key::FILL_STYLE)),
-        }
-        .placed(matrix_of(value))
+        };
+        reach.place(matrix_of(value));
+        reach
     }
 
-    /// Of the same shape with another transform
-    pub(super) fn placed(&self, matrix: &[f64; 6]) -> Self {
-        let drawn = self.path.map(|path| {
+    /// Gives the same shape another transform
+    pub(super) fn place(&mut self, matrix: &[f64; 6]) {
+        self.matrix = *matrix;
+        self.drawn = self.path.map(|path| {
             let drawn = around(path, self.line, matrix);
             self.effects.as_ref().map_or(drawn, |one| one.around(drawn))
         });
-        Reach {
-            matrix: *matrix,
-            drawn,
-            ..*self
-        }
-        .with_near()
-    }
-
-    fn with_near(self) -> Self {
-        Reach {
-            near: Near::new(self.with_letters(), &self.matrix),
-            ..self
-        }
+        self.near = Near::new(self.with_letters(), matrix);
     }
 
     /// As `drawn`. A letter can reach over the box of its font

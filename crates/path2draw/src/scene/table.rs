@@ -85,6 +85,10 @@ pub struct Table {
 /// Parts that were written, as they were and as they are
 pub type Written = Vec<(Part, Part)>;
 
+/// Gets a number, the shape that there was and the one that there is. Not a type parameter, so that the
+/// search is in the module once and not for each use
+type OnChange<'a, 'b> = &'b mut dyn FnMut(u32, Option<&'a Arc<Shape>>, Option<&'a Arc<Shape>>);
+
 impl Table {
     pub fn new(size: Option<[f64; 2]>, background: Value) -> Self {
         Table {
@@ -144,11 +148,7 @@ impl Table {
     }
 
     /// What is another shape here than in `before`: its number, the shape there and the one here
-    pub fn changes<'a>(
-        &'a self,
-        before: &'a Table,
-        mut each: impl FnMut(u32, Option<&'a Arc<Shape>>, Option<&'a Arc<Shape>>),
-    ) {
+    pub fn changes<'a>(&'a self, before: &'a Table, each: OnChange<'a, '_>) {
         for at in 0..self.parts.len().max(before.parts.len()) {
             let [old, new] = [before.parts.get(at), self.parts.get(at)];
             if let (Some(old), Some(new)) = (old, new)

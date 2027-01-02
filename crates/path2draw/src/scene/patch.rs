@@ -31,7 +31,8 @@ impl Names {
 
     /// The same shape with another transform
     fn placed(&mut self, shape: &Shape, matrix: [f64; 6]) -> Arc<Shape> {
-        let reach = shape.reach.placed(&matrix);
+        let mut reach = shape.reach.clone();
+        reach.place(&matrix);
         let matrix = Value::Numbers(Arc::new(matrix));
         let value = shape.value.with(&key::TRANSFORM, matrix);
         self.made(value, reach, Some(shape.born), Some(shape.look))

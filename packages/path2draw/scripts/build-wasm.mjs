@@ -14,6 +14,8 @@ const root = resolve(import.meta.dirname, "../../..");
 const TARGET = "wasm32-unknown-unknown";
 // Chrome 75, Firefox 79 and Safari 15 have all three
 const RUST_FEATURES = "+bulk-memory,+nontrapping-fptoint,+sign-ext";
+/** Where in the code each panic is, which nothing reads: a panic only stops the module. 2 kB of gzip */
+const NO_LOCATIONS = "-Zlocation-detail=none";
 const STACK_BYTES = 65536;
 /** Where the code of the crates is, which is in the module and would differ between computers */
 const CRATES = resolve(process.env.CARGO_HOME ?? resolve(homedir(), ".cargo"), "registry/src");
@@ -133,7 +135,9 @@ function compile(crate) {
       stdio: "inherit",
       env: {
         ...process.env,
-        RUSTFLAGS: `-Ctarget-feature=${RUST_FEATURES} -Clink-arg=-zstack-size=${STACK_BYTES} -Clink-arg=--export=__stack_pointer --remap-path-prefix=${CRATES}=`,
+        // The flag for the locations is not stable, and rust-toolchain.toml names one version
+        RUSTC_BOOTSTRAP: "1",
+        RUSTFLAGS: `${NO_LOCATIONS} -Ctarget-feature=${RUST_FEATURES} -Clink-arg=-zstack-size=${STACK_BYTES} -Clink-arg=--export=__stack_pointer --remap-path-prefix=${CRATES}=`,
       },
     },
   );

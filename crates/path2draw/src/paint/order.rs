@@ -7,6 +7,7 @@ use crate::scene::value::{Object, Text, Value, key};
 use crate::sort::sort;
 use alloc::borrow::Cow;
 use alloc::sync::Arc;
+use alloc::vec;
 use alloc::vec::Vec;
 use core::cmp::Ordering;
 
@@ -82,84 +83,42 @@ impl Ordered {
     }
 
     pub fn show(&mut self, version: &Arc<Table>) {
-        // So many changes are quicker to find one by one in the order than by a look at each shape
-        const SHAPES_FOR_ONE_SEARCH: usize = 64;
         let before = self.version.replace(version.clone());
-        if before.as_ref().is_some_and(|b| Arc::ptr_eq(b, version)) {
+        let before = before.unwrap_or_else(|| Arc::new(Table::new(None, Value::Undefined)));
+        if Arc::ptr_eq(&before, version) {
             return;
         }
-        let empty;
-        let before = match &before {
-            Some(before) => before,
-            None => {
-                empty = Table::new(None, Value::Undefined);
-                &empty
-            }
-        };
         let mut changes = Vec::new();
-        version.changes(before, |number, old, new| changes.push((number, old, new)));
-        if changes.len() * SHAPES_FOR_ONE_SEARCH <= self.items.len() {
-            self.change_some(&changes);
-        } else {
-            self.change_many(version, &changes);
-        }
+        version.changes(&before, &mut |number, old, new| {
+            changes.push((number, old, new))
+        });
+        self.change(&changes);
         self.morphs = self.find_morphs();
     }
 
-    fn change_some(&mut self, changes: &[Change]) {
-        let (mut gone, mut come) = (Vec::new(), Vec::new());
-        for (number, old, new) in changes {
-            if let Some(old) = old
-                && let Ok(at) = self.place(old)
-            {
-                self.with_group_motions -= has_group_motions(old);
-                match new {
-                    Some(new) if old.has_place_of(new) => {
-                        self.with_group_motions += has_group_motions(new);
-                        self.items[at] = Item::new(*number, Arc::clone(new));
-                        continue;
-                    }
-                    _ => gone.push(at),
-                }
-            }
-            come.extend(new.map(|new| Item::new(*number, new.clone())));
-        }
-        if !gone.is_empty() {
-            sort(&mut gone, usize::cmp);
-            let (mut at, mut gone) = (0, gone.into_iter().peekable());
-            self.items.retain(|_| {
-                at += 1;
-                gone.next_if_eq(&(at - 1)).is_none()
-            });
-        }
-        sort(&mut come, Item::compare);
-        if let Some(lowest) = come.first() {
-            // All that is above the lowest one moves once, however many there are
-            let (Ok(at) | Err(at)) = self.place(&lowest.shape);
-            let mut above = self.items.split_off(at).into_iter().peekable();
-            for item in come {
-                self.with_group_motions += has_group_motions(&item.shape);
-                while let Some(below) = above.next_if(|other| other.compare(&item).is_lt()) {
-                    self.items.push(below);
-                }
-                self.items.push(item);
-            }
-            self.items.extend(above);
-        }
-    }
-
-    fn change_many(&mut self, version: &Table, changes: &[Change]) {
+    /// `changes`: in the order of their numbers
+    fn change(&mut self, changes: &[Change]) {
+        let count = changes.last().map_or(0, |(number, ..)| number + 1);
+        let mut by_number = vec![None; count as usize];
         // What is new, or has another place in the order
         let mut come = Vec::new();
+        for change @ (number, old, new) in changes {
+            by_number[*number as usize] = Some(change);
+            self.with_group_motions += new.map_or(0, |new| has_group_motions(new));
+            self.with_group_motions -= old.map_or(0, |old| has_group_motions(old));
+            if let (None, Some(new)) = (old, new) {
+                come.push(Item::new(*number, Arc::clone(new)));
+            }
+        }
         self.items.retain_mut(|known| {
-            let Some(shape) = version.at(known.number) else {
+            let Some(Some((number, _, new))) = by_number.get(known.number as usize) else {
+                return true;
+            };
+            let Some(new) = new else {
                 return false;
             };
-            if Arc::ptr_eq(shape, &known.shape) {
-                return true;
-            }
-            let next = Item::new(known.number, shape.clone());
-            let is_in_place = known.shape.has_place_of(shape);
+            let next = Item::new(*number, Arc::clone(new));
+            let is_in_place = known.shape.has_place_of(new);
             if is_in_place {
                 *known = next;
             } else {
@@ -167,15 +126,21 @@ impl Ordered {
             }
             is_in_place
         });
-        let new = changes.iter().filter(|(_, old, _)| old.is_none());
-        come.extend(
-            new.filter_map(|(number, _, new)| Some(Item::new(*number, Arc::clone((*new)?)))),
-        );
-        if !come.is_empty() {
-            self.items.append(&mut come);
-            sort(&mut self.items, Item::compare);
+        sort(&mut come, Item::compare);
+        if let Some(lowest) = come.first() {
+            // All that is above the lowest one moves once, however many there are
+            let at = self
+                .items
+                .partition_point(|item| item.compare(lowest).is_lt());
+            let mut above = self.items.split_off(at).into_iter().peekable();
+            for item in come {
+                while let Some(below) = above.next_if(|other| other.compare(&item).is_lt()) {
+                    self.items.push(below);
+                }
+                self.items.push(item);
+            }
+            self.items.extend(above);
         }
-        self.count_group_motions();
     }
 
     fn count_group_motions(&mut self) {
@@ -192,11 +157,6 @@ impl Ordered {
         let is_not_above = |item: &Item| compare(item.shape.z(), shape.z()).is_le();
         let at = self.items.partition_point(is_not_above);
         Some(self.items.get(at)?.shape.z())
-    }
-
-    fn place(&self, shape: &Shape) -> Result<usize, usize> {
-        self.items
-            .binary_search_by(|item| item.shape.compare(shape))
     }
 
     /// A group with a morph and exactly two shapes, which are both paths that are not hidden. Any
