@@ -3,7 +3,7 @@ import type { Patch, Scene, Shape, ShapeId } from "../core/index.ts";
 import type { Matrix } from "../core/matrix.ts";
 import type { SceneStore } from "../core/store.ts";
 import type { Node } from "../filter/nodes.ts";
-import type { Tool } from "../publicInterface.ts";
+import type { Tool, ToSVGOptions } from "../publicInterface.ts";
 import type { Arranger, Frames } from "./arrange.ts";
 import type { Erasing } from "./eraser.ts";
 import type { HitTester } from "./hit.ts";
@@ -84,6 +84,8 @@ export interface ToolEnv {
   playFrames?(draw: DrawFrame): () => void;
   /** What moves in the drawing, where the drawing works that out itself */
   readonly motions?: MotionsOfDrawing | undefined;
+  /** The SVG that plays, where the drawing makes it itself: once, or again and again. `undefined` when nothing moves */
+  readonly animatedSVG?: ((options: ToSVGOptions, loop: boolean) => string | undefined) | undefined;
   /**
    * Shows the shapes as `live` has them, until the returned function is called, while the tools go on
    * working: what they pick is what is seen. A tool with `atRest` shows the shapes as they are.

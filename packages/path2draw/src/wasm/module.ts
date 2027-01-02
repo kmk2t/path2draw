@@ -1,3 +1,4 @@
+import { paintedWith } from "../canvas/painted-with.ts";
 import { passPathBox } from "../core/path-box.ts";
 import type { Shape } from "../core/types.ts";
 import { Reader, Writer } from "./codec.ts";
@@ -75,6 +76,7 @@ export interface Exports {
   motions(bytes: number): void;
   play_frame(bytes: number): number;
   learn_colors(bytes: number): void;
+  svg(bytes: number): number;
   top_z(): void;
   added_by_press(): void;
   drafted(): void;
@@ -97,6 +99,8 @@ export interface Known {
   readonly born: number;
 }
 
+/** What a function gives when it needs the colors that only a canvas reads */
+const NEEDS_COLORS = 2;
 const MOST_RESTARTS = 5;
 
 /**
@@ -131,6 +135,23 @@ export class DrawingModule {
     const names = this.answer();
     for (let i = names.count(); i > 0; i--) this.#names.push(names.text());
     this.#writer = new Writer(this.#names);
+  }
+
+  /** Calls again with the colors that only a canvas reads, when there are such */
+  callWithColors(send: (to: Writer) => void, call: (bytes: number) => number): number {
+    const code = call(this.send(send));
+    if (code !== NEEDS_COLORS) return code;
+    const from = this.answer();
+    const colors = Array.from({ length: from.count() }, () => from.text());
+    const learned = this.send((to) => {
+      to.count(colors.length);
+      for (const css of colors) {
+        to.text(css);
+        for (const part of paintedWith(css)) to.number(part);
+      }
+    });
+    this.exports.learn_colors(learned);
+    return call(this.send(send));
   }
 
   #instance(): Exports {

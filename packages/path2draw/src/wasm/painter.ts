@@ -1,5 +1,4 @@
 import { type DrawSceneOptions, drawOrdered } from "../canvas/draw.ts";
-import { paintedWith } from "../canvas/painted-with.ts";
 import { createSurface, type Surface } from "../canvas/surface.ts";
 import type { Bounds } from "../core/bounds.ts";
 import { IDENTITY, type Matrix } from "../core/matrix.ts";
@@ -24,7 +23,6 @@ const SCALED = 7;
 const AROUND = 8;
 const MOVING = 9;
 
-const NEEDS_COLORS = 2;
 const FADED = 1;
 const FILTERED = 2;
 // The bits of any other one, which is a shape
@@ -104,7 +102,8 @@ export class WasmPainter {
       to.number(isSharp ? 1 : 0);
       to.texts(selected);
     };
-    const isScaled = this.#withColors(send, (bytes) => this.#module.exports.draw(bytes)) !== 0;
+    const isScaled =
+      this.#module.callWithColors(send, (bytes) => this.#module.exports.draw(bytes)) !== 0;
     const plan = this.#module.answer();
     for (let i = plan.count(); i > 0; i--) this.#module.readShape(plan);
     for (let i = plan.count(); i > 0; i--) {
@@ -130,27 +129,10 @@ export class WasmPainter {
       if (only !== undefined) to.text(only);
       writeMoment(to, live);
     };
-    this.#withColors(send, (bytes) => this.#module.exports.play_frame(bytes));
+    this.#module.callWithColors(send, (bytes) => this.#module.exports.play_frame(bytes));
     const plan = this.#module.answer();
     for (let i = plan.count(); i > 0; i--) this.#module.readShape(plan);
     return this.#nodes(plan);
-  }
-
-  /** Calls again with the colors that only a canvas reads, when there are such */
-  #withColors(send: (to: Writer) => void, call: (bytes: number) => number): number {
-    const code = call(this.#module.send(send));
-    if (code !== NEEDS_COLORS) return code;
-    const from = this.#module.answer();
-    const colors = Array.from({ length: from.count() }, () => from.text());
-    const learned = this.#module.send((to) => {
-      to.count(colors.length);
-      for (const css of colors) {
-        to.text(css);
-        for (const part of paintedWith(css)) to.number(part);
-      }
-    });
-    this.#module.exports.learn_colors(learned);
-    return call(this.#module.send(send));
   }
 
   #shape(code: number): Shape {

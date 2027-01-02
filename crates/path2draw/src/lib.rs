@@ -10,4 +10,5 @@ pub mod motion;
 pub mod paint;
 pub mod scene;
 pub mod sort;
+pub mod svg;
 pub mod tools;

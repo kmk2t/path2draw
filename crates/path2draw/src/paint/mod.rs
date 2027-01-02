@@ -12,6 +12,8 @@ use crate::scene::history::{Shown, Store};
 use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Object, Text, Value, key};
 use crate::sort::sort;
+use crate::svg::element::Element;
+use crate::svg::render::{Options, Scene, render};
 use crate::tools::hit::{Ends, hits};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -172,6 +174,20 @@ impl Painter {
     pub fn live_frame(&mut self, items: &[Item]) -> Vec<Node> {
         let live = self.live.as_ref().and_then(|[now, _]| now.as_ref());
         self.motions.frame(Now { play: None, live }, Some(items))
+    }
+
+    /// The SVG of the version that `order` got ready, and `motions` for a drawing that is to play
+    pub fn svg(&mut self, options: &Options) -> Result<Option<Element>, f64> {
+        let Some(table) = self.ordered.version() else {
+            return Ok(None);
+        };
+        let scene = Scene {
+            table,
+            ordered: &self.ordered,
+            motions: &mut self.motions,
+            colors: &mut self.colors,
+        };
+        render(scene, options)
     }
 
     pub fn learn(&mut self, colors: Vec<(Text, color::Rgba)>) {

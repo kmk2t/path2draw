@@ -112,7 +112,7 @@ function groupsMovedShapeByShape(scene: Scene, { groups, filters }: Motions) {
   };
 }
 
-function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
+export function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
   const cycle = loop ? lengthOf(scene).seconds : 0;
   const allFilters = placedFiltersOf(scene);
   const all = motionsOf(scene);
@@ -215,7 +215,9 @@ function svgMotionsOf(scene: Scene, loop: boolean): SVGMotions | undefined {
 export function animatedSVGOf(drawing: Drawing, options: ToAnimatedSVGOptions = {}): string {
   const { loop = false, ...rest } = options;
   if (typeof loop !== "boolean") throw new TypeError("toAnimatedSVG: loop: pass true or false");
-  const atRest = toolEnvOf(drawing)?.store.getScene();
+  const env = toolEnvOf(drawing);
+  if (env?.animatedSVG) return env.animatedSVG(rest, loop) ?? drawing.toSVG(rest);
+  const atRest = env?.store.getScene();
   const scene = atRest && inPlace(atRest);
   const motions = scene && svgMotionsOf(scene, loop);
   return motions ? renderToSVG(scene, rest, motions) : drawing.toSVG(rest);

@@ -24,7 +24,7 @@ pub struct Live {
 }
 
 /// The drawing is played from its start
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Play {
     /// The id of a shape or of a group: nothing else plays
     pub only: Option<Text>,
@@ -101,6 +101,15 @@ struct Placed {
 struct Clock {
     seconds: f64,
     cycle: f64,
+}
+
+/// How a pen draws a shape
+pub(crate) struct Drawing {
+    /// The parts of its marks
+    pub parts: Parts,
+    pub times: Times,
+    /// How far (0 to 1) the pen has come
+    come: f64,
 }
 
 /// What each motion is at
@@ -213,9 +222,9 @@ impl<'a> Clocks<'a> {
 
     /// For each shape that a pen draws: the parts of its marks, and how far the pen has come. Those
     /// of a group are drawn one after the other
-    fn pens(&self) -> Vec<Option<(Parts, f64)>> {
+    fn pens(&self) -> Vec<Option<Drawing>> {
         let Motions { actors, groups, .. } = self.motions;
-        let mut drawn: Vec<Option<(Parts, f64)>> = Vec::new();
+        let mut drawn: Vec<Option<Drawing>> = Vec::new();
         drawn.resize_with(actors.len(), || None);
         let mut draw = |(moving, clock): (&Moving, Clock), shapes: &[usize]| {
             let shapes = shapes.iter().copied();
@@ -232,7 +241,11 @@ impl<'a> Clocks<'a> {
                     [from, done / all]
                 });
                 let parts = parts.collect();
-                drawn[*at] = Some((parts, moving.times.presence(clock.seconds)));
+                drawn[*at] = Some(Drawing {
+                    parts,
+                    times: moving.times,
+                    come: moving.times.presence(clock.seconds),
+                });
             }
         };
         let of_groups = (0..groups.len()).filter_map(|group| {
@@ -241,10 +254,10 @@ impl<'a> Clocks<'a> {
         });
         let mut of_groups: Vec<_> = of_groups.collect();
         sort(&mut of_groups, |(a, _), (b, _)| {
-            groups[*a].depth.cmp(&groups[*b].depth)
+            groups[*a].nest.depth.cmp(&groups[*b].nest.depth)
         });
         for (group, going) in of_groups {
-            let members = &groups[group].members;
+            let members = &groups[group].nest.members;
             if matches!(going.0.kind, Kind::Draw { is_together: true }) {
                 members.iter().for_each(|at| draw(going, &[*at]));
             } else {
@@ -460,7 +473,7 @@ impl Motions {
                     },
                     matrix,
                     form,
-                    part: pen.and_then(|(parts, come)| part_at(marks, parts, *come)),
+                    part: pen.and_then(|pen| part_at(marks, &pen.parts, pen.come)),
                 },
                 layers: clocks.layers(at),
             }
@@ -476,7 +489,14 @@ impl Motions {
         nodes_of(placed, 0)
     }
 
-    fn get_marks_ready(&mut self) {
+    /// Each shape that a pen draws
+    pub(crate) fn drawn_by_pens(&self) -> Vec<Option<Drawing>> {
+        let play = Play::default();
+        let play = Some(&play);
+        Clocks::new(self, Now { play, live: None }).pens()
+    }
+
+    pub(crate) fn get_marks_ready(&mut self) {
         let Motions { actors, groups, .. } = self;
         for actor in actors.iter_mut().filter(|actor| actor.marks.is_none()) {
             let of_groups = actor.around.iter();

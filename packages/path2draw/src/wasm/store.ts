@@ -11,10 +11,12 @@ import type { OutlineTest } from "../pointer/hit.ts";
 import type { Item, Refused, Rewritten } from "../pointer/item.ts";
 import type { PathMaker } from "../pointer/points.ts";
 import type { LiveMoment, MotionsOfDrawing } from "../pointer/tool.ts";
+import type { RenderToSVGOptions } from "../svg/render-svg.ts";
 import type { Reader, Writer } from "./codec.ts";
 import type { DrawingModule, Known } from "./module.ts";
 import { WasmPainter, writeMoment } from "./painter.ts";
 import { pathsIn } from "./paths.ts";
+import { svgOf } from "./svg.ts";
 
 const REFUSED = 2;
 const CAN_UNDO = 1;
@@ -37,6 +39,8 @@ export interface DrawingInModule {
   readonly painter: Pick<WasmPainter, "clear">;
   draw: WasmPainter["draw"];
   readonly motions: MotionsOfDrawing;
+  /** `plays`: it plays once, or again and again. Then it is `undefined` when nothing moves */
+  svg(options?: RenderToSVGOptions, plays?: boolean): string | undefined;
   /** Asks `moments` what moves each time before it draws, or looks for what is at a place */
   follow(moments: () => readonly LiveMoment[]): void;
   /** A `z` above those of all shapes */
@@ -291,6 +295,7 @@ export function createWasmStore(
       },
       frame: (playing, live) => painter.frame(playing, live),
     },
+    svg: (options, plays) => svgOf(module, options, plays),
     follow(next) {
       moments = next;
     },
