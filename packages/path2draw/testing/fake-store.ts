@@ -85,6 +85,23 @@ export interface FakeStore
   undo(): void;
 }
 
+/** What a tool let the module write by itself, as patches */
+function patchesBetween(before: Scene, after: Scene): Patch[] {
+  const gone = Object.keys(before.shapes).filter((id) => !after.shapes[id]);
+  const made = Object.values(after.shapes).filter((shape) => shape !== before.shapes[shape.id]);
+  return [
+    ...gone.map((id) => ({ op: "delete" as const, id })),
+    ...made.map((shape): Patch => {
+      const old = before.shapes[shape.id];
+      if (!old) return { op: "put", shape };
+      const isNew = ([name, value]: [string, unknown]) =>
+        JSON.stringify(value) !== JSON.stringify(old[name as keyof Shape]);
+      const props = Object.fromEntries(Object.entries(shape).filter(isNew));
+      return { op: "update", id: shape.id, props };
+    }),
+  ];
+}
+
 /** The store of a drawing that starts with `shapes` on a 100 × 100 sheet (or the size given). */
 export function fakeStore(
   shapes: readonly Shape[] = [],
@@ -98,16 +115,32 @@ export function fakeStore(
     if (open) open.push(...writes);
     else steps.push(...writes.map((one) => [one]));
   };
+  // What is written through this store is noted as it is, and the rest as what it changed
+  let isNoted = false;
+  let known = store.getScene() as Scene;
+  const noting = <T>(write: () => T): T => {
+    isNoted = true;
+    try {
+      return write();
+    } finally {
+      isNoted = false;
+    }
+  };
+  store.onChange(() => {
+    const before = known;
+    known = store.getScene() as Scene;
+    if (!isNoted) steps.push(patchesBetween(before, known));
+  });
   return {
     inModule: store.inModule,
     getScene: () => store.getScene() as Scene,
     apply(input) {
       const patches = [input].flat() as Patch[];
-      store.apply(patches as Parameters<Store["apply"]>[0]);
+      noting(() => store.apply(patches as Parameters<Store["apply"]>[0]));
       note(...structuredClone(patches));
     },
     appendPoints(id, points, pressures) {
-      const isThere = store.appendPoints(id, points, pressures);
+      const isThere = noting(() => store.appendPoints(id, points, pressures));
       const more = pressures && { pressures: [...pressures] };
       if (isThere) note({ op: "append", id, points: [...points], ...more });
       return isThere;
@@ -123,11 +156,11 @@ export function fakeStore(
         commit() {
           if (open === writes && writes.length > 0) steps.push(writes);
           close();
-          step.commit();
+          noting(step.commit);
         },
         cancel() {
           close();
-          step.cancel();
+          noting(step.cancel);
         },
       };
     },
@@ -137,7 +170,7 @@ export function fakeStore(
     },
     undo() {
       steps.pop();
-      store.undo();
+      noting(store.undo);
     },
   };
 }
