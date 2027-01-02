@@ -1037,6 +1037,7 @@ export function attachDrawingToStore(
       liveNow() ? undefined : inModule?.erase(radius, isPart, selectedIds),
     arranger: () => (liveNow() ? undefined : inModule?.arranger(selectedIds)),
     frames: (unitsPerCssPx: number) => inModule?.frames(selectedIds, unitsPerCssPx),
+    paths: inModule?.paths,
     unitsPerPixel: () => unitsPerPixel().x,
     redraw: schedule,
     color: () => pen.color,

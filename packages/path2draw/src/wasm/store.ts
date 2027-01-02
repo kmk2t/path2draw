@@ -8,9 +8,11 @@ import type { Arranger, Arranging, Frames } from "../pointer/arrange.ts";
 import type { Erasing } from "../pointer/eraser.ts";
 import type { SelectionBox } from "../pointer/frame.ts";
 import type { OutlineTest } from "../pointer/hit.ts";
+import type { PathMaker } from "../pointer/points.ts";
 import type { Reader } from "./codec.ts";
 import type { DrawingModule, Known } from "./module.ts";
 import { WasmPainter } from "./painter.ts";
+import { pathsIn } from "./paths.ts";
 
 const REFUSED = 2;
 const CAN_UNDO = 1;
@@ -48,6 +50,7 @@ export interface DrawingInModule {
   arranger(selected: readonly ShapeId[]): Arranger;
   /** The boxes around the selected shapes as they are shown */
   frames(selected: readonly ShapeId[], unitsPerCssPx: number): Frames;
+  readonly paths: PathMaker;
   news(): News;
   /** As `news`, for what the press shows now, without the shape `hidden` */
   newsOfPress(hidden: ShapeId): News;
@@ -280,6 +283,7 @@ export function createWasmStore(
       const [[all = null], [around = null], parts] = [read(), read(), read()];
       return { all, around, parts };
     },
+    paths: pathsIn(module),
     news() {
       wasm.news();
       return readNews();

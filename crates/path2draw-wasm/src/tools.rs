@@ -4,13 +4,15 @@ use crate::buffers::{with_answer, with_input};
 use crate::codec::{Reader, write_count, write_number, write_text, write_value};
 use crate::drawing::{Drawing, with_drawing};
 use alloc::vec::Vec;
-use path2draw::geometry::fit::point;
+use path2draw::geometry::fit::{Point, point};
+use path2draw::geometry::pen;
 use path2draw::paint::order::Item;
 use path2draw::scene::value::Value;
 use path2draw::tools::drag::Drag;
 use path2draw::tools::erase::Eraser;
 use path2draw::tools::frame::{Frame, Frames, Handles};
 use path2draw::tools::hit;
+use path2draw::tools::points;
 use path2draw::tools::select::{Pressed, selected_in, touched};
 
 /// Whether a point hits a shape that need not be one of the drawing. The input is the shape
@@ -237,4 +239,114 @@ extern "C" fn drag_end(x: f64, y: f64, snaps: bool) {
 #[unsafe(no_mangle)]
 extern "C" fn drag_cancel() {
     with_drawing(|drawing| drawing.drag = None);
+}
+
+/// What can be dragged of a path, which need not be one of the drawing. Whether there is something.
+/// The answer is the points, the place of the first one on a side and of the one for the radius,
+/// each plus 1 or 0, and for a curve its segments. The input is the shape
+#[unsafe(no_mangle)]
+extern "C" fn points_of(bytes: usize, units_per_css_px: f64) -> bool {
+    let shape = with_input(bytes, |input| Reader(input).object());
+    let Some(handles) = points::Handles::of(&shape, units_per_css_px) else {
+        return false;
+    };
+    let place = |place: Option<usize>| place.map_or(0, |place| place + 1);
+    with_answer(|out| {
+        write_count(out, handles.spots.len() * 2);
+        write_points(out, &handles.spots);
+        write_count(out, place(handles.edge_from));
+        write_count(out, place(handles.radius_at));
+        // 0 when no point can be added or removed, or else 1, or 2 for a closed line
+        write_count(
+            out,
+            handles
+                .single_line()
+                .map_or(0, |closed| 1 + closed as usize),
+        );
+        write_count(out, handles.segments().len());
+        for segment in handles.segments() {
+            write_count(out, segment.from);
+            write_count(out, segment.to);
+            write_count(out, segment.is_curved as usize);
+            write_points(out, &segment.cubic);
+        }
+    });
+    true
+}
+
+fn write_points(out: &mut Vec<u8>, points: &[Point]) {
+    for point in points {
+        write_number(out, point.x);
+        write_number(out, point.y);
+    }
+}
+
+/// The path data of a shape after one of its points or segments, `at`, was changed. `how`: 0 moves
+/// the point by `a` and `b`, 1 moves the two controls of the segment by all four, 2 bends the segment
+/// at `c` by `a` and `b`, 3 removes the point, and 4 adds one to the segment at `c`. The input is the
+/// shape
+#[unsafe(no_mangle)]
+extern "C" fn reshape(
+    bytes: usize,
+    units_per_css_px: f64,
+    how: u32,
+    at: usize,
+    a: f64,
+    b: f64,
+    c: f64,
+    d: f64,
+) {
+    let shape = with_input(bytes, |input| Reader(input).object());
+    let handles = points::Handles::of(&shape, units_per_css_px);
+    let by = point(a, b);
+    let path = handles.and_then(|handles| match how {
+        0 => handles.moved(at, by),
+        1 => handles.with_controls(at, [by, point(c, d)]),
+        2 => handles.bent(at, c, by),
+        3 => handles.without(at),
+        _ => handles.with_point(at, c),
+    });
+    with_answer(|out| write_text(out, path.unwrap_or_default().as_bytes()));
+}
+
+/// 1 more than the place of the curve that is nearest to a point, or 0. The answer is how far along
+/// it, and how far away. The input is the numbers of all curves, 8 for each
+#[unsafe(no_mangle)]
+extern "C" fn nearest(bytes: usize, x: f64, y: f64) -> usize {
+    let numbers = with_input(bytes, read_numbers);
+    let (mut best, mut along, mut away) = (0, 0.0, f64::INFINITY);
+    for (i, n) in numbers.as_chunks::<8>().0.iter().enumerate() {
+        let cubic = [0, 2, 4, 6].map(|at| point(n[at], n[at + 1]));
+        let (t, distance) = points::nearest_on(&cubic, point(x, y));
+        if distance < away {
+            (best, along, away) = (i + 1, t, distance);
+        }
+    }
+    with_answer(|out| {
+        write_number(out, along);
+        write_number(out, away);
+    });
+    best
+}
+
+fn read_numbers(input: &[u8]) -> Vec<f64> {
+    let mut input = Reader(input);
+    let count = input.count();
+    input.numbers(count).collect()
+}
+
+/// The path data of a new shape. `kind`: 0 for lines from point to point, 1 for closed ones, 2 for a
+/// line of the pen with the tolerance `by`, 3 for an ellipse between two corners, and 4 for a box
+/// with the radius `by`. The input is the numbers of the points
+#[unsafe(no_mangle)]
+extern "C" fn path_of(bytes: usize, kind: u32, by: f64) {
+    let numbers = with_input(bytes, read_numbers);
+    let corners = || numbers.first_chunk().copied().unwrap_or_default();
+    let path = match kind {
+        0 | 1 => points::lines_data(&numbers, kind == 1),
+        2 => pen::fitted(&numbers, by),
+        3 => points::ellipse_data(corners()),
+        _ => points::round_rect_data(corners(), by),
+    };
+    with_answer(|out| write_text(out, path.as_bytes()));
 }

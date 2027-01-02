@@ -1,6 +1,6 @@
 // Compares the tools of the module with those of JavaScript, which ask the canvas of Chromium: where a
-// shape is hit, at random points of random shapes, what an eraser leaves of random drawings, and what is selected and
-// dragged in them. Run it by hand after a change of `crates/path2draw/src/tools`:
+// shape is hit, at random points of random shapes, what an eraser leaves of random drawings, what is selected and
+// dragged in them, and how paths change when their points do. Run it by hand after a change of `crates/path2draw/src/tools`:
 // node scripts/build-wasm.mjs && node scripts/check-wasm-tools.mjs [shapes] [seed]
 // A difference within half a unit of an edge does not count. About 1 in 30,000 of the others is
 // one too: where a wide line turns sharply, the canvas is not exact.
@@ -14,6 +14,7 @@ const [shapes = 3000, seed = 1] = process.argv.slice(2).map(Number);
 const MOST_DIFFERENT = 1 / 10_000;
 const MOST_ERASED_DIFFERENT = 1 / 200;
 const MOST_ARRANGED_DIFFERENT = 1 / 1000;
+const MOST_PATHS_DIFFERENT = 1 / 1000;
 
 const src = resolve(import.meta.dirname, "../src");
 // There is no such file
@@ -31,6 +32,10 @@ const [{ output }] = await build({
              export { eraserTool } from "${src}/pointer/eraser.ts";
              export { arrangerIn, framesIn } from "${src}/pointer/arrange.ts";
              export { selectedShapesIn } from "${src}/pointer/frame.ts";
+             export { handlesOf, nearestOf } from "${src}/pointer/edit.ts";
+             export { linesData } from "${src}/pointer/points.ts";
+             export { ellipseData, roundRectData } from "${src}/pointer/shapes.ts";
+             export { fittedPathData } from "${src}/core/bezier.ts";
              export { toolFunction } from "${src}/pointer/tool.ts";
              export { createSceneStore } from "${src}/core/memory-store.ts";
              export { unseenIds } from "${src}/core/morph-pairs.ts";
@@ -305,7 +310,94 @@ async function compare({ code, wasm, shapes, seed }) {
       arrangedDifferent.push({ shapes: shapesOfScene, plan, expected, made });
     }
   }
-  return { counts, different, erased, erasedDifferent, arranged, arrangedDifferent };
+
+  const paths = { shapes: 0, withPoints: 0, boxes: 0 };
+  const pathsDifferent = [];
+  const inJs = {
+    handlesOf: path2draw.handlesOf,
+    nearest: path2draw.nearestOf,
+    lines: (points, isClosed) => path2draw.linesData({}, points, isClosed),
+    fitted: path2draw.fittedPathData,
+    ellipse: path2draw.ellipseData,
+    roundRect: path2draw.roundRectData,
+  };
+  const inModule = path2draw.createWasmStore(drawing, { schema: 2, infinite: true, shapes: {} })
+    .inModule.paths;
+  const ofPath = (all, { shape, units, by, t, place, corners, points, isClosed, size }) => {
+    const handles = all.handlesOf(shape, units);
+    const places = handles ? Array.from({ length: handles.spots.length / 2 }, (_, i) => i) : [];
+    const { curve, addRemove } = handles ?? {};
+    const segments = [...(curve?.segments.keys() ?? [])];
+    return {
+      spots: handles?.spots,
+      places: [handles?.edgeFrom, handles?.radiusAt, addRemove?.closed],
+      segments: curve?.segments.map((one) => [one.from, one.to, !!one.curved, one.cubic]),
+      moved: places.map((i) => handles.move(i, ...by)),
+      controls: segments.map((i) => [
+        curve.moveControls(i, [...by, 0, 0]),
+        curve.moveControls(i, [0, 0, ...by]),
+        curve.bend(i, t)(...by),
+      ]),
+      // A point alone cannot be removed
+      removed: addRemove && places.length > 1 && places.map((i) => addRemove.remove(i)),
+      added: addRemove && segments.map((i) => addRemove.add(i, t)),
+      nearest:
+        curve &&
+        all.nearest(
+          curve.segments.map((one) => one.cubic),
+          ...place,
+        ),
+      made: [
+        all.lines(points, isClosed),
+        all.fitted(points, size),
+        all.ellipse(...corners),
+        all.roundRect(...corners, size),
+      ],
+    };
+  };
+  for (let i = 0; i < shapes; i++) {
+    const made = shape();
+    const pair = () => [number(), number()];
+    const corners = [...pair(), ...pair()];
+    const size = one([0, 0.5, 3, 20]);
+    const box = [
+      () => inJs.ellipse(...corners),
+      () => inJs.roundRect(...corners, size),
+      () => inJs.lines([0, 0, corners[0], 0, corners[0], corners[1], 0, corners[1]], true),
+    ];
+    const simple = () =>
+      `M${numbers(2)}${few(5, () => one([`L${numbers(2)}`, `C${numbers(6)}`, `Q${numbers(4)}`])).join("")}`;
+    if (made.type === "path" && random() < 0.7) {
+      made.d = one([...box, simple, simple, () => `${simple()}Z`])();
+    }
+    const plan = {
+      shape: made,
+      units: one([0.5, 1, 3]),
+      by: random() < 0.2 ? [0, 9] : [number() - 50, number() - 50],
+      t: random(),
+      place: pair(),
+      corners,
+      points: few(12, pair).flat(),
+      isClosed: random() < 0.5,
+      size: size || 0.5,
+    };
+    const expected = ofPath(inJs, plan);
+    const answer = ofPath(inModule, plan);
+    paths.shapes++;
+    if (expected.spots) paths.withPoints++;
+    if (expected.places[0]) paths.boxes++;
+    if (!isAlike(expected, answer)) pathsDifferent.push({ plan, expected, made: answer });
+  }
+  return {
+    paths,
+    pathsDifferent,
+    counts,
+    different,
+    erased,
+    erasedDifferent,
+    arranged,
+    arrangedDifferent,
+  };
 }
 
 const demo = createRequire(resolve(import.meta.dirname, "../../../demo/package.json"));
@@ -314,15 +406,26 @@ try {
   const page = await browser.newPage();
   const wasm = readFileSync(wasmFile).toString("base64");
   const given = { code: output[0].code, wasm, shapes, seed };
-  const { counts, different, erased, erasedDifferent, arranged, arrangedDifferent } =
-    await page.evaluate(compare, given);
+  const {
+    counts,
+    different,
+    erased,
+    erasedDifferent,
+    arranged,
+    arrangedDifferent,
+    paths,
+    pathsDifferent,
+  } = await page.evaluate(compare, given);
   for (const one of different) console.log(JSON.stringify(one));
   console.log(counts, `different: ${different.length}`);
   for (const one of erasedDifferent.slice(0, 5)) console.log(JSON.stringify(one));
   console.log(erased, `different: ${erasedDifferent.length}`);
   for (const one of arrangedDifferent.slice(0, 5)) console.log(JSON.stringify(one));
   console.log(arranged, `different: ${arrangedDifferent.length}`);
+  for (const one of pathsDifferent.slice(0, 5)) console.log(JSON.stringify(one));
+  console.log(paths, `different: ${pathsDifferent.length}`);
   const isTooMuch =
+    pathsDifferent.length > paths.shapes * MOST_PATHS_DIFFERENT ||
     arrangedDifferent.length > arranged.drawings * MOST_ARRANGED_DIFFERENT ||
     different.length > counts.points * MOST_DIFFERENT ||
     erasedDifferent.length > erased.drags * MOST_ERASED_DIFFERENT;

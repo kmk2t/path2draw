@@ -19,6 +19,7 @@ import {
   strokeFrameAroundSelection,
   writeExisting,
 } from "./frame.ts";
+import type { Curve, Handles, Nearest, PathMaker, Pull, Segment } from "./points.ts";
 import { ellipseData, roundRectData } from "./shapes.ts";
 import { openWordsOf, type TextField, textFieldLabel } from "./text-field.ts";
 import {
@@ -26,18 +27,16 @@ import {
   checkOptionalNumberOrFunction,
   defineTool,
   type Tool,
+  type ToolEnv,
   type ToolFunction,
 } from "./tool.ts";
 import { type Drag, isSecondPress, movesAfter, type PointerSample } from "./track.ts";
 
 export type { EditToolOptions };
 
-type FlatXYPairs = readonly number[];
-
 type XY = readonly [number, number];
 type Loose = readonly [string, ...number[]];
 type Quad = [number, number, number, number];
-type Pull = (dx: number, dy: number) => ShapeProps;
 
 const COS_OF_A_SMOOTH_NODE = Math.cos((10 * Math.PI) / 180);
 
@@ -45,35 +44,13 @@ const xyAt = (list: readonly number[], i: number): XY => [list[i] as number, lis
 const cubicIn = (matrix: Matrix, cubic: readonly number[]): number[] =>
   cubic.flatMap((n, i) => (i % 2 ? [] : applyToPoint(matrix, n, cubic[i + 1] as number)));
 
-interface Segment {
+/** With its place among the commands */
+interface Written extends Segment {
   command: number;
-  from: number;
-  to: number;
-  cubic: readonly number[];
-  curved?: boolean;
-}
-
-interface Curve {
-  segments: readonly Segment[];
-  bend(segment: number, t: number): Pull;
-  moveControls?(segment: number, moves: readonly number[]): ShapeProps;
 }
 
 const aroundIn = (segments: readonly Segment[], node: number): number[] =>
   segments.flatMap((s, i) => (s.from === node || s.to === node ? [i] : []));
-
-interface Handles {
-  spots: FlatXYPairs;
-  move(handle: number, dx: number, dy: number): ShapeProps;
-  curve?: Curve;
-  edgeFrom?: number;
-  radiusAt?: number;
-  addRemove?: {
-    closed?: boolean;
-    remove(handle: number): ShapeProps;
-    add(segment: number, t: number): ShapeProps;
-  };
-}
 
 const bendAt = (t: number): number => Math.min(5 / 6, Math.max(1 / 6, t));
 
@@ -230,7 +207,7 @@ function boxHandles(
 function curvePathHandles(commands: readonly Command[]): Handles {
   const SAME_COORDINATE_WITHIN = 1e-3;
   const spots: number[] = [];
-  const segments: Segment[] = [];
+  const segments: Written[] = [];
   const moveTos: number[] = [];
   let at: XY = [0, 0];
   let subpathStart = at;
@@ -290,7 +267,7 @@ function curvePathHandles(commands: readonly Command[]): Handles {
     ),
   });
   const moveControls = (index: number, moves: readonly number[]): ShapeProps => {
-    const own = segments[index] as Segment;
+    const own = segments[index] as Written;
     const cubic = own.cubic.map((n, i) => n + (moves[i - 2] ?? 0));
     const changes = new Map([[own.command, cubic.slice(2)]]);
     for (const control of [1, 2] as const) {
@@ -318,7 +295,7 @@ function curvePathHandles(commands: readonly Command[]): Handles {
     }
     return write(changes);
   };
-  const endOf = ({ cubic }: Segment): Loose => ["M", cubic[6] as number, cubic[7] as number];
+  const endOf = ({ cubic }: Written): Loose => ["M", cubic[6] as number, cubic[7] as number];
   const rewrite = (next: readonly Loose[]): ShapeProps => ({
     d: relativePathData(next as Writable[]),
   });
@@ -334,7 +311,7 @@ function curvePathHandles(commands: readonly Command[]): Handles {
             return rewrite(
               after
                 ? [endOf(after), ...list.slice(after.command + 1)]
-                : list.toSpliced((before as Segment).command, 1),
+                : list.toSpliced((before as Written).command, 1),
             );
           }
           const wraps = before.command > after.command;
@@ -354,7 +331,7 @@ function curvePathHandles(commands: readonly Command[]): Handles {
           );
         },
         add(segment: number, t: number) {
-          const { command, cubic, curved } = segments[segment] as Segment;
+          const { command, cubic, curved } = segments[segment] as Written;
           const [left, right] = split(cubic, t);
           const part = (half: number[]): Loose =>
             curved ? ["C", ...half.slice(2)] : ["L", ...half.slice(6)];
@@ -384,7 +361,7 @@ function curvePathHandles(commands: readonly Command[]): Handles {
         );
       }
       for (const index of aroundIn(segments, handle)) {
-        const { command, from, to, cubic, curved } = segments[index] as Segment;
+        const { command, from, to, cubic, curved } = segments[index] as Written;
         if (closes(command)) continue;
         const moved = cubic.map(
           (n, i) => n + (i > 1 && (i < 4 ? from : to) === handle ? (i % 2 ? dy : dx) : 0),
@@ -438,25 +415,29 @@ function controlsOf(curve: Curve, matrix: Matrix, segments: readonly number[]): 
   });
 }
 
+export function nearestOf(cubics: readonly (readonly number[])[], x: number, y: number): Nearest {
+  let nearest = { at: -1, t: 0, away: Number.POSITIVE_INFINITY };
+  cubics.forEach((cubic, at) => {
+    const t = nearestT(cubic, x, y);
+    const [px, py] = pointAt(cubic, t);
+    const away = Math.hypot(px - x, py - y);
+    if (away < nearest.away) nearest = { at, t, away };
+  });
+  return nearest;
+}
+
 function nearestSegment(
+  paths: PathMaker | undefined,
   curve: Curve,
   matrix: Matrix,
   segments: Iterable<number>,
   x: number,
   y: number,
 ): { segment: number; t: number; away: number } {
-  let nearest = { segment: -1, t: 0, away: Number.POSITIVE_INFINITY };
-  for (const segment of segments) {
-    const world = cubicIn(matrix, (curve.segments[segment] as Segment).cubic);
-    for (let i = 0; i < world.length - 2; i += 6) {
-      const piece = world.slice(i, i + 8);
-      const t = nearestT(piece, x, y);
-      const [px, py] = pointAt(piece, t);
-      const away = Math.hypot(px - x, py - y);
-      if (away < nearest.away) nearest = { segment, t: i / 6 + t, away };
-    }
-  }
-  return nearest;
+  const among = [...segments];
+  const worlds = among.map((i) => cubicIn(matrix, (curve.segments[i] as Segment).cubic));
+  const { at, t, away } = (paths?.nearest ?? nearestOf)(worlds, x, y);
+  return { segment: among[at] ?? -1, t, away };
 }
 
 export function handlesOf(shape: Shape, unitsPerCssPx: number): Handles | null {
@@ -464,6 +445,12 @@ export function handlesOf(shape: Shape, unitsPerCssPx: number): Handles | null {
   if (collapsedByItsTransform || shape.type !== "path" || shape.text || shape.image) return null;
   return pathHandles(shape, unitsPerCssPx);
 }
+
+export const handlesIn = (
+  { paths }: Pick<ToolEnv, "paths">,
+  shape: Shape,
+  unitsPerCssPx: number,
+): Handles | null => (paths?.handlesOf ?? handlesOf)(shape, unitsPerCssPx);
 
 export function editTool(options: EditToolOptions = {}, pressBesideTheShape?: ToolFunction): Tool {
   checkOptionalNumberOrFunction("editTool", "tolerance", options.tolerance, false);
@@ -549,7 +536,7 @@ export function editTool(options: EditToolOptions = {}, pressBesideTheShape?: To
       };
 
       const selected = selectedIn(scene, env);
-      const handles = selected && handlesOf(selected, unitsPerCssPx);
+      const handles = selected && handlesIn(env, selected, unitsPerCssPx);
       const curve = handles?.curve;
       const chosenNow = chosenOf(selected, handles ?? null);
       const choose = (node: number, segments: readonly number[], nodes?: number): void => {
@@ -611,7 +598,14 @@ export function editTool(options: EditToolOptions = {}, pressBesideTheShape?: To
             const fewest = closed ? FEWEST_POINTS_OF_A_CLOSED_SHAPE : FEWEST_POINTS_OF_AN_OPEN_LINE;
             if (count > fewest) props = points.remove(grabbed);
           } else if (curve) {
-            const near = nearestSegment(curve, matrix, curve.segments.keys(), press.x, press.y);
+            const near = nearestSegment(
+              env.paths,
+              curve,
+              matrix,
+              curve.segments.keys(),
+              press.x,
+              press.y,
+            );
             if (near.away <= range && hit.test(outlineOnly, press.x, press.y, tolerance)) {
               props = points.add(near.segment, near.t);
               afterAdding = () => {
@@ -635,7 +629,14 @@ export function editTool(options: EditToolOptions = {}, pressBesideTheShape?: To
         let pull = grab?.[2];
         if (curve && grabbed >= 0) choose(grabbed, aroundIn(curve.segments, grabbed));
         if (curve && chosenNow && !grab) {
-          const bent = nearestSegment(curve, matrix, chosenNow.segments, press.x, press.y);
+          const bent = nearestSegment(
+            env.paths,
+            curve,
+            matrix,
+            chosenNow.segments,
+            press.x,
+            press.y,
+          );
           if (bent.away <= range) pull = curve.bend(bent.segment, bent.t);
         }
         if (pull) {
@@ -676,7 +677,8 @@ export function editTool(options: EditToolOptions = {}, pressBesideTheShape?: To
         () => {
           if (curve && !besideTheShape) {
             choose(-1, [
-              nearestSegment(curve, matrix, curve.segments.keys(), press.x, press.y).segment,
+              nearestSegment(env.paths, curve, matrix, curve.segments.keys(), press.x, press.y)
+                .segment,
             ]);
           }
         },
@@ -690,7 +692,7 @@ export function editTool(options: EditToolOptions = {}, pressBesideTheShape?: To
         field?.place();
         const shape = selectedIn(scene(), env);
         const unitsPerCssPx = env.unitsPerPixel?.() ?? 1;
-        const handles = shape && handlesOf(shape, unitsPerCssPx);
+        const handles = shape && handlesIn(env, shape, unitsPerCssPx);
         if (!pressBesideTheShape || !handles?.curve) {
           strokeFrameAroundSelection(ctx, scene(), env, color);
         }

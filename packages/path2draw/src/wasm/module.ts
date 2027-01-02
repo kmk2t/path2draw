@@ -53,6 +53,19 @@ export interface Exports {
   drag_to(x: number, y: number, snaps: boolean): void;
   drag_end(x: number, y: number, snaps: boolean): void;
   drag_cancel(): void;
+  points_of(bytes: number, unitsPerCssPx: number): number;
+  reshape(
+    bytes: number,
+    unitsPerCssPx: number,
+    how: number,
+    at: number,
+    a: number,
+    b: number,
+    c: number,
+    d: number,
+  ): void;
+  nearest(bytes: number, x: number, y: number): number;
+  path_of(bytes: number, kind: number, by: number): void;
   forget_pictures(): void;
   draw(bytes: number): number;
   top_z(): void;
