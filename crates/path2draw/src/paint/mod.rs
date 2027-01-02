@@ -8,6 +8,7 @@ pub mod reach;
 use crate::scene::history::{Shown, Store};
 use crate::scene::table::{Shape, Table};
 use crate::scene::value::{Object, Text, Value, key};
+use crate::sort::sort;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use layers::{Frame, Layers, Step};
@@ -22,7 +23,7 @@ struct IdSet(Vec<Text>);
 
 impl IdSet {
     fn new(mut ids: Vec<Text>) -> Self {
-        ids.sort_unstable_by(|a, b| a.bytes().cmp(b.bytes()));
+        sort(&mut ids, |a, b| a.bytes().cmp(b.bytes()));
         IdSet(ids)
     }
 

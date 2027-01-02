@@ -30,6 +30,16 @@ function clipTo(ctx: Context, parts: readonly Box[]): void {
   ctx.clip();
 }
 
+export interface Frame {
+  /** The point (x, y) of the drawing is at the pixel (x * sx + tx, y * sy + ty) */
+  readonly at: readonly [sx: number, sy: number, tx: number, ty: number];
+  /** The part of the drawing that the canvas shows */
+  readonly view: Bounds;
+  readonly selected: readonly ShapeId[];
+  /** The zoom rests, so nothing is shown scaled */
+  readonly isSharp: boolean;
+}
+
 /** Does on the canvas what the module says: it knows what the canvas and the pictures show */
 export class WasmPainter {
   readonly #module: DrawingModule;
@@ -56,25 +66,16 @@ export class WasmPainter {
     this.#spare = undefined;
   }
 
-  /**
-   * @param ctx Its transform is the view: a scale and a translation
-   * @returns Whether the shapes are shown scaled, and so not sharp
-   */
-  draw(
-    ctx: Context,
-    { view, ...options }: DrawSceneOptions & { view: Bounds },
-    selected: readonly ShapeId[],
-    isSharp = false,
-  ): boolean {
-    const { a, d, e, f } = ctx.getTransform();
+  /** Returns whether the shapes are shown scaled, and so not sharp */
+  draw(ctx: Context, frame: Frame, options: DrawSceneOptions): boolean {
+    const { at, view, selected, isSharp } = frame;
     const { width, height } = ctx.canvas;
     const bytes = this.#module.send((to) => {
-      for (const n of [width, height, a, d, e, f, view.x, view.y, view.width, view.height]) {
+      for (const n of [width, height, ...at, view.x, view.y, view.width, view.height]) {
         to.number(n);
       }
       to.number(isSharp ? 1 : 0);
-      to.count(selected.length);
-      for (const id of selected) to.text(id);
+      to.texts(selected);
     });
     const isScaled = this.#module.exports.draw(bytes) !== 0;
     const plan = this.#module.answer();
@@ -182,7 +183,7 @@ export class WasmPainter {
     const [sx, sy, tx, ty] = [plan.number(), plan.number(), plan.number(), plan.number()];
     const shapes = Array.from({ length: plan.count() }, (): Shape => {
       const code = plan.count();
-      const shape = this.#module.shapeAt(code >>> 1);
+      const shape = this.#module.shapeAt(code >>> 2, (code & 2) !== 0);
       return code & 1 ? faint(shape as PathShape) : shape;
     });
     ctx.save();

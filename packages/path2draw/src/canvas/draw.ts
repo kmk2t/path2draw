@@ -50,7 +50,7 @@ type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 /** Clears `area` (in drawing units; default the sheet) and fills it with the background. */
 export function clearScene(
   ctx: Context,
-  scene: Scene,
+  scene: Pick<Scene, "width" | "height" | "background">,
   { x, y, width, height }: Bounds = { x: 0, y: 0, width: scene.width, height: scene.height },
 ): void {
   ctx.clearRect(x, y, width, height);

@@ -81,8 +81,16 @@ impl<'a> Edit<'a> {
                 _ => next.set(key.clone(), value.clone()),
             }
         }
-        let value = Value::Object(next.clone());
-        check_shape(&value, &[b"shapes.", old.id()].concat())?;
+        // These are right or wrong whatever the rest of the shape is, and the patch is checked
+        let alone = [key::Z, key::TRANSFORM, key::STYLE, key::HIDDEN, key::LOCKED];
+        if !props
+            .properties()
+            .iter()
+            .all(|(key, _)| alone.contains(key))
+        {
+            let value = Value::Object(next.clone());
+            check_shape(&value, &[b"shapes.", old.id()].concat())?;
+        }
         let shape = self.names.shape(next, Some(&old));
         self.set(number, Some(shape));
         Ok(None)

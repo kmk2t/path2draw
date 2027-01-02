@@ -5,6 +5,7 @@ use super::ids::Ids;
 use super::value::{Object, Text, Value, key};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
+use core::cmp::Ordering;
 
 /// A shape never changes: a change makes another one
 #[derive(Debug)]
@@ -27,6 +28,20 @@ impl Shape {
 
     pub fn z(&self) -> &[u8] {
         self.text(&key::Z)
+    }
+
+    /// Which one is drawn first
+    pub fn compare(&self, other: &Shape) -> Ordering {
+        let by_z = self.z().cmp(other.z());
+        by_z.then_with(|| self.id().cmp(other.id()))
+    }
+
+    /// Whether both have the same place in the order
+    pub fn has_place_of(&self, other: &Shape) -> bool {
+        [key::Z, key::ID].iter().all(|key| {
+            let (own, its) = (self.value.get(key), other.value.get(key));
+            own.is_shared_with(its) || own == its
+        })
     }
 
     pub fn is_stroke(&self) -> bool {
@@ -56,6 +71,11 @@ impl Table {
             background,
             parts: Vec::new(),
         }
+    }
+
+    /// All numbers are below it
+    pub fn end(&self) -> u32 {
+        (self.parts.len() * PART) as u32
     }
 
     pub fn at(&self, number: u32) -> Option<&Arc<Shape>> {

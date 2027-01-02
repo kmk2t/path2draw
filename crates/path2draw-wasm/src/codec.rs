@@ -84,68 +84,79 @@ impl<'a> Reader<'a> {
     }
 }
 
-pub fn write_count(out: &mut Vec<u8>, count: usize) {
-    out.extend_from_slice(&(count as u32).to_le_bytes());
+/// Where the bytes go
+pub trait Out {
+    fn put(&mut self, bytes: &[u8]);
 }
 
-pub fn write_number(out: &mut Vec<u8>, n: f64) {
-    out.extend_from_slice(&n.to_le_bytes());
+impl Out for Vec<u8> {
+    fn put(&mut self, bytes: &[u8]) {
+        self.extend_from_slice(bytes);
+    }
 }
 
-pub fn write_text(out: &mut Vec<u8>, text: &[u8]) {
+pub fn write_count(out: &mut impl Out, count: usize) {
+    out.put(&(count as u32).to_le_bytes());
+}
+
+pub fn write_number(out: &mut impl Out, n: f64) {
+    out.put(&n.to_le_bytes());
+}
+
+pub fn write_text(out: &mut impl Out, text: &[u8]) {
     write_count(out, text.len());
-    out.extend_from_slice(text);
+    out.put(text);
 }
 
-pub fn write_value(out: &mut Vec<u8>, value: &Value) {
+pub fn write_value(out: &mut impl Out, value: &Value) {
     match value {
-        Value::Undefined => out.push(UNDEFINED),
-        Value::Null => out.push(NULL),
-        Value::Bool(false) => out.push(FALSE),
-        Value::Bool(true) => out.push(TRUE),
+        Value::Undefined => out.put(&[UNDEFINED]),
+        Value::Null => out.put(&[NULL]),
+        Value::Bool(false) => out.put(&[FALSE]),
+        Value::Bool(true) => out.put(&[TRUE]),
         Value::Number(n) => {
-            out.push(NUMBER);
+            out.put(&[NUMBER]);
             write_number(out, *n);
         }
         Value::Text(text) => {
-            out.push(TEXT);
+            out.put(&[TEXT]);
             write_text(out, text.bytes());
         }
         Value::Numbers(list) => {
-            out.push(NUMBERS);
+            out.put(&[NUMBERS]);
             write_count(out, list.len());
             list.iter().for_each(|n| write_number(out, *n));
         }
         Value::List(list) => {
-            out.push(LIST);
+            out.put(&[LIST]);
             write_count(out, list.len());
             list.iter().for_each(|one| write_value(out, one));
         }
         Value::Object(object) => {
-            out.push(OBJECT);
+            out.put(&[OBJECT]);
             write_object(out, object);
         }
-        Value::Other => out.push(OTHER),
+        Value::Other => out.put(&[OTHER]),
     }
 }
 
-pub fn write_object(out: &mut Vec<u8>, object: &Object) {
+pub fn write_object(out: &mut impl Out, object: &Object) {
     write_object_after(out, object, &Object::default());
 }
 
 /// Leaves out the long values that the object shares with `before`, which JavaScript has
-pub fn write_object_after(out: &mut Vec<u8>, object: &Object, before: &Object) {
+pub fn write_object_after(out: &mut impl Out, object: &Object, before: &Object) {
     write_count(out, object.properties().len());
     for (key, value) in object.properties() {
         match key {
-            Key::Known(at) => out.push(*at),
+            Key::Known(at) => out.put(&[*at]),
             Key::Other(text) => {
-                out.push(OTHER_NAME);
+                out.put(&[OTHER_NAME]);
                 write_text(out, text.bytes());
             }
         }
         if value.is_shared_with(before.get(key)) {
-            out.push(SAME);
+            out.put(&[SAME]);
         } else {
             write_value(out, value);
         }

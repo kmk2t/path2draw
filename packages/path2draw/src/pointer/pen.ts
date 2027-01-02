@@ -36,7 +36,7 @@ function penFunction(options: PenToolOptions): ToolFunction {
     const pen = lineStyleOf(options, env);
     const fillStyle = env.fill?.() ?? null;
     const id = newShapeId();
-    const z = topZ(store.getScene());
+    const z = env.topZ?.() ?? topZ(store.getScene());
     const points: number[] = [];
     const pressures: number[] = [];
     let sent = 0;

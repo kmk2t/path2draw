@@ -3,7 +3,7 @@ import { clearScene, type drawShapes } from "../canvas/draw.ts";
 import { createImageStore } from "../canvas/images.ts";
 import { StillLayers } from "../canvas/still-layers.ts";
 import type { Bounds } from "../core/bounds.ts";
-import { sceneFromData, sceneToData, strokeAsPath, withPathsOnly } from "../core/data.ts";
+import { sceneToData, strokeAsPath } from "../core/data.ts";
 import { exportBox } from "../core/drawn-bounds.ts";
 import {
   type GroupFilters,
@@ -43,7 +43,6 @@ import {
   type Matrix,
   multiply,
 } from "../core/matrix.ts";
-import { createSceneStore } from "../core/memory-store.ts";
 import { asSeen, unseenIds } from "../core/morph-pairs.ts";
 import { parsePathData } from "../core/parse.ts";
 import { passPathBox, readPath, setPathBox } from "../core/path-box.ts";
@@ -68,9 +67,11 @@ import type {
   ToSVGOptions,
 } from "../publicInterface.ts";
 import { renderToSVG } from "../svg/render-svg.ts";
+import type { News, WasmStore } from "../wasm/store.ts";
 import { bitmapSize } from "./bitmap-size.ts";
 import { createHitTester, touchable } from "./hit.ts";
 import { type Inset, internals, type Painter } from "./internals.ts";
+import { storeOfData, storeOfSheet } from "./new-store.ts";
 import { curveBounds } from "./shape-d.ts";
 import { shapeDataOf, shapeFromData } from "./shape-data.ts";
 import { ShapePaths } from "./shape-paths.ts";
@@ -439,7 +440,7 @@ function createHitContext(): CanvasRenderingContext2D | OffscreenCanvasRendering
 function createStore(options: DrawOptions): SceneStore {
   const { data, background, historyLimit } = options;
   const limit = historyLimit === undefined ? {} : { historyLimit };
-  if (data !== undefined) return createSceneStore(withPathsOnly(sceneFromData(data)), limit);
+  if (data !== undefined) return storeOfData(data, limit);
   if ((options.width === undefined) !== (options.height === undefined)) {
     throw new RangeError("draw: pass both width and height, or neither");
   }
@@ -450,7 +451,7 @@ function createStore(options: DrawOptions): SceneStore {
   const width = side("width");
   const height = side("height");
   if (background !== undefined) checkColor(background, "draw: background");
-  return createSceneStore(
+  return storeOfSheet(
     { width, height, ...(background === undefined ? {} : { background }) },
     limit,
   );
@@ -509,7 +510,9 @@ export function attachDrawingToStore(
           "a number from 0 to 1",
           (n) => n <= 1 && n >= 0,
         );
-  const infinite = isInfinite(store.getScene());
+  const { inModule } = store as Partial<WasmStore>;
+  const sheet = () => inModule?.sheet ?? store.getScene();
+  const infinite = isInfinite(sheet());
   /** Throws for an option that needs a sheet, on an infinite canvas. */
   const needsASheet = (what: string): void => {
     if (infinite) throw new RangeError(`${what} needs width and height`);
@@ -529,6 +532,7 @@ export function attachDrawingToStore(
   const layers = new StillLayers();
   const paintLayersAnew = (): void => {
     layers.clear();
+    inModule?.painter.clear();
     schedule();
   };
   const images = createImageStore(paintLayersAnew);
@@ -562,10 +566,21 @@ export function attachDrawingToStore(
   const shapeWithId = (id: ShapeId | null, { shapes } = store.getScene()): Shape | undefined =>
     id !== null && Object.hasOwn(shapes, id) ? shapes[id] : undefined;
 
+  const topZNow = (): string => inModule?.topZ() ?? topZ(store.getScene());
+
   /** The scene without the shapes a drag in progress has added (the line the pen is drawing). */
   let settledMemo: { scene: Scene; base: Scene; value: Scene } | null = null;
   const settled = (): Scene => {
     const scene = store.getScene();
+    if (inModule) {
+      const added = tracker.active ? inModule.addedByPress() : [];
+      if (!added.length) return scene;
+      if (settledMemo?.scene === scene) return settledMemo.value;
+      const shapes = { ...scene.shapes };
+      for (const id of added) delete shapes[id];
+      settledMemo = { scene, base: scene, value: { ...scene, shapes } };
+      return settledMemo.value;
+    }
     if (!dragBase) return scene;
     const base = dragBase;
     if (settledMemo?.scene === scene && settledMemo.base === base) return settledMemo.value;
@@ -600,6 +615,10 @@ export function attachDrawingToStore(
   let selectedIds: readonly ShapeId[] = [];
   let selectionMemo: ShapeSelection = NOTHING_SELECTED;
   const currentSelection = (): ShapeSelection => {
+    if (selectedIds.length === 0) {
+      selectionMemo = NOTHING_SELECTED;
+      return selectionMemo;
+    }
     const { list, byId } = currentShapes();
     const shapes =
       selectedIds.length < 2
@@ -629,7 +648,7 @@ export function attachDrawingToStore(
   };
 
   const listeners = new Set<(change: DrawingChange) => void>();
-  let publishedShapes = currentShapes().byId;
+  let publishedShapes = inModule ? new Map<ShapeId, ShapeData>() : currentShapes().byId;
   let publishedSelection = currentSelection();
   let viewChangedWhileEnding = false;
   let liveSeen: Map<ShapeId, ShapeData> | null = null;
@@ -644,6 +663,11 @@ export function attachDrawingToStore(
     }
     return shapes;
   };
+  const told = ({ gone, made }: News, isLive = false): Record<string, ShapeData | null> =>
+    Object.fromEntries([
+      ...gone.map((id) => [id, null]),
+      ...made.map((shape) => [shape.id, shapeDataOf(shape, isLive)]),
+    ]);
   /** Calls the listeners of `onChange` with what changed since the last call. */
   const notify = (viewChanged = false, inFrame = false): void => {
     if (destroyed) return;
@@ -652,7 +676,10 @@ export function attachDrawingToStore(
       return;
     }
     let shapes: Record<string, ShapeData | null> = {};
-    if (inFrame) {
+    if (inModule) {
+      if (inFrame) shapes = told(inModule.newsOfPress(previewId), true);
+      else if (!tracker.active) shapes = told(inModule.news());
+    } else if (inFrame) {
       const shown = Object.values(shownScene().shapes).filter((shape) => shape.id !== previewId);
       const byId = new Map(shown.map((shape) => [shape.id, shapeDataOf(shape, true)]));
       shapes = differences(liveSeen ?? publishedShapes, byId);
@@ -706,6 +733,14 @@ export function attachDrawingToStore(
       };
     };
   const publishOnlyWritten = (ids: readonly ShapeId[], selectionChanged: boolean): void => {
+    if (inModule) {
+      const shapes = told(inModule.newsOf(ids));
+      if (selectionChanged) publishedSelection = currentSelection();
+      if (Object.keys(shapes).length || selectionChanged) {
+        callAll(writeListeners, shapes, selectionChanged, false);
+      }
+      return;
+    }
     const { byId } = currentShapes();
     const published = new Map(publishedShapes);
     const shapes: Record<string, ShapeData | null> = {};
@@ -754,16 +789,16 @@ export function attachDrawingToStore(
   const baseWidth = (width: number): number | undefined =>
     fit === "contain" ? undefined : fit === "width" ? width : fit.width;
   const viewWithFit = (): View =>
-    fit === "contain" ? zoomed : { ...zoomed, baseWidth: baseWidth(store.getScene().width) };
+    fit === "contain" ? zoomed : { ...zoomed, baseWidth: baseWidth(sheet().width) };
   const unitsPerPixel = (): { x: number; y: number } => {
     const { width, height } = contentBox(canvas);
-    const scene = store.getScene();
+    const scene = sheet();
     const base = baseWidth(scene.width);
     const x = (base ?? scene.width) / (width * zoomed.zoom);
     return { x, y: base === undefined ? scene.height / (height * zoomed.zoom) : x };
   };
   const shown = (zoom = zoomed.zoom): { width: number; height: number } => {
-    const scene = store.getScene();
+    const scene = sheet();
     const base = baseWidth(scene.width);
     const width = (base ?? scene.width) / zoom;
     if (base === undefined) return { width, height: scene.height / zoom };
@@ -775,7 +810,7 @@ export function attachDrawingToStore(
   };
   const scrollable = (): boolean => {
     if (infinite || zoomed.zoom > 1) return true;
-    const scene = store.getScene();
+    const scene = sheet();
     const area = shown();
     return area.width < scene.width || area.height < scene.height;
   };
@@ -800,6 +835,10 @@ export function attachDrawingToStore(
     const base = store.getScene();
     if (draft.length === 0) return base;
     if (shownMemo?.base === base && shownMemo.draft === draft) return shownMemo.scene;
+    if (inModule) {
+      shownMemo = { base, draft, scene: inModule.shown() };
+      return shownMemo.scene;
+    }
     const edit = editScene(base);
     for (const patch of draft) {
       const hiddenLockedOrFrozenSinceThePress =
@@ -845,6 +884,8 @@ export function attachDrawingToStore(
   const SHARP_AFTER_ZOOM_MS = 150;
   let sharpTimer: ReturnType<typeof setTimeout> | undefined;
   let zoomRests = false;
+  /** The scene whose paths and images are kept */
+  let keptFor: Scene | null = null;
 
   const drawNow = (): void => {
     if (frame) {
@@ -852,7 +893,7 @@ export function attachDrawingToStore(
       frame = 0;
     }
     if (destroyed || canvas.width === 0 || canvas.height === 0) return;
-    const scene = shownScene();
+    const scene = sheet();
     const { zoom, x, y } = zoomed;
     const base = baseWidth(scene.width);
     const sx = (canvas.width / (base ?? scene.width)) * zoom;
@@ -897,20 +938,31 @@ export function attachDrawingToStore(
           height: (canvas.height + 2) / sy,
         };
         if (drawFrame) {
-          drawFrame(ctx, scene, { cache, images, view });
+          drawFrame(ctx, shownScene(), { cache, images, view });
           return;
         }
         const moving = liveNow();
-        moving?.begin(scene);
-        const isChanging = isLive(scene);
-        const scaled = layers.draw(
-          ctx,
-          asSeen(scene, selectedIds),
-          { cache, images, view },
-          moving ? (shape) => moving.moves(shape) || isChanging(shape) : isChanging,
-          zoomRests,
-          moving?.draw,
-        );
+        const paintShapes = (): boolean => {
+          const scene = shownScene();
+          moving?.begin(scene);
+          const isChanging = isLive(scene);
+          return layers.draw(
+            ctx,
+            asSeen(scene, selectedIds),
+            { cache, images, view },
+            moving ? (shape) => moving.moves(shape) || isChanging(shape) : isChanging,
+            zoomRests,
+            moving?.draw,
+          );
+        };
+        const scaled =
+          inModule && !moving
+            ? inModule.painter.draw(
+                ctx,
+                { at: [sx, sy, -x * sx, -y * sy], view, selected: selectedIds, isSharp: zoomRests },
+                { cache, images },
+              )
+            : paintShapes();
         zoomRests = false;
         clearTimeout(sharpTimer);
         if (!scaled) return;
@@ -919,11 +971,17 @@ export function attachDrawingToStore(
           schedule();
         }, SHARP_AFTER_ZOOM_MS);
       });
-      cache.prune((id) => !!shapeWithId(id, scene));
-      images.use(scene);
+      if (!inModule || !tracker.active) {
+        const scene = shownScene();
+        if (!inModule || scene !== keptFor) {
+          cache.prune((id) => !!shapeWithId(id, scene));
+          images.use(scene);
+          keptFor = scene;
+        }
+      }
       paintPart(frameAndHandlesCanBeGrabbedBeyondTheEdge, () => {
-        if (tool && !drawFrame)
-          toolFunction(tool).overlay?.(ctx, scene, envSharedByEveryDragAndOverlay);
+        const overlay = tool && !drawFrame && toolFunction(tool).overlay;
+        if (overlay) overlay(ctx, shownScene(), envSharedByEveryDragAndOverlay);
       });
       if (options.afterDraw) paintPart(shapesStopAtTheEdge, () => options.afterDraw?.(ctx));
       for (const painter of painters) {
@@ -948,6 +1006,7 @@ export function attachDrawingToStore(
     dragDraft = drag;
     heldDraft = held;
     draft = held.length > 0 ? [...held, ...drag] : drag;
+    inModule?.setDraft(draft, goingAlong);
     schedule();
   };
   const setDraft = (patches: readonly Patch[], along: readonly ShapeId[] = []): void => {
@@ -968,6 +1027,7 @@ export function attachDrawingToStore(
     },
     selected: () => (selectedIds.length === 1 ? (selectedIds[0] as ShapeId) : null),
     selection: () => selectedIds,
+    topZ: topZNow,
     unitsPerPixel: () => unitsPerPixel().x,
     redraw: schedule,
     color: () => pen.color,
@@ -1021,7 +1081,7 @@ export function attachDrawingToStore(
   };
 
   let warnedAspect = false;
-  const warnAspect = (scene: Scene): void => {
+  const warnAspect = (scene: Pick<Scene, "width" | "height">): void => {
     if (warnedAspect || fit !== "contain") return;
     const { width: shownWidth, height: shownHeight } = contentSize(canvas);
     if (!(shownWidth > 0 && shownHeight > 0)) return;
@@ -1063,7 +1123,7 @@ export function attachDrawingToStore(
       notify(true);
     }
     placeViewAfterCanvasOrFitChanged();
-    warnAspect(store.getScene());
+    warnAspect(sheet());
   };
 
   /** While `changeCanvas` runs, the view changes without a call of `onChange` each: it makes one at the end */
@@ -1090,7 +1150,7 @@ export function attachDrawingToStore(
         y: { ...anywhere, home: start.y - startInset.y * units },
       };
     }
-    const { width, height } = store.getScene();
+    const { width, height } = sheet();
     const area = shown(zoom);
     return {
       x: viewRange(area.width, width, panMargin),
@@ -1104,7 +1164,7 @@ export function attachDrawingToStore(
     if (destroyed) return;
     let next: { x: number; y: number };
     if (onTheDrawing && !infinite) {
-      const { width, height } = store.getScene();
+      const { width, height } = sheet();
       const area = shown(zoom);
       next = {
         x: scrollOnDrawing(x, zoomed.x, area.width, width, panMargin),
@@ -1161,7 +1221,7 @@ export function attachDrawingToStore(
       ) {
         fit = nextFit;
         placeViewAfterCanvasOrFitChanged(true);
-        warnAspect(store.getScene());
+        warnAspect(sheet());
       }
       if (zoom !== undefined) {
         const area = shown();
@@ -1497,7 +1557,7 @@ export function attachDrawingToStore(
       shape: {
         type: "path",
         id: previewId,
-        z: topZ(store.getScene()),
+        z: topZNow(),
         d,
         style: cloneStyle(shape.style ?? {}),
         ...(transform && !isIdentity(transform) && { transform }),
@@ -1521,7 +1581,7 @@ export function attachDrawingToStore(
     }
   };
   const tracker = trackPointer(canvas, {
-    size: () => store.getScene(),
+    size: sheet,
     view: viewWithFit,
     get hover() {
       const cursor = tool && toolFunction(tool).cursor;
@@ -1537,9 +1597,11 @@ export function attachDrawingToStore(
       const finish = (): void => {
         alive = false;
         dragBase = null;
+        inModule?.press(false);
         setDraft([]);
       };
-      dragBase = store.getScene();
+      if (inModule) inModule.press(true);
+      else dragBase = store.getScene();
       const env = {
         ...envSharedByEveryDragAndOverlay,
         setDraft(patches: readonly Patch[], along?: readonly ShapeId[]) {
@@ -1565,6 +1627,7 @@ export function attachDrawingToStore(
         end(last) {
           if (destroyed) return;
           dragBase = null;
+          inModule?.press(false);
           ending = true;
           viewChangedWhileEnding = false;
           try {
@@ -1630,10 +1693,10 @@ export function attachDrawingToStore(
       return !destroyed && tracker.active;
     }
     get width(): number {
-      return store.getScene().width;
+      return sheet().width;
     }
     get height(): number {
-      return store.getScene().height;
+      return sheet().height;
     }
     get canUndo(): boolean {
       return hasUndo(store) && typeof store.undo === "function" && store.canUndo === true;
@@ -1659,7 +1722,7 @@ export function attachDrawingToStore(
     pointOf(event: Readonly<{ clientX: number; clientY: number }>): DOMPoint {
       const { x, y } = toScenePoint(
         contentBox(canvas),
-        store.getScene(),
+        sheet(),
         event.clientX,
         event.clientY,
         viewWithFit(),
@@ -1795,6 +1858,7 @@ export function attachDrawingToStore(
       const next = new Set(ids);
       if (next.size === frozen.size && [...next].every((id) => frozen.has(id))) return;
       frozen = next;
+      inModule?.freeze(next);
       shownMemo = null;
       const selected = selectedIds;
       pruneSelection();

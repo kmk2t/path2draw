@@ -189,7 +189,7 @@ impl Object {
         Object(Arc::new(properties))
     }
 
-    fn is_shared_with(&self, other: &Object) -> bool {
+    pub fn is_shared_with(&self, other: &Object) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }
 
@@ -199,7 +199,13 @@ impl Object {
 
     /// `undefined` when there is no such property
     pub fn get(&self, key: &Key) -> &Value {
-        let found = self.0.iter().find(|(own, _)| own == key);
+        let found = match key {
+            Key::Known(at) => {
+                let is_it = |own: &Key| matches!(own, Key::Known(own) if own == at);
+                self.0.iter().find(|(own, _)| is_it(own))
+            }
+            Key::Other(_) => self.0.iter().find(|(own, _)| own == key),
+        };
         found.map_or(UNDEFINED, |(_, value)| value)
     }
 
