@@ -71,6 +71,7 @@ import type { News, WasmStore } from "../wasm/store.ts";
 import { bitmapSize } from "./bitmap-size.ts";
 import { createHitTester, type HitTester, touchable } from "./hit.ts";
 import { type Inset, internals, type Painter } from "./internals.ts";
+import type { Item, Refused } from "./item.ts";
 import { hitSurface, storeOfData, storeOfSheet } from "./new-store.ts";
 import { curveBounds } from "./shape-d.ts";
 import { shapeDataOf, shapeFromData } from "./shape-data.ts";
@@ -353,6 +354,82 @@ function idsNotIn(scene: () => Scene, groupIds: ReadonlySet<string>): () => stri
     made.add(id);
     return id;
   };
+}
+
+/** The boxes of the paths of items, which were read to check them */
+const boxOfItem = new WeakMap<Item, Bounds | null>();
+
+/** Checks a shape that `drawing.update` takes, as far as that needs no drawing. */
+function itemOf(shape: ShapeUpdate | ShapeDraft, member: string): Item {
+  if (typeof shape !== "object" || shape === null) {
+    throw new TypeError(`${member}: pass an object`);
+  }
+  const given = shape as Partial<ShapeUpdate>;
+  const { id, z, style, motion, filter } = given;
+  if (id !== undefined && typeof id !== "string") {
+    throw new TypeError(`${member}: pass the id of the shape as a string, or no id`);
+  }
+  const path = given.d === undefined ? undefined : pathOf(given.d, member);
+  if (given.transform !== undefined && given.transformBy !== undefined) {
+    throw new TypeError(`${member}: pass transform or transformBy, not both`);
+  }
+  if (style !== undefined && !isObj(style)) {
+    throw new TypeError(`${member}.style: pass an object`);
+  }
+  const beside = z as { above?: unknown; below?: unknown } | undefined;
+  if (
+    z !== undefined &&
+    typeof z !== "string" &&
+    !(isObj(z) && typeof ("above" in z ? beside?.above : beside?.below) === "string")
+  ) {
+    throw new TypeError(`${member}.z: pass a z string, { above: id } or { below: id }`);
+  }
+  const checked = <K extends keyof ShapeUpdate & keyof Item>(
+    key: K,
+    check: (value: unknown, member: string) => Item[K],
+    name = member,
+  ): Pick<Item, K> | undefined =>
+    given[key] === undefined ? undefined : ({ [key]: check(given[key], name) } as Pick<Item, K>);
+  const flag = (key: "hidden" | "locked") =>
+    checked(key, (value) => checkFlag(`${member}.${key}`, value) as boolean);
+  const item: Item = {
+    ...(id !== undefined && { id }),
+    ...(path && { d: path.d }),
+    ...flag("hidden"),
+    ...flag("locked"),
+    ...checked("transform", matrixOf, `${member}.transform`),
+    ...checked("transformBy", matrixOf, `${member}.transformBy`),
+    // `undefined` in it takes the property away, so it stays
+    ...(style && { style: { ...style } as Style }),
+    ...checked("text", textOf),
+    ...checked("image", imageOf),
+    ...checked("motion", () => (motion === null ? null : motionOf(motion, member))),
+    ...checked("filter", () => (filter === null ? null : (filtersOf(filter, member) ?? null))),
+    ...checked("groups", (ids) => [...checkIds(`${member}.groups`, ids)]),
+    ...checked("groupMotions", groupMotionsOf),
+    ...checked("groupFilters", groupFiltersOf),
+    ...(z !== undefined && { z: isObj(z) && "above" in z ? { above: z.above } : z }),
+  };
+  if (path) boxOfItem.set(item, path.box);
+  return item;
+}
+
+function errorOf({ fault, name, issues = [] }: Refused, id: string | undefined, member: string) {
+  if (fault === "target") {
+    return new RangeError(`${member}.z: no shape in the drawing has the id "${name}"`);
+  }
+  if (fault === "invalid") {
+    const error = new ValidationError(issues);
+    error.message = `${member}: ${error.message}`;
+    return error;
+  }
+  return new TypeError(
+    fault === "group"
+      ? `${member}.${name}: "${id}" is a group, which takes transformBy, style, hidden, locked, motion and filter; transformBy moves and resizes it`
+      : id === undefined
+        ? `${member}: a shape without an id is a new shape and needs d`
+        : `${member}: no shape or group has the id "${id}", so it is a new shape and needs d`,
+  );
 }
 
 /** What `drawing.update` does not take for the id of a group. */
@@ -1257,15 +1334,26 @@ export function attachDrawingToStore(
 
   const getByIds = (ids: readonly string[]): ShapeData[] => {
     checkIds("drawing.getByIds", ids);
-    const { list, byId } = currentShapes();
-    return shapeIdsOf(list, ids).flatMap((id) => byId.get(id) ?? []);
+    const { byId } = currentShapes();
+    return shapeIds(ids).flatMap((id) => byId.get(id) ?? []);
   };
 
+  /** `update` and the like need no patches then: the module writes at once. Not for a store around it that writes in another way */
+  const writesInModule = !!inModule && store.applyAsOwnStep === inModule.applyAsOwnStep;
+
   const patchesOf = (
-    items: readonly (ShapeUpdate | ShapeDraft)[],
-  ): { ids: string[]; patches: Patch[] } => {
-    if (!Array.isArray(items)) {
+    shapes: readonly (ShapeUpdate | ShapeDraft)[],
+    writes = false,
+  ): { ids: readonly string[]; patches: readonly Patch[] } => {
+    if (!Array.isArray(shapes)) {
       throw new TypeError("drawing.update: pass an array of shapes");
+    }
+    const memberAt = (i: number): string => `drawing.update: shapes[${i}]`;
+    const items = shapes.map((shape, i) => itemOf(shape, memberAt(i)));
+    if (inModule) {
+      const done = inModule.update(items, writes);
+      if ("fault" in done) throw errorOf(done, items[done.at]?.id, memberAt(done.at));
+      return done;
     }
     const work = editScene(store.getScene());
     // Ids that were of a group at some point of the edit: one that is not here is of none
@@ -1280,9 +1368,7 @@ export function attachDrawingToStore(
     const write = (patch: Patch, member: string): void => {
       const issues = work.apply(patch);
       if (issues) {
-        const error = new ValidationError(issues);
-        error.message = `${member}: ${error.message}`;
-        throw error;
+        throw errorOf({ at: 0, fault: "invalid", issues }, undefined, member);
       }
       if (patch.op === "put") {
         for (const id of patch.shape.groups ?? []) groupIds.add(id);
@@ -1290,19 +1376,14 @@ export function attachDrawingToStore(
       } else top = undefined;
       patches.push(patch);
     };
-    const writeGroup = (item: ShapeUpdate, member: string): boolean => {
-      const { id } = item;
+    const writeGroup = (item: Item, id: string, member: string): boolean => {
       if (!groupIds.has(id)) return false;
       const shapes = Object.values(work.scene.shapes).filter((shape) => shape.groups?.includes(id));
       const wrong = shapes.length && NOT_OF_A_GROUP.find((name) => item[name] !== undefined);
       if (wrong) {
-        throw new TypeError(
-          `${member}.${wrong}: "${id}" is a group, which takes transformBy, style, hidden, locked, motion and filter; transformBy moves and resizes it`,
-        );
+        throw errorOf({ at: 0, fault: "group", name: wrong }, id, member);
       }
-      const { motion: given, filter, ...rest } = item;
-      const motion = given === undefined || given === null ? given : motionOf(given, member);
-      const filters = filter === undefined || filter === null ? filter : filtersOf(filter, member);
+      const { motion, filter, ...rest } = item;
       const withOwn = <T>(all: Readonly<Record<string, T>> = {}, own: T | null | undefined) => {
         const others = onlyOfGroups(all, (group) => group !== id);
         return own ? { ...others, [id]: own } : others;
@@ -1311,98 +1392,48 @@ export function attachDrawingToStore(
         const { groupMotions, groupFilters } = shape as PathShape;
         writeItem({ ...rest, id: shape.id }, member, {
           groupMotions: motion === undefined ? groupMotions : withOwn(groupMotions, motion),
-          groupFilters: filter === undefined ? groupFilters : withOwn(groupFilters, filters),
+          groupFilters: filter === undefined ? groupFilters : withOwn(groupFilters, filter),
         });
       }
       return shapes.length > 0;
     };
     const writeItem = (
-      item: ShapeUpdate | ShapeDraft,
+      item: Item,
       member: string,
       inTheGroup?: Pick<PathShape, "groupMotions" | "groupFilters">,
     ): string => {
-      if (typeof item !== "object" || item === null) {
-        throw new TypeError(`${member}: pass an object`);
-      }
-      const given = (item as { id?: unknown }).id;
-      if (given !== undefined && typeof given !== "string") {
-        throw new TypeError(`${member}: pass the id of the shape as a string, or no id`);
-      }
-      const id = given ?? newId();
+      const id = item.id ?? newId();
       const found = shapeWithId(id, work.scene);
-      if (given !== undefined && !found && writeGroup(item as ShapeUpdate, member)) return id;
+      if (item.id !== undefined && !found && writeGroup(item, id, member)) return id;
       const old = found && (found.type === "stroke" ? strokeAsPath(found) : found);
-      const path = item.d === undefined ? undefined : pathOf(item.d, member);
-      if (!old && !path) {
-        throw new TypeError(
-          given === undefined
-            ? `${member}: a shape without an id is a new shape and needs d`
-            : `${member}: no shape or group has the id "${id}", so it is a new shape and needs d`,
-        );
-      }
-      const hidden = checkFlag(`${member}.hidden`, item.hidden);
-      const locked = checkFlag(`${member}.locked`, item.locked);
-      const transform =
-        item.transform === undefined ? undefined : matrixOf(item.transform, `${member}.transform`);
-      const { transformBy } = item as ShapeUpdate;
-      const by =
-        transformBy === undefined ? undefined : matrixOf(transformBy, `${member}.transformBy`);
-      if (transform && by) {
-        throw new TypeError(`${member}: pass transform or transformBy, not both`);
-      }
-      if (item.style !== undefined && !isObj(item.style)) {
-        throw new TypeError(`${member}.style: pass an object`);
-      }
+      const { transformBy: by } = item;
+      if (!old && item.d === undefined) throw errorOf({ at: 0, fault: "path" }, item.id, member);
       const style = cloneStyle({ ...old?.style, ...item.style } as Style);
-      const text = item.text === undefined ? old?.text : textOf(item.text, member);
-      const image = item.image === undefined ? old?.image : imageOf(item.image, member);
-      const motion =
-        item.motion === undefined
-          ? old?.motion
-          : item.motion === null
-            ? undefined
-            : motionOf(item.motion, member);
-      const filter =
-        item.filter === undefined
-          ? old?.filter
-          : item.filter === null
-            ? undefined
-            : filtersOf(item.filter, member);
-      const groups =
-        item.groups === undefined ? old?.groups : checkIds(`${member}.groups`, item.groups);
+      const text = item.text ?? old?.text;
+      const image = item.image ?? old?.image;
+      const motion = item.motion === undefined ? old?.motion : item.motion;
+      const filter = item.filter === undefined ? old?.filter : item.filter;
+      const groups = item.groups ?? old?.groups;
       const ofItsGroups = <T>(all: Readonly<Record<string, T>> | undefined) =>
         item.groups && all && Object.keys(all).length > 0
           ? onlyOfGroups(all, (group) => !!groups?.includes(group))
           : all;
-      const groupMotions = ofItsGroups(
-        item.groupMotions === undefined
-          ? (inTheGroup ?? old)?.groupMotions
-          : groupMotionsOf(item.groupMotions, member),
-      );
-      const groupFilters = ofItsGroups(
-        item.groupFilters === undefined
-          ? (inTheGroup ?? old)?.groupFilters
-          : groupFiltersOf(item.groupFilters, member),
-      );
+      const groupMotions = ofItsGroups(item.groupMotions ?? (inTheGroup ?? old)?.groupMotions);
+      const groupFilters = ofItsGroups(item.groupFilters ?? (inTheGroup ?? old)?.groupFilters);
 
       let z: string | undefined;
       const place = item.z;
       if (typeof place === "string") z = place;
       else if (place !== undefined) {
-        const above = isObj(place) && "above" in place;
-        const target = isObj(place)
-          ? (place as { above?: unknown; below?: unknown })[above ? "above" : "below"]
-          : undefined;
-        if (typeof target !== "string") {
-          throw new TypeError(`${member}.z: pass a z string, { above: id } or { below: id }`);
-        }
+        const above = "above" in place;
+        const target = above ? place.above : place.below;
         if (target === id && old) z = old.z;
         else {
           const sorted = sortedShapes(work.scene);
           const others = sorted.filter((shape) => shape.id !== id);
           const k = others.findIndex((shape) => shape.id === target);
           if (k < 0) {
-            throw new RangeError(`${member}.z: no shape in the drawing has the id "${target}"`);
+            throw errorOf({ at: 0, fault: "target", name: target }, id, member);
           }
           const at = above ? k + 1 : k;
           // already just above (or below) the target: it keeps its z, and nothing changes
@@ -1426,15 +1457,15 @@ export function attachDrawingToStore(
         }
       }
 
-      const from = transform ?? old?.transform;
+      const from = item.transform ?? old?.transform;
       const nextTransform = by ? multiply(by, from ?? IDENTITY) : from;
-      const isHidden = hidden ?? !!old?.hidden;
-      const isLocked = locked ?? !!old?.locked;
+      const isHidden = item.hidden ?? !!old?.hidden;
+      const isLocked = item.locked ?? !!old?.locked;
       const shape: PathShape = {
         type: "path",
         id,
         z: z ?? old?.z ?? zAboveAll(),
-        d: path?.d ?? (old as PathShape).d,
+        d: item.d ?? (old as PathShape).d,
         style,
         ...(nextTransform && !isIdentity(nextTransform) && { transform: nextTransform }),
         ...(isHidden && { hidden: true as const }),
@@ -1447,28 +1478,52 @@ export function attachDrawingToStore(
         ...(filter && { filter }),
         ...(groupFilters && { groupFilters }),
       };
-      if (path) setPathBox(shape, path.box);
+      const box = boxOfItem.get(item);
+      if (box !== undefined) setPathBox(shape, box);
       else passPathBox(old, shape);
       const current = shapeWithId(id, work.scene);
       if (!current || !sameShape(shape, current)) write({ op: "put", shape }, member);
       return id;
     };
     return {
-      ids: items.map((item, i) => writeItem(item, `drawing.update: shapes[${i}]`)),
+      ids: items.map((item, i) => writeItem(item, memberAt(i))),
       patches,
     };
   };
 
   const update = (items: readonly (ShapeUpdate | ShapeDraft)[]): string[] => {
     if (destroyed) return [];
-    const { ids, patches } = patchesOf(items);
+    const { ids, patches } = patchesOf(items, writesInModule);
     if (patches.length > 0) writeAsItsOwnStep(patches);
-    return ids;
+    return [...ids];
+  };
+
+  /** As `update`, for what the module works out from several shapes */
+  const regroup = (
+    ...given: Parameters<WasmStore["inModule"]["regroup"]> extends [boolean, ...infer Rest]
+      ? Rest
+      : never
+  ): string[] | undefined => {
+    if (!inModule) return undefined;
+    const { ids, patches } = inModule.regroup(writesInModule, ...given);
+    if (patches.length > 0) writeAsItsOwnStep(patches);
+    return [...ids];
+  };
+
+  const shapeIds = (ids: readonly string[], onlySelectable = false): readonly string[] => {
+    const { list, byId } = currentShapes();
+    if (ids.every((id) => byId.has(id))) return ids;
+    return (
+      inModule?.shapeIds(ids, onlySelectable) ??
+      shapeIdsOf(list, ids, (shape) => !onlySelectable || !(shape.hidden || shape.locked))
+    );
   };
 
   const remove = (ids: readonly string[]): string[] => {
     checkIds("drawing.remove", ids);
     if (destroyed) return [];
+    const done = regroup("remove", ids);
+    if (done) return done;
     const { list, byId } = currentShapes();
     const asked = shapeIdsOf(list, ids);
     const withTheRestOfTheirGroups = [...asked, ...given(list, asked).shapes.map(({ id }) => id)];
@@ -1487,6 +1542,8 @@ export function attachDrawingToStore(
   const group = (ids: readonly string[]): string | null => {
     checkIds("drawing.group", ids);
     if (destroyed) return null;
+    const done = regroup("group", ids);
+    if (done) return done[0] ?? null;
     const { id, writes } = grouped(
       givenBy(ids),
       idsNotIn(() => store.getScene(), groupIdsIn(store.getScene())),
@@ -1498,6 +1555,8 @@ export function attachDrawingToStore(
   const ungroup = (ids: readonly string[]): string[] => {
     checkIds("drawing.ungroup", ids);
     if (destroyed) return [];
+    const done = regroup("ungroup", ids);
+    if (done) return done;
     const undone = ungrouped(
       givenBy(ids),
       idsNotIn(() => store.getScene(), groupIdsIn(store.getScene())),
@@ -1513,6 +1572,8 @@ export function attachDrawingToStore(
     checkIds("drawing.duplicate", ids);
     const { x, y } = checkPoint("drawing.duplicate: offset", options?.offset ?? { x: 16, y: 16 });
     if (destroyed) return [];
+    const done = regroup("duplicate", ids, x, y);
+    if (done) return done;
     const { shapes: originals, whole } = givenBy(ids);
     const top = originals.at(-1);
     if (!top) return [];
@@ -1535,8 +1596,8 @@ export function attachDrawingToStore(
   const select = (ids: readonly string[]): boolean => {
     checkIds("drawing.select", ids);
     if (destroyed) return false;
-    const { list, byId } = currentShapes();
-    const asked = new Set(shapeIdsOf(list, ids, (shape) => !shape.hidden && !shape.locked));
+    const { byId } = currentShapes();
+    const asked = new Set(shapeIds(ids, true));
     setSelectedIds([...asked].filter((id) => byId.has(id)));
     schedule();
     notify();
@@ -1880,7 +1941,8 @@ export function attachDrawingToStore(
     onFreeze: listenerOf(freezeListeners),
     canvas,
     env: envSharedByEveryDragAndOverlay,
-    patchesOf,
+    patchesOf: (shapes) => patchesOf(shapes),
+    align: (ids, axis, place) => regroup("align", ids, axis, place),
     destroyed: () => destroyed,
     images,
     insetStart(inset) {

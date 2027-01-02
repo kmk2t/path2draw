@@ -159,3 +159,11 @@ describe("drawing.update with items that have no id", () => {
     expect(drawing.update([{ d: D }])).toEqual([]);
   });
 });
+
+it("takes a property of the style away with undefined, and keeps the others", () => {
+  const drawing = draw(fakeCanvas());
+  const style = { fillStyle: "red", strokeStyle: "blue" };
+  drawing.update([{ id: "a", d: "M0 0L9 9", style }]);
+  drawing.update([{ id: "a", style: { fillStyle: undefined, lineWidth: 3 } }]);
+  expect(drawing.shapes[0]?.style).toStrictEqual({ strokeStyle: "blue", lineWidth: 3 });
+});

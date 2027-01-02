@@ -5,6 +5,7 @@ use super::SCHEMA;
 use super::check::{Issue, check_scene};
 use super::patch::{Edit, Names};
 use super::table::{Shape, Table, Written};
+use super::update::Update;
 use super::value::{Object, Text, Value, key};
 use crate::geometry::{num, pen};
 use alloc::sync::Arc;
@@ -193,7 +194,7 @@ impl Store {
             };
             let id = object.get(&key::ID).text();
             let shape = id.and_then(|id| edit.find(id.bytes()));
-            if may_change(object, shape) {
+            if may_change(object, shape.map(|shape| &**shape)) {
                 *put = edit.apply(patch, put.as_ref()).unwrap_or_default();
             }
         }
@@ -202,6 +203,12 @@ impl Store {
 
     pub fn find(&self, id: &[u8]) -> Option<&Arc<Shape>> {
         self.state.now.find(&self.names.ids, id)
+    }
+
+    /// Works out patches from the drawing as it is now, without writing them. `new_ids`: to take for
+    /// what is new
+    pub fn update(&mut self, new_ids: Vec<Text>) -> Update<'_> {
+        Update::new(Edit::new(&mut self.names, &self.state.now), new_ids)
     }
 
     fn sweep(&mut self) {
@@ -480,7 +487,7 @@ fn check_points(
 
 /// A line that the pen of an earlier version left as points, as the pen writes it now: the same
 /// width, and no pressures
-fn stroke_as_path(stroke: &Object) -> Object {
+pub(super) fn stroke_as_path(stroke: &Object) -> Object {
     let points = stroke.get(&key::POINTS).numbers().unwrap_or_default();
     let width = stroke.get(&key::STYLE).object();
     let width = width.and_then(|style| style.get(&key::LINE_WIDTH).number());

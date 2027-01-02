@@ -36,7 +36,7 @@ fn middle(a: Point, b: Point) -> Point {
 
 impl Frame {
     /// Around a shape, in its own coordinates
-    fn of(shape: &Shape, units_per_css_px: f64) -> Option<Self> {
+    pub(super) fn of(shape: &Shape, units_per_css_px: f64) -> Option<Self> {
         let (low, high) = match shape.value.get(&key::POINTS).numbers() {
             None => {
                 let [x, y, width, height] = shape.reach.path?;

@@ -53,6 +53,9 @@ export interface Exports {
   drag_to(x: number, y: number, snaps: boolean): void;
   drag_end(x: number, y: number, snaps: boolean): void;
   drag_cancel(): void;
+  update(bytes: number, writes: boolean): number;
+  regroup(bytes: number, writes: boolean, what: number, a: number, b: number): number;
+  shape_ids(bytes: number, onlySelectable: boolean): void;
   points_of(bytes: number, unitsPerCssPx: number): number;
   reshape(
     bytes: number,

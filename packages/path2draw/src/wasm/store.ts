@@ -8,8 +8,9 @@ import type { Arranger, Arranging, Frames } from "../pointer/arrange.ts";
 import type { Erasing } from "../pointer/eraser.ts";
 import type { SelectionBox } from "../pointer/frame.ts";
 import type { OutlineTest } from "../pointer/hit.ts";
+import type { Item, Refused, Rewritten } from "../pointer/item.ts";
 import type { PathMaker } from "../pointer/points.ts";
-import type { Reader } from "./codec.ts";
+import type { Reader, Writer } from "./codec.ts";
 import type { DrawingModule, Known } from "./module.ts";
 import { WasmPainter } from "./painter.ts";
 import { pathsIn } from "./paths.ts";
@@ -18,6 +19,10 @@ const REFUSED = 2;
 const CAN_UNDO = 1;
 const CAN_REDO = 2;
 const PINCHES = 6;
+const NEEDS_IDS = 1;
+const WRITTEN = 3;
+const REGROUPINGS = ["group", "ungroup", "duplicate", "remove", "align"] as const;
+const FAULTS = ["path", "group", "target", "invalid"] as const;
 
 /** What the listeners of a drawing do not know yet */
 export interface News {
@@ -51,6 +56,26 @@ export interface DrawingInModule {
   /** The boxes around the selected shapes as they are shown */
   frames(selected: readonly ShapeId[], unitsPerCssPx: number): Frames;
   readonly paths: PathMaker;
+  applyAsOwnStep(patches: readonly Patch[]): void;
+  /**
+   * What writes the items, which are checked as far as that needs no drawing. `writes`: they are
+   * written at once, as by `applyAsOwnStep`, and there are no patches
+   */
+  update(items: readonly Item[], writes: boolean): Rewritten | Refused;
+  /**
+   * What groups, copies, moves or removes the shapes with these ids, or those of these groups.
+   * `duplicate`: moved by `a` and `b`. `align`: along the axis `a` to the place `b`, or apart from
+   * each other without one
+   */
+  regroup(
+    writes: boolean,
+    what: (typeof REGROUPINGS)[number],
+    ids: readonly string[],
+    a?: number,
+    b?: number,
+  ): Rewritten;
+  /** The ids with those of groups replaced by those of their shapes */
+  shapeIds(ids: readonly string[], onlySelectable: boolean): readonly ShapeId[];
   news(): News;
   /** As `news`, for what the press shows now, without the shape `hidden` */
   newsOfPress(hidden: ShapeId): News;
@@ -85,15 +110,15 @@ export function createWasmStore(
   const historyLimit = checkedHistoryLimit(options.historyLimit);
   const wasm = module.exports;
   const listeners = new Set<() => void>();
+  const readIssues = (from: Reader): Issue[] =>
+    Array.from({ length: from.count() }, () => ({
+      path: from.text(),
+      code: from.text(),
+      message: from.text(),
+    }));
   const outcome = (code: number): boolean => {
     if (code !== REFUSED) return code !== 0;
-    const issues = module.answer();
-    throw new ValidationError(
-      Array.from(
-        { length: issues.count() },
-        (): Issue => ({ path: issues.text(), code: issues.text(), message: issues.text() }),
-      ),
-    );
+    throw new ValidationError(readIssues(module.answer()));
   };
 
   let scene: Scene | null = null;
@@ -166,8 +191,7 @@ export function createWasmStore(
     };
   };
   /** The answer, with a new id for each shape whose id is empty */
-  const readPatches = (): readonly Patch[] => {
-    const from = module.answer();
+  const readPatches = (from = module.answer()): readonly Patch[] => {
     return Array.from({ length: from.count() }, () => {
       const patch = from.value() as Patch;
       return patch.op === "put" && !patch.shape.id
@@ -188,6 +212,29 @@ export function createWasmStore(
       maxY: number(),
       gap: number(),
     };
+  };
+  /** Calls until there are enough new ids, and reads what there is to write */
+  const rewritten = (
+    newIds: number,
+    send: (to: Writer) => void,
+    call: (bytes: number) => number,
+  ): Rewritten | Refused => {
+    const bytes = module.send((to) => {
+      to.texts(Array.from({ length: newIds }, newShapeId));
+      send(to);
+    });
+    const code = call(bytes);
+    if (code === NEEDS_IDS) return rewritten(newIds * 2 + 1, send, call);
+    const from = module.answer();
+    if (code === REFUSED) {
+      const at = from.count();
+      const fault = FAULTS[from.byte()] as (typeof FAULTS)[number];
+      if (fault === "invalid") return { at, fault, issues: readIssues(from) };
+      return fault === "path" ? { at, fault } : { at, fault, name: from.text() };
+    }
+    const done = { ids: readIds(from), patches: readPatches(from) };
+    emitIf(code === WRITTEN);
+    return done;
   };
   const arranging = (isBegun: number): Arranging | undefined => {
     if (!isBegun) return undefined;
@@ -284,6 +331,26 @@ export function createWasmStore(
       return { all, around, parts };
     },
     paths: pathsIn(module),
+    applyAsOwnStep: (patches) => write(patches, true),
+    update: (items, writes) =>
+      rewritten(
+        items.filter(({ id }) => id === undefined).length,
+        (to) => to.values(items),
+        (bytes) => wasm.update(bytes, writes),
+      ),
+    regroup(writes, what, ids, a = 0, b = Number.NaN) {
+      const done = rewritten(
+        what === "duplicate" ? 2 * ids.length : 1,
+        (to) => to.texts(ids),
+        (bytes) => wasm.regroup(bytes, writes, REGROUPINGS.indexOf(what), a, b),
+      );
+      if ("fault" in done) throw new ValidationError(done.issues ?? []);
+      return done;
+    },
+    shapeIds(ids, onlySelectable) {
+      wasm.shape_ids(sendIds(ids), onlySelectable);
+      return readIds();
+    },
     news() {
       wasm.news();
       return readNews();
@@ -304,7 +371,7 @@ export function createWasmStore(
       return scene;
     },
     apply: (input) => write(Array.isArray(input) ? input : [input], false),
-    applyAsOwnStep: (patches) => write(patches, true),
+    applyAsOwnStep: inModule.applyAsOwnStep,
     appendPoints(id, points, pressures) {
       const bytes = module.send((to) => {
         to.text(id);

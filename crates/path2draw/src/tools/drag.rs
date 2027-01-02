@@ -8,7 +8,7 @@ use crate::geometry::fit::{Point, point};
 use crate::geometry::num::{PI, atan2, cos, floor, sin};
 use crate::paint::Painter;
 use crate::scene::history::Store;
-use crate::scene::reach::matrix_of;
+use crate::scene::reach::{matrix_of, multiply};
 use crate::scene::table::Shape;
 use crate::scene::value::{Object, Text, Value, key};
 use alloc::sync::Arc;
@@ -58,19 +58,6 @@ pub struct Drag {
 
 fn angle(from: Point, to: Point) -> f64 {
     atan2(to.y - from.y, to.x - from.x)
-}
-
-fn multiply(m: &Matrix, n: &Matrix) -> Matrix {
-    let [a1, b1, c1, d1, e1, f1] = *m;
-    let [a2, b2, c2, d2, e2, f2] = *n;
-    [
-        a1 * a2 + c1 * b2,
-        b1 * a2 + d1 * b2,
-        a1 * c2 + c1 * d2,
-        b1 * c2 + d1 * d2,
-        a1 * e2 + c1 * f2 + e1,
-        b1 * e2 + d1 * f2 + f1,
-    ]
 }
 
 impl Change {

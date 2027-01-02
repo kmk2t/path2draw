@@ -16,7 +16,8 @@ all = { level = "deny", priority = -1 }
 # The module for JavaScript. A crate for an app keeps the profile "release", where a panic unwinds
 [profile.wasm]
 inherits = "release"
-opt-level = "s"
+# 11% smaller than "s", and at most a tenth slower
+opt-level = "z"
 lto = "fat"
 codegen-units = 1
 panic = "abort"

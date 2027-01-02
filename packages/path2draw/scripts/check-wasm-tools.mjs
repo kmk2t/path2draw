@@ -1,6 +1,7 @@
 // Compares the tools of the module with those of JavaScript, which ask the canvas of Chromium: where a
 // shape is hit, at random points of random shapes, what an eraser leaves of random drawings, what is selected and
-// dragged in them, and how paths change when their points do. Run it by hand after a change of `crates/path2draw/src/tools`:
+// dragged in them, how paths change when their points do, and what an app writes:
+// update, group, ungroup, duplicate, remove, and alignShapes. Run it by hand after a change of `crates/path2draw/src/tools`:
 // node scripts/build-wasm.mjs && node scripts/check-wasm-tools.mjs [shapes] [seed]
 // A difference within half a unit of an edge does not count. About 1 in 30,000 of the others is
 // one too: where a wide line turns sharply, the canvas is not exact.
@@ -36,6 +37,8 @@ const [{ output }] = await build({
              export { linesData } from "${src}/pointer/points.ts";
              export { ellipseData, roundRectData } from "${src}/pointer/shapes.ts";
              export { fittedPathData } from "${src}/core/bezier.ts";
+             export { attachDrawingToStore } from "${src}/pointer/attach.ts";
+             export { alignShapes } from "${src}/pointer/align.ts";
              export { toolFunction } from "${src}/pointer/tool.ts";
              export { createSceneStore } from "${src}/core/memory-store.ts";
              export { unseenIds } from "${src}/core/morph-pairs.ts";
@@ -388,7 +391,127 @@ async function compare({ code, wasm, shapes, seed }) {
     if (expected.places[0]) paths.boxes++;
     if (!isAlike(expected, answer)) pathsDifferent.push({ plan, expected, made: answer });
   }
+  const written = { calls: 0, changed: 0, refused: 0 };
+  const writtenDifferent = [];
+  /** With names in the order of the drawing in the place of new ids */
+  const withNames = (value, known) => {
+    const names = new Map();
+    const text = JSON.stringify(value);
+    return JSON.parse(
+      text.replace(/[0-9A-Za-z]{21}/g, (id) => {
+        if (!known.has(id) && !names.has(id)) names.set(id, `new${names.size}`);
+        return names.get(id) ?? id;
+      }),
+    );
+  };
+  const inOrder = (value) =>
+    JSON.parse(
+      JSON.stringify(value, (_, one) =>
+        one && typeof one === "object" && !Array.isArray(one)
+          ? Object.fromEntries(Object.entries(one).sort())
+          : one,
+      ),
+    );
+  const write = (drawing, { how, ids, items, by, alignment }) => {
+    const calls = {
+      alignShapes: () => path2draw.alignShapes(drawing, ids, alignment),
+      update: () => drawing.update(items),
+      undo: () => drawing.undo(),
+      duplicate: () => drawing.duplicate(ids, by && { offset: by }),
+      getByIds: () => drawing.getByIds(ids).map(({ id }) => id),
+    };
+    let gives;
+    try {
+      gives = calls[how] ? calls[how]() : drawing[how](ids);
+    } catch (error) {
+      gives = [error.name, error.message, error.issues];
+    }
+    return { shapes: drawing.shapes, gives: gives ?? null, selected: drawing.selection.ids };
+  };
+  for (let i = 0; i < shapes; i++) {
+    const motion = () => ({ type: "fade", to: "in", duration: 1 + number() });
+    const filter = () => [{ type: "glitch", amount: 1 + number(), duration: 1 }];
+    const ofGroups = (groups, of) => Object.fromEntries(groups.map((id) => [id, of()]));
+    const extras = (groups) => ({
+      ...(random() < 0.2 && { motion: motion() }),
+      ...(random() < 0.2 && { filter: filter() }),
+      ...(groups.length && random() < 0.4 && { groupMotions: ofGroups(groups, motion) }),
+      ...(groups.length && random() < 0.4 && { groupFilters: ofGroups(groups, filter) }),
+    });
+    const groupsOfOne = () => ["g", "h", "i", "j"].filter(() => random() < 0.4);
+    const sameZ = random() < 0.3;
+    const shapesOfScene = Object.fromEntries(
+      Object.entries(scene()).map(([id, { motion: _, ...made }]) => {
+        const groups = groupsOfOne();
+        const more = made.type === "path" && {
+          ...(groups.length && { groups }),
+          ...extras(groups),
+        };
+        return [id, { ...made, ...more, ...(sameZ && { z: one(["V", "W"]) }) }];
+      }),
+    );
+    const size = { width: Number.POSITIVE_INFINITY, height: Number.POSITIVE_INFINITY };
+    const js = path2draw.createSceneStore({ schema: 2, ...size, shapes: shapesOfScene });
+    const data = { schema: 2, infinite: true, shapes: shapesOfScene };
+    const store = path2draw.createWasmStore(new DrawingModule(module), data);
+    const drawings = [js, store].map((one) =>
+      path2draw.attachDrawingToStore(document.createElement("canvas"), one),
+    );
+    const names = [...Object.keys(shapesOfScene), "g", "h", "i", "j", "none"];
+    const some = () => names.filter(() => random() < 0.4).sort(() => random() - 0.5);
+    const item = () => {
+      const groups = groupsOfOne();
+      const places = ["Vz", "a", { above: one(names) }, { below: one(names) }];
+      const matrices = [
+        [1, 0, 0, 1, 0, 0],
+        [2, 0, 0, 1, 3, 4],
+      ];
+      return {
+        ...(random() < 0.8 && { id: one(names) }),
+        ...(random() < 0.4 && { d: `M${numbers(2)}L${numbers(2)}` }),
+        ...maybe(0.3, "hidden", [true, false]),
+        ...maybe(0.3, "locked", [true, false]),
+        ...maybe(0.3, "style", [{ lineWidth: 3 }, { fillStyle: undefined }, { lineWidth: -1 }]),
+        ...maybe(0.2, random() < 0.5 ? "transform" : "transformBy", matrices),
+        ...maybe(0.3, "z", places),
+        ...(random() < 0.2 && { groups }),
+        ...extras(groups),
+        ...maybe(0.1, "motion", [null]),
+        ...maybe(0.1, "filter", [null, []]),
+      };
+    };
+    const known = new Set(names);
+    const plans = [];
+    for (let k = 0; k < 6; k++) {
+      const plan = {
+        how: one([
+          ...["update", "update", "group", "group", "ungroup", "duplicate", "remove"],
+          ...["alignShapes", "alignShapes", "undo", "select", "getByIds"],
+        ]),
+        ids: some(),
+        items: few(4, item),
+        by: one([undefined, { x: 1, y: -3 }]),
+        alignment: one(["left", "center", "bottom", "spaceHorizontally", "spaceVertically"]),
+      };
+      plans.push(plan);
+      const before = JSON.stringify(drawings[0].shapes);
+      const [expected, made] = drawings.map((one) => inOrder(withNames(write(one, plan), known)));
+      written.calls++;
+      if (JSON.stringify(drawings[0].shapes) !== before) written.changed++;
+      if (/Error/.test(expected.gives?.[0])) written.refused++;
+      if (!isAlike(expected, made, 1e-6)) {
+        writtenDifferent.push({ shapes: shapesOfScene, plans, expected, made });
+        break;
+      }
+      // New ids are others in each of them, and so is the order of shapes with the same z
+      if (drawings[0].shapes.some(({ id }) => !known.has(id))) break;
+    }
+    for (const drawing of drawings) drawing.destroy();
+  }
+
   return {
+    written,
+    writtenDifferent,
     paths,
     pathsDifferent,
     counts,
@@ -415,6 +538,8 @@ try {
     arrangedDifferent,
     paths,
     pathsDifferent,
+    written,
+    writtenDifferent,
   } = await page.evaluate(compare, given);
   for (const one of different) console.log(JSON.stringify(one));
   console.log(counts, `different: ${different.length}`);
@@ -424,7 +549,10 @@ try {
   console.log(arranged, `different: ${arrangedDifferent.length}`);
   for (const one of pathsDifferent.slice(0, 5)) console.log(JSON.stringify(one));
   console.log(paths, `different: ${pathsDifferent.length}`);
+  for (const one of writtenDifferent.slice(0, 5)) console.log(JSON.stringify(one));
+  console.log(written, `different: ${writtenDifferent.length}`);
   const isTooMuch =
+    writtenDifferent.length > 0 ||
     pathsDifferent.length > paths.shapes * MOST_PATHS_DIFFERENT ||
     arrangedDifferent.length > arranged.drawings * MOST_ARRANGED_DIFFERENT ||
     different.length > counts.points * MOST_DIFFERENT ||
