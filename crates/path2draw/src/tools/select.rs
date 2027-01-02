@@ -55,7 +55,7 @@ impl Selected {
     fn known_places(&self, items: &[Item]) -> Places {
         let is_known = |item: &Item| {
             let born = self.found.get(item.number as usize);
-            born.is_some_and(|born| *born == item.shape.born + 1)
+            born.is_some_and(|born| *born != 0 && *born == item.shape.born + 1)
         };
         let places = items.iter().enumerate();
         places

@@ -12,7 +12,7 @@ pub(crate) const IDENTITY: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
 const WEIGHT_OF_A_SHAPE: usize = 100;
 const WEIGHT_OF_AN_EFFECT: usize = 5_000;
 
-/// A box around all that a shape draws, a little larger than it has to be. It is small, so that a
+/// A box around all that a shape draws, as `with_letters`, a little larger than it has to be. It is small, so that a
 /// list of them tells quickly which shapes are far from a place
 #[derive(Clone, Copy, Debug)]
 pub struct Near {
@@ -66,6 +66,8 @@ pub struct Reach {
     pub is_hidden: bool,
     pub is_locked: bool,
     pub is_in_groups: bool,
+    /// Whether it is kept as points, as a line that is being drawn
+    pub has_points: bool,
 }
 
 pub(crate) struct Style<'a>(pub Option<&'a Object>);
@@ -123,6 +125,7 @@ impl Reach {
             weight: WEIGHT_OF_A_SHAPE + length + has_effect as usize * WEIGHT_OF_AN_EFFECT,
             is_hidden,
             is_locked: !value.get(&key::LOCKED).is_undefined(),
+            has_points: points.numbers().is_some(),
             is_in_groups: !value.get(&key::GROUPS).is_undefined(),
             is_seen: !is_hidden && (has_image || has_line || style.has(&key::FILL_STYLE)),
         }
@@ -138,8 +141,15 @@ impl Reach {
         Reach {
             matrix: *matrix,
             drawn,
-            near: Near::new(drawn, matrix),
             ..*self
+        }
+        .with_near()
+    }
+
+    fn with_near(self) -> Self {
+        Reach {
+            near: Near::new(self.with_letters(), &self.matrix),
+            ..self
         }
     }
 

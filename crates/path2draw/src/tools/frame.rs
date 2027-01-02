@@ -37,12 +37,12 @@ fn middle(a: Point, b: Point) -> Point {
 impl Frame {
     /// Around a shape, in its own coordinates
     pub(super) fn of(shape: &Shape, units_per_css_px: f64) -> Option<Self> {
-        let (low, high) = match shape.value.get(&key::POINTS).numbers() {
-            None => {
-                let [x, y, width, height] = shape.reach.path?;
-                ([x, y], [x + width, y + height])
-            }
-            Some(points) => box_of(points.as_chunks::<2>().0.iter().copied())?,
+        let (low, high) = if shape.reach.has_points {
+            let points = shape.value.get(&key::POINTS).numbers()?;
+            box_of(points.as_chunks::<2>().0.iter().copied())?
+        } else {
+            let [x, y, width, height] = shape.reach.path?;
+            ([x, y], [x + width, y + height])
         };
         let matrix = shape.reach.matrix;
         let [a, b, c, d, ..] = matrix;

@@ -36,7 +36,7 @@ pub struct Groups<'a> {
 impl<'a> Groups<'a> {
     pub fn new(items: &'a [Item]) -> Self {
         let member = |(place, item): (usize, &Item)| {
-            if !item.shape.reach.is_in_groups {
+            if !item.is_in_groups {
                 return None;
             }
             let path = path_of(&item.shape);

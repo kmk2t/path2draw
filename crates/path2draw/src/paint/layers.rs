@@ -240,7 +240,14 @@ fn in_parts(items: &[Item], parts: &[Pixels], at: &Placement) -> Vec<Item> {
         ]
     };
     let boxes: Vec<Box4> = parts.iter().map(to_drawing).collect();
+    let is_far = |item: &Item| {
+        let mut boxes = boxes.iter();
+        boxes.all(|[x, y, width, height]| item.near.is_far([*x, *y], [x + width, y + height], 0.0))
+    };
     let shows = |item: &&Item| {
+        if is_far(item) {
+            return false;
+        }
         let is_near = |own: Box4| boxes.iter().any(|part| overlap(&own, part));
         item.shape.reach.is_seen && item.shape.reach.with_letters().is_none_or(is_near)
     };
@@ -313,9 +320,12 @@ impl Layers {
         } else if moves.is_none() && self.draw_beside(steps, items, is_live, frame) {
             return false;
         }
-        let is_carried = moves.is_none()
-            && is_heavy(moving.iter())
-            && self.pick_up(steps, moving, under.is_empty() && over.is_empty());
+        let is_all = under.is_empty() && over.is_empty();
+        let carried = if moves.is_none() && is_heavy(moving.iter()) {
+            self.pick_up(steps, moving, is_all)
+        } else {
+            None
+        };
 
         let alone = under.len().checked_sub(self.shapes(Which::Over).len());
         let is_merged = over.is_empty() && !self.shapes(Which::Over).is_empty();
@@ -336,8 +346,8 @@ impl Layers {
         }
 
         self.show(steps, Which::Under);
-        if is_carried {
-            self.show_moving(steps, moving);
+        if let Some(by) = carried {
+            self.show_moving(steps, moving, by);
         } else {
             self.paint_directly(steps, in_view(moving, &frame.view, moves));
         }
@@ -433,17 +443,23 @@ impl Layers {
         true
     }
 
-    /// Gets the picture of the shapes that move together ready. `false` when they do not move by
-    /// whole pixels, or change in another way: then they are painted. `is_all`: there are no others
-    fn pick_up(&mut self, steps: &mut Vec<Step>, moving: &[Item], is_all: bool) -> bool {
+    /// Gets the picture of the shapes that move together ready, and gives how far they are from it.
+    /// `None` when they do not move by whole pixels, or change in another way: then they are painted.
+    /// `is_all`: there are no others
+    fn pick_up(
+        &mut self,
+        steps: &mut Vec<Step>,
+        moving: &[Item],
+        is_all: bool,
+    ) -> Option<[f64; 2]> {
         if is_all && self.shapes(Which::Moving).is_empty() {
             let way = way(self.shapes(Which::Under), moving, &self.at, &self.at);
-            if let Way::Whole(..) = way {
+            if let Way::Whole(x, y) = way {
                 steps.push(Step::Swap);
                 self.layers
                     .swap(Which::Under as usize, Which::Moving as usize);
                 self.moving_at = self.at;
-                return true;
+                return Some([x, y]);
             }
         }
         match way(
@@ -452,23 +468,20 @@ impl Layers {
             &self.moving_at,
             &self.at,
         ) {
-            Way::Whole(..) => true,
-            Way::Other => false,
+            Way::Whole(x, y) => Some([x, y]),
+            Way::Other => None,
             Way::OfOthers => {
                 self.layers[Which::Moving as usize] = Some(moving.to_vec());
                 self.moving_at = self.at;
                 self.repaint(steps, Which::Moving, vec![self.whole()]);
-                true
+                Some([0.0; 2])
             }
         }
     }
 
     /// Shows the picture of the shapes that move where they are now
-    fn show_moving(&mut self, steps: &mut Vec<Step>, moving: &[Item]) {
+    fn show_moving(&mut self, steps: &mut Vec<Step>, moving: &[Item], [x, y]: [f64; 2]) {
         let which = Which::Moving;
-        let Way::Whole(x, y) = way(self.shapes(which), moving, &self.moving_at, &self.at) else {
-            return;
-        };
         let parts = beside(self.stays(x, y), self.width, self.height);
         let items = in_parts(moving, &parts, &self.at);
         if is_heavy(items.iter()) {

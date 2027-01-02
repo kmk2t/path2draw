@@ -182,11 +182,11 @@ impl Value {
 
 /// The properties of an object in their order. Each name is there once
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Object(Arc<Vec<(Key, Value)>>);
+pub struct Object(Arc<[(Key, Value)]>);
 
 impl Object {
     pub fn new(properties: Vec<(Key, Value)>) -> Self {
-        Object(Arc::new(properties))
+        Object(properties.into())
     }
 
     pub fn is_shared_with(&self, other: &Object) -> bool {
@@ -219,25 +219,32 @@ impl Object {
     }
 
     pub fn set(&mut self, key: Key, value: Value) {
-        let all = Arc::make_mut(&mut self.0);
-        match all.iter_mut().find(|(own, _)| *own == key) {
-            Some((_, own)) => *own = value,
-            None => all.push((key, value)),
-        }
+        *self = self.with(&key, value);
     }
 
-    /// A copy with another value of this property
+    /// A copy with this value of the property
     pub fn with(&self, key: &Key, value: Value) -> Self {
-        let mut all = Vec::with_capacity(self.0.len() + 1);
-        let others = self.0.iter().take_while(|(own, _)| own != key);
-        all.extend(others.cloned());
-        let at = all.len();
-        all.push((key.clone(), value));
-        all.extend(self.0.iter().skip(at + 1).cloned());
-        Object::new(all)
+        let own = &self.0;
+        let place = own.iter().position(|(own, _)| own == key);
+        let place = place.unwrap_or(own.len());
+        let property = |at: usize| {
+            if at == place {
+                (key.clone(), value.clone())
+            } else {
+                own[at].clone()
+            }
+        };
+        (0..own.len().max(place + 1)).map(property).collect()
     }
 
     pub fn remove(&mut self, key: &Key) {
-        Arc::make_mut(&mut self.0).retain(|(own, _)| own != key);
+        let kept = self.0.iter().filter(|(own, _)| own != key);
+        *self = Object::new(kept.cloned().collect());
+    }
+}
+
+impl FromIterator<(Key, Value)> for Object {
+    fn from_iter<T: IntoIterator<Item = (Key, Value)>>(properties: T) -> Self {
+        Object(properties.into_iter().collect())
     }
 }

@@ -18,6 +18,7 @@ pub struct Item {
     pub shape: Arc<Shape>,
     /// The form of a morph that is not selected, while the other one is
     pub is_faint: bool,
+    pub is_in_groups: bool,
 }
 
 impl Item {
@@ -25,8 +26,9 @@ impl Item {
         Item {
             near: shape.reach.near,
             number,
-            shape,
             is_faint: false,
+            is_in_groups: shape.reach.is_in_groups,
+            shape,
         }
     }
 
